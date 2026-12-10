@@ -417,6 +417,11 @@ pub(crate) enum StructuredDriver {
         optimizer: OptimizerKind,
         converged: bool,
     },
+    /// The plan has no estimated coordinate (issue #382): the fit is one evaluation at its start,
+    /// converged at iteration 0, whatever `optimizer` was requested.
+    NoCoordinate {
+        optimizer: OptimizerKind,
+    },
 }
 
 impl StructuredDriver {
@@ -455,7 +460,9 @@ impl StructuredDriver {
     pub(crate) fn optimizer(self) -> OptimizerKind {
         match self {
             Self::TrustRegion => OptimizerKind::Rtr,
-            Self::LineSearch(optimizer) | Self::AtPoint { optimizer, .. } => optimizer,
+            Self::LineSearch(optimizer)
+            | Self::AtPoint { optimizer, .. }
+            | Self::NoCoordinate { optimizer } => optimizer,
         }
     }
 
@@ -465,7 +472,7 @@ impl StructuredDriver {
         match self {
             Self::TrustRegion => trust_region_metric,
             Self::LineSearch(optimizer) => needs_expected_metric(optimizer),
-            Self::AtPoint { .. } => false,
+            Self::AtPoint { .. } | Self::NoCoordinate { .. } => false,
         }
     }
 
@@ -487,6 +494,14 @@ impl StructuredDriver {
     pub(crate) fn method(self, metric: &str) -> Option<String> {
         let direction = match self {
             Self::TrustRegion => return None,
+            Self::NoCoordinate { .. } => {
+                return Some(
+                    "none: no coordinate is estimated (every parameter is held), so the result is \
+                     one evaluation of the objective at the package's values, converged at \
+                     iteration 0 with no step taken (issue #382)"
+                        .into(),
+                )
+            }
             Self::AtPoint { .. } => {
                 return Some(
                     "none (population search): the result is reported at the search's best \
@@ -535,6 +550,11 @@ pub(crate) fn drive<P: StructuredLineSearchProblem>(
         StructuredDriver::LineSearch(optimizer) => {
             run_structured_line_search(problem, config, optimizer)
         }
+        StructuredDriver::NoCoordinate { .. } => Ok(TrustRegionOutcome {
+            converged: true,
+            stopped_at_noise_floor: false,
+            stop: EpisodeStop::Gradient,
+        }),
         StructuredDriver::AtPoint { converged, .. } => Ok(TrustRegionOutcome {
             converged,
             stopped_at_noise_floor: false,

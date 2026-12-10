@@ -1001,6 +1001,7 @@ pub(crate) fn finalize_result(
         iterations,
         uncertainty: None,
         uncertainty_unavailable: None,
+        uncertainty_not_applicable: None,
         boundary_diagnostics,
         fit_metric_provenance,
         diagnostics,

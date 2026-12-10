@@ -9056,6 +9056,18 @@ fn run(
                 )
                 .map_err(anyhow::Error::msg)?;
             }
+            // Issue #382: a plan with nothing to estimate is fitted as one evaluation, which has no
+            // parameter uncertainty; asking for draws, a dOFV check or a request of one is refused
+            // before the fit, and the default step is simply not run.
+            if opt_kind.fits_marginal_objective() && fit::estimates_no_coordinate(&plan) {
+                anyhow::ensure!(
+                    uncertainty_request.is_none()
+                        && uncertainty_draws.is_none()
+                        && !uncertainty_d_ofv,
+                    "an uncertainty request, draws or a dOFV check was given, but {}",
+                    fit::no_estimated_coordinate::UNCERTAINTY_NOT_APPLICABLE
+                );
+            }
             if structure != engine::LatentStructure::SingleLevel
                 && opt_kind.fits_marginal_objective()
             {
@@ -9099,6 +9111,9 @@ fn run(
                         latent_settings: &latent_settings,
                         held: held_request_document.as_ref(),
                         uncertainty: match &uncertainty {
+                            Some(_) if fit::estimates_no_coordinate(&plan) => {
+                                fit::no_estimated_coordinate::UNCERTAINTY_NOT_APPLICABLE.to_string()
+                            }
                             Some(_) => format!(
                                 "the {} fitter's uncertainty report after the fit",
                                 structure.name()
@@ -9398,6 +9413,9 @@ fn run(
                     latent_settings: &latent_settings,
                     held: held_request_document.as_ref(),
                     uncertainty: match &uncertainty_request_document {
+                        Some(_) if fit::estimates_no_coordinate(&plan) => {
+                            fit::no_estimated_coordinate::UNCERTAINTY_NOT_APPLICABLE.to_string()
+                        }
                         Some(_) if config.group_lasso.is_some() => {
                             "none: a penalized estimate has no standard error \
                              (uncertainty_unavailable names it)"

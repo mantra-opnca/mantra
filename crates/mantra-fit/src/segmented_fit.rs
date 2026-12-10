@@ -104,6 +104,11 @@ pub struct SegmentedFitResult {
     /// Why there is no uncertainty report where one was requested (issue #323).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uncertainty_unavailable: Option<String>,
+    /// Why the fit has no uncertainty report because there is none to make: the fit estimated
+    /// no coordinate (every parameter held), so it is one evaluation (issue #382). Not a failure:
+    /// never counted as one, and the default uncertainty step is not run. Absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertainty_not_applicable: Option<String>,
     /// The shared result fields the segmented fit does not fill: it decomposes no objective along
     /// its path, takes no population prior and runs no population search.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -585,6 +590,7 @@ fn finish(
         profile,
         uncertainty: None,
         uncertainty_unavailable: None,
+        uncertainty_not_applicable: None,
         objective_decomposition: None,
         conditional_hessian_audit,
         population_prior: None,

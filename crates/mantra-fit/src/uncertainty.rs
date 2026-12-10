@@ -1378,6 +1378,10 @@ pub fn record_parameter_uncertainty(
     policy: &RuntimePolicy,
     request: &ParameterUncertaintyRequest,
 ) -> Option<String> {
+    // Issue #382: a fit that estimated nothing has no uncertainty to report, and that is no failure.
+    if fit.uncertainty_not_applicable.is_some() {
+        return None;
+    }
     match estimate_parameter_uncertainty(package, fit, population, policy, request) {
         Ok(report) => {
             fit.uncertainty = Some(report);
@@ -1401,6 +1405,11 @@ pub fn estimate_parameter_uncertainty(
     request: &ParameterUncertaintyRequest,
 ) -> Result<ParameterUncertaintyReport> {
     request.validate()?;
+    if let Some(reason) = &fit.uncertainty_not_applicable {
+        return Err(MantraError::Validation(format!(
+            "estimate_parameter_uncertainty: {reason}"
+        )));
+    }
     crate::group_lasso::refuse_penalized(fit, "estimate_parameter_uncertainty")?;
     crate::population_prior::posterior::refuse_frequentist_calibration(
         fit.population_prior.is_some(),
@@ -1886,6 +1895,7 @@ mod tests {
             iterations: Vec::new(),
             uncertainty: None,
             uncertainty_unavailable: None,
+            uncertainty_not_applicable: None,
             boundary_diagnostics: Vec::new(),
             fit_metric_provenance: Vec::new(),
             diagnostics: None,
@@ -2017,6 +2027,7 @@ mod tests {
             iterations: Vec::new(),
             uncertainty: None,
             uncertainty_unavailable: None,
+            uncertainty_not_applicable: None,
             boundary_diagnostics: Vec::new(),
             fit_metric_provenance: Vec::new(),
             diagnostics: None,

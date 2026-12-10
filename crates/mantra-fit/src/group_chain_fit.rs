@@ -86,6 +86,11 @@ pub struct GroupChainFitResult {
     /// made or none was requested.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uncertainty_unavailable: Option<String>,
+    /// Why the fit has no uncertainty report because there is none to make: the fit estimated
+    /// no coordinate (every parameter held), so it is one evaluation (issue #382). Not a failure:
+    /// never counted as one, and the default uncertainty step is not run. Absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertainty_not_applicable: Option<String>,
     /// The declared stopping and step-acceptance rules this fit ran under (issue #263); omitted
     /// when they were every fitter's own, so a default fit's result is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -463,6 +468,7 @@ symmetric-rank-one secant estimate of the Laplace log-determinant curvature"
         unit_closures: current_closure.unit_closures,
         uncertainty: None,
         uncertainty_unavailable: None,
+        uncertainty_not_applicable: None,
         stopping_policy: config.fit.stopping.recorded(),
         conditional_hessian_audit,
         block_evaluations,

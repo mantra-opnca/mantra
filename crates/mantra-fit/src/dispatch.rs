@@ -248,7 +248,7 @@ pub fn fit_with_optimizer(
     crate::marginal_approximation::validate_marginal_approximation(
         optimizer, initial, policy, config,
     )?;
-    let run_optimizer = || match optimizer {
+    let run_marginal_optimizer = || match optimizer {
         OptimizerKind::NaturalGradient => fit_natural_gradient(initial, population, policy, config),
         OptimizerKind::Fisher => fit_fisher(initial, population, policy, config),
         OptimizerKind::Euclidean => fit_euclidean(initial, population, policy, config),
@@ -299,6 +299,25 @@ pub fn fit_with_optimizer(
         | OptimizerKind::Npag => {
             unreachable!("refused at the top of fit_with_optimizer")
         }
+    };
+    // Issue #382: a plan with no estimated coordinate (every parameter held) is one evaluation of
+    // its objective under every optimizer that steps a marginal fit; a population search and the
+    // group LASSO refuse it by their own names (they search or penalize named coordinates).
+    let nothing_to_estimate = crate::no_estimated_coordinate::estimates_no_coordinate(initial)
+        && !matches!(
+            optimizer,
+            OptimizerKind::Gage
+                | OptimizerKind::CmaEs
+                | OptimizerKind::Multistart
+                | OptimizerKind::GroupLasso
+        );
+    let run_optimizer = || {
+        if nothing_to_estimate {
+            return crate::no_estimated_coordinate::evaluate_as_fit(
+                optimizer, initial, population, policy, config,
+            );
+        }
+        run_marginal_optimizer()
     };
 
     // Counters are per thread and `pool.install` may hop threads: reset inside the closure that

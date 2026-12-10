@@ -1069,6 +1069,18 @@ pub fn fit_stage_with(
     settings: &LatentStructureSettings,
 ) -> Result<StageResult> {
     let started = std::time::Instant::now();
+    // Issue #382: a marginal fit with nothing to estimate is one evaluation, and the importance
+    // evaluation moves no parameter anyway; every other stage steps or samples coordinates and has
+    // none, so it is refused by name before any work.
+    if !matches!(
+        optimizer.spec().objective,
+        ObjectiveSupport::MarginalIntegral | ObjectiveSupport::ImportanceSamplingContinuous
+    ) {
+        crate::no_estimated_coordinate::refuse_for_stage(
+            initial,
+            &format!("the {} stage", optimizer.name()),
+        )?;
+    }
     let payload = match optimizer.spec().objective {
         ObjectiveSupport::MarginalIntegral => {
             match crate::any_fit::fit_any(optimizer, initial, population, policy, config, settings)?

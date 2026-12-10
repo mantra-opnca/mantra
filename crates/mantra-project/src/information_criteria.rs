@@ -8,12 +8,13 @@
 //! (`comparison::commensurability`).
 
 use mantra_model::held::{resolve_held_parameters, HeldParameterRequest};
-use mantra_model::{MixtureWeights, ModelPackage};
+use mantra_model::ModelPackage;
 
 /// The coordinates a fit of `package` estimates, by name: every free fixed effect, residual
 /// scale, free covariance coordinate (a `same` replica and a held cell contribute none, a
 /// relation's auxiliary is one) in `mantra-information`'s theta order, then the class weights of
-/// a mixture whose weights are fitted (one fewer than the classes: the simplex's chart).
+/// a mixture whose weights are fitted (one fewer than the classes: the simplex's chart). The
+/// count is the fitter's own (`mantra_fit::estimated_coordinate_names`, issue #382).
 pub fn estimated_coordinates(
     package: &ModelPackage,
     held: Option<&HeldParameterRequest>,
@@ -26,16 +27,7 @@ pub fn estimated_coordinates(
             .with_held_parameters(&held)
             .map_err(|e| e.to_string())?;
     }
-    let mut names = mantra_information::theta_parameter_names(&plan);
-    if let Some(mixture) = &package.scientific_model.population_mixture {
-        if let MixtureWeights::Fit { .. } = mixture.weights {
-            let classes = &mixture.classes;
-            for class in classes.iter().take(classes.len().saturating_sub(1)) {
-                names.push(format!("mixture_weight_alr[{}]", class.id.0));
-            }
-        }
-    }
-    Ok(names)
+    Ok(mantra_fit::estimated_coordinate_names(&plan))
 }
 
 /// `2 NLL + 2 k`.

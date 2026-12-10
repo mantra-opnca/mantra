@@ -364,22 +364,10 @@ pub fn fit_model(
         let fitted = start_package(package, start, other).and_then(|package| {
             let plan = mantra_fit::compile_with_held(&package, spec.held.as_ref(), data)
                 .map_err(|error| error.to_string())?;
-            // A simple hypothesis (every coordinate held) has nothing to step: its "fit" is the
-            // objective at the package's values. A metric optimizer cannot factor the empty
-            // metric, so the evaluation goes through `bfgs`, which takes no step.
-            let simple = mantra_project::information_criteria::estimated_coordinates(
-                &package,
-                spec.held.as_ref(),
-            )
-            .map_err(|error| error.to_string())?
-            .is_empty();
-            let optimizer = if simple {
-                mantra_fit::OptimizerKind::Bfgs
-            } else {
-                spec.optimizer
-            };
+            // A simple hypothesis (every coordinate held) has nothing to step: every optimizer
+            // reports its "fit" as the objective at the package's values (issue #382).
             let result = mantra_fit::fit_any(
-                optimizer,
+                spec.optimizer,
                 &plan,
                 data,
                 policy,

@@ -56,6 +56,8 @@ mod line_search;
 mod marginal_approximation;
 mod metric_assembly;
 mod metric_blocks;
+pub mod no_estimated_coordinate;
+pub use no_estimated_coordinate::{estimated_coordinate_names, estimates_no_coordinate};
 pub mod metric_spectrum;
 pub mod model_events_support;
 pub mod nonparametric;

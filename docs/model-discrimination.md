@@ -34,8 +34,9 @@ lowest objective is kept and the report counts the datasets whose starts disagre
 fit is chosen after seeing a dataset.
 
 A model whose every coordinate is held is a simple hypothesis. Its "fit" is its objective at the
-package's values; it is evaluated through `bfgs`, which takes no step, because a metric optimizer
-has no metric to factor.
+package's values: every marginal optimizer reports a plan with no estimated coordinate as one
+evaluation, converged at iteration 0, with its uncertainty not applicable (issue #382), so the
+model's own declared optimizer is used.
 
 ### 2.2 Statistics
 

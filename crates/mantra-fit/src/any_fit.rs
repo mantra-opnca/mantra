@@ -605,6 +605,29 @@ pub fn fit_resolved(
     policy: &RuntimePolicy,
     resolved: &AnyFitConfig,
 ) -> Result<AnyFitResult> {
+    // Issue #382: a structured plan with no estimated coordinate is one evaluation, reported by its
+    // structure's own fitter at its start with no step (a single-level plan is decided in
+    // `fit_with_optimizer`); a population search refuses it by its own name.
+    if !matches!(resolved, AnyFitConfig::SingleLevel { .. })
+        && !resolved.optimizer().is_population_search()
+        && crate::no_estimated_coordinate::estimates_no_coordinate(plan)
+    {
+        if matches!(resolved, AnyFitConfig::SegmentedOccasion { .. }) {
+            return Err(MantraError::Validation(
+                "a segmented occasion-level plan with no estimated coordinate has nothing to fit; \
+                 its breakpoints are evaluated by `mantra evaluate-population` (issue #382)"
+                    .into(),
+            ));
+        }
+        let driver = crate::structured_line_search::StructuredDriver::NoCoordinate {
+            optimizer: resolved.optimizer(),
+        };
+        let mut result = fit_resolved_driven(plan, population, policy, resolved, driver)?;
+        result.set_uncertainty_not_applicable(
+            crate::no_estimated_coordinate::UNCERTAINTY_NOT_APPLICABLE.to_string(),
+        );
+        return Ok(result);
+    }
     Ok(match resolved {
         AnyFitConfig::SingleLevel { optimizer, config } => AnyFitResult::SingleLevel(Box::new(
             fit_with_optimizer(*optimizer, plan, population, policy, config)?,
@@ -912,6 +935,20 @@ impl AnyFitResult {
         })
     }
 
+    /// Why the fit has no uncertainty report because it estimated nothing (issue #382).
+    pub fn uncertainty_not_applicable(&self) -> Option<&str> {
+        each!(self, r => r.uncertainty_not_applicable.as_deref())
+    }
+
+    /// Records that the fit estimated no coordinate, so it has no uncertainty to report (issue
+    /// #382), dropping any report.
+    pub fn set_uncertainty_not_applicable(&mut self, reason: String) {
+        each!(self, r => {
+            r.uncertainty = None;
+            r.uncertainty_not_applicable = Some(reason);
+        })
+    }
+
     /// Whether the uncertainty report, where there is one, is qualified; never where the
     /// uncertainty step ended in a named error (issue #323).
     pub fn uncertainty_qualified(&self) -> bool {
@@ -1134,6 +1171,10 @@ pub fn record_uncertainty_for(
     policy: &RuntimePolicy,
     request: &AnyUncertaintyRequest,
 ) -> Option<String> {
+    // Issue #382: a fit that estimated nothing has no uncertainty to report, and that is no failure.
+    if fit.uncertainty_not_applicable().is_some() {
+        return None;
+    }
     match estimate_uncertainty_for(package, fit, population, policy, request) {
         Ok(()) => None,
         Err(error) => {
@@ -1153,6 +1194,11 @@ pub fn estimate_uncertainty_for(
     policy: &RuntimePolicy,
     request: &AnyUncertaintyRequest,
 ) -> Result<()> {
+    if let Some(reason) = fit.uncertainty_not_applicable() {
+        return Err(MantraError::Validation(format!(
+            "estimate_uncertainty_for: {reason}"
+        )));
+    }
     match (&mut *fit, request) {
         (AnyFitResult::SingleLevel(r), AnyUncertaintyRequest::SingleLevel(q)) => {
             r.uncertainty = Some(estimate_parameter_uncertainty(

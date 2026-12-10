@@ -182,6 +182,16 @@ or `fit-pipeline` ends in a named error, the fit is kept with `uncertainty_unava
 (`fit::record_parameter_uncertainty`, `record_uncertainty_for`; never qualified), exit 0, a `partial`
 bundle with the failure counted and an `uncertainty_unavailable` progress count; a request the step
 would refuse alone is refused before the fit (`check_uncertainty_request_before_fit`).
+A plan with no estimated coordinate (every parameter held, as a simple hypothesis is; issue #382,
+`mantra-fit`'s `no_estimated_coordinate.rs`, `estimated_coordinate_names` the one count, which
+`information_criteria` reads too) is one evaluation under every marginal optimizer, single-level
+and structured alike: converged at iteration 0 with no step and no metric, the line in
+`fit_metric_provenance`, and `uncertainty_not_applicable` in place of a report. The default
+uncertainty step is not run and is no failure (the bundle is `success`); an explicit request,
+draws or dOFV is refused before the fit, and `estimate_parameter_uncertainty` refuses the fit by
+name. A population search and the group LASSO refuse it by their own names, a segmented plan by
+name, and every stage that steps or samples coordinates (all but the marginal fit and the
+importance evaluation) before any work.
 A line search refuses a step that is too long by its sufficient-decrease test, and the default
 `StoppingPolicy::armijo_c1` is `1e-2` (`DEFAULT_ARMIJO_C1`; `--armijo-c1`), where it was the
 textbook `1e-4`: at `1e-4` the full natural-gradient step from a misspecified start multiplied a
