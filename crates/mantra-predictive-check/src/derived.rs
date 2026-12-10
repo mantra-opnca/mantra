@@ -1619,7 +1619,7 @@ pub fn summarize(
                             source_row: *row,
                             endpoint: name.clone(),
                             time: *t,
-                            pred: 0.0,
+                            pred: None,
                             state,
                             value,
                             lloq,

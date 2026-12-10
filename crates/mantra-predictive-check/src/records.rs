@@ -14,8 +14,9 @@ pub struct CheckRecord {
     pub source_row: usize,
     pub endpoint: String,
     pub time: f64,
-    /// The population prediction at the record.
-    pub pred: f64,
+    /// The population prediction at the record, where a corrected check formed it (`None` until
+    /// [`with_population_predictions`] does).
+    pub pred: Option<f64>,
     pub state: PredictionRecordState,
     pub value: Option<f64>,
     pub lloq: Option<f64>,
@@ -31,55 +32,108 @@ impl CheckRecord {
     }
 }
 
-/// Every observation-class record of `population` with its population prediction from `plan`
-/// (random effects at zero), in subject and record order. A plan whose population prediction is
-/// not the subject-level prior mean (occasion, group, mixture or FREM structure) is refused by
-/// name: there PRED would need a declared definition this check does not make.
+/// Every observation-class record of `population`, in subject and record order, as the design
+/// states it. No model is run and no population prediction is formed: `pred` is `None` until
+/// [`with_population_predictions`] fills it, which only a corrected check needs (issue #393). A
+/// FREM plan is refused by name: its covariate records belong to the joint objective, which no
+/// check compares.
 pub fn observed_records(
     plan: &ExecutableModelPlan,
     population: &SegmentedPopulation,
-    policy: &RuntimePolicy,
 ) -> Result<Vec<CheckRecord>, String> {
-    population_prediction_is_defined(plan)?;
-    let zero = vec![0.0; plan.eta_dimension()];
+    if plan.frem().is_some() {
+        return Err(
+            "a predictive check does not read a FREM model: its covariate records are observations \
+             of the joint objective, which the check does not compare (docs/frem.md)"
+                .into(),
+        );
+    }
     let mut out = Vec::new();
     for subject in &population.subjects {
-        let predictions = mantra_engine::simulate_subject_predictions(plan, subject, &zero, policy.generic_ode_solver)
-            .map_err(|e| {
+        for record in &subject.events {
+            let Some(r) = mantra_engine::observation_class_record(plan, record).map_err(|e| {
                 format!(
-                    "population predictions of subject {} (random effects at zero): {e}; a predictive \
-                     check is defined here for single-level plans, whose population prediction is that",
-                    subject.subject.0
+                    "subject {} row {}: {e}",
+                    subject.subject.0, record.source_row
                 )
-            })?;
-        for p in predictions {
+            })?
+            else {
+                continue;
+            };
             out.push(CheckRecord {
-                subject: p.subject.0.clone(),
-                source_row: p.source_row,
-                endpoint: plan.endpoints[p.endpoint].id.0.clone(),
-                time: p.time,
-                pred: p.prediction,
-                state: p.record_state,
-                value: p.observation,
-                lloq: p.lloq,
-                uloq: p.uloq,
+                subject: subject.subject.0.clone(),
+                source_row: record.source_row,
+                endpoint: plan.endpoints[r.endpoint].id.0.clone(),
+                time: record.time,
+                pred: None,
+                state: r.record_state,
+                value: r.observation,
+                lloq: r.lloq,
+                uloq: r.uloq,
             });
         }
     }
     Ok(out)
 }
 
-/// The refusal [`observed_records`] states: PRED is the prediction with the subject-level random
-/// effects at zero only on a single-level plan with no population mixture or FREM covariate block.
-/// An occasion plan once passed here, its kappas silently at zero (issue #324).
+/// Fills each record's population prediction (PRED, every random effect at zero) from `plan`. A
+/// prediction- or reference-corrected check reads it; an uncorrected one never does. A plan whose
+/// population prediction is not the subject-level prior mean is refused by name (occasion, group,
+/// mixture or FREM structure, or model-triggered events): there PRED would need a declared
+/// definition this check does not make.
+pub fn with_population_predictions(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    records: &mut [CheckRecord],
+) -> Result<(), String> {
+    population_prediction_is_defined(plan)?;
+    let zero = vec![0.0; plan.eta_dimension()];
+    let mut pred: BTreeMap<RecordKey, f64> = BTreeMap::new();
+    for subject in &population.subjects {
+        let predictions = mantra_engine::simulate_subject_predictions(plan, subject, &zero, policy.generic_ode_solver)
+            .map_err(|e| {
+                format!(
+                    "population predictions of subject {} (random effects at zero): {e}; a corrected \
+                     check is defined here for single-level plans, whose population prediction is that",
+                    subject.subject.0
+                )
+            })?;
+        for p in predictions {
+            pred.insert(
+                (
+                    p.subject.0.clone(),
+                    p.source_row,
+                    plan.endpoints[p.endpoint].id.0.clone(),
+                ),
+                p.prediction,
+            );
+        }
+    }
+    for r in records.iter_mut() {
+        r.pred = Some(*pred.get(&r.key()).ok_or_else(|| {
+            format!(
+                "no population prediction of subject {} row {} (endpoint {})",
+                r.subject, r.source_row, r.endpoint
+            )
+        })?);
+    }
+    Ok(())
+}
+
+/// The refusal [`with_population_predictions`] states: PRED is the prediction with the subject-level
+/// random effects at zero only on a single-level plan with no population mixture, FREM covariate
+/// block or model-triggered events. An occasion plan once passed here, its kappas silently at zero
+/// (issue #324).
 fn population_prediction_is_defined(plan: &ExecutableModelPlan) -> Result<(), String> {
-    let structure =
-        mantra_engine::latent_structure(plan, "a predictive check").map_err(|e| e.to_string())?;
+    let structure = mantra_engine::latent_structure(plan, "a corrected predictive check")
+        .map_err(|e| e.to_string())?;
     let refused = |what: &str| {
         Err(format!(
-            "a predictive check is defined for single-level plans, whose population prediction is \
-             every random effect at zero; this plan has {what}, where PRED would need a declared \
-             definition this check does not make"
+            "a prediction- or reference-corrected check reads the population prediction (PRED), \
+             every random effect at zero, which is defined here for single-level plans; this plan has \
+             {what}, where PRED would need a declared definition this check does not make. An \
+             uncorrected check (`correction: none`) reads no PRED and is accepted"
         ))
     };
     if structure != mantra_engine::LatentStructure::SingleLevel {
@@ -91,7 +145,16 @@ fn population_prediction_is_defined(plan: &ExecutableModelPlan) -> Result<(), St
     if plan.frem().is_some() {
         return refused("a FREM covariate block");
     }
+    if has_model_events(plan) {
+        return refused("`model_events` rules (PRED would have to follow the doses they generate)");
+    }
     Ok(())
+}
+
+/// Whether the plan's model declares model-triggered events (issue #194): the doses they generate
+/// differ by replicate and are not in the observed design.
+pub fn has_model_events(plan: &ExecutableModelPlan) -> bool {
+    !plan.model_events.is_empty()
 }
 
 /// The dose times of a subject, ascending.

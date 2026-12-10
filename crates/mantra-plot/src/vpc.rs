@@ -808,7 +808,7 @@ mod tests {
                     source_row: s * 3 + j,
                     endpoint: "DV".into(),
                     time: t,
-                    pred: 2.0,
+                    pred: Some(2.0),
                     state: if censored {
                         PredictionRecordState::Censored
                     } else {

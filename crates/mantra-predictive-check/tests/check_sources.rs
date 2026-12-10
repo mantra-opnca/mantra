@@ -529,7 +529,6 @@ fn a_count_check_compares_each_arms_category_shares_with_the_simulations() {
     let s = categorical_vpc(
         sources(&model.plan, &model.hash, &population, &simulation),
         &categorical_request(),
-        &RuntimePolicy::default(),
     )
     .unwrap();
     assert_eq!(s.categories, vec!["0", "1", "2", ">= 3"]);
@@ -611,7 +610,6 @@ fn a_count_checks_selection_failures_and_grid_records_are_noted() {
     let s = categorical_vpc(
         sources(&model.plan, &model.hash, &population, &simulation),
         &r,
-        &RuntimePolicy::default(),
     )
     .unwrap();
     // Weights 60, 65 are below 70: subjects p0 and p1, six of eighteen records.
@@ -636,7 +634,6 @@ fn a_count_checks_selection_failures_and_grid_records_are_noted() {
 
 #[test]
 fn a_check_of_the_wrong_kind_of_endpoint_is_refused_by_name() {
-    let policy = RuntimePolicy::default();
     let continuous = continuous();
     let count = fitted(support::POISSON);
     let (document, _) = count_events();
@@ -650,17 +647,17 @@ fn a_check_of_the_wrong_kind_of_endpoint_is_refused_by_name() {
             &count_simulation,
         )
     };
-    let error = categorical_vpc(continuous.sources(), &categorical_request(), &policy).unwrap_err();
+    let error = categorical_vpc(continuous.sources(), &categorical_request()).unwrap_err();
     assert!(
         error.starts_with("endpoint `DV` is continuous: a categorical check compares a discrete endpoint's categories"),
         "{error}"
     );
-    let error = survival_vpc(continuous.sources(), &survival_request(), &policy).unwrap_err();
+    let error = survival_vpc(continuous.sources(), &survival_request()).unwrap_err();
     assert!(
         error.starts_with("endpoint `DV` has a continuous residual error, not an event time"),
         "{error}"
     );
-    let error = survival_vpc(count_sources(), &survival_request(), &policy).unwrap_err();
+    let error = survival_vpc(count_sources(), &survival_request()).unwrap_err();
     assert!(
         error.contains(
             "likelihood, not one of the time-to-event families a Kaplan-Meier check reads"
@@ -670,7 +667,7 @@ fn a_check_of_the_wrong_kind_of_endpoint_is_refused_by_name() {
     // The fitted model's simulation, two replicates, no reference dataset, a named endpoint.
     let mut other = count_sources();
     other.model_hash = &continuous.model.hash;
-    assert!(categorical_vpc(other, &categorical_request(), &policy)
+    assert!(categorical_vpc(other, &categorical_request())
         .unwrap_err()
         .contains("not the fitted model"));
     let mut with_reference = count_sources();
@@ -679,21 +676,20 @@ fn a_check_of_the_wrong_kind_of_endpoint_is_refused_by_name() {
         simulation: None,
     });
     assert_eq!(
-        categorical_vpc(with_reference, &categorical_request(), &policy).unwrap_err(),
+        categorical_vpc(with_reference, &categorical_request()).unwrap_err(),
         "a reference dataset corrects a continuous VPC only"
     );
     let mut r = categorical_request();
     r.endpoint = Some("Y".into());
     assert_eq!(
-        categorical_vpc(count_sources(), &r, &policy).unwrap_err(),
+        categorical_vpc(count_sources(), &r).unwrap_err(),
         "the model has no endpoint `Y` (it has DV)"
     );
     let one = simulate(&count.plan, &count_population, config(1), &count.hash);
     assert_eq!(
         categorical_vpc(
             sources(&count.plan, &count.hash, &count_population, &one),
-            &categorical_request(),
-            &policy
+            &categorical_request()
         )
         .unwrap_err(),
         "a VPC needs at least two simulated replicates (1 given)"
@@ -779,7 +775,6 @@ fn an_event_time_check_compares_kaplan_meier_curves_with_the_simulations() {
     let s = survival_vpc(
         sources(&model.plan, &model.hash, &population, &simulation),
         &survival_request(),
-        &RuntimePolicy::default(),
     )
     .unwrap();
     assert_eq!(s.time_unit.as_deref(), Some("h"));
@@ -856,7 +851,6 @@ fn an_event_time_check_compares_kaplan_meier_curves_with_the_simulations() {
     let s = survival_vpc(
         sources(&model.plan, &model.hash, &population, &simulation),
         &r,
-        &RuntimePolicy::default(),
     )
     .unwrap();
     let strata: Vec<(&str, usize, usize)> = s
@@ -900,7 +894,6 @@ fn event_time_records_without_a_treatment_and_the_wrong_checks_are_refused() {
     let error = survival_vpc(
         sources(&model.plan, &model.hash, &population, &simulation),
         &survival_request(),
-        &policy,
     )
     .unwrap_err();
     assert!(
@@ -910,7 +903,6 @@ fn event_time_records_without_a_treatment_and_the_wrong_checks_are_refused() {
     let categorical = categorical_vpc(
         sources(&model.plan, &model.hash, &population, &simulation),
         &categorical_request(),
-        &policy,
     )
     .unwrap_err();
     assert!(
@@ -943,7 +935,6 @@ fn event_time_records_without_a_treatment_and_the_wrong_checks_are_refused() {
     let error = survival_vpc(
         sources(&model.plan, &model.hash, &population, &simulation),
         &r,
-        &policy,
     )
     .unwrap_err();
     assert!(
@@ -969,7 +960,6 @@ fn a_simulation_without_random_effects_is_refused_by_every_check() {
     let error = categorical_vpc(
         sources(&model.plan, &model.hash, &population, &simulation),
         &categorical_request(),
-        &RuntimePolicy::default(),
     )
     .unwrap_err();
     assert!(

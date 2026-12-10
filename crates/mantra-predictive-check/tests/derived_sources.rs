@@ -6,7 +6,7 @@
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_engine::simulate::{FittedEstimates, SimulationFailure, SimulationProvenance};
 use mantra_engine::{PredictionRecordState, SimulatedRecord, SimulationReport};
-use mantra_model::{load_model_package, ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use mantra_model::{load_model_package, ExecutableModelPlan, ModelPackage};
 use mantra_predictive_check::derived::{DerivedMetricVpcRequest, ViewSummary};
 use mantra_predictive_check::{derived_metric_vpc, Reference, VpcSources};
 use mantra_types::{SemanticId, SubjectId};
@@ -203,12 +203,8 @@ fn a_selected_and_stratified_check_reads_the_fitted_plan_and_records_its_sources
         "stratify": {"covariate": "ARM"},
         "select": {"covariates": [{"kind": "range", "covariate": "WT", "from": 55.0}]},
     }));
-    let summary = derived_metric_vpc(
-        sources(&plan, &hash, &population, &simulation),
-        &request,
-        &RuntimePolicy::default(),
-    )
-    .unwrap();
+    let summary =
+        derived_metric_vpc(sources(&plan, &hash, &population, &simulation), &request).unwrap();
     // s1 (50 kg) is left out; s2 and s4 are arm b, s3 arm a, in the order their records come.
     assert_eq!(summary.subjects, 3);
     let selection = summary.selection.as_ref().unwrap();
@@ -269,12 +265,10 @@ fn numeric_strata_are_read_from_declared_breaks_and_refused_without_them() {
     let hash = fitted.semantic_hash().unwrap();
     let population = events();
     let simulation = simulation(&hash);
-    let policy = RuntimePolicy::default();
     let run = |stratify: Value, population: &SegmentedPopulation| {
         derived_metric_vpc(
             sources(&plan, &hash, population, &simulation),
             &request(json!({"stratify": stratify})),
-            &policy,
         )
     };
     let summary = run(
@@ -308,15 +302,9 @@ fn what_the_check_cannot_read_is_refused_by_name() {
     let plan = fitted.compile().unwrap();
     let hash = fitted.semantic_hash().unwrap();
     let population = events();
-    let policy = RuntimePolicy::default();
     let simulation = simulation(&hash);
     let run = |request: &DerivedMetricVpcRequest, simulation: &SimulationReport| {
-        derived_metric_vpc(
-            sources(&plan, &hash, &population, simulation),
-            request,
-            &policy,
-        )
-        .unwrap_err()
+        derived_metric_vpc(sources(&plan, &hash, &population, simulation), request).unwrap_err()
     };
     let plain = request(json!({}));
 
@@ -337,7 +325,6 @@ fn what_the_check_cannot_read_is_refused_by_name() {
             ..sources(&plan, &hash, &population, &simulation)
         },
         &plain,
-        &policy,
     )
     .unwrap_err();
     assert_eq!(err, "a reference dataset corrects a continuous VPC only");
@@ -393,7 +380,6 @@ fn what_the_check_cannot_read_is_refused_by_name() {
         derived_metric_vpc(
             sources(&multi_plan, &multi_hash, &population, &multi_sim),
             &request,
-            &policy,
         )
         .unwrap_err()
     };
@@ -426,7 +412,6 @@ fn a_discrete_endpoint_s_values_are_derived_like_a_continuous_one() {
     let summary = derived_metric_vpc(
         sources(&plan, &hash, &population, &simulation),
         &request(json!({})),
-        &RuntimePolicy::default(),
     )
     .unwrap();
     // Cmax of 5, 4, 6 and 1 over the four subjects.

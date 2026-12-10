@@ -443,8 +443,8 @@ const ONE_E: f64 = std::f64::consts::E;
 /// value only, so it takes none.
 fn variability_case() -> Case {
     let mut case = Case::new(&[1.0, 2.0], &[1.0, 1.0], 3);
-    case.records[0].pred = 2.0;
-    case.records[1].pred = 2.0;
+    case.records[0].pred = Some(2.0);
+    case.records[1].pred = Some(2.0);
     let (a, b) = (case.records[0].key(), case.records[1].key());
     case.simulated
         .insert(a.clone(), values(&[1.0, ONE_E, ONE_E * ONE_E]));
@@ -675,7 +675,7 @@ fn kernel_prediction_correction_reads_the_kernel_median_of_the_predictions() {
     let ys = [1.0, 4.0, 4.0, 1.0, 4.0, 4.0, 1.0, 4.0, 4.0];
     let mut case = Case::new(&xs, &ys, 2);
     for (i, r) in case.records.iter_mut().enumerate() {
-        r.pred = [1.0, 2.0, 4.0][i % 3];
+        r.pred = Some([1.0, 2.0, 4.0][i % 3]);
     }
     let mut r = kernel(Bandwidth::Value { h: 1e6 }, 2);
     r.correction = Correction::Prediction { lower_bound: 0.0 };
@@ -719,7 +719,7 @@ fn binless_reference_correction_with_variability_matches_the_binned_one() {
         .any(|n| n.starts_with("1 records have fewer than two positive")));
     // A record with no valid correction is excluded by name, here as in a binned check.
     let mut case = variability_case();
-    case.records[1].pred = 0.0;
+    case.records[1].pred = Some(0.0);
     r.correction = reference(false);
     let s = case.run(&r).unwrap();
     assert_eq!(s.excluded[0].reason, "no valid rcvpc correction (PRED 0)");
@@ -814,7 +814,7 @@ fn prediction_correction_reads_the_regressions_median_prediction() {
     let ys = [1.0, 4.0, 4.0, 1.0, 4.0, 4.0, 1.0, 4.0, 4.0];
     let mut case = Case::new(&xs, &ys, 2);
     for (i, r) in case.records.iter_mut().enumerate() {
-        r.pred = [1.0, 2.0, 4.0][i % 3];
+        r.pred = Some([1.0, 2.0, 4.0][i % 3]);
     }
     let mut r = aqr(Lambda::Value { lambda: 0.0 }, 3);
     r.correction = Correction::Prediction { lower_bound: 0.0 };

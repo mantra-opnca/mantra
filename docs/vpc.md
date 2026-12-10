@@ -39,13 +39,24 @@ a run of its own; `mantra vpc` reads it and runs nothing.
   (Poisson, negative binomial, Bernoulli, a discrete library distribution), a time-to-event one
   (`exponential_tte`, or the library's event-time-only `weibull_ph`, `gompertz` and `log_logistic`;
   `exponential`, `weibull` and `lognormal` also model continuous variables and are compared as such), a
-  mixture with point masses, an observed-lag or hidden-Markov likelihood is refused by name, with the
-  check it needs: a categorical check (below) for a discrete endpoint, a Kaplan-Meier check (below)
-  for an event time; a check of decoded states, and one for mixtures with point masses, are not built.
+  `mixed_likelihood`, an observed-lag or hidden-Markov likelihood is refused by name, with the check it
+  needs: a categorical check (below) for a discrete endpoint, a discrete mixture among them, a
+  Kaplan-Meier check (below) for an event time; a check of decoded states, and one for a mixture
+  with a continuous component, are not built.
   A user-written `custom` likelihood is compared as continuous, and the summary says so.
-- **Population predictions.** PRED is the model's prediction with every random effect at zero, computed
-  per record on the fitted plan. On a plan whose population prediction is not that (occasion, group,
-  mixture or FREM structure) the check is refused by name.
+- **Population predictions, only where a correction reads them.** PRED is the model's prediction with
+  every random effect at zero, computed per record on the fitted plan. Only a prediction- or
+  reference-corrected check reads it. An uncorrected check compares the records with the replicates
+  alone, so it is accepted on any plan `simulate --fit` simulates, and the records are listed from
+  the design without running the model (issue #393). A corrected check of a plan whose population
+  prediction is not that is refused by name: occasion, group or mixture structure, or
+  model-triggered events. A FREM model is refused by every check: its covariate records belong to
+  the joint objective.
+- **Model-triggered events.** The doses a model's `model_events` rules generate are not in the
+  observed events, and each replicate generates them at its own times. A check of such a model reads
+  no dose time of the design: `x: time_after_dose`, a selection by dose number or by a time window
+  after dose, and a derived-metric check (whose interpolation breaks at the design's doses) are
+  refused by name. Check it against `x: time`, selecting records by time or by covariates.
 - **With or without parameter uncertainty.** A simulation made with `--parameter-uncertainty-report`
   makes a check "with parameter uncertainty" (qualified or not, as the uncertainty report was); one
   made with `--posterior-sample` (issue #304) makes a posterior predictive check, naming the sampler,
@@ -215,8 +226,10 @@ uncorrected by eq. 1. The reference description is printed on the figure.
 
 ## Categorical and count endpoints: `mantra.categorical-vpc-request/v1alpha1`
 
-A discrete endpoint (Poisson, negative binomial, Bernoulli-logit, a discrete library distribution) is
-checked by the proportion of each bin's records in each category.
+A discrete endpoint (Poisson, negative binomial, Bernoulli-logit, a discrete library distribution, or a
+`mixed_likelihood` whose every component is a point mass or a discrete distribution, such as a
+zero-inflated Poisson; issue #394) is checked by the proportion of each bin's records in each category.
+A mixture with a continuous component is refused by name, naming the component.
 
 - **Categories:** `levels` (each declared value its own category, any other value refused by name) or
   `counts {maximum}` (`0, 1, ..., maximum - 1` each a category and `>= maximum` the last).

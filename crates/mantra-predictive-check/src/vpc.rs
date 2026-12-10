@@ -664,20 +664,27 @@ struct Corrector<'a> {
 }
 
 impl Corrector<'_> {
-    fn apply(&self, y: f64, pred: f64, pred_ref: Option<f64>) -> Option<f64> {
+    /// `pred` is `None` only where no correction reads it (`with_population_predictions` fills it
+    /// for a corrected check).
+    fn apply(&self, y: f64, pred: Option<f64>, pred_ref: Option<f64>) -> Option<f64> {
         match self.correction {
             Correction::None => Some(y),
             Correction::Prediction { lower_bound } => {
-                let d = pred - lower_bound;
+                let d = pred? - lower_bound;
                 (d.is_finite() && d > 0.0)
                     .then(|| lower_bound + (y - lower_bound) * (self.pred_bin - lower_bound) / d)
             }
             Correction::Reference { .. } => {
-                let r = pred_ref?;
+                let (pred, r) = (pred?, pred_ref?);
                 (pred.is_finite() && pred > 0.0 && r.is_finite()).then(|| y * r / pred)
             }
         }
     }
+}
+
+/// A record's PRED as an exclusion reason writes it.
+pub(crate) fn pred_text(pred: Option<f64>) -> String {
+    pred.map_or_else(|| "not formed".to_string(), |p| p.to_string())
 }
 
 pub(crate) fn ln_sd(values: &[f64]) -> Option<f64> {
@@ -926,7 +933,7 @@ pub fn summarize(
                 &sorted(
                     records
                         .iter()
-                        .map(|r| r.pred)
+                        .filter_map(|r| r.pred)
                         .filter(|p| p.is_finite())
                         .collect(),
                 ),
@@ -949,7 +956,7 @@ pub fn summarize(
                         reason: format!(
                             "no valid {} correction (PRED {}{})",
                             request.correction.name(),
-                            r.pred,
+                            pred_text(r.pred),
                             pred_ref
                                 .map(|p| format!(", PRED_ref {p}"))
                                 .unwrap_or_default()
@@ -1214,7 +1221,7 @@ mod tests {
             source_row: row,
             endpoint: "conc".into(),
             time,
-            pred,
+            pred: Some(pred),
             state: if value.is_some() {
                 PredictionRecordState::Observed
             } else {
@@ -1399,7 +1406,7 @@ mod tests {
     #[test]
     fn a_record_with_no_valid_correction_is_excluded_by_name_from_both_sides() {
         let mut f = fixture(2);
-        f.records[0].pred = 0.0;
+        f.records[0].pred = Some(0.0);
         let s = run(
             &f,
             &request(

@@ -1124,7 +1124,7 @@ fn prediction_bands(
         Ok(report) => report,
         Err(error) => return json!({"failed": error.to_string()}),
     };
-    let records = match observed_records(&plan, &fixture.population, runtime) {
+    let records = match observed_records(&plan, &fixture.population) {
         Ok(records) => records,
         Err(error) => return json!({"failed": error}),
     };

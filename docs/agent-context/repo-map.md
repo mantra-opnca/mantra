@@ -165,10 +165,13 @@ crates/
                        out) and summarizes each replicate first, then across replicates: binned (edges, equal count,
                        distinct x) or binless (kernel-weighted quantiles; additive quantile regression by `microlp`
                        with quantreg's penalty), prediction and reference correction, censoring alike on both sides,
-                       every denominator kept, an optional declared record selection (`selection.rs`: time window,
+                       every denominator kept (#393: PRED formed only for a corrected check, so an uncorrected one
+                       reads occasion, group, mixture and model-events plans, the last with no design dose time),
+                       an optional declared record selection (`selection.rs`: time window,
                        dose number, baseline covariates; read from the design only, left-out records counted by
                        reason; never on observed values), strata in the request's order (breaks, declared
-                       `levels`, then as met) with an opt-in `missing: stratum` last (#380; default refuse); a discrete endpoint by category proportions (`categorical.rs`; binned, or binless by
+                       `levels`, then as met) with an opt-in `missing: stratum` last (#380; default refuse); a discrete endpoint (#394: a
+                       mixture of point masses and discrete distributions included) by category proportions (`categorical.rs`; binned, or binless by
                        kernel proportions or a symmetric penalized multinomial logit, `multinomial_spline.rs`), an
                        event time by Kaplan-Meier curves (`survival.rs`), state endpoints refused by name; derived metrics
                        (`derived.rs`: series and metrics in the derived-metric vocabulary, computed per subject on observed

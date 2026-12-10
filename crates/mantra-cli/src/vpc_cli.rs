@@ -228,7 +228,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
                 bail!("a reference dataset corrects a continuous VPC only");
             }
             let mut summary =
-                check::categorical_vpc(sources, &request, &policy).map_err(anyhow::Error::msg)?;
+                check::categorical_vpc(sources, &request).map_err(anyhow::Error::msg)?;
             if let Some(id) = simulation.bundle_id {
                 summary.sources.insert("simulation_bundle".into(), id);
             }
@@ -239,8 +239,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
             if reference_population.is_some() {
                 bail!("a reference dataset corrects a continuous VPC only");
             }
-            let mut summary =
-                check::survival_vpc(sources, &request, &policy).map_err(anyhow::Error::msg)?;
+            let mut summary = check::survival_vpc(sources, &request).map_err(anyhow::Error::msg)?;
             if let Some(id) = simulation.bundle_id {
                 summary.sources.insert("simulation_bundle".into(), id);
             }
@@ -251,8 +250,8 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
             if reference_population.is_some() {
                 bail!("a reference dataset corrects a continuous VPC only");
             }
-            let mut summary = check::derived_metric_vpc(sources, &request, &policy)
-                .map_err(anyhow::Error::msg)?;
+            let mut summary =
+                check::derived_metric_vpc(sources, &request).map_err(anyhow::Error::msg)?;
             if let Some(id) = simulation.bundle_id {
                 summary.sources.insert("simulation_bundle".into(), id);
             }

@@ -19,7 +19,10 @@ use mantra_data::SegmentedPopulation;
 use mantra_engine::SimulationReport;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use nca::{NcaCheckRequest, NcaCheckSummary, Provider};
-use records::{dose_times, observed_records, simulated_values, simulated_values_of, RecordKey};
+use records::{
+    dose_times, has_model_events, observed_records, simulated_values, simulated_values_of,
+    with_population_predictions, RecordKey,
+};
 use std::collections::BTreeMap;
 use vpc::{Stratify, VpcInputs, VpcRequest, VpcSummary, XVariable};
 
@@ -146,6 +149,9 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
                 F::Distribution(d) if d.is_discrete() => {
                     "a categorical check, `mantra.categorical-vpc-request/v1alpha1`"
                 }
+                F::MixedLikelihood if discrete_mixture(custom) => {
+                    "a categorical check, `mantra.categorical-vpc-request/v1alpha1`"
+                }
                 _ => "a check of its own, not built yet",
             }
         ))
@@ -155,7 +161,10 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
         F::Distribution(d) if d.is_discrete() => refused("discrete"),
         F::ExponentialTte => refused("time to event"),
         F::Distribution(d) if event_time_only(d) => refused("time to event"),
-        F::MixedLikelihood => refused("a mixture with point masses"),
+        F::MixedLikelihood if discrete_mixture(custom) => {
+            refused("a mixture of point masses and discrete distributions")
+        }
+        F::MixedLikelihood => refused("a mixture with a continuous component"),
         F::ObservedLagLikelihood => refused("conditional on the previous observation"),
         F::HiddenMarkovLikelihood => refused("a latent state chain"),
         F::Distribution(_) => Ok(None),
@@ -163,6 +172,41 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
             "endpoint `{}` has a custom likelihood, compared as a continuous variable",
             endpoint.id.0
         ))),
+    }
+}
+
+/// A plan with model-triggered events (issue #194) is checked only where the check reads no dose
+/// time of the design (issue #393): the doses its rules generate are not in the observed events and
+/// fall at another time in each replicate, so a time after dose or a dose number read from the
+/// design would not be the one the simulated value followed. `x: time`, covariate selections and
+/// strata read no dose.
+fn design_doses_are_complete(
+    plan: &ExecutableModelPlan,
+    x: XVariable,
+    selection: Option<&selection::RecordSelection>,
+) -> Result<(), String> {
+    if !has_model_events(plan) {
+        return Ok(());
+    }
+    let reads = if x == XVariable::TimeAfterDose {
+        Some("`x: time_after_dose`")
+    } else if selection.is_some_and(|s| s.doses.is_some()) {
+        Some("a selection by dose number (`select.doses`)")
+    } else if selection
+        .and_then(|s| s.time)
+        .is_some_and(|w| w.on == XVariable::TimeAfterDose)
+    {
+        Some("a time window after dose (`select.time.on: time_after_dose`)")
+    } else {
+        None
+    };
+    match reads {
+        None => Ok(()),
+        Some(what) => Err(format!(
+            "{what} reads the dose times of the observed design, and this model's `model_events` \
+             rules generate doses that are not in it and fall at another time in each replicate; \
+             check it against `x: time`, selecting records by time or by covariates"
+        )),
     }
 }
 
@@ -210,7 +254,11 @@ pub fn vpc(
         .position(|e| e.id.0 == endpoint)
         .expect("resolved above");
     let custom_note = continuous_endpoint(plan, index)?;
-    let records = observed_records(plan, population, policy)?;
+    design_doses_are_complete(plan, request.x, request.select.as_ref())?;
+    let mut records = observed_records(plan, population)?;
+    if request.correction != vpc::Correction::None {
+        with_population_predictions(plan, population, policy, &mut records)?;
+    }
     let mut x: BTreeMap<RecordKey, f64> = BTreeMap::new();
     let mut strata: BTreeMap<RecordKey, String> = BTreeMap::new();
     for subject in &population.subjects {
@@ -248,10 +296,11 @@ pub fn vpc(
     let mut reference_pred = None;
     let mut reference_simulated = None;
     if let Some(reference) = &reference {
-        let reference_records = observed_records(plan, reference.population, policy)?;
+        let mut reference_records = observed_records(plan, reference.population)?;
+        with_population_predictions(plan, reference.population, policy, &mut reference_records)?;
         let mut map = BTreeMap::new();
         for r in &reference_records {
-            map.insert(r.key(), r.pred);
+            map.insert(r.key(), r.pred.expect("filled above"));
         }
         let missing: Vec<String> = records
             .iter()
@@ -558,12 +607,32 @@ fn event_time_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<(), S
     }
 }
 
+/// The first component of a `mixed_likelihood` that is not discrete (a continuous library
+/// distribution), by its family's name; `None` where every component is a point mass or a discrete
+/// library distribution, so the mixture is a law of a discrete variable (issue #394).
+fn continuous_component(custom: &mantra_model::CompiledCustomLikelihood) -> Option<&'static str> {
+    use mantra_model::CompiledMixedSource as S;
+    let mixed = custom.mixed.as_ref()?;
+    mixed.components.iter().find_map(|c| match c.source {
+        S::PointMass(_) => None,
+        S::Distribution { family, .. } if family.is_discrete() => None,
+        S::Distribution { family, .. } => Some(family.name()),
+    })
+}
+
+/// Whether `custom` is a `mixed_likelihood` of point masses and discrete distributions alone.
+fn discrete_mixture(custom: &mantra_model::CompiledCustomLikelihood) -> bool {
+    custom.family == mantra_model::LikelihoodFamily::MixedLikelihood
+        && custom.mixed.is_some()
+        && continuous_component(custom).is_none()
+}
+
 /// The discrete families a categorical check reads.
 fn discrete_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<(), String> {
     use mantra_model::{LikelihoodFamily as F, ResidualError};
     let endpoint = &plan.endpoints[index];
-    let family = match &endpoint.residual {
-        ResidualError::Custom(custom) => custom.family,
+    let (family, custom) = match &endpoint.residual {
+        ResidualError::Custom(custom) => (custom.family, custom),
         _ => {
             return Err(format!(
                 "endpoint `{}` is continuous: a categorical check compares a discrete endpoint's \
@@ -575,6 +644,14 @@ fn discrete_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<(), Str
     match family {
         F::Poisson | F::NegativeBinomial | F::BernoulliLogit => Ok(()),
         F::Distribution(d) if d.is_discrete() => Ok(()),
+        F::MixedLikelihood if discrete_mixture(custom) => Ok(()),
+        F::MixedLikelihood => Err(format!(
+            "endpoint `{}` has a mixed_likelihood likelihood with a continuous component ({}), which \
+             is not discrete: a categorical check compares the categories of a mixture of point \
+             masses and discrete distributions",
+            endpoint.id.0,
+            continuous_component(custom).unwrap_or("its components not compiled"),
+        )),
         other => Err(format!(
             "endpoint `{}` has a {} likelihood, which is not discrete: a categorical check compares \
              the categories of a count, binary or ordinal endpoint",
@@ -625,7 +702,6 @@ fn prepare(
     x_variable: XVariable,
     stratify: Option<&Stratify>,
     selection: Option<&selection::RecordSelection>,
-    policy: &RuntimePolicy,
     family: fn(&ExecutableModelPlan, usize) -> Result<(), String>,
 ) -> Result<Prepared, String> {
     if sources.simulation.model_hash != sources.model_hash {
@@ -647,7 +723,8 @@ fn prepare(
         .position(|e| e.id.0 == endpoint)
         .expect("resolved above");
     family(plan, index)?;
-    let records = observed_records(plan, sources.population, policy)?;
+    design_doses_are_complete(plan, x_variable, selection)?;
+    let records = observed_records(plan, sources.population)?;
     let mut x = BTreeMap::new();
     let mut strata = BTreeMap::new();
     for subject in &sources.population.subjects {
@@ -739,7 +816,6 @@ fn failure_notes(simulation: &SimulationReport, grid_records: usize) -> Vec<Stri
 pub fn categorical_vpc(
     sources: VpcSources,
     request: &categorical::CategoricalVpcRequest,
-    policy: &RuntimePolicy,
 ) -> Result<categorical::CategoricalVpcSummary, String> {
     let prepared = prepare(
         &sources,
@@ -747,7 +823,6 @@ pub fn categorical_vpc(
         request.x,
         request.stratify.as_ref(),
         request.select.as_ref(),
-        policy,
         discrete_endpoint,
     )?;
     let mut summary = categorical::summarize(
@@ -778,7 +853,6 @@ pub fn categorical_vpc(
 pub fn survival_vpc(
     sources: VpcSources,
     request: &survival::SurvivalVpcRequest,
-    policy: &RuntimePolicy,
 ) -> Result<survival::SurvivalVpcSummary, String> {
     let prepared = prepare(
         &sources,
@@ -786,7 +860,6 @@ pub fn survival_vpc(
         XVariable::Time,
         request.stratify.as_ref(),
         request.select.as_ref(),
-        policy,
         event_time_endpoint,
     )?;
     let mut summary = survival::summarize(
@@ -833,7 +906,6 @@ fn valued_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<(), Strin
 pub fn derived_metric_vpc(
     sources: VpcSources,
     request: &derived::DerivedMetricVpcRequest,
-    policy: &RuntimePolicy,
 ) -> Result<derived::DerivedMetricVpcSummary, String> {
     if sources.simulation.model_hash != sources.model_hash {
         return Err(format!(
@@ -871,7 +943,16 @@ pub fn derived_metric_vpc(
             valued_endpoint(plan, index)?;
         }
     }
-    let records = observed_records(plan, sources.population, policy)?;
+    if has_model_events(plan) {
+        return Err(
+            "a derived-metric check reads the observed design's dose times (each metric's \
+             interpolation breaks at them), and this model's `model_events` rules generate doses \
+             that are not in it and fall at another time in each replicate; a continuous, \
+             categorical or Kaplan-Meier check against `x: time` reads no dose"
+                .into(),
+        );
+    }
+    let records = observed_records(plan, sources.population)?;
     records::predictive(sources.simulation)?;
     let replicates = sources.simulation.provenance.replicates;
     if replicates < 2 {

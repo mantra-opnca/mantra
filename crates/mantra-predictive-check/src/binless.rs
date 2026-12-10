@@ -356,7 +356,7 @@ pub(crate) fn stratum(
                         all_x.iter().map(|x| gaussian(*x, x_of(r), h)).collect();
                     let preds: Vec<Option<f64>> = records
                         .iter()
-                        .map(|q| q.pred.is_finite().then_some(q.pred))
+                        .map(|q| q.pred.filter(|p| p.is_finite()))
                         .collect();
                     let m = weighted_quantile(&weighted(&preds, &weights), 0.5).unwrap_or(f64::NAN);
                     (r.key(), m)
@@ -364,7 +364,10 @@ pub(crate) fn stratum(
                 .collect()
         }
         (Correction::Prediction { .. }, BinlessMethod::AdditiveQuantileRegression { lambda }) => {
-            let preds: Vec<f64> = records.iter().map(|r| r.pred).collect();
+            let preds: Vec<f64> = records
+                .iter()
+                .map(|r| r.pred.expect("a prediction-corrected check carries PRED"))
+                .collect();
             let (l, _) = choose_lambda(lambda, &all_x, &preds, 0.5)?;
             prediction_lambda = Some(l);
             let fit = quantile_spline(&all_x, &preds, 0.5, l)?;
@@ -379,14 +382,14 @@ pub(crate) fn stratum(
         match &request.correction {
             Correction::None => Some(y),
             Correction::Prediction { lower_bound: lb } => {
-                let d = r.pred - lb;
+                let d = r.pred? - lb;
                 let m = pred_median.get(&r.key()).copied().unwrap_or(f64::NAN);
                 (d.is_finite() && d > 0.0 && m.is_finite()).then(|| lb + (y - lb) * (m - lb) / d)
             }
             Correction::Reference { .. } => {
                 let r_ref = inputs.reference_pred?.get(&r.key()).copied()?;
-                (r.pred.is_finite() && r.pred > 0.0 && r_ref.is_finite())
-                    .then(|| y * r_ref / r.pred)
+                let pred = r.pred?;
+                (pred.is_finite() && pred > 0.0 && r_ref.is_finite()).then(|| y * r_ref / pred)
             }
         }
     };
@@ -399,7 +402,7 @@ pub(crate) fn stratum(
                 reason: format!(
                     "no valid {} correction (PRED {})",
                     request.correction.name(),
-                    r.pred
+                    crate::vpc::pred_text(r.pred)
                 ),
             });
             continue;
@@ -415,7 +418,8 @@ pub(crate) fn stratum(
     );
     let ratios = if variability {
         variability_ratios(request, &kept, inputs, |x, r, pred_ref| {
-            (r.pred > 0.0).then(|| x * pred_ref / r.pred)
+            let pred = r.pred?;
+            (pred > 0.0).then(|| x * pred_ref / pred)
         })
     } else {
         BTreeMap::new()

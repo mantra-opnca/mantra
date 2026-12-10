@@ -488,7 +488,7 @@ mod tests {
                         source_row: first_row + i,
                         endpoint: endpoint.into(),
                         time: t,
-                        pred: 1.0,
+                        pred: Some(1.0),
                         state: PredictionRecordState::Observed,
                         value: Some(1.0),
                         lloq: None,

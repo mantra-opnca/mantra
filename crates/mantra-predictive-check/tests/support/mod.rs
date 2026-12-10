@@ -94,7 +94,7 @@ pub fn observed(subject: &str, row: usize, endpoint: &str, time: f64, value: f64
         source_row: row,
         endpoint: endpoint.into(),
         time,
-        pred: 1.0,
+        pred: Some(1.0),
         state: PredictionRecordState::Observed,
         value: Some(value),
         lloq: None,

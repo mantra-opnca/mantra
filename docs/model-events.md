@@ -330,7 +330,11 @@ with two) emits nothing for that subject.
 Refused by name, each with its own test: transit dosing, `population_mixture`, `iov_lumped`, an
 individual parameter that reads the event time, a value that reads the state without `state_read`,
 and every command except
-`simulate`, `evaluate-population`, `fit`, `uncertainty` and `model-events` (`MODEL_EVENT_COMMANDS`). The entry points that
+`simulate`, `evaluate-population`, `fit`, `fit-pipeline`, `uncertainty`, `model-events` and `vpc`
+(`MODEL_EVENT_COMMANDS`). `vpc` (issue #393) compares the replicates' own generated events and reads
+no dose time of the design: an uncorrected check against `x: time`; `time_after_dose`, a dose-number
+or after-dose selection, a correction and a derived-metric check are refused by name
+(`docs/vpc.md`). The entry points that
 solve segments without carrying a generated stop (the checkpointed adjoint, the directional primitive,
 the decision probes) refuse a plan with rules by name; the occasion-aware loops carry them (stage 3).
 

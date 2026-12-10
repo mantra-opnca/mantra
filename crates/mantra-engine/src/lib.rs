@@ -4569,6 +4569,48 @@ pub(crate) fn observation_class_prediction(
     record: &mantra_data::EventRecord,
     prediction: f64,
 ) -> Result<Option<Prediction>> {
+    let Some(r) = observation_class_record(model, record)? else {
+        return Ok(None);
+    };
+    Ok(Some(Prediction {
+        state: None,
+        clocks: None,
+        subject: subject.subject.clone(),
+        time: record.time,
+        source_row: record.source_row,
+        endpoint: r.endpoint,
+        prediction,
+        record_state: r.record_state,
+        observation: r.observation,
+        lloq: r.lloq,
+        uloq: r.uloq,
+        exclusion_reason: r.exclusion_reason,
+        lag: None,
+        summary: None,
+    }))
+}
+
+/// An observation-class record as the design states it, with no prediction: its endpoint (an
+/// index into `ExecutableModelPlan::endpoints`), its record state, value and limits. A predictive
+/// check reads the design's records through this without running the model (issue #393).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ObservationClassRecord {
+    pub endpoint: usize,
+    pub record_state: PredictionRecordState,
+    pub observation: Option<f64>,
+    pub lloq: Option<f64>,
+    pub uloq: Option<f64>,
+    pub exclusion_reason: Option<String>,
+}
+
+/// The observation-class record `record` is (an observation, a censored, aggregate or missing
+/// observation, or an excluded one, each in its own record state), or `None` for any other record.
+/// The one mapping from an event to a record state: [`observation_class_prediction`] builds its
+/// rows from it.
+pub fn observation_class_record(
+    model: &ExecutableModelPlan,
+    record: &mantra_data::EventRecord,
+) -> Result<Option<ObservationClassRecord>> {
     let (record_state, observation, lloq, uloq, exclusion_reason) = match record.event {
         EventKind::Observation { value } => (
             PredictionRecordState::Observed,
@@ -4593,21 +4635,13 @@ pub(crate) fn observation_class_prediction(
         ),
         _ => return Ok(None),
     };
-    Ok(Some(Prediction {
-        state: None,
-        clocks: None,
-        subject: subject.subject.clone(),
-        time: record.time,
-        source_row: record.source_row,
+    Ok(Some(ObservationClassRecord {
         endpoint: model.endpoint_index(record.endpoint.as_ref())?,
-        prediction,
         record_state,
         observation,
         lloq,
         uloq,
         exclusion_reason,
-        lag: None,
-        summary: None,
     }))
 }
 

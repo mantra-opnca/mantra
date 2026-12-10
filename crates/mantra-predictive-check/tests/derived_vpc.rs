@@ -67,7 +67,7 @@ fn observed(subject: &str, row: usize, endpoint: &str, time: f64, value: f64) ->
         source_row: row,
         endpoint: endpoint.into(),
         time,
-        pred: 0.0,
+        pred: None,
         state: S::Observed,
         value: Some(value),
         lloq: None,

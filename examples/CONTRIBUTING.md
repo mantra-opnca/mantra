@@ -94,10 +94,11 @@ Every new runnable example must answer these, mostly in its README:
    - one figure per endpoint where there are several (`endpoint` in each request).
 
    Read the figure before committing it, and say in the README what it shows, including any
-   observed statistic outside its interval. `mantra vpc` refuses occasion-level, group-level and
-   population-mixture plans and models with `model_events` rules (issue #393), FREM models, hidden
-   Markov endpoints, and (in a categorical check) a `mixed_likelihood` endpoint (issue #394); say so
-   in the Limitations instead. `plot vpc` draws a linear y axis only (issue #395). Where a replicate
+   observed statistic outside its interval. An occasion-level, group-level, population-mixture or
+   model-events plan takes an uncorrected check only (`correction: none`; a model with `model_events`
+   rules also `x: time`, issue #393). A discrete `mixed_likelihood` takes a categorical check (issue
+   #394). `mantra vpc` refuses FREM models and hidden Markov endpoints; say so in the Limitations
+   instead. Where a replicate
    subject cannot be drawn, add `--capture-failures` to the simulation: the check keeps its records
    as absent values and marks its intervals unqualified.
 6. **Record the expectations.** Run `python3 examples/tools/examples.py refresh <slug>`, then read

@@ -5188,13 +5188,16 @@ struct Ctx<'a> {
 /// The commands taught model-triggered events (issue #194, `docs/model-events.md`): every other
 /// command that compiles a plan against a population refuses a model that declares rules by name
 /// rather than run it without the generated schedule.
-const MODEL_EVENT_COMMANDS: [&str; 6] = [
+const MODEL_EVENT_COMMANDS: [&str; 7] = [
     "simulate",
     "evaluate-population",
     "model-events",
     "fit",
     "fit-pipeline",
     "uncertainty",
+    // An uncorrected check against `x: time` (issue #393): the check itself refuses what reads the
+    // design's dose times or PRED (`mantra-predictive-check`'s `design_doses_are_complete`).
+    "vpc",
 ];
 
 /// The commands taught a FREM plan's joint objective (issue #212, `docs/frem.md`): every other
@@ -5469,9 +5472,10 @@ impl Ctx<'_> {
     /// lists none). A subject whose schedule is refused is counted, with the reason.
     fn model_event_summary(&self, document: &Value) -> Option<Value> {
         // A simulation records each replicate's generated events itself (`SimulationReport::
-        // model_events`): counts at one set of values would describe none of them, and they took
-        // the typed field's key (issue #399).
-        if matches!(self.command, "model-events" | "simulate") {
+        // model_events`), and a predictive check compares those replicates: counts at one set of
+        // values would describe none of them, and in a simulation they took the typed field's key
+        // (issue #399).
+        if matches!(self.command, "model-events" | "simulate" | "vpc") {
             return None;
         }
         let guard = self.model_events.borrow();

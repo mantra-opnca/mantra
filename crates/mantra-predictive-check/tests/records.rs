@@ -8,7 +8,7 @@ use mantra_engine::PredictionRecordState;
 use mantra_model::RuntimePolicy;
 use mantra_predictive_check::records::{
     observed_event_time, observed_records, predictive, simulated_event_time, simulated_value,
-    simulated_values, EventTime, SimulatedValue,
+    simulated_values, with_population_predictions, EventTime, SimulatedValue,
 };
 use mantra_predictive_check::vpc::{
     Binning, Correction, FailurePolicy, VpcRequest, XVariable, VPC_REQUEST_SCHEMA,
@@ -43,8 +43,7 @@ fn a_drawn_value_is_censored_as_its_template_record_is() {
 fn a_simulation_not_of_the_design_or_not_predictive_is_refused_by_name() {
     let model = fitted(support::CONTINUOUS);
     let population = population(support::EVENTS);
-    let policy = RuntimePolicy::default();
-    let records = observed_records(&model.plan, &population, &policy).unwrap();
+    let records = observed_records(&model.plan, &population).unwrap();
     let simulation = simulate(&model.plan, &population, config(2), &model.hash);
     let read = simulated_values(&simulation, &records, "DV").unwrap();
     assert_eq!((read.replicates, read.grid_records), (2, 0));
@@ -271,8 +270,9 @@ fn a_custom_likelihood_is_compared_as_a_continuous_variable_and_says_so() {
 }
 
 /// PRED is the prediction at zero random effects only on a single-level plan with no population
-/// mixture or FREM block; any other plan is refused by name, as docs/vpc.md states (issue #324: an
-/// occasion plan was read with its kappas silently at zero).
+/// mixture or FREM block; any other plan is refused by name when PRED is asked for, as docs/vpc.md
+/// states (issue #324: an occasion plan was read with its kappas silently at zero). The records
+/// themselves are listed on every plan, since an uncorrected check reads no PRED (issue #393).
 #[test]
 fn a_plan_whose_population_prediction_is_not_defined_is_refused_by_name() {
     let policy = RuntimePolicy::default();
@@ -300,15 +300,76 @@ fn a_plan_whose_population_prediction_is_not_defined_is_refused_by_name() {
     for (model, events, phrase) in cases {
         let model = fitted(model);
         let population = population(events);
-        let error = observed_records(&model.plan, &population, &policy).unwrap_err();
+        if model.plan.frem().is_some() {
+            let error = observed_records(&model.plan, &population).unwrap_err();
+            assert!(error.contains("does not read a FREM model"), "{error}");
+            continue;
+        }
+        let mut records = observed_records(&model.plan, &population).unwrap();
+        let observations = population
+            .subjects
+            .iter()
+            .flat_map(|s| &s.events)
+            .filter(|r| r.event.is_observation())
+            .count();
+        assert_eq!(records.len(), observations);
+        assert!(records.iter().all(|r| r.pred.is_none()));
+        let error = with_population_predictions(&model.plan, &population, &policy, &mut records)
+            .unwrap_err();
         assert!(error.contains(phrase), "{error}");
-        assert!(error.contains("defined for single-level plans"), "{error}");
+        assert!(
+            error.contains("reads the population prediction (PRED)"),
+            "{error}"
+        );
+        assert!(
+            error.contains("An uncorrected check (`correction: none`) reads no PRED"),
+            "{error}"
+        );
     }
-    // The single-level plan the other tests read passes the same guard.
+    // The single-level plan the other tests read: the records the model-free listing gives are the
+    // rows the model's own predictions carry (state, value, limits), and PRED is the prediction at
+    // zero random effects.
     let model = fitted(support::CONTINUOUS);
-    assert!(
-        !observed_records(&model.plan, &population(support::EVENTS), &policy)
+    let population = population(support::EVENTS);
+    let mut records = observed_records(&model.plan, &population).unwrap();
+    with_population_predictions(&model.plan, &population, &policy, &mut records).unwrap();
+    let zero = vec![0.0; model.plan.eta_dimension()];
+    let rows: Vec<_> = population
+        .subjects
+        .iter()
+        .flat_map(|s| {
+            mantra_engine::simulate_subject_predictions(
+                &model.plan,
+                s,
+                &zero,
+                policy.generic_ode_solver,
+            )
             .unwrap()
-            .is_empty()
-    );
+        })
+        .collect();
+    assert_eq!(records.len(), rows.len());
+    for (r, p) in records.iter().zip(&rows) {
+        assert_eq!(
+            (
+                &r.subject,
+                r.source_row,
+                r.time,
+                r.state,
+                r.value,
+                r.lloq,
+                r.uloq,
+                r.pred
+            ),
+            (
+                &p.subject.0,
+                p.source_row,
+                p.time,
+                p.record_state,
+                p.observation,
+                p.lloq,
+                p.uloq,
+                Some(p.prediction)
+            )
+        );
+    }
 }

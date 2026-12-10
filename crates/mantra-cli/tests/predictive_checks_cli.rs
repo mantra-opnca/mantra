@@ -901,3 +901,234 @@ fn a_check_refuses_a_simulation_it_cannot_read_and_a_request_it_cannot_parse() {
         );
     }
 }
+
+fn continuous_request(x: &str, correction: Value) -> Value {
+    json!({
+        "schema_version": "mantra.vpc-request/v1alpha1",
+        "x": {"kind": x},
+        "binning": {"kind": "distinct_x", "maximum": 40},
+        "quantiles": [0.05, 0.5, 0.95],
+        "quantile_type": "type7",
+        "interval": 0.9,
+        "correction": correction,
+        "minimum_records": 1,
+        "design_assumptions": "dosing and sampling as recorded",
+        "failure_policy": "keep_in_denominator"
+    })
+}
+
+/// Each time's observed values (every subject), the distinct-x bins of a check of `time`.
+fn observed_by_time(events: &Value) -> BTreeMap<String, Vec<f64>> {
+    let mut out: BTreeMap<String, Vec<f64>> = BTreeMap::new();
+    for values in observed_by_subject(events).values() {
+        for (t, v) in values {
+            out.entry(format!("{t}")).or_default().push(*v);
+        }
+    }
+    out
+}
+
+/// Issue #393: an uncorrected check reads no population prediction, so it is accepted on an
+/// occasion-, group-, mixture- or model-events plan, and its observed percentiles are those of the
+/// records themselves; a corrected check of the same plan is refused naming PRED, and a
+/// model-events plan refuses what reads the design's dose times.
+#[test]
+fn an_uncorrected_check_reads_any_latent_structure_and_a_corrected_one_needs_pred() {
+    let dir = scratch("structures");
+    let none = continuous_request("time", json!({"kind": "none"}));
+    let corrected = continuous_request("time", json!({"kind": "prediction", "lower_bound": 0.0}));
+    let (none, corrected) = (
+        write(&dir.join("none.json"), &none),
+        write(&dir.join("corrected.json"), &corrected),
+    );
+    let cases = [
+        (
+            "fixtures/one_compartment_oral_bounded_iov.model.json",
+            "fixtures/one_compartment_oral_iov.events.json",
+            "occasion-level random effects",
+        ),
+        (
+            "fixtures/one_compartment_iv_bolus_group_only.model.json",
+            "fixtures/one_compartment_iv_bolus_group_iov.events.json",
+            "group-level random effects",
+        ),
+        (
+            "validation/population_mixture/fixtures/two_class_recovery.model.json",
+            BASIC_EVENTS,
+            "a population mixture",
+        ),
+        (
+            "validation/model_events/fixtures/rescue.model.json",
+            "validation/model_events/fixtures/rescue.events.json",
+            "`model_events` rules",
+        ),
+    ];
+    for (k, (model, events, phrase)) in cases.into_iter().enumerate() {
+        let sim = simulate(model, events, &dir.join(format!("sim{k}.json")), false, &[]);
+        let summary = ok(&[
+            "vpc",
+            model,
+            events,
+            "--simulation",
+            &sim,
+            "--request",
+            &none,
+        ]);
+        assert_eq!(summary["kind"], "vpc", "{model}");
+        assert_eq!(summary["replicates"], 10, "{model}");
+        assert!(summary.get("model_events").is_none(), "{model}");
+        let by_time = observed_by_time(&read(Path::new(events)));
+        let mut compared = 0;
+        for bin in summary["strata"][0]["bins"].as_array().unwrap() {
+            let values = &by_time[&format!("{}", bin["x"].as_f64().unwrap())];
+            for (q, p) in [0.05, 0.5, 0.95].iter().enumerate() {
+                let observed = bin["observed"][q]["value"].as_f64().unwrap();
+                assert!(
+                    close(observed, q7(values, *p)),
+                    "{model}: {observed} {values:?}"
+                );
+                compared += 1;
+            }
+        }
+        assert!(compared > 0, "{model}");
+        let error = refused(&[
+            "vpc",
+            model,
+            events,
+            "--simulation",
+            &sim,
+            "--request",
+            &corrected,
+        ]);
+        assert!(error.contains(phrase), "{model}: {error}");
+        assert!(
+            error.contains("reads the population prediction (PRED)"),
+            "{error}"
+        );
+        assert!(
+            error.contains("An uncorrected check (`correction: none`) reads no PRED"),
+            "{error}"
+        );
+    }
+    // The rescue doses are not in the observed design and fall at another time in each replicate.
+    let (model, events, _) = cases[3];
+    let sim = s(&dir.join("sim3.json"));
+    let after_dose = continuous_request("time_after_dose", json!({"kind": "none"}));
+    let mut by_dose = continuous_request("time", json!({"kind": "none"}));
+    by_dose["select"] = json!({"doses": {"kind": "last"}});
+    for (name, request, phrase) in [
+        (
+            "after_dose",
+            after_dose,
+            "`x: time_after_dose` reads the dose times",
+        ),
+        (
+            "by_dose",
+            by_dose,
+            "a selection by dose number (`select.doses`) reads the dose times",
+        ),
+    ] {
+        let path = write(&dir.join(format!("{name}.json")), &request);
+        let error = refused(&[
+            "vpc",
+            model,
+            events,
+            "--simulation",
+            &sim,
+            "--request",
+            &path,
+        ]);
+        assert!(error.contains(phrase), "{error}");
+        assert!(
+            error.contains("`model_events` rules generate doses"),
+            "{error}"
+        );
+    }
+}
+
+/// Issue #394: a `mixed_likelihood` of point masses and discrete distributions (a zero-inflated
+/// Poisson) is a count: a categorical check reads it, with the observed counts of the records, and
+/// an ordinary VPC points to it. A mixture with a continuous component is refused by both, naming
+/// the component.
+#[test]
+fn a_discrete_mixture_is_checked_by_its_categories_and_a_continuous_component_is_named() {
+    let dir = scratch("mixtures");
+    let model = "validation/mixed_likelihoods/fixtures/zero_inflated_poisson.model.json";
+    let events = "validation/mixed_likelihoods/fixtures/zero_inflated_poisson.events.json";
+    let sim = simulate(model, events, &dir.join("sim.json"), false, &[]);
+    let mut request = categorical_request();
+    request["categories"] = json!({"kind": "counts", "maximum": 4});
+    let request = write(&dir.join("categorical.json"), &request);
+    let summary = ok(&[
+        "vpc",
+        model,
+        events,
+        "--simulation",
+        &sim,
+        "--request",
+        &request,
+    ]);
+    assert_eq!(summary["categories"], json!(["0", "1", "2", "3", ">= 4"]));
+    let by_time = observed_by_time(&read(Path::new(events)));
+    for bin in summary["strata"][0]["bins"].as_array().unwrap() {
+        let values = &by_time[&format!("{}", bin["x"].as_f64().unwrap())];
+        let mut counts = [0u64; 5];
+        for v in values {
+            counts[(*v as usize).min(4)] += 1;
+        }
+        assert_eq!(bin["observed_counts"], json!(counts));
+    }
+    let continuous = write(
+        &dir.join("continuous.json"),
+        &continuous_request("time", json!({"kind": "none"})),
+    );
+    let error = refused(&[
+        "vpc",
+        model,
+        events,
+        "--simulation",
+        &sim,
+        "--request",
+        &continuous,
+    ]);
+    assert!(
+        error.contains("(a mixture of point masses and discrete distributions)")
+            && error.contains("needs a categorical check"),
+        "{error}"
+    );
+    // A hurdle of a point mass at zero and a lognormal is not a count.
+    let mut hurdle = read(Path::new(model));
+    hurdle["scientific_model"]["endpoints"][0]["likelihood"]["components"][0] = json!({
+        "kind": "distribution", "family": "lognormal",
+        "parameters": {"mu": {"prediction": {}}, "sigma": {"constant": {"value": 0.5}}}
+    });
+    let hurdle = write(&dir.join("hurdle.model.json"), &hurdle);
+    let hurdle_sim = simulate(&hurdle, events, &dir.join("hurdle.sim.json"), false, &[]);
+    let error = refused(&[
+        "vpc",
+        &hurdle,
+        events,
+        "--simulation",
+        &hurdle_sim,
+        "--request",
+        &request,
+    ]);
+    assert!(
+        error.contains("has a mixed_likelihood likelihood with a continuous component (lognormal)"),
+        "{error}"
+    );
+    let error = refused(&[
+        "vpc",
+        &hurdle,
+        events,
+        "--simulation",
+        &hurdle_sim,
+        "--request",
+        &continuous,
+    ]);
+    assert!(
+        error.contains("(a mixture with a continuous component)")
+            && error.contains("a check of its own, not built yet"),
+        "{error}"
+    );
+}
