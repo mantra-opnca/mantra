@@ -256,3 +256,54 @@ fn rejected_candidates_report_why_they_failed() {
         }
     }
 }
+
+#[test]
+fn a_quasi_newton_fit_does_not_call_a_survival_shape_collapsed() {
+    // Issue #390: a fitter that assembles no metric reads the expected-information blocks once at
+    // the point it reports. The prediction-bound Fisher weight of `weibull_ph` does not depend on
+    // its shape, so the expected residual block is exactly zero there (issue #200); read without
+    // the empirical repair the metric fitters use, the shape was reported as "a variance or a scale
+    // going to zero" and the fit's uncertainty unqualified. Fails under that reading.
+    use mantra_fit::{fit_with_optimizer, FitConfig};
+    use mantra_model::RuntimePolicy;
+    let s = scenarios()
+        .into_iter()
+        .find(|s| s.label.starts_with("weibull_ph"))
+        .unwrap();
+    let draws = simulate(&s, 120, 1);
+    let population = fit_population(&s, &draws);
+    let config = FitConfig {
+        max_iterations: 150,
+        ..FitConfig::default()
+    };
+    let fit = fit_with_optimizer(
+        OptimizerKind::Bfgs,
+        &start_plan(&s),
+        &population,
+        &RuntimePolicy::default(),
+        &config,
+    )
+    .unwrap();
+    assert!(fit.converged, "{:?}", fit.boundary_diagnostics);
+    // The scenario simulates no random effects, so its Omega variance does collapse and is
+    // reported; the shape is informed by the scores and is not.
+    assert!(
+        !fit.boundary_diagnostics.iter().any(|line| line
+            .contains("of the residual-error expected-information block have negligible")),
+        "{:?}",
+        fit.boundary_diagnostics
+    );
+    assert!(
+        fit.boundary_diagnostics
+            .iter()
+            .any(|line| line.contains("of the Omega expected-information block have negligible")),
+        "{:?}",
+        fit.boundary_diagnostics
+    );
+    // A quasi-Newton fit steps with no metric, so it has no metric provenance either.
+    assert!(
+        fit.fit_metric_provenance.is_empty(),
+        "{:?}",
+        fit.fit_metric_provenance
+    );
+}

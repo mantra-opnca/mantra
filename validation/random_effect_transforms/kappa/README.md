@@ -56,7 +56,7 @@ is collinear with `CL`.
 `latent = 0` block is numerically rank-deficient (`fixed_effect_metric_is_degenerate`, shared with
 the eta path), the whole fixed block is replaced by conditional Gauss-Newton at each subject's joint
 `[eta; kappa]` mode (`occasion_fixed_information_at_conditional_modes`). The switch count is
-reported in `boundary_diagnostics`. On any model where the `latent = 0` block has full rank the
+reported in `fit_metric_provenance` (issue #390; it was a `boundary_diagnostics` line before). On any model where the `latent = 0` block has full rank the
 metric is bit-for-bit unchanged (asserted by a test). After the change the `tukey_g_h` fit converges
 and the shash fit reaches within a fraction of a nat of the `iov_lumped` optimum (section 4).
 
@@ -134,14 +134,14 @@ the ridge, the same reason its median `CL exp(sinh(eps/delta))` is the quantity 
 identity, `0.08` shash, `0.45` tukey), so they are not comparable across arms.
 <!-- pi-prose:end -->
 (ii) The metric is
-an expected-information *block product*, not an observed Hessian, and its fixed block at the
-conditional mode is a Gauss-Newton curvature that ignores the mode's dependence on the fixed
-effects; no coverage study was run, so these are reported SDs, not validated intervals. (iii) The
-declared arms report `status = warning`, `qualified = false`: `Auto`'s switch note is a
-`boundary_diagnostics` entry, and the uncertainty qualification treats any boundary diagnostic as
-disqualifying. The eta path (`uncertainty.rs`) behaves identically. That is stricter than the note
-deserves (it records a better metric, not a boundary), but changing the qualification rule for
-both paths is outside this issue; the verifier asserts the current behavior so a change is noticed.
+an expected-information *block product*, not an observed Hessian, and its fixed block is the
+linearized marginal law's information `dmu^T V^-1 dmu` at each unit's joint conditional mode (issue
+#330, which replaced the conditional Gauss-Newton block this section first described), which
+ignores the mode's dependence on the fixed effects; no coverage study was run, so these are reported SDs, not validated intervals. (iii) Every
+arm reports `status = ok`. Until issue #390 the declared arms reported `warning`, `qualified =
+false`, because `Auto`'s switch note was a `boundary_diagnostics` entry and the qualification
+treats any boundary diagnostic as disqualifying; the note says how the fit's own metric was built,
+not where the fit is, so it is now `fit_metric_provenance`, on the eta path as on this one.
 
 ### SHASH on a kappa under the occasion fitter
 

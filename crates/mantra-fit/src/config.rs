@@ -424,7 +424,7 @@ pub enum FixedEffectMetric {
     /// ([`fixed_effect_metric_is_degenerate`]), where the whole block is replaced by
     /// `ConditionalGaussNewton` — never a per-coordinate mix of the two sources. Identical to the
     /// historical eta=0 metric bit for bit wherever the eta=0 block has full numerical rank;
-    /// every switch is counted and reported in `FitResult::boundary_diagnostics`. The default
+    /// every switch is counted and reported in `FitResult::fit_metric_provenance`. The default
     /// since issue #190's decision gate.
     #[default]
     Auto,

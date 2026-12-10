@@ -158,9 +158,11 @@ fn population_mixture_naive_control_does_not_separate() {
         diagnostics.contains("Omega is near-singular"),
         "the result should say that this optimum has a nearly singular Omega: {diagnostics}"
     );
+    let provenance = result.fit_metric_provenance.join("\n");
     assert!(
         diagnostics.contains("expected-information metric block had a coordinate with negligible")
-            && !diagnostics.contains("replaced by the empirical"),
+            && !diagnostics.contains("replaced by the empirical")
+            && !provenance.contains("replaced by the empirical"),
         "the Omega metric block should stay the expected information on a collapsing variance, \
          and the result should say a coordinate was left to the ridge: {diagnostics}"
     );

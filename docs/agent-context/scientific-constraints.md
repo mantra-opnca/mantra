@@ -158,7 +158,14 @@ eigenvalue, the repository's existing null convention, the ridge taken and an ou
 that factors with full numerical rank gives a qualified report and takes no ridge; any other takes the
 ridge schedule, whether or not it factors as it is (issue #297: a null's eigenvalue is rounding, so its
 covariance is the ridge's, never rounding's), and still gives its covariance, named by a `metric_*`
-diagnostic, unqualified. An
+diagnostic, unqualified. A fit's own metric is a preconditioner, so how it was built (a Monte
+Carlo score outer product, an empirical block standing in for an expected one, a damped block, an
+`Auto` fixed-effect switch) is the result's `fit_metric_provenance` and never unqualifies a report
+whose own metric qualifies; only what a fit says of the point it reports (`boundary_diagnostics`:
+stopped-short or failed modes, a covariance boundary, an uninformed coordinate, the
+conditional-Hessian audit) does (issue #390). A fitter that assembles no metric reads its Omega
+and residual blocks at the fitted point by the same empirical repair, so a survival family's shape
+is not called collapsed under `bfgs`. An
 observed Hessian's directions are classified by a reference, never by its own eigenvalues (issue #297):
 the same operator with modes solved `1e-5` of `eta_tolerance` tighter, at the stationary point Newton
 steps over its informed directions reach, each only where its predicted decrease is within the

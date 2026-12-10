@@ -139,6 +139,13 @@ pub struct FitResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uncertainty_unavailable: Option<String>,
     pub boundary_diagnostics: Vec<String>,
+    /// How the fit's own metric, the preconditioner it stepped with, was built where that is
+    /// worth saying (issue #390): a Monte Carlo score outer product, an empirical block standing in
+    /// for an expected one, a damped block, an `Auto` fixed-effect switch. These describe the path
+    /// the fit took, not the point it reports, so unlike `boundary_diagnostics` they never
+    /// unqualify an uncertainty report. Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fit_metric_provenance: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diagnostics: Option<PopulationDiagnostics>,
     /// Why the fit has no diagnostics report where its model class is one diagnostics serve:

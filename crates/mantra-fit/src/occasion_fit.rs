@@ -368,6 +368,13 @@ pub struct OccasionFitResult {
     pub converged: bool,
     pub iterations: Vec<FitIteration>,
     pub boundary_diagnostics: Vec<String>,
+    /// How the fit's own metric, the preconditioner it stepped with, was built where that is
+    /// worth saying (issue #390): a Monte Carlo score outer product, an empirical block standing in
+    /// for an expected one, a damped block, an `Auto` fixed-effect switch. These describe the path
+    /// the fit took, not the point it reports, so unlike `boundary_diagnostics` they never
+    /// unqualify an uncertainty report. Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fit_metric_provenance: Vec<String>,
     pub counters: OccasionFitCounters,
     /// Subjects whose mode search had not converged at the final point.
     pub non_converged_subjects: usize,
@@ -1252,9 +1259,11 @@ fn fit_occasion_in_region(
         crate::finalize::uninformed_occasion_block_diagnostics,
         fit.covariance_pivot_floor()?,
     )?;
+    // How the fit's own metric was built (issue #390): never a boundary finding.
+    let mut fit_metric_provenance = Vec::new();
     let (eta_zero_assemblies, conditional_assemblies) = crate::auto_fixed_metric_assemblies();
     if fit.fixed_effect_metric == FixedEffectMetric::Auto && conditional_assemblies > 0 {
-        boundary_diagnostics.push(format!(
+        fit_metric_provenance.push(format!(
             "fixed_effect_metric = Auto replaced the latent=0 expected-information fixed-effect \
              metric block with conditional Gauss-Newton at each subject's joint [eta; kappa] mode \
              in {conditional_assemblies} of {} metric assemblies, because the latent=0 block was \
@@ -1266,7 +1275,7 @@ fn fit_occasion_in_region(
     }
     let (monte_carlo_assemblies, monte_carlo_failed) = crate::monte_carlo_metric_counts();
     if monte_carlo_assemblies > 0 {
-        boundary_diagnostics.push(format!(
+        fit_metric_provenance.push(format!(
             "the metric came from the Monte Carlo score outer product of the occasion-aware closure in \
              {monte_carlo_assemblies} assemblies ({} simulated population replicates each, seed {}): \
              the likelihood has no usable per-record Fisher weight (a latent chain, or a family with \
@@ -1277,7 +1286,7 @@ fn fit_occasion_in_region(
         ));
     }
     if monte_carlo_failed > 0 {
-        boundary_diagnostics.push(format!(
+        fit_metric_provenance.push(format!(
             "{monte_carlo_failed} simulated subject evaluation(s) failed while assembling the Monte \
              Carlo metric and were left out of its averages"
         ));
@@ -1422,6 +1431,7 @@ default; omega/pi fallback step {fallback_step:e})"
         converged,
         iterations: trace,
         boundary_diagnostics,
+        fit_metric_provenance,
         counters,
         stopped_at_noise_floor: outcome.stopped_at_noise_floor,
         non_converged_subjects: current_eval.non_converged_subjects,
@@ -3238,7 +3248,7 @@ pub(crate) mod tests {
         };
         let switched = |result: &OccasionFitResult| {
             result
-                .boundary_diagnostics
+                .fit_metric_provenance
                 .iter()
                 .any(|line| line.contains("fixed_effect_metric = Auto replaced"))
         };

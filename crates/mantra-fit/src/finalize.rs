@@ -567,7 +567,11 @@ pub(crate) fn uninformed_blocks_at_the_fitted_point(
 }
 
 /// [`uninformed_blocks_at_the_fitted_point`] for a single-level fit whose optimizer assembled no
-/// metric: the Omega and residual expected-information blocks at the fitted model.
+/// metric: the Omega and residual expected-information blocks at the fitted model, each chosen by
+/// the rule the metric fitters use (`expected_block_or_empirical_repair`, issue #272), so the
+/// empirical scores inform a coordinate the expectation cannot see (a survival family's shape,
+/// issue #200) here as they do under `rtr` (issue #390), and only a coordinate neither informs is
+/// reported as collapsed.
 fn single_level_uninformed_blocks_at_the_fitted_point(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -576,25 +580,51 @@ fn single_level_uninformed_blocks_at_the_fitted_point(
     cache: Option<&SubjectModeCache>,
 ) -> Vec<String> {
     use crate::chart_units::ChartBlock;
+    use crate::metric_blocks::{
+        empirical_score_omega_metric, empirical_score_residual_metric,
+        expected_block_or_empirical_repair,
+    };
+    thread_local! {
+        // The repair's count, which no fit reports: this assembly is an assessment of the point,
+        // not a metric the fit stepped with.
+        static AT_THE_FITTED_POINT: std::cell::RefCell<BlockMetricAssemblies> =
+            const { std::cell::RefCell::new(BlockMetricAssemblies::NONE) };
+    }
     let step = config.finite_difference_step;
+    let approximation = config.marginal_approximation;
     let blocks = (|| {
+        let omega = expected_block_or_empirical_repair(
+            mantra_information::expected_information_omega_log_cholesky_metric_cached(
+                model, population, policy, step, cache,
+            )?
+            .values,
+            &crate::chart_units::omega_chart_units(model),
+            &AT_THE_FITTED_POINT,
+            || empirical_score_omega_metric(model, population, policy, approximation, step, cache),
+        )?;
+        let residual =
+            mantra_information::expected_information_residual_log_positive_metric_cached(
+                model, population, policy, step, cache,
+            )?
+            .values;
+        let residual = expected_block_or_empirical_repair(
+            residual.clone(),
+            &crate::chart_units::unit_free(residual.len()),
+            &AT_THE_FITTED_POINT,
+            || {
+                empirical_score_residual_metric(
+                    model,
+                    population,
+                    policy,
+                    approximation,
+                    step,
+                    cache,
+                )
+            },
+        )?;
         Ok(vec![
-            (
-                "Omega",
-                ChartBlock::Omega,
-                mantra_information::expected_information_omega_log_cholesky_metric_cached(
-                    model, population, policy, step, cache,
-                )?
-                .values,
-            ),
-            (
-                "residual-error",
-                ChartBlock::Residual,
-                mantra_information::expected_information_residual_log_positive_metric_cached(
-                    model, population, policy, step, cache,
-                )?
-                .values,
-            ),
+            ("Omega", ChartBlock::Omega, omega),
+            ("residual-error", ChartBlock::Residual, residual),
         ])
     })();
     uninformed_blocks_at_the_fitted_point(model, blocks)
@@ -747,6 +777,9 @@ pub(crate) fn finalize_result(
                 .join(", ")
         ));
     }
+    // How the fit's own metric was built (issue #390): the path, not the point, so never a
+    // boundary finding and never a reason to unqualify an uncertainty report.
+    let mut fit_metric_provenance = Vec::new();
     let metric_damped = damped_metric_blocks();
     if !metric_damped.is_empty() {
         let max_regularization = metric_damped
@@ -755,7 +788,7 @@ pub(crate) fn finalize_result(
             .fold(0.0_f64, f64::max);
         let blocks: std::collections::BTreeSet<&str> =
             metric_damped.iter().map(|(b, _)| *b).collect();
-        boundary_diagnostics.push(format!(
+        fit_metric_provenance.push(format!(
             "{} required damping to keep numerically positive definite while assembling the \
              expected-information metric during fitting (max regularization {:.3e}); the \
              affected block's metric contribution to the preconditioner was regularized rather \
@@ -788,7 +821,7 @@ pub(crate) fn finalize_result(
         ));
     }
     if residual.empirical > 0 {
-        boundary_diagnostics.push(format!(
+        fit_metric_provenance.push(format!(
             "the residual-error metric block was replaced by the empirical outer-product-of-scores \
              information in {} of {} metric assemblies, because its \
              expected-information block was numerically degenerate there (a residual parameter, \
@@ -807,7 +840,7 @@ pub(crate) fn finalize_result(
         ));
     }
     if omega.empirical > 0 {
-        boundary_diagnostics.push(format!(
+        fit_metric_provenance.push(format!(
             "the Omega metric block was replaced by the empirical outer-product-of-scores \
              information in {} of {} metric assemblies, because its expected-\
              information block was numerically degenerate there (a random effect referenced only \
@@ -830,7 +863,7 @@ pub(crate) fn finalize_result(
     if config.fixed_effect_metric == FixedEffectMetric::Auto {
         let (eta_zero, switched) = auto_fixed_metric_assemblies();
         if switched > 0 {
-            boundary_diagnostics.push(format!(
+            fit_metric_provenance.push(format!(
                 "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric \
                  block with conditional Gauss-Newton at the accepted iterate's conditional modes \
                  in {switched} of {} metric assemblies, because the eta=0 block was numerically \
@@ -848,7 +881,7 @@ pub(crate) fn finalize_result(
         FixedEffectMetric::Auto => auto_fixed_metric_assemblies().1 == 0,
     };
     if monte_carlo_assemblies > 0 {
-        boundary_diagnostics.push(format!(
+        fit_metric_provenance.push(format!(
             "the metric came from the Monte Carlo score outer product in {monte_carlo_assemblies} \
              assemblies ({MONTE_CARLO_METRIC_SAMPLES} simulated population replicates each, seed \
              {MONTE_CARLO_METRIC_SEED}): the likelihood has no usable per-record Fisher weight (a \
@@ -859,14 +892,14 @@ pub(crate) fn finalize_result(
     }
     let failed_draws = MONTE_CARLO_METRIC_FAILED_DRAWS.with(|c| *c.borrow());
     if failed_draws > 0 {
-        boundary_diagnostics.push(format!(
+        fit_metric_provenance.push(format!(
             "{failed_draws} simulated subject evaluation(s) failed while assembling the Monte Carlo \
              metric and were left out of its averages (a conditional-mode search that diverged on \
              simulated data); the metric is a preconditioner, so the fit itself is unaffected"
         ));
     }
     if let Some(record) = crate::metric_blocks::take_monte_carlo_block_record() {
-        boundary_diagnostics.extend(record.messages);
+        fit_metric_provenance.extend(record.messages);
     }
     let metric = if monte_carlo_assemblies > 0 {
         format!(
@@ -969,6 +1002,7 @@ pub(crate) fn finalize_result(
         uncertainty: None,
         uncertainty_unavailable: None,
         boundary_diagnostics,
+        fit_metric_provenance,
         diagnostics,
         diagnostics_unavailable,
         population_evaluation,

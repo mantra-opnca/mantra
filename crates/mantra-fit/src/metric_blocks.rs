@@ -1046,8 +1046,10 @@ impl BlockMetricAssemblies {
 /// zero in its log chart, where both blocks decay together — and the expected block stays: the
 /// replacement would repair nothing while exchanging every other entry of the block for an outer
 /// product of a few subjects' scores, which is not the expected information of a misspecified
-/// model. Either way the choice is counted in `assemblies` and reported in
-/// `FitResult::boundary_diagnostics`. What an uninformed coordinate's own entry then is belongs
+/// model. Either way the choice is counted in `assemblies`: a replacement is reported in
+/// `FitResult::fit_metric_provenance` (how the fit's metric was built, issue #390), a block kept
+/// with an uninformed coordinate in `FitResult::boundary_diagnostics` (a finding about the data).
+/// What an uninformed coordinate's own entry then is belongs
 /// to the block: the Omega block gives it the random effects' own information
 /// ([`random_effect_information_diagonal`], issue #280), the residual block leaves it to the
 /// metric ridge.
@@ -1081,7 +1083,7 @@ pub(crate) fn expected_block_or_empirical_repair(
 /// (outer-product-of-scores) information `S_ab = sum_i s_ia s_ib`, with `s_ia` the central
 /// finite-difference derivative of subject `i`'s Laplace NLL in residual log-coordinate `a`.
 /// It is positive semidefinite, a property of the observed data rather than an expectation, and
-/// every switch is counted and reported in `FitResult::boundary_diagnostics`.
+/// every switch is counted and reported in `FitResult::fit_metric_provenance`.
 pub(crate) fn residual_expected_information_metric(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,

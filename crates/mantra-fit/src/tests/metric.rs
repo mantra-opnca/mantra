@@ -493,11 +493,17 @@ fn auto_fixed_effect_metric_switches_on_a_transform_model_and_reports_it() {
         &config,
     )
     .unwrap();
+    // How the fit's metric was built is provenance, never a boundary finding (issue #390).
     assert!(
-        fit.boundary_diagnostics
+        fit.fit_metric_provenance
             .iter()
-            .any(|d| d.contains("fixed_effect_metric = Auto replaced")),
-        "{:?}",
+            .any(|d| d.contains("fixed_effect_metric = Auto replaced"))
+            && !fit
+                .boundary_diagnostics
+                .iter()
+                .any(|d| d.contains("fixed_effect_metric = Auto replaced")),
+        "{:?} {:?}",
+        fit.fit_metric_provenance,
         fit.boundary_diagnostics
     );
     assert!(fit

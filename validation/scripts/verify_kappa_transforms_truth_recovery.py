@@ -29,14 +29,13 @@ Checks, each of which fails under a plausible wrong implementation:
 7. `mantra diagnostics --enable-shash` (an independent CLI evaluation) agrees with the fit's own
    embedded diagnostic about which side of the Gaussianity threshold each fit falls on.
 8. The occasion fit's default parameter uncertainty (expected-block-product geometry metric) is
-   finite and sensible for every parameter, shape parameters included, and its provenance says which
-   fixed-effect block it used. Before the uncertainty metric used the same conditional fallback, a
+   finite and sensible for every parameter, shape parameters included, and its fixed-effect block
+   is the linearized marginal law's information at each unit's joint conditional mode (issue #330). Before the uncertainty metric used the same conditional fallback, a
    `tukey_g_h` shape parameter's metric row was the ridge alone (`1e-6`), giving a coordinate
    variance of `1e6`, and shash's `CL` a standard deviation of ~18 -- an SD that is checked here to
-   be far below that. The report's `status` is `warning` (not `ok`) for the declared arms because
-   `Auto`'s switch note is itself a `boundary_diagnostics` entry, which the uncertainty
-   qualification treats as disqualifying (the eta path behaves identically); this is asserted so a
-   change is noticed, not endorsed.
+   be far below that. The report's `status` is `ok` for every arm: `Auto`'s switch note says how the
+   fit's own metric was built, so it is `fit_metric_provenance`, not a boundary diagnostic, and
+   does not unqualify the report (issue #390; before it, the declared arms were `warning`).
 """
 
 import json
@@ -137,6 +136,7 @@ def main():
             "parameters": {p["id"]: p["value"] for p in report["model"]["parameters"]},
             "pi": report["model"]["random_effects"][1]["covariance"][0][0],
             "boundary_diagnostics": report["boundary_diagnostics"],
+            "fit_metric_provenance": report.get("fit_metric_provenance", []),
         }
 
     # 1. Identity leaves the shape in the kappa EBEs.
@@ -177,8 +177,9 @@ def main():
     assert abs(shash_median_cl / lumped_median_cl - 1.0) < 0.05
     # 6. Auto switched, and said so.
     for name in ("declared_shash", "declared_tukey_g_h"):
-        assert any("fixed_effect_metric = Auto replaced" in line for line in rows[name]["boundary_diagnostics"]), rows[name]["boundary_diagnostics"]
-    assert not any("fixed_effect_metric = Auto replaced" in line for line in rows["identity"]["boundary_diagnostics"])
+        assert any("fixed_effect_metric = Auto replaced" in line for line in rows[name]["fit_metric_provenance"]), rows[name]["fit_metric_provenance"]
+        assert not any("fixed_effect_metric = Auto replaced" in line for line in rows[name]["boundary_diagnostics"]), rows[name]["boundary_diagnostics"]
+    assert not any("fixed_effect_metric = Auto replaced" in line for line in rows["identity"]["fit_metric_provenance"])
     # 7. Independent CLI evaluation agrees on which side of the threshold each fit is on.
     for name, report in (("identity", identity), ("declared_shash", shash), ("declared_tukey_g_h", tukey)):
         cli_p = cli_diagnostics_score_p(report, name)
@@ -194,13 +195,15 @@ def main():
             sd = summary["standard_deviation"]
             assert math.isfinite(sd) and sd > 0.0, (name, parameter_name, sd)
         expectation = uncertainty["provenance"]["metric"]["expectation"]
-        declared = name != "identity"
-        assert ("conditional Gauss-Newton" in expectation) == declared, (name, expectation)
-        assert uncertainty["status"] == ("warning" if declared else "ok"), (name, uncertainty["status"])
+        # Issue #330: every arm's fixed block is the linearized marginal law's information at each
+        # unit's own joint conditional mode, which carries the random effects' variance; the fit's
+        # own metric (step 6) is what differs between the arms.
+        assert "dmu^T V^-1 dmu at each unit's own joint conditional mode" in expectation, (name, expectation)
+        assert uncertainty["status"] == "ok", (name, uncertainty["status"])
         rows[name]["uncertainty"] = {
             "status": uncertainty["status"],
             "qualified": uncertainty["qualification"]["qualified"],
-            "fixed_block": "conditional_gauss_newton" if declared else "latent_zero_expected",
+            "fixed_block": "linearized_marginal_at_conditional_modes",
             "natural_standard_deviations": {k: v["standard_deviation"] for k, v in summaries.items()},
         }
     tukey_sd = rows["declared_tukey_g_h"]["uncertainty"]["natural_standard_deviations"]

@@ -1887,6 +1887,7 @@ mod tests {
             uncertainty: None,
             uncertainty_unavailable: None,
             boundary_diagnostics: Vec::new(),
+            fit_metric_provenance: Vec::new(),
             diagnostics: None,
             population_evaluation,
             held: None,
@@ -1902,6 +1903,29 @@ mod tests {
             objective_decomposition: None,
         };
         (fit, population, policy)
+    }
+
+    /// How the fit's own metric was built is provenance, not a finding about the point it
+    /// reports (issue #390): a Monte Carlo or empirical metric note leaves the fit qualified, a
+    /// boundary finding does not. Fails under a qualification that reads the provenance lines, as
+    /// it did when they were boundary diagnostics.
+    #[test]
+    fn a_fit_metric_provenance_line_leaves_the_fit_qualified_and_a_boundary_line_does_not() {
+        let package = replicated_package();
+        let (mut fit, population, _) = fit_at_start(&package);
+        fit.converged = true;
+        fit.fit_metric_provenance = vec![
+            "the metric came from the Monte Carlo score outer product in 3 assemblies".into(),
+            "the residual-error metric block was replaced by the empirical \
+             outer-product-of-scores information in 1 of 3 metric assemblies"
+                .into(),
+        ];
+        let qualification = fit_qualification(&fit, &population);
+        assert!(qualification.no_boundary_diagnostics);
+        assert!(qualification.boundary_diagnostics.is_empty());
+        fit.boundary_diagnostics = vec!["Omega is near-singular".into()];
+        let qualification = fit_qualification(&fit, &population);
+        assert!(!qualification.no_boundary_diagnostics);
     }
 
     #[test]
@@ -1994,6 +2018,7 @@ mod tests {
             uncertainty: None,
             uncertainty_unavailable: None,
             boundary_diagnostics: Vec::new(),
+            fit_metric_provenance: Vec::new(),
             diagnostics: None,
             population_evaluation,
             held: held_model.held_parameter_request(),
