@@ -472,4 +472,7 @@ fn an_endpoint_observing_an_undeclared_output_is_missing_with_the_leaf_that_decl
     let status = mantra_authoring::package_status(&package);
     assert!(status.missing.is_empty(), "{:?}", status.missing);
     assert!(status.ready, "{:?}", status.compile_error);
+    // `show` prints the prediction in the form `add-endpoint --prediction` takes.
+    let text = mantra_authoring::render::render(&package);
+    assert!(text.contains("  DV: PK output=CONC — "), "{text}");
 }

@@ -316,7 +316,7 @@ pub fn render(package: &ModelPackage) -> String {
             "  {}: {} {} — {kind}({})",
             scalar(&endpoint["id"]),
             scalar(&endpoint["component"]),
-            scalar(&endpoint["prediction"]),
+            prediction(&endpoint["prediction"]),
             fields.join(", ")
         );
     }
@@ -488,4 +488,15 @@ pub fn render(package: &ModelPackage) -> String {
         }
     }
     out
+}
+
+/// An endpoint's prediction in the form `mantra model add-endpoint --prediction` takes:
+/// `central_concentration`, `compartment=ID` or `output=ID` (issue #396).
+fn prediction(value: &Value) -> String {
+    for key in ["compartment", "output"] {
+        if let Some(id) = value.get(key).and_then(|v| v["id"].as_str()) {
+            return format!("{key}={id}");
+        }
+    }
+    scalar(value)
 }
