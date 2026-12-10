@@ -219,6 +219,26 @@ fn what_a_bank_cannot_be_built_from_is_refused_by_name() {
     let mut unreported = base.fit.clone();
     unreported.uncertainty = None;
     assert!(try_build(&covariance_request(), &unreported).contains("no uncertainty report"));
+    // A penalized estimate (issue #368) is not the marginal fit a bank's terms are taken at.
+    let mut penalized = base.fit.clone();
+    penalized.group_lasso = Some(Box::new(
+        serde_json::from_value(json!({
+            "objective": "lasso(LaplaceContinuous)",
+            "components": {"likelihood": 0.5, "penalty": 1.0, "total": 1.5},
+            "lambda": 0.5,
+            "groups": [],
+            "units": {},
+            "kkt_residual": 0.0,
+            "kkt_tolerance": 1e-4,
+            "iterations": 1,
+            "settled": true,
+            "path": [],
+            "note": "A penalized estimate."
+        }))
+        .unwrap(),
+    ));
+    assert!(try_build(&covariance_request(), &penalized)
+        .contains("it is a penalized estimate, lasso(LaplaceContinuous), not a marginal fit"));
     // Request-level refusals.
     let mut twice = covariance_request();
     twice.bank.axes = vec!["CL".into(), "CL".into()];

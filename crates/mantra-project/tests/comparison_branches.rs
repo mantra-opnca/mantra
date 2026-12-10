@@ -828,3 +828,55 @@ fn a_rewritten_bundle_the_verifier_refuses_is_an_error_naming_the_verifier_s_fin
     assert!(error.contains("model ID mismatch"), "{error}");
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// A group-LASSO fit (issue #368) records its penalty as the comparison's tenth check, so two
+/// fits under different penalties or groups are never ranked together, and it takes no
+/// information criterion. Wrong implementation: the penalty left out of the check value (two
+/// lambdas compare as one), or an information criterion read from a penalized objective.
+#[test]
+fn a_group_lasso_fit_records_its_penalty_and_takes_no_information_criterion() {
+    let record = |lambda: f64| -> mantra_fit::group_lasso::GroupLassoRecord {
+        serde_json::from_value(json!({
+            "objective": "lasso(LaplaceContinuous)",
+            "components": {"likelihood": 0.5, "penalty": 1.0, "total": 1.5},
+            "lambda": lambda,
+            "groups": [{
+                "id": "CL~WT", "parameters": ["BETA_CL"], "weight": 1.0,
+                "norm": 0.6, "zeroed": false, "kkt_residual": 1e-6
+            }],
+            "units": {"BETA_CL": 2.0},
+            "kkt_residual": 1e-6,
+            "kkt_tolerance": 1e-4,
+            "iterations": 9,
+            "settled": true,
+            "path": [],
+            "note": "A penalized estimate at one declared penalty."
+        }))
+        .unwrap()
+    };
+    let value_of = |fit: &LoadedFit| {
+        let counts = event_counts(&fit.events);
+        let estimates = parameter_estimates(fit);
+        check_values(fit, &counts, &estimates).values[&CheckRule::GroupLasso].clone()
+    };
+    let plain = golden_loaded("plain").fit.unwrap();
+    assert_eq!(value_of(&plain), "none");
+    assert_eq!(information_criteria::refusal(&plain.result), None);
+    let penalized = |lambda: f64| {
+        let mut fit = golden_loaded("penalized").fit.unwrap();
+        let mantra_fit::AnyFitResult::SingleLevel(result) = &mut fit.result else {
+            unreachable!("the golden fit is single-level")
+        };
+        result.group_lasso = Some(Box::new(record(lambda)));
+        fit
+    };
+    let half = penalized(0.5);
+    let value = value_of(&half);
+    assert!(
+        value.starts_with("lasso(LaplaceContinuous) lambda 0.5 groups sha256:"),
+        "{value}"
+    );
+    assert_ne!(value, value_of(&penalized(0.25)));
+    let refusal = information_criteria::refusal(&half.result).unwrap();
+    assert!(refusal.starts_with("an information criterion: the fit is a penalized estimate"));
+}

@@ -97,11 +97,13 @@ fn a_thread_count_beyond_the_available_parallelism_keeps_its_slot_and_gives_no_s
 }
 
 #[test]
-fn a_population_search_and_a_recovery_stage_are_refused_by_name_before_timing() {
+fn a_population_search_a_recovery_stage_and_a_penalized_fit_are_refused_by_name_before_timing() {
     let fixture = fixture();
     for (optimizer, code) in [
         ("multistart", "unsupported_population_search"),
         ("iterative-two-stage", "unsupported_recovery_stage"),
+        // A group-LASSO fit (issue #368) takes proximal Newton steps the timer does not see.
+        ("group-lasso", "unsupported_penalized_fit"),
     ] {
         let mut request = request(json!({"threads": [1]}));
         request.fit.optimizer = optimizer.parse().unwrap();

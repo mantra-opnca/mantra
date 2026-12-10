@@ -291,6 +291,41 @@ fn the_fit_section_names_a_held_request_and_a_population_prior() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+/// A group-LASSO fit (issue #368) is said to be a penalized estimate on its request page, with
+/// its penalty and its number of groups; no other fit has the row. Wrong implementation: the
+/// penalty dropped from the page, so a penalized fit reads as an ordinary marginal fit.
+#[test]
+fn the_fit_section_names_a_group_lasso_penalty_and_only_for_a_penalized_fit() {
+    let dir = scratch("penalty");
+    let mut app = workspace(
+        &dir,
+        "validation/covariates_bayesian/fixtures/wt_coefficients.model.json",
+        "validation/basic/fixtures/simple_covariate.events.json",
+    );
+    run(&mut app, "fit", "");
+    assert!(!page(&app).contains("  penalty "), "{}", page(&app));
+    let request =
+        root().join("validation/covariates_bayesian/fixtures/wt.group-lasso-request.json");
+    let said = run(
+        &mut app,
+        "fit",
+        &format!(
+            "--optimizer group-lasso --group-lasso-request {}",
+            s(&request)
+        ),
+    );
+    assert!(said.contains("ready"), "{said}");
+    let text = page(&app);
+    assert!(
+        text.contains(
+            "  penalty          group LASSO, lambda 0.5 over 2 groups (a penalized estimate, \
+             not a marginal fit)"
+        ),
+        "{text}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_command_with_no_runtime_policy_shows_no_runtime_policy_section() {
     let dir = scratch("diagnostics");
