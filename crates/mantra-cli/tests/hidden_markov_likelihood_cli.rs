@@ -99,12 +99,16 @@ fn the_default_fit_reports_its_metric_source() {
         "{}",
         value["metric"]
     );
-    assert!(value["boundary_diagnostics"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|line| line
-            .as_str()
-            .unwrap()
-            .contains("Monte Carlo score outer product")));
+    // How the fit's own metric was built is provenance, not a boundary finding (issue #390).
+    let mentions = |key: &str| {
+        value[key].as_array().is_some_and(|lines| {
+            lines.iter().any(|line| {
+                line.as_str()
+                    .unwrap()
+                    .contains("Monte Carlo score outer product")
+            })
+        })
+    };
+    assert!(mentions("fit_metric_provenance"), "{value}");
+    assert!(!mentions("boundary_diagnostics"), "{value}");
 }

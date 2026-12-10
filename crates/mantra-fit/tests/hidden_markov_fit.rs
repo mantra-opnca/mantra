@@ -120,8 +120,16 @@ fn the_default_optimizer_fits_a_chain_with_the_monte_carlo_metric() {
         "the metric source is reported: {}",
         fit.metric
     );
+    // How the fit's own metric was built is provenance, not a boundary finding (issue #390).
     assert!(
-        fit.boundary_diagnostics
+        fit.fit_metric_provenance
+            .iter()
+            .any(|line| line.contains("Monte Carlo score outer product")),
+        "{:?}",
+        fit.fit_metric_provenance
+    );
+    assert!(
+        !fit.boundary_diagnostics
             .iter()
             .any(|line| line.contains("Monte Carlo score outer product")),
         "{:?}",

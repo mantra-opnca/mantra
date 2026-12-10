@@ -113,7 +113,12 @@ fn a_chain_with_iov_fits_through_the_occasion_fitter_with_the_monte_carlo_metric
         "{}",
         fit.metric
     );
+    // How the fit's own metric was built is provenance, not a boundary finding (issue #390).
     assert!(fit
+        .fit_metric_provenance
+        .iter()
+        .any(|line| line.contains("Monte Carlo score outer product")));
+    assert!(!fit
         .boundary_diagnostics
         .iter()
         .any(|line| line.contains("Monte Carlo score outer product")));
