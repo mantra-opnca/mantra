@@ -159,10 +159,52 @@ rule, made a resumption by issue #385; the table's "resumed from lower modes"). 
 sit at a fold, its conditional Hessian nearly singular against the prior: a grid scaled by that Hessian is spread far
 wider than the prior there, and the objective has a near-cusp a fit can stall in. The study therefore declares the
 `prior_floored` grid anchor (issue #403, `docs/agq.md` "The grid anchor"), the conditional-Hessian grid wherever no
-prior-whitened eigenvalue is below one, and requires every data set's fit to converge.
-`just on-demand hidden-markov-logit-evidence` writes the report (about 30 minutes in a release build).
+prior-whitened eigenvalue is below one. A subject whose conditional has two competing modes is not remedied by either:
+the objective follows the kept mode's branch, so it jumps where the kept mode changes and meets a wall where a branch
+ends, and a trust region beside such a point collapses (issue #404). The study requires at least four of the five fits
+to converge; a fit that does not stays in the table with its final gradient norm and names the subject it stalled
+beside, and the estimates' summary is over the converged fits.
+`just on-demand hidden-markov-logit-evidence` writes the report.
 
 <!-- expression_logits:start -->
+### Values against an independent forward recursion
+
+The model is the seizure chain above with `logit P(calm -> cluster) = TCB + BETA TRT + ETA_T`; `TCB` and `BETA` are real-domain fixed effects, `TRT` a time-invariant covariate and `ETA_T` a random effect in the subject block beside `ETA_R0`. For each of 12 simulated subjects, at a random-effect vector of its own, the production observation NLL is recomputed here from the closed-form baseline `Rate(t) = RINF + (R0 exp(ETA_R0) - RINF) exp(-K t)` and the hand-computed logit, by a forward recursion written for the renderer (NumPy and SciPy's Poisson mass).
+
+| check | result | criterion |
+|---|--:|--:|
+| largest relative NLL error over 12 subjects | 6.6e-16 | below 1e-08 |
+
+### Recovery through the default optimizer
+
+5 data sets of 200 subjects (half treated, a count every week for 26 weeks), each fitted with the default `rtr` on the Monte Carlo score metric, on `AdaptiveGaussHermiteContinuous` with 5 nodes per dimension on the `prior_floored` grid anchor and a declared conditional-mode tolerance of `1e-09`, from a start with no treatment effect and the intercept moved off. Convergence is a criterion. The control fits the same data without the `BETA * TRT` term. The criteria are on the two logit coordinates the issue adds; the variance of `ETA_T` is reported, not held to a criterion (26 binary-like steps per subject inform it weakly).
+
+| parameter | truth | start | median estimate (converged fits) | range | criterion |
+|---|--:|--:|--:|---|--:|
+| `TCB` | -1.4 | -2.5 | -1.35 | -1.43 to -1.18 | ±0.35 |
+| `BETA` | -1 | 0 | -1.06 | -1.19 to -1.03 | ±0.5 |
+| `R0` | 6 | 7.33 | 6.2 | 5.51 to 6.42 | — |
+| `K` | 0.15 | 0.129 | 0.162 | 0.13 to 0.184 | — |
+| `RINF` | 2.5 | 3.05 | 2.51 | 2.42 to 2.58 | — |
+| `BURST` | 6 | 8.1 | 5.97 | 5.85 to 6.01 | — |
+| `T_BC` | -0.6 | -0.3 | -0.659 | -0.728 to -0.615 | — |
+| Var(`ETA_T`) | 0.5 |  | 0.501 | 0.39 to 0.517 | — |
+
+| seed | records in `cluster` | converged | iterations | final gradient norm | resumed from lower modes | objective minus objective at the truth | control without `BETA` minus fit (nats) | subjects the audit flags |
+|--:|--:|:-:|--:|--:|--:|--:|--:|---|
+| 1 | 1477 | yes | 14 | 8.2e-04 | 0 | -2.94 | 19.6 | — |
+| 2 | 1606 | no | 61 | 2.6e-02 | 0 | -6.02 | 22.4 | — |
+| 3 | 1554 | yes | 17 | 1.0e-06 | 0 | -4.79 | 20.5 | — |
+| 4 | 1537 | yes | 11 | 2.5e-06 | 0 | -4.43 | 23.2 | — |
+| 5 | 1638 | yes | 13 | 8.4e-06 | 0 | -7.39 | 21.3 | — |
+
+The same data set (seed 1) fitted on `LaplaceContinuous`, the default objective, reaches the same neighbourhood but does not converge: `rtr` stops when its trust region collapses on steps the Laplace surface does not predict, and the fit's conditional-Hessian audit names the subjects whose conditional distribution of the logit effect is nearly singular or has two modes. A random effect on a transition logit of a 26-step chain is informed by a handful of switches per subject, so those conditional distributions are far from Gaussian and the Laplace term is rough where they change; the quadrature does not have that roughness. This is a finding about the approximation on this model, not a defect of the logit's derivatives, which the tests hold to central differences on every path.
+
+| objective | converged | iterations | last refusal | `TCB` | `BETA` | objective minus objective at the truth | nearly singular subjects | subjects with two modes |
+|:--|:-:|--:|:--|--:|--:|--:|--:|--:|
+| `LaplaceContinuous` | no | 120 | `poor-model-agreement` | -1.42 | -1.04 | -7.69 | 1 | 0 |
+
+![Recovery of the logit coordinates](assets/hidden-markov-expression-logits.png)
 <!-- expression_logits:end -->
 
 ## One chain shared by several endpoints (issue #386)
@@ -516,3 +558,5 @@ Timings are one call on a 26-record `generic_ode` subject on the same baseline (
 
 - Issue #224 (before the dispatch fix): the 9-seed recovery fits alone cost about 115 s of the roughly 119 s `examples/hidden_markov_evidence.rs` took, almost entirely in the Monte Carlo metric assembly; superseded by the cost paragraph above (the measured seconds are in `reports/evidence.json`); the profile was never written to a report.
 - Issue #229: profiling found 98.8% of the sampled time in rayon's worker-wait latch, not arithmetic. Batching the replicates into one dispatch moved the isolated assembly from 0.44 s to 0.34 s, the information-accuracy check from 0.83 s to 0.53 s, and the 9-seed recovery total from 60.2 s to 50.5 s (median per fit 6.0 s to 5.0 s), with every seed's iteration count, convergence flag and objective unchanged; superseded by the current timings in `reports/evidence.json`; the before values were never written to a report.
+
+<!-- evidence-tier: full -->

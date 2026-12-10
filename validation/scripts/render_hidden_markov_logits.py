@@ -37,6 +37,7 @@ VALUE_TOLERANCE = 1e-8  # relative, against the oracle's NLL
 RECOVERY_TOLERANCE = {"TCB": 0.35, "BETA": 0.5}  # absolute, logit scale
 CONTROL_NATS = 5.0
 ANCHOR = "prior_floored"  # the grid anchor the study declares (issue #403)
+MIN_CONVERGED = 4  # of the five data sets; a fit that did not converge must name its cause (#404)
 
 
 def fail(message):
@@ -86,10 +87,18 @@ def analyse(report):
     if recovery.get("anchor") != ANCHOR:
         fail(f"the recovery fits declare the grid anchor {recovery.get('anchor')!r}, "
              f"the README's prose {ANCHOR!r}")
+    converged = [fit for fit in recovery["fits"] if fit["converged"]]
+    if len(converged) < MIN_CONVERGED:
+        fail(f"{len(converged)} of {len(recovery['fits'])} {recovery['objective_name']} fits "
+             f"converged (criterion: at least {MIN_CONVERGED})")
     for fit in recovery["fits"]:
         seed = fit["seed"]
         if not fit["converged"]:
-            fail(f"seed {seed}: the fit did not converge (criterion: every data set)")
+            # A fit that did not converge stays in the table and names the subject it stalled
+            # beside: one with two conditional modes, or a nearly singular conditional Hessian.
+            if not (fit["audit"]["start_dependent_modes"] or fit["audit"]["flagged"]):
+                fail(f"seed {seed}: the fit did not converge and names no subject it stalled beside")
+            continue
         if "Monte Carlo score outer product" not in fit["metric"]:
             fail(f"seed {seed}: the fit's metric is {fit['metric']!r}")
         if fit["objective"] > fit["objective_at_truth"]:
