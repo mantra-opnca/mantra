@@ -120,6 +120,7 @@ fn agq_kind(nodes: usize) -> InformationKind {
     InformationKind::PopulationAgqNllObservedHessian {
         nodes_per_dimension: NonZeroUsize::new(nodes).unwrap(),
         grid_factor: Default::default(),
+        anchor: mantra_model::GridAnchor::default(),
     }
 }
 

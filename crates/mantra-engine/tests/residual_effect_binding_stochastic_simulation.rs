@@ -99,6 +99,7 @@ fn subject_level_model() -> ExecutableModelPlan {
         parameter_relations: Vec::new(),
         model_events: Vec::new(),
         model_event_registers: Vec::new(),
+        hidden_markov_chains: Vec::new(),
         networks: Vec::new(),
         id: SemanticId("residual-subject-binding-test".into()),
         parameters: vec![
@@ -291,6 +292,7 @@ fn group_level_model(sigma_group_variance: f64) -> ExecutableModelPlan {
         parameter_relations: Vec::new(),
         model_events: Vec::new(),
         model_event_registers: Vec::new(),
+        hidden_markov_chains: Vec::new(),
         networks: Vec::new(),
         id: SemanticId("residual-group-binding-test".into()),
         parameters: vec![

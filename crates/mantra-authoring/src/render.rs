@@ -7,7 +7,7 @@ use serde_json::{json, Map, Value};
 use std::fmt::Write as _;
 
 use crate::expression_text::{node, print_value, Declarations};
-use crate::spec_text;
+use crate::{grammar_text, spec_text};
 
 /// What compiling the package says.
 pub struct Compilation {
@@ -290,35 +290,49 @@ pub fn render(package: &ModelPackage) -> String {
 
     let endpoints = model["endpoints"].as_array().cloned().unwrap_or_default();
     let _ = writeln!(out, "\nendpoints ({})", endpoints.len());
+    // Each likelihood in the text form `add-endpoint --likelihood` takes (issue #396).
     for endpoint in &endpoints {
-        let likelihood = endpoint["likelihood"]
-            .as_object()
-            .cloned()
-            .unwrap_or_default();
-        let kind = likelihood
-            .get("kind")
-            .map(scalar)
-            .unwrap_or_else(|| "?".into());
-        let fields: Vec<String> = likelihood
-            .iter()
-            .filter(|(k, _)| *k != "kind")
-            .map(|(k, v)| {
-                let shown = if v.get("op").is_some() {
-                    text(v)
-                } else {
-                    scalar(v)
-                };
-                format!("{k}={shown}")
-            })
-            .collect();
         let _ = writeln!(
             out,
-            "  {}: {} {} — {kind}({})",
+            "  {}: {} {} — {}",
             scalar(&endpoint["id"]),
             scalar(&endpoint["component"]),
             prediction(&endpoint["prediction"]),
-            fields.join(", ")
+            grammar_text::print_value("ObservationLikelihood", &endpoint["likelihood"], &d)
         );
+    }
+    // Shared hidden chains (issue #386) and model-event rules and registers (issue #194), in the
+    // form `add-hidden-chain --chain`, `add-model-event --rule` and `add-model-event-register`
+    // take (issue #396).
+    for (key, title, definition) in [
+        ("hidden_markov_chains", "hidden chains", "HiddenMarkovChain"),
+        ("model_events", "model-event rules", "ModelEventRule"),
+    ] {
+        if let Some(entries) = model[key].as_array().filter(|e| !e.is_empty()) {
+            let _ = writeln!(out, "\n{title} ({})", entries.len());
+            for entry in entries {
+                let _ = writeln!(
+                    out,
+                    "  {}: {}",
+                    scalar(&entry["id"]),
+                    grammar_text::print_value(definition, entry, &d)
+                );
+            }
+        }
+    }
+    if let Some(registers) = model["model_event_registers"]
+        .as_array()
+        .filter(|e| !e.is_empty())
+    {
+        let _ = writeln!(out, "\nmodel-event registers ({})", registers.len());
+        for register in registers {
+            let _ = writeln!(
+                out,
+                "  {}: --initial {}",
+                scalar(&register["id"]),
+                scalar(&register["initial"])
+            );
+        }
     }
 
     // Networks (issue #56), one line each and a line per layer.

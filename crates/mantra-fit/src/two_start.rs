@@ -18,12 +18,10 @@ use mantra_types::Result;
 use crate::conditional_hessian_audit::{ModeStart, StartDependentMode};
 use crate::FitConfig;
 
-/// Two joint objectives closer than this, relative to `max(1, |value|)`, are one mode: two
-/// converged searches of one mode differ by about the square of their gradient tolerance.
-pub(crate) const JOINT_OBJECTIVE_RESOLUTION: f64 = 1e-6;
-
+/// Two joint objectives closer than `mantra_engine::JOINT_OBJECTIVE_RESOLUTION`, relative to
+/// `max(1, |value|)`, are one mode.
 fn resolved_gap(reference: f64) -> f64 {
-    JOINT_OBJECTIVE_RESOLUTION * reference.abs().max(1.0)
+    mantra_engine::joint_objective_gap(reference)
 }
 
 /// What the two-start evaluation of a point found.
@@ -120,7 +118,7 @@ pub(crate) fn two_start_evaluation(
 
 /// Each subject at the lower of its modes in `warm` and in `cold`, the evaluation of the same
 /// point with every search started at the prior mean. A subject whose two searches end within
-/// [`JOINT_OBJECTIVE_RESOLUTION`] of each other has one mode, and takes `agreeing`'s search: the
+/// [`mantra_engine::JOINT_OBJECTIVE_RESOLUTION`] of each other has one mode, and takes `agreeing`'s search: the
 /// closing evaluation keeps the warm one, so a fit whose starts agree is byte-identical, and
 /// `rtr`'s fresh re-evaluation the fresh one, which is what it adopted before (issue #34). A
 /// subject whose prior-mean search failed keeps its warm mode, and one whose warm search failed

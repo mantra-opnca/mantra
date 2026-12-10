@@ -21,12 +21,21 @@ result, its boundary diagnostics and on stderr, and a block that could not be
 audited is named too. The threshold (`conditional_hessian_flag_below`, default
 0.3) is an analysis request on `FitConfig`; the stop on such a block
 (`StoppingPolicy::conditional_hessian_stop_below`) is opt-in.
-`validation/laplace_curvature/README.md` is the evidence. The reported point of a single-level
+`validation/laplace_curvature/README.md` is the evidence. On an adaptive-quadrature
+fit such a block's grid is scaled by that Hessian unless the request declares the
+`prior_floored` grid anchor (#403, `docs/agq.md`, "The grid anchor"); the anchor is
+part of the objective's declaration, never chosen from a numerical failure. The reported point of a single-level
 fit keeps each subject's lower mode (issue #392, `mantra-fit`'s `two_start.rs`): the closing
 evaluation searches every mode from its warm start and from the prior mean and keeps the lower
 joint objective; a subject whose two searches end apart is named in the audit's
-`start_dependent_modes` and its boundary line, whichever won; a fit whose objective the kept
-modes lower is `converged = false` with the subjects named. Searches within `1e-6 * max(1,
+`start_dependent_modes` and its boundary line, whichever won. Where the kept modes lower the
+objective, an episode fitter adopts them and resumes with the budget left, at most three times,
+named in a `lower_mode_resume` line (#385, `episode::resume_from_lower_modes`); with none left,
+and in every other fitter, the fit is `converged = false` with the subjects named. A cold search
+of a subject in a plan with a hidden chain also starts one prior SD either way along each
+whitened axis and keeps the resolvably lowest converged joint objective (#386, `mantra-engine`'s
+`evaluate_subject_detailed_inner`): a chain reads a subject's records in either state, and from
+the prior mean a local search can stop at the reading one shift away. Searches within `1e-6 * max(1,
 |value|)` of each other are one mode and keep the warm search (byte-identical); `rtr`'s fresh
 re-evaluation (#34) takes the fresh search instead, except where the warm mode is resolvably
 lower, and measures the resolution from the fresh evaluation. A

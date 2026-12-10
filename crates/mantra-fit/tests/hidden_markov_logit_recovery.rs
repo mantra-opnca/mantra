@@ -26,6 +26,7 @@ fn the_default_optimizer_recovers_a_treatment_effect_on_a_transition_logit() {
     let quadrature = MarginalApproximation::AdaptiveGaussHermiteContinuous {
         nodes_per_dimension: NonZeroUsize::new(5).unwrap(),
         grid_factor: Default::default(),
+        anchor: mantra_model::GridAnchor::default(),
     };
     let config = FitConfig {
         max_iterations: 120,

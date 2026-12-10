@@ -787,3 +787,125 @@ pub(crate) fn set_block_level(
         Ok(())
     })
 }
+
+/// Declares a hidden chain several endpoints share (issues #386, #396).
+pub(crate) fn add_hidden_chain(
+    document: &mut Value,
+    chain: &mantra_model::HiddenMarkovChain,
+) -> Step<()> {
+    with_package(document, |package| {
+        let chains = &mut package.scientific_model.hidden_markov_chains;
+        if chains.iter().any(|c| c.id == chain.id) {
+            return Err(format!(
+                "the model already declares a hidden chain `{}`",
+                chain.id.0
+            ));
+        }
+        chains.push(chain.clone());
+        Ok(())
+    })
+}
+
+/// Removes a hidden chain no endpoint is a member of.
+pub(crate) fn remove_hidden_chain(document: &mut Value, chain: &str) -> Step<()> {
+    with_package(document, |package| {
+        let model = &mut package.scientific_model;
+        let members: Vec<&str> = model
+            .endpoints
+            .iter()
+            .filter(|endpoint| {
+                matches!(&endpoint.likelihood,
+                    mantra_model::ObservationLikelihood::HiddenMarkovMember { chain: c, .. }
+                        if c.0 == chain)
+            })
+            .map(|endpoint| endpoint.id.0.as_str())
+            .collect();
+        if !members.is_empty() {
+            return Err(format!(
+                "endpoints {} are members of the hidden chain `{chain}`; remove them or give \
+                 them another likelihood first",
+                members.join(", ")
+            ));
+        }
+        let before = model.hidden_markov_chains.len();
+        model.hidden_markov_chains.retain(|c| c.id.0 != chain);
+        if model.hidden_markov_chains.len() == before {
+            return Err(format!("the model declares no hidden chain `{chain}`"));
+        }
+        Ok(())
+    })
+}
+
+/// Declares a model-event rule after the rules already declared (issues #194, #396).
+pub(crate) fn add_model_event_rule(
+    document: &mut Value,
+    rule: &mantra_model::model_events::ModelEventRule,
+) -> Step<()> {
+    with_package(document, |package| {
+        let rules = &mut package.scientific_model.model_events;
+        if rules.iter().any(|r| r.id == rule.id) {
+            return Err(format!(
+                "the model already declares a model-event rule `{}`",
+                rule.id.0
+            ));
+        }
+        rules.push(rule.clone());
+        Ok(())
+    })
+}
+
+/// Removes a model-event rule no other rule is triggered by.
+pub(crate) fn remove_model_event_rule(document: &mut Value, rule: &str) -> Step<()> {
+    with_package(document, |package| {
+        let rules = &mut package.scientific_model.model_events;
+        if let Some(other) = rules.iter().find(|r| {
+            matches!(&r.trigger,
+                mantra_model::model_events::ModelEventTrigger::Event { rule: source, .. }
+                    if source.0 == rule)
+        }) {
+            return Err(format!(
+                "the rule `{}` is triggered by the rule `{rule}`; remove it first",
+                other.id.0
+            ));
+        }
+        let before = rules.len();
+        rules.retain(|r| r.id.0 != rule);
+        if rules.len() == before {
+            return Err(format!("the model declares no model-event rule `{rule}`"));
+        }
+        Ok(())
+    })
+}
+
+/// Declares a model-event register (issues #326, #396).
+pub(crate) fn add_model_event_register(
+    document: &mut Value,
+    register: &mantra_model::model_events::ModelEventRegister,
+) -> Step<()> {
+    with_package(document, |package| {
+        let registers = &mut package.scientific_model.model_event_registers;
+        if registers.iter().any(|r| r.id == register.id) {
+            return Err(format!(
+                "the model already declares a model-event register `{}`",
+                register.id.0
+            ));
+        }
+        registers.push(register.clone());
+        Ok(())
+    })
+}
+
+/// Removes a model-event register.
+pub(crate) fn remove_model_event_register(document: &mut Value, register: &str) -> Step<()> {
+    with_package(document, |package| {
+        let registers = &mut package.scientific_model.model_event_registers;
+        let before = registers.len();
+        registers.retain(|r| r.id.0 != register);
+        if registers.len() == before {
+            return Err(format!(
+                "the model declares no model-event register `{register}`"
+            ));
+        }
+        Ok(())
+    })
+}

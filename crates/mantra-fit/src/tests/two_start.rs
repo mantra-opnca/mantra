@@ -1,5 +1,5 @@
-//! The two-start evaluation of a reported point (issue #392), on the hidden-Markov FEV1 example,
-//! whose subjects' conditionals have several modes at the package's values.
+//! The two-start evaluation of a reported point (issue #392), on the hidden-Markov FEV1 fixture (the
+//! univariate example before issue #385), whose subjects' conditionals have several modes there.
 
 use crate::conditional_hessian_audit::ModeStart;
 use crate::two_start::{evaluate, not_converged_reason, two_start_evaluation};
@@ -10,12 +10,12 @@ use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
 
 fn fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
     let package = load_model_package(include_bytes!(
-        "../../../../examples/models/hmm-fev1/model.json"
+        "../../../../fixtures/hidden_markov_fev1_emission_treatment.model.json"
     ))
     .unwrap()
     .package;
     let events = load_event_document(include_bytes!(
-        "../../../../examples/models/hmm-fev1/events.json"
+        "../../../../fixtures/hidden_markov_fev1_emission_treatment.events.json"
     ))
     .unwrap();
     (
@@ -60,9 +60,10 @@ fn named(modes: &[crate::conditional_hessian_audit::StartDependentMode]) -> Vec<
         .collect()
 }
 
-/// Fails under a closing evaluation that keeps the warm start's mode: from a start at -0.6, six
-/// subjects' searches stop on a mode 5 to 11 nats above the one a search from the prior mean
-/// finds, and the reported objective then depends on the path.
+/// Fails under a closing evaluation that keeps the warm start's mode: from a start at -0.6, seven
+/// subjects' searches stop on a mode above the one the cold search finds (six of them 5 to 11
+/// nats above; s02's lower mode is the one a cold search reaches only from its extra starts,
+/// issue #386), and the reported objective then depends on the path.
 #[test]
 fn the_reported_point_keeps_each_subjects_lower_mode_whatever_the_start() {
     let (plan, population) = fixture();
@@ -75,12 +76,15 @@ fn the_reported_point_keeps_each_subjects_lower_mode_whatever_the_start() {
     let two = two_start_evaluation(&plan, &population, &policy, &config, warm).unwrap();
     assert_eq!(
         named(&two.start_dependent_modes),
-        ["s06", "s07", "s10", "s15", "s16", "s18"]
+        ["s02", "s06", "s07", "s10", "s15", "s16", "s18"]
             .map(|subject| (subject, ModeStart::PriorMean))
             .to_vec()
     );
     for mode in &two.start_dependent_modes {
-        assert!(mode.prior_mean_start_joint_objective < mode.warm_start_joint_objective - 5.0);
+        assert!(
+            mode.prior_mean_start_joint_objective < mode.warm_start_joint_objective - 1.0,
+            "{mode:?}"
+        );
     }
     // Every subject is at the mode the prior-mean search found, which here is the lower for all.
     let objective = two.evaluation.objective_value().unwrap();
@@ -96,11 +100,21 @@ fn the_reported_point_keeps_each_subjects_lower_mode_whatever_the_start() {
         "{reason}"
     );
 
-    // From -0.4, s02's warm search finds a mode two nats below the prior mean's: it is kept and
-    // named, the point does not move, and the fit is not unconverged by it.
+    // From -0.4, s02's warm search finds a mode two nats below the one a search from the prior
+    // mean alone reaches (an evaluation seeded at zero searches from that one start): it is kept
+    // and named, the point does not move, and the fit is not unconverged by it.
     let warm = seeded(&plan, &population, &policy, -0.4);
     let warm_objective = warm.objective_value().unwrap();
-    let two = two_start_evaluation(&plan, &population, &policy, &config, warm.clone()).unwrap();
+    let two = crate::two_start::merge_two_starts(
+        &plan,
+        &population,
+        &policy,
+        &config,
+        warm.clone(),
+        seeded(&plan, &population, &policy, 0.0),
+        ModeStart::WarmStart,
+    )
+    .unwrap();
     assert_eq!(
         named(&two.start_dependent_modes),
         vec![("s02", ModeStart::WarmStart)]
@@ -140,4 +154,118 @@ fn agreeing_starts_change_nothing_and_the_choice_is_thread_invariant() {
         )
     };
     assert_eq!(run(&one), run(&threads(4)));
+}
+
+/// A run whose warm modes are the higher ones from a start at -0.6, and an episode that moves
+/// nothing and reports a converged stop: what a fit that stopped on the warm surface hands over.
+fn stuck_run<'a>(
+    plan: &'a ExecutableModelPlan,
+    population: &'a SegmentedPopulation,
+    policy: &'a RuntimePolicy,
+    config: &'a FitConfig,
+) -> crate::run_context::FitRunContext<'a> {
+    let mut run =
+        crate::run_context::FitRunContext::start(plan, population, policy, config).unwrap();
+    let warm = seeded(plan, population, policy, -0.6);
+    run.cache = SubjectModeCache::new();
+    run.cache.record_from_population(&warm);
+    run.objective = warm.objective_value().unwrap();
+    run.evaluation = warm;
+    run
+}
+
+fn converged_episode(
+    calls: &std::cell::Cell<usize>,
+) -> impl FnMut(
+    &mut crate::run_context::FitRunContext<'_>,
+    usize,
+) -> mantra_types::Result<crate::episode::EpisodeEnd>
+       + '_ {
+    move |_, _| {
+        calls.set(calls.get() + 1);
+        Ok(crate::episode::EpisodeEnd::new(
+            true,
+            None,
+            crate::episode::EpisodeStop::Gradient,
+        ))
+    }
+}
+
+/// Fails under a fitter that stops where its closing evaluation finds lower modes (issue #385):
+/// the run adopts the six subjects' prior-mean modes, resumes one episode from them, and reports
+/// the lower objective as converged, with the resumption named.
+#[test]
+fn a_fit_resumes_from_the_lower_modes_its_closing_evaluation_finds() {
+    let (plan, population) = fixture();
+    let policy = threads(1);
+    let config = FitConfig::default();
+    let cold = evaluate(&plan, &population, &policy, &config, None, None)
+        .unwrap()
+        .objective_value()
+        .unwrap();
+    let calls = std::cell::Cell::new(0);
+    let mut driver = crate::episode::LineSearchDriver {
+        run: stuck_run(&plan, &population, &policy, &config),
+        episode: converged_episode(&calls),
+    };
+    let stuck = driver.run.objective;
+    let driven = crate::saddle_audit::drive(&mut driver).unwrap();
+    assert_eq!(
+        calls.get(),
+        2,
+        "the first episode and one resumed from the lower modes"
+    );
+    assert_eq!(driven.lower_mode_resumes.len(), 1);
+    assert_eq!(
+        driven.lower_mode_resumes[0].subjects,
+        ["s02", "s06", "s07", "s10", "s15", "s16", "s18"]
+    );
+    assert_eq!(driven.lower_mode_resumes[0].from, stuck);
+    let result = crate::saddle_audit::finish(driver.run, ("test", "test"), driven).unwrap();
+    assert!(result.converged, "{:?}", result.boundary_diagnostics);
+    assert!(
+        (result.objective - cold).abs() < 1e-8,
+        "{} against {cold}",
+        result.objective
+    );
+    assert!(result.objective < stuck - 1.0);
+    assert!(result
+        .boundary_diagnostics
+        .iter()
+        .any(|line| line.starts_with("lower_mode_resume:") && line.contains("subject s06")));
+    assert!(!result
+        .boundary_diagnostics
+        .iter()
+        .any(|line| line.starts_with("not converged")));
+    let decomposition = result.objective_decomposition.as_deref().unwrap();
+    assert!(decomposition
+        .accepted
+        .iter()
+        .any(|point| point.cause == crate::objective_trace::AcceptanceCause::LowerModes));
+}
+
+/// With no budget left the fit does not resume: it reports the lower modes' objective as not
+/// converged, as before issue #385, from the closing evaluation it ran once.
+#[test]
+fn a_fit_with_no_budget_left_reports_the_lower_modes_as_not_converged() {
+    let (plan, population) = fixture();
+    let policy = threads(1);
+    let config = FitConfig {
+        max_iterations: 0,
+        ..FitConfig::default()
+    };
+    let calls = std::cell::Cell::new(0);
+    let mut driver = crate::episode::LineSearchDriver {
+        run: stuck_run(&plan, &population, &policy, &config),
+        episode: converged_episode(&calls),
+    };
+    let driven = crate::saddle_audit::drive(&mut driver).unwrap();
+    assert_eq!(calls.get(), 1);
+    assert!(driven.lower_mode_resumes.is_empty());
+    let result = crate::saddle_audit::finish(driver.run, ("test", "test"), driven).unwrap();
+    assert!(!result.converged);
+    assert!(result
+        .boundary_diagnostics
+        .iter()
+        .any(|line| line.starts_with("not converged") && line.contains("subject s06")));
 }

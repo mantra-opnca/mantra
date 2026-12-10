@@ -348,6 +348,7 @@ fn the_dispatcher_forms_the_expected_curvature_hessian_from_its_closure() {
         InformationKind::PopulationAgqNllObservedHessian {
             nodes_per_dimension: NonZeroUsize::new(2).unwrap(),
             grid_factor: Default::default(),
+            anchor: mantra_model::GridAnchor::default(),
         },
         &plan,
         &population,

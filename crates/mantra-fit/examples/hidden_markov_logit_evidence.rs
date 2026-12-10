@@ -8,7 +8,8 @@
 //!   `validation/scripts/render_hidden_markov_logits.py` recomputes each from the closed-form
 //!   baseline and the hand-computed logit by a forward recursion of its own (NumPy).
 //! - **Recovery.** Data sets of 200 subjects (half treated) fitted with the default `Rtr` on
-//!   `AdaptiveGaussHermiteContinuous` with five nodes per dimension, from a start with no treatment
+//!   `AdaptiveGaussHermiteContinuous` with five nodes per dimension on the prior-floored grid
+//!   anchor, from a start with no treatment
 //!   effect and the intercept moved off; the same data fitted without the treatment term (the
 //!   control). The first data set is also fitted on `LaplaceContinuous`, reported with its audit:
 //!   on this chain the Laplace surface stops `Rtr` short of convergence next to subjects whose
@@ -39,6 +40,11 @@ const NODES: usize = 5;
 /// of five fits stalled there with a gradient norm near `3e-3` (seed 3 converged in 12 iterations
 /// at `1e-9`, to the same objective).
 const ETA_TOLERANCE: f64 = 1e-9;
+/// The grid anchor the study declares (issue #403, `docs/agq.md` "The grid anchor"). A subject's
+/// conditional of the logit effect can sit at a fold, where the conditional-Hessian grid is spread
+/// far wider than the prior and the objective has a near-cusp a fit can stall in; the floored grid
+/// is the conditional-Hessian one wherever no prior-whitened eigenvalue is below one.
+const ANCHOR: mantra_model::GridAnchor = mantra_model::GridAnchor::PriorFloored;
 
 fn policy() -> RuntimePolicy {
     RuntimePolicy {
@@ -95,6 +101,7 @@ fn quadrature() -> MarginalApproximation {
     MarginalApproximation::AdaptiveGaussHermiteContinuous {
         nodes_per_dimension: NonZeroUsize::new(NODES).unwrap(),
         grid_factor: Default::default(),
+        anchor: ANCHOR,
     }
 }
 
@@ -103,17 +110,10 @@ fn objective_at(
     population: &SegmentedPopulation,
     approximation: MarginalApproximation,
 ) -> f64 {
-    evaluate_population_with_approximation(
-        plan,
-        population,
-        &policy(),
-        approximation,
-        None,
-        None,
-    )
-    .unwrap()
-    .objective_value()
-    .unwrap()
+    evaluate_population_with_approximation(plan, population, &policy(), approximation, None, None)
+        .unwrap()
+        .objective_value()
+        .unwrap()
 }
 
 fn audit(fit: &mantra_fit::FitResult) -> Value {
@@ -125,6 +125,13 @@ fn audit(fit: &mantra_fit::FitResult) -> Value {
         }),
         "boundary_diagnostics": fit.boundary_diagnostics,
     })
+}
+
+/// The gradient norm of the fit's last trace entry: where it stopped.
+fn final_gradient_norm(fit: &mantra_fit::FitResult) -> Value {
+    fit.iterations
+        .last()
+        .map_or(Value::Null, |it| json!(it.gradient_norm))
 }
 
 fn last_rejection(fit: &mantra_fit::FitResult) -> Value {
@@ -193,6 +200,7 @@ omega_T {:.3}, objective {:.2} (truth {at_truth:.2}, control {:.2})",
             "converged": fit.converged,
             "iterations": fit.iterations.len(),
             "last_rejection": last_rejection(&fit),
+            "final_gradient_norm": final_gradient_norm(&fit),
             "metric": fit.metric,
             "objective": fit.objective,
             "objective_at_truth": at_truth,
@@ -227,6 +235,7 @@ omega_T {:.3}, objective {:.2} (truth {at_truth:.2}, control {:.2})",
                 "converged": fit.converged,
                 "iterations": fit.iterations.len(),
                 "last_rejection": last_rejection(&fit),
+            "final_gradient_norm": final_gradient_norm(&fit),
                 "objective": fit.objective,
                 "objective_at_truth": objective_at(&truth, &population, MarginalApproximation::LaplaceContinuous),
                 "estimates": by_parameter(|id| estimate(&fit.model, id)),
@@ -241,6 +250,7 @@ omega_T {:.3}, objective {:.2} (truth {at_truth:.2}, control {:.2})",
         "weeks": WEEKS,
         "objective_name": "AdaptiveGaussHermiteContinuous",
         "nodes_per_dimension": NODES,
+        "anchor": ANCHOR.name(),
         "eta_tolerance": ETA_TOLERANCE,
         "start": by_parameter(|id| estimate(&start.model, id)),
         "truth": truth_values,

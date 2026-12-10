@@ -242,7 +242,8 @@ fn the_adaptive_operator_is_the_curvature_of_the_adaptive_reference_not_the_lapl
         report.operator.kind,
         InformationKind::PopulationAgqNllObservedHessian {
             nodes_per_dimension: std::num::NonZeroUsize::new(NODES).unwrap(),
-            grid_factor: Default::default()
+            grid_factor: Default::default(),
+            anchor: mantra_model::GridAnchor::default(),
         }
     );
     // An observed Hessian is not positive semidefinite by construction; the report must say so.

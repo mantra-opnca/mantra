@@ -651,7 +651,8 @@ pub(crate) fn natural_parameter_descriptors_of(
                 ParameterDomain::Positive | ParameterDomain::Nonnegative
             ),
             derivation,
-            // A residual relation's auxiliary (issue #98) belongs to no endpoint.
+            // A residual relation's auxiliary (issue #98) and a shared hidden chain's own
+            // parameter (issue #386) belong to no endpoint.
             endpoint: (model.endpoints.len() > 1)
                 .then(|| {
                     model
@@ -3665,6 +3666,7 @@ mod tests {
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),

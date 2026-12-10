@@ -7928,37 +7928,16 @@ pub(crate) fn add_hidden_markov_dual(
     sigma_duals: &[HigherOrderDual],
     mut total: HigherOrderDual,
 ) -> Result<HigherOrderDual> {
-    for (index, endpoint) in model.endpoints.iter().enumerate() {
-        let Some(chain) = hidden_markov::chain(&endpoint.residual) else {
-            continue;
-        };
-        let members: Vec<&PredictionJointHigherOrderSensitivity> = sensitivities
-            .iter()
-            .filter(|s| s.prediction.endpoint == index)
-            .collect();
+    for unit in hidden_markov::units(model) {
+        let members = unit.select(sensitivities, |s| &s.prediction);
         let predictions: Vec<&Prediction> = members.iter().map(|s| &s.prediction).collect();
-        let rows = hidden_markov::scored(predictions.iter().copied())?;
-        let records: Vec<(hidden_markov::Obs, HigherOrderDual)> = rows
-            .iter()
-            .map(|&(i, y)| (y, widen_structural(&members[i].dual, p, r, eta_width)))
-            .collect();
-        let mut parameters: std::collections::BTreeMap<mantra_types::SemanticId, HigherOrderDual> =
-            chain
-                .parameter_ids
-                .iter()
-                .enumerate()
-                .map(|(local, id)| {
-                    (
-                        id.clone(),
-                        sigma_duals[endpoint.residual_range.start + local].clone(),
-                    )
-                })
-                .collect();
+        let visits = unit.visits(&predictions)?;
+        let mut parameters = unit.parameters(|_, _, a| sigma_duals[a].clone());
         // The chain's expression logits (issue #385), widened as the prediction is.
         hidden_markov::insert_logits(
-            chain,
-            &endpoint.id.0,
-            &hidden_markov::scored_predictions(&predictions, &rows),
+            unit.tables,
+            unit.label,
+            &hidden_markov::Unit::scored_records(&visits, &predictions),
             &mut parameters,
             |first| {
                 Ok(state_likelihood::carried_higher(first)?
@@ -7967,7 +7946,10 @@ pub(crate) fn add_hidden_markov_dual(
                     .collect())
             },
         )?;
-        let nll = hidden_markov::forward_nll(chain, &records, &parameters, n)?;
+        let visits = hidden_markov::with_duals(&visits, |i| {
+            Ok(widen_structural(&members[i].dual, p, r, eta_width))
+        })?;
+        let nll = hidden_markov::forward_nll(&unit, &visits, &parameters, n)?;
         total = total.add_owned(&nll);
     }
     Ok(total)
@@ -9511,7 +9493,88 @@ pub fn evaluate_subject_detailed_seeded(
     result
 }
 
+/// Two joint objectives `-ln p(y | eta) - ln p(eta)` closer than this, relative to
+/// `max(1, |value|)`, are one mode: two converged searches of one mode differ by about the square
+/// of their gradient tolerance. The one resolution every comparison of two mode searches uses
+/// (this crate's cold starts of a hidden chain, `mantra-fit`'s two-start closing evaluation).
+pub const JOINT_OBJECTIVE_RESOLUTION: f64 = 1e-6;
+
+/// The resolution [`JOINT_OBJECTIVE_RESOLUTION`] gives at `reference`.
+pub fn joint_objective_gap(reference: f64) -> f64 {
+    JOINT_OBJECTIVE_RESOLUTION * reference.abs().max(1.0)
+}
+
+/// A subject's conditional-mode search, from `seed` or cold. A cold search of a subject in a plan
+/// with a hidden chain starts from the prior mean and from one prior standard deviation either
+/// way along each whitened axis, and keeps the converged search with the lowest joint objective
+/// (issue #386): such a subject's conditional has a mode for each reading of its records by the
+/// chain's states, and from the prior mean records that look like the other state lead a local
+/// search to the mode that reads them so (a subject whose level sits one shift away from the
+/// population's, read as in that state throughout). A start whose search is not resolvably lower
+/// than the prior mean's leaves the prior mean's, so a subject whose starts agree is unchanged,
+/// and a prior-mean search that failed or did not converge is reported as it was. Each search is
+/// keyed only by the subject, so the choice is the same on any number of threads.
 fn evaluate_subject_detailed_inner(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    seed: Option<&[f64]>,
+) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
+    let first = evaluate_subject_from_one_start(model, subject, policy, seed);
+    if seed.is_some()
+        || policy.unidentifiable_eta_policy == UnidentifiableEtaPolicy::ShrinkToPriorMean
+        || !hidden_markov::has_units(model)
+    {
+        return first;
+    }
+    let Ok(mut best) = first else {
+        return first;
+    };
+    if !best.converged || !best.conditional_nll.is_finite() {
+        return Ok(best);
+    }
+    for start in hidden_chain_cold_starts(model) {
+        let Ok(candidate) = evaluate_subject_from_one_start(model, subject, policy, Some(&start))
+        else {
+            continue;
+        };
+        if candidate.converged
+            && candidate.conditional_nll.is_finite()
+            && candidate.conditional_nll
+                < best.conditional_nll - joint_objective_gap(best.conditional_nll)
+        {
+            best = candidate;
+        }
+    }
+    Ok(best)
+}
+
+/// The etas one prior standard deviation either way of the prior mean along each whitened axis of
+/// the free random effects: `L (+-e_k)`, `L L^T` the free block of Omega. Empty where the basis
+/// cannot be formed; the prior-mean search then reports why.
+fn hidden_chain_cold_starts(model: &ExecutableModelPlan) -> Vec<Vec<f64>> {
+    let q = model.eta_dimension();
+    let held_zero = model.held_zero_omega_indices();
+    let free: Vec<usize> = (0..q).filter(|k| !held_zero.contains(k)).collect();
+    let held: Vec<usize> = held_zero.iter().copied().collect();
+    let Ok(basis) = EtaSearchBasis::new(model, free, held) else {
+        return Vec::new();
+    };
+    let basis = basis.for_search();
+    let dimension = basis.dimension();
+    let mut starts = Vec::with_capacity(2 * dimension);
+    for axis in 0..dimension {
+        for sign in [1.0, -1.0] {
+            let mut w = vec![0.0; dimension];
+            w[axis] = sign;
+            starts.push(basis.eta(&w));
+        }
+    }
+    starts
+}
+
+/// A subject's conditional-mode search from one start: `seed`, or the prior mean.
+fn evaluate_subject_from_one_start(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
@@ -12056,6 +12119,7 @@ mod tests {
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: vec![IovLumpedDeclaration {
                 id: SemanticId("CL_IOV".into()),
@@ -17114,6 +17178,7 @@ mod tests {
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
@@ -17238,6 +17303,7 @@ mod tests {
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),

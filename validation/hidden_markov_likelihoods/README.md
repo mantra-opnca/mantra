@@ -153,10 +153,45 @@ The study declares a conditional-mode tolerance of `1e-9` (`RuntimePolicy::eta_t
 modes bias the objective along a step by more than the decrease the gradient predicts near the optimum: two of five
 fits stopped at a plateau with a gradient norm near `3e-3`, and seed 3 converged in 12 iterations at `1e-9`, to the same
 objective.
+A subject's conditional of the logit effect can have two modes: where the closing evaluation's search from the prior
+mean finds a lower mode than the warm search the optimizer stopped on, the fit adopts it and resumes (issue #392's
+rule, made a resumption by issue #385; the table's "resumed from lower modes"). A subject's conditional can also
+sit at a fold, its conditional Hessian nearly singular against the prior: a grid scaled by that Hessian is spread far
+wider than the prior there, and the objective has a near-cusp a fit can stall in. The study therefore declares the
+`prior_floored` grid anchor (issue #403, `docs/agq.md` "The grid anchor"), the conditional-Hessian grid wherever no
+prior-whitened eigenvalue is below one, and requires every data set's fit to converge.
 `just on-demand hidden-markov-logit-evidence` writes the report (about 30 minutes in a release build).
 
 <!-- expression_logits:start -->
 <!-- expression_logits:end -->
+
+## One chain shared by several endpoints (issue #386)
+
+A model may declare a chain of its own, `scientific_model.hidden_markov_chains`, whose states, initial and
+transition logits (residual, constant or expression) are the chain's, not an endpoint's; each endpoint that joins it
+declares `{"kind": "hidden_markov_member", "chain": ..., "emissions": [...]}`, its emission in every state. A visit is
+the members' scored records at one time and is one step of the chain: its density in a state is the product of the
+present members' emissions, and where the chain declares a `correlations` entry for two members whose emissions in
+that state are both `normal`, a visit holding both is scored by their bivariate normal with that correlation (a
+`residual` parameter on a `bounded` domain within `[-1, 1]`, or a constant). A member absent from a visit, missing or
+excluded, contributes no factor, so its partner keeps its normal margin; two records of one member at one time, and a
+censored record of a correlated member whose partner is observed at the same visit, are refused by name. The chain
+owns its residual parameters, which follow every endpoint's in the residual layout. The sampler draws one path per
+subject and the second member of a correlated pair from its normal law given the first; decoding reports the chain
+once, every record with its visit's state probabilities; the objective decomposition is unavailable by name
+(`shared_hidden_chain`), since the forward marginal does not factorize by endpoint.
+
+`crates/mantra-engine/tests/hidden_markov_shared_chain.rs` holds the value to an all-paths enumeration whose visit
+density is the bivariate normal written out (not the engine's correction term) over visits with an absent, a missing
+and a censored member; the joint gradient and Hessian over every coordinate (the correlation's bounded chart
+included) to central differences, with the higher-order and Hessian-vector carriers agreeing; the checkpointed
+adjoint on an integrated `generic_ode` whose chain has an expression logit; a one-member chain to the same
+`hidden_markov_likelihood`, value and gradient; the sampler's per-state correlation and shared path (4,000
+replicates); decoding's smoothed probabilities to the enumeration; and each refusal. `just on-demand
+hidden-markov-shared-chain-evidence` writes the report below.
+
+<!-- shared_chain:start -->
+<!-- shared_chain:end -->
 
 ## Research-gated open questions
 

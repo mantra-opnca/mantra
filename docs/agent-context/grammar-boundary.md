@@ -108,7 +108,15 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   forward-algorithm marginal evaluated at subject level (`mantra-engine/src/hidden_markov.rs`), not a sum of per-record terms; it has no per-record
   Fisher weight (`ExpectedInformationSupport::MonteCarloScore`), so the fitters' metric is a Monte Carlo score
   outer product, and the block-eliminated occasion carrier, diagnostics and censored records are explicit
-  errors. The `time_to_event` kind (#387, `docs/likelihood-library.md`) reads the endpoint's prediction
+  errors. A chain may also be the model's (#386): `scientific_model.hidden_markov_chains` declares its
+  states and logits, each member endpoint `hidden_markov_member` its emissions, a visit (the members'
+  scored records at one time) is one step whose density is the product of the present members' emissions,
+  and a declared `correlations` entry makes two `normal` members' visit a bivariate normal (a `residual`
+  correlation on a `bounded` domain within `[-1, 1]`, or a constant). The chain owns its residual
+  parameters, after every endpoint's in the layout; two records of one member at one time, a censored
+  record of a correlated member beside its observed partner, an undeclared, unjoined or duplicate chain
+  and composition of a model with one are refused by name, and its objective decomposition is
+  unavailable (`shared_hidden_chain`). The `time_to_event` kind (#387, `docs/likelihood-library.md`) reads the endpoint's prediction
   as a hazard along the solve: the compiler adds the cumulative-hazard state and compiles it to a
   state-reading `custom` (`LikelihoodFamily::TimeToEvent`), one event or right-censored record per subject,
   and the simulator places the record at its drawn event time or at the end of follow-up (a censored
@@ -217,6 +225,12 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   Issue #396 adds operations and leaves for output and input ports, a block's covariance structure
   and level, a covariate's imputation and an occasion effect, with `output` and `model` rename
   classes; their specs (`spec_text.rs`) are what `show` prints, read back over every committed model.
+  Every likelihood, a shared hidden chain and a model-event rule have a text form in the grammar's own
+  shape (`grammar_text.rs`: `tag(field = v)`, `{field = v}`, `[...]`, expression fields as
+  expression text, a number for a `constant`, a bare word for a `residual`), read from the generated
+  schema, printed by `show`, read back to the same typed value over every committed model, and taken
+  by `add-endpoint`/`set-residual-error --likelihood`, `add-hidden-chain`, `add-model-event` (with
+  `add-model-event-register` and the three removals, each a typed operation).
   Issue #336 (same doc) adds five behaviours, none a second language and none a new operation:
   a **draft status** on every edit report, `check`, `show --format json` and `mantra model status`
   (`status.rs`: `loadable`/`compiles`/`ready` apart, `ready` exactly the compiler's answer; every

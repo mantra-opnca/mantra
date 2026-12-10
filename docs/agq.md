@@ -33,10 +33,10 @@ minus the conditional objective there, in place of the Laplace correction.
 | Artifact | Carries |
 |---|---|
 | `ModelPackage` | nothing: node count is an analysis choice, not scientific-model semantics |
-| `FitConfig::marginal_approximation` / `mantra fit --agq-nodes N [--agq-grid-factor F]` | the request: node count and grid factor (default `LaplaceContinuous`, serializes to nothing; the default factor is omitted from the wire) |
-| `mantra evaluate-population --agq-nodes N [--agq-grid-factor F]` | the same request for one evaluation at the package's values (issue #176: a tuning sweep's held-out score under a declared law), through `evaluate_population_with_approximation`; refused by name where the adaptive grid does not reach (`reject_adaptive_quadrature_scope`) |
+| `FitConfig::marginal_approximation` / `mantra fit --agq-nodes N [--agq-grid-factor F] [--agq-anchor A]` | the request: node count, grid factor and grid anchor (default `LaplaceContinuous`, serializes to nothing; the default factor and anchor are omitted from the wire) |
+| `mantra evaluate-population --agq-nodes N [--agq-grid-factor F] [--agq-anchor A]` | the same request for one evaluation at the package's values (issue #176: a tuning sweep's held-out score under a declared law), through `evaluate_population_with_approximation`; refused by name where the adaptive grid does not reach (`reject_adaptive_quadrature_scope`) |
 | `RuntimePolicy::max_quadrature_points_per_subject` / `--max-quadrature-points` | a refusal guard only (default 100 000 nodes per subject); it never reduces `n` |
-| `FitResult::marginal_approximation` | the declaration: objective name, nodes per dimension, grid factor (when not the default), random-effect dimension, nodes per subject, centering rule, scale, chart, normalization, failed subjects |
+| `FitResult::marginal_approximation` | the declaration: objective name, nodes per dimension, grid factor and anchor (each when not the default), random-effect dimension, nodes per subject, centering rule, scale, chart, normalization, failed subjects |
 | `PopulationEvaluation` | `objective_name` and the same declaration; each subject carries its grid byproducts (`quadrature`) |
 
 `SubjectEvaluation::laplace_nll` holds the subject's term *of the declared objective* (the same convention a
@@ -122,7 +122,8 @@ There is no automatic selection. Three tools help you decide, none is a rule:
   names the subject, is a boundary diagnostic (the fit's uncertainty report is unqualified for it), is printed to stderr by `mantra fit`,
   and points here. On an adaptive-quadrature fit the audited Hessian is the grid's anchor and the finding says the node count may not
   resolve the subject: three nodes per dimension followed the same subject on the data set of the issue, five converged
-  (`validation/laplace_curvature/README.md`).
+  (`validation/laplace_curvature/README.md`). Under the default anchor the finding also offers `--agq-anchor prior-floored`
+  ("The grid anchor" below), whose grid is never wider than the prior.
 
 - `mantra laplace-adequacy` reports, per subject, the first-order Tierney-Kass-Kadane / Shun-McCullagh correction from the third and fourth derivatives at the
   mode in the Hessian-whitened chart, (with `--agq-nodes N`) the measured grid gain beside it, and the same smallest prior-whitened eigenvalue the
@@ -148,6 +149,55 @@ when the request declares the same node count *and* factor.
 - The default is unchanged. The benchmark that decides whether the other factor deserves to be the default (paired accuracy against the true integral, paired two-effect calibration, a rule fixed
   before the data) is `validation/agq/grid_factor.md`; it also prices what a different default would cost.
 
+## The grid anchor
+
+Issue #403. The grid factor is taken of a matrix, the **anchor**. The default (`conditional_hessian`) is the conditional Hessian $H$ itself.
+Near a fold of the conditional objective, $H$ is nearly singular against the prior: in the prior-whitened chart
+$W=I+L^\mathsf T A L$ ($\Omega=LL^\mathsf T$, $A$ the observation term's Hessian) an eigenvalue far below one. The
+Hessian-scaled grid is then many prior SDs wide along that direction, its outer nodes land where the prior has no mass, and the
+term misses the integral by nats at a practical $n$. The objective also inherits the fold's steepness: a fit can be pulled into it
+and stall.
+
+`prior_floored` (`mantra fit --agq-nodes N --agq-anchor prior-floored`, or `"anchor": "prior_floored"` in a `marginal_approximation`)
+anchors the grid on $W_f=V\max(\Lambda,1)V^\mathsf T$, where $W=V\Lambda V^\mathsf T$: every whitened eigenvalue below one is
+raised to one, the prior's own. The grid is centred at the same mode, never wider than the prior along any direction, and the
+normalization carries $\tfrac12\ln|H_f|$ in place of $\tfrac12\ln|H|$. It is a declared, separate finite-$n$ objective:
+
+- **It is the default grid, bit for bit, wherever no whitened eigenvalue is below one** (every subject whose observation term is convex
+  at its mode: $A\succeq0$ gives $\Lambda\ge1$). It differs only where the #271 audit's eigenvalue is below one, and
+  $\max(\lambda,1)$ does not depend on the chart.
+- **Its derivatives are exact.** The floor's first and second differentials follow the eigenvector rotation (the Daleckii-Krein
+  formulas, with the divided differences of $\max(\cdot,1)$ in closed form), so the closure's gradient and observed Hessian are those of
+  the floored objective (`crates/mantra-information/tests/agq_prior_floored.rs`). The objective is continuous where an eigenvalue
+  crosses one, with a jump in its derivative of order $(\lambda-1)^{n-1}$.
+- A one-node request under this anchor is not `LaplaceContinuous` (its log-determinant is $H_f$'s), so it is kept as a one-node grid
+  and named as one.
+- It is carried in the declaration (`anchor`, and the scale's description names $H_f$), the information kind and the report labels
+  (`_prior_floored`), and a tuning sweep's held-out scoring. Compare values only at the same $(n,\text{factor},\text{anchor})$.
+
+Evidence, on the shared-chain FEV1/PRO model at the point a three-node default fit of `examples/models/hmm-fev1-pro-bivariate` stalled
+(the transition logit's variance collapsed to $5.5\times10^{-10}$ and subject s17's mode next to a fold, smallest whitened eigenvalue
+0.022):
+
+| nodes per dimension | `conditional_hessian`: s17 term | error | `prior_floored`: s17 term | error |
+|---:|---:|---:|---:|---:|
+| 1 | -21.145 (`LaplaceContinuous`) | -2.96 | -19.2277 | -1.05 |
+| 3 | -20.710 | -2.53 | -18.8130 | -0.63 |
+| 5 | -20.491 | -2.31 | -18.5945 | -0.41 |
+| 9 | -20.219 | -2.04 | -18.3543 | -0.17 |
+| 21 | -19.812 | -1.63 | -18.1825 | -0.0001 |
+| 31 | -19.621 | -1.44 | -18.1824 | reference |
+
+The error is against the floored rule at 31 nodes per dimension, where it has converged (21 and 31 agree to $1.3\times10^{-4}$).
+
+The default anchor is still 1.6 nats off at 21 nodes per dimension. At that point the default objective's one-sided differences
+along a fixed effect (s17 alone) are $+1057$ and $-1380$ at a step of $10^{-5}$, a near-cusp, where the floored objective's are
+$23.8$ and $21.9$ about its slope of $22.9$.
+Subject s15, whose smallest eigenvalue is one less $6\times10^{-11}$ (along the collapsed variance), moves by $4\times10^{-15}$;
+the 38 others are bit-identical. ANCHOR_FIT
+
+The default is unchanged.
+
 ## Cost
 
 \(n^q\) node evaluations per subject per objective. In the validation baseline an \(n=5\) fit costs about 2.4 times the Laplace fit and \(n=9\) about 5 times
@@ -162,6 +212,6 @@ whole subjects to 8 threads reaches 95-100% on these cells (`validation/agq/effi
 
 ## R and other bindings
 
-The R package runs the CLI's own commands in process (issue #43). So `mantra_fit(..., agq_nodes =, agq_grid_factor =, max_quadrature_points =)`,
+The R package runs the CLI's own commands in process (issue #43). So `mantra_fit(..., agq_nodes =, agq_grid_factor =, agq_anchor =, max_quadrature_points =)`,
 `mantra_laplace_adequacy`, `mantra_explore`, `mantra_uncertainty` and `mantra_sir` take the same flags, and inherit the consumption and rejections
 above (`validation/r_cli_parity/README.md`).

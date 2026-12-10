@@ -105,8 +105,9 @@ impl ExecutableModelPlan {
     /// Whether values reach this plan only through its model, `omega` and its endpoints'
     /// residual values: a single subject-level block with no FREM, mixture, occasion, period,
     /// group, lumped occasion, replica, `omega` or `sigma` leaf, relation, model event, processed
-    /// value or residual-effect binding, and every residual a built-in family or a custom
-    /// likelihood whose values are its own parameter list.
+    /// value, residual-effect binding or shared hidden chain (whose compiled tables hold its
+    /// logits' values, issue #386), and every residual a built-in family or a custom likelihood
+    /// whose values are its own parameter list.
     pub fn values_reach_three_fields(&self) -> bool {
         self.frem.is_none()
             && self.frem_trajectories.is_empty()
@@ -122,6 +123,7 @@ impl ExecutableModelPlan {
             && self.model_events.is_empty()
             && self.processed.is_empty()
             && self.residual_effect_bindings.is_empty()
+            && self.hidden_markov_chains.is_empty()
             && self.endpoints.iter().all(|e| match &e.residual {
                 ResidualError::Custom(custom) => {
                     custom.bindings.is_none()

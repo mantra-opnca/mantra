@@ -316,7 +316,8 @@ pub(crate) fn likelihood_parts(likelihood: &ObservationLikelihood) -> Result<Lik
                 expected_information,
             })
         }
-        ObservationLikelihood::HiddenMarkovLikelihood { .. } => Err(MantraError::Unsupported(
+        ObservationLikelihood::HiddenMarkovLikelihood { .. }
+        | ObservationLikelihood::HiddenMarkovMember { .. } => Err(MantraError::Unsupported(
             "a hidden_markov_likelihood cannot be an aggregate term: it is scored at subject level \
 by the forward algorithm over a latent path, not as one record's contribution"
                 .into(),

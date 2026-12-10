@@ -544,6 +544,9 @@
   "hidden-markov-logit-evidence": {
    "class": "heavy"
   },
+  "hidden-markov-shared-chain-evidence": {
+   "class": "heavy"
+  },
   "hidden-markov-spike-reports": {
    "class": "record"
   },

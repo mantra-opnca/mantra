@@ -46,6 +46,7 @@ fn analyze_geometry_names_each_information_kind_it_does_not_consume() {
             InformationKind::PopulationMixtureAgqNllObservedHessian {
                 nodes_per_dimension: three,
                 grid_factor: GridFactor::default(),
+                anchor: mantra_model::GridAnchor::default(),
             },
             "does not consume PopulationMixtureAgqNllObservedHessian",
         ),
@@ -87,11 +88,13 @@ fn the_mixture_s_adaptive_kind_differentiates_its_own_adaptive_objective() {
     let expected = MarginalApproximation::AdaptiveGaussHermiteContinuous {
         nodes_per_dimension: three,
         grid_factor: GridFactor::default(),
+        anchor: mantra_model::GridAnchor::default(),
     };
     assert_eq!(
         objective_approximation(InformationKind::PopulationMixtureAgqNllObservedHessian {
             nodes_per_dimension: three,
             grid_factor: GridFactor::default(),
+            anchor: mantra_model::GridAnchor::default(),
         }),
         expected
     );

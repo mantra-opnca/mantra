@@ -434,6 +434,7 @@ fn scoring_flags(scoring: mantra_api::model::MarginalApproximation) -> Vec<Strin
         M::AdaptiveGaussHermiteContinuous {
             nodes_per_dimension,
             grid_factor,
+            anchor,
         } => {
             let mut flags = vec!["--agq-nodes".to_string(), nodes_per_dimension.to_string()];
             if !grid_factor.is_default() {
@@ -441,6 +442,9 @@ fn scoring_flags(scoring: mantra_api::model::MarginalApproximation) -> Vec<Strin
                     "--agq-grid-factor".into(),
                     "inverse-transpose-cholesky".into(),
                 ]);
+            }
+            if !anchor.is_default() {
+                flags.extend(["--agq-anchor".into(), anchor.name().replace('_', "-")]);
             }
             flags
         }

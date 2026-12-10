@@ -54,8 +54,8 @@ use mantra_exec::reduce::Accumulator;
 #[cfg(test)]
 use mantra_manifolds::CovarianceChart;
 use mantra_model::{
-    AgqRule, AgqSpec, ExecutableModelPlan, GridFactor, MixtureWeights, PopulationMixture,
-    QuadratureGrid, RuntimePolicy,
+    AgqRule, AgqSpec, ExecutableModelPlan, MixtureWeights, PopulationMixture, QuadratureGrid,
+    RuntimePolicy,
 };
 use mantra_types::{MantraError, ReductionOrder, Result, SemanticId, SubjectId};
 
@@ -74,7 +74,7 @@ use crate::{
 
 /// The grid and rule of the adaptive Gauss-Hermite objective when each class term is integrated
 /// on one (issue #252); `None` is the one-node Laplace class term.
-type Marginal<'a> = Option<(&'a QuadratureGrid, &'a AgqRule, GridFactor)>;
+type Marginal<'a> = Option<(&'a QuadratureGrid, &'a AgqRule, AgqSpec)>;
 
 /// The closure-order `theta` range (`[fixed; residual; omega_log_cholesky; ...]`) of the plan's
 /// base Omega coordinates when `class` declares a covariance override for the plan's subject-level
@@ -273,7 +273,7 @@ fn subject_mixture_closure(
                     Some(&held.warm_start),
                 )?,
             )),
-            Some((grid, rule, factor)) => {
+            Some((grid, rule, spec)) => {
                 let closure = subject_agq_closure_cached(
                     &held.model,
                     subject,
@@ -281,7 +281,7 @@ fn subject_mixture_closure(
                     &held.precomputed,
                     grid,
                     rule,
-                    factor,
+                    spec,
                     Some(&held.warm_start),
                     with_hessian,
                 )?;
@@ -1273,7 +1273,7 @@ pub fn population_mixture_agq_nll_closure_with_sensitivities_cached(
         policy,
         cache,
         ENTRY,
-        Some((&grid, &rule, spec.grid_factor)),
+        Some((&grid, &rule, spec)),
     )?;
     relabel_as_adaptive(&mut closure, spec)?;
     Ok((closure, sensitivities, eta_hats))
@@ -1295,6 +1295,7 @@ objective at the realized data and current theta"
     closure.hessian.information.kind = InformationKind::PopulationMixtureAgqNllObservedHessian {
         nodes_per_dimension: nodes,
         grid_factor: spec.grid_factor,
+        anchor: spec.anchor,
     };
     closure.hessian.information.expectation = format!(
         "none - exact total derivative (observed curvature) of the class-marginalized \
@@ -1716,7 +1717,7 @@ pub fn population_mixture_agq_nll_gradient_with_sensitivities_cached(
         policy.max_quadrature_points_per_subject,
     )?;
     let rule = AgqRule::cached(spec.nodes_per_dimension)?;
-    let marginal: Marginal<'_> = Some((&grid, &rule, spec.grid_factor));
+    let marginal: Marginal<'_> = Some((&grid, &rule, spec));
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
 

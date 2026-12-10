@@ -336,6 +336,14 @@
   ]
  },
  {
+  "script": "render_hidden_markov_shared_chain.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/hidden_markov_likelihoods/reports/shared_chain.json"
+  ]
+ },
+ {
   "script": "render_hidden_markov_spike.py",
   "args": [],
   "write": true

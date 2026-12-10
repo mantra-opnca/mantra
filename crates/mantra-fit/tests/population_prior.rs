@@ -498,6 +498,7 @@ fn every_marginal_approximation_reads_the_prior() {
         mantra_model::MarginalApproximation::AdaptiveGaussHermiteContinuous {
             nodes_per_dimension: std::num::NonZeroUsize::new(3).unwrap(),
             grid_factor: Default::default(),
+            anchor: mantra_model::GridAnchor::default(),
         },
         mantra_model::MarginalApproximation::LaplaceExpectedCurvatureContinuous,
     ] {

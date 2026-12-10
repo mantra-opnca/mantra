@@ -659,6 +659,62 @@ fn evaluate_closing_population(
     Ok((two_start, not_converged))
 }
 
+/// The closing evaluation of a fit's reported point, with what its two starts found (issue
+/// #392): the population it is evaluated on (every subject, or the active ones when captured
+/// failures are not retried), the evaluation of that population at each subject's lower mode, the subjects
+/// whose two searches disagree, and the line saying the fit is not converged where the kept
+/// modes lower the objective the optimizer stopped on.
+pub(crate) struct ClosingEvaluation<'p> {
+    pub(crate) active_population: std::borrow::Cow<'p, SegmentedPopulation>,
+    pub(crate) evaluation: mantra_engine::PopulationEvaluation,
+    pub(crate) start_dependent_modes: Vec<crate::conditional_hessian_audit::StartDependentMode>,
+    pub(crate) not_converged: Option<String>,
+}
+
+/// The closing evaluation of `model` as [`finalize_result`] reports it. An episode fitter runs it
+/// before finishing (issue #385: to resume from lower modes it finds) and hands it over, so the
+/// evaluation is not repeated.
+pub(crate) fn closing_evaluation<'p>(
+    model: &ExecutableModelPlan,
+    population: &'p SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    permanently_excluded: &std::collections::BTreeMap<
+        mantra_types::SubjectId,
+        mantra_engine::SubjectFailure,
+    >,
+    cache: Option<&SubjectModeCache>,
+    mixture_cache: Option<&MixtureModeCache>,
+) -> Result<ClosingEvaluation<'p>> {
+    let start_dependent_modes;
+    let two_start_not_converged;
+    let (active_population, evaluation) = if !policy.capture_subject_failures
+        || policy.retry_captured_subjects
+        || permanently_excluded.is_empty()
+    {
+        let (two_start, reason) =
+            evaluate_closing_population(model, population, policy, config, cache, mixture_cache)?;
+        // The caller's own population: nothing to copy, and the streams the run prepared for
+        // its subjects serve the closing passes too (issue #17).
+        start_dependent_modes = two_start.start_dependent_modes;
+        two_start_not_converged = reason;
+        (std::borrow::Cow::Borrowed(population), two_start.evaluation)
+    } else {
+        let active = population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject));
+        let (two_start, reason) =
+            evaluate_closing_population(model, &active, policy, config, cache, mixture_cache)?;
+        start_dependent_modes = two_start.start_dependent_modes;
+        two_start_not_converged = reason;
+        (std::borrow::Cow::Owned(active), two_start.evaluation)
+    };
+    Ok(ClosingEvaluation {
+        active_population,
+        evaluation,
+        start_dependent_modes,
+        not_converged: two_start_not_converged,
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn finalize_result(
     method: (&str, &str),
@@ -675,6 +731,7 @@ pub(crate) fn finalize_result(
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
     population_prior: Option<&std::sync::Arc<crate::population_prior::ResolvedPopulationPrior>>,
+    closing: Option<ClosingEvaluation<'_>>,
 ) -> Result<FitResult> {
     // Issue #175: this final re-evaluation of the fitted model, for the returned `FitResult`'s own
     // reporting, must warm-start each mixture class from *its own* recorded mode too — `cache` (the
@@ -683,26 +740,27 @@ pub(crate) fn finalize_result(
     // sometimes numerically bad seed for every other class. Without `mixture_cache` here, a
     // well-separated fitted mixture's non-MAP classes cold-started from that mismatched seed could
     // fail to reach a positive-definite mode outright at this last, otherwise-unguarded evaluation.
-    let start_dependent_modes;
-    let two_start_not_converged;
-    let (active_population, population_evaluation) = if !policy.capture_subject_failures
-        || policy.retry_captured_subjects
-        || permanently_excluded.is_empty()
-    {
-        let (two_start, reason) =
-            evaluate_closing_population(&model, population, policy, config, cache, mixture_cache)?;
-        // The caller's own population: nothing to copy, and the streams the run prepared for
-        // its subjects serve the closing passes too (issue #17).
-        start_dependent_modes = two_start.start_dependent_modes;
-        two_start_not_converged = reason;
-        (std::borrow::Cow::Borrowed(population), two_start.evaluation)
-    } else {
-        let active = population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject));
-        let (two_start, reason) =
-            evaluate_closing_population(&model, &active, policy, config, cache, mixture_cache)?;
-        start_dependent_modes = two_start.start_dependent_modes;
-        two_start_not_converged = reason;
-        let mut eval = two_start.evaluation;
+    let ClosingEvaluation {
+        active_population,
+        evaluation: population_evaluation,
+        start_dependent_modes,
+        not_converged: two_start_not_converged,
+    } = match closing {
+        Some(closing) => closing,
+        None => closing_evaluation(
+            &model,
+            population,
+            policy,
+            config,
+            permanently_excluded,
+            cache,
+            mixture_cache,
+        )?,
+    };
+    let mut population_evaluation = population_evaluation;
+    if let std::borrow::Cow::Owned(_) = active_population {
+        // The permanently excluded subjects stay in the denominator.
+        let eval = &mut population_evaluation;
         eval.total_subjects = population.subjects.len();
         for failure in permanently_excluded.values() {
             eval.failures.push(failure.clone());
@@ -721,11 +779,10 @@ pub(crate) fn finalize_result(
         mantra_engine::objective_decomposition::attach_population_decomposition(
             &model,
             population,
-            &mut eval,
+            eval,
             policy.execution.reduction(),
         )?;
-        (std::borrow::Cow::Owned(active), eval)
-    };
+    }
 
     let mut boundary_diagnostics = boundary_diagnostics_under(
         &model,

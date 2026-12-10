@@ -61,8 +61,10 @@ fn below(
             })
         }
         ResidualError::Custom(custom) => {
-            if matches!(custom.family, LikelihoodFamily::HiddenMarkovLikelihood)
-                || custom.aggregate.is_some()
+            if matches!(
+                custom.family,
+                LikelihoodFamily::HiddenMarkovLikelihood | LikelihoodFamily::HiddenMarkovMember
+            ) || custom.aggregate.is_some()
             {
                 return refuse(
                     "a hidden-Markov or aggregate endpoint has no per-record observation law",

@@ -144,7 +144,9 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
                 F::Distribution(d) if event_time_only(d) => {
                     "a Kaplan-Meier check, `mantra.survival-vpc-request/v1alpha1`"
                 }
-                F::HiddenMarkovLikelihood => "a check of the decoded states, not built yet",
+                F::HiddenMarkovLikelihood | F::HiddenMarkovMember => {
+                    "a check of the decoded states, not built yet"
+                }
                 F::Poisson | F::NegativeBinomial | F::BernoulliLogit => {
                     "a categorical check, `mantra.categorical-vpc-request/v1alpha1`"
                 }
@@ -168,7 +170,7 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
         }
         F::MixedLikelihood => refused("a mixture with a continuous component"),
         F::ObservedLagLikelihood => refused("conditional on the previous observation"),
-        F::HiddenMarkovLikelihood => refused("a latent state chain"),
+        F::HiddenMarkovLikelihood | F::HiddenMarkovMember => refused("a latent state chain"),
         F::Distribution(_) => Ok(None),
         F::UserDefined => Ok(Some(format!(
             "endpoint `{}` has a custom likelihood, compared as a continuous variable",

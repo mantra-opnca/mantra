@@ -2844,6 +2844,7 @@ pub fn fit_joint_simultaneous_experimental(
         None,
         None,
         population_prior.as_ref().map(|(resolved, _)| resolved),
+        None,
     )?;
     let marginal_objective = marginal_fit.objective;
     // The carried random effects themselves, at the final point's factor.

@@ -42,8 +42,8 @@ use mantra_engine::{reject_adaptive_quadrature_scope, SubjectModeCache};
 use mantra_exec::reduce::Accumulator;
 use mantra_model::{
     cholesky, inverse_of_lower, upper_triangular_factor, AgqRule, AgqSpec, ExecutableModelPlan,
-    GradingPolicy, GridFactor, HigherOrderDual, MarginalApproximationDeclaration, OnlineLogSumExp,
-    QuadratureGrid, RuntimePolicy,
+    GradingPolicy, GridAnchor, GridFactor, HigherOrderDual, MarginalApproximationDeclaration,
+    OnlineLogSumExp, PriorFlooredAnchor, QuadratureGrid, RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 
@@ -325,7 +325,7 @@ pub fn subject_agq_closure_cached(
     precomputed: &OmegaPrecomputedDerivatives,
     grid: &QuadratureGrid,
     rule: &AgqRule,
-    factor: GridFactor,
+    spec: AgqSpec,
     cache: Option<&SubjectModeCache>,
     with_hessian: bool,
 ) -> Result<SubjectAgqClosure> {
@@ -333,7 +333,7 @@ pub fn subject_agq_closure_cached(
         precomputed,
         grid,
         rule,
-        factor,
+        spec,
         with_hessian,
     };
     crate::subject_axis::in_turn(
@@ -351,7 +351,8 @@ pub(crate) struct AgqRequest<'a> {
     pub precomputed: &'a OmegaPrecomputedDerivatives,
     pub grid: &'a QuadratureGrid,
     pub rule: &'a AgqRule,
-    pub factor: GridFactor,
+    /// The grid factor and anchor; the node count is the grid's.
+    pub spec: AgqSpec,
     pub with_hessian: bool,
 }
 
@@ -500,9 +501,10 @@ fn agq_closure_without_omega_reads(
         precomputed,
         grid,
         rule,
-        factor,
+        spec,
         with_hessian,
     } = request;
+    let factor = spec.grid_factor;
     let (model, base) = (held.plan(), &held.base);
     let eta_hat = base.eta_hat.clone();
     let q = eta_hat.len();
@@ -561,6 +563,55 @@ fn agq_closure_without_omega_reads(
         None
     };
 
+    // The grid's anchor (`GridAnchor`). Under `PriorFloored` with an eigenvalue of `W` below one,
+    // the grid, its log-determinant and their differentials are those of `W_f`, through the floor's
+    // exact Daleckii-Krein differentials (`PriorFlooredAnchor`); the mode, its sensitivity and the
+    // mode's own second-order quantities stay `W`'s. Otherwise `W`, its factor and its
+    // differentials are used as they are, bit for bit.
+    let floored = match spec.anchor {
+        GridAnchor::ConditionalHessian => None,
+        GridAnchor::PriorFloored => {
+            let w = mat_mul(h_lower, &transpose(h_lower));
+            PriorFlooredAnchor::of(&w)?
+        }
+    };
+    let floored_lower;
+    let floored_d_h;
+    let floored_d2_h;
+    #[allow(clippy::type_complexity)]
+    let (h_lower, d_h, d2_h): (&[Vec<f64>], &[Vec<Vec<f64>>], Option<&[Vec<Vec<Vec<f64>>>]>) =
+        match &floored {
+            None => (
+                h_lower,
+                &d_h,
+                second.as_ref().map(|second| second.d2_h.as_slice()),
+            ),
+            Some(anchor) => {
+                floored_lower = cholesky(anchor.matrix()).map_err(|error| {
+                    MantraError::Numerical(format!(
+                        "prior-floored anchor of the conditional Hessian of subject {}: {error}",
+                        subject.subject.0
+                    ))
+                })?;
+                floored_d_h = d_h.iter().map(|dh| anchor.first(dh)).collect::<Vec<_>>();
+                floored_d2_h = second.as_ref().map(|second| {
+                    let mut d2_h = vec![vec![Vec::new(); theta_dim]; theta_dim];
+                    for a in 0..theta_dim {
+                        for b in 0..=a {
+                            let value = anchor.second(&d_h[a], &d_h[b], &second.d2_h[a][b]);
+                            d2_h[b][a] = value.clone();
+                            d2_h[a][b] = value;
+                        }
+                    }
+                    d2_h
+                });
+                (
+                    floored_lower.as_slice(),
+                    floored_d_h.as_slice(),
+                    floored_d2_h.as_deref(),
+                )
+            }
+        };
     let sigma = inverse_from_cholesky(h_lower)?;
     let node_map = NodeMap::new(
         factor,
@@ -570,14 +621,14 @@ fn agq_closure_without_omega_reads(
         &subject.subject,
     )?;
     let l = node_map.matrix();
-    let first = node_map.first(&d_h);
+    let first = node_map.first(d_h);
     let d_l = &first.d_a;
     // `d2A[a][b]`, symmetric in `(a, b)`.
-    let d2_l: Option<Vec<Vec<Vec<Vec<f64>>>>> = second.as_ref().map(|second| {
+    let d2_l: Option<Vec<Vec<Vec<Vec<f64>>>>> = d2_h.map(|d2_h| {
         let mut out = vec![vec![Vec::new(); theta_dim]; theta_dim];
         for a in 0..theta_dim {
             for b in 0..=a {
-                let value = node_map.second(&first, &d_h, a, b, &second.d2_h[a][b]);
+                let value = node_map.second(&first, d_h, a, b, &d2_h[a][b]);
                 out[b][a] = value.clone();
                 out[a][b] = value;
             }
@@ -601,14 +652,12 @@ fn agq_closure_without_omega_reads(
         trace
     };
     let half_logdet_gradient: Vec<f64> = d_h.iter().map(|dh| 0.5 * trace_of(&sigma, dh)).collect();
-    let half_logdet_hessian: Option<Vec<Vec<f64>>> = second.as_ref().map(|second| {
+    let half_logdet_hessian: Option<Vec<Vec<f64>>> = d2_h.map(|d2_h| {
         let sd: Vec<Vec<Vec<f64>>> = d_h.iter().map(|dh| mat_mul(&sigma, dh)).collect();
         (0..theta_dim)
             .map(|a| {
                 (0..theta_dim)
-                    .map(|b| {
-                        0.5 * (trace_of(&sigma, &second.d2_h[a][b]) - trace_of(&sd[a], &sd[b]))
-                    })
+                    .map(|b| 0.5 * (trace_of(&sigma, &d2_h[a][b]) - trace_of(&sd[a], &sd[b])))
                     .collect()
             })
             .collect()
@@ -921,7 +970,7 @@ fn population_agq_nll_closure_cached(
     let rule = AgqRule::cached(spec.nodes_per_dimension)?;
     let mut declaration = MarginalApproximationDeclaration::for_grid(
         &grid,
-        spec.grid_factor,
+        spec,
         policy.max_quadrature_points_per_subject,
     );
     let names = theta_parameter_names(model);
@@ -946,7 +995,7 @@ fn population_agq_nll_closure_cached(
                     &precomputed,
                     &grid,
                     &rule,
-                    spec.grid_factor,
+                    spec,
                     cache,
                     with_hessian,
                 ),
@@ -966,7 +1015,7 @@ fn population_agq_nll_closure_cached(
             precomputed: &precomputed,
             grid: &grid,
             rule: &rule,
-            factor: spec.grid_factor,
+            spec,
             with_hessian,
         };
         crate::subject_axis::joint_passes_in_lanes(
@@ -1068,6 +1117,7 @@ fn population_agq_nll_closure_cached(
                 kind: InformationKind::PopulationAgqNllObservedHessian {
                     nodes_per_dimension: nodes,
                     grid_factor: spec.grid_factor,
+                    anchor: spec.anchor,
                 },
                 parameters: names.clone(),
                 chart: chart.clone(),

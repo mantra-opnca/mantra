@@ -31,7 +31,9 @@ crates/
                        project revision, `Load` for a file edit, which reports whether the result
                        compiles instead of refusing it), the structural diff and RFC 6902; `spec_text`
                        (#396) parses and prints the specs the declaration leaves take (structure,
-                       imputation, level and occasion rule), which `show` prints
+                       imputation, level and occasion rule), which `show` prints; `grammar_text`
+                       (#396) the schema-driven text form of a likelihood, a shared hidden chain and
+                       a model-event rule
   mantra-data          canonical event/data types built on mantra-types
   mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics;
                        `derived_metrics` (#64, #255; docs/derived-metrics.md): request v1alpha2 (v1alpha1

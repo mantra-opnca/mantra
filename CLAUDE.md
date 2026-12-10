@@ -4,8 +4,7 @@ Guidance for Claude Code sessions working in this repository.
 
 ## Required reading before you edit
 
-**This file is an index, not the rules.** It was cut from about 160,000 characters to fit the
-context limit, and most of what a change must respect is no longer here. The detail lives in the
+**This file is an index, not the rules.** Most of what a change must respect is not here. The detail lives in the
 files below. Open the matching file with the Read tool **before your first edit** in an area, every
 session, even when the task looks small: a one-line entry here usually stands for a paragraph of
 refusals, named invariants and past defects that the entry does not state.
@@ -29,7 +28,7 @@ Rules for using them:
 - When a one-line entry here and the long form seem to disagree, the long form and `AGENTS.md` win.
 - If you plan a change, say in the plan which of these files you read.
 - When you add or change a capability, update its paragraph in the long form in the same commit
-  and keep its line here to one line. Never grow this file past 40,000 characters; move detail out.
+  and keep its line here to one line.
 
 ## What MANTRA is
 
@@ -168,13 +167,13 @@ feature below has refusals and derivative contracts that only the long form stat
   administration: #171.
 - Likelihoods: built-in continuous and censored kinds, the `distribution` library (#82,
   `docs/likelihood-library.md`), `mixed_likelihood`, `observed_lag_likelihood`,
-  `hidden_markov_likelihood`, `time_to_event` (#387, a hazard along the solve), `transform_both_sides`, `sample_size_scaled` and aggregate records
+  `hidden_markov_likelihood` (and chains shared by several endpoints, #386), `time_to_event` (#387, a hazard along the solve), `transform_both_sides`, `sample_size_scaled` and aggregate records
   (#188, #206, `validation/mbma`), and typed `custom` expressions. Each carries a typed
   `LikelihoodFamily` and declares its `ExpectedInformationSupport`. No arbitrary callbacks.
 - `v1alpha1` to `v1alpha4` are read-only migration inputs; new output is always v1alpha5.
 - Other grammar features, each with its section in the long form: `bounded_variability` (#109),
   model composition (#34, #317, `docs/model-composition.md`), authoring commands (`mantra model`,
-  #59, #336, `docs/model-authoring.md`) and the model map (#223, #334, `docs/model-map.md`), FREM
+  #59, #336, `docs/model-authoring.md`; every likelihood and model-event rule as text, #396) and the model map (#223, #334, `docs/model-map.md`), FREM
   with trajectories and categorical covariates (#212, #216, #302, `docs/frem.md`), clocks (#303),
   model-triggered events (#194, #326, `docs/model-events.md`), declared unit definitions (#240),
   state-dependent dosing (#197) and feed-forward networks (#56, #103, `docs/neural-networks.md`).

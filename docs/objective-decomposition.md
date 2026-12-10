@@ -87,6 +87,10 @@ correction, which belong to the unit.
   laws): each subject's records are one joint Gaussian whose covariance couples them across
   endpoints, so the law has no endpoint terms. Its decomposition is `unavailable` by name
   (`joint_gaussian_law`).
+- **A hidden chain shared by several endpoints** (issue #386): the forward marginal over the
+  members' visits does not factorize by endpoint, so a plan with one has no endpoint terms. Its
+  decomposition is `unavailable` by name (`shared_hidden_chain`), naming the chain and its members;
+  a single-endpoint chain is still that endpoint's `forward_marginal` term.
 
 ## 7. A fit's path
 
@@ -95,8 +99,9 @@ every unit's), at every point it accepted, and at its final point (with every un
 change between consecutive points. A point is recorded when the fit adopts it (the run context's
 `set_point`/`adopt`, a structured problem's `commit`, an iterative two-stage iterate); a step
 undone because the derivatives at it could not be computed is removed again, and a rejected trial
-is never recorded. Each point names its `cause` (`step`, `cold_reevaluation`, `saddle_escape`) and
-the trace entry that took the step.
+is never recorded. Each point names its `cause` (`step`, `cold_reevaluation`, `saddle_escape`,
+`lower_modes`: the closing evaluation's lower modes a fit resumed from, issue #385) and the trace
+entry that took the step.
 
 A change is `after - before`, so a negative change is an improvement, and reconciles to its
 endpoint and shared parts within the bound both points declare. It is given only between two

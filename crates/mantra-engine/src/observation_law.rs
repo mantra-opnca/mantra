@@ -113,7 +113,9 @@ fn is_discrete_family(family: &LikelihoodFamily) -> Option<bool> {
         LikelihoodFamily::MixedLikelihood
         | LikelihoodFamily::ObservedLagLikelihood
         | LikelihoodFamily::UserDefined => return None,
-        LikelihoodFamily::HiddenMarkovLikelihood | LikelihoodFamily::TimeToEvent => return None,
+        LikelihoodFamily::HiddenMarkovLikelihood
+        | LikelihoodFamily::HiddenMarkovMember
+        | LikelihoodFamily::TimeToEvent => return None,
     })
 }
 
@@ -163,7 +165,10 @@ impl<'a> ObservationLaw<'a> {
     fn custom(&self) -> Result<&'a CompiledCustomLikelihood, Unavailable> {
         match self.residual {
             ResidualError::Custom(custom) => {
-                if matches!(custom.family, LikelihoodFamily::HiddenMarkovLikelihood) {
+                if matches!(
+                    custom.family,
+                    LikelihoodFamily::HiddenMarkovLikelihood | LikelihoodFamily::HiddenMarkovMember
+                ) {
                     return Err(
                         "a hidden-Markov likelihood has no per-record law (use `mantra decode`)"
                             .into(),

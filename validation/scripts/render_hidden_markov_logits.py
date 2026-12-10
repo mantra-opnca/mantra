@@ -17,6 +17,7 @@ Write mode also draws `assets/hidden-markov-expression-logits.{png,svg}`.
 import argparse
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -35,6 +36,7 @@ RENDERER = "render_hidden_markov_logits.py"
 VALUE_TOLERANCE = 1e-8  # relative, against the oracle's NLL
 RECOVERY_TOLERANCE = {"TCB": 0.35, "BETA": 0.5}  # absolute, logit scale
 CONTROL_NATS = 5.0
+ANCHOR = "prior_floored"  # the grid anchor the study declares (issue #403)
 
 
 def fail(message):
@@ -61,6 +63,15 @@ def oracle_nll(model, subject):
     return -float(logsumexp(alpha))
 
 
+def lower_mode_resumes(fit):
+    """How many times the fit resumed from lower modes its closing evaluation found (#385)."""
+    for line in fit["audit"]["boundary_diagnostics"]:
+        found = re.match(r"lower_mode_resume: .* resumed (\d+) time", line)
+        if found:
+            return int(found.group(1))
+    return 0
+
+
 def analyse(report):
     model = report["model"]
     errors = []
@@ -72,10 +83,13 @@ def analyse(report):
         fail(f"an NLL departs from the oracle by {worst:.2e} (criterion {VALUE_TOLERANCE:g})")
     recovery = report["recovery"]
     truth = recovery["truth"]
+    if recovery.get("anchor") != ANCHOR:
+        fail(f"the recovery fits declare the grid anchor {recovery.get('anchor')!r}, "
+             f"the README's prose {ANCHOR!r}")
     for fit in recovery["fits"]:
         seed = fit["seed"]
         if not fit["converged"]:
-            fail(f"seed {seed}: the {recovery['objective_name']} fit did not converge")
+            fail(f"seed {seed}: the fit did not converge (criterion: every data set)")
         if "Monte Carlo score outer product" not in fit["metric"]:
             fail(f"seed {seed}: the fit's metric is {fit['metric']!r}")
         if fit["objective"] > fit["objective_at_truth"]:
@@ -112,27 +126,30 @@ def block(report, a):
         [[f"largest relative NLL error over {a['n']} subjects", f"{a['worst']:.1e}",
           f"below {VALUE_TOLERANCE:g}"]])
     rows = []
+    converged = [f for f in fits if f["converged"]]
     for name in ["TCB", "BETA", "R0", "K", "RINF", "BURST", "T_BC"]:
-        estimates = [f["estimates"][name] for f in fits]
+        estimates = [f["estimates"][name] for f in converged]
         criterion = f"±{RECOVERY_TOLERANCE[name]:g}" if name in RECOVERY_TOLERANCE else "—"
         rows.append([f"`{name}`", g(truth[name]), g(recovery["start"][name]),
                      g(float(np.median(estimates))), f"{g(min(estimates))} to {g(max(estimates))}",
                      criterion])
-    omegas = [f["omega_t"] for f in fits]
+    omegas = [f["omega_t"] for f in converged]
     rows.append(["Var(`ETA_T`)", g(model["omega_t"]), "", g(float(np.median(omegas))),
                  f"{g(min(omegas))} to {g(max(omegas))}", "—"])
     estimates_table = table(
-        ["parameter", "truth", "start", "median estimate", "range", "criterion"],
+        ["parameter", "truth", "start", "median estimate (converged fits)", "range", "criterion"],
         ["---", "--:", "--:", "--:", "---", "--:"], rows)
     fit_rows = [[str(f["seed"]), str(f["cluster_records"]), "yes" if f["converged"] else "no",
-                 str(f["iterations"]), f"{f['objective'] - f['objective_at_truth']:+.2f}",
+                 str(f["iterations"]), f"{f['final_gradient_norm']:.1e}",
+                 str(lower_mode_resumes(f)),
+                 f"{f['objective'] - f['objective_at_truth']:+.2f}",
                  f"{f['control']['objective'] - f['objective']:.1f}",
-                 str(len(f["audit"]["flagged"]))] for f in fits]
+                 ", ".join(f["audit"]["flagged"]) or "—"] for f in fits]
     fit_table = table(
-        ["seed", "records in `cluster`", "converged", "iterations",
-         "objective minus objective at the truth", "control without `BETA` minus fit (nats)",
-         "subjects the audit flags"],
-        ["--:", "--:", ":-:", "--:", "--:", "--:", "--:"], fit_rows)
+        ["seed", "records in `cluster`", "converged", "iterations", "final gradient norm",
+         "resumed from lower modes", "objective minus objective at the truth",
+         "control without `BETA` minus fit (nats)", "subjects the audit flags"],
+        ["--:", "--:", ":-:", "--:", "--:", "--:", "--:", "--:", "---"], fit_rows)
     laplace = recovery["laplace"]
     named = laplace["audit"]["flagged"]
     two_modes = laplace["audit"]["start_dependent_modes"]
@@ -181,7 +198,8 @@ def block(report, a):
         f"{len(fits)} data sets of {recovery['subjects']} subjects (half treated, a count every "
         f"week for {recovery['weeks']} weeks), each fitted with the default `rtr` on the Monte "
         f"Carlo score metric, on `{recovery['objective_name']}` with "
-        f"{recovery['nodes_per_dimension']} nodes per dimension and a declared conditional-mode "
+        f"{recovery['nodes_per_dimension']} nodes per dimension on the `{recovery['anchor']}` grid "
+        "anchor and a declared conditional-mode "
         f"tolerance of `{recovery['eta_tolerance']:g}`, from a start with no treatment "
         "effect and the intercept moved off. Convergence is a criterion. "
         "The control fits the same data without the `BETA * TRT` term. The criteria are on the "

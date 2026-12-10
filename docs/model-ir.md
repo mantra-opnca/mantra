@@ -501,6 +501,29 @@ started at a synthetic individual parameter of the same name, which the endpoint
 records (`CompiledHiddenMarkov::logit_states`, `CompiledHmmLogit::State`). Conditioning on a previous *prediction*
 is not provided.
 
+**Shared hidden chains (issue #386).** `scientific_model.hidden_markov_chains` (optional; absent, a
+package keeps its bytes and hash) declares chains of the model's own: `{id, states, initial,
+transitions | transition_rates, correlations}`, the tables written as a `hidden_markov_likelihood`'s
+and the logits taking the same three forms (an expression logit is lowered to the state
+`__hidden_markov::<chain>::<n>`, which every member endpoint's `state_reads` carry). An endpoint joins
+one with `{"kind": "hidden_markov_member", "chain": ..., "emissions": [{"state": ..., "emission":
+...}]}`, naming every state of the chain once. A correlation `{"members": [a, b], "states": [{"state":
+..., "rho": ...}]}` names two distinct members whose emissions in each named state are `normal`
+`distribution`s; `rho` is a `residual` parameter whose `bounded` domain lies within `[-1, 1]` (each
+used once) or a constant strictly inside. The compiled plan holds `hidden_markov_chains:
+Vec<CompiledHiddenMarkovChain>`: the chain's tables as a `CompiledCustomLikelihood` (family
+`HiddenMarkovLikelihood`, its states' emissions sentinels), its members' endpoints and states, the
+correlations with each member's location and scale expressions, and its `residual_range`. A chain is
+a second owner of residual parameters (#46): its own follow every endpoint's in
+`residual_parameter_ids`, before the residual relations' auxiliaries, and a parameter has one owner.
+A member endpoint's likelihood compiles to a `custom` of family `HiddenMarkovMember` with
+`MonteCarloScore` support and no per-record law. Refused by name: an undeclared chain, a duplicate, a
+chain no endpoint joins, a member's state named twice or missing, a correlation of one member with
+itself, of a non-member, of a non-`normal` emission or with a correlation outside `(-1, 1)`, model
+composition of a package with a chain, and an inferred-occasion plan with one. In the engine a visit is
+the members' scored records at one time; two records of one member at one time are an error, never a
+merge.
+
 **Aggregate records and summary statistics (issue #206).** A record may *summarize* an underlying
 sample rather than be one observation of it, as in meta-analysis of summary data (MBMA). Such a
 record is the distinct event kind `aggregate_observation` and the distinct record state

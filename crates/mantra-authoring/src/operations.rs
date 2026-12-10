@@ -5,9 +5,10 @@
 use mantra_model::frem_trajectory::{
     FremMeasurementScale, FremObservationWindow, FremTimeOrigin, FremTrajectoryDomain,
 };
+use mantra_model::model_events::{ModelEventRegister, ModelEventRule};
 use mantra_model::{
-    CovarianceStructure, DoseValueSource, Endpoint, Expression, OccasionRule, ParameterDomain,
-    ParameterRole, RandomEffectLevel, SeriesImputation, StructuralComponent,
+    CovarianceStructure, DoseValueSource, Endpoint, Expression, HiddenMarkovChain, OccasionRule,
+    ParameterDomain, ParameterRole, RandomEffectLevel, SeriesImputation, StructuralComponent,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -306,6 +307,22 @@ pub enum TransformOperation {
     },
     /// Removes an input port.
     RemoveInput { id: String },
+    /// Declares a hidden chain several endpoints share (issues #386, #396): its states, logits
+    /// and correlations; each member endpoint names it in a `hidden_markov_member` likelihood. An
+    /// id a chain already has is refused.
+    AddHiddenChain { chain: HiddenMarkovChain },
+    /// Removes a hidden chain; one an endpoint is a member of is refused, naming the endpoints.
+    RemoveHiddenChain { id: String },
+    /// Declares a model-event rule (issues #194, #396), after the rules already declared; an id
+    /// a rule already has is refused.
+    AddModelEventRule { rule: ModelEventRule },
+    /// Removes a model-event rule; one another rule is triggered by is refused, naming it.
+    RemoveModelEventRule { id: String },
+    /// Declares a model-event register (issues #326, #396); an id a register already has is
+    /// refused.
+    AddModelEventRegister { register: ModelEventRegister },
+    /// Removes a model-event register.
+    RemoveModelEventRegister { id: String },
     /// Declares, or with no `structure` removes, a subject-level block's covariance structure
     /// (issue #396): the groups of a `block_diagonal` structure partition the block's effects, and
     /// every covariance between two groups must already be exactly zero, in the matrix and in a
@@ -502,6 +519,12 @@ impl TransformOperation {
             Self::RemoveOutput { .. } => "remove_output",
             Self::AddInput { .. } => "add_input",
             Self::RemoveInput { .. } => "remove_input",
+            Self::AddHiddenChain { .. } => "add_hidden_chain",
+            Self::RemoveHiddenChain { .. } => "remove_hidden_chain",
+            Self::AddModelEventRule { .. } => "add_model_event_rule",
+            Self::RemoveModelEventRule { .. } => "remove_model_event_rule",
+            Self::AddModelEventRegister { .. } => "add_model_event_register",
+            Self::RemoveModelEventRegister { .. } => "remove_model_event_register",
             Self::SetBlockStructure { .. } => "set_block_structure",
             Self::SetCovariateImputation { .. } => "set_covariate_imputation",
             Self::SetBlockLevel { .. } => "set_block_level",

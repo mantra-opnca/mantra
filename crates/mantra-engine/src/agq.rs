@@ -25,8 +25,9 @@ use crate::{
 };
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{
-    cholesky, AgqRule, ApproximationKind, ExecutableModelPlan, GridFactor, MarginalApproximation,
-    MarginalApproximationDeclaration, OnlineLogSumExp, QuadratureGrid, RuntimePolicy,
+    cholesky, AgqRule, AgqSpec, ApproximationKind, ExecutableModelPlan, GridAnchor, GridFactor,
+    MarginalApproximation, MarginalApproximationDeclaration, OnlineLogSumExp, PriorFlooredAnchor,
+    QuadratureGrid, RuntimePolicy,
 };
 use mantra_types::math;
 use mantra_types::{MantraError, Result, SubjectId};
@@ -118,8 +119,9 @@ pub(crate) fn evaluate_subject_agq(
     seed: Option<&[f64]>,
     grid: &QuadratureGrid,
     rule: &AgqRule,
-    factor: GridFactor,
+    spec: AgqSpec,
 ) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
+    let factor = spec.grid_factor;
     let mut evaluation = evaluate_subject_detailed_seeded(model, subject, policy, seed)?;
     let q = evaluation.eta.len();
     let eta_hat = evaluation.eta.clone();
@@ -172,6 +174,11 @@ pub(crate) fn evaluate_subject_agq(
             err.to_string(),
         )
     };
+    // The grid's anchor (`GridAnchor`): `W` itself, or `W` floored at the prior along every
+    // whitened direction where its eigenvalue is below one. `anchor_raise` is `ln|W_f| - ln|W|`, the
+    // grid's log-determinant over the Laplace one; zero, and `W` the anchor bit for bit, wherever no
+    // eigenvalue is below one.
+    let mut anchor_raise = 0.0;
     let (whitening, z_hat, whitened_scale) = if q == 0 {
         (
             PriorWhitening::new(Vec::new(), 0).map_err(not_positive_definite)?,
@@ -212,6 +219,22 @@ pub(crate) fn evaluate_subject_agq(
             (logdet_from_cholesky(&lower_w) - whitening.prior_log_determinant() - log_det).abs()
                 <= 1e-6 * log_det.abs().max(1.0)
         );
+        let (lower_w, inverse_w) = match spec.anchor {
+            GridAnchor::ConditionalHessian => (lower_w, inverse_w),
+            GridAnchor::PriorFloored => {
+                match PriorFlooredAnchor::of(&whitened_hessian).map_err(not_positive_definite)? {
+                    None => (lower_w, inverse_w),
+                    Some(floored) => {
+                        let lower_f = cholesky(floored.matrix()).map_err(not_positive_definite)?;
+                        let inverse_f =
+                            inverse_from_cholesky(&lower_f).map_err(not_positive_definite)?;
+                        anchor_raise =
+                            logdet_from_cholesky(&lower_f) - logdet_from_cholesky(&lower_w);
+                        (lower_f, inverse_f)
+                    }
+                }
+            }
+        };
         let whitened_scale = match factor {
             GridFactor::LowerCholeskyOfInverse => cholesky(&inverse_w).map_err(|err| {
                 node_failure(
@@ -323,7 +346,8 @@ pub(crate) fn evaluate_subject_agq(
     }
 
     let log_sum = value.log_sum_exp();
-    let marginal_nll = 0.5 * log_det - 0.5 * q as f64 * math::ln(2.0 * PI) - log_sum;
+    let marginal_nll =
+        0.5 * (log_det + anchor_raise) - 0.5 * q as f64 * math::ln(2.0 * PI) - log_sum;
     let effective_nodes = math::exp(2.0 * log_sum - squared.log_sum_exp());
     let outer_shell_mass = if q > 0 && n >= 3 {
         Some(math::exp(outer.log_sum_exp() - log_sum))
@@ -377,7 +401,7 @@ pub(crate) fn evaluate_subject_mixture_agq(
     target_theta: Option<&[f64]>,
     grid: &QuadratureGrid,
     rule: &AgqRule,
-    factor: GridFactor,
+    spec: AgqSpec,
 ) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
     let admissible = crate::frem::admissible_classes(model, subject).map_err(|err| {
         subject_failure(
@@ -412,19 +436,12 @@ pub(crate) fn evaluate_subject_mixture_agq(
                     .or_else(|| class_cache.seed_for(&subject.subject).map(<[f64]>::to_vec))
             });
         let class_seed = class_seed.as_deref().or(seed);
-        let evaluation = evaluate_subject_agq(
-            &class_model,
-            subject,
-            policy,
-            class_seed,
-            grid,
-            rule,
-            factor,
-        )
-        .map_err(|mut failure| {
-            failure.message = format!("mixture class {}: {}", class.id.0, failure.message);
-            failure
-        })?;
+        let evaluation =
+            evaluate_subject_agq(&class_model, subject, policy, class_seed, grid, rule, spec)
+                .map_err(|mut failure| {
+                    failure.message = format!("mixture class {}: {}", class.id.0, failure.message);
+                    failure
+                })?;
         classes.push((class.id.clone(), weight, evaluation));
     }
     Ok(crate::combine_mixture_classes(classes))
@@ -508,7 +525,7 @@ fn approximation_population_terms(
         Grid {
             grid: QuadratureGrid,
             rule: std::sync::Arc<AgqRule>,
-            factor: GridFactor,
+            spec: AgqSpec,
         },
         ExpectedCurvature,
     }
@@ -550,17 +567,10 @@ fn approximation_population_terms(
             let rule = AgqRule::cached(spec.nodes_per_dimension)?;
             let declaration = MarginalApproximationDeclaration::for_grid(
                 &grid,
-                spec.grid_factor,
+                spec,
                 policy.max_quadrature_points_per_subject,
             );
-            (
-                SubjectRule::Grid {
-                    grid,
-                    rule,
-                    factor: spec.grid_factor,
-                },
-                declaration,
-            )
+            (SubjectRule::Grid { grid, rule, spec }, declaration)
         }
         ApproximationKind::ExpectedCurvature => {
             policy.generic_ode_solver.tolerances.validate()?;
@@ -616,7 +626,7 @@ fn approximation_population_terms(
     let evaluate_all = || -> Vec<std::result::Result<SubjectEvaluation, SubjectFailure>> {
         mantra_exec::map(mantra_exec::Axis::Subject, &ordered_subjects, |subject| {
             let seed = resolve_seed(&subject.subject);
-            let (grid, rule, factor) = match &subject_rule {
+            let (grid, rule, spec) = match &subject_rule {
                 SubjectRule::ExpectedCurvature => {
                     return crate::expected_curvature::evaluate_subject_expected_curvature(
                         model,
@@ -625,7 +635,7 @@ fn approximation_population_terms(
                         seed.as_deref(),
                     );
                 }
-                SubjectRule::Grid { grid, rule, factor } => (grid, rule, *factor),
+                SubjectRule::Grid { grid, rule, spec } => (grid, rule, *spec),
             };
             if let Some(mixture) = &model.population_mixture {
                 if model.binding.resolved_mixture_class.is_empty() {
@@ -639,11 +649,11 @@ fn approximation_population_terms(
                         target_theta,
                         grid,
                         rule,
-                        factor,
+                        spec,
                     );
                 }
             }
-            evaluate_subject_agq(model, subject, policy, seed.as_deref(), grid, rule, factor)
+            evaluate_subject_agq(model, subject, policy, seed.as_deref(), grid, rule, spec)
         })
     };
     let results = crate::prepared::region(&population.subjects, policy.num_threads, evaluate_all)?;

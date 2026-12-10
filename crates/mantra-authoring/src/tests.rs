@@ -464,6 +464,16 @@ fn every_operation_word_is_its_serde_tag() {
         json!({"kind": "remove_output", "id": "CONC"}),
         json!({"kind": "add_input", "id": "WT_IN", "covariate": "WT", "unit": "kg"}),
         json!({"kind": "remove_input", "id": "WT_IN"}),
+        json!({"kind": "add_hidden_chain", "chain": {"id": "C", "states": ["a", "b"],
+               "initial": [{"state": "a"}, {"state": "b", "logit": {"constant": {"value": -1.0}}}],
+               "transitions": [{"from": "a", "to": [{"state": "a"}, {"state": "b"}]},
+                               {"from": "b", "to": [{"state": "a"}, {"state": "b"}]}]}}),
+        json!({"kind": "remove_hidden_chain", "id": "C"}),
+        json!({"kind": "add_model_event_rule", "rule": {"id": "R",
+               "trigger": {"kind": "state_start"}, "events": []}}),
+        json!({"kind": "remove_model_event_rule", "id": "R"}),
+        json!({"kind": "add_model_event_register", "register": {"id": "G", "initial": 0.0}}),
+        json!({"kind": "remove_model_event_register", "id": "G"}),
         json!({"kind": "set_block_structure", "block": "IIV",
                "structure": {"kind": "block_diagonal", "blocks": [["ETA_CL"], ["ETA_V"]]}}),
         json!({"kind": "set_covariate_imputation", "covariate": "WT",
@@ -2339,6 +2349,24 @@ fn the_listing_names_each_random_effect_block_s_level() {
 /// that form reads back to the declaration.
 #[test]
 fn every_declaration_with_a_leaf_prints_in_its_form_and_reads_back() {
+    /// What class of likelihood a committed model exercises, for the coverage floor below.
+    fn likelihood_class(likelihood: &mantra_model::ObservationLikelihood) -> &'static str {
+        let kind = serde_json::to_value(likelihood).unwrap()["kind"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string();
+        match kind.as_str() {
+            "additive_normal"
+            | "proportional_normal"
+            | "combined_normal"
+            | "power_normal"
+            | "combined_sd_normal"
+            | "log_normal" => "normal",
+            "custom" => "custom",
+            "hidden_markov_likelihood" | "hidden_markov_member" => "hidden",
+            _ => "library",
+        }
+    }
     use crate::spec_text::{
         parse_imputation, parse_level, parse_structure, print_imputation, print_level,
         print_structure,
@@ -2388,12 +2416,56 @@ fn every_declaration_with_a_leaf_prints_in_its_form_and_reads_back() {
             assert_eq!(back, port.expression, "{at}: `{text}`");
             *seen.entry("output").or_default() += 1;
         }
+        // Likelihoods, shared chains and model-event rules (issue #396): the typed value read
+        // back from what `show` prints is the value printed.
+        fn round_trip<
+            T: serde::Serialize + serde::de::DeserializeOwned + PartialEq + std::fmt::Debug,
+        >(
+            name: &str,
+            value: &T,
+            d: &crate::expression_text::Declarations,
+            at: &str,
+        ) {
+            let text = crate::grammar_text::print(name, value, d);
+            let back: T = crate::grammar_text::parse(name, &text, d)
+                .unwrap_or_else(|e| panic!("{at}: {name} `{text}`: {e}"));
+            assert_eq!(
+                serde_json::to_value(&back).unwrap(),
+                serde_json::to_value(value).unwrap(),
+                "{at}: `{text}`"
+            );
+        }
+        let at = at.to_string();
+        for endpoint in &model.endpoints {
+            round_trip("ObservationLikelihood", &endpoint.likelihood, &d, &at);
+            *seen
+                .entry(likelihood_class(&endpoint.likelihood))
+                .or_default() += 1;
+        }
+        for chain in &model.hidden_markov_chains {
+            round_trip("HiddenMarkovChain", chain, &d, &at);
+            *seen.entry("chain").or_default() += 1;
+        }
+        for rule in &model.model_events {
+            round_trip("ModelEventRule", rule, &d, &at);
+            *seen.entry("rule").or_default() += 1;
+        }
+        for register in &model.model_event_registers {
+            round_trip("ModelEventRegister", register, &d, &at);
+        }
     }
     for (what, least) in [
         ("level", 10),
         ("structure", 5),
         ("imputation", 5),
         ("output", 20),
+        ("normal", 50),
+        ("library", 10),
+        // One since joint-pk-tte-alectinib moved to `time_to_event` (issue #387).
+        ("custom", 1),
+        ("hidden", 3),
+        ("chain", 1),
+        ("rule", 3),
     ] {
         assert!(
             seen.get(what).copied().unwrap_or(0) >= least,

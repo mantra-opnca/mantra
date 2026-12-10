@@ -412,6 +412,7 @@ fn saem_nonlinear(label: &str, config: Config) -> Value {
         marginal_approximation: MarginalApproximation::AdaptiveGaussHermiteContinuous {
             nodes_per_dimension: NonZeroUsize::new(7).unwrap(),
             grid_factor: Default::default(),
+            anchor: mantra_model::GridAnchor::default(),
         },
         ..laplace_config.clone()
     };
@@ -794,6 +795,7 @@ fn agq_objective(
         MarginalApproximation::AdaptiveGaussHermiteContinuous {
             nodes_per_dimension: NonZeroUsize::new(nodes).unwrap(),
             grid_factor: Default::default(),
+            anchor: mantra_model::GridAnchor::default(),
         },
         None,
         None,
@@ -1012,6 +1014,7 @@ fn saem_then_importance(label: &str, config: Config) -> Value {
             marginal_approximation: MarginalApproximation::AdaptiveGaussHermiteContinuous {
                 nodes_per_dimension: NonZeroUsize::new(15).unwrap(),
                 grid_factor: Default::default(),
+                anchor: mantra_model::GridAnchor::default(),
             },
             ..FitConfig::default()
         },
@@ -1071,6 +1074,7 @@ fn schedules(config: Config) -> Value {
             marginal_approximation: MarginalApproximation::AdaptiveGaussHermiteContinuous {
                 nodes_per_dimension: NonZeroUsize::new(7).unwrap(),
                 grid_factor: Default::default(),
+                anchor: mantra_model::GridAnchor::default(),
             },
             ..FitConfig::default()
         },
@@ -1230,6 +1234,7 @@ fn export(config: Config, directory: &Path) {
             marginal_approximation: MarginalApproximation::AdaptiveGaussHermiteContinuous {
                 nodes_per_dimension: NonZeroUsize::new(7).unwrap(),
                 grid_factor: Default::default(),
+                anchor: mantra_model::GridAnchor::default(),
             },
             ..laplace_config
         },

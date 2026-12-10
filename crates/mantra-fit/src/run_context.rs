@@ -28,6 +28,15 @@ pub(crate) type ExpectationMaximizationClose = (
     Option<Box<crate::objective_trace::FitObjectiveDecomposition>>,
 );
 
+/// The point the closing evaluation's lower modes give ([`FitRunContext::lower_modes`]).
+pub(crate) struct LowerModes {
+    pub(crate) trial: Trial,
+    /// The blocks whose prior-mean search the closing evaluation kept, in subject order.
+    pub(crate) subjects: Vec<String>,
+    /// The objective the run held before.
+    pub(crate) from: f64,
+}
+
 /// A candidate point that evaluated to a finite-or-not objective.
 pub(crate) struct Trial {
     pub(crate) model: ExecutableModelPlan,
@@ -109,6 +118,9 @@ pub(crate) struct FitRunContext<'a> {
     resumed: bool,
     /// The objective decomposed at the start and at every point the run adopted (issue #225).
     pub(crate) decompositions: crate::objective_trace::AcceptedDecompositions,
+    /// The closing evaluation of the current point, when an episode fitter has run it before
+    /// finishing ([`Self::lower_modes`]); any new point discards it.
+    closing: Option<crate::finalize::ClosingEvaluation<'a>>,
 }
 
 /// Refuses a population too small to estimate Omega. Omega's log-Cholesky block has
@@ -219,6 +231,7 @@ impl<'a> FitRunContext<'a> {
             stopped_at_accepted_point: None,
             iteration_offset: 0,
             resumed: false,
+            closing: None,
         })
     }
 
@@ -301,6 +314,7 @@ impl<'a> FitRunContext<'a> {
 
     /// Records the current point as one the run accepted (issue #225).
     fn record_point(&mut self) {
+        self.closing = None;
         let prior = self.prior.as_ref().map(|_| self.population_prior);
         self.decompositions
             .accept(crate::objective_trace::single_level_point(
@@ -493,6 +507,7 @@ impl<'a> FitRunContext<'a> {
     /// Undoes [`Self::adopt`]: the run is at the point it had, with the caches and exclusions it
     /// had there, so the next trial is evaluated exactly as if the adopted one had been rejected.
     pub(crate) fn restore(&mut self, previous: PreviousPoint) {
+        self.closing = None;
         self.decompositions.revert();
         self.model = previous.model;
         self.evaluation = previous.evaluation;
@@ -665,6 +680,53 @@ impl<'a> FitRunContext<'a> {
         local + self.iteration_offset
     }
 
+    /// The closing evaluation of the current point (issue #392), kept for [`Self::finish`], and
+    /// the point at the lower modes it found when they lower the objective resolvably: the same
+    /// parameters with each such subject at its prior-mean mode, as a trial to adopt and resume
+    /// from (issue #385). `None` where the closing evaluation keeps the point's objective.
+    pub(crate) fn lower_modes(&mut self) -> Result<Option<LowerModes>> {
+        let closing = crate::finalize::closing_evaluation(
+            &self.model,
+            self.population,
+            self.policy,
+            self.config,
+            &self.permanently_excluded,
+            Some(&self.cache),
+            Some(&self.mixture_cache),
+        )?;
+        let lower = match &closing.not_converged {
+            None => None,
+            Some(_) => {
+                let evaluation = closing.evaluation.clone();
+                let objective = with_prior(
+                    evaluation.objective_value()?,
+                    &self.prior,
+                    self.population_prior,
+                );
+                let subjects = closing
+                    .start_dependent_modes
+                    .iter()
+                    .filter(|mode| {
+                        mode.kept == crate::conditional_hessian_audit::ModeStart::PriorMean
+                    })
+                    .map(|mode| mode.block.clone())
+                    .collect();
+                Some(LowerModes {
+                    trial: Trial {
+                        model: self.model.clone(),
+                        evaluation,
+                        objective,
+                        population_prior: self.population_prior,
+                    },
+                    subjects,
+                    from: self.objective,
+                })
+            }
+        };
+        self.closing = Some(closing);
+        Ok(lower)
+    }
+
     /// The Laplace blocks of the accepted point with their prior-whitened curvature (issue #271).
     pub(crate) fn block_curvatures(
         &self,
@@ -743,6 +805,7 @@ impl<'a> FitRunContext<'a> {
                 Some(&self.cache),
                 Some(&self.mixture_cache),
                 self.prior.as_ref().map(|prior| &prior.resolved),
+                self.closing,
             )?,
             resolution_stop,
         )?;

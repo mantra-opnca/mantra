@@ -88,6 +88,7 @@ fn agq(nodes: usize) -> MarginalApproximation {
     MarginalApproximation::AdaptiveGaussHermiteContinuous {
         nodes_per_dimension: NonZeroUsize::new(nodes).unwrap(),
         grid_factor: Default::default(),
+        anchor: mantra_model::GridAnchor::default(),
     }
 }
 

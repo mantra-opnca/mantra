@@ -8,6 +8,8 @@
   "fixtures/generic_ode_transit_fixed_n.model.json": "79677c9f86b6432d069d7390e8e70b2eda91af56dc4e0378e46ff8fdd27c10d4",
   "fixtures/generic_ode_transit_savic_nonlinear.model.json": "cf9588e0943e81a4ab5a37efed08890b21a32d86480d03598f51d3d1cd405e49",
   "fixtures/generic_ode_transit_shape_1_5.model.json": "67430cd33b32ba6187393fdc74aac17f47ee1e62c15970313e9f3be36d9af883",
+  "fixtures/hidden_markov_fev1_emission_treatment.model.json": "de052de3e5cd05dd15cdfa47192fbcc9e268e358b69ce66a12d78c28e9faf6cb",
+  "fixtures/hidden_markov_shared_chain_bivariate.model.json": "3c233e17d587dd17ffa0bf09c94cf307b354cd21a30bbc26707f5261be83d0b7",
   "fixtures/mammillary_complex_routes_iv.model.json": "fac0274aec0c3a52cee6de08b75ff2c141a25d7cccaba7142164583a98f5e9fa",
   "fixtures/mammillary_complex_transit_late_depot.model.json": "6df6963ef280251ceb761dc0943e2f53c1df39c5d09d6684420aa467f8994e5b",
   "fixtures/mammillary_dual_absorption.model.json": "328d100a8124664c1e34437ba8196fa0ba298ca986903353d0c76cc6ea5a30d8",

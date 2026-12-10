@@ -16,8 +16,8 @@ use super::{Ctx, Exit};
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Args, Subcommand};
 use mantra_api::authoring::{
-    self, explain, expression_text, macros, macros::MacroRecord, model_map, render, templates,
-    DoseSlot, DraftStatus, Gate, IdClass, ModelDiff, TransformOperation,
+    self, explain, expression_text, grammar_text, macros, macros::MacroRecord, model_map, render,
+    templates, DoseSlot, DraftStatus, Gate, IdClass, ModelDiff, TransformOperation,
 };
 use mantra_api::bundle;
 use mantra_api::jobs::write_file_atomically;
@@ -256,6 +256,8 @@ pub enum ModelCommand {
         #[command(flatten)]
         target: Target,
         id: String,
+        /// The value; a negative one is read as a number (`-0.7`), never a flag.
+        #[arg(allow_hyphen_values = true)]
         value: f64,
         /// The unit symbol (`L/h`; `1` for a dimensionless parameter).
         #[arg(long)]
@@ -271,7 +273,7 @@ pub enum ModelCommand {
         #[command(flatten)]
         target: Target,
         id: String,
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         value: Option<f64>,
         #[arg(long)]
         unit: Option<String>,
@@ -401,7 +403,9 @@ pub enum ModelCommand {
         target: Target,
         row: String,
         column: String,
-        /// The covariance. Exactly one of VALUE and `--correlation` is given.
+        /// The covariance (a negative one is read as a number). Exactly one of VALUE and
+        /// `--correlation` is given.
+        #[arg(allow_hyphen_values = true)]
         value: Option<f64>,
         /// The cell as a correlation (issue #336): written as the covariance it is at the
         /// variances the model stores now (the correlation times the square root of their
@@ -418,6 +422,8 @@ pub enum ModelCommand {
         #[command(flatten)]
         target: Target,
         id: String,
+        /// The value; a negative one (a `real` domain) is read as a number, never a flag.
+        #[arg(allow_hyphen_values = true)]
         value: f64,
         #[arg(long)]
         unit: String,
@@ -629,6 +635,56 @@ pub enum ModelCommand {
         target: Target,
         id: String,
     },
+    /// Declares a hidden chain several endpoints share (issues #386, #396), written in the
+    /// grammar's shape: `{id = copd, states = [remission, exacerbation], initial = [{state =
+    /// remission}, {state = exacerbation, logit = PI_E}], transitions = [...], correlations =
+    /// [...]}`. Each member endpoint names it with `--likelihood 'hidden_markov_member(chain = ID,
+    /// emissions = [...])'`.
+    AddHiddenChain {
+        #[command(flatten)]
+        target: Target,
+        /// The chain as text, or `@FILE`.
+        #[arg(long)]
+        chain: String,
+    },
+    /// Removes a hidden chain no endpoint is a member of.
+    RemoveHiddenChain {
+        #[command(flatten)]
+        target: Target,
+        id: String,
+    },
+    /// Declares a model-event rule (issues #194, #396) after those declared, written in the
+    /// grammar's shape: `{id = rescue, trigger = threshold(expression = A / V_i, direction =
+    /// falling, threshold = 10), events = [{action = dose(administration = iv, amount = 500),
+    /// delay = 1, unit = {symbol = h}}]}`.
+    AddModelEvent {
+        #[command(flatten)]
+        target: Target,
+        /// The rule as text, or `@FILE`.
+        #[arg(long)]
+        rule: String,
+    },
+    /// Removes a model-event rule; one another rule is triggered by is refused.
+    RemoveModelEvent {
+        #[command(flatten)]
+        target: Target,
+        id: String,
+    },
+    /// Declares a model-event register (issues #326, #396): a number the rules remember,
+    /// `--initial` at the state start.
+    AddModelEventRegister {
+        #[command(flatten)]
+        target: Target,
+        id: String,
+        #[arg(long, allow_hyphen_values = true)]
+        initial: f64,
+    },
+    /// Removes a model-event register.
+    RemoveModelEventRegister {
+        #[command(flatten)]
+        target: Target,
+        id: String,
+    },
     /// Declares a subject-level block's covariance block-diagonal in the groups `--group`
     /// gives, which partition its effects, or with `--dense` removes the structure (issue #396).
     /// Every covariance between two groups must already be exactly zero; a nonzero one is refused
@@ -820,6 +876,12 @@ impl ModelCommand {
             Self::RemoveOutput { .. } => "model-remove-output",
             Self::AddInput { .. } => "model-add-input",
             Self::RemoveInput { .. } => "model-remove-input",
+            Self::AddHiddenChain { .. } => "model-add-hidden-chain",
+            Self::RemoveHiddenChain { .. } => "model-remove-hidden-chain",
+            Self::AddModelEvent { .. } => "model-add-model-event",
+            Self::RemoveModelEvent { .. } => "model-remove-model-event",
+            Self::AddModelEventRegister { .. } => "model-add-model-event-register",
+            Self::RemoveModelEventRegister { .. } => "model-remove-model-event-register",
             Self::SetBlockStructure { .. } => "model-set-block-structure",
             Self::SetImputation { .. } => "model-set-imputation",
             Self::SetLevel { .. } => "model-set-level",
@@ -1240,16 +1302,23 @@ fn parse_new_parameter(text: &str, default_domain: &str) -> Result<authoring::Ne
     })
 }
 
-/// The likelihood an endpoint edit names: `--likelihood-json` or `{"kind": KIND}`, then each
+/// The likelihood an endpoint edit names: `--likelihood-json`, the text form
+/// (`distribution(family = normal, parameters = {...})`, issue #396) or a bare `KIND`, then each
 /// `FIELD=ID`.
 fn likelihood_value(
     likelihood: &Option<String>,
     likelihood_json: &Option<String>,
     named: &[(String, String)],
+    target: &Target,
 ) -> Result<Value> {
     let mut value: Value = match (likelihood_json, likelihood) {
         (Some(text), _) => {
             serde_json::from_str(&text_or_file(text)?).context("--likelihood-json is not JSON")?
+        }
+        (None, Some(text)) if text.contains('(') || text.starts_with('@') => {
+            let d = declarations(&target.source()?)?;
+            grammar_text::parse_value("ObservationLikelihood", &text_or_file(text)?, &d)
+                .map_err(|e| anyhow!("--likelihood: {e}"))?
         }
         (None, Some(kind)) => json!({ "kind": kind }),
         (None, None) => {
@@ -2052,7 +2121,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             likelihood_json,
         } => {
             let (named, new_parameters) = residual_fields(&residuals, &new_residuals)?;
-            let likelihood = likelihood_value(&likelihood, &likelihood_json, &named)?;
+            let likelihood = likelihood_value(&likelihood, &likelihood_json, &named, &target)?;
             edit(
                 ctx,
                 &target,
@@ -2361,7 +2430,8 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             unit,
         } => {
             let (named, new_parameters) = residual_fields(&residuals, &new_residuals)?;
-            let likelihood_value = likelihood_value(&likelihood, &likelihood_json, &named)?;
+            let likelihood_value =
+                likelihood_value(&likelihood, &likelihood_json, &named, &target)?;
             let mut operations: Vec<TransformOperation> = new_parameters
                 .into_iter()
                 .map(|p| {
@@ -2558,6 +2628,55 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
         ModelCommand::RemoveInput { target, id } => {
             edit(ctx, &target, vec![TransformOperation::RemoveInput { id }])
         }
+        ModelCommand::AddHiddenChain { target, chain } => {
+            let d = declarations(&target.source()?)?;
+            let chain = grammar_text::parse("HiddenMarkovChain", &text_or_file(&chain)?, &d)
+                .map_err(|e| anyhow!("--chain: {e}"))?;
+            edit(
+                ctx,
+                &target,
+                vec![TransformOperation::AddHiddenChain { chain }],
+            )
+        }
+        ModelCommand::RemoveHiddenChain { target, id } => edit(
+            ctx,
+            &target,
+            vec![TransformOperation::RemoveHiddenChain { id }],
+        ),
+        ModelCommand::AddModelEvent { target, rule } => {
+            let d = declarations(&target.source()?)?;
+            let rule = grammar_text::parse("ModelEventRule", &text_or_file(&rule)?, &d)
+                .map_err(|e| anyhow!("--rule: {e}"))?;
+            edit(
+                ctx,
+                &target,
+                vec![TransformOperation::AddModelEventRule { rule }],
+            )
+        }
+        ModelCommand::RemoveModelEvent { target, id } => edit(
+            ctx,
+            &target,
+            vec![TransformOperation::RemoveModelEventRule { id }],
+        ),
+        ModelCommand::AddModelEventRegister {
+            target,
+            id,
+            initial,
+        } => edit(
+            ctx,
+            &target,
+            vec![TransformOperation::AddModelEventRegister {
+                register: mantra_api::model::model_events::ModelEventRegister {
+                    id: mantra_types::SemanticId(id),
+                    initial,
+                },
+            }],
+        ),
+        ModelCommand::RemoveModelEventRegister { target, id } => edit(
+            ctx,
+            &target,
+            vec![TransformOperation::RemoveModelEventRegister { id }],
+        ),
         ModelCommand::SetBlockStructure {
             target,
             block,

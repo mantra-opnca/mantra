@@ -614,6 +614,21 @@ fn table(out: &mut String, header: &[String], rows: &[Vec<String>]) {
     }
 }
 
+/// A status that is not `available`, as the text report says it: its reason's wire name and its
+/// detail.
+fn unavailable_text(status: &DecompositionStatus) -> String {
+    match status {
+        DecompositionStatus::Available => "available".to_string(),
+        DecompositionStatus::Unavailable { reason, detail } => format!(
+            "{} ({detail})",
+            serde_json::to_value(reason)
+                .ok()
+                .and_then(|value| value.as_str().map(str::to_string))
+                .unwrap_or_default()
+        ),
+    }
+}
+
 fn num(value: f64) -> String {
     format!("{value:.6}")
 }
@@ -633,11 +648,19 @@ pub fn render_text(report: &ObjectiveDecompositionReport) -> String {
             .unwrap_or_default()
     );
     let Some(population) = &report.population else {
-        let _ = writeln!(out, "No decomposition: {:?}", report.status);
+        let _ = writeln!(
+            out,
+            "No decomposition: {}",
+            unavailable_text(&report.status)
+        );
         return out;
     };
     if report.status != DecompositionStatus::Available {
-        let _ = writeln!(out, "No decomposition: {:?}", report.status);
+        let _ = writeln!(
+            out,
+            "No decomposition: {}",
+            unavailable_text(&report.status)
+        );
         return out;
     }
     let total = population.total_nll.map_or("undefined".to_string(), |t| {

@@ -1068,6 +1068,11 @@
           "type": "string"
         },
         {
+          "const": "shared_hidden_chain",
+          "description": "A hidden chain shared by several endpoints (issue #386): its forward marginal over the\nmembers' visits does not factorize by endpoint, so it has no endpoint terms.",
+          "type": "string"
+        },
+        {
           "const": "scored_count_mismatch",
           "description": "The carrier that computed the objective scored a different number of an endpoint's records\nthan the subject has observed, censored and aggregate records.",
           "type": "string"

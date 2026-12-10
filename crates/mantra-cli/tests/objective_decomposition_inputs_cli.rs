@@ -321,8 +321,12 @@ fn a_pipeline_reads_its_authoritative_stage_and_each_stage_its_own_law() {
         fo["status"]
     );
     let tables = text(&["objective-decomposition", &s(&stages["fo"].0)]);
-    assert!(tables.contains("No decomposition: Unavailable"), "{tables}");
-    assert!(tables.contains("JointGaussianLaw"), "{tables}");
+    // The reason by its wire name, never the Rust debug form.
+    assert!(
+        tables.contains("No decomposition: joint_gaussian_law ("),
+        "{tables}"
+    );
+    assert!(!tables.contains("JointGaussianLaw"), "{tables}");
     // The iterative two-stage stage, and its result read on its own.
     let its = report(&s(&stages["its"].0), None);
     assert_eq!(its["input"]["objective_name"], "IterativeTwoStageGaussian");

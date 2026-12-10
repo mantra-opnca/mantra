@@ -577,11 +577,11 @@ fn route(topic: Topic, kind: &str) -> Route {
             commands: vec![
                 format!(
                     "mantra model add-endpoint {m} ID --component COMPONENT --prediction \
-                     PREDICTION --likelihood {kind} --residual FIELD=PARAMETER"
+                     PREDICTION --likelihood '{kind}(FIELD = VALUE, ...)'"
                 ),
                 format!(
-                    "mantra model set-residual-error {m} ENDPOINT --likelihood {kind} --residual \
-                     FIELD=PARAMETER"
+                    "mantra model set-residual-error {m} ENDPOINT --likelihood \
+                     '{kind}(FIELD = VALUE, ...)'"
                 ),
             ],
             operations: vec!["add_endpoint".into(), "set_residual_error".into()],
@@ -611,6 +611,16 @@ fn dedicated_leaf(operation: &str, m: &str) -> Option<String> {
     let usage = match operation {
         "add_output" => format!("mantra model add-output {m} ID --expression TEXT --unit UNIT"),
         "remove_output" => format!("mantra model remove-output {m} ID"),
+        "add_hidden_chain" => format!("mantra model add-hidden-chain {m} --chain TEXT"),
+        "remove_hidden_chain" => format!("mantra model remove-hidden-chain {m} ID"),
+        "add_model_event_rule" => format!("mantra model add-model-event {m} --rule TEXT"),
+        "remove_model_event_rule" => format!("mantra model remove-model-event {m} ID"),
+        "add_model_event_register" => {
+            format!("mantra model add-model-event-register {m} ID --initial X")
+        }
+        "remove_model_event_register" => {
+            format!("mantra model remove-model-event-register {m} ID")
+        }
         "add_input" => format!("mantra model add-input {m} ID --covariate COVARIATE --unit UNIT"),
         "remove_input" => format!("mantra model remove-input {m} ID"),
         "set_block_structure" => {

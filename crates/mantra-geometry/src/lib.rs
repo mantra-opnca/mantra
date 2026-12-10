@@ -439,24 +439,36 @@ fn information_kind_label(kind: InformationKind) -> String {
             format!("_{}", factor.name())
         }
     };
+    // Likewise the anchor.
+    let anchor_suffix = |anchor: mantra_model::GridAnchor| {
+        if anchor.is_default() {
+            String::new()
+        } else {
+            format!("_{}", anchor.name())
+        }
+    };
     if let InformationKind::PopulationAgqNllObservedHessian {
         nodes_per_dimension,
         grid_factor,
+        anchor,
     } = kind
     {
         return format!(
-            "population_agq_nll_observed_hessian_{nodes_per_dimension}_nodes{}",
-            factor_suffix(grid_factor)
+            "population_agq_nll_observed_hessian_{nodes_per_dimension}_nodes{}{}",
+            factor_suffix(grid_factor),
+            anchor_suffix(anchor)
         );
     }
     if let InformationKind::PopulationMixtureAgqNllObservedHessian {
         nodes_per_dimension,
         grid_factor,
+        anchor,
     } = kind
     {
         return format!(
-            "population_mixture_agq_nll_observed_hessian_{nodes_per_dimension}_nodes{}",
-            factor_suffix(grid_factor)
+            "population_mixture_agq_nll_observed_hessian_{nodes_per_dimension}_nodes{}{}",
+            factor_suffix(grid_factor),
+            anchor_suffix(anchor)
         );
     }
     if let InformationKind::FirstOrderFisherRao {
@@ -742,14 +754,15 @@ pub fn objective_approximation(kind: InformationKind) -> MarginalApproximation {
         InformationKind::PopulationAgqNllObservedHessian {
             nodes_per_dimension,
             grid_factor,
+            anchor,
         }
         | InformationKind::PopulationMixtureAgqNllObservedHessian {
             nodes_per_dimension,
             grid_factor,
-        } => MarginalApproximation::from_spec(mantra_model::AgqSpec::new(
-            nodes_per_dimension.get(),
-            grid_factor,
-        ))
+            anchor,
+        } => MarginalApproximation::from_spec(
+            mantra_model::AgqSpec::new(nodes_per_dimension.get(), grid_factor).anchored(anchor),
+        )
         .unwrap_or(MarginalApproximation::LaplaceContinuous),
         InformationKind::PopulationExpectedCurvatureNllObservedHessian => {
             MarginalApproximation::LaplaceExpectedCurvatureContinuous
@@ -2225,6 +2238,7 @@ mod tests {
                 PopulationAgqNllObservedHessian {
                     nodes_per_dimension: five,
                     grid_factor: GridFactor::LowerCholeskyOfInverse,
+                    anchor: mantra_model::GridAnchor::default(),
                 },
                 "population_agq_nll_observed_hessian_5_nodes",
             ),
@@ -2232,6 +2246,7 @@ mod tests {
                 PopulationAgqNllObservedHessian {
                     nodes_per_dimension: five,
                     grid_factor: GridFactor::InverseTransposeCholesky,
+                    anchor: mantra_model::GridAnchor::default(),
                 },
                 "population_agq_nll_observed_hessian_5_nodes_inverse_transpose_cholesky",
             ),
@@ -2239,6 +2254,7 @@ mod tests {
                 PopulationMixtureAgqNllObservedHessian {
                     nodes_per_dimension: five,
                     grid_factor: GridFactor::InverseTransposeCholesky,
+                    anchor: mantra_model::GridAnchor::default(),
                 },
                 "population_mixture_agq_nll_observed_hessian_5_nodes_inverse_transpose_cholesky",
             ),

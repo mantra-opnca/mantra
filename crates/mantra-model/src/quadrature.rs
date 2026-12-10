@@ -120,19 +120,98 @@ impl GridFactor {
     }
 }
 
-/// The resolved request of a multi-node grid: the node count and the factor that scales it.
+/// Which matrix the adaptive grid is scaled by: the conditional Hessian `H` itself (the default),
+/// or `H` with the prior-whitened eigenvalues below one raised to one (`docs/agq.md`, "The grid
+/// anchor").
+///
+/// In the basis `eta = L z` where the random-effect prior `Omega = L L^T` is the identity, the
+/// conditional Hessian is `W = I + L^T A L`, `A` the observation term's curvature, so `W`'s
+/// eigenvalues are all at least one wherever the observation term is convex at the mode. An
+/// eigenvalue below one says the Gaussian the grid is scaled by is wider than the prior along that
+/// direction, because the observation term curves down there: a posterior with a second reading
+/// of the records (a hidden chain's state sequence, two modes about to merge). Near such a fold
+/// the eigenvalue tends to zero, `1/2 ln|H|` to minus infinity, the Laplace term and a
+/// Hessian-scaled grid overstate the subject's likelihood without bound, and a fit can follow
+/// them. `PriorFloored` scales the grid by `W_f = V max(Lambda, 1) V^T` (`W = V Lambda V^T`):
+/// never wider than the prior along any direction, and exactly the conditional-Hessian grid,
+/// bit for bit, wherever no eigenvalue is below one. The floor is a property of the generalized
+/// eigenproblem `H v = lambda Omega^-1 v`, so it depends on neither the whitening factor nor the
+/// order of the random effects. It is part of the analysis request and of every number's
+/// declaration; a one-node grid under it is not the Laplace term and is never resolved to one
+/// (issue #403, `docs/agq.md` "The grid anchor").
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum GridAnchor {
+    /// The exact, undamped conditional Hessian at the mode (MANTRA's default; Liu and Pierce).
+    #[default]
+    ConditionalHessian,
+    /// The conditional Hessian with every prior-whitened eigenvalue below one raised to one.
+    PriorFloored,
+}
+
+impl GridAnchor {
+    pub fn is_default(&self) -> bool {
+        matches!(self, Self::ConditionalHessian)
+    }
+
+    /// The wire and CLI name.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::ConditionalHessian => "conditional_hessian",
+            Self::PriorFloored => "prior_floored",
+        }
+    }
+
+    /// What the grid is scaled by, for a declaration.
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::ConditionalHessian => {
+                "exact undamped observed conditional Hessian H = d2Q/d eta2 at eta_hat"
+            }
+            Self::PriorFloored => {
+                "the exact undamped observed conditional Hessian H = d2Q/d eta2 at eta_hat with \
+                 every eigenvalue of the prior-whitened W = L^T H L (Omega = L L^T) below one \
+                 raised to one: H_f = L^-T V max(Lambda, 1) V^T L^-1; H itself where none is"
+            }
+        }
+    }
+}
+
+/// The resolved request of a multi-node grid: the node count, the factor that scales it and the
+/// matrix that factor is taken of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AgqSpec {
     pub nodes_per_dimension: usize,
     pub grid_factor: GridFactor,
+    pub anchor: GridAnchor,
 }
 
 impl AgqSpec {
+    /// The request with the default anchor, the conditional Hessian.
     pub fn new(nodes_per_dimension: usize, grid_factor: GridFactor) -> Self {
         Self {
             nodes_per_dimension,
             grid_factor,
+            anchor: GridAnchor::default(),
         }
+    }
+
+    /// This request with the grid scaled by `anchor`.
+    pub fn anchored(self, anchor: GridAnchor) -> Self {
+        Self { anchor, ..self }
     }
 }
 
@@ -145,17 +224,17 @@ impl std::fmt::Display for AgqSpec {
 }
 
 impl AgqSpec {
-    /// `"5 nodes per dimension"`, with the grid factor named when it is not the default.
+    /// `"5 nodes per dimension"`, with the grid factor and the anchor named when they are not the
+    /// defaults.
     pub fn label(&self) -> String {
-        if self.grid_factor.is_default() {
-            format!("{} nodes per dimension", self.nodes_per_dimension)
-        } else {
-            format!(
-                "{} nodes per dimension, grid factor {}",
-                self.nodes_per_dimension,
-                self.grid_factor.name()
-            )
+        let mut label = format!("{} nodes per dimension", self.nodes_per_dimension);
+        if !self.grid_factor.is_default() {
+            label.push_str(&format!(", grid factor {}", self.grid_factor.name()));
         }
+        if !self.anchor.is_default() {
+            label.push_str(&format!(", anchor {}", self.anchor.name()));
+        }
+        label
     }
 }
 
@@ -225,6 +304,9 @@ pub enum MarginalApproximation {
         /// Absent (the default) is the lower Cholesky factor of `H^-1`; see [`GridFactor`].
         #[serde(default, skip_serializing_if = "GridFactor::is_default")]
         grid_factor: GridFactor,
+        /// Absent (the default) is the conditional Hessian itself; see [`GridAnchor`].
+        #[serde(default, skip_serializing_if = "GridAnchor::is_default")]
+        anchor: GridAnchor,
     },
     /// The one-node Laplace term at the exact conditional mode with the conditional Hessian
     /// replaced by the expected information of the observations there plus the prior's,
@@ -244,8 +326,9 @@ impl MarginalApproximation {
         Self::from_spec(AgqSpec::new(nodes, GridFactor::default()))
     }
 
-    /// Builds the request for `spec`. A one-node grid is `LaplaceContinuous` whatever the factor
-    /// (every node is the mode), so the factor is dropped there.
+    /// Builds the request for `spec`. A one-node grid under the conditional-Hessian anchor is
+    /// `LaplaceContinuous` whatever the factor (every node is the mode), so the factor is dropped
+    /// there; under another anchor its log-determinant is not the Laplace term's, so it stays a grid.
     pub fn from_spec(spec: AgqSpec) -> Result<Self> {
         let nodes = NonZeroUsize::new(spec.nodes_per_dimension).ok_or_else(|| {
             MantraError::Validation(
@@ -261,15 +344,18 @@ impl MarginalApproximation {
         Ok(Self::AdaptiveGaussHermiteContinuous {
             nodes_per_dimension: nodes,
             grid_factor: spec.grid_factor,
+            anchor: spec.anchor,
         }
         .resolve())
     }
 
-    /// Collapses `AdaptiveGaussHermiteContinuous { 1 }` to `LaplaceContinuous`.
+    /// Collapses `AdaptiveGaussHermiteContinuous { 1 }` under the conditional-Hessian anchor to
+    /// `LaplaceContinuous`.
     pub fn resolve(self) -> Self {
         match self {
             Self::AdaptiveGaussHermiteContinuous {
                 nodes_per_dimension,
+                anchor: GridAnchor::ConditionalHessian,
                 ..
             } if nodes_per_dimension.get() == 1 => Self::LaplaceContinuous,
             other => other,
@@ -293,6 +379,16 @@ impl MarginalApproximation {
                 GridFactor::default()
             }
             Self::AdaptiveGaussHermiteContinuous { grid_factor, .. } => *grid_factor,
+        }
+    }
+
+    /// The grid anchor (the default for the one-node objectives, where it has no grid to scale).
+    pub fn grid_anchor(&self) -> GridAnchor {
+        match self {
+            Self::LaplaceContinuous | Self::LaplaceExpectedCurvatureContinuous => {
+                GridAnchor::default()
+            }
+            Self::AdaptiveGaussHermiteContinuous { anchor, .. } => *anchor,
         }
     }
 
@@ -322,10 +418,10 @@ impl MarginalApproximation {
             Self::AdaptiveGaussHermiteContinuous {
                 nodes_per_dimension,
                 grid_factor,
-            } => ApproximationKind::AdaptiveGaussHermite(AgqSpec::new(
-                nodes_per_dimension.get(),
-                grid_factor,
-            )),
+                anchor,
+            } => ApproximationKind::AdaptiveGaussHermite(
+                AgqSpec::new(nodes_per_dimension.get(), grid_factor).anchored(anchor),
+            ),
         }
     }
 }
@@ -383,6 +479,10 @@ pub struct MarginalApproximationDeclaration {
     /// factor was selectable: the default).
     #[serde(default, skip_serializing_if = "GridFactor::is_default")]
     pub grid_factor: GridFactor,
+    /// The matrix the grid factor was taken of (absent in a declaration written before the anchor
+    /// was selectable: the conditional Hessian).
+    #[serde(default, skip_serializing_if = "GridAnchor::is_default")]
+    pub anchor: GridAnchor,
     pub chart: String,
     pub likelihood_normalization: String,
     /// Subjects whose quadrature failed, in canonical subject order. They stay in the denominator
@@ -408,6 +508,7 @@ impl MarginalApproximationDeclaration {
                     variance's own information included); not the observed conditional Hessian"
                 .to_string(),
             grid_factor: GridFactor::default(),
+            anchor: GridAnchor::default(),
             chart: "eta (untransformed Gaussian random effects), one node at the mode".to_string(),
             likelihood_normalization: "Q is the fully normalized conditional negative log density \
                                        including the Gaussian random-effect prior; NLL = \
@@ -424,17 +525,21 @@ impl MarginalApproximationDeclaration {
                 Ok(MarginalApproximation::LaplaceExpectedCurvatureContinuous)
             }
             LAPLACE_CONTINUOUS_NAME => Ok(MarginalApproximation::LaplaceContinuous),
-            ADAPTIVE_GAUSS_HERMITE_NAME => MarginalApproximation::from_spec(AgqSpec::new(
-                self.nodes_per_dimension,
-                self.grid_factor,
-            )),
+            ADAPTIVE_GAUSS_HERMITE_NAME => MarginalApproximation::from_spec(
+                AgqSpec::new(self.nodes_per_dimension, self.grid_factor).anchored(self.anchor),
+            ),
             other => Err(MantraError::Validation(format!(
                 "a marginal-approximation declaration names an unknown objective {other:?}"
             ))),
         }
     }
 
-    pub fn for_grid(grid: &QuadratureGrid, grid_factor: GridFactor, max_points: usize) -> Self {
+    pub fn for_grid(grid: &QuadratureGrid, spec: AgqSpec, max_points: usize) -> Self {
+        let (grid_factor, anchor) = (spec.grid_factor, spec.anchor);
+        let half_log_det = match anchor {
+            GridAnchor::ConditionalHessian => "1/2 ln|H|",
+            GridAnchor::PriorFloored => "1/2 ln|H_f|",
+        };
         Self {
             objective_name: ADAPTIVE_GAUSS_HERMITE_NAME.to_string(),
             nodes_per_dimension: grid.nodes_per_dimension(),
@@ -442,21 +547,208 @@ impl MarginalApproximationDeclaration {
             nodes_per_subject: grid.total_points(),
             max_quadrature_points_per_subject: max_points,
             centering_rule: "conditional mode eta_hat (shared with LaplaceContinuous)".to_string(),
-            scale: format!(
-                "exact undamped observed conditional Hessian H = d2Q/d eta2 at eta_hat; {}",
-                grid_factor.description()
-            ),
+            scale: match anchor {
+                GridAnchor::ConditionalHessian => {
+                    format!("{}; {}", anchor.description(), grid_factor.description())
+                }
+                GridAnchor::PriorFloored => format!(
+                    "{}; {}",
+                    anchor.description(),
+                    grid_factor.description().replace('H', "H_f")
+                ),
+            },
             grid_factor,
+            anchor,
             chart: "eta (untransformed Gaussian random effects), tensor product of physicists' \
                     Gauss-Hermite nodes, lexicographic with the last dimension fastest"
                 .to_string(),
             likelihood_normalization:
                 "Q is the fully normalized conditional negative log density including the \
-                 Gaussian random-effect prior; NLL = 1/2 ln|H| - q/2 ln(2 pi) - logsumexp_k \
+                 Gaussian random-effect prior; NLL = {half_log_det} - q/2 ln(2 pi) - logsumexp_k \
                  (ln p_k + |x_k|^2 - Q(eta_k))"
-                    .to_string(),
+                    .replace("{half_log_det}", half_log_det),
             failed_subjects: Vec::new(),
         }
+    }
+}
+
+/// The prior-floored anchor `W_f = V max(Lambda, 1) V^T` of a prior-whitened conditional Hessian
+/// `W = V Lambda V^T` ([`GridAnchor::PriorFloored`]), with the exact first and second differentials
+/// of the map `W -> W_f`: the Daleckii-Krein formulas for the scalar function
+/// `phi(lambda) = max(lambda, 1)` applied to the eigenvalues,
+///
+/// ```text
+/// dW_f      = V (Phi1 o V^T dW V) V^T
+/// d2W_f[ab] = V (Phi1 o V^T d2W_ab V + T) V^T,
+///             T_ik = sum_j phi[l_i, l_j, l_k] (E_a,ij E_b,jk + E_b,ij E_a,jk),  E = V^T dW V
+/// ```
+///
+/// (Bhatia, *Matrix Analysis*, V.3), `Phi1_ij = phi[l_i, l_j]` the first divided difference.
+/// `phi` is linear on each side of one, so its divided differences have closed forms that never
+/// divide by the gap between two eigenvalues on the same side: with `u` an eigenvalue at or above
+/// one and `l` one below, `phi[u, u'] = 1`, `phi[l, l'] = 0`, `phi[u, l] = (u - 1)/(u - l)`, and
+/// the second divided difference is zero unless the three straddle one, where it is
+/// `(1 - l)/((u - l)(u' - l))` or `(u - 1)/((u - l)(u - l'))`. The map is continuous with a kink
+/// where an eigenvalue crosses one; [`PriorFlooredAnchor::of`] returns `None` wherever no eigenvalue
+/// is below one, so the caller keeps `W`, its factor and its differentials, bit for bit.
+#[derive(Debug, Clone)]
+pub struct PriorFlooredAnchor {
+    values: Vec<f64>,
+    /// `vectors[k]` is the eigenvector of `values[k]`.
+    vectors: Vec<Vec<f64>>,
+    anchor: Vec<Vec<f64>>,
+}
+
+// Dense index arithmetic over small symmetric matrices, as in `eigen.rs`.
+#[allow(clippy::needless_range_loop)]
+impl PriorFlooredAnchor {
+    /// The floored anchor of `w`, or `None` when every eigenvalue is at least one.
+    pub fn of(w: &[Vec<f64>]) -> Result<Option<Self>> {
+        let system = crate::eigen::symmetric_eigen(w)?;
+        if system.values.iter().all(|value| *value >= 1.0) {
+            return Ok(None);
+        }
+        let q = w.len();
+        let mut anchor = vec![vec![0.0; q]; q];
+        for (value, vector) in system.values.iter().zip(&system.vectors) {
+            let floored = value.max(1.0);
+            for i in 0..q {
+                for j in 0..q {
+                    anchor[i][j] += floored * vector[i] * vector[j];
+                }
+            }
+        }
+        for i in 0..q {
+            for j in 0..i {
+                let mean = 0.5 * (anchor[i][j] + anchor[j][i]);
+                anchor[i][j] = mean;
+                anchor[j][i] = mean;
+            }
+        }
+        Ok(Some(Self {
+            values: system.values,
+            vectors: system.vectors,
+            anchor,
+        }))
+    }
+
+    /// `W_f`.
+    pub fn matrix(&self) -> &[Vec<f64>] {
+        &self.anchor
+    }
+
+    /// The eigenvalues of `W`, descending.
+    pub fn eigenvalues(&self) -> &[f64] {
+        &self.values
+    }
+
+    /// `V^T M V` for a symmetric `M`.
+    fn to_eigenbasis(&self, matrix: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        let q = self.values.len();
+        let mut out = vec![vec![0.0; q]; q];
+        for a in 0..q {
+            for b in 0..q {
+                let mut sum = 0.0;
+                for i in 0..q {
+                    let row: f64 = (0..q).map(|j| matrix[i][j] * self.vectors[b][j]).sum();
+                    sum += self.vectors[a][i] * row;
+                }
+                out[a][b] = sum;
+            }
+        }
+        out
+    }
+
+    /// `V M V^T`, symmetrized.
+    fn back_from_eigenbasis(&self, matrix: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        let q = self.values.len();
+        let mut out = vec![vec![0.0; q]; q];
+        for i in 0..q {
+            for j in 0..q {
+                let mut sum = 0.0;
+                for a in 0..q {
+                    for b in 0..q {
+                        sum += self.vectors[a][i] * matrix[a][b] * self.vectors[b][j];
+                    }
+                }
+                out[i][j] = sum;
+            }
+        }
+        for i in 0..q {
+            for j in 0..i {
+                let mean = 0.5 * (out[i][j] + out[j][i]);
+                out[i][j] = mean;
+                out[j][i] = mean;
+            }
+        }
+        out
+    }
+
+    /// `dW_f` for the differential `dW` of `W`.
+    pub fn first(&self, d_w: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        let e = self.to_eigenbasis(d_w);
+        let q = self.values.len();
+        let inner: Vec<Vec<f64>> = (0..q)
+            .map(|i| {
+                (0..q)
+                    .map(|j| floor_divided_first(self.values[i], self.values[j]) * e[i][j])
+                    .collect()
+            })
+            .collect();
+        self.back_from_eigenbasis(&inner)
+    }
+
+    /// `d2W_f` in directions `a, b`, from `dW_a`, `dW_b` and `d2W_ab`.
+    pub fn second(
+        &self,
+        d_w_a: &[Vec<f64>],
+        d_w_b: &[Vec<f64>],
+        d2_w_ab: &[Vec<f64>],
+    ) -> Vec<Vec<f64>> {
+        let (e_a, e_b, g) = (
+            self.to_eigenbasis(d_w_a),
+            self.to_eigenbasis(d_w_b),
+            self.to_eigenbasis(d2_w_ab),
+        );
+        let q = self.values.len();
+        let l = &self.values;
+        let inner: Vec<Vec<f64>> = (0..q)
+            .map(|i| {
+                (0..q)
+                    .map(|k| {
+                        let cross: f64 = (0..q)
+                            .map(|j| {
+                                floor_divided_second(l[i], l[j], l[k])
+                                    * (e_a[i][j] * e_b[j][k] + e_b[i][j] * e_a[j][k])
+                            })
+                            .sum();
+                        floor_divided_first(l[i], l[k]) * g[i][k] + cross
+                    })
+                    .collect()
+            })
+            .collect();
+        self.back_from_eigenbasis(&inner)
+    }
+}
+
+/// `phi[a, b]` for `phi(x) = max(x, 1)`.
+fn floor_divided_first(a: f64, b: f64) -> f64 {
+    match (a >= 1.0, b >= 1.0) {
+        (true, true) => 1.0,
+        (false, false) => 0.0,
+        (true, false) => (a - 1.0) / (a - b),
+        (false, true) => (b - 1.0) / (b - a),
+    }
+}
+
+/// `phi[a, b, c]` for `phi(x) = max(x, 1)`: symmetric in its arguments, zero unless they straddle
+/// one.
+fn floor_divided_second(a: f64, b: f64, c: f64) -> f64 {
+    let (upper, lower): (Vec<f64>, Vec<f64>) = [a, b, c].iter().partition(|x| **x >= 1.0);
+    match (upper.as_slice(), lower.as_slice()) {
+        ([u, v], [l]) => (1.0 - l) / ((u - l) * (v - l)),
+        ([u], [l, m]) => (u - 1.0) / ((u - l) * (u - m)),
+        _ => 0.0,
     }
 }
 
@@ -985,5 +1277,123 @@ mod tests {
         acc.push(-2.0, &[]);
         assert_eq!(acc.count(), 2);
         assert!((acc.log_sum_exp() + 2.0).abs() < 1e-15);
+    }
+
+    fn curve(t: f64, s: f64) -> Vec<Vec<f64>> {
+        // A whitened Hessian with eigenvalues near 6.84, 0.474 and 0.338 (two below one)
+        // and smooth directions `E`, `F`, `G` in `W(t, s) = W0 + t E + s F + t s G`.
+        let w0 = [[3.1, 1.2, -2.9], [1.2, 0.95, -1.4], [-2.9, -1.4, 3.6]];
+        let e = [[0.3, -0.1, 0.2], [-0.1, 0.5, 0.05], [0.2, 0.05, -0.4]];
+        let f = [[-0.2, 0.25, 0.1], [0.25, 0.1, -0.3], [0.1, -0.3, 0.6]];
+        let g = [[0.4, 0.1, -0.2], [0.1, -0.3, 0.2], [-0.2, 0.2, 0.1]];
+        (0..3)
+            .map(|i| {
+                (0..3)
+                    .map(|j| w0[i][j] + t * e[i][j] + s * f[i][j] + t * s * g[i][j])
+                    .collect()
+            })
+            .collect()
+    }
+
+    fn floored(w: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        PriorFlooredAnchor::of(w)
+            .unwrap()
+            .map_or_else(|| w.to_vec(), |anchor| anchor.matrix().to_vec())
+    }
+
+    /// Fails under a floor that differentiates only the floored eigenvalues and not the rotation
+    /// of the eigenvectors, under a first divided difference of one across the kink, and under a
+    /// second-order formula without the straddling terms.
+    #[test]
+    fn the_prior_floored_anchor_differentials_match_finite_differences() {
+        let w = curve(0.0, 0.0);
+        let anchor = PriorFlooredAnchor::of(&w)
+            .unwrap()
+            .expect("two eigenvalues are below one");
+        let values = anchor.eigenvalues();
+        assert!(
+            values[0] > 1.0 && values[1] < 1.0 && values[2] < 1.0,
+            "{values:?}"
+        );
+        let h = 1e-5;
+        let column = |t: f64, s: f64| floored(&curve(t, s));
+        let d_t: Vec<Vec<f64>> = (0..3)
+            .map(|i| {
+                (0..3)
+                    .map(|j| (column(h, 0.0)[i][j] - column(-h, 0.0)[i][j]) / (2.0 * h))
+                    .collect()
+            })
+            .collect();
+        let (e, f, g) = {
+            let at = |t: f64, s: f64| curve(t, s);
+            let diff = |a: Vec<Vec<f64>>, b: Vec<Vec<f64>>| -> Vec<Vec<f64>> {
+                (0..3)
+                    .map(|i| (0..3).map(|j| a[i][j] - b[i][j]).collect())
+                    .collect()
+            };
+            let e = diff(at(1.0, 0.0), at(0.0, 0.0));
+            let f = diff(at(0.0, 1.0), at(0.0, 0.0));
+            let g = diff(
+                diff(at(1.0, 1.0), at(1.0, 0.0)),
+                diff(at(0.0, 1.0), at(0.0, 0.0)),
+            );
+            (e, f, g)
+        };
+        let first = anchor.first(&e);
+        let hh = 1e-4;
+        let d_ts: Vec<Vec<f64>> = (0..3)
+            .map(|i| {
+                (0..3)
+                    .map(|j| {
+                        (column(hh, hh)[i][j] - column(hh, -hh)[i][j] - column(-hh, hh)[i][j]
+                            + column(-hh, -hh)[i][j])
+                            / (4.0 * hh * hh)
+                    })
+                    .collect()
+            })
+            .collect();
+        let second = anchor.second(&e, &f, &g);
+        for i in 0..3 {
+            for j in 0..3 {
+                assert!((first[i][j] - d_t[i][j]).abs() < 1e-7, "first [{i}][{j}]");
+                assert!(
+                    (second[i][j] - d_ts[i][j]).abs() < 1e-5,
+                    "second [{i}][{j}]: {} against {}",
+                    second[i][j],
+                    d_ts[i][j]
+                );
+            }
+        }
+    }
+
+    /// The floor is a property of `H` and the prior, not of the whitening factor: rotating the
+    /// whitened basis rotates the floored anchor. A matrix with no eigenvalue below one is its own
+    /// anchor (`None`).
+    #[test]
+    fn the_prior_floored_anchor_is_rotation_equivariant_and_absent_above_one() {
+        let w = curve(0.0, 0.0);
+        let (c, s) = (0.6_f64, 0.8_f64);
+        let r = [[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]];
+        let rotate = |m: &[Vec<f64>]| -> Vec<Vec<f64>> {
+            (0..3)
+                .map(|i| {
+                    (0..3)
+                        .map(|j| {
+                            (0..3)
+                                .map(|a| (0..3).map(|b| r[a][i] * m[a][b] * r[b][j]).sum::<f64>())
+                                .sum()
+                        })
+                        .collect()
+                })
+                .collect()
+        };
+        let (left, right) = (floored(&rotate(&w)), rotate(&floored(&w)));
+        for i in 0..3 {
+            for j in 0..3 {
+                assert!((left[i][j] - right[i][j]).abs() < 1e-12);
+            }
+        }
+        let convex = vec![vec![2.0, 0.3], vec![0.3, 1.5]];
+        assert!(PriorFlooredAnchor::of(&convex).unwrap().is_none());
     }
 }

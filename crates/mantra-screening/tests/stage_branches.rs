@@ -996,6 +996,7 @@ fn a_held_out_evaluation_its_objective_refuses_is_a_named_fold_failure() {
     settings.approximation = mantra_model::MarginalApproximation::AdaptiveGaussHermiteContinuous {
         nodes_per_dimension: std::num::NonZeroUsize::new(2000).unwrap(),
         grid_factor: Default::default(),
+        anchor: mantra_model::GridAnchor::default(),
     };
     // Four folds: six training subjects, at least the six free Omega coordinates.
     settings.held_out.folds = 4;

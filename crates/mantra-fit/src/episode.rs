@@ -116,3 +116,97 @@ where
         (self.episode)(&mut self.run, budget)
     }
 }
+
+/// How many times a fit resumes from lower modes its closing evaluation found before it reports
+/// the point as not converged instead.
+pub(crate) const LOWER_MODE_RESUMES: usize = 3;
+
+/// One resumption from lower modes (issues #392, #385).
+pub(crate) struct LowerModeResume {
+    pub(crate) subjects: Vec<String>,
+    pub(crate) from: f64,
+    pub(crate) to: f64,
+    /// The trace entry the resumed episode started at.
+    pub(crate) first_iteration: usize,
+}
+
+/// After the fit's last episode, runs its closing evaluation (issue #392). Where the searches
+/// from the prior mean find lower modes that lower the objective resolvably, the optimizer
+/// stopped on another surface than the one it reports: the run adopts those modes at the same
+/// parameters and resumes in a new episode with the budget left (issue #385), up to
+/// [`LOWER_MODE_RESUMES`] times. The closing evaluation of the point it ends at is kept for
+/// [`FitRunContext::finish`], which does not run it again; a fit whose closing evaluation keeps
+/// its objective is unchanged, bit for bit.
+pub(crate) fn resume_from_lower_modes<'a, D: EpisodeDriver<'a>>(
+    driver: &mut D,
+    mut end: EpisodeEnd,
+) -> Result<(EpisodeEnd, Vec<LowerModeResume>)> {
+    let mut resumes = Vec::new();
+    while let Some(lower) = driver.run_mut().lower_modes()? {
+        let first_iteration = driver.run().iterations_recorded();
+        let budget = driver
+            .run()
+            .config
+            .max_iterations
+            .saturating_sub(first_iteration);
+        if budget == 0 || resumes.len() == LOWER_MODE_RESUMES {
+            break;
+        }
+        let to = lower.trial.objective;
+        driver
+            .run_mut()
+            .decompositions
+            .next_is(crate::objective_trace::AcceptanceCause::LowerModes);
+        let previous = driver.run_mut().adopt(lower.trial);
+        if driver.adopted().is_err() {
+            // The derivatives the optimizer continues from are not available at the lower modes:
+            // the point stays where it stopped, and its closing evaluation says it is not
+            // converged.
+            driver.run_mut().restore(previous);
+            break;
+        }
+        resumes.push(LowerModeResume {
+            subjects: lower.subjects,
+            from: lower.from,
+            to,
+            first_iteration,
+        });
+        driver.run_mut().resume_episode();
+        end = driver.episode(budget)?;
+    }
+    Ok((end, resumes))
+}
+
+/// The boundary diagnostic naming each resumption from lower modes.
+pub(crate) fn lower_mode_resume_diagnostic(resumes: &[LowerModeResume]) -> Option<String> {
+    if resumes.is_empty() {
+        return None;
+    }
+    let each: Vec<String> = resumes
+        .iter()
+        .map(|resume| {
+            format!(
+                "at iteration {}, {} (objective {} to {})",
+                resume.first_iteration,
+                crate::conditional_hessian_audit::named(
+                    &resume
+                        .subjects
+                        .iter()
+                        .map(String::as_str)
+                        .collect::<Vec<_>>(),
+                    |subject| format!("subject {subject}")
+                ),
+                resume.from,
+                resume.to
+            )
+        })
+        .collect();
+    Some(format!(
+        "lower_mode_resume: the closing evaluation's searches from the prior mean found lower \
+         conditional modes than the warm searches the optimizer had stopped on, and the fit \
+         adopted them and resumed {} time(s): {} (issues #392, #385); the reported point is the \
+         last episode's",
+        resumes.len(),
+        each.join("; ")
+    ))
+}

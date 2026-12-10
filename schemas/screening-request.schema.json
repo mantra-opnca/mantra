@@ -1305,14 +1305,6 @@
       ]
     },
     "CrossingDirection": {
-      "enum": [
-        "rising",
-        "falling",
-        "either"
-      ],
-      "type": "string"
-    },
-    "CrossingDirection2": {
       "description": "Which way a threshold is crossed.",
       "oneOf": [
         {
@@ -1326,6 +1318,14 @@
           "type": "string"
         }
       ]
+    },
+    "CrossingDirection2": {
+      "enum": [
+        "rising",
+        "falling",
+        "either"
+      ],
+      "type": "string"
     },
     "CurvatureRequest": {
       "additionalProperties": false,
@@ -4997,6 +4997,21 @@
       ],
       "type": "object"
     },
+    "GridAnchor": {
+      "description": "Which matrix the adaptive grid is scaled by: the conditional Hessian `H` itself (the default),\nor `H` with the prior-whitened eigenvalues below one raised to one (`docs/agq.md`, \"The grid\nanchor\").\n\nIn the basis `eta = L z` where the random-effect prior `Omega = L L^T` is the identity, the\nconditional Hessian is `W = I + L^T A L`, `A` the observation term's curvature, so `W`'s\neigenvalues are all at least one wherever the observation term is convex at the mode. An\neigenvalue below one says the Gaussian the grid is scaled by is wider than the prior along that\ndirection, because the observation term curves down there: a posterior with a second reading\nof the records (a hidden chain's state sequence, two modes about to merge). Near such a fold\nthe eigenvalue tends to zero, `1/2 ln|H|` to minus infinity, the Laplace term and a\nHessian-scaled grid overstate the subject's likelihood without bound, and a fit can follow\nthem. `PriorFloored` scales the grid by `W_f = V max(Lambda, 1) V^T` (`W = V Lambda V^T`):\nnever wider than the prior along any direction, and exactly the conditional-Hessian grid,\nbit for bit, wherever no eigenvalue is below one. The floor is a property of the generalized\neigenproblem `H v = lambda Omega^-1 v`, so it depends on neither the whitening factor nor the\norder of the random effects. It is part of the analysis request and of every number's\ndeclaration; a one-node grid under it is not the Laplace term and is never resolved to one\n(issue #403, `docs/agq.md` \"The grid anchor\").",
+      "oneOf": [
+        {
+          "const": "conditional_hessian",
+          "description": "The exact, undamped conditional Hessian at the mode (MANTRA's default; Liu and Pierce).",
+          "type": "string"
+        },
+        {
+          "const": "prior_floored",
+          "description": "The conditional Hessian with every prior-whitened eigenvalue below one raised to one.",
+          "type": "string"
+        }
+      ]
+    },
     "GridFactor": {
       "description": "Which factor `A` with `A A^T = H^-1` scales the adaptive grid, `eta_k = eta_hat + sqrt(2) A x_k`.\n\nA tensor Gauss-Hermite grid is not rotation-invariant, so two factors of the same `H^-1` give\ndifferent finite-`n` objectives (they agree at `n = 1` and in the limit). Both depend on the\norder of the random effects. The choice is part of the analysis request and of every number's\ndeclaration: compare values, likelihood-ratio statistics and differences of objective values only\nat the same `(n, grid factor, eta order)`.",
       "oneOf": [
@@ -5082,6 +5097,30 @@
           "type": "string"
         }
       ]
+    },
+    "HiddenCorrelation": {
+      "additionalProperties": false,
+      "description": "The correlation of two members' emissions within the states it names (issue #386). Both\nmembers' emissions in each named state must be `distribution` emissions of family `normal`;\nat a visit where both are observed their joint density is the bivariate normal with that\ncorrelation. A state not named has none.",
+      "properties": {
+        "members": {
+          "description": "Two member endpoints of the chain.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/HiddenStateCorrelation"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "members",
+        "states"
+      ],
+      "type": "object"
     },
     "HiddenEmission": {
       "description": "What a hidden state emits.",
@@ -5234,6 +5273,72 @@
         }
       ]
     },
+    "HiddenMarkovChain": {
+      "additionalProperties": false,
+      "description": "A hidden chain shared by several endpoints (issue #386): `scientific_model.hidden_markov_chains`.\nEach member endpoint's likelihood is `hidden_markov_member`, naming the chain and giving every\nstate's emission for that endpoint. A *visit* is the scored records of the members at one time:\nthe chain takes one step per visit, and a state's emission at a visit is the product of the\npresent members' emissions (a member absent from a visit contributes no factor), times a\ndeclared within-state correlation of two normal members where both are present. The chain owns\nits logit, rate and correlation parameters: their residual coordinates follow every\nendpoint's.",
+      "properties": {
+        "correlations": {
+          "description": "Within-state correlations of two members' normal emissions.",
+          "items": {
+            "$ref": "#/$defs/HiddenCorrelation"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "initial": {
+          "items": {
+            "$ref": "#/$defs/HiddenTarget"
+          },
+          "type": "array"
+        },
+        "states": {
+          "description": "The latent states, in the order every table and report lists them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "transition_rates": {
+          "description": "Continuous-time generator rates.",
+          "items": {
+            "$ref": "#/$defs/HiddenGeneratorRow"
+          },
+          "type": "array"
+        },
+        "transitions": {
+          "description": "Discrete-step relative-logit transitions; exactly one of `transitions` and\n`transition_rates` is non-empty.",
+          "items": {
+            "$ref": "#/$defs/HiddenTransitionRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "states",
+        "initial"
+      ],
+      "type": "object"
+    },
+    "HiddenMemberEmission": {
+      "additionalProperties": false,
+      "description": "What one member endpoint emits in one state of its chain (issue #386).",
+      "properties": {
+        "emission": {
+          "$ref": "#/$defs/HiddenEmission"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "emission"
+      ],
+      "type": "object"
+    },
     "HiddenState": {
       "additionalProperties": false,
       "description": "One latent state and what it emits.",
@@ -5248,6 +5353,23 @@
       "required": [
         "id",
         "emission"
+      ],
+      "type": "object"
+    },
+    "HiddenStateCorrelation": {
+      "additionalProperties": false,
+      "description": "The correlation within one state: a `residual` parameter whose domain lies within `[-1, 1]`\n(`bounded`), or a constant strictly between -1 and 1.",
+      "properties": {
+        "rho": {
+          "$ref": "#/$defs/TermCoefficient"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "rho"
       ],
       "type": "object"
     },
@@ -5511,6 +5633,10 @@
           "properties": {
             "population_agq_nll_observed_hessian": {
               "properties": {
+                "anchor": {
+                  "$ref": "#/$defs/GridAnchor",
+                  "description": "The matrix the grid factor is taken of; likewise part of the curvature it names."
+                },
                 "grid_factor": {
                   "$ref": "#/$defs/GridFactor",
                   "description": "The grid factor the node count is paired with; the curvature of one factor is not the\ncurvature of the other at a finite `n`."
@@ -5563,6 +5689,9 @@
           "properties": {
             "population_mixture_agq_nll_observed_hessian": {
               "properties": {
+                "anchor": {
+                  "$ref": "#/$defs/GridAnchor"
+                },
                 "grid_factor": {
                   "$ref": "#/$defs/GridFactor"
                 },
@@ -6395,6 +6524,10 @@
         {
           "description": "The adaptive tensor-product Gauss-Hermite rule centred at the conditional mode and scaled\nby the exact observed conditional Hessian, with `nodes_per_dimension` nodes per random\neffect (`n^q` nodes per subject).",
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/GridAnchor",
+              "description": "Absent (the default) is the conditional Hessian itself; see [`GridAnchor`]."
+            },
             "grid_factor": {
               "$ref": "#/$defs/GridFactor",
               "description": "Absent (the default) is the lower Cholesky factor of `H^-1`; see [`GridFactor`]."
@@ -6615,7 +6748,7 @@
           "additionalProperties": false,
           "properties": {
             "direction": {
-              "$ref": "#/$defs/CrossingDirection"
+              "$ref": "#/$defs/CrossingDirection2"
             },
             "kind": {
               "const": "first_crossing",
@@ -7100,7 +7233,7 @@
           "description": "The number of crossings of `threshold` in `direction`; a tangential touch is not one.",
           "properties": {
             "direction": {
-              "$ref": "#/$defs/CrossingDirection"
+              "$ref": "#/$defs/CrossingDirection2"
             },
             "kind": {
               "const": "crossing_count",
@@ -7123,7 +7256,7 @@
           "description": "The time of the `n`-th crossing (1-based); `no_crossing` when there are fewer.",
           "properties": {
             "direction": {
-              "$ref": "#/$defs/CrossingDirection"
+              "$ref": "#/$defs/CrossingDirection2"
             },
             "kind": {
               "const": "time_of_nth_crossing",
@@ -7152,7 +7285,7 @@
           "description": "The time of the last crossing; `no_crossing` when there is none.",
           "properties": {
             "direction": {
-              "$ref": "#/$defs/CrossingDirection"
+              "$ref": "#/$defs/CrossingDirection2"
             },
             "kind": {
               "const": "last_crossing",
@@ -8223,7 +8356,7 @@
           "description": "The crossings of `threshold` by a function of the compartment amounts (issue #194, stage 4):\neach time `expression` reaches it in `direction`, located on the flow by root finding, never\nsampled at a solver step. After a firing the rule is disarmed until `expression` has moved\nback past the threshold by `hysteresis`. A tangential crossing (the function touching the\nthreshold, or crossing with a vanishing rate) is refused by name.",
           "properties": {
             "direction": {
-              "$ref": "#/$defs/CrossingDirection2"
+              "$ref": "#/$defs/CrossingDirection"
             },
             "expression": {
               "$ref": "#/$defs/Expression"
@@ -9203,6 +9336,31 @@
             "kind",
             "states",
             "initial"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A member of a hidden chain shared by several endpoints (issue #386,\n`scientific_model.hidden_markov_chains`): this endpoint's emission in every state of\n`chain`. The chain's forward marginal over the members' visits is scored at subject level.",
+          "properties": {
+            "chain": {
+              "type": "string"
+            },
+            "emissions": {
+              "items": {
+                "$ref": "#/$defs/HiddenMemberEmission"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "hidden_markov_member",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "chain",
+            "emissions"
           ],
           "type": "object"
         }
@@ -12265,6 +12423,13 @@
           ],
           "description": "Compact sugar for a Gauss-Hermite quadrature \"N-cohort\" population (issue #175, citing\nKrzyzanski 2026): desugars into `population_mixture` at compile time before anything else\nsees it (`ScientificModel::desugar_gauss_hermite_cohort`). Mutually exclusive with\nauthoring `population_mixture` directly — `compile()` rejects both being present."
         },
+        "hidden_markov_chains": {
+          "description": "Hidden chains shared by several endpoints (issue #386): each member endpoint's likelihood is\n`hidden_markov_member`. Omitted by every package without one, whose canonical form and\nsemantic hash are unchanged.",
+          "items": {
+            "$ref": "#/$defs/HiddenMarkovChain"
+          },
+          "type": "array"
+        },
         "id": {
           "type": "string"
         },
@@ -14408,6 +14573,114 @@
             },
             "kind": {
               "const": "remove_input",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declares a hidden chain several endpoints share (issues #386, #396): its states, logits\nand correlations; each member endpoint names it in a `hidden_markov_member` likelihood. An\nid a chain already has is refused.",
+          "properties": {
+            "chain": {
+              "$ref": "#/$defs/HiddenMarkovChain"
+            },
+            "kind": {
+              "const": "add_hidden_chain",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "chain"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes a hidden chain; one an endpoint is a member of is refused, naming the endpoints.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "remove_hidden_chain",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declares a model-event rule (issues #194, #396), after the rules already declared; an id\na rule already has is refused.",
+          "properties": {
+            "kind": {
+              "const": "add_model_event_rule",
+              "type": "string"
+            },
+            "rule": {
+              "$ref": "#/$defs/ModelEventRule"
+            }
+          },
+          "required": [
+            "kind",
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes a model-event rule; one another rule is triggered by is refused, naming it.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "remove_model_event_rule",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declares a model-event register (issues #326, #396); an id a register already has is\nrefused.",
+          "properties": {
+            "kind": {
+              "const": "add_model_event_register",
+              "type": "string"
+            },
+            "register": {
+              "$ref": "#/$defs/ModelEventRegister"
+            }
+          },
+          "required": [
+            "kind",
+            "register"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes a model-event register.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "remove_model_event_register",
               "type": "string"
             }
           },

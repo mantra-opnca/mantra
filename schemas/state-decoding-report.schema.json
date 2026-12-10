@@ -1,5 +1,43 @@
 {
   "$defs": {
+    "ChainDecoding": {
+      "additionalProperties": false,
+      "description": "The decoding of a chain several endpoints share (issue #386): one step per visit, every record\nof a visit carrying the visit's state probabilities and its own pseudo-residual.",
+      "properties": {
+        "chain": {
+          "type": "string"
+        },
+        "members": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "states": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/SubjectDecoding"
+          },
+          "type": "array"
+        },
+        "summary": {
+          "$ref": "#/$defs/DecodingSummary"
+        }
+      },
+      "required": [
+        "chain",
+        "members",
+        "states",
+        "summary",
+        "subjects"
+      ],
+      "type": "object"
+    },
     "DecodingSummary": {
       "additionalProperties": false,
       "properties": {
@@ -89,6 +127,13 @@
     "RecordDecoding": {
       "additionalProperties": false,
       "properties": {
+        "endpoint": {
+          "description": "The member endpoint the record belongs to, for a shared chain (issue #386); its state\nprobabilities are the visit's.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "filtered": {
           "description": "`P(s_t | y_1..y_t)`.",
           "items": {
@@ -216,6 +261,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "chains": {
+      "description": "The decodings of the chains several endpoints share (issue #386).",
+      "items": {
+        "$ref": "#/$defs/ChainDecoding"
+      },
+      "type": "array"
+    },
     "endpoints": {
       "items": {
         "$ref": "#/$defs/EndpointDecoding"

@@ -629,7 +629,10 @@ fn record_variance(
         use mantra_model::LikelihoodFamily as F;
         if !matches!(
             custom.family,
-            F::BernoulliLogit | F::ExponentialTte | F::HiddenMarkovLikelihood
+            F::BernoulliLogit
+                | F::ExponentialTte
+                | F::HiddenMarkovLikelihood
+                | F::HiddenMarkovMember
         ) && custom.aggregate.is_none()
         {
             match ObservationLaw::at_record(residual, pred, record).variance() {
@@ -671,6 +674,7 @@ fn generalized_residuals(
             if matches!(
                 custom.family,
                 mantra_model::LikelihoodFamily::HiddenMarkovLikelihood
+                    | mantra_model::LikelihoodFamily::HiddenMarkovMember
             ) || custom.aggregate.is_some()
             {
                 return out;
@@ -2874,6 +2878,7 @@ mod tests {
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: vec![IovLumpedDeclaration {
                 id: SemanticId("CL_IOV".into()),

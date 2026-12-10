@@ -152,6 +152,7 @@ fn every_approximation_evaluates_to_the_likelihood_and_simulation_draws_no_effec
         MarginalApproximation::AdaptiveGaussHermiteContinuous {
             nodes_per_dimension: std::num::NonZeroUsize::new(5).unwrap(),
             grid_factor: Default::default(),
+            anchor: Default::default(),
         },
         MarginalApproximation::LaplaceExpectedCurvatureContinuous,
     ] {

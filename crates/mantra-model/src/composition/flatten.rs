@@ -164,6 +164,9 @@ fn check_supported(namespace: &str, model: &ScientificModel) -> Result<()> {
     if !model.model_events.is_empty() {
         return Err(refuse(namespace, "model_events (issue #194)"));
     }
+    if !model.hidden_markov_chains.is_empty() {
+        return Err(refuse(namespace, "hidden_markov_chains (issue #386)"));
+    }
     if !model.networks.is_empty() {
         return Err(refuse(namespace, "networks (issue #56)"));
     }
@@ -1495,6 +1498,7 @@ pub fn flatten(
         parameter_relations: Vec::new(),
         model_events: Vec::new(),
         model_event_registers: Vec::new(),
+        hidden_markov_chains: Vec::new(),
         networks: Vec::new(),
     };
     let package = ModelPackage {

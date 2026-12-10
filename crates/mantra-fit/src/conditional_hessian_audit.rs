@@ -174,8 +174,11 @@ pub struct ConditionalHessianAudit {
 pub(crate) enum Remedy {
     /// A `LaplaceContinuous` fit of a model adaptive quadrature accepts.
     AdaptiveQuadrature,
-    /// An adaptive-quadrature fit, at this many nodes per dimension.
-    MoreNodes { nodes_per_dimension: usize },
+    /// An adaptive-quadrature fit, at this many nodes per dimension and this grid anchor.
+    MoreNodes {
+        nodes_per_dimension: usize,
+        anchor: mantra_model::GridAnchor,
+    },
     /// A `LaplaceContinuous` fit of a model or policy adaptive quadrature refuses, with why.
     QuadratureRefused { reason: String },
     /// A fitter with no adaptive-quadrature objective.
@@ -211,15 +214,16 @@ impl AuditContext {
     ) -> Self {
         // The expected-curvature term's mode and sensitivity are the exact conditional Hessian's
         // (issue #222), so its blocks are audited, and remedied, as the Laplace term's are.
-        let nodes_per_dimension = match approximation.kind() {
+        let grid = match approximation.kind() {
             mantra_model::ApproximationKind::Laplace
             | mantra_model::ApproximationKind::ExpectedCurvature => None,
             mantra_model::ApproximationKind::AdaptiveGaussHermite(spec) => Some(spec),
-        }
-        .map(|spec| spec.nodes_per_dimension);
-        let remedy = match nodes_per_dimension {
-            Some(nodes_per_dimension) => Remedy::MoreNodes {
-                nodes_per_dimension,
+        };
+        let nodes_per_dimension = grid.map(|spec| spec.nodes_per_dimension);
+        let remedy = match grid {
+            Some(spec) => Remedy::MoreNodes {
+                nodes_per_dimension: spec.nodes_per_dimension,
+                anchor: spec.anchor,
             },
             None => match mantra_engine::reject_adaptive_quadrature_scope(model, policy, "fit") {
                 Ok(()) => Remedy::AdaptiveQuadrature,
@@ -296,6 +300,17 @@ fn direction(block: &BlockCurvature, values: &[f64]) -> Vec<DirectionComponent> 
             value: *value,
         })
         .collect()
+}
+
+/// Whether the fit's grid is the prior-floored one (`docs/agq.md`, "The grid anchor").
+fn floored(remedy: &Remedy) -> bool {
+    matches!(
+        remedy,
+        Remedy::MoreNodes {
+            anchor: mantra_model::GridAnchor::PriorFloored,
+            ..
+        }
+    )
 }
 
 fn block_name(block: &str, class: Option<&str>) -> String {
@@ -449,6 +464,16 @@ fn message(
                 },
                 if flagged.len() == 1 { "it" } else { "them" },
             ),
+            Some(_) if floored(&context.remedy) => format!(
+                "{objective} scales its nodes by that Hessian floored at the prior, so its grid \
+                 is no wider than the prior along any direction, but the marginal may still be \
+                 unresolved for {} at this node count",
+                if flagged.len() == 1 {
+                    "that block"
+                } else {
+                    "those blocks"
+                },
+            ),
             Some(_) => format!(
                 "{objective} places and scales its nodes by that Hessian, so the grid is spread \
                  over a far wider region than the prior supports and the marginal may be \
@@ -467,6 +492,15 @@ fn message(
                 .to_string(),
             Remedy::MoreNodes {
                 nodes_per_dimension,
+                anchor: mantra_model::GridAnchor::ConditionalHessian,
+            } => format!(
+                "refit with a higher `--agq-nodes` than {nodes_per_dimension}, or with \
+                 `--agq-anchor prior-floored` (a grid never wider than the prior, docs/agq.md \
+                 \"The grid anchor\"), and compare"
+            ),
+            Remedy::MoreNodes {
+                nodes_per_dimension,
+                anchor: mantra_model::GridAnchor::PriorFloored,
             } => format!(
                 "refit with a higher `--agq-nodes` than {nodes_per_dimension} and compare \
                  (docs/agq.md)"
@@ -797,6 +831,7 @@ mod tests {
             &context(
                 Remedy::MoreNodes {
                     nodes_per_dimension: 3,
+                    anchor: mantra_model::GridAnchor::ConditionalHessian,
                 },
                 Some(3),
             ),
@@ -808,9 +843,29 @@ mod tests {
             .message
             .contains("AdaptiveGaussHermiteContinuous with 3 nodes per dimension"));
         assert!(quadrature.message.contains("a higher `--agq-nodes` than 3"));
+        assert!(quadrature.message.contains("`--agq-anchor prior-floored`"));
         assert!(quadrature.message.contains("places and scales its nodes"));
         assert!(!quadrature.message.contains("adds half the log-determinant"));
         assert!(!quadrature.message.contains("Laplace"));
+
+        // A floored grid is never wider than the prior; the audit does not say it is, and does not
+        // offer the anchor it already has.
+        let floored = audit_blocks(
+            &blocks,
+            &context(
+                Remedy::MoreNodes {
+                    nodes_per_dimension: 3,
+                    anchor: mantra_model::GridAnchor::PriorFloored,
+                },
+                Some(3),
+            ),
+            0.1,
+        )
+        .unwrap();
+        assert!(floored.message.contains("floored at the prior"));
+        assert!(!floored.message.contains("far wider region"));
+        assert!(!floored.message.contains("--agq-anchor"));
+        assert!(floored.message.contains("a higher `--agq-nodes` than 3"));
 
         let refused = audit_blocks(
             &blocks,

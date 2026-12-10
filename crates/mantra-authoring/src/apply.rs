@@ -378,6 +378,20 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
             unit,
         } => typed::add_input(document, id, covariate, unit),
         TransformOperation::RemoveInput { id } => typed::remove_input(document, id),
+        TransformOperation::AddHiddenChain { chain } => typed::add_hidden_chain(document, chain),
+        TransformOperation::RemoveHiddenChain { id } => typed::remove_hidden_chain(document, id),
+        TransformOperation::AddModelEventRule { rule } => {
+            typed::add_model_event_rule(document, rule)
+        }
+        TransformOperation::RemoveModelEventRule { id } => {
+            typed::remove_model_event_rule(document, id)
+        }
+        TransformOperation::AddModelEventRegister { register } => {
+            typed::add_model_event_register(document, register)
+        }
+        TransformOperation::RemoveModelEventRegister { id } => {
+            typed::remove_model_event_register(document, id)
+        }
         TransformOperation::SetBlockStructure { block, structure } => {
             typed::set_block_structure(document, block, structure.as_ref())
         }

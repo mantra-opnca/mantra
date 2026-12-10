@@ -771,6 +771,9 @@
        "sigma_add": "SIGMA_ADD"
       }
      }
+    ],
+    "commands": [
+     "mantra model set-residual-error MODEL DV --likelihood 'additive_normal(sigma_add = SIGMA_ADD)'"
     ]
    },
    "definition": "Var(y | pred) = sigma_add^2",
@@ -793,6 +796,9 @@
        "sigma_prop": "SIGMA_PROP"
       }
      }
+    ],
+    "commands": [
+     "mantra model set-residual-error MODEL DV --likelihood 'proportional_normal(sigma_prop = SIGMA_PROP)'"
     ]
    },
    "definition": "Var(y | pred) = (sigma_prop * pred)^2",
@@ -830,6 +836,9 @@
        }
       ]
      }
+    ],
+    "commands": [
+     "mantra model set-residual-error MODEL DV --likelihood combined_normal --new-residual sigma_add=S_ADD=0.05:mg/L:nonnegative --new-residual sigma_prop=S_PROP=0.1:1:nonnegative"
     ]
    },
    "definition": "Var(y | pred) = sigma_add^2 + (sigma_prop * pred)^2 (variances add)",
@@ -857,6 +866,9 @@
        "sigma_prop": "SIGMA_PROP"
       }
      }
+    ],
+    "commands": [
+     "mantra model set-residual-error MODEL DV --likelihood 'combined_sd_normal(sigma_add = SIGMA_ADD, sigma_prop = SIGMA_PROP)'"
     ]
    },
    "definition": "SD(y | pred) = sigma_add + sigma_prop * |pred| (standard deviations add)",
@@ -892,6 +904,9 @@
        }
       ]
      }
+    ],
+    "commands": [
+     "mantra model set-residual-error MODEL DV --likelihood power_normal --residual sigma_prop=SIGMA_PROP --new-residual power=POWER=1.0:1:real"
     ]
    },
    "definition": "SD(y | pred) = sigma_prop * |pred|^power",
@@ -934,6 +949,11 @@
        }
       }
      }
+    ],
+    "commands": [
+     "mantra model remove-endpoint MODEL DV",
+     "mantra model add-parameter MODEL SIGMA_LN 0.2 --unit 1 --domain nonnegative --role residual",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood 'log_normal(sigma_log = SIGMA_LN)'"
     ]
    },
    "definition": "ln y ~ Normal(ln pred, sigma_log^2)",
@@ -963,6 +983,10 @@
        }
       }
      }
+    ],
+    "commands": [
+     "mantra model remove-endpoint MODEL DV",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood 'poisson()'"
     ]
    },
    "definition": "y ~ Poisson(pred)"
@@ -995,6 +1019,11 @@
        }
       }
      }
+    ],
+    "commands": [
+     "mantra model remove-endpoint MODEL DV",
+     "mantra model add-parameter MODEL ALPHA 0.5 --unit 1 --domain positive --role residual",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood 'negative_binomial(alpha = ALPHA)'"
     ]
    },
    "fields": {
@@ -1023,6 +1052,10 @@
        }
       }
      }
+    ],
+    "commands": [
+     "mantra model remove-endpoint MODEL DV",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood 'exponential_tte()'"
     ]
    }
   },
@@ -1183,6 +1216,10 @@
        }
       }
      }
+    ],
+    "commands": [
+     "mantra model remove-endpoint MODEL DV",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood 'bernoulli_logit()'"
     ]
    }
   },
@@ -1269,6 +1306,11 @@
        }
       }
      }
+    ],
+    "commands": [
+     "mantra model remove-endpoint MODEL DV",
+     "mantra model add-parameter MODEL SIGMA_ADD 0.05 --unit mg/L --domain nonnegative --role residual",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood 'custom(observed_nll = log(SIGMA_ADD) + 0.5 * ((observation - prediction) / SIGMA_ADD) * ((observation - prediction) / SIGMA_ADD), parameters = [SIGMA_ADD])'"
     ]
    },
    "definition": "the negative log-likelihood of one record, as an expression over `observation`, `prediction` and the listed parameters"
@@ -1305,6 +1347,10 @@
        }
       }
      }
+    ],
+    "commands": [
+     "mantra model remove-endpoint MODEL DV",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood 'distribution(family = binomial, parameters = {n = 10.0, theta = prediction(link = logit)})'"
     ]
    }
   },
@@ -1357,6 +1403,11 @@
        }
       }
      }
+    ],
+    "commands": [
+     "mantra model remove-endpoint MODEL DV",
+     "mantra model add-parameter MODEL LOGIT_ZERO -0.7 --unit 1 --domain real --role residual",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood 'mixed_likelihood(components = [distribution(family = poisson, parameters = {lambda = prediction()}), point_mass(value = 0.0, weight = LOGIT_ZERO)])'"
     ]
    }
   },
@@ -1420,6 +1471,11 @@
        }
       }
      }
+    ],
+    "commands": [
+     "mantra model remove-endpoint MODEL DV",
+     "mantra model add-parameter MODEL RHO 0.35 --unit 1 --domain real --role residual",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood 'observed_lag_likelihood(initial = distribution(family = poisson, parameters = {lambda = prediction()}), otherwise = distribution(family = poisson, parameters = {lambda = lagged(terms = [{coefficient = RHO, source = lag}])}))'"
     ]
    }
   },
@@ -1466,6 +1522,12 @@
        }
       }
      }
+    ],
+    "commands": [
+     "mantra model remove-endpoint MODEL DV",
+     "mantra model add-parameter MODEL LAMBDA 0.3 --unit 1 --domain real --role residual",
+     "mantra model add-parameter MODEL SIGMA_TBS 0.15 --unit 1 --domain nonnegative --role residual",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood 'transform_both_sides(error = additive_normal(sigma_add = SIGMA_TBS), transform = box_cox(lambda = LAMBDA))'"
     ]
    }
   },
@@ -1504,6 +1566,11 @@
        }
       }
      }
+    ],
+    "commands": [
+     "mantra model remove-endpoint MODEL DV",
+     "mantra model add-parameter MODEL SIGMA_ADD 0.05 --unit mg/L --domain nonnegative --role residual",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood 'sample_size_scaled(error = additive_normal(sigma_add = SIGMA_ADD), n = event(statistic = n))'"
     ]
    }
   },
@@ -1552,6 +1619,11 @@
        }
       }
      }
+    ],
+    "commands": [
+     "mantra model remove-endpoint MODEL DV",
+     "mantra model add-parameter MODEL SIGMA_ADD 0.05 --unit mg/L --domain nonnegative --role residual",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood 'mbma_order_statistic_summary(error = additive_normal(sigma_add = SIGMA_ADD), quantiles = [{probability = 0.25, statistic = q1}, {probability = 0.5}, {probability = 0.75, statistic = q3}], sample_size = n)'"
     ]
    }
   },
@@ -1591,6 +1663,11 @@
        }
       }
      }
+    ],
+    "commands": [
+     "mantra model remove-endpoint MODEL DV",
+     "mantra model add-parameter MODEL SIGMA_ADD 0.05 --unit mg/L --domain nonnegative --role residual",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood 'mbma_truncated_summary(censoring = {count = n_censored, threshold = lloq}, error = additive_normal(sigma_add = SIGMA_ADD), sample_size = n)'"
     ]
    }
   },
@@ -1732,6 +1809,14 @@
        }
       }
      }
+    ],
+    "commands": [
+     "mantra model remove-endpoint MODEL DV",
+     "mantra model add-parameter MODEL BURST 6.0 --unit 1 --domain positive --role residual",
+     "mantra model add-parameter MODEL PI -0.7 --unit 1 --domain real --role residual",
+     "mantra model add-parameter MODEL T_CB -1.4 --unit 1 --domain real --role residual",
+     "mantra model add-parameter MODEL T_BC -0.6 --unit 1 --domain real --role residual",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood 'hidden_markov_likelihood(initial = [{state = calm}, {logit = PI, state = cluster}], states = [{emission = distribution(family = poisson, parameters = {lambda = shifted(shift = 0.0)}), id = calm}, {emission = distribution(family = poisson, parameters = {lambda = shifted(shift = BURST)}), id = cluster}], transitions = [{from = calm, to = [{state = calm}, {logit = T_CB, state = cluster}]}, {from = cluster, to = [{logit = T_BC, state = calm}, {state = cluster}]}])'"
     ]
    }
   },
@@ -2117,6 +2202,191 @@
        }
       }
      }
+    ],
+    "commands": [
+     "mantra model remove-endpoint MODEL DV",
+     "mantra model add-parameter MODEL SIGMA_ADD 0.05 --unit mg/L --domain nonnegative --role residual",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood 'aggregate_likelihood(terms = [{id = reported_mean, likelihood = mbma_truncated_summary(censoring = {count = n_blq, threshold = lloq}, error = additive_normal(sigma_add = SIGMA_ADD), sample_size = n), observation = value(), when = has_summary(sd)}, {id = reported_quartiles, likelihood = mbma_order_statistic_summary(error = additive_normal(sigma_add = SIGMA_ADD), quantiles = [{probability = 0.25, statistic = q1}, {probability = 0.5}, {probability = 0.75, statistic = q3}], sample_size = n), observation = value(), when = has_summary(q1)}, {id = quartile_trial_blq_count, likelihood = custom(observed_nll = -((lgamma((0.25 * (summary(n) + 1.0) - 1.0) + 1.0) - lgamma(observation + 1.0) - lgamma((0.25 * (summary(n) + 1.0) - 1.0 - observation) + 1.0)) + observation * (log_ndtr((summary(lloq) - prediction) / SIGMA_ADD) - log_ndtr((summary(q1) - prediction) / SIGMA_ADD)) + (0.25 * (summary(n) + 1.0) - 1.0 - observation) * (log(exp(log_ndtr((summary(q1) - prediction) / SIGMA_ADD)) - exp(log_ndtr((summary(lloq) - prediction) / SIGMA_ADD))) - log_ndtr((summary(q1) - prediction) / SIGMA_ADD))), parameters = [SIGMA_ADD]), observation = summary(statistic = n_blq), when = has_summary(q1)}])'"
+    ]
+   }
+  },
+  "hidden_markov_member": {
+   "example": {
+    "base": "one_compartment_iv_bolus",
+    "operations": [
+     {
+      "kind": "remove_endpoint",
+      "id": "DV"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "SIG",
+      "value": 0.2,
+      "unit": "mg/L",
+      "domain": "positive",
+      "role": "residual"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "SHIFT",
+      "value": 1.0,
+      "unit": "mg/L",
+      "domain": "real",
+      "role": "residual"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "PI",
+      "value": -0.7,
+      "unit": "1",
+      "domain": "real",
+      "role": "residual"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "T_CF",
+      "value": -1.4,
+      "unit": "1",
+      "domain": "real",
+      "role": "residual"
+     },
+     {
+      "kind": "add_parameter",
+      "id": "T_FC",
+      "value": -0.6,
+      "unit": "1",
+      "domain": "real",
+      "role": "residual"
+     },
+     {
+      "kind": "add_hidden_chain",
+      "chain": {
+       "id": "disease",
+       "states": [
+        "calm",
+        "flare"
+       ],
+       "initial": [
+        {
+         "state": "calm"
+        },
+        {
+         "state": "flare",
+         "logit": {
+          "residual": {
+           "id": "PI"
+          }
+         }
+        }
+       ],
+       "transitions": [
+        {
+         "from": "calm",
+         "to": [
+          {
+           "state": "calm"
+          },
+          {
+           "state": "flare",
+           "logit": {
+            "residual": {
+             "id": "T_CF"
+            }
+           }
+          }
+         ]
+        },
+        {
+         "from": "flare",
+         "to": [
+          {
+           "state": "calm",
+           "logit": {
+            "residual": {
+             "id": "T_FC"
+            }
+           }
+          },
+          {
+           "state": "flare"
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "kind": "add_endpoint",
+      "endpoint": {
+       "id": "DV",
+       "component": "PK",
+       "prediction": "central_concentration",
+       "likelihood": {
+        "kind": "hidden_markov_member",
+        "chain": "disease",
+        "emissions": [
+         {
+          "state": "calm",
+          "emission": {
+           "kind": "distribution",
+           "family": "normal",
+           "parameters": {
+            "mu": {
+             "shifted": {
+              "link": "identity",
+              "shift": {
+               "constant": {
+                "value": 0.0
+               }
+              }
+             }
+            },
+            "sigma": {
+             "residual": {
+              "id": "SIG"
+             }
+            }
+           }
+          }
+         },
+         {
+          "state": "flare",
+          "emission": {
+           "kind": "distribution",
+           "family": "normal",
+           "parameters": {
+            "mu": {
+             "shifted": {
+              "link": "identity",
+              "shift": {
+               "residual": {
+                "id": "SHIFT"
+               }
+              }
+             }
+            },
+            "sigma": {
+             "residual": {
+              "id": "SIG"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "commands": [
+     "mantra model remove-endpoint MODEL DV",
+     "mantra model add-parameter MODEL SIG 0.2 --unit mg/L --domain positive --role residual",
+     "mantra model add-parameter MODEL SHIFT 1.0 --unit mg/L --domain real --role residual",
+     "mantra model add-parameter MODEL PI -0.7 --unit 1 --domain real --role residual",
+     "mantra model add-parameter MODEL T_CF -1.4 --unit 1 --domain real --role residual",
+     "mantra model add-parameter MODEL T_FC -0.6 --unit 1 --domain real --role residual",
+     "mantra model add-hidden-chain MODEL --chain '{id = disease, initial = [{state = calm}, {logit = PI, state = flare}], states = [calm, flare], transitions = [{from = calm, to = [{state = calm}, {logit = T_CF, state = flare}]}, {from = flare, to = [{logit = T_FC, state = calm}, {state = flare}]}]}'",
+     "mantra model add-endpoint MODEL DV --component PK --prediction central_concentration --likelihood 'hidden_markov_member(chain = disease, emissions = [{emission = distribution(family = normal, parameters = {mu = shifted(shift = 0.0), sigma = SIG}), state = calm}, {emission = distribution(family = normal, parameters = {mu = shifted(shift = SHIFT), sigma = SIG}), state = flare}])'"
     ]
    }
   }

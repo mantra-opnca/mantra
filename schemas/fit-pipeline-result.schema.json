@@ -220,6 +220,11 @@
           "const": "saddle_escape",
           "description": "The saddle audit's escape along reliable negative curvature (issue #286).",
           "type": "string"
+        },
+        {
+          "const": "lower_modes",
+          "description": "The same parameters at the lower conditional modes the closing evaluation's prior-mean\nsearches found (issues #392, #385): no step; the fit resumes from them.",
+          "type": "string"
         }
       ]
     },
@@ -6293,6 +6298,21 @@
       },
       "type": "object"
     },
+    "GridAnchor": {
+      "description": "Which matrix the adaptive grid is scaled by: the conditional Hessian `H` itself (the default),\nor `H` with the prior-whitened eigenvalues below one raised to one (`docs/agq.md`, \"The grid\nanchor\").\n\nIn the basis `eta = L z` where the random-effect prior `Omega = L L^T` is the identity, the\nconditional Hessian is `W = I + L^T A L`, `A` the observation term's curvature, so `W`'s\neigenvalues are all at least one wherever the observation term is convex at the mode. An\neigenvalue below one says the Gaussian the grid is scaled by is wider than the prior along that\ndirection, because the observation term curves down there: a posterior with a second reading\nof the records (a hidden chain's state sequence, two modes about to merge). Near such a fold\nthe eigenvalue tends to zero, `1/2 ln|H|` to minus infinity, the Laplace term and a\nHessian-scaled grid overstate the subject's likelihood without bound, and a fit can follow\nthem. `PriorFloored` scales the grid by `W_f = V max(Lambda, 1) V^T` (`W = V Lambda V^T`):\nnever wider than the prior along any direction, and exactly the conditional-Hessian grid,\nbit for bit, wherever no eigenvalue is below one. The floor is a property of the generalized\neigenproblem `H v = lambda Omega^-1 v`, so it depends on neither the whitening factor nor the\norder of the random effects. It is part of the analysis request and of every number's\ndeclaration; a one-node grid under it is not the Laplace term and is never resolved to one\n(issue #403, `docs/agq.md` \"The grid anchor\").",
+      "oneOf": [
+        {
+          "const": "conditional_hessian",
+          "description": "The exact, undamped conditional Hessian at the mode (MANTRA's default; Liu and Pierce).",
+          "type": "string"
+        },
+        {
+          "const": "prior_floored",
+          "description": "The conditional Hessian with every prior-whitened eigenvalue below one raised to one.",
+          "type": "string"
+        }
+      ]
+    },
     "GridCertificate": {
       "additionalProperties": false,
       "description": "The fixed-grid certificate on the reported support: the interior point's own stop and\nresiduals, and the largest directional derivative toward a support point.",
@@ -6645,6 +6665,30 @@
         }
       ]
     },
+    "HiddenCorrelation": {
+      "additionalProperties": false,
+      "description": "The correlation of two members' emissions within the states it names (issue #386). Both\nmembers' emissions in each named state must be `distribution` emissions of family `normal`;\nat a visit where both are observed their joint density is the bivariate normal with that\ncorrelation. A state not named has none.",
+      "properties": {
+        "members": {
+          "description": "Two member endpoints of the chain.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/HiddenStateCorrelation"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "members",
+        "states"
+      ],
+      "type": "object"
+    },
     "HiddenEmission": {
       "description": "What a hidden state emits.",
       "oneOf": [
@@ -6796,6 +6840,72 @@
         }
       ]
     },
+    "HiddenMarkovChain": {
+      "additionalProperties": false,
+      "description": "A hidden chain shared by several endpoints (issue #386): `scientific_model.hidden_markov_chains`.\nEach member endpoint's likelihood is `hidden_markov_member`, naming the chain and giving every\nstate's emission for that endpoint. A *visit* is the scored records of the members at one time:\nthe chain takes one step per visit, and a state's emission at a visit is the product of the\npresent members' emissions (a member absent from a visit contributes no factor), times a\ndeclared within-state correlation of two normal members where both are present. The chain owns\nits logit, rate and correlation parameters: their residual coordinates follow every\nendpoint's.",
+      "properties": {
+        "correlations": {
+          "description": "Within-state correlations of two members' normal emissions.",
+          "items": {
+            "$ref": "#/$defs/HiddenCorrelation"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "initial": {
+          "items": {
+            "$ref": "#/$defs/HiddenTarget"
+          },
+          "type": "array"
+        },
+        "states": {
+          "description": "The latent states, in the order every table and report lists them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "transition_rates": {
+          "description": "Continuous-time generator rates.",
+          "items": {
+            "$ref": "#/$defs/HiddenGeneratorRow"
+          },
+          "type": "array"
+        },
+        "transitions": {
+          "description": "Discrete-step relative-logit transitions; exactly one of `transitions` and\n`transition_rates` is non-empty.",
+          "items": {
+            "$ref": "#/$defs/HiddenTransitionRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "states",
+        "initial"
+      ],
+      "type": "object"
+    },
+    "HiddenMemberEmission": {
+      "additionalProperties": false,
+      "description": "What one member endpoint emits in one state of its chain (issue #386).",
+      "properties": {
+        "emission": {
+          "$ref": "#/$defs/HiddenEmission"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "emission"
+      ],
+      "type": "object"
+    },
     "HiddenState": {
       "additionalProperties": false,
       "description": "One latent state and what it emits.",
@@ -6810,6 +6920,23 @@
       "required": [
         "id",
         "emission"
+      ],
+      "type": "object"
+    },
+    "HiddenStateCorrelation": {
+      "additionalProperties": false,
+      "description": "The correlation within one state: a `residual` parameter whose domain lies within `[-1, 1]`\n(`bounded`), or a constant strictly between -1 and 1.",
+      "properties": {
+        "rho": {
+          "$ref": "#/$defs/TermCoefficient"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "rho"
       ],
       "type": "object"
     },
@@ -7985,6 +8112,10 @@
           "properties": {
             "population_agq_nll_observed_hessian": {
               "properties": {
+                "anchor": {
+                  "$ref": "#/$defs/GridAnchor",
+                  "description": "The matrix the grid factor is taken of; likewise part of the curvature it names."
+                },
                 "grid_factor": {
                   "$ref": "#/$defs/GridFactor",
                   "description": "The grid factor the node count is paired with; the curvature of one factor is not the\ncurvature of the other at a finite `n`."
@@ -8037,6 +8168,9 @@
           "properties": {
             "population_mixture_agq_nll_observed_hessian": {
               "properties": {
+                "anchor": {
+                  "$ref": "#/$defs/GridAnchor"
+                },
                 "grid_factor": {
                   "$ref": "#/$defs/GridFactor"
                 },
@@ -12880,6 +13014,31 @@
             "kind",
             "states",
             "initial"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A member of a hidden chain shared by several endpoints (issue #386,\n`scientific_model.hidden_markov_chains`): this endpoint's emission in every state of\n`chain`. The chain's forward marginal over the members' visits is scored at subject level.",
+          "properties": {
+            "chain": {
+              "type": "string"
+            },
+            "emissions": {
+              "items": {
+                "$ref": "#/$defs/HiddenMemberEmission"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "hidden_markov_member",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "chain",
+            "emissions"
           ],
           "type": "object"
         }
@@ -17986,6 +18145,13 @@
           ],
           "description": "Compact sugar for a Gauss-Hermite quadrature \"N-cohort\" population (issue #175, citing\nKrzyzanski 2026): desugars into `population_mixture` at compile time before anything else\nsees it (`ScientificModel::desugar_gauss_hermite_cohort`). Mutually exclusive with\nauthoring `population_mixture` directly — `compile()` rejects both being present."
         },
+        "hidden_markov_chains": {
+          "description": "Hidden chains shared by several endpoints (issue #386): each member endpoint's likelihood is\n`hidden_markov_member`. Omitted by every package without one, whose canonical form and\nsemantic hash are unchanged.",
+          "items": {
+            "$ref": "#/$defs/HiddenMarkovChain"
+          },
+          "type": "array"
+        },
         "id": {
           "type": "string"
         },
@@ -20843,6 +21009,11 @@
         {
           "const": "joint_gaussian_law",
           "description": "The objective is a joint Gaussian law of each subject's records (the first-order,\nconditional first-order and prior-moment laws): its covariance couples records across\nendpoints, so it has no endpoint terms.",
+          "type": "string"
+        },
+        {
+          "const": "shared_hidden_chain",
+          "description": "A hidden chain shared by several endpoints (issue #386): its forward marginal over the\nmembers' visits does not factorize by endpoint, so it has no endpoint terms.",
           "type": "string"
         },
         {

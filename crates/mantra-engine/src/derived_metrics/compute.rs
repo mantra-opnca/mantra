@@ -1530,7 +1530,7 @@ fn run(
                     .into(),
             ));
         }
-        if crate::hidden_markov::chain(first_model.endpoint_residual(endpoint_index)).is_some() {
+        if crate::hidden_markov::is_hidden_markov(first_model.endpoint_residual(endpoint_index)) {
             return Err(MantraError::Unsupported(
                 "observed_outcome does not support hidden-Markov endpoints: they draw a latent \
                  path over a subject's records, not independent observations"

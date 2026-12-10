@@ -160,9 +160,9 @@ impl DatasetStatus {
     }
 }
 
-/// A model's fit specification with the residual parameters of the request's left-out endpoints
-/// held at the package's values: with no record of an endpoint, nothing informs them. Returns the
-/// ids it held.
+/// A model's fit specification with the residual parameters of the request's left-out endpoints,
+/// and of a hidden chain all of whose members are left out, held at the package's values: with no
+/// record of an endpoint, nothing informs them. Returns the ids it held.
 fn fit_without_endpoints(
     package: &ModelPackage,
     side: Side,
@@ -190,6 +190,22 @@ fn fit_without_endpoints(
             if !held.contains(&target) {
                 held.push(target);
                 added.push(id.0.clone());
+            }
+        }
+    }
+    // A hidden chain every member of which is left out (issue #386) has no record either.
+    for chain in &plan.hidden_markov_chains {
+        if chain.members.iter().all(|member| {
+            request
+                .leave_out_endpoints
+                .contains(&plan.endpoints[member.endpoint].id.0)
+        }) {
+            for id in &residual[chain.residual_range.clone()] {
+                let target = mantra_model::held::HeldTarget::Parameter { id: id.clone() };
+                if !held.contains(&target) {
+                    held.push(target);
+                    added.push(id.0.clone());
+                }
             }
         }
     }

@@ -845,6 +845,20 @@ struct Bound {
     uses_lag: bool,
 }
 
+/// The location `mu` and scale `sigma` of a `normal` emission as expressions of the prediction
+/// and the emission's residual parameters (issue #386: a within-state correlation of two
+/// members). `None` for any other family.
+pub fn normal_location_scale(
+    family: DistributionFamily,
+    bindings: &BTreeMap<String, ParameterBinding>,
+) -> Result<Option<(Expression, Expression)>> {
+    if family != DistributionFamily::Normal {
+        return Ok(None);
+    }
+    let bound = bind(family, bindings)?;
+    Ok(Some((bound.params.p("mu").0, bound.params.p("sigma").0)))
+}
+
 /// Validates `bindings` against `family`'s parameters and turns each into an expression.
 fn bind(
     family: DistributionFamily,

@@ -74,6 +74,9 @@ pub enum AcceptanceCause {
     ColdReevaluation,
     /// The saddle audit's escape along reliable negative curvature (issue #286).
     SaddleEscape,
+    /// The same parameters at the lower conditional modes the closing evaluation's prior-mean
+    /// searches found (issues #392, #385): no step; the fit resumes from them.
+    LowerModes,
 }
 
 /// A point the fit accepted.

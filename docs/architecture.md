@@ -142,8 +142,18 @@ single-level fit's closing evaluation (`finalize_result`, `mantra-fit`'s `two_st
 subject's mode from its warm start and from the prior mean, keeps the one with the lower joint objective
 `-ln p(y | eta) - ln p(eta)`, and names every subject whose two searches end more than `1e-6 * max(1, |value|)` apart in
 the conditional-Hessian audit's `start_dependent_modes` and its boundary line, whichever start won, so its uncertainty
-is not qualified. Where the kept modes lower the population objective, the optimizer stopped on another surface and
-the fit is `converged = false` with a line naming the subjects. A converged search is never replaced by one that did
+is not qualified. Where the kept modes lower the population objective, the optimizer stopped on another surface. An
+episode fitter (`rtr`, `bfgs`, `lbfgs`, `rbfgs`, the descents) then adopts those modes at the same parameters and
+resumes in a new episode with the budget left (issue #385, `mantra-fit`'s `episode::resume_from_lower_modes`), at
+most three times, and names each resumption in a `lower_mode_resume` boundary line; its closing evaluation is run
+once and handed to `finalize_result`. A fit with no budget or resumption left, and every other fitter, is
+`converged = false` with a line naming the subjects. Both starts can miss a mode: a subject of a hidden chain whose
+records look like the other state from the population's level has a second mode that reads every visit in that
+state, and a local search from the prior mean can stop there. So a cold search of a subject in a plan with a hidden
+chain also starts one prior standard deviation either way along each whitened axis and keeps the converged search
+with the resolvably lowest joint objective (issue #386, `mantra-engine`'s `evaluate_subject_detailed_inner`;
+`crates/mantra-engine/tests/hidden_markov_cold_starts.rs`). On the bivariate FEV1 and PRO model the prior-mean start
+alone stopped at that mode for 14 of 40 subjects and biased a fit's exacerbation-to-remission logit by one unit. A converged search is never replaced by one that did
 not converge; a population mixture keeps its classes' own warm starts (issue #175) and is not compared, nor are the
 structured fitters' closing evaluations yet. The choice is a function of each subject's two searches, so it is
 thread-invariant, and a fit whose starts agree is byte-identical.

@@ -1056,6 +1056,7 @@ mod tests {
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: vec![IovLumpedDeclaration {
                 id: SemanticId("CL_IOV".into()),

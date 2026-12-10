@@ -328,18 +328,39 @@ impl From<GridFactorArg> for model::GridFactor {
     }
 }
 
-/// The adaptive grid a `--agq-nodes` / `--agq-grid-factor` pair asks for. A factor without a
-/// multi-node grid has nothing to scale, so it is an error rather than silently ignored.
+/// `--agq-anchor`: which matrix the adaptive grid is scaled by (`docs/agq.md`, "The grid anchor").
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+enum GridAnchorArg {
+    /// The exact conditional Hessian (the default).
+    ConditionalHessian,
+    /// The conditional Hessian with every prior-whitened eigenvalue below one raised to one.
+    PriorFloored,
+}
+
+impl From<GridAnchorArg> for model::GridAnchor {
+    fn from(arg: GridAnchorArg) -> Self {
+        match arg {
+            GridAnchorArg::ConditionalHessian => Self::ConditionalHessian,
+            GridAnchorArg::PriorFloored => Self::PriorFloored,
+        }
+    }
+}
+
+/// The adaptive grid a `--agq-nodes` / `--agq-grid-factor` / `--agq-anchor` request asks for. A
+/// factor or anchor without a grid has nothing to scale, so it is an error rather than silently
+/// ignored. A one-node grid under the floored anchor is a grid of its own (its log-determinant is
+/// not the Laplace term's), never resolved to `LaplaceContinuous`.
 fn agq_request(
     nodes: Option<usize>,
     factor: Option<GridFactorArg>,
+    anchor: Option<GridAnchorArg>,
 ) -> Result<model::MarginalApproximation> {
     let approximation = match nodes {
         None => model::MarginalApproximation::LaplaceContinuous,
-        Some(nodes) => model::MarginalApproximation::from_spec(model::AgqSpec::new(
-            nodes,
-            factor.map(Into::into).unwrap_or_default(),
-        ))
+        Some(nodes) => model::MarginalApproximation::from_spec(
+            model::AgqSpec::new(nodes, factor.map(Into::into).unwrap_or_default())
+                .anchored(anchor.map(Into::into).unwrap_or_default()),
+        )
         .map_err(anyhow::Error::msg)?,
     };
     if factor.is_some() && approximation.kind().adaptive_grid().is_none() {
@@ -347,6 +368,9 @@ fn agq_request(
             "--agq-grid-factor needs --agq-nodes of at least 2: the one-node grid is the Laplace \
              objective, whose only node is the mode, so there is no grid to orient"
         );
+    }
+    if anchor.is_some() && nodes.is_none() {
+        anyhow::bail!("--agq-anchor needs --agq-nodes: there is no grid to scale");
     }
     Ok(approximation)
 }
@@ -482,6 +506,15 @@ struct MarginalApproximationArgs {
     /// and random-effect order. Requires `--agq-nodes` of at least 2.
     #[arg(long, value_enum, value_name = "FACTOR")]
     agq_grid_factor: Option<GridFactorArg>,
+    /// The matrix the grid factor is taken of (default `conditional-hessian`). `prior-floored`
+    /// raises every eigenvalue of the prior-whitened conditional Hessian below one to one, so the
+    /// grid is never wider than the random-effect prior along any direction; it is the default
+    /// grid, bit for bit, for every subject whose observation term is convex at its mode, and
+    /// differs only where the conditional-Hessian audit reads an eigenvalue below one (a mode near
+    /// a fold, where the Hessian-scaled grid overstates the subject's likelihood). A different
+    /// finite-`n` objective: compare values only at the same anchor. Requires `--agq-nodes`.
+    #[arg(long, value_enum, value_name = "ANCHOR")]
+    agq_anchor: Option<GridAnchorArg>,
     /// Refuse an adaptive grid larger than this many nodes per subject (default 100000). A refusal
     /// guard only: it never reduces the requested node count.
     #[arg(long, value_name = "N")]
@@ -492,7 +525,7 @@ struct MarginalApproximationArgs {
     /// named objective, not `LaplaceContinuous` and no claim of compatibility with any other
     /// tool's FOCE-I. Plain single-level subject random effects, the built-in normal family and
     /// the log-normal residual, observed records only.
-    #[arg(long, conflicts_with_all = ["agq_nodes", "agq_grid_factor"])]
+    #[arg(long, conflicts_with_all = ["agq_nodes", "agq_grid_factor", "agq_anchor"])]
     expected_curvature: bool,
 }
 
@@ -501,7 +534,7 @@ impl MarginalApproximationArgs {
         if self.expected_curvature {
             return Ok(model::MarginalApproximation::LaplaceExpectedCurvatureContinuous);
         }
-        agq_request(self.agq_nodes, self.agq_grid_factor)
+        agq_request(self.agq_nodes, self.agq_grid_factor, self.agq_anchor)
     }
 
     fn max_points(&self) -> usize {
@@ -1595,6 +1628,9 @@ enum Command {
         /// itself does not depend on it.
         #[arg(long, value_enum, value_name = "FACTOR")]
         agq_grid_factor: Option<GridFactorArg>,
+        /// The anchor of the measured grid (see `fit --agq-anchor`).
+        #[arg(long, value_enum, value_name = "ANCHOR")]
+        agq_anchor: Option<GridAnchorArg>,
         #[arg(long)]
         threads: Option<usize>,
         #[arg(long)]
@@ -2895,6 +2931,7 @@ impl<'a> FitFlags<'a> {
                 && self.audit.covariance_pivot_floor.is_none()
                 && self.marginal.agq_nodes.is_none()
                 && self.marginal.agq_grid_factor.is_none()
+                && self.marginal.agq_anchor.is_none()
                 && self.stopping.policy()?.is_default()
                 && self.saddle.request()?.is_default()
                 && self.inner_treatment.is_none()
@@ -8365,6 +8402,7 @@ fn run(
             events,
             agq_nodes,
             agq_grid_factor,
+            agq_anchor,
             threads,
             capture_failures,
             output,
@@ -8382,15 +8420,21 @@ fn run(
             };
             let measured = agq_nodes
                 .map(|nodes| {
-                    agq_request(Some(nodes), agq_grid_factor)?;
-                    Ok::<_, anyhow::Error>(model::AgqSpec::new(
-                        nodes,
-                        agq_grid_factor.map(Into::into).unwrap_or_default(),
-                    ))
+                    agq_request(Some(nodes), agq_grid_factor, agq_anchor)?;
+                    Ok::<_, anyhow::Error>(
+                        model::AgqSpec::new(
+                            nodes,
+                            agq_grid_factor.map(Into::into).unwrap_or_default(),
+                        )
+                        .anchored(agq_anchor.map(Into::into).unwrap_or_default()),
+                    )
                 })
                 .transpose()?;
             if agq_nodes.is_none() && agq_grid_factor.is_some() {
                 anyhow::bail!("--agq-grid-factor needs --agq-nodes of at least 2");
+            }
+            if agq_nodes.is_none() && agq_anchor.is_some() {
+                anyhow::bail!("--agq-anchor needs --agq-nodes");
             }
             let report = geometry::laplace_adequacy::analyze_laplace_adequacy(
                 &plan,

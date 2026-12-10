@@ -16,6 +16,7 @@ mod covariate_term;
 mod diff;
 pub mod explain;
 pub mod expression_text;
+pub mod grammar_text;
 pub mod macros;
 mod mixture;
 pub mod model_map;

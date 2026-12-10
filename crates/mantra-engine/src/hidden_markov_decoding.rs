@@ -19,9 +19,10 @@ use mantra_types::math;
 use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
+use mantra_model::DualNumber;
 use mantra_model::{
     evaluate_likelihood_expression_with_lag, CensoringLimits, CompiledCustomLikelihood,
-    CompiledHiddenMarkov, CompiledHmmLogit, CompiledMixedSource, ExecutableModelPlan,
+    CompiledHiddenState, CompiledHmmLogit, CompiledMixedSource, ExecutableModelPlan,
     LikelihoodFamily, RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SemanticId};
@@ -53,6 +54,10 @@ pub struct RecordDecoding {
     pub viterbi: SemanticId,
     /// `Phi^-1` of the forward predictive CDF; `None` for a censored record.
     pub pseudo_residual: Option<f64>,
+    /// The member endpoint the record belongs to, for a shared chain (issue #386); its state
+    /// probabilities are the visit's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<SemanticId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -100,6 +105,21 @@ pub struct StateDecodingReport {
     pub model_hash: String,
     pub treatment: String,
     pub endpoints: Vec<EndpointDecoding>,
+    /// The decodings of the chains several endpoints share (issue #386).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chains: Vec<ChainDecoding>,
+}
+
+/// The decoding of a chain several endpoints share (issue #386): one step per visit, every record
+/// of a visit carrying the visit's state probabilities and its own pseudo-residual.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChainDecoding {
+    pub chain: SemanticId,
+    pub members: Vec<SemanticId>,
+    pub states: Vec<SemanticId>,
+    pub summary: DecodingSummary,
+    pub subjects: Vec<SubjectDecoding>,
 }
 
 fn transition_log_probabilities(
@@ -131,9 +151,10 @@ fn probit(p: f64) -> f64 {
     crate::diagnostics::standard_normal_quantile(p.clamp(1e-14, 1.0 - 1e-14))
 }
 
+/// The emissions of one member of a chain (the endpoint of a single-endpoint chain).
 struct Emissions<'a> {
-    hmm: &'a CompiledHiddenMarkov,
-    parameters: BTreeMap<SemanticId, f64>,
+    states: &'a [CompiledHiddenState],
+    parameters: &'a BTreeMap<SemanticId, f64>,
 }
 
 impl Emissions<'_> {
@@ -144,7 +165,7 @@ impl Emissions<'_> {
         value: Option<f64>,
         limits: CensoringLimits,
     ) -> Result<f64> {
-        let emission = &self.hmm.states[state].emission;
+        let emission = &self.states[state].emission;
         let expression = match value {
             Some(_) => &emission.observed_nll,
             None => emission.censored_slot(limits.direction().ok_or_else(|| {
@@ -154,7 +175,7 @@ impl Emissions<'_> {
         evaluate_likelihood_expression_with_lag(
             expression,
             &BTreeMap::new(),
-            &self.parameters,
+            self.parameters,
             prediction,
             value,
             limits,
@@ -169,7 +190,7 @@ impl Emissions<'_> {
     /// `bernoulli`, `binomial`, `neg_binomial_2`, `geometric`, `discrete_uniform` are discrete and
     /// now have one).
     fn is_discrete(&self, state: usize) -> bool {
-        let emission = &self.hmm.states[state].emission;
+        let emission = &self.states[state].emission;
         match &emission.family {
             LikelihoodFamily::Distribution(family) => family.is_discrete(),
             LikelihoodFamily::MixedLikelihood => emission.mixed.as_ref().is_some_and(|mixed| {
@@ -191,7 +212,7 @@ impl Emissions<'_> {
     /// callers use it for): exact from a censored branch where there is one, else summed from the
     /// mass function (integer support from 0; a value outside the support has no mass).
     fn cdf(&self, state: usize, prediction: f64, y: f64) -> Result<f64> {
-        let emission = &self.hmm.states[state].emission;
+        let emission = &self.states[state].emission;
         if emission
             .censored_slot(mantra_types::CensoringDirection::Left)
             .is_ok()
@@ -228,74 +249,100 @@ impl Emissions<'_> {
 }
 
 #[allow(clippy::needless_range_loop)]
-/// Decodes `subject`'s chain for the endpoint `endpoint_index` at random effects `eta`.
-fn decode_endpoint(
+/// Decodes `subject`'s chain `unit` at random effects `eta`: one step per visit (per scored record
+/// of a single-endpoint chain).
+fn decode_unit(
     model: &ExecutableModelPlan,
-    endpoint_index: usize,
-    chain: &CompiledCustomLikelihood,
+    unit: &crate::hidden_markov::Unit<'_>,
     predictions: &[Prediction],
     subject: &mantra_types::SubjectId,
     eta: &[f64],
     seed: u64,
 ) -> Result<SubjectDecoding> {
+    let chain = unit.tables;
     let hmm = chain.hidden_markov.as_ref().expect("a hidden-Markov chain");
     let k = hmm.states.len();
-    let emissions = Emissions {
-        hmm,
-        parameters: chain
-            .parameter_ids
-            .iter()
-            .cloned()
-            .zip(chain.parameter_values.iter().copied())
-            .collect(),
-    };
-    let members: Vec<&Prediction> = predictions
+    let parameters: BTreeMap<SemanticId, f64> = unit.parameters(|_, value, _| value);
+    let emissions: Vec<Emissions<'_>> = unit
+        .members
         .iter()
-        .filter(|p| p.endpoint == endpoint_index)
-        .collect();
-    let rows: Vec<&Prediction> = members
-        .into_iter()
-        .filter(|p| {
-            matches!(
-                p.record_state,
-                PredictionRecordState::Observed | PredictionRecordState::Censored
-            )
+        .map(|(_, states)| Emissions {
+            states,
+            parameters: &parameters,
         })
         .collect();
-    let t = rows.len();
+    let members = unit.select(predictions, |p| p);
+    let visits = crate::hidden_markov::Unit::visits(unit, &members)?;
+    let t = visits.len();
     // The subject's expression logits (issue #385), from its scored records' state.
-    let logits = if t == 0 || crate::hidden_markov::logit_states(chain).is_empty() {
+    let scored = crate::hidden_markov::Unit::scored_records(&visits, &members);
+    let logits = if scored.is_empty() || crate::hidden_markov::logit_states(chain).is_empty() {
         BTreeMap::new()
     } else {
-        crate::hidden_markov::subject_logits(
-            chain,
-            &model.endpoints[endpoint_index].id.0,
-            rows.iter().copied(),
-        )?
+        crate::hidden_markov::subject_logits(chain, unit.label, scored.iter().copied())?
     };
     let log_initial = log_softmax(&hmm.initial, chain, &logits)?;
     let has_gap = hmm.has_gap_terms();
-    // The transition into record i (i >= 1) at its gap since record i - 1.
+    // The transition into visit i (i >= 1) at its gap since visit i - 1.
     let transitions_into: Vec<Vec<Vec<f64>>> = (0..t)
         .map(|i| {
             let dt = if i == 0 || !has_gap {
                 None
             } else {
-                Some(rows[i].time - rows[i - 1].time)
+                Some(visits[i].time - visits[i - 1].time)
             };
             transition_log_probabilities(chain, &logits, dt)
         })
         .collect::<Result<_>>()?;
-    // log emission per record and state.
+    // log emission per visit and state: the members' emissions, and a correlated pair's term.
+    let correlated = !unit.correlations.is_empty();
+    let dual_parameters: BTreeMap<SemanticId, mantra_model::SecondOrderDual> = if correlated {
+        let mut duals =
+            unit.parameters(|_, value, _| mantra_model::SecondOrderDual::constant(value, 0));
+        duals.extend(logits.iter().map(|(id, value)| {
+            (
+                id.clone(),
+                mantra_model::SecondOrderDual::constant(*value, 0),
+            )
+        }));
+        duals
+    } else {
+        BTreeMap::new()
+    };
     let mut log_emission = vec![vec![0.0; k]; t];
-    for (i, row) in rows.iter().enumerate() {
+    for (i, visit) in visits.iter().enumerate() {
+        let duals = if correlated {
+            Some(crate::hidden_markov::with_duals(
+                std::slice::from_ref(visit),
+                |position| {
+                    Ok(mantra_model::SecondOrderDual::constant(
+                        members[position].prediction,
+                        0,
+                    ))
+                },
+            )?)
+        } else {
+            None
+        };
         for s in 0..k {
-            let value = if row.record_state == PredictionRecordState::Observed {
-                row.observation
-            } else {
-                None
-            };
-            log_emission[i][s] = -emissions.nll(s, row.prediction, value, row.censoring())?;
+            let mut nll = 0.0;
+            for entry in &visit.entries {
+                let row = members[entry.position];
+                nll += emissions[entry.member].nll(
+                    s,
+                    row.prediction,
+                    entry.obs.value,
+                    entry.obs.limits,
+                )?;
+            }
+            if let Some(duals) = &duals {
+                if let Some(term) =
+                    crate::hidden_markov::correlations_nll(unit, &duals[0], s, &dual_parameters, 0)?
+                {
+                    nll += term.value;
+                }
+            }
+            log_emission[i][s] = -nll;
         }
     }
     // Forward pass: predicted (prior) and filtered log probabilities, normalised per record.
@@ -374,65 +421,73 @@ fn decode_endpoint(
             path[i - 1] = back[i][path[i]];
         }
     }
-    // Forward pseudo-residuals.
-    let mut records = Vec::with_capacity(t);
+    // Forward pseudo-residuals, one per record: the record's own one-step-ahead predictive CDF
+    // `sum_k P(s_t = k | y_1..y_(t-1)) F_k(y)`, its margin within the visit.
+    let mut records = Vec::new();
     let mut occupancy = vec![0.0; k];
-    for (i, row) in rows.iter().enumerate() {
-        let pseudo_residual = if row.record_state == PredictionRecordState::Observed {
-            let y = row.observation.expect("an observed record");
-            let discrete = (0..k).any(|s| emissions.is_discrete(s));
-            let mut upper = 0.0;
-            let mut lower = 0.0;
-            for s in 0..k {
-                upper += predicted[i][s] * emissions.cdf(s, row.prediction, y)?;
-                if discrete {
-                    lower += predicted[i][s]
-                        * if y >= 1.0 {
-                            emissions.cdf(s, row.prediction, y - 1.0)?
-                        } else {
-                            0.0
-                        };
+    for (i, visit) in visits.iter().enumerate() {
+        for entry in &visit.entries {
+            let row = members[entry.position];
+            let emissions = &emissions[entry.member];
+            let pseudo_residual = if row.record_state == PredictionRecordState::Observed {
+                let y = row.observation.expect("an observed record");
+                let discrete = (0..k).any(|s| emissions.is_discrete(s));
+                let mut upper = 0.0;
+                let mut lower = 0.0;
+                for s in 0..k {
+                    upper += predicted[i][s] * emissions.cdf(s, row.prediction, y)?;
+                    if discrete {
+                        lower += predicted[i][s]
+                            * if y >= 1.0 {
+                                emissions.cdf(s, row.prediction, y - 1.0)?
+                            } else {
+                                0.0
+                            };
+                    }
                 }
-            }
-            let u = if discrete {
-                let mut rng = KeyedRng::new(
-                    seed,
-                    None,
-                    0,
-                    &subject.0,
-                    &format!("pseudo_residual:{}", row.source_row),
-                );
-                lower + rng.sample_uniform() * (upper - lower)
+                let u = if discrete {
+                    let mut rng = KeyedRng::new(
+                        seed,
+                        None,
+                        0,
+                        &subject.0,
+                        &format!("pseudo_residual:{}", row.source_row),
+                    );
+                    lower + rng.sample_uniform() * (upper - lower)
+                } else {
+                    upper
+                };
+                Some(probit(u))
             } else {
-                upper
+                None
             };
-            Some(probit(u))
-        } else {
-            None
-        };
+            records.push(RecordDecoding {
+                source_row: row.source_row,
+                time: row.time,
+                record_state: match row.record_state {
+                    PredictionRecordState::Observed => "observed".into(),
+                    PredictionRecordState::Censored => "censored".into(),
+                    PredictionRecordState::Aggregate
+                    | PredictionRecordState::Missing
+                    | PredictionRecordState::Excluded => {
+                        unreachable!("a decoded record is observed or censored (`scored`)")
+                    }
+                },
+                observation: row.observation,
+                prediction: row.prediction,
+                predicted: predicted[i].clone(),
+                filtered: filtered[i].clone(),
+                smoothed: smoothed[i].clone(),
+                viterbi: hmm.states[path[i]].id.clone(),
+                pseudo_residual,
+                endpoint: unit
+                    .shared
+                    .map(|_| model.endpoints[unit.members[entry.member].0].id.clone()),
+            });
+        }
         for s in 0..k {
             occupancy[s] += smoothed[i][s];
         }
-        records.push(RecordDecoding {
-            source_row: row.source_row,
-            time: row.time,
-            record_state: match row.record_state {
-                PredictionRecordState::Observed => "observed".into(),
-                PredictionRecordState::Censored => "censored".into(),
-                PredictionRecordState::Aggregate
-                | PredictionRecordState::Missing
-                | PredictionRecordState::Excluded => {
-                    unreachable!("a decoded record is observed or censored (the rows above)")
-                }
-            },
-            observation: row.observation,
-            prediction: row.prediction,
-            predicted: predicted[i].clone(),
-            filtered: filtered[i].clone(),
-            smoothed: smoothed[i].clone(),
-            viterbi: hmm.states[path[i]].id.clone(),
-            pseudo_residual,
-        });
     }
     Ok(SubjectDecoding {
         subject: subject.clone(),
@@ -444,7 +499,8 @@ fn decode_endpoint(
     })
 }
 
-/// Decodes every hidden-Markov endpoint of `subject` at random effects `eta`.
+/// Decodes every chain of `subject` at random effects `eta`: each single-endpoint chain keyed by
+/// its endpoint's index, then each shared chain keyed by `endpoints + chain index`.
 pub fn decode_subject(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -454,21 +510,14 @@ pub fn decode_subject(
 ) -> Result<Vec<(usize, SubjectDecoding)>> {
     let predictions = crate::simulate_subject(model, subject, eta, generic_ode_solver)?;
     let mut out = Vec::new();
-    for (index, endpoint) in model.endpoints.iter().enumerate() {
-        let Some(chain) = crate::hidden_markov::chain(&endpoint.residual) else {
-            continue;
+    for unit in crate::hidden_markov::units(model) {
+        let key = match unit.shared {
+            Some(index) => model.endpoints.len() + index,
+            None => unit.members[0].0,
         };
         out.push((
-            index,
-            decode_endpoint(
-                model,
-                index,
-                chain,
-                &predictions,
-                &subject.subject,
-                eta,
-                seed,
-            )?,
+            key,
+            decode_unit(model, &unit, &predictions, &subject.subject, eta, seed)?,
         ));
     }
     Ok(out)
@@ -562,27 +611,46 @@ pub fn decode_population(
             per_endpoint.entry(index).or_default().push(decoding);
         }
     }
-    let endpoints = per_endpoint
-        .into_iter()
-        .map(|(index, subjects)| {
-            let chain =
-                crate::hidden_markov::chain(&model.endpoints[index].residual).expect("chain");
-            let states: Vec<SemanticId> = chain
-                .hidden_markov
-                .as_ref()
-                .expect("chain")
-                .states
-                .iter()
-                .map(|s| s.id.clone())
-                .collect();
-            EndpointDecoding {
-                endpoint: model.endpoints[index].id.clone(),
+    let state_ids = |chain: &CompiledCustomLikelihood| -> Vec<SemanticId> {
+        chain
+            .hidden_markov
+            .as_ref()
+            .expect("chain")
+            .states
+            .iter()
+            .map(|s| s.id.clone())
+            .collect()
+    };
+    let mut endpoints = Vec::new();
+    let mut chains = Vec::new();
+    for (key, subjects) in per_endpoint {
+        if let Some(shared) = key
+            .checked_sub(model.endpoints.len())
+            .map(|index| &model.hidden_markov_chains[index])
+        {
+            let states = state_ids(&shared.chain);
+            chains.push(ChainDecoding {
+                chain: shared.id.clone(),
+                members: shared
+                    .members
+                    .iter()
+                    .map(|member| model.endpoints[member.endpoint].id.clone())
+                    .collect(),
                 summary: summarise(states.len(), &subjects),
                 states,
                 subjects,
-            }
-        })
-        .collect();
+            });
+        } else {
+            let chain = crate::hidden_markov::chain(&model.endpoints[key].residual).expect("chain");
+            let states = state_ids(chain);
+            endpoints.push(EndpointDecoding {
+                endpoint: model.endpoints[key].id.clone(),
+                summary: summarise(states.len(), &subjects),
+                states,
+                subjects,
+            });
+        }
+    }
     Ok(StateDecodingReport {
         schema_version: STATE_DECODING_SCHEMA.into(),
         model_id: model.model.id.0.clone(),
@@ -593,5 +661,6 @@ pub fn decode_population(
                     emissions, Dunn and Smyth)"
             .into(),
         endpoints,
+        chains,
     })
 }

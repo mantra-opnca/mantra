@@ -489,6 +489,7 @@ fn resume_refuses_a_header_for_another_objective_request_or_anchor() {
     let adaptive = |grid_factor| MarginalApproximation::AdaptiveGaussHermiteContinuous {
         nodes_per_dimension: std::num::NonZeroUsize::new(3).unwrap(),
         grid_factor,
+        anchor: mantra_model::GridAnchor::default(),
     };
     let mut header = full.header.clone();
     header.marginal_approximation = adaptive(GridFactor::default());

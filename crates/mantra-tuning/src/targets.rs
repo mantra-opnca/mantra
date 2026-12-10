@@ -232,10 +232,11 @@ impl TypedValue {
                     MarginalApproximation::AdaptiveGaussHermiteContinuous {
                         nodes_per_dimension,
                         grid_factor,
-                    } => MarginalApproximation::from_spec(mantra_model::AgqSpec::new(
-                        nodes_per_dimension.get(),
-                        grid_factor,
-                    ))
+                        anchor,
+                    } => MarginalApproximation::from_spec(
+                        mantra_model::AgqSpec::new(nodes_per_dimension.get(), grid_factor)
+                            .anchored(anchor),
+                    )
                     .map_err(|e| format!("{what}: {e}"))?,
                     other => other,
                 })

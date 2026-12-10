@@ -894,3 +894,61 @@ fn explore_requires_the_fitted_grid_factor_as_well_as_the_node_count() {
         "{description}"
     );
 }
+
+/// `--agq-anchor prior-floored` reaches the fit and is stated in its declaration and its uncertainty
+/// report's objective. On this data set no subject's prior-whitened conditional Hessian has an
+/// eigenvalue below one, so the floored objective is the default one bit for bit and the fit is
+/// the same fit; the anchor is refused where there is no grid to scale.
+#[test]
+fn the_grid_anchor_flag_is_stated_and_is_the_default_grid_where_nothing_is_floored() {
+    let dir = scratch("grid-anchor");
+    let (default, floored) = (dir.join("default.json"), dir.join("floored.json"));
+    assert!(fit(&["--agq-nodes", "3"], &default).status.success());
+    let run = fit(
+        &["--agq-nodes", "3", "--agq-anchor", "prior-floored"],
+        &floored,
+    );
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let (default, floored) = (json(&default), json(&floored));
+    assert!(default["marginal_approximation"].get("anchor").is_none());
+    assert_eq!(floored["marginal_approximation"]["anchor"], "prior_floored");
+    assert!(floored["marginal_approximation"]["scale"]
+        .as_str()
+        .unwrap()
+        .contains("H_f"));
+    assert_eq!(default["objective"], floored["objective"]);
+    assert_eq!(default["estimates"], floored["estimates"]);
+    assert!(floored["uncertainty"]["provenance"]["metric"]["objective"]
+        .as_str()
+        .unwrap()
+        .contains("prior_floored"));
+
+    // An anchor with no grid is refused, never ignored. One node under the floored anchor is a
+    // grid of its own, not resolved to the Laplace objective.
+    let run = fit(
+        &["--agq-anchor", "prior-floored"],
+        &dir.join("refused.json"),
+    );
+    assert!(!run.status.success());
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        stderr.contains("--agq-anchor") && stderr.contains("--agq-nodes"),
+        "{stderr}"
+    );
+    let one = dir.join("one.json");
+    assert!(
+        fit(&["--agq-nodes", "1", "--agq-anchor", "prior-floored"], &one)
+            .status
+            .success()
+    );
+    let one = json(&one);
+    assert_ne!(
+        one["population_evaluation"]["objective_name"],
+        "LaplaceContinuous"
+    );
+    assert_eq!(one["marginal_approximation"]["anchor"], "prior_floored");
+}

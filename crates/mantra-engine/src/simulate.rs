@@ -443,11 +443,13 @@ pub fn sample_observation_noise_at(
             LikelihoodFamily::ObservedLagLikelihood => {
                 crate::distribution_sampler::sample_observed_lag(custom, prediction, lag, rng)
             }
-            LikelihoodFamily::HiddenMarkovLikelihood => Err(MantraError::Unsupported(
-                "a hidden_markov_likelihood is sampled as a whole latent path per subject, not one \
-record at a time"
-                    .into(),
-            )),
+            LikelihoodFamily::HiddenMarkovLikelihood | LikelihoodFamily::HiddenMarkovMember => {
+                Err(MantraError::Unsupported(
+                    "a hidden chain is sampled as a whole latent path per subject, not one record \
+at a time"
+                        .into(),
+                ))
+            }
             // An event time is drawn by inverting the cumulative hazard along the subject's solve
             // before the subject is predicted, which places the record (`time_to_event`).
             LikelihoodFamily::TimeToEvent => Err(MantraError::Unsupported(
@@ -834,7 +836,7 @@ fn add_residual_noise(
     let per_record = residual_streams == ResidualStreams::PerRecord;
     if per_record && config.with_residual_noise {
         for endpoint in 0..model.endpoint_count() {
-            if crate::hidden_markov::chain(model.endpoint_residual(endpoint)).is_some() {
+            if crate::hidden_markov::is_hidden_markov(model.endpoint_residual(endpoint)) {
                 return Err(MantraError::Unsupported(
                     "record-keyed residual draws: a hidden-Markov endpoint draws one latent path \
                      across its records, which has no per-record stream"
@@ -861,30 +863,26 @@ fn add_residual_noise(
     // The data lags the predictions arrive with came from the template records, not this draw.
     let uses_lag = model.uses_observed_lag();
     let mut chain: Vec<Option<(f64, f64)>> = vec![None; model.endpoint_count()];
-    // A hidden-Markov endpoint draws a latent path: one step per scored record, an emission from the
-    // state reached (issue #82, stage 7). Missing and excluded records take no step, as in scoring.
-    let mut chains: Vec<Option<crate::hidden_markov::ChainSampler>> = (0..model.endpoint_count())
-        .map(|endpoint| {
-            crate::hidden_markov::chain(model.endpoint_residual(endpoint))
-                .map(|chain| {
-                    // The subject's expression logits (issue #385), from its records' state.
-                    let members = predictions.iter().filter(|p| p.endpoint == endpoint);
-                    let logits = if crate::hidden_markov::logit_states(chain).is_empty()
-                        || members.clone().next().is_none()
-                    {
-                        Default::default()
-                    } else {
-                        crate::hidden_markov::subject_logits(
-                            chain,
-                            &model.endpoints[endpoint].id.0,
-                            members,
-                        )?
-                    };
-                    crate::hidden_markov::ChainSampler::new(chain, logits)
-                })
-                .transpose()
-        })
-        .collect::<Result<_>>()?;
+    // A chain draws a latent path: one step per scored record of a single-endpoint chain, per
+    // visit of a shared one (issue #386), an emission from the state reached (issue #82, stage 7).
+    // Missing and excluded records take no step, as in scoring. `member_of[endpoint]` is the
+    // endpoint's chain and its position among the chain's members.
+    let mut member_of: Vec<Option<(usize, usize)>> = vec![None; model.endpoint_count()];
+    let mut chains: Vec<crate::hidden_markov::ChainSampler> = Vec::new();
+    for unit in crate::hidden_markov::units(model) {
+        let members: Vec<&crate::Prediction> = unit.select(&predictions, |p| p);
+        // The subject's expression logits (issue #385), from its records' state.
+        let logits =
+            if crate::hidden_markov::logit_states(unit.tables).is_empty() || members.is_empty() {
+                Default::default()
+            } else {
+                crate::hidden_markov::subject_logits(unit.tables, unit.label, members)?
+            };
+        for (position, (endpoint, _)) in unit.members.iter().enumerate() {
+            member_of[*endpoint] = Some((chains.len(), position));
+        }
+        chains.push(crate::hidden_markov::ChainSampler::new(&unit, logits)?);
+    }
     let mut records = Vec::with_capacity(predictions.len());
     for mut pred in predictions {
         let mut hidden_state = None;
@@ -913,15 +911,16 @@ fn add_residual_noise(
                 (Some(pred.time), pred.record_state)
             }
             PredictionRecordState::Observed | PredictionRecordState::Censored => {
-                if let (Some(rng), Some(sampler)) =
-                    (residual_rng.as_mut(), chains[pred.endpoint].as_mut())
+                if let (Some(rng), Some((index, member))) =
+                    (residual_rng.as_mut(), member_of[pred.endpoint])
                 {
+                    let sampler = &mut chains[index];
                     if pred.record_state == PredictionRecordState::Censored {
                         if let Some(direction) = pred.censoring().direction() {
-                            sampler.require_censoring(direction)?;
+                            sampler.require_censoring(member, direction)?;
                         }
                     }
-                    let (value, state) = sampler.draw(pred.prediction, pred.time, rng)?;
+                    let (value, state) = sampler.draw(member, pred.prediction, pred.time, rng)?;
                     hidden_state = Some(state);
                     // A censored template record steps the chain and is re-derived against its limits
                     // like any other record: the emission was drawn from the state reached.
@@ -983,7 +982,7 @@ fn add_residual_noise(
             // A grid record is missing in the design and sampled in the simulation, on its own
             // stream: it changes no draw of the design's records (issue #87).
             PredictionRecordState::Missing if config.grid_rows.contains(&pred.source_row) => {
-                if chains[pred.endpoint].is_some() {
+                if member_of[pred.endpoint].is_some() {
                     return Err(MantraError::Unsupported(
                         "a time grid on a hidden-Markov endpoint: its latent path steps record by \
                          record, so grid samples would change the design's draws"
@@ -2255,6 +2254,7 @@ mod tests {
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
@@ -2427,6 +2427,7 @@ mod tests {
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),

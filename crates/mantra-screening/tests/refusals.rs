@@ -152,6 +152,7 @@ fn an_occasion_fitter_declaration_is_refused_where_it_could_not_run() {
                     MarginalApproximation::AdaptiveGaussHermiteContinuous {
                         nodes_per_dimension: NonZeroUsize::new(3).unwrap(),
                         grid_factor: Default::default(),
+                        anchor: mantra_model::GridAnchor::default(),
                     };
             }),
         ),

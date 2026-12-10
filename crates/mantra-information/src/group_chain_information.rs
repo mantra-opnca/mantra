@@ -735,6 +735,7 @@ mod tests {
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             id: ModelSemanticId("group-chain-information-test".into()),
             parameters: vec![
@@ -1100,6 +1101,7 @@ mod tests {
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             id: ModelSemanticId("group-chain-information-eta-only-oracle".into()),
             parameters: vec![
@@ -1198,6 +1200,7 @@ mod tests {
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             id: ModelSemanticId("group-chain-information-two-tier-test".into()),
             parameters: vec![

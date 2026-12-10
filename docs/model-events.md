@@ -23,6 +23,19 @@ the same bytes and the same semantic hash as before.
 }
 ```
 
+`mantra model add-model-event MODEL --rule TEXT` authors a rule from its text form (issue #396,
+`docs/model-authoring.md`): the same rule is
+
+```sh
+mantra model add-model-event model.json --rule '{id = rescue, trigger = state_start(),
+  events = [{delay = individual(id = TRES_i), unit = {symbol = h},
+             action = dose(administration = iv, amount = 5.0)}]}'
+```
+
+and `mantra model show` prints every rule in that form. `remove-model-event` removes one that no
+other rule's trigger names; `add-model-event-register ID --initial X` and
+`remove-model-event-register` declare a rule register.
+
 ## Grammar
 
 | field | meaning |

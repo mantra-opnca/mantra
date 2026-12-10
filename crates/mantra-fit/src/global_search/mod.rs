@@ -568,6 +568,7 @@ pub(crate) fn run(
             None,
             None,
             population_prior.as_ref(),
+            None,
         )?;
         // A population search accepts no steps from a point: its path is its start and its
         // reported point (issue #225).
@@ -674,6 +675,7 @@ pub(crate) fn run(
             None,
             None,
             population_prior.as_ref(),
+            None,
         )?;
         // A population search accepts no steps from a point: its path is its start and its
         // reported point (issue #225).

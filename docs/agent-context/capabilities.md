@@ -18,7 +18,12 @@ languages. Do not describe MANTRA as NONMEM/FOCEI-compatible; the population
 objective is named `LaplaceContinuous` deliberately to avoid that claim. An opt-in
 `AdaptiveGaussHermiteContinuous { nodes_per_dimension }` objective (issue #252, `docs/agq.md`) is an
 analysis request on `FitConfig`, never part of the model package or runtime policy, and is always named
-and declared; `n = 1` resolves to `LaplaceContinuous`. `LaplaceExpectedCurvatureContinuous` (issue #222, `docs/lower-laplace.md`) is a third
+and declared; `n = 1` resolves to `LaplaceContinuous` under the default grid anchor. Its grid anchor
+(`GridAnchor`, `--agq-anchor`, #403, `docs/agq.md` "The grid anchor") is the conditional Hessian by default;
+`prior_floored` raises every prior-whitened eigenvalue below one to one (`PriorFlooredAnchor` in
+`mantra-model`'s `quadrature.rs`, exact first and second differentials through the eigenvector
+rotation), is the default grid bit for bit wherever none is below one, and is a separate declared
+objective, never the default. `LaplaceExpectedCurvatureContinuous` (issue #222, `docs/lower-laplace.md`) is a third
 marginal approximation: the one-node term at the exact mode with the expected-information
 curvature, exact gradient and Hessian through `mantra-information`'s
 `expected_curvature_closure.rs`; every site that routes by the approximation matches on

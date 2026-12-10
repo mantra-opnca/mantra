@@ -224,6 +224,7 @@ fn kind_for(nodes: usize) -> InformationKind {
         Some(nodes_per_dimension) => InformationKind::PopulationAgqNllObservedHessian {
             nodes_per_dimension,
             grid_factor: Default::default(),
+            anchor: mantra_model::GridAnchor::default(),
         },
         None => InformationKind::PopulationLaplaceNllObservedHessian,
     }

@@ -176,7 +176,8 @@ pub fn score_inputs(
         MarginalApproximation::AdaptiveGaussHermiteContinuous {
             nodes_per_dimension,
             grid_factor,
-        } => Some(AgqSpec::new(nodes_per_dimension.get(), grid_factor)),
+            anchor,
+        } => Some(AgqSpec::new(nodes_per_dimension.get(), grid_factor).anchored(anchor)),
         MarginalApproximation::LaplaceExpectedCurvatureContinuous => {
             return Err(MantraError::Unsupported(format!(
                 "{ENTRY}: a score test at a LaplaceExpectedCurvatureContinuous null is not built: \

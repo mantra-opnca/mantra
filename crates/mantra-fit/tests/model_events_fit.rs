@@ -150,6 +150,7 @@ fn every_optimizer_and_approximation_resolves_on_a_plan_with_rules() {
             MarginalApproximation::AdaptiveGaussHermiteContinuous {
                 nodes_per_dimension: NonZeroUsize::new(3).unwrap(),
                 grid_factor: Default::default(),
+                anchor: mantra_model::GridAnchor::default(),
             },
             MarginalApproximation::LaplaceExpectedCurvatureContinuous,
         ] {

@@ -51,6 +51,8 @@ revision.
 | `add_occasion_effect {effect, block, individual_parameter, rule, variance}` | an occasion-level random effect (issue #52; `mantra model add-occasion-effect`): `effect` with `variance` in the occasion-level `block`, declared under `rule` where the model has no occasion block (an existing one grows by a zero row and column and keeps its rule, which `rule` must equal; a second occasion-level block is refused), the parameter multiplied by `exp(effect)` |
 | `add_output {id, unit?, expression}`, `remove_output {id}` | an output port of the interface (issue #396; `add-output`, `remove-output`): a named quantity over the model's states, parameters, effects and covariates, which an endpoint observes with `prediction: {"output": {"id": ...}}`; the interface is declared where the model has none and dropped once it has no port; a port id already used and removing a port an endpoint observes (named) are refused |
 | `add_input {id, covariate, unit}`, `remove_input {id}` | an input port (issue #396; `add-input`, `remove-input`): the covariate a composition may connect a signal to, in the port's unit; a port id already used and a covariate another input names are refused |
+| `add_hidden_chain {chain}`, `remove_hidden_chain {id}` | a hidden chain several endpoints share (issues #386, #396; `add-hidden-chain`, `remove-hidden-chain`): its states, logits and correlations, written as text; a chain id already used and removing a chain an endpoint is a member of (named) are refused |
+| `add_model_event_rule {rule}`, `remove_model_event_rule {id}`, `add_model_event_register {register}`, `remove_model_event_register {id}` | a model-event rule (issues #194, #396; `add-model-event`, `remove-model-event`), appended after the declared rules and written as text, and a register (`add-model-event-register ID --initial X`, `remove-model-event-register`); an id already used and removing a rule another rule is triggered by (named) are refused |
 | `set_block_structure {block, structure?}` | a subject-level block's covariance structure (issue #396; `set-block-structure`): `block_diagonal {blocks}`, groups that partition its effects, or absent for the dense block; every covariance between two groups must already be exactly zero, in the matrix and in a declared factor, and a nonzero cell is refused by name (the compiler's own check, `RandomEffectBlock::check_covariance_structure`), never set to zero |
 | `set_covariate_imputation {covariate, imputation}` | a covariate's imputation between its series values (issue #396; `set-imputation`): the grammar's `step_forward`, `step_backward` or `smooth {curve}`, replacing a declaration the covariate has; `step_forward` is written as an entry too, though it is the default |
 | `set_block_level {block, level}` | the level a block is drawn at (issue #396; `set-level`): `subject`, `occasion {rule}`, `period {rule}`, `inferred_occasion {process}` or `group {covariate, parent?}`; a second occasion-tier block is refused, and so is a non-subject level for a block with `same` groups or a covariance structure (both subject level only) |
@@ -101,10 +103,10 @@ mantra model set-expression MODEL ID --expression TEXT
 mantra model remove-individual MODEL ID
 mantra model add-component MODEL KIND ID [--set KEY=VALUE]... [--state S]... [--derivative S=TEXT]...
                                          [--dosing SPEC] [--json JSON|@FILE] [--scaffold ID=VALUE:UNIT[:DOMAIN]]...
-mantra model add-endpoint MODEL ID --component C --prediction P --likelihood KIND [--residual KEY=ID]...
+mantra model add-endpoint MODEL ID --component C --prediction P --likelihood KIND|TEXT [--residual KEY=ID]...
                                          [--new-residual KEY=ID=VALUE:UNIT[:DOMAIN]]...
                                          [--likelihood-json JSON|@FILE] [--unit U]
-mantra model set-residual-error MODEL ENDPOINT --likelihood KIND [--residual KEY=ID]...
+mantra model set-residual-error MODEL ENDPOINT --likelihood KIND|TEXT [--residual KEY=ID]...
                                          [--new-residual KEY=ID=VALUE:UNIT[:DOMAIN]]...
 mantra model add-covariate-effect MODEL INDIVIDUAL COVARIATE --form power|linear|exponential
                                          --reference X --coefficient ID=VALUE:UNIT[:DOMAIN]
@@ -129,6 +131,12 @@ mantra model set-level MODEL BLOCK subject|group:COVARIATE[:PARENT]|occasion|per
     [--trigger T --sharing S --before-first-boundary P [--missing-value M]] [--process JSON|@FILE]
 mantra model add-occasion-effect MODEL EFFECT INDIVIDUAL --block B --variance V
     --trigger T --sharing S --before-first-boundary P [--missing-value M]
+mantra model add-hidden-chain MODEL --chain TEXT|@FILE
+mantra model remove-hidden-chain MODEL ID
+mantra model add-model-event MODEL --rule TEXT|@FILE
+mantra model remove-model-event MODEL ID
+mantra model add-model-event-register MODEL ID --initial X
+mantra model remove-model-event-register MODEL ID
 mantra model add-mixture MODEL ID --class C... --weights W,... [--fixed-weights]
     --split PARAMETER=V1,V2,...
 mantra model remove-mixture MODEL --keep CLASS
@@ -143,8 +151,43 @@ A prediction is `central_concentration`, `compartment=ID` or `output=ID`. A `--d
 `direct:route=iv_bolus` (a mammillary component) or `MODE:KEY=VALUE,...`. A `--set` value is a
 word, a number, or a JSON literal (`--set 'peripherals=[{"clearance":"Q_i","volume":"V2_i"}]'`),
 so every field of every kind is reachable; `--json` gives the whole component and the flags apply
-on top. The five normal-family likelihoods are written by kind and `--residual`; any other kind by
-`--likelihood-json`.
+on top. A normal-family likelihood may be written by kind and `--residual` (or `--new-residual`);
+every likelihood kind is written as text in the grammar's own shape (issue #396), which `show`
+prints:
+
+```text
+--likelihood 'proportional_normal(sigma_prop = SIGMA_PROP)'
+--likelihood 'distribution(family = neg_binomial_2, parameters = {mu = prediction(link = log), phi = PHI})'
+--likelihood 'custom(observed_nll = CH - log(prediction), right_censored_nll = CH)'
+--likelihood 'hidden_markov_member(chain = copd, emissions = [{state = remission, emission =
+              distribution(family = normal, parameters = {mu = prediction(), sigma = SIG_F})}, ...])'
+```
+
+A tagged variant is a call on its tag with its fields named (`kind(field = value, ...)`, or `tag(value)`
+for a variant that wraps one value), a struct or a map is `{field = value, ...}`, a list is `[...]`,
+and a field the grammar types as an expression takes expression text under the model's declarations.
+Two sugars, decided by position: where the grammar accepts a `constant` (or `literal`) value, a number
+is that constant; where it accepts `residual {id}`, a bare word that is no other alternative's word is
+that residual parameter. A field left out takes the grammar's default, and `show` leaves out every field
+at its default. The form is read from the grammar's generated schema (`mantra-authoring`'s
+`grammar_text.rs`), so a new kind or field needs no change to it; a wrong field is refused naming the
+fields the kind has. `--likelihood-json` stays, an escape hatch no example uses. A hidden chain shared by
+several endpoints (#386) and a model-event rule (#194) take the same form:
+
+```text
+mantra model add-hidden-chain MODEL --chain '{id = copd, states = [remission, exacerbation],
+    initial = [{state = remission}, {state = exacerbation, logit = PI_E}], transitions = [...],
+    correlations = [{members = [FEV1, PRO], states = [{state = remission, rho = RHO_R}, ...]}]}'
+mantra model add-model-event MODEL --rule '{id = rescue, lifecycle = once, trigger =
+    threshold(direction = falling, expression = A / V_i, threshold = 10.0), events = [{action =
+    dose(administration = iv, amount = 500.0), delay = 1.0, unit = {symbol = h}}]}'
+mantra model add-model-event-register MODEL ID --initial X
+```
+
+with `remove-hidden-chain` (refused while an endpoint is a member, naming it), `remove-model-event`
+(refused while another rule is triggered by it) and `remove-model-event-register`. Every likelihood
+kind's `model explain` example gives its commands, and a test runs them through the binary to the
+same package bytes as the example's operations.
 
 An occasion rule is given in the grammar's own words (issue #396): `--trigger` is `dose`,
 `dose:every_nth=N`, `dose:administration_change`, `dose:tag_change=TAG`, `series_occurrence:SERIES`
@@ -290,7 +333,8 @@ likelihood, the optional declarations present, and the compilation notices. A de
 writes is printed in the form the leaf takes (issue #396): a block's `level: occasion --trigger dose
 --sharing independent --before-first-boundary reject` and `structure: --group ETA_CL,ETA_V --group
 ETA_KA`, each covariate's imputation (`WT: smooth:linear`), and the interface as `input WT_IN <- WT
-[kg]` and `output CONC = central / V_i  [mg/L]`. A test reads every committed model's forms back to
+[kg]` and `output CONC = central / V_i  [mg/L]`, and every endpoint's likelihood, shared hidden chain and
+model-event rule in the text its leaf takes. A test reads every committed model's forms back to
 their declarations (`every_declaration_with_a_leaf_prints_in_its_form_and_reads_back`). `--format json` is
 the same content typed: the package, the compilation, and `text`, every expression's text keyed by
 its JSON pointer within `scientific_model` (`/individual_parameters/0/expression`). The TUI's
@@ -444,9 +488,6 @@ scientific claim, and a summary can itself mislead. No study of authors using it
 
 - No stored text. The package is the model; the text form is an input and a rendering.
 - No Lua (#19) and no callbacks: an operation composes the grammar and the compiler judges it.
-- A library or custom likelihood is added by `--likelihood-json`, not by flags of its own, this
-  round; a hidden-Markov or aggregate endpoint is best written as JSON anyway.
-- Model-triggered events (#194) have no leaf yet: `model_events` is written with `patch` (#396).
 - A huge model does not need a second surface: a new component kind arrives with its grammar type,
   which `add-component --set`/`--json` already reaches, and its own operations if it needs them.
   The vocabulary is the stable surface.

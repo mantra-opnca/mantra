@@ -100,7 +100,7 @@ fn draw_m_step_family_refusal(family: LikelihoodFamily) -> Option<&'static str> 
             "an observed-lag likelihood conditions each record on the previous observed record, \
              and the stage's recovery on one is not shown (issue #355)",
         ),
-        LikelihoodFamily::HiddenMarkovLikelihood => Some(
+        LikelihoodFamily::HiddenMarkovLikelihood | LikelihoodFamily::HiddenMarkovMember => Some(
             "a hidden-Markov likelihood is a subject-level forward-algorithm marginal, not a sum \
              of record terms, and the stage's recovery on one is not shown (issue #355)",
         ),
@@ -123,6 +123,7 @@ fn continuous_only_refuses(family: LikelihoodFamily) -> bool {
         | LikelihoodFamily::MixedLikelihood
         | LikelihoodFamily::ObservedLagLikelihood
         | LikelihoodFamily::HiddenMarkovLikelihood
+        | LikelihoodFamily::HiddenMarkovMember
         | LikelihoodFamily::TimeToEvent => true,
         LikelihoodFamily::Distribution(family) => family.is_discrete(),
         LikelihoodFamily::UserDefined => false,

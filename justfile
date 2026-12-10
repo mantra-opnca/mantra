@@ -2816,6 +2816,14 @@ hidden-markov-logit-evidence:
     cargo run --release -p mantra-fit --example hidden_markov_logit_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_hidden_markov_logits.py .
 
+# Issue #386: one hidden chain shared by FEV1 and a patient-reported outcome, correlated within each
+# state. Five data sets of 120 subjects fitted by the default `rtr` (each with a control with
+# independent emissions), so on demand; `just check` holds the value, every derivative path, the
+# sampler, decoding and the refusals (`hidden_markov_shared_chain.rs`).
+hidden-markov-shared-chain-evidence:
+    cargo run --release -p mantra-fit --example hidden_markov_shared_chain_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_hidden_markov_shared_chain.py .
+
 # Full distribution likelihood library evidence study. `just validation` runs
 # a reduced --mode smoke slice inline instead — this is the on-demand full study. It owns the
 # README evidence block, `evidence.json` and the unmarked figures; the smoke slice writes

@@ -85,6 +85,27 @@ parity_cases <- function() {
       output = path)
     path
   }
+  # A hidden chain with no member, a model-event rule and a rule register in their text forms
+  # (issue #396), and the oral fixture with each, written into a case's own directory as the
+  # input of the removal cases.
+  chain_text <- "{id = DISEASE, states = [calm, flare], initial = [{state = calm}, {state = flare, logit = -2.0}], transitions = [{from = calm, to = [{state = calm}, {state = flare, logit = -3.0}]}, {from = flare, to = [{state = calm, logit = -1.0}, {state = flare}]}]}"
+  rule_text <- "{id = EXTRA, trigger = state_start(), events = [{delay = 2.0, unit = {symbol = h}, action = dose(administration = extravascular, amount = 5.0)}]}"
+  chain_model <- function(out) {
+    path <- file.path(out, "with-chain.model.json")
+    mantra::mantra_model_add_hidden_chain(oral_model, chain = chain_text, output = path)
+    path
+  }
+  rule_model <- function(out) {
+    path <- file.path(out, "with-rule.model.json")
+    mantra::mantra_model_add_model_event(oral_model, rule = rule_text, output = path)
+    path
+  }
+  register_model <- function(out) {
+    path <- file.path(out, "with-register.model.json")
+    mantra::mantra_model_add_model_event_register(oral_model, "DOSES", initial = 0,
+      output = path)
+    path
+  }
   fo_model <- file.path("validation", "first_order_gaussian", "fixtures", "oral_combined.model.json")
   fo_events <- file.path("validation", "first_order_gaussian", "fixtures", "oral.events.json")
   fo_pipeline <- file.path("crates", "mantra-cli", "tests", "fixtures", "first_order_then_laplace.pipeline.json")
@@ -279,6 +300,42 @@ parity_cases <- function() {
       function(out) c("model", "add-endpoint", oral_model, "DV2", "--component", "PK",
         "--prediction", "central_concentration", "--likelihood", "additive_normal",
         "--residual", "sigma_add=SIGMA_NEW", "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-add-hidden-chain", "model add-hidden-chain",
+      function(out) mantra::mantra_model_add_hidden_chain(oral_model, chain = chain_text,
+        output = file.path(out, "edited.json")),
+      function(out) c("model", "add-hidden-chain", oral_model, "--chain", chain_text,
+        "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-remove-hidden-chain", "model remove-hidden-chain",
+      function(out) mantra::mantra_model_remove_hidden_chain(chain_model(out), "DISEASE",
+        output = file.path(out, "edited.json")),
+      function(out) c("model", "remove-hidden-chain", chain_model(out), "DISEASE",
+        "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-add-model-event", "model add-model-event",
+      function(out) mantra::mantra_model_add_model_event(oral_model, rule = rule_text,
+        output = file.path(out, "edited.json")),
+      function(out) c("model", "add-model-event", oral_model, "--rule", rule_text,
+        "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-remove-model-event", "model remove-model-event",
+      function(out) mantra::mantra_model_remove_model_event(rule_model(out), "EXTRA",
+        output = file.path(out, "edited.json")),
+      function(out) c("model", "remove-model-event", rule_model(out), "EXTRA",
+        "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-add-model-event-register", "model add-model-event-register",
+      function(out) mantra::mantra_model_add_model_event_register(oral_model, "DOSES",
+        initial = 0, output = file.path(out, "edited.json")),
+      function(out) c("model", "add-model-event-register", oral_model, "DOSES",
+        "--initial", "0", "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-remove-model-event-register", "model remove-model-event-register",
+      function(out) mantra::mantra_model_remove_model_event_register(register_model(out), "DOSES",
+        output = file.path(out, "edited.json")),
+      function(out) c("model", "remove-model-event-register", register_model(out), "DOSES",
+        "--output", file.path(out, "edited.json")),
       report = "stdout", files = "edited.json", volatile = model_paths),
     case("model-add-trajectory", "model add-trajectory",
       function(out) mantra::mantra_model_add_trajectory(trajectory_pk, "BW", "BW_i", unit = "kg",

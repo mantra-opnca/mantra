@@ -72,16 +72,17 @@ pub use unit_check::UnitReport;
 
 pub use quadrature::{
     inverse_of_lower, inverse_transpose_of_lower, population_objective_name,
-    upper_triangular_factor, AgqRule, AgqSpec, ApproximationKind, GridFactor, GridPoint,
-    GridPoints, MarginalApproximation, MarginalApproximationDeclaration, OnlineLogSumExp,
-    QuadratureGrid, ADAPTIVE_GAUSS_HERMITE_NAME, DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
-    FIXED_EFFECTS_LIKELIHOOD_NAME, LAPLACE_CONTINUOUS_NAME, LAPLACE_EXPECTED_CURVATURE_NAME,
-    MAX_NODES_PER_DIMENSION,
+    upper_triangular_factor, AgqRule, AgqSpec, ApproximationKind, GridAnchor, GridFactor,
+    GridPoint, GridPoints, MarginalApproximation, MarginalApproximationDeclaration,
+    OnlineLogSumExp, PriorFlooredAnchor, QuadratureGrid, ADAPTIVE_GAUSS_HERMITE_NAME,
+    DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT, FIXED_EFFECTS_LIKELIHOOD_NAME,
+    LAPLACE_CONTINUOUS_NAME, LAPLACE_EXPECTED_CURVATURE_NAME, MAX_NODES_PER_DIMENSION,
 };
 
 pub use distributions::hidden_markov::{
-    HiddenEmission, HiddenGeneratorRow, HiddenGeneratorTarget, HiddenLogit, HiddenState,
-    HiddenTarget, HiddenTransitionRow,
+    HiddenCorrelation, HiddenEmission, HiddenGeneratorRow, HiddenGeneratorTarget, HiddenLogit,
+    HiddenMarkovChain, HiddenMemberEmission, HiddenState, HiddenStateCorrelation, HiddenTarget,
+    HiddenTransitionRow,
 };
 pub use distributions::mixed::{MixedComponent, MixedWeight, PredictionTransform};
 pub use distributions::observed_lag::{LagBranch, LagTransition};
@@ -3026,6 +3027,13 @@ pub enum ObservationLikelihood {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         transition_rates: Vec<HiddenGeneratorRow>,
     },
+    /// A member of a hidden chain shared by several endpoints (issue #386,
+    /// `scientific_model.hidden_markov_chains`): this endpoint's emission in every state of
+    /// `chain`. The chain's forward marginal over the members' visits is scored at subject level.
+    HiddenMarkovMember {
+        chain: SemanticId,
+        emissions: Vec<HiddenMemberEmission>,
+    },
 }
 
 /// One term of an [`ObservationLikelihood::AggregateLikelihood`]: an ordinary likelihood scored
@@ -3268,6 +3276,11 @@ pub struct ScientificModel {
     /// field.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub model_events: Vec<model_events::ModelEventRule>,
+    /// Hidden chains shared by several endpoints (issue #386): each member endpoint's likelihood is
+    /// `hidden_markov_member`. Omitted by every package without one, whose canonical form and
+    /// semantic hash are unchanged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden_markov_chains: Vec<HiddenMarkovChain>,
     /// The numbers the model's event rules remember (issue #326, [`model_events`]): registers a
     /// rule's `set` event changes and its guards and values read. Omitted by every package without
     /// one, whose canonical form and semantic hash are unchanged.
@@ -3900,6 +3913,9 @@ pub enum LikelihoodFamily {
     /// A latent Markov chain over states that each emit a library distribution or mixture (issue
     /// #82, stage 7); scored at subject level by the forward algorithm.
     HiddenMarkovLikelihood,
+    /// A member endpoint of a hidden chain shared by several endpoints (issue #386); scored with
+    /// the chain, never record by record.
+    HiddenMarkovMember,
     /// A trajectory-driven time-to-event endpoint (issue #387): the prediction is the hazard and
     /// a compiled state its integral; an event record is scored at its own time.
     TimeToEvent,
@@ -3919,6 +3935,7 @@ impl LikelihoodFamily {
             Self::MixedLikelihood => "mixed_likelihood",
             Self::ObservedLagLikelihood => "observed_lag_likelihood",
             Self::HiddenMarkovLikelihood => "hidden_markov_likelihood",
+            Self::HiddenMarkovMember => "hidden_markov_member",
             Self::TimeToEvent => "time_to_event",
             Self::UserDefined => "custom",
         }
@@ -4060,6 +4077,47 @@ impl CompiledHiddenMarkov {
     pub fn is_continuous_time(&self) -> bool {
         !self.transition_rates.is_empty()
     }
+}
+
+/// A hidden chain shared by several endpoints, compiled (issue #386).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledHiddenMarkovChain {
+    pub id: SemanticId,
+    /// The chain's tables and its own residual parameters (logits, rates, correlations), as a
+    /// `HiddenMarkovLikelihood`; its states' emissions are sentinels, since each member carries
+    /// its own.
+    pub chain: CompiledCustomLikelihood,
+    /// The member endpoints, in declared endpoint order.
+    pub members: Vec<CompiledChainMember>,
+    /// The chain's residual coordinates, after every endpoint's.
+    pub residual_range: std::ops::Range<usize>,
+    pub correlations: Vec<CompiledHmmCorrelation>,
+}
+
+/// One member endpoint of a shared chain and its emission in each of the chain's states, in the
+/// chain's state order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledChainMember {
+    pub endpoint: usize,
+    pub states: Vec<CompiledHiddenState>,
+}
+
+/// The correlation of two members' normal emissions (issue #386): `members` are positions in
+/// the chain's `members`; `states[k]` is the correlation in state `k`, `None` where it has none.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledHmmCorrelation {
+    pub members: [usize; 2],
+    pub states: Vec<Option<CompiledStateCorrelation>>,
+}
+
+/// A correlation within one state: `rho` (a constant, or a coordinate of the chain's own
+/// parameters), and each member's location and scale as expressions of its prediction and its
+/// own residual parameters.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledStateCorrelation {
+    pub rho: CompiledHmmLogit,
+    pub location: [Expression; 2],
+    pub scale: [Expression; 2],
 }
 
 /// A resolved gap term: `coefficient * transform(dt)`.
@@ -4653,6 +4711,7 @@ record"
                     LikelihoodFamily::BernoulliLogit
                         | LikelihoodFamily::ExponentialTte
                         | LikelihoodFamily::HiddenMarkovLikelihood
+                        | LikelihoodFamily::HiddenMarkovMember
                 ) =>
             {
                 let fw = self.fisher_weight_inner(prediction, record);
@@ -4689,7 +4748,9 @@ record"
                 }
                 LikelihoodFamily::ExponentialTte => (1.0 / prediction.powi(2)).max(1e-12),
                 // A latent chain has no per-record variance; NaN, never the unit fallback below.
-                LikelihoodFamily::HiddenMarkovLikelihood => f64::NAN,
+                LikelihoodFamily::HiddenMarkovLikelihood | LikelihoodFamily::HiddenMarkovMember => {
+                    f64::NAN
+                }
                 // Issue #312: a family with no Fisher weight at this prediction has no variance
                 // there either; NaN, which `scorable_variance` refuses, never a unit stand-in.
                 _ => {
@@ -4828,7 +4889,9 @@ phase 1 compile-time validation should have already rejected as out of range or 
                 &custom.fisher_weight,
                 matches!(
                     custom.family,
-                    LikelihoodFamily::MixedLikelihood | LikelihoodFamily::HiddenMarkovLikelihood
+                    LikelihoodFamily::MixedLikelihood
+                        | LikelihoodFamily::HiddenMarkovLikelihood
+                        | LikelihoodFamily::HiddenMarkovMember
                 ),
             ) {
                 let weight = evaluate_likelihood_expression_for_record(
@@ -4900,7 +4963,12 @@ prediction {prediction}: {error}"
             }
             // A latent chain has no per-record weight: NaN is an unmistakable signal to any path
             // that asks for one, never the legacy unit weight a plain `custom` falls back to.
-            Self::Custom(custom) if custom.family == LikelihoodFamily::HiddenMarkovLikelihood => {
+            Self::Custom(custom)
+                if matches!(
+                    custom.family,
+                    LikelihoodFamily::HiddenMarkovLikelihood | LikelihoodFamily::HiddenMarkovMember
+                ) =>
+            {
                 f64::NAN
             }
             Self::Custom(custom) => {
@@ -5974,6 +6042,75 @@ fn rewrite_leaves(
     serde_json::from_value(value).map_err(|error| MantraError::Validation(error.to_string()))
 }
 
+/// What lowering a chain's expression logits to constant states writes into (issue #385).
+struct LogitLowering<'a> {
+    subject_effects: &'a BTreeSet<SemanticId>,
+    residual_parameters: &'a BTreeSet<SemanticId>,
+    compartments: &'a mut Vec<SemanticId>,
+    derivatives: &'a mut Vec<Expression>,
+    initial_state: &'a mut BTreeMap<SemanticId, InitialValueSource>,
+    synthetic: &'a mut Vec<IndividualParameter>,
+}
+
+impl LogitLowering<'_> {
+    /// Lowers the expression logits among `targets` of one chain, owned by `owner` (an endpoint
+    /// or a shared chain, named `what` in errors), to `__hidden_markov::<owner>::<n>`.
+    fn lower<'t>(
+        &mut self,
+        what: &str,
+        owner: &SemanticId,
+        targets: impl Iterator<Item = &'t mut HiddenTarget>,
+    ) -> Result<()> {
+        let mut n = 0;
+        for target in targets {
+            let Some(HiddenLogit::Expression(expression)) = &mut target.logit else {
+                continue;
+            };
+            distributions::hidden_markov::check_logit_expression(
+                &format!("hidden_markov_likelihood of {what}"),
+                &target.state,
+                expression,
+            )?;
+            for id in expression_leaf_ids(expression, "random_effect") {
+                if !self.subject_effects.contains(&id) {
+                    return Err(MantraError::Unsupported(format!(
+                        "{what}: the logit of {} reads random effect {}, which is not a subject-level effect; a hidden chain's logit is one value per subject (issue #385)",
+                        target.state.0, id.0
+                    )));
+                }
+            }
+            for id in expression_leaf_ids(expression, "fixed") {
+                if self.residual_parameters.contains(&id) {
+                    return Err(MantraError::Unsupported(format!(
+                        "{what}: the logit of {} reads residual-role parameter {} through `fixed`; a logit that is one residual coordinate is written `residual`, and an expression reads structural-role parameters (issue #385)",
+                        target.state.0, id.0
+                    )));
+                }
+            }
+            let id = SemanticId(format!("{HIDDEN_MARKOV_LOGIT_PREFIX}{}::{n}", owner.0));
+            n += 1;
+            if self.compartments.contains(&id) {
+                return Err(MantraError::Validation(format!(
+                    "compartment {} is reserved for a hidden chain's logit",
+                    id.0
+                )));
+            }
+            self.compartments.push(id.clone());
+            self.derivatives.push(Expression::Constant { value: 0.0 });
+            self.initial_state.insert(
+                id.clone(),
+                InitialValueSource::Individual { id: id.clone() },
+            );
+            self.synthetic.push(IndividualParameter {
+                id: id.clone(),
+                unit: Unit { symbol: "1".into() },
+                expression: std::mem::replace(expression, Expression::State { id }),
+            });
+        }
+        Ok(())
+    }
+}
+
 /// Whether `likelihood` is a hidden chain with an expression logit (issue #385).
 pub fn has_expression_logits(likelihood: &ObservationLikelihood) -> bool {
     match likelihood {
@@ -6183,6 +6320,9 @@ pub struct PlanBody {
     /// The model's event rules (issue #194, [`model_events`]), validated and expanded. Empty for
     /// every model that declares none.
     pub model_events: model_events::CompiledModelEvents,
+    /// The hidden chains shared by several endpoints (issue #386), compiled; empty for every
+    /// model that declares none.
+    pub hidden_markov_chains: Vec<CompiledHiddenMarkovChain>,
     /// Analysis-only decision-coordinate seeds (issue #66 stage 3); `None` for every plan
     /// `compile()` produces. Set only by `with_decision_seeds`.
     pub decision_seeds: Option<DecisionSeedLayout>,
@@ -7765,8 +7905,9 @@ was supplied to resolve it against",
     /// `resolve_likelihood` uses to build `ResidualError` (so index `i` here always lines up
     /// with the same physical scale as index `i` of `residual_log_coordinates`).
     ///
-    /// A relation between residual parameters (issue #98) adds its auxiliary after every
-    /// endpoint's slots: a residual coordinate no endpoint's range covers.
+    /// A shared hidden chain's own parameters (issue #386) follow every endpoint's slots, in the
+    /// chain's `residual_range`, and a relation between residual parameters (issue #98) adds its
+    /// auxiliary after them: residual coordinates no endpoint's range covers.
     pub fn residual_parameter_ids(&self) -> Vec<SemanticId> {
         self.residual_parameter_id_slice().to_vec()
     }
@@ -7781,6 +7922,13 @@ was supplied to resolve it against",
                 .iter()
                 .flat_map(|endpoint| likelihood_residual_parameter_ids(&endpoint.likelihood))
                 .collect();
+            // A shared hidden chain's own coordinates follow every endpoint's (issue #386).
+            ids.extend(
+                self.model
+                    .hidden_markov_chains
+                    .iter()
+                    .flat_map(distributions::hidden_markov::chain_residual_ids),
+            );
             ids.extend(self.residual_relation_auxiliaries());
             ids.into()
         })
@@ -18563,6 +18711,9 @@ impl ScientificModel {
         }) {
             return refuse("a hidden_markov_likelihood endpoint");
         }
+        if !self.hidden_markov_chains.is_empty() {
+            return refuse("a shared hidden chain (issue #386)");
+        }
         Ok(())
     }
 
@@ -19070,6 +19221,16 @@ which has no iov_lumped execution path (issue #183)"
                 // An expression logit of a hidden chain is a constant state compilation adds to
                 // the `generic_ode` (issue #385).
                 || has_expression_logits(&endpoint.likelihood)
+                || matches!(
+                    &endpoint.likelihood,
+                    ObservationLikelihood::HiddenMarkovMember { chain, .. }
+                        if self.hidden_markov_chains.iter().any(|c| c.id == *chain
+                            && !distributions::hidden_markov::expression_logits(
+                                &c.initial,
+                                &c.transitions,
+                            )
+                            .is_empty())
+                )
                 // So is a subject-level value a custom likelihood reads.
                 || custom_reads_subject_value(
                     &endpoint.likelihood,
@@ -20909,8 +21070,30 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
                     )));
                 }
             }
-            let (state_reads, residual) =
+            let (mut state_reads, residual) =
                 likelihood_state_reads(&endpoint.id, &endpoint.likelihood, &kernel, residual)?;
+            // A member's records carry its chain's expression-logit states (issues #385, #386).
+            if let ObservationLikelihood::HiddenMarkovMember { chain, .. } = &endpoint.likelihood {
+                let declared = self
+                    .hidden_markov_chains
+                    .iter()
+                    .find(|c| c.id == *chain)
+                    .ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "endpoint {} is a member of hidden chain {}, which \
+`hidden_markov_chains` does not declare",
+                            endpoint.id.0, chain.0
+                        ))
+                    })?;
+                state_reads = logit_state_indices(
+                    &endpoint.id,
+                    &distributions::hidden_markov::logit_state_reads(
+                        &declared.initial,
+                        &declared.transitions,
+                    ),
+                    &kernel,
+                )?;
+            }
             compiled_endpoints.push(CompiledEndpoint {
                 id: endpoint.id.clone(),
                 compartment_index,
@@ -20931,6 +21114,12 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
                 "at least one endpoint is required".into(),
             ));
         }
+        let hidden_markov_chains = self.compile_hidden_markov_chains(
+            &compiled_endpoints,
+            &mut residual_owner,
+            residual_offset,
+            &fixed,
+        )?;
         let fixed_parameter_ids = self
             .parameters
             .iter()
@@ -20958,6 +21147,7 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
                     | ObservationLikelihood::MixedLikelihood { .. }
                     | ObservationLikelihood::ObservedLagLikelihood { .. }
                     | ObservationLikelihood::HiddenMarkovLikelihood { .. }
+                    | ObservationLikelihood::HiddenMarkovMember { .. }
             ) {
                 continue;
             }
@@ -21213,6 +21403,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             frem: None,
             frem_trajectories: Vec::new(),
             networks: Vec::new(),
+            hidden_markov_chains,
         });
         plan.self_check_at_eta_zero()?;
         Ok(plan)
@@ -21868,6 +22059,193 @@ for n",
         Ok(model)
     }
 
+    /// Compiles `hidden_markov_chains` (issue #386) against the compiled endpoints: each chain's
+    /// tables and own residual coordinates (from `offset`, after every endpoint's), its members in
+    /// declared endpoint order with their emissions in the chain's state order, and its
+    /// correlations. A chain with no member, a member of an undeclared chain and a parameter two
+    /// owners share are refused by name.
+    fn compile_hidden_markov_chains(
+        &self,
+        endpoints: &[CompiledEndpoint],
+        owners: &mut BTreeMap<SemanticId, SemanticId>,
+        mut offset: usize,
+        parameters: &BTreeMap<SemanticId, f64>,
+    ) -> Result<Vec<CompiledHiddenMarkovChain>> {
+        use distributions::hidden_markov as hmm;
+        let mut ids = BTreeSet::new();
+        for endpoint in &self.endpoints {
+            if let ObservationLikelihood::HiddenMarkovMember { chain, .. } = &endpoint.likelihood {
+                if !self.hidden_markov_chains.iter().any(|c| c.id == *chain) {
+                    return Err(MantraError::Validation(format!(
+                        "endpoint {} is a member of hidden chain {}, which `hidden_markov_chains` \
+does not declare",
+                        endpoint.id.0, chain.0
+                    )));
+                }
+            }
+        }
+        let mut compiled = Vec::with_capacity(self.hidden_markov_chains.len());
+        for chain in &self.hidden_markov_chains {
+            if !ids.insert(chain.id.clone()) {
+                return Err(MantraError::Validation(format!(
+                    "hidden chain {} is declared twice",
+                    chain.id.0
+                )));
+            }
+            hmm::check_chain(chain)?;
+            hmm::validate_chain_bindings(chain, &self.parameters)?;
+            let mut members = Vec::new();
+            let mut declared_states = Vec::new();
+            for endpoint in &self.endpoints {
+                let ObservationLikelihood::HiddenMarkovMember {
+                    chain: named,
+                    emissions,
+                } = &endpoint.likelihood
+                else {
+                    continue;
+                };
+                if *named != chain.id {
+                    continue;
+                }
+                let states = hmm::member_states(&endpoint.id, chain, emissions)?;
+                hmm::validate_residual_bindings(&states, &[], &[], &[], &self.parameters)?;
+                let (built, _) = hmm::build_states(&states, parameters)?;
+                let position = endpoints
+                    .iter()
+                    .position(|e| e.id == endpoint.id)
+                    .expect("every endpoint compiled");
+                members.push(CompiledChainMember {
+                    endpoint: position,
+                    states: built,
+                });
+                declared_states.push((endpoint.id.clone(), states));
+            }
+            if members.is_empty() {
+                return Err(MantraError::Validation(format!(
+                    "hidden chain {} has no member endpoint; an endpoint joins it with a \
+`hidden_markov_member` likelihood",
+                    chain.id.0
+                )));
+            }
+            let own = hmm::chain_residual_ids(chain);
+            for id in &own {
+                if let Some(owner) = owners.insert(id.clone(), chain.id.clone()) {
+                    return Err(MantraError::Unsupported(format!(
+                        "residual parameter {} is referenced by {} and hidden chain {}; each \
+residual parameter has one owner",
+                        id.0, owner.0, chain.id.0
+                    )));
+                }
+            }
+            let mut values = Vec::with_capacity(own.len());
+            for id in &own {
+                values.push(*parameters.get(id).ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "hidden chain {} references undeclared parameter {}",
+                        chain.id.0, id.0
+                    ))
+                })?);
+            }
+            let tables = hmm::build_tables(
+                &chain.states,
+                &chain.initial,
+                &chain.transitions,
+                &chain.transition_rates,
+                &own,
+            )?;
+            let sentinel = CompiledCustomLikelihood {
+                family: LikelihoodFamily::HiddenMarkovLikelihood,
+                expected_information: ExpectedInformationSupport::MonteCarloScore,
+                parameter_ids: Vec::new(),
+                parameter_values: Vec::new(),
+                observed_nll: Expression::Log {
+                    arg: Box::new(Expression::Constant { value: -1.0 }),
+                },
+                censored_nll: None,
+                right_censored_nll: None,
+                interval_censored_nll: None,
+                fisher_weight: None,
+                expected_observation: None,
+                bindings: None,
+                mixed: None,
+                observed_lag: None,
+                hidden_markov: None,
+                aggregate: None,
+            };
+            let states = chain
+                .states
+                .iter()
+                .map(|id| CompiledHiddenState {
+                    id: id.clone(),
+                    emission: Box::new(sentinel.clone()),
+                })
+                .collect();
+            let mut correlations = Vec::new();
+            for correlation in &chain.correlations {
+                let mut pair = [0usize; 2];
+                for (slot, member) in correlation.members.iter().enumerate() {
+                    pair[slot] = declared_states
+                        .iter()
+                        .position(|(id, _)| id == member)
+                        .ok_or_else(|| {
+                            MantraError::Validation(format!(
+                                "hidden chain {}: a correlation names endpoint {}, which is not \
+a member of the chain",
+                                chain.id.0, member.0
+                            ))
+                        })?;
+                }
+                let mut per_state = vec![None; chain.states.len()];
+                for state in &correlation.states {
+                    let k = chain
+                        .states
+                        .iter()
+                        .position(|s| *s == state.state)
+                        .expect("checked by check_chain");
+                    let mut location = Vec::new();
+                    let mut scale = Vec::new();
+                    for &m in &pair {
+                        let (endpoint, states) = &declared_states[m];
+                        let (mu, sigma) =
+                            hmm::correlated_location_scale(&chain.id, endpoint, &states[k])?;
+                        location.push(mu);
+                        scale.push(sigma);
+                    }
+                    let rho = match &state.rho {
+                        TermCoefficient::Constant { value } => CompiledHmmLogit::Constant(*value),
+                        TermCoefficient::Residual { id } => CompiledHmmLogit::Residual(
+                            own.iter().position(|i| i == id).expect("collected id"),
+                        ),
+                    };
+                    per_state[k] = Some(CompiledStateCorrelation {
+                        rho,
+                        location: [location[0].clone(), location[1].clone()],
+                        scale: [scale[0].clone(), scale[1].clone()],
+                    });
+                }
+                correlations.push(CompiledHmmCorrelation {
+                    members: pair,
+                    states: per_state,
+                });
+            }
+            let range = offset..offset + own.len();
+            offset += own.len();
+            compiled.push(CompiledHiddenMarkovChain {
+                id: chain.id.clone(),
+                chain: CompiledCustomLikelihood {
+                    parameter_ids: own,
+                    parameter_values: values,
+                    hidden_markov: Some(tables.with_states(states)),
+                    ..sentinel
+                },
+                members,
+                residual_range: range,
+                correlations,
+            });
+        }
+        Ok(compiled)
+    }
+
     /// Lowers each expression logit of a hidden chain (issue #385) to a constant state of the
     /// model's one `generic_ode`: a synthetic individual parameter `__hidden_markov::<endpoint>::<n>`
     /// holds the expression, a compartment of the same name with derivative zero starts at it, and
@@ -21879,6 +22257,10 @@ for n",
             .endpoints
             .iter()
             .any(|endpoint| has_expression_logits(&endpoint.likelihood))
+            && !self.hidden_markov_chains.iter().any(|chain| {
+                !distributions::hidden_markov::expression_logits(&chain.initial, &chain.transitions)
+                    .is_empty()
+            })
         {
             return Ok(self.clone());
         }
@@ -21897,19 +22279,33 @@ for n",
         let mut model = self.clone();
         let mut synthetic = Vec::new();
         {
+            let ScientificModel {
+                components,
+                endpoints,
+                hidden_markov_chains,
+                ..
+            } = &mut model;
             let [StructuralComponent::GenericOde {
                 compartments,
                 derivatives,
                 initial_state,
                 ..
-            }] = model.components.as_mut_slice()
+            }] = components.as_mut_slice()
             else {
                 return Err(MantraError::Unsupported(
                     "a hidden chain's expression logit is held as a constant state of the model's one generic_ode component (issue #385); this model has none"
                         .into(),
                 ));
             };
-            for endpoint in &mut model.endpoints {
+            let mut lowering = LogitLowering {
+                subject_effects: &subject_effects,
+                residual_parameters: &residual_parameters,
+                compartments,
+                derivatives,
+                initial_state,
+                synthetic: &mut synthetic,
+            };
+            for endpoint in endpoints.iter_mut() {
                 let ObservationLikelihood::HiddenMarkovLikelihood {
                     initial,
                     transitions,
@@ -21918,58 +22314,25 @@ for n",
                 else {
                     continue;
                 };
-                let mut n = 0;
-                let targets = initial
-                    .iter_mut()
-                    .chain(transitions.iter_mut().flat_map(|row| row.to.iter_mut()));
-                for target in targets {
-                    let Some(HiddenLogit::Expression(expression)) = &mut target.logit else {
-                        continue;
-                    };
-                    distributions::hidden_markov::check_logit_expression(
-                        &format!("hidden_markov_likelihood of endpoint {}", endpoint.id.0),
-                        &target.state,
-                        expression,
-                    )?;
-                    for id in expression_leaf_ids(expression, "random_effect") {
-                        if !subject_effects.contains(&id) {
-                            return Err(MantraError::Unsupported(format!(
-                                "endpoint {}: the logit of {} reads random effect {}, which is not a subject-level effect; a hidden chain's logit is one value per subject (issue #385)",
-                                endpoint.id.0, target.state.0, id.0
-                            )));
-                        }
-                    }
-                    for id in expression_leaf_ids(expression, "fixed") {
-                        if residual_parameters.contains(&id) {
-                            return Err(MantraError::Unsupported(format!(
-                                "endpoint {}: the logit of {} reads residual-role parameter {} through `fixed`; a logit that is one residual coordinate is written `residual`, and an expression reads structural-role parameters (issue #385)",
-                                endpoint.id.0, target.state.0, id.0
-                            )));
-                        }
-                    }
-                    let id = SemanticId(format!(
-                        "{HIDDEN_MARKOV_LOGIT_PREFIX}{}::{n}",
-                        endpoint.id.0
-                    ));
-                    n += 1;
-                    if compartments.contains(&id) {
-                        return Err(MantraError::Validation(format!(
-                            "compartment {} is reserved for a hidden chain's logit",
-                            id.0
-                        )));
-                    }
-                    compartments.push(id.clone());
-                    derivatives.push(Expression::Constant { value: 0.0 });
-                    initial_state.insert(
-                        id.clone(),
-                        InitialValueSource::Individual { id: id.clone() },
-                    );
-                    synthetic.push(IndividualParameter {
-                        id: id.clone(),
-                        unit: Unit { symbol: "1".into() },
-                        expression: std::mem::replace(expression, Expression::State { id }),
-                    });
-                }
+                lowering.lower(
+                    &format!("endpoint {}", endpoint.id.0),
+                    &endpoint.id,
+                    initial
+                        .iter_mut()
+                        .chain(transitions.iter_mut().flat_map(|row| row.to.iter_mut())),
+                )?;
+            }
+            for chain in hidden_markov_chains.iter_mut() {
+                lowering.lower(
+                    &format!("hidden chain {}", chain.id.0),
+                    &chain.id,
+                    chain.initial.iter_mut().chain(
+                        chain
+                            .transitions
+                            .iter_mut()
+                            .flat_map(|row| row.to.iter_mut()),
+                    ),
+                )?;
             }
         }
         if let Some(clash) = synthetic
@@ -22737,7 +23100,8 @@ fn desugar_condition_sugar_in_likelihood(
         | ObservationLikelihood::ObservedLagLikelihood { .. }
         | ObservationLikelihood::MbmaTruncatedSummary { .. }
         | ObservationLikelihood::MbmaOrderStatisticSummary { .. }
-        | ObservationLikelihood::HiddenMarkovLikelihood { .. } => likelihood.clone(),
+        | ObservationLikelihood::HiddenMarkovLikelihood { .. }
+        | ObservationLikelihood::HiddenMarkovMember { .. } => likelihood.clone(),
         ObservationLikelihood::Custom {
             parameters,
             observed_nll,
@@ -26132,6 +26496,37 @@ fn likelihood_reads_state(likelihood: &ObservationLikelihood) -> bool {
     .any(|expression| !expression_leaf_ids(expression, "state").is_empty())
 }
 
+/// The compartments of the constant states holding a chain's expression logits (issue #385).
+fn logit_state_indices(
+    endpoint: &SemanticId,
+    ids: &[SemanticId],
+    kernel: &CompiledComponent,
+) -> Result<Vec<usize>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let CompiledComponent::GenericOde(ode) = kernel else {
+        return Err(MantraError::Validation(format!(
+            "endpoint {}: a hidden chain's expression logit needs a generic_ode component \
+(issue #385)",
+            endpoint.0
+        )));
+    };
+    ids.iter()
+        .map(|id| {
+            ode.compartments
+                .iter()
+                .position(|c| c == id)
+                .ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "endpoint {}: the logit state {} did not compile",
+                        endpoint.0, id.0
+                    ))
+                })
+        })
+        .collect()
+}
+
 fn likelihood_state_reads(
     endpoint: &SemanticId,
     likelihood: &ObservationLikelihood,
@@ -26149,28 +26544,7 @@ fn likelihood_state_reads(
         if ids.is_empty() {
             return Ok((Vec::new(), residual));
         }
-        let CompiledComponent::GenericOde(ode) = kernel else {
-            return Err(MantraError::Validation(format!(
-                "endpoint {}: a hidden chain's expression logit needs a generic_ode component \
-(issue #385)",
-                endpoint.0
-            )));
-        };
-        let reads = ids
-            .iter()
-            .map(|id| {
-                ode.compartments
-                    .iter()
-                    .position(|c| c == id)
-                    .ok_or_else(|| {
-                        MantraError::Validation(format!(
-                            "endpoint {}: the logit state {} did not compile",
-                            endpoint.0, id.0
-                        ))
-                    })
-            })
-            .collect::<Result<Vec<_>>>()?;
-        return Ok((reads, residual));
+        return Ok((logit_state_indices(endpoint, &ids, kernel)?, residual));
     }
     let ObservationLikelihood::Custom {
         observed_nll,
@@ -26820,6 +27194,7 @@ fn likelihood_kind_name(likelihood: &ObservationLikelihood) -> &'static str {
         ObservationLikelihood::MixedLikelihood { .. } => "mixed_likelihood",
         ObservationLikelihood::ObservedLagLikelihood { .. } => "observed_lag_likelihood",
         ObservationLikelihood::HiddenMarkovLikelihood { .. } => "hidden_markov_likelihood",
+        ObservationLikelihood::HiddenMarkovMember { .. } => "hidden_markov_member",
         ObservationLikelihood::AggregateLikelihood { .. } => "aggregate_likelihood",
         ObservationLikelihood::MbmaTruncatedSummary { .. } => "mbma_truncated_summary",
         ObservationLikelihood::MbmaOrderStatisticSummary { .. } => "mbma_order_statistic_summary",
@@ -26894,6 +27269,9 @@ pub fn likelihood_residual_parameter_ids(likelihood: &ObservationLikelihood) -> 
             transitions,
             transition_rates,
         ),
+        ObservationLikelihood::HiddenMarkovMember { emissions, .. } => {
+            distributions::hidden_markov::member_residual_ids(emissions)
+        }
     }
 }
 
@@ -27769,6 +28147,45 @@ pub fn resolve_likelihood(
                 mixed: None,
                 observed_lag: None,
                 hidden_markov: Some(built.compiled),
+                aggregate: None,
+            }))
+        }
+        // The member's own residual coordinates; its emissions are compiled with its chain, in
+        // the chain's state order (`ExecutableModelPlan::hidden_markov_chains`), and checked here.
+        ObservationLikelihood::HiddenMarkovMember { emissions, .. } => {
+            let states: Vec<HiddenState> = emissions
+                .iter()
+                .map(|emission| HiddenState {
+                    id: emission.state.clone(),
+                    emission: emission.emission.clone(),
+                })
+                .collect();
+            distributions::hidden_markov::check_emissions(&states)?;
+            distributions::hidden_markov::build_states(&states, parameters)?;
+            let ids = distributions::hidden_markov::member_residual_ids(emissions);
+            let mut values = Vec::with_capacity(ids.len());
+            for id in &ids {
+                values.push(value(id)?);
+            }
+            ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+                family: LikelihoodFamily::HiddenMarkovMember,
+                expected_information: ExpectedInformationSupport::MonteCarloScore,
+                parameter_ids: ids,
+                parameter_values: values,
+                // A sentinel, as for a single-endpoint chain: a member's record is scored only
+                // with its chain.
+                observed_nll: Expression::Log {
+                    arg: Box::new(Expression::Constant { value: -1.0 }),
+                },
+                censored_nll: None,
+                right_censored_nll: None,
+                interval_censored_nll: None,
+                fisher_weight: None,
+                expected_observation: None,
+                bindings: None,
+                mixed: None,
+                observed_lag: None,
+                hidden_markov: None,
                 aggregate: None,
             }))
         }
@@ -30181,6 +30598,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
@@ -32891,6 +33309,7 @@ got {a1}"
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
@@ -33079,6 +33498,7 @@ got {a1}"
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
@@ -33982,6 +34402,7 @@ got {a1}"
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
@@ -34216,6 +34637,7 @@ got {a1}"
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
@@ -36818,6 +37240,7 @@ got {a1}"
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
@@ -40898,6 +41321,7 @@ but the order-{} entry is {}",
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
@@ -41767,6 +42191,7 @@ but the order-{} entry is {}",
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),

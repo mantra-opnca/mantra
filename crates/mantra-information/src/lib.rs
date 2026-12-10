@@ -258,6 +258,9 @@ pub enum InformationKind {
         /// curvature of the other at a finite `n`.
         #[serde(default, skip_serializing_if = "mantra_model::GridFactor::is_default")]
         grid_factor: mantra_model::GridFactor,
+        /// The matrix the grid factor is taken of; likewise part of the curvature it names.
+        #[serde(default, skip_serializing_if = "mantra_model::GridAnchor::is_default")]
+        anchor: mantra_model::GridAnchor,
     },
     IndividualExpectedFimAtEtaZero,
     ConditionalGaussNewton,
@@ -302,6 +305,8 @@ pub enum InformationKind {
         nodes_per_dimension: std::num::NonZeroUsize,
         #[serde(default, skip_serializing_if = "mantra_model::GridFactor::is_default")]
         grid_factor: mantra_model::GridFactor,
+        #[serde(default, skip_serializing_if = "mantra_model::GridAnchor::is_default")]
+        anchor: mantra_model::GridAnchor,
     },
     /// The exact observed negative Hessian of the `LaplaceExpectedCurvatureContinuous`
     /// population objective (issue #222): the one-node Laplace term with the expected-information
@@ -2994,6 +2999,7 @@ fn information_decomposition_in_region(
         InformationKind::PopulationAgqNllObservedHessian {
             nodes_per_dimension,
             grid_factor,
+            anchor,
         } => {
             // Exact (no finite-difference step involved); `step` only keeps the dispatcher's
             // uniform signature. The node count is part of the kind, so the curvature it returns
@@ -3002,7 +3008,7 @@ fn information_decomposition_in_region(
                 model,
                 population,
                 policy,
-                mantra_model::AgqSpec::new(nodes_per_dimension.get(), grid_factor),
+                mantra_model::AgqSpec::new(nodes_per_dimension.get(), grid_factor).anchored(anchor),
                 None,
             )?
             .hessian
@@ -3054,6 +3060,7 @@ fn information_decomposition_in_region(
         InformationKind::PopulationMixtureAgqNllObservedHessian {
             nodes_per_dimension,
             grid_factor,
+            anchor,
         } => {
             // The class-marginalized adaptive objective (issue #252): the node count is part of
             // the kind, fitted class weights are trailing coordinates exactly as for the Laplace
@@ -3062,7 +3069,7 @@ fn information_decomposition_in_region(
                 model,
                 population,
                 policy,
-                mantra_model::AgqSpec::new(nodes_per_dimension.get(), grid_factor),
+                mantra_model::AgqSpec::new(nodes_per_dimension.get(), grid_factor).anchored(anchor),
                 None,
             )?;
             mixture_hessian_with_weight_coordinates(model, population, &closure)
@@ -5658,6 +5665,7 @@ mod tests {
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
@@ -6433,6 +6441,7 @@ mod tests {
             parameter_relations: Vec::new(),
             model_events: Vec::new(),
             model_event_registers: Vec::new(),
+            hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
             iov_lumped: vec![IovLumpedDeclaration {
                 id: SemanticId("CL_IOV".into()),

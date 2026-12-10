@@ -1,5 +1,20 @@
 {
   "$defs": {
+    "GridAnchor": {
+      "description": "Which matrix the adaptive grid is scaled by: the conditional Hessian `H` itself (the default),\nor `H` with the prior-whitened eigenvalues below one raised to one (`docs/agq.md`, \"The grid\nanchor\").\n\nIn the basis `eta = L z` where the random-effect prior `Omega = L L^T` is the identity, the\nconditional Hessian is `W = I + L^T A L`, `A` the observation term's curvature, so `W`'s\neigenvalues are all at least one wherever the observation term is convex at the mode. An\neigenvalue below one says the Gaussian the grid is scaled by is wider than the prior along that\ndirection, because the observation term curves down there: a posterior with a second reading\nof the records (a hidden chain's state sequence, two modes about to merge). Near such a fold\nthe eigenvalue tends to zero, `1/2 ln|H|` to minus infinity, the Laplace term and a\nHessian-scaled grid overstate the subject's likelihood without bound, and a fit can follow\nthem. `PriorFloored` scales the grid by `W_f = V max(Lambda, 1) V^T` (`W = V Lambda V^T`):\nnever wider than the prior along any direction, and exactly the conditional-Hessian grid,\nbit for bit, wherever no eigenvalue is below one. The floor is a property of the generalized\neigenproblem `H v = lambda Omega^-1 v`, so it depends on neither the whitening factor nor the\norder of the random effects. It is part of the analysis request and of every number's\ndeclaration; a one-node grid under it is not the Laplace term and is never resolved to one\n(issue #403, `docs/agq.md` \"The grid anchor\").",
+      "oneOf": [
+        {
+          "const": "conditional_hessian",
+          "description": "The exact, undamped conditional Hessian at the mode (MANTRA's default; Liu and Pierce).",
+          "type": "string"
+        },
+        {
+          "const": "prior_floored",
+          "description": "The conditional Hessian with every prior-whitened eigenvalue below one raised to one.",
+          "type": "string"
+        }
+      ]
+    },
     "GridFactor": {
       "description": "Which factor `A` with `A A^T = H^-1` scales the adaptive grid, `eta_k = eta_hat + sqrt(2) A x_k`.\n\nA tensor Gauss-Hermite grid is not rotation-invariant, so two factors of the same `H^-1` give\ndifferent finite-`n` objectives (they agree at `n = 1` and in the limit). Both depend on the\norder of the random effects. The choice is part of the analysis request and of every number's\ndeclaration: compare values, likelihood-ratio statistics and differences of objective values only\nat the same `(n, grid factor, eta order)`.",
       "oneOf": [
@@ -34,6 +49,10 @@
         {
           "description": "The adaptive tensor-product Gauss-Hermite rule centred at the conditional mode and scaled\nby the exact observed conditional Hessian, with `nodes_per_dimension` nodes per random\neffect (`n^q` nodes per subject).",
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/GridAnchor",
+              "description": "Absent (the default) is the conditional Hessian itself; see [`GridAnchor`]."
+            },
             "grid_factor": {
               "$ref": "#/$defs/GridFactor",
               "description": "Absent (the default) is the lower Cholesky factor of `H^-1`; see [`GridFactor`]."

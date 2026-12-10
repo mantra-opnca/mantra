@@ -204,6 +204,7 @@ pub(crate) fn fit(
         None,
         None,
         None,
+        None,
     )?;
     crate::objective_trace::close_without_steps(
         crate::objective_trace::initial_point_of(initial, population, policy, config),

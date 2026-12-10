@@ -377,6 +377,9 @@ pub enum UnavailableReason {
     /// conditional first-order and prior-moment laws): its covariance couples records across
     /// endpoints, so it has no endpoint terms.
     JointGaussianLaw,
+    /// A hidden chain shared by several endpoints (issue #386): its forward marginal over the
+    /// members' visits does not factorize by endpoint, so it has no endpoint terms.
+    SharedHiddenChain,
     /// The carrier that computed the objective scored a different number of an endpoint's records
     /// than the subject has observed, censored and aggregate records.
     ScoredCountMismatch,
@@ -485,6 +488,22 @@ fn contributions(
     counts: &[EndpointRecordCounts],
     terms: &EndpointTerms,
 ) -> std::result::Result<Vec<EndpointContribution>, (UnavailableReason, String)> {
+    if let Some(chain) = model.hidden_markov_chains.first() {
+        let members: Vec<&str> = chain
+            .members
+            .iter()
+            .map(|member| model.endpoints[member.endpoint].id.0.as_str())
+            .collect();
+        return Err((
+            UnavailableReason::SharedHiddenChain,
+            format!(
+                "hidden chain {} is shared by endpoints {}: its forward marginal over their visits \
+does not factorize by endpoint (issue #386)",
+                chain.id.0,
+                members.join(", ")
+            ),
+        ));
+    }
     if !terms.is_recorded(model.endpoints.len()) {
         return Err((
             UnavailableReason::NotRecorded,

@@ -683,7 +683,7 @@ fn evaluate_operator(
                 .adaptive_grid()
                 .and_then(|spec| {
                     std::num::NonZeroUsize::new(spec.nodes_per_dimension)
-                        .map(|nodes| (nodes, spec.grid_factor))
+                        .map(|nodes| (nodes, spec.grid_factor, spec.anchor))
                 })
                 .ok_or_else(|| {
                     MantraError::Validation(
@@ -696,6 +696,7 @@ fn evaluate_operator(
                 dispatch(InformationKind::PopulationAgqNllObservedHessian {
                     nodes_per_dimension: spec.0,
                     grid_factor: spec.1,
+                    anchor: spec.2,
                 })?,
                 *block,
                 plan,
@@ -1205,6 +1206,7 @@ fn placeholder_declaration(
                     InformationKind::PopulationAgqNllObservedHessian {
                         nodes_per_dimension,
                         grid_factor: spec.grid_factor,
+                        anchor: spec.anchor,
                     }
                 })
             })

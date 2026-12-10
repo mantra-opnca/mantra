@@ -538,26 +538,32 @@ pub(crate) const HESSIAN_DESCRIPTION: &str =
 pub(crate) struct Driven {
     pub(crate) end: EpisodeEnd,
     pub(crate) report: Option<SaddleAuditReport>,
+    /// The episodes resumed from lower modes the closing evaluation found (issue #385).
+    pub(crate) lower_mode_resumes: Vec<crate::episode::LowerModeResume>,
 }
 
 /// Runs a fitter's episodes: one over the whole iteration budget, then, under a declared saddle
-/// audit, the audits and the episodes its resets resume.
+/// audit, the audits and the episodes its resets resume, then the closing evaluation and the
+/// episodes resumed from the lower modes it finds (`crate::episode::resume_from_lower_modes`).
 pub(crate) fn drive<'a, D: EpisodeDriver<'a>>(driver: &mut D) -> Result<Driven> {
     let config = driver.run().config;
     let request = &config.saddle_audit;
-    if request.policy.is_off() {
+    let (end, report) = if request.policy.is_off() {
         request.validate()?;
-        let end = driver.episode(config.max_iterations)?;
-        return Ok(Driven { end, report: None });
-    }
-    request.validate()?;
-    population::require_supported(&driver.run().model, config)?;
-    let first = driver.episode(config.max_iterations)?;
-    let mut problem = population::PopulationSaddleProblem::new(driver);
-    let (end, report) = run_controller(&mut problem, request, config, first)?;
+        (driver.episode(config.max_iterations)?, None)
+    } else {
+        request.validate()?;
+        population::require_supported(&driver.run().model, config)?;
+        let first = driver.episode(config.max_iterations)?;
+        let mut problem = population::PopulationSaddleProblem::new(driver);
+        let (end, report) = run_controller(&mut problem, request, config, first)?;
+        (end, Some(report))
+    };
+    let (end, lower_mode_resumes) = crate::episode::resume_from_lower_modes(driver, end)?;
     Ok(Driven {
         end,
-        report: Some(report),
+        report,
+        lower_mode_resumes,
     })
 }
 
@@ -568,7 +574,11 @@ pub(crate) fn finish(
     method: (&str, &str),
     driven: Driven,
 ) -> Result<FitResult> {
-    let Driven { end, report } = driven;
+    let Driven {
+        end,
+        report,
+        lower_mode_resumes,
+    } = driven;
     let converged = end.converged
         && !report.as_ref().is_some_and(|report| {
             report.request.policy == SaddlePolicy::Escape
@@ -583,6 +593,11 @@ pub(crate) fn finish(
     if let Some(report) = &report {
         result.boundary_diagnostics.extend(diagnostics(report));
     }
+    result
+        .boundary_diagnostics
+        .extend(crate::episode::lower_mode_resume_diagnostic(
+            &lower_mode_resumes,
+        ));
     result.saddle_audit = report;
     Ok(result)
 }

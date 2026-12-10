@@ -760,6 +760,61 @@
         }
       ]
     },
+    "CrossingDirection": {
+      "description": "Which way a threshold is crossed.",
+      "oneOf": [
+        {
+          "const": "rising",
+          "description": "From below to above.",
+          "type": "string"
+        },
+        {
+          "const": "falling",
+          "description": "From above to below.",
+          "type": "string"
+        }
+      ]
+    },
+    "DelaySource": {
+      "description": "A delay: a literal in the spec's unit, or an individual parameter in that unit.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "literal",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "source",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "source": {
+              "const": "individual",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "DepotCompartment": {
       "additionalProperties": false,
       "description": "One depot compartment of a `StructuralComponent::MammillaryLinear` component's absorption\ngraph, decaying first-order into `Central` — the generalization of the single first-order\n\"gut\" absorption compartment (still expressible as one `DepotCompartment` with\n`dosing: Bolus`) to multiple parallel depots (dual/multi-depot absorption, dose split by\n`dose_fraction`). `rate_constant` is the first-order outflow rate into `Central`.\n`dose_fraction` is required whenever more than one depot is eligible for the same\nadministered-dose event kind; it is not statically checked to sum to 1 across eligible\ntargets, since these are individual-parameter expressions that may vary by subject — see\n`validation/mammillary/`. Depots never target each other (no transit chains): see\n`StructuralComponent::MammillaryLinear`'s doc comment.",
@@ -897,6 +952,14 @@
           "type": "string"
         }
       ]
+    },
+    "DoseAdministration": {
+      "description": "The scientific administration route of a canonical dose. Whether an IV dose is\ninstantaneous or finite-duration is determined by its common amount/rate/duration\nfields, not by a different event kind.",
+      "enum": [
+        "iv",
+        "extravascular"
+      ],
+      "type": "string"
     },
     "DoseAnchorBasis": {
       "description": "Which instant of a dose is its anchor.",
@@ -1127,6 +1190,64 @@
         }
       },
       "type": "object"
+    },
+    "EventValueSource": {
+      "description": "A value an emitted dose or reset reads.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "literal",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "source",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "source": {
+              "const": "individual",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An expression of literals, parameters, registers and (with the event's `state_read`) the\ncompartment amounts (issue #326).",
+          "properties": {
+            "expression": {
+              "$ref": "#/$defs/Expression"
+            },
+            "source": {
+              "const": "expression",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "expression"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "EveryCompartment": {
       "enum": [
@@ -3330,6 +3451,21 @@
         }
       ]
     },
+    "GridAnchor": {
+      "description": "Which matrix the adaptive grid is scaled by: the conditional Hessian `H` itself (the default),\nor `H` with the prior-whitened eigenvalues below one raised to one (`docs/agq.md`, \"The grid\nanchor\").\n\nIn the basis `eta = L z` where the random-effect prior `Omega = L L^T` is the identity, the\nconditional Hessian is `W = I + L^T A L`, `A` the observation term's curvature, so `W`'s\neigenvalues are all at least one wherever the observation term is convex at the mode. An\neigenvalue below one says the Gaussian the grid is scaled by is wider than the prior along that\ndirection, because the observation term curves down there: a posterior with a second reading\nof the records (a hidden chain's state sequence, two modes about to merge). Near such a fold\nthe eigenvalue tends to zero, `1/2 ln|H|` to minus infinity, the Laplace term and a\nHessian-scaled grid overstate the subject's likelihood without bound, and a fit can follow\nthem. `PriorFloored` scales the grid by `W_f = V max(Lambda, 1) V^T` (`W = V Lambda V^T`):\nnever wider than the prior along any direction, and exactly the conditional-Hessian grid,\nbit for bit, wherever no eigenvalue is below one. The floor is a property of the generalized\neigenproblem `H v = lambda Omega^-1 v`, so it depends on neither the whitening factor nor the\norder of the random effects. It is part of the analysis request and of every number's\ndeclaration; a one-node grid under it is not the Laplace term and is never resolved to one\n(issue #403, `docs/agq.md` \"The grid anchor\").",
+      "oneOf": [
+        {
+          "const": "conditional_hessian",
+          "description": "The exact, undamped conditional Hessian at the mode (MANTRA's default; Liu and Pierce).",
+          "type": "string"
+        },
+        {
+          "const": "prior_floored",
+          "description": "The conditional Hessian with every prior-whitened eigenvalue below one raised to one.",
+          "type": "string"
+        }
+      ]
+    },
     "GridFactor": {
       "description": "Which factor `A` with `A A^T = H^-1` scales the adaptive grid, `eta_k = eta_hat + sqrt(2) A x_k`.\n\nA tensor Gauss-Hermite grid is not rotation-invariant, so two factors of the same `H^-1` give\ndifferent finite-`n` objectives (they agree at `n = 1` and in the limit). Both depend on the\norder of the random effects. The choice is part of the analysis request and of every number's\ndeclaration: compare values, likelihood-ratio statistics and differences of objective values only\nat the same `(n, grid factor, eta order)`.",
       "oneOf": [
@@ -3344,6 +3480,42 @@
           "type": "string"
         }
       ]
+    },
+    "GuardClause": {
+      "additionalProperties": false,
+      "properties": {
+        "all": {
+          "items": {
+            "$ref": "#/$defs/GuardComparison"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "all"
+      ],
+      "type": "object"
+    },
+    "GuardComparison": {
+      "additionalProperties": false,
+      "description": "`lhs cmp rhs`, read at the firing: each side may read literals, parameters, registers and what\nan endpoint assesses (`assessed`). A comparison whose sides move with the parameters is\ndecided by its margin `lhs - rhs`; a margin within rounding of zero that would change the\nguard's outcome is refused by name, never decided by rounding.",
+      "properties": {
+        "cmp": {
+          "$ref": "#/$defs/SelectComparison"
+        },
+        "lhs": {
+          "$ref": "#/$defs/Expression"
+        },
+        "rhs": {
+          "$ref": "#/$defs/Expression"
+        }
+      },
+      "required": [
+        "cmp",
+        "lhs",
+        "rhs"
+      ],
+      "type": "object"
     },
     "HeldOutProtocol": {
       "additionalProperties": false,
@@ -3369,6 +3541,30 @@
       },
       "required": [
         "folds"
+      ],
+      "type": "object"
+    },
+    "HiddenCorrelation": {
+      "additionalProperties": false,
+      "description": "The correlation of two members' emissions within the states it names (issue #386). Both\nmembers' emissions in each named state must be `distribution` emissions of family `normal`;\nat a visit where both are observed their joint density is the bivariate normal with that\ncorrelation. A state not named has none.",
+      "properties": {
+        "members": {
+          "description": "Two member endpoints of the chain.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/HiddenStateCorrelation"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "members",
+        "states"
       ],
       "type": "object"
     },
@@ -3523,6 +3719,72 @@
         }
       ]
     },
+    "HiddenMarkovChain": {
+      "additionalProperties": false,
+      "description": "A hidden chain shared by several endpoints (issue #386): `scientific_model.hidden_markov_chains`.\nEach member endpoint's likelihood is `hidden_markov_member`, naming the chain and giving every\nstate's emission for that endpoint. A *visit* is the scored records of the members at one time:\nthe chain takes one step per visit, and a state's emission at a visit is the product of the\npresent members' emissions (a member absent from a visit contributes no factor), times a\ndeclared within-state correlation of two normal members where both are present. The chain owns\nits logit, rate and correlation parameters: their residual coordinates follow every\nendpoint's.",
+      "properties": {
+        "correlations": {
+          "description": "Within-state correlations of two members' normal emissions.",
+          "items": {
+            "$ref": "#/$defs/HiddenCorrelation"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "initial": {
+          "items": {
+            "$ref": "#/$defs/HiddenTarget"
+          },
+          "type": "array"
+        },
+        "states": {
+          "description": "The latent states, in the order every table and report lists them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "transition_rates": {
+          "description": "Continuous-time generator rates.",
+          "items": {
+            "$ref": "#/$defs/HiddenGeneratorRow"
+          },
+          "type": "array"
+        },
+        "transitions": {
+          "description": "Discrete-step relative-logit transitions; exactly one of `transitions` and\n`transition_rates` is non-empty.",
+          "items": {
+            "$ref": "#/$defs/HiddenTransitionRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "states",
+        "initial"
+      ],
+      "type": "object"
+    },
+    "HiddenMemberEmission": {
+      "additionalProperties": false,
+      "description": "What one member endpoint emits in one state of its chain (issue #386).",
+      "properties": {
+        "emission": {
+          "$ref": "#/$defs/HiddenEmission"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "emission"
+      ],
+      "type": "object"
+    },
     "HiddenState": {
       "additionalProperties": false,
       "description": "One latent state and what it emits.",
@@ -3537,6 +3799,23 @@
       "required": [
         "id",
         "emission"
+      ],
+      "type": "object"
+    },
+    "HiddenStateCorrelation": {
+      "additionalProperties": false,
+      "description": "The correlation within one state: a `residual` parameter whose domain lies within `[-1, 1]`\n(`bounded`), or a constant strictly between -1 and 1.",
+      "properties": {
+        "rho": {
+          "$ref": "#/$defs/TermCoefficient"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "rho"
       ],
       "type": "object"
     },
@@ -4153,6 +4432,10 @@
         {
           "description": "The adaptive tensor-product Gauss-Hermite rule centred at the conditional mode and scaled\nby the exact observed conditional Hessian, with `nodes_per_dimension` nodes per random\neffect (`n^q` nodes per subject).",
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/GridAnchor",
+              "description": "Absent (the default) is the conditional Hessian itself; see [`GridAnchor`]."
+            },
             "grid_factor": {
               "$ref": "#/$defs/GridFactor",
               "description": "Absent (the default) is the lower Cholesky factor of `H^-1`; see [`GridFactor`]."
@@ -4526,6 +4809,310 @@
           "required": [
             "kind",
             "initial"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ModelEventAction": {
+      "description": "What an emitted event does.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "An instantaneous dose into the model's declared dose compartment.",
+          "properties": {
+            "administration": {
+              "$ref": "#/$defs/DoseAdministration"
+            },
+            "amount": {
+              "$ref": "#/$defs/EventValueSource"
+            },
+            "bioavailability": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventValueSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "dose",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "administration",
+            "amount"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Returns compartments to their declared starting amounts.",
+          "properties": {
+            "compartments": {
+              "$ref": "#/$defs/ResetCompartments"
+            },
+            "kind": {
+              "const": "reset",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "compartments"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A stop of the solver where the model's piecewise dynamics are reevaluated, with no dose, no\nreset and no likelihood row.",
+          "properties": {
+            "kind": {
+              "const": "breakpoint",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Sets register `register` to `value`, an expression of literals and registers (issue #326):\nno stop of the solver and no change of the state. May be at its trigger's own instant\n(`delay` 0), immediately after it in the total order.",
+          "properties": {
+            "kind": {
+              "const": "set",
+              "type": "string"
+            },
+            "register": {
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "register",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ModelEventRegister": {
+      "additionalProperties": false,
+      "description": "A number the rules remember (issue #326): piecewise constant in time, `initial` at the state\nstart, changed only by a rule's `set` event and read by the rules alone (a guard, a generated\nevent's value, a `set` value, a dose value). It carries no derivative.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "initial": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "initial"
+      ],
+      "type": "object"
+    },
+    "ModelEventRule": {
+      "additionalProperties": false,
+      "description": "One declared rule.",
+      "properties": {
+        "events": {
+          "description": "The events one firing emits, in declared order (a ordinal is the position in this list).",
+          "items": {
+            "$ref": "#/$defs/ModelEventSpec"
+          },
+          "type": "array"
+        },
+        "guard": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleGuard"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether a firing emits its events (issue #326): evaluated at each firing, from the state as\nthe trigger leaves it and the registers in force there, just before the rule's first event.\nOmitted means every firing emits."
+        },
+        "id": {
+          "type": "string"
+        },
+        "lifecycle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleLifecycle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the rule fires. Omitted means once per matching trigger occurrence (`per_anchor`)."
+        },
+        "priority": {
+          "description": "Breaks a tie between rules at one time: the smaller applies first. Two rules at one time and\none priority are refused for the subject.",
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "trigger": {
+          "$ref": "#/$defs/ModelEventTrigger"
+        }
+      },
+      "required": [
+        "id",
+        "trigger",
+        "events"
+      ],
+      "type": "object"
+    },
+    "ModelEventSpec": {
+      "additionalProperties": false,
+      "description": "One emitted event: a delay after the trigger and what happens there.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/ModelEventAction"
+        },
+        "delay": {
+          "$ref": "#/$defs/DelaySource"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RepeatSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How many copies at `delay`, `2 * delay` ... when the batch is a regular series\n(`repeat` times, the spacing `interval` after the first). Expanded at compile time."
+        },
+        "state_read": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StateRead"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which state a value of this event that reads the compartment amounts reads (issue #326):\nrequired exactly where one does, refused where none does."
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        }
+      },
+      "required": [
+        "delay",
+        "unit",
+        "action"
+      ],
+      "type": "object"
+    },
+    "ModelEventTrigger": {
+      "description": "What starts a rule.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "state_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "anchor": {
+              "$ref": "#/$defs/TimeAnchor"
+            },
+            "kind": {
+              "const": "record",
+              "type": "string"
+            },
+            "select": {
+              "$ref": "#/$defs/RecordSelect"
+            }
+          },
+          "required": [
+            "kind",
+            "anchor",
+            "select"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Event `ordinal` of an earlier rule.",
+          "properties": {
+            "kind": {
+              "const": "event",
+              "type": "string"
+            },
+            "ordinal": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rule": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "rule",
+            "ordinal"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The crossings of `threshold` by a function of the compartment amounts (issue #194, stage 4):\neach time `expression` reaches it in `direction`, located on the flow by root finding, never\nsampled at a solver step. After a firing the rule is disarmed until `expression` has moved\nback past the threshold by `hysteresis`. A tangential crossing (the function touching the\nthreshold, or crossing with a vanishing rate) is refused by name.",
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/CrossingDirection"
+            },
+            "expression": {
+              "$ref": "#/$defs/Expression"
+            },
+            "hysteresis": {
+              "description": "How far back past the threshold the function must move before the rule rearms\n(default 0: it rearms as soon as it is back on the near side).",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "threshold",
+              "type": "string"
+            },
+            "threshold": {
+              "$ref": "#/$defs/EventValueSource"
+            }
+          },
+          "required": [
+            "kind",
+            "expression",
+            "threshold",
+            "direction"
           ],
           "type": "object"
         }
@@ -5185,6 +5772,31 @@
             "kind",
             "states",
             "initial"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A member of a hidden chain shared by several endpoints (issue #386,\n`scientific_model.hidden_markov_chains`): this endpoint's emission in every state of\n`chain`. The chain's forward marginal over the members' visits is scored at subject level.",
+          "properties": {
+            "chain": {
+              "type": "string"
+            },
+            "emissions": {
+              "items": {
+                "$ref": "#/$defs/HiddenMemberEmission"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "hidden_markov_member",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "chain",
+            "emissions"
           ],
           "type": "object"
         }
@@ -5998,6 +6610,34 @@
         }
       ]
     },
+    "RecordSelect": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordSelectName"
+        },
+        {
+          "properties": {
+            "index": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "index"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "Which occurrences of a record anchor trigger a rule: the first, the `index`th (from 1), or each."
+    },
+    "RecordSelectName": {
+      "enum": [
+        "first",
+        "each"
+      ],
+      "type": "string"
+    },
     "RelationForm": {
       "oneOf": [
         {
@@ -6032,6 +6672,25 @@
         "ge"
       ],
       "type": "string"
+    },
+    "RepeatSpec": {
+      "additionalProperties": false,
+      "description": "A regular series: `count` events, the `k`th at `delay + k * interval` (`k` from 0).",
+      "properties": {
+        "count": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "interval": {
+          "$ref": "#/$defs/DelaySource"
+        }
+      },
+      "required": [
+        "count",
+        "interval"
+      ],
+      "type": "object"
     },
     "RequestFile": {
       "additionalProperties": false,
@@ -6082,6 +6741,37 @@
         "finite"
       ],
       "type": "object"
+    },
+    "RuleGuard": {
+      "additionalProperties": false,
+      "description": "A rule's guard in disjunctive normal form (issue #326): it holds where any clause does, a\nclause where all of its comparisons do.",
+      "properties": {
+        "any": {
+          "items": {
+            "$ref": "#/$defs/GuardClause"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "any"
+      ],
+      "type": "object"
+    },
+    "RuleLifecycle": {
+      "description": "How often a rule fires.",
+      "oneOf": [
+        {
+          "const": "once",
+          "description": "At the first matching occurrence only.",
+          "type": "string"
+        },
+        {
+          "const": "per_anchor",
+          "description": "At every matching occurrence of the trigger (the default): each record `select: each`\nmatches, and each firing of the parent event.",
+          "type": "string"
+        }
+      ]
     },
     "SampleSize": {
       "description": "The `n` of an information criterion's `k ln n`: declared, never defaulted.",
@@ -6267,6 +6957,14 @@
       "enum": [
         "linear",
         "log"
+      ],
+      "type": "string"
+    },
+    "StateRead": {
+      "description": "Which state a generated event's value reads where it reads the compartment amounts (issue\n#326): the state as the event's trigger leaves it, or the state just before the event is\napplied (at its own, possibly moving, instant).",
+      "enum": [
+        "at_trigger",
+        "before_application"
       ],
       "type": "string"
     },
@@ -7813,6 +8511,114 @@
             },
             "kind": {
               "const": "remove_input",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declares a hidden chain several endpoints share (issues #386, #396): its states, logits\nand correlations; each member endpoint names it in a `hidden_markov_member` likelihood. An\nid a chain already has is refused.",
+          "properties": {
+            "chain": {
+              "$ref": "#/$defs/HiddenMarkovChain"
+            },
+            "kind": {
+              "const": "add_hidden_chain",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "chain"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes a hidden chain; one an endpoint is a member of is refused, naming the endpoints.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "remove_hidden_chain",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declares a model-event rule (issues #194, #396), after the rules already declared; an id\na rule already has is refused.",
+          "properties": {
+            "kind": {
+              "const": "add_model_event_rule",
+              "type": "string"
+            },
+            "rule": {
+              "$ref": "#/$defs/ModelEventRule"
+            }
+          },
+          "required": [
+            "kind",
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes a model-event rule; one another rule is triggered by is refused, naming it.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "remove_model_event_rule",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declares a model-event register (issues #326, #396); an id a register already has is\nrefused.",
+          "properties": {
+            "kind": {
+              "const": "add_model_event_register",
+              "type": "string"
+            },
+            "register": {
+              "$ref": "#/$defs/ModelEventRegister"
+            }
+          },
+          "required": [
+            "kind",
+            "register"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes a model-event register.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "remove_model_event_register",
               "type": "string"
             }
           },

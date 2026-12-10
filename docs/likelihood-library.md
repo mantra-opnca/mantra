@@ -319,6 +319,27 @@ marginal over the endpoint's records, attributed to the endpoint whole (`forward
     {"from": "calm",    "to": [{"state": "cluster", "rate": {"residual": {"id": "RATE_CB"}}}]},
     {"from": "cluster", "to": [{"state": "calm",    "rate": {"residual": {"id": "RATE_BC"}}}]}]
   ```
+- **A chain several endpoints share** (issue #386) is declared on the model, `scientific_model.hidden_markov_chains`,
+  and each endpoint joins it with a `hidden_markov_member` likelihood (its emission in every state). One visit, the
+  members' scored records at one time, is one step; its density in a state is the product of the present members'
+  emissions, and a declared correlation of two `normal` members makes a visit holding both their bivariate normal:
+  ```json
+  "hidden_markov_chains": [{"id": "copd", "states": ["remission", "exacerbation"],
+    "initial": [{"state": "remission"}, {"state": "exacerbation", "logit": {"residual": {"id": "PI_E"}}}],
+    "transitions": [...],
+    "correlations": [{"members": ["FEV1", "PRO"], "states": [
+      {"state": "remission", "rho": {"residual": {"id": "RHO_R"}}},
+      {"state": "exacerbation", "rho": {"residual": {"id": "RHO_E"}}}]}]}]
+  ```
+  A member absent from a visit (missing, excluded or not recorded) contributes no factor, so a correlated partner
+  keeps its normal margin. The bivariate density is added as the exact correction
+  `0.5 ln(1 - rho^2) + (rho^2 (z_a^2 + z_b^2) - 2 rho z_a z_b) / (2 (1 - rho^2))` to the two members' normal terms,
+  `z` each member's standardized residual, in every carrier's algebra. Two records of one member at one time, and a
+  censored record of a correlated member beside its observed partner, are refused by name. The sampler draws one
+  path per subject (one step per visit) and a correlated pair jointly, the second member from its normal law given
+  the first; `mantra decode` reports the chain under `chains`, every record with its visit's probabilities and its
+  own one-step-ahead pseudo-residual (its margin within the visit). Evidence:
+  `validation/hidden_markov_likelihoods/README.md`, "One chain shared by several endpoints".
 - **A logit** (initial or transition) is a `real` residual parameter (`{"residual": {"id": ...}}`, a coordinate of
   its own), a constant, or, since issue #385, an **expression** (`{"expression": {...}}`) over structural-role
   parameters (`fixed`), individual parameters, subject-level random effects and covariates:

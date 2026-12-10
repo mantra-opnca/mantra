@@ -549,6 +549,7 @@ fn a_quadrature_or_expected_curvature_objective_replaces_the_laplace_correction(
             MarginalApproximation::AdaptiveGaussHermiteContinuous {
                 nodes_per_dimension: std::num::NonZeroUsize::new(5).unwrap(),
                 grid_factor: Default::default(),
+                anchor: mantra_model::GridAnchor::default(),
             },
             SharedTermKind::QuadratureCorrection,
         ),

@@ -199,6 +199,13 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
         ["scientific_model", "endpoints", "component"] => return Position::Id(IdClass::Component),
         // Model event registers (issue #326) are named by their rules alone: no renameable class.
         ["scientific_model", "model_event_registers", "id"] => return Position::Known,
+        // A shared hidden chain (issue #386): its own name, which its members' likelihoods read,
+        // is no renameable class; a within-state correlation names its two member endpoints.
+        ["scientific_model", "hidden_markov_chains", "id"]
+        | ["scientific_model", "endpoints", "likelihood", "chain"] => return Position::Known,
+        ["scientific_model", "hidden_markov_chains", "correlations", "members"] => {
+            return Position::Id(IdClass::Endpoint)
+        }
         // A network (issue #56): its weight and bias slots name population parameters; every
         // other string (its name, its inputs' and outputs' names, units, words, the recipe's
         // digest) is no renameable id.

@@ -371,7 +371,8 @@ fn one_node_is_the_laplace_mixture_closure_and_the_labels_name_the_objective() {
         adaptive.hessian.information.kind,
         InformationKind::PopulationMixtureAgqNllObservedHessian {
             nodes_per_dimension: std::num::NonZeroUsize::new(5).unwrap(),
-            grid_factor: Default::default()
+            grid_factor: Default::default(),
+            anchor: mantra_model::GridAnchor::default(),
         }
     );
     assert!(adaptive
@@ -697,6 +698,7 @@ fn the_dispatched_mixture_agq_hessian_is_the_closures_with_its_weight_block() {
         InformationKind::PopulationMixtureAgqNllObservedHessian {
             nodes_per_dimension: nodes,
             grid_factor: Default::default(),
+            anchor: mantra_model::GridAnchor::default(),
         },
         &model,
         &people,
@@ -725,7 +727,8 @@ fn the_dispatched_mixture_agq_hessian_is_the_closures_with_its_weight_block() {
         dispatched.information.kind,
         InformationKind::PopulationMixtureAgqNllObservedHessian {
             nodes_per_dimension: nodes,
-            grid_factor: Default::default()
+            grid_factor: Default::default(),
+            anchor: mantra_model::GridAnchor::default(),
         }
     );
     assert_eq!(dispatched.information.parameters.len(), d + 1);
