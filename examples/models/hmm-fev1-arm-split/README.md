@@ -75,10 +75,12 @@ Carlo score outer product, and per-record diagnostics are refused in favour of `
 `laplace-adequacy` at the package's values measures an 11-node gain of 7.77 nats over Laplace, 7.17 of
 it from subject `s18`, where the third/fourth-order expansion predicts 0.17, the mark of a second mode
 in that subject's conditional distribution. A Laplace fit is not usable here: from the same start `rtr` stopped after 30 iterations without
-converging (gradient norm growing to about 700), and `lbfgs` stopped with a gradient norm near 1e5 at
-an objective of -246.0 that a cold evaluation at its estimates does not reproduce (-235.4: subject
-`s18`'s cold mode search stops at `eta = 0.287` against the fit's `0.210`, 10.3 nats apart, and
-`s19`'s conditional Hessian is nearly singular there; issue #392). With 11 nodes `lbfgs` converges; 7 and 11 nodes give objectives
+converging (gradient norm growing to about 700), and `lbfgs` stops unconverged (no accepted step,
+gradient norm near 1e7) at -245.70. A cold evaluation at its estimates gives -233.91: subject `s18`'s
+cold mode search stops at `eta = 0.293` against the fit's `0.203`, its term 12.0 nats higher. The
+fit's conditional-Hessian audit says both: `s18` has two conditional modes, the warm start's kept
+(joint objective -20.43 against -8.13 from the prior mean; issue #392), and `s19`'s conditional
+Hessian is nearly singular there. With 11 nodes `lbfgs` converges; 7 and 11 nodes give objectives
 within 0.011 of each other and estimates within 0.011. The uncertainty step reports standard errors from
 the observed Hessian of that objective (`full_observed_laplace_hessian` in the report's naming), and a
 cold `evaluate-population --agq-nodes 11` at the estimates reproduces the fit's objective.

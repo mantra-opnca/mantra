@@ -107,11 +107,10 @@ classified into the class it was simulated in with posterior probability above 0
 variance is underestimated (0.018 against 0.09): with the first sample at 0.5 h and Ka near 1/h,
 the design says little about the absorption phase of each subject.
 
-The uncertainty report is **not qualified** (`qualified: false`, status `warning`), and the example
-records that as it is: the fit's boundary diagnostics carry the note that its metric was a Monte
-Carlo score outer product, and a fit with any boundary diagnostic does not qualify its uncertainty.
-The standard errors above come from the observed Laplace Hessian and are shown for reading, not as
-a qualified report.
+The uncertainty report is qualified (status `ok`). The standard errors above come from the observed
+Laplace Hessian; the note that the fit's own metric was a Monte Carlo score outer product is
+`fit_metric_provenance`, which says how the fit moved, not where it stopped, so it does not
+unqualify the report (issue #390; before it, this report was `warning`).
 
 The last workflow is a declared refusal: residual diagnostics (IWRES, CWRES, NPDE, epsilon
 shrinkage) assume one continuous eta per subject and refuse a `population_mixture` model by name.

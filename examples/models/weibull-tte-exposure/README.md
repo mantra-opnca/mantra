@@ -66,16 +66,16 @@ records censored over two replicates).
 ## Likelihood and objective
 
 An observed time contributes `-ln f(t) = -ln lambda_i - ln K - (K - 1) ln t + lambda_i t^K`; a
-right-censored record `-ln S(364) = lambda_i 364^K`. The population objective is `LaplaceContinuous`
-(exact here, see above).
+right-censored record `-ln S(364) = lambda_i 364^K`. The population objective is
+`FixedEffectsLikelihood`, the sum of these terms (see above).
 
 `weibull_ph` declares `ExpectedInformationSupport::ClosedForm` for its prediction-bound parameter
 (`1 / lambda^2`). The shape `K` has no expected-information entry: the fitter's residual block is
-replaced by the empirical outer product of the subjects' scores (issue #200), and the fit's boundary
-diagnostics say so. That diagnostic leaves the uncertainty report unqualified although the observed
-Hessian it uses (`full_observed_laplace_hessian`) is positive definite. `bfgs` and `lbfgs` reach the
-same estimates; with `bfgs` the report is also unqualified, its diagnostic reading the missing entry
-for `K` as an uninformed coordinate.
+replaced by the empirical outer product of the subjects' scores (issue #200), and the fit's
+`fit_metric_provenance` says so. The uncertainty report, from the positive definite observed Hessian
+(`full_observed_laplace_hessian`), is qualified (issue #390). `bfgs` and `lbfgs` reach the same
+estimates with a qualified report; `bfgs` informs `K` by the same empirical repair, not reading the
+missing entry as an uninformed coordinate.
 
 ## Running it
 

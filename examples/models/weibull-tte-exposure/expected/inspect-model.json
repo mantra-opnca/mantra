@@ -1,7 +1,6 @@
 {
  "capability_requirements": [
   "covariate.time_invariant",
-  "iiv.lognormal",
   "pk.generic_ode"
  ],
  "execution": {
@@ -30,14 +29,7 @@
  },
  "migration": null,
  "mu_reference": {
-  "not_referenced": [
-   {
-    "parameter": "V_i",
-    "reason": {
-     "kind": "form_not_recognized"
-    }
-   }
-  ],
+  "not_referenced": [],
   "referenced": []
  },
  "random_effect_transforms": [],
@@ -50,5 +42,5 @@
  },
  "schema_version": "mantra.model-package/v1alpha5",
  "scientific_model": "weibull-tte-exposure",
- "semantic_hash": "352269f0fe232cbe730a7ecb06307843fd10a82adbaf45f958f8e8ff0f97c33f"
+ "semantic_hash": "5bd8034d07a85f27978bb429f3b421d08017d560519ee1bc248c9eed29b52fe3"
 }

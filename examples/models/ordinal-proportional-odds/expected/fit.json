@@ -21,7 +21,7 @@
  "optimizer": "riemannian_trust_region_product_manifold",
  "uncertainty": {
   "metric_operator": "full_observed_laplace_hessian",
-  "qualified": false,
+  "qualified": true,
   "standard_errors": {
    "C1": 0.33919618670285634,
    "D2": 0.15191723909613714,
@@ -30,6 +30,6 @@
    "EMAX": 0.6304531428027196,
    "omega_variance[ETA_U]": 0.31081400948629617
   },
-  "status": "warning"
+  "status": "ok"
  }
 }

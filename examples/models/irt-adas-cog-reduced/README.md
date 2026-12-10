@@ -91,10 +91,10 @@ weight (`ExpectedInformationSupport::Unsupported`), which decides what runs:
   20 simulated populations, each subject's random effects marginalized by Laplace, for the eleven
   structural parameters in their charts (`log` for the discriminations);
 - the default optimizer `rtr` falls back to the Monte Carlo score outer product (16 simulated
-  populations per assembly, block-diagonal) as its metric; it converges, but slowly (70-100 s), and
-  its uncertainty report is not qualified because the fit's metric is a Monte Carlo estimate;
-- `lbfgs` needs only the gradient and converges to the same point in about 10 s with a qualified
-  report.
+  populations per assembly, block-diagonal) as its metric; it converges, but slowly (70-100 s), with a
+  qualified report: that the fit's metric was a Monte Carlo estimate is `fit_metric_provenance`, not
+  a boundary finding (issue #390);
+- `lbfgs` needs only the gradient and converges to the same point in about 10 s, also qualified.
 
 Both fits report standard errors from `full_observed_laplace_hessian`, the observed Hessian of the
 Laplace objective in the declared charts, pushed to natural units by the delta method.

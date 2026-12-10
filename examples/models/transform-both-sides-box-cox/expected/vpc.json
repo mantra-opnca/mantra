@@ -5,7 +5,7 @@
   "8 simulated values are absent (failed subject simulations); they stay in the denominator and no value is put in their place",
   "design assumptions: dosing and sampling as recorded; no dropout; no adaptive dosing",
   "endpoint `DV` has a custom likelihood, compared as a continuous variable",
-  "1 subject-replicate simulations failed: subject s09 replicate 24 (unsupported feature: cannot sample a user-defined likelihood: the density does not integrate to one (mass 0.995771); an unnormalised likelihood cannot be sampled)",
+  "1 subject-replicate simulations failed: subject s09 replicate 24 (unsupported feature: subject s09 row 80 (time 12, prediction 0.0010550920858896089): cannot sample a user-defined likelihood: the density does not integrate to one (mass 0.995771); an unnormalised likelihood cannot be sampled)",
   "fixed-estimate check: every replicate simulates the fitted estimates"
  ],
  "other_states": {},

@@ -74,8 +74,9 @@ known for it. What that means for each command:
 - The default `rtr` (and `fisher`) still run: their metric falls back to a Monte
   Carlo score outer product (16 simulated population replicates per assembly, seeded). The `fit`
   workflow shows it reaching the same optimum as `bfgs` in about 12 to 19 s. Its uncertainty report is
-  the same `full_observed_laplace_hessian` and is unqualified only because the fit's boundary
-  diagnostics name that noisy metric.
+  the same `full_observed_laplace_hessian` and is qualified: the note that the fit's own metric was a
+  Monte Carlo estimate is `fit_metric_provenance`, which says how the fit moved, not where it stopped
+  (issue #390).
 
 Both fits report standard errors from `full_observed_laplace_hessian`, the observed Hessian of the
 Laplace objective, which needs no expected information.

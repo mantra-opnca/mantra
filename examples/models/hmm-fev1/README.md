@@ -130,10 +130,13 @@ coordinate), so its covariance is the ridge's. And the objective depends on the 
 -246.747, because the cold mode search for subject `s01` stops at the other of its two conditional
 modes (the fit's warm-started search reached the better one). The same happens under Laplace: an
 `rtr` Laplace fit from the same start reports -246.120, and a cold Laplace evaluation at its estimates
--242.645 (`s01` at `eta = -0.224` in the fit, `-0.124` cold). The mode search is local; issue #203
-studied the Laplace and multimodality questions for hidden Markov models, and issue #392 tracks a fit
-whose objective a cold evaluation does not reproduce. Treat these estimates as
-illustrative.
+-242.645 (`s01` at `eta = -0.224` in the fit, `-0.124` cold). Since issue #392 the fit's closing
+evaluation searches each subject from both its warm start and the prior mean and keeps the lower
+joint objective, and its conditional-Hessian audit names the subject whose two searches disagree:
+`s01`, joint objective -12.36 from the warm start against -8.98 from the prior mean, the warm mode
+kept (its term -9.398 against -9.009: the 0.39 nats a cold evaluation adds). That line also stands in
+the fit's boundary diagnostics. The mode search is still local (issue #203 studied the Laplace and
+multimodality questions for hidden Markov models). Treat these estimates as illustrative.
 
 ## Limitations
 
