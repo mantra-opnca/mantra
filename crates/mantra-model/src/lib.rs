@@ -15411,14 +15411,16 @@ this arm means a condition node survived desugaring, which is an internal error"
                     .into(),
             ));
         }
-        // Issue #187, Stage 3: categorical conditions are not yet legal inside a `generic_ode`
-        // component's `derivatives` — `compile()` rejects them there before this ever runs (see
-        // the check alongside `reject_smooth_covariate_conditions`), so `categorical_select` never
-        // reaches here in practice; `categorical_condition` is sugar, always eliminated into
-        // `categorical_select` first. Listed only so this match stays exhaustive.
+        // A tape never holds a categorical comparison (issues #187, #391): `compile()` writes one
+        // in a derivative, and in the tape's copy of every individual parameter it inlines, as a
+        // `select` on the `categorical_covariate_equals` leaf (`categorical_selects_as_equalities`);
+        // `categorical_condition` is sugar, eliminated into `categorical_select` before that.
+        // Reaching this arm means one survived, which is an internal error.
         Expression::CategoricalSelect { .. } | Expression::CategoricalCondition { .. } => {
             return Err(MantraError::Validation(
-                "categorical_select/categorical_condition are not yet valid inside generic_ode derivatives"
+                "a categorical_select/categorical_condition reached a generic_ode tape; compile() \
+writes each one as a select on categorical_covariate_equals before tape lowering, so this is an \
+internal error"
                     .into(),
             ));
         }
@@ -17893,11 +17895,7 @@ fn desugar_categorical_selects_outside_individual_parameters(
     for component in &mut desugared.components {
         if let StructuralComponent::GenericOde { derivatives, .. } = component {
             for derivative in derivatives.iter_mut() {
-                let mut value = serde_json::to_value(&*derivative)
-                    .map_err(|error| MantraError::Serialization(error.to_string()))?;
-                rewrite_categorical_select_to_equality_json(&mut value);
-                *derivative = serde_json::from_value(value)
-                    .map_err(|error| MantraError::Serialization(error.to_string()))?;
+                *derivative = categorical_selects_as_equalities(derivative)?;
             }
         }
     }
@@ -17909,6 +17907,19 @@ fn desugar_categorical_selects_outside_individual_parameters(
             .map_err(|error| MantraError::Serialization(error.to_string()))?;
     }
     Ok(desugared)
+}
+
+/// `expression` with every `categorical_select` written as a `select` on the
+/// `categorical_covariate_equals` leaf ([`rewrite_categorical_select_to_equality_json`]). An
+/// expression with none is returned unchanged.
+fn categorical_selects_as_equalities(expression: &Expression) -> Result<Expression> {
+    if !expression_contains_op(expression, "categorical_select") {
+        return Ok(expression.clone());
+    }
+    let mut value = serde_json::to_value(expression)
+        .map_err(|error| MantraError::Serialization(error.to_string()))?;
+    rewrite_categorical_select_to_equality_json(&mut value);
+    serde_json::from_value(value).map_err(|error| MantraError::Serialization(error.to_string()))
 }
 
 /// The JSON-level rewrite `desugar_categorical_selects_outside_individual_parameters` applies:
@@ -20014,9 +20025,21 @@ declare exactly one"
                 if !smooth_covariate_ids.is_empty() {
                     reject_smooth_covariate_conditions(derivatives, &smooth_covariate_ids)?;
                 }
+                // The tape inlines every individual parameter a derivative reads, and it is built
+                // once here, while a `categorical_select` in an individual parameter is resolved
+                // per subject at binding (`with_categorical_covariates`), long after. So the
+                // tape's own copy of the definitions takes the rewrite the derivatives took, a
+                // `select` on the `categorical_covariate_equals` leaf the binding sets per subject
+                // (issue #391); the plan's definitions keep the select for every other evaluator.
                 let owned_definitions: BTreeMap<SemanticId, Expression> = definitions
                     .iter()
-                    .map(|(id, expression)| (id.clone(), (*expression).clone()))
+                    .map(|(id, expression)| {
+                        Ok((id.clone(), categorical_selects_as_equalities(expression)?))
+                    })
+                    .collect::<Result<_>>()?;
+                let tape_definitions: BTreeMap<SemanticId, &Expression> = owned_definitions
+                    .iter()
+                    .map(|(id, expression)| (id.clone(), expression))
                     .collect();
                 // Issue #317: each integral-family processed value integrates its source over
                 // its window in a hidden compartment after the model's own, switched by a slot
@@ -20054,7 +20077,7 @@ declare exactly one"
                 let affine_state = affine_state::analyze(
                     declared_compartments,
                     &derivatives[..declared_compartments.len()],
-                    &definitions,
+                    &tape_definitions,
                     &landings,
                     &event_scoped_parameters,
                     &smooth_covariate_ids,
@@ -38791,6 +38814,83 @@ but the order-{} entry is {}",
                 (tree_walk.value - expected).abs() < 1e-9 * expected.abs().max(1.0),
                 "sex={sex} tree_walk={:?} expected={expected}",
                 tree_walk.value
+            );
+        }
+    }
+
+    /// Issue #391: a `categorical_condition` in an individual parameter that a `generic_ode`
+    /// derivative reads compiles, and the tape that inlines the parameter takes each subject's level
+    /// from the `categorical_covariate_equals` leaf: a nested three-level condition, its inner test
+    /// a `not_equal_to` (the branch swap), gives each level its own factor. The plan's own
+    /// definition keeps the select, which binding resolves per subject for every other evaluator.
+    #[test]
+    fn a_categorical_condition_in_an_individual_parameter_reaches_the_ode_tape_per_level() {
+        let mut plan_model = generic_ode_reading_covariate_plan().model.clone();
+        let condition = |equal_to: Option<&str>, not_equal_to: Option<&str>, then, otherwise| {
+            Expression::CategoricalCondition {
+                target: Box::new(CategoricalConditionTarget {
+                    covariate: SemanticId("SEX".into()),
+                    equal_to: equal_to.map(str::to_owned),
+                    not_equal_to: not_equal_to.map(str::to_owned),
+                }),
+                then: Box::new(then),
+                otherwise: Box::new(otherwise),
+            }
+        };
+        // F -> 1, M -> 2, any other level -> 3.
+        let factor = condition(
+            Some("F"),
+            None,
+            const_expr(1.0),
+            condition(None, Some("M"), const_expr(3.0), const_expr(2.0)),
+        );
+        plan_model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                fixed("CL"),
+                covariate("WT"),
+                factor,
+                Expression::Exp {
+                    arg: Box::new(random("ETA_CL")),
+                },
+            ],
+        };
+        let plan = plan_model
+            .compile()
+            .expect("a categorical condition in an individual parameter an ODE reads compiles");
+        assert!(expression_contains_op(
+            &plan.individual_parameter_definitions[&SemanticId("CL_i".into())],
+            "categorical_select"
+        ));
+
+        let equals = |level: &str| {
+            categorical_covariate_equality_synthetic_id(&SemanticId("SEX".into()), level)
+        };
+        for (sex, scale) in [("F", 1.0), ("M", 2.0), ("X", 3.0)] {
+            let fixed_map: BTreeMap<SemanticId, ForwardValue> = [
+                (SemanticId("CL".into()), ForwardValue::constant(5.0, 0)),
+                (SemanticId("WT".into()), ForwardValue::constant(70.0, 0)),
+                (equals("F"), ForwardValue::constant(f64::from(u8::from(sex == "F")), 0)),
+                (equals("M"), ForwardValue::constant(f64::from(u8::from(sex == "M")), 0)),
+            ]
+            .into_iter()
+            .collect();
+            let random_map: BTreeMap<SemanticId, ForwardValue> =
+                [(SemanticId("ETA_CL".into()), ForwardValue::constant(0.0, 0))]
+                    .into_iter()
+                    .collect();
+            let state_map: BTreeMap<SemanticId, ForwardValue> =
+                [(SemanticId("Central".into()), ForwardValue::constant(5.0, 0))]
+                    .into_iter()
+                    .collect();
+            let mut scratch = Vec::new();
+            plan.ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .unwrap();
+            let tape = plan.ode_tape_compartment(&scratch, 0).unwrap();
+            let expected = -(5.0 * 70.0 * scale) * 5.0;
+            assert!(
+                (tape.value - expected).abs() <= 1e-12 * expected.abs(),
+                "sex={sex}: tape {} against {expected}",
+                tape.value
             );
         }
     }

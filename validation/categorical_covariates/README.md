@@ -31,7 +31,10 @@ the `generic_ode` comparison) or a wrong-declared-imputation control (Story 3).
   `series_scoped_categorical_parameters_for`'s restriction of the individual-parameter-mediated
   substitution path to `one_compartment_linear`/`mammillary_linear`; only the direct-in-derivative
   `categorical_covariate_equals` path, exercised time-invariantly by the `generic_ode` comparison,
-  is legal for `generic_ode` at all).
+  is legal for `generic_ode` at all). A time-invariant `categorical_condition` in an individual
+  parameter that a `generic_ode` derivative reads compiles since issue #391 and has no recovery
+  example; `crates/mantra-engine/tests/categorical_individual_in_ode.rs` holds it equal, per
+  subject, to the same condition in the derivative.
 - Issues #187, #219, #220 and #221 are closed.
 
 ## Story 1: a categorical covariate scaling clearance (`sex_*`)

@@ -264,7 +264,12 @@ parameter is — `compile()` instead rewrites `categorical_select`/`categorical_
 Stage 3's remaining item; `desugar_categorical_selects_outside_individual_parameters`), reusing
 `select`'s own tape lowering (Stage 2) and tree-walk support completely unchanged — a compiled
 plan's `generic_ode` derivatives or likelihoods therefore never contain a surviving
-`categorical_select` node, only `individual_parameter_definitions` can. Wired into the
+`categorical_select` node, only `individual_parameter_definitions` can. A `generic_ode`'s tape
+inlines every individual parameter its derivatives read, and is built once at compile time, so the
+tape's own copy of those definitions takes the same rewrite (issue #391); the plan's
+`individual_parameter_definitions` keep the select, resolved per subject as above for every other
+evaluator. Either way a subject's level reaches the dynamics through the
+`categorical_covariate_equals` leaf its binding sets. Wired into the
 data-binding/CLI pipeline (issue #219): `mantra_data::CovariateDeclaration` accepts a `categorical`
 value type (a declared `levels` list), a `v1alpha2` binding profile's `covariate_columns` may bind
 a source column to one via `level_codes`, and `mantra_engine::covariates::bind_subject_covariates`
