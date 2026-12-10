@@ -3,14 +3,14 @@ slug = "weibull-tte-exposure"
 title = "Weibull time to event with exposure as a covariate"
 section = "survival"
 summary = "Time to a first adverse event under a Weibull proportional-hazards model whose log hazard scale is linear in each subject's steady-state AUC, with administrative right censoring at 52 weeks (weibull_ph)"
-tags = ["tte", "survival", "weibull", "exposure-response", "right-censoring", "held-parameters"]
+tags = ["tte", "survival", "weibull", "exposure-response", "right-censoring", "fixed-effects"]
 maturity = "runnable"
 provenance = "adapted"
-capabilities = ["generic_ode", "output_ports", "covariates", "distribution_weibull_ph", "right_censoring", "held_parameters", "laplace_continuous"]
+capabilities = ["generic_ode", "output_ports", "covariates", "distribution_weibull_ph", "right_censoring", "fixed_effects_likelihood"]
 validation_evidence = ["validation/tte/README.md"]
 model = "model.json"
 events = "events.json"
-extra_files = ["held-request.json", "followup-design.events.json", "vpc-request.json"]
+extra_files = ["followup-design.events.json", "vpc-request.json"]
 
 [[references]]
 citation = "Holford N. A time to event tutorial for pharmacometricians. CPT Pharmacometrics Syst Pharmacol. 2013;2(5):e43."
@@ -62,8 +62,8 @@ atol = 1e-9
 [[workflows]]
 name = "fit"
 tier = "quick"
-description = "Fit LAMBDA0, BETA and the shape K from perturbed starting values (rtr), with the inert ETA_V variance held by an analysis request."
-args = ["fit", "{model}", "{events}", "--held-request", "{dir}/held-request.json", "--threads", "1", "--output", "{out}"]
+description = "Fit LAMBDA0, BETA and the shape K from perturbed starting values (rtr); the objective is FixedEffectsLikelihood, the model having no random effect."
+args = ["fit", "{model}", "{events}", "--threads", "1", "--output", "{out}"]
 start = { LAMBDA0 = 0.001, BETA = 0.2, K = 1.0 }
 rtol = 1e-4
 atol = 1e-7

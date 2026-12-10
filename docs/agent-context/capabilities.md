@@ -23,7 +23,11 @@ marginal approximation: the one-node term at the exact mode with the expected-in
 curvature, exact gradient and Hessian through `mantra-information`'s
 `expected_curvature_closure.rs`; every site that routes by the approximation matches on
 `MarginalApproximation::kind()` exhaustively and every non-Laplace closure is chosen in
-`mantra-fit`'s `adaptive_closure.rs` (`NonLaplace`). `FirstOrderGaussianContinuous` (issue #305,
+`mantra-fit`'s `adaptive_closure.rs` (`NonLaplace`). On a plan with no random effect (issue #389,
+`docs/model-ir.md` "Models with no random effect") every approximation resolves to
+`FixedEffectsLikelihood`, the likelihood of the records with no integral: every marginal optimizer
+and uncertainty report takes it under that name, and every stage with a latent vector refuses it by
+name (`mantra_engine::reject_fixed_effects_model`). `FirstOrderGaussianContinuous` (issue #305,
 `docs/first-order-recovery.md`) is a separately declared objective (`FitConfig::population_objective`,
 never a `MarginalApproximation`): the first-order Gaussian law at `eta = 0` with the observation
 variance `Var(y | mu)`, its exact score and full same-law Fisher from one assembly

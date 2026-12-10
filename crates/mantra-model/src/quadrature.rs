@@ -35,6 +35,23 @@ use std::sync::{Arc, Mutex, OnceLock};
 pub const LAPLACE_CONTINUOUS_NAME: &str = "LaplaceContinuous";
 /// Objective name of the adaptive Gauss-Hermite approximation. It is never reported as "Laplace".
 pub const ADAPTIVE_GAUSS_HERMITE_NAME: &str = "AdaptiveGaussHermiteContinuous";
+/// Objective name of a plan with no random effect (issue #389): the likelihood of the records
+/// itself, with no integral. Every marginal approximation resolves to it on such a plan, as an
+/// adaptive grid of one node resolves to `LaplaceContinuous`; it is never called either.
+pub const FIXED_EFFECTS_LIKELIHOOD_NAME: &str = "FixedEffectsLikelihood";
+
+/// The name of the objective a plan with `random_effect_dimension` effects is evaluated under,
+/// where its approximation is named `approximation_name`.
+pub fn population_objective_name(
+    random_effect_dimension: usize,
+    approximation_name: &str,
+) -> String {
+    match random_effect_dimension {
+        0 => FIXED_EFFECTS_LIKELIHOOD_NAME.to_string(),
+        _ => approximation_name.to_string(),
+    }
+}
+
 /// Objective name of the one-node Laplace term whose curvature is the expected information
 /// (issue #222). It is never reported as `LaplaceContinuous`, nor as any other tool's FOCE-I.
 pub const LAPLACE_EXPECTED_CURVATURE_NAME: &str = "LaplaceExpectedCurvatureContinuous";

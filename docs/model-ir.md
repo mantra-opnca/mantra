@@ -1943,6 +1943,30 @@ arbitrary user-supplied callbacks, or user-defined likelihood code. Those featur
 require separate capability and derivative contracts; unsupported or lossy
 translation remains an explicit error.
 
+## Models with no random effect (issue #389)
+
+A package may declare no random-effect block at all (`"random_effects": []`): a fixed-effects
+model, such as a parametric time-to-event model with no frailty or a naive-pooled fit. It compiles
+against an empty subject block, so the plan has no effect and a 0x0 Omega, and its one objective
+is **`FixedEffectsLikelihood`** (`mantra_model::FIXED_EFFECTS_LIKELIHOOD_NAME`), the likelihood of
+the records themselves, with no integral. Every `MarginalApproximation` resolves to it on such a
+plan (`mantra_model::population_objective_name`), as an adaptive grid of one node resolves to
+`LaplaceContinuous`; its value is never called `LaplaceContinuous` or a marginal likelihood.
+
+- Only on a single-level plan. A package with no subject block that declares an occasion, period
+  or group block, a population mixture, lumped IOV, a FREM section or a random-effect transform is
+  refused by name: each needs subject effects.
+- Every marginal optimizer fits it, and its uncertainty is the ordinary report (the observed
+  Hessian of the likelihood, or the expected information, which then carries no random-effect
+  variance); a normal linear model recovers least squares and its standard errors
+  (`crates/mantra-fit/tests/fixed_effects_model.rs`). Simulation draws residuals only.
+- Every stage with a latent vector refuses it by name before any work
+  (`mantra_engine::reject_fixed_effects_model`): the first-order and prior-moment Gaussian laws,
+  the iterative two-stage, SAEM and importance stages, the posterior samplers and NPAG; so does
+  `mantra laplace-adequacy`. A fixed-effects model with every parameter held is one evaluation
+  (issue #382).
+- `mantra_model::cholesky` factors the 0x0 matrix to the empty factor, which is positive definite.
+
 ## Parameter relations (issue #98)
 
 `ScientificModel.parameter_relations` declares relations between parameters that a fit honours by

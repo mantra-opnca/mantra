@@ -110,7 +110,7 @@ fn an_applied_edit_is_not_a_ready_model_and_the_contract_says_which() {
         .iter()
         .map(|f| f["code"].as_str().unwrap())
         .collect();
-    assert_eq!(codes, ["no_component", "no_random_effects", "no_endpoint"]);
+    assert_eq!(codes, ["no_component", "no_endpoint"]);
     // The next commands name this file, not a placeholder.
     let next = status["next"][0].as_str().unwrap();
     assert!(
@@ -133,7 +133,7 @@ fn an_applied_edit_is_not_a_ready_model_and_the_contract_says_which() {
     assert!(output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("draft: does not compile; 3 missing, 0 invalid")
+        stderr.contains("draft: does not compile; 2 missing, 0 invalid")
             && stderr.contains("next: "),
         "{stderr}"
     );
@@ -987,10 +987,8 @@ fn a_batch_is_previewed_and_committed_whole_or_not_at_all() {
     assert_eq!(fs::read(m).unwrap(), empty);
     let steps = preview["preview"]["steps"].as_array().unwrap();
     assert_eq!(steps.len(), 5);
-    assert_eq!(
-        steps[1]["resolved"],
-        serde_json::json!(["scientific_model.random_effects"])
-    );
+    // No random effect is a fixed-effects model, not a missing declaration (issue #389).
+    assert_eq!(steps[1]["resolved"], serde_json::json!([]));
     // The wrong unit of `V_i = CL * 5` is the fourth operation's doing.
     assert_eq!(steps[3]["introduced"][0]["code"], "compiler");
     assert_eq!(steps[3]["introduced"][0]["operation"], 3);

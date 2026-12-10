@@ -83,6 +83,7 @@ OBJECTIVE_NAMES = (
     "DiscreteMixingContinuous",
     "SegmentedIovMixtureLaplace",
     "SegmentedIovProfileMap",
+    "FixedEffectsLikelihood",
 )
 
 SCHEMA_ID = re.compile(r"^mantra\.[a-z0-9-]+/v\d+[a-z0-9]*$")

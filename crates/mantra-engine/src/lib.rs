@@ -1322,6 +1322,21 @@ segment masked evaluation; use mantra_engine::iov_lumped::simulate_subject_with_
     Ok(())
 }
 
+/// Rejects a plan with no random effect (issue #389) at an entry point that only has a meaning
+/// over random effects (an integral over them, their modes, their states): a fixed-effects model
+/// has one objective, the likelihood of its records, `FixedEffectsLikelihood`.
+pub fn reject_fixed_effects_model(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
+    if model.eta_dimension() == 0 {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} works over the random effects, and the plan declares none: a model \
+             with no random effect has one objective, {}, the likelihood of its records (issue \
+             #389)",
+            mantra_model::FIXED_EFFECTS_LIKELIHOOD_NAME
+        )));
+    }
+    Ok(())
+}
+
 /// Rejects a `population_mixture`-bearing plan at a *fitting* entry point (issue #175). Point
 /// evaluation/simulation of a mixture model IS supported (`evaluate_subject_seeded`/
 /// `evaluate_population_with_predicted_seed`/`simulate_population_stochastic` marginalize over
@@ -10666,7 +10681,10 @@ fn evaluate_population_terms(
             return Ok(PopulationEvaluation {
                 frem: None,
                 marginal_approximation: None,
-                objective_name: mantra_model::LAPLACE_CONTINUOUS_NAME.into(),
+                objective_name: mantra_model::population_objective_name(
+                    model.eta_dimension(),
+                    mantra_model::LAPLACE_CONTINUOUS_NAME,
+                ),
                 status: PopulationStatus::Failed,
                 objective: None,
                 total_subjects: 0,
@@ -10736,7 +10754,10 @@ fn evaluate_population_terms(
         return Ok(PopulationEvaluation {
             frem: None,
             marginal_approximation: None,
-            objective_name: mantra_model::LAPLACE_CONTINUOUS_NAME.into(),
+            objective_name: mantra_model::population_objective_name(
+                model.eta_dimension(),
+                mantra_model::LAPLACE_CONTINUOUS_NAME,
+            ),
             status,
             objective: Some(objective.finish()),
             total_subjects,
@@ -10802,7 +10823,10 @@ fn evaluate_population_terms(
         return Ok(PopulationEvaluation {
             frem: None,
             marginal_approximation: None,
-            objective_name: mantra_model::LAPLACE_CONTINUOUS_NAME.into(),
+            objective_name: mantra_model::population_objective_name(
+                model.eta_dimension(),
+                mantra_model::LAPLACE_CONTINUOUS_NAME,
+            ),
             status: PopulationStatus::Failed,
             objective: None,
             total_subjects,
@@ -10830,7 +10854,10 @@ fn evaluate_population_terms(
     Ok(PopulationEvaluation {
         frem: None,
         marginal_approximation: None,
-        objective_name: mantra_model::LAPLACE_CONTINUOUS_NAME.into(),
+        objective_name: mantra_model::population_objective_name(
+            model.eta_dimension(),
+            mantra_model::LAPLACE_CONTINUOUS_NAME,
+        ),
         status,
         objective: Some(objective.finish()),
         total_subjects,

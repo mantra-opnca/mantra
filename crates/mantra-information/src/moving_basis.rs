@@ -907,7 +907,8 @@ impl MovingBasis {
         for own in 0..=2usize {
             for latent in 0..=4usize {
                 let total = own + latent;
-                if total == 0 || total > order {
+                // With no random effect (issue #389) a table over a latent mode has no column.
+                if total == 0 || total > order || (latent > 0 && q == 0) {
                     continue;
                 }
                 // The second-order block is read whole. Beyond it, two uncontracted coordinates

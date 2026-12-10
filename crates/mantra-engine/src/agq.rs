@@ -513,6 +513,19 @@ fn approximation_population_terms(
         ExpectedCurvature,
     }
     const ENTRY: &str = "evaluate_population_with_approximation";
+    // Issue #389: with no random effect there is nothing to integrate, and every approximation is
+    // the likelihood itself, `FixedEffectsLikelihood`.
+    if model.eta_dimension() == 0 {
+        policy.generic_ode_solver.tolerances.validate()?;
+        return crate::evaluate_population_with_predicted_seed(
+            model,
+            population,
+            policy,
+            cache,
+            target_theta,
+            mixture_cache,
+        );
+    }
     let (subject_rule, mut declaration) = match approximation.kind() {
         ApproximationKind::Laplace => {
             policy.generic_ode_solver.tolerances.validate()?;

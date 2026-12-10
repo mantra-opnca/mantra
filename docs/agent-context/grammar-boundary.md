@@ -52,6 +52,11 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `--generic-ode-backend integrator` (`GenericOdeSolverPolicy::backend`) forces it, and the
   checkpointed adjoint and directional primitives refuse the exponential by name.
   `validation/generic_ode_affine/README.md` is the evidence.
+- A package may declare no random effect (#389, `docs/model-ir.md` "Models with no random
+  effect"): a single-level fixed-effects model, compiled against an empty subject block, whose one
+  objective is `FixedEffectsLikelihood` whatever approximation is requested; every other level, a
+  mixture, lumped IOV, FREM and an effect transform need subject effects and are refused by name,
+  and so is every stage with a latent vector (`mantra_engine::reject_fixed_effects_model`).
 - The executable subset is exactly one structural component with one or more
   continuous endpoints (#46, staged). Endpoints are conditionally independent
   given the random effects, own disjoint residual parameters, and each

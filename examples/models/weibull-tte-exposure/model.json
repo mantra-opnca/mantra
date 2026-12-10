@@ -1,7 +1,6 @@
 {
   "capability_requirements": [
     "covariate.time_invariant",
-    "iiv.lognormal",
     "pk.generic_ode"
   ],
   "data_bindings": [],
@@ -95,20 +94,8 @@
       },
       {
         "expression": {
-          "args": [
-            {
-              "id": "VI",
-              "op": "covariate"
-            },
-            {
-              "arg": {
-                "id": "ETA_V",
-                "op": "random_effect"
-              },
-              "op": "exp"
-            }
-          ],
-          "op": "multiply"
+          "id": "VI",
+          "op": "covariate"
         },
         "id": "V_i",
         "unit": {
@@ -197,18 +184,6 @@
         "value": 1.3
       }
     ],
-    "random_effects": [
-      {
-        "covariance": [
-          [
-            0.04
-          ]
-        ],
-        "effects": [
-          "ETA_V"
-        ],
-        "id": "IIV"
-      }
-    ]
+    "random_effects": []
   }
 }

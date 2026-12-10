@@ -55,9 +55,9 @@ fn an_empty_model_lacks_a_component_and_an_endpoint_and_says_how_to_add_them() {
     let status = package_status(&package);
     assert!(status.loadable && !status.compiles && !status.ready);
     let codes: Vec<&str> = status.missing.iter().map(|f| f.code.as_str()).collect();
-    assert_eq!(codes, ["no_component", "no_random_effects", "no_endpoint"]);
+    assert_eq!(codes, ["no_component", "no_endpoint"]);
     assert!(status.invalid.is_empty());
-    assert_eq!(status.next.len(), 3);
+    assert_eq!(status.next.len(), 2);
     assert!(status.next[0].starts_with("mantra model add-component MODEL "));
     let placed = status.for_model("dir with space/m.json");
     assert!(
@@ -65,7 +65,7 @@ fn an_empty_model_lacks_a_component_and_an_endpoint_and_says_how_to_add_them() {
         "{}",
         placed.next[0]
     );
-    assert!(placed.summary().contains("3 missing, 0 invalid"));
+    assert!(placed.summary().contains("2 missing, 0 invalid"));
 }
 
 /// Every undeclared id is listed, not only the one the compiler stops at.

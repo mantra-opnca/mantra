@@ -1491,7 +1491,10 @@ impl<'a> PopulationMetricField<'a> {
             },
             ExperimentalMetricKind::ObservedLaplaceHessian => ExperimentalMetricProvenance {
                 kind: self.kind,
-                objective: mantra_model::LAPLACE_CONTINUOUS_NAME.into(),
+                objective: mantra_model::population_objective_name(
+                    self.model.eta_dimension(),
+                    mantra_model::LAPLACE_CONTINUOUS_NAME,
+                ),
                 expectation: "none: realized-data observed Hessian".into(),
                 chart: "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky".into(),
                 random_effect_treatment: "conditional eta modes profiled per subject; Laplace log-determinant included exactly".into(),
@@ -1876,6 +1879,10 @@ impl<'a> PopulationMetricField<'a> {
     }
 
     fn approximation_label(&self) -> String {
+        // Every approximation of a plan with no random effect is the likelihood itself (#389).
+        if self.model.eta_dimension() == 0 {
+            return mantra_model::FIXED_EFFECTS_LIKELIHOOD_NAME.to_string();
+        }
         match self.approximation.kind() {
             mantra_model::ApproximationKind::AdaptiveGaussHermite(nodes) => format!(
                 "{} ({}, {} nodes per subject)",

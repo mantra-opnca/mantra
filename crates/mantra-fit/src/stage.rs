@@ -1069,6 +1069,20 @@ pub fn fit_stage_with(
     settings: &LatentStructureSettings,
 ) -> Result<StageResult> {
     let started = std::time::Instant::now();
+    // Issue #389: every stage but the marginal fit has a latent vector to linearize, sample,
+    // weight or support; a plan with no random effect has none, and one objective.
+    if !matches!(
+        optimizer.spec().objective,
+        ObjectiveSupport::MarginalIntegral
+    ) {
+        mantra_engine::reject_fixed_effects_model(
+            initial,
+            &format!(
+                "the {} stage (every marginal optimizer fits a fixed-effects model)",
+                optimizer.name()
+            ),
+        )?;
+    }
     // Issue #382: a marginal fit with nothing to estimate is one evaluation, and the importance
     // evaluation moves no parameter anyway; every other stage steps or samples coordinates and has
     // none, so it is refused by name before any work.

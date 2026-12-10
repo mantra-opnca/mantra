@@ -351,10 +351,15 @@ pub(crate) fn boundary_diagnostics_under(
 /// type.
 pub(crate) fn covariance_boundary_diagnostics(model: &ExecutableModelPlan) -> Result<Vec<String>> {
     let mut diagnostics = Vec::new();
-    let eigenvalues = symmetric_eigenvalues(&model.omega)?;
+    // A fixed-effects model (issue #389) has no Omega to be at a boundary.
+    let eigenvalues = match model.omega.is_empty() {
+        true => Vec::new(),
+        false => symmetric_eigenvalues(&model.omega)?,
+    };
     let max_eigenvalue = eigenvalues.iter().cloned().fold(f64::MIN, f64::max);
     let min_eigenvalue = eigenvalues.iter().cloned().fold(f64::MAX, f64::min);
-    if min_eigenvalue <= 0.0 {
+    if eigenvalues.is_empty() {
+    } else if min_eigenvalue <= 0.0 {
         diagnostics.push(format!(
             "Omega is at the boundary of the positive-definite cone: minimum eigenvalue {min_eigenvalue:.3e} is non-positive"
         ));

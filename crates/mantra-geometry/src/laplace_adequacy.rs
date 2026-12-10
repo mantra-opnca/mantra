@@ -229,6 +229,7 @@ pub struct LaplaceAdequacyReport {
 }
 
 fn reject_scope(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
+    mantra_engine::reject_fixed_effects_model(model, entry_point)?;
     mantra_engine::reject_occasion_level_random_effects(model, entry_point)?;
     mantra_engine::reject_group_level_random_effects(model, entry_point)?;
     mantra_engine::reject_non_subject_residual_effect_bindings(model, entry_point)?;

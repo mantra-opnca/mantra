@@ -8,10 +8,9 @@ q new "$m" --id weibull-tte-exposure --force
 # Exposure: steady-state AUC over a dosing interval, AUC_i = DOSE / CL_i, from the subject's daily
 # dose and the individual clearance of an earlier PK analysis (both covariates; mg, L/d, mg.d/L).
 q add-individual "$m" CL_i --unit L/d --expression "covariate(CLI)"
-# The compiler requires one subject-level random-effect block; ETA_V acts on the volume, which no
-# record reads, so the Laplace objective is the exact likelihood of the event times (see README).
-q add-effect "$m" ETA_V --block IIV --variance 0.04
-q add-individual "$m" V_i --unit L --expression "covariate(VI) * exp(ETA_V)"
+# No random effect: the objective is the likelihood of the event times, FixedEffectsLikelihood
+# (issue #389; see README).
+q add-individual "$m" V_i --unit L --expression "covariate(VI)"
 q add-individual "$m" AUC_i --unit mg.d/L --expression "covariate(DOSE) / CL_i"
 # The grammar's one structural component: the subject's one-compartment disposition. The event-time
 # record reads no state of it, only the exposure the individual parameters carry.

@@ -392,21 +392,7 @@ pub fn draft_status(document: &Value, compilation: &Compilation) -> DraftStatus 
                 operation: None,
             });
         }
-        if count("random_effects") == 0 {
-            missing.push(Finding {
-                code: "no_random_effects".into(),
-                path: "scientific_model.random_effects".into(),
-                message: "the model has no random-effect block, and the compiler requires one \
-                          subject-level block"
-                    .into(),
-                found: Some(json!([])),
-                allowed: Vec::new(),
-                repair: Some(format!(
-                    "mantra model add-effect {m} EFFECT --block BLOCK --variance VARIANCE"
-                )),
-                operation: None,
-            });
-        }
+        // No random-effect block is a fixed-effects model (issue #389), not a missing one.
         missing.extend(undeclared_references(document));
         if count("endpoints") == 0 {
             let component = model["components"][0]["id"].as_str().unwrap_or("COMPONENT");

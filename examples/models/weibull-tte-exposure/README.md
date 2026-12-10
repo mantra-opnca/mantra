@@ -38,17 +38,14 @@ event time as its value (the family reads the record value, as in `validation/tt
 | LAMBDA0 | 0.0004 | d^-K (declared `1`) | positive | hazard scale on placebo |
 | BETA | 0.48 | L/(mg.d) | real | log hazard ratio per mg.d/L of AUC |
 | K | 1.3 | 1 | positive | Weibull shape (hazard rising with time) |
-| Var(ETA_V) | 0.04 | 1 | variance | inert, held in the fit (below) |
 
 `LAMBDA0`'s unit depends on the shape `K`, which is estimated, so it is declared dimensionless.
 
-The grammar requires exactly one structural component and one subject-level random-effect block. The
-component is the subject's one-compartment disposition (a `generic_ode` with state `central`, no dose
-records), which the event-time record does not read. The block holds one effect, `ETA_V`, on the
-volume `V_i = VI * exp(ETA_V)`, which no record reads either. An effect that enters no record leaves
-every subject's integral equal to its integrand, so the `LaplaceContinuous` objective is here the exact
-likelihood of the event times. Its variance has no information, so the fit holds it with the analysis
-request [`held-request.json`](held-request.json).
+The grammar requires exactly one structural component. The component is the subject's
+one-compartment disposition (a `generic_ode` with state `central`, no dose records), which the
+event-time record does not read. The model declares no random effect, so it is a fixed-effects model
+(issue #389): its objective is `FixedEffectsLikelihood`, the likelihood of the event times, with no
+integral.
 
 ## Data
 
@@ -90,7 +87,7 @@ target/release/mantra model check $D/model.json
 target/release/mantra inspect-model $D/model.json
 target/release/mantra simulate $D/model.json $D/followup-design.events.json --seed 11 --replicates 2 --threads 1
 target/release/mantra evaluate-population $D/model.json $D/events.json
-target/release/mantra fit $D/model.json $D/events.json --held-request $D/held-request.json --threads 1
+target/release/mantra fit $D/model.json $D/events.json --threads 1
 ```
 
 The checked fit starts from `LAMBDA0 = 0.001, BETA = 0.2, K = 1` and converges in 9 iterations
@@ -119,7 +116,7 @@ A Kaplan-Meier check (`mantra.survival-vpc-request/v1alpha1`) by dose arm (`stra
 - Exposure is one number per subject; the hazard does not follow the concentration over time
   (`docs/likelihood-library.md`: a pointwise family reads one prediction per record).
 - No frailty: with one event per subject a random effect on the hazard is confounded with the
-  Weibull shape. The inert `ETA_V` exists only because the compiler requires a subject-level block (issue #389).
+  Weibull shape.
 - Only administrative right censoring; no dropout, left truncation or repeated events.
 - `generate.py` repeats the generating values written in `model.json`; change both together.
 

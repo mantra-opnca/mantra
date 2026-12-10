@@ -277,13 +277,15 @@ impl PriorWhitening {
     /// One dense block: the whitening of a single covariance.
     pub fn single(covariance_lower: Vec<Vec<f64>>) -> Result<Self> {
         let dimension = covariance_lower.len();
-        Self::new(
-            vec![PriorBlock {
+        // The empty covariance of a model with no random effect (issue #389) is no block.
+        let blocks = match dimension {
+            0 => Vec::new(),
+            _ => vec![PriorBlock {
                 offset: 0,
                 covariance_lower,
             }],
-            dimension,
-        )
+        };
+        Self::new(blocks, dimension)
     }
 
     pub fn dimension(&self) -> usize {

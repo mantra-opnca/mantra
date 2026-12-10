@@ -71,11 +71,12 @@ pub use routes::{
 pub use unit_check::UnitReport;
 
 pub use quadrature::{
-    inverse_of_lower, inverse_transpose_of_lower, upper_triangular_factor, AgqRule, AgqSpec,
-    ApproximationKind, GridFactor, GridPoint, GridPoints, MarginalApproximation,
-    MarginalApproximationDeclaration, OnlineLogSumExp, QuadratureGrid, ADAPTIVE_GAUSS_HERMITE_NAME,
-    DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT, LAPLACE_CONTINUOUS_NAME,
-    LAPLACE_EXPECTED_CURVATURE_NAME, MAX_NODES_PER_DIMENSION,
+    inverse_of_lower, inverse_transpose_of_lower, population_objective_name,
+    upper_triangular_factor, AgqRule, AgqSpec, ApproximationKind, GridFactor, GridPoint,
+    GridPoints, MarginalApproximation, MarginalApproximationDeclaration, OnlineLogSumExp,
+    QuadratureGrid, ADAPTIVE_GAUSS_HERMITE_NAME, DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+    FIXED_EFFECTS_LIKELIHOOD_NAME, LAPLACE_CONTINUOUS_NAME, LAPLACE_EXPECTED_CURVATURE_NAME,
+    MAX_NODES_PER_DIMENSION,
 };
 
 pub use distributions::hidden_markov::{
@@ -7793,6 +7794,10 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
             return Err(MantraError::Validation(
                 "omega dimension does not match the compiled random-effect block".into(),
             ));
+        }
+        // A fixed-effects model (issue #389) has only the 0x0 Omega, which is not declared.
+        if matrix.is_empty() && self.model.random_effects.is_empty() {
+            return Ok(self.clone());
         }
         let mut model = self.model.clone();
         let subject = model
@@ -19562,18 +19567,66 @@ the endpoint's structural prediction would never enter the likelihood"
             .iter()
             .filter(|block| block.level.is_subject())
             .collect();
-        if subject_blocks.len() != 1 {
-            return Err(MantraError::Unsupported(
-                "the initial executable subset requires exactly one subject-level random-effect block".into(),
-            ));
-        }
-        let block = subject_blocks[0];
-        require_unique(&mut identifiers, &block.id, "random-effect block")?;
-        if block.effects.is_empty() {
-            return Err(MantraError::Validation(
-                "random-effect block cannot be empty".into(),
-            ));
-        }
+        // Issue #389: a package that declares no random effect at all is a fixed-effects model,
+        // compiled against an empty subject block (no effect, a 0x0 Omega). Only on a single-level
+        // plan: every other level, a mixture, lumped IOV, FREM and an effect transform need
+        // subject effects, and say so.
+        let no_random_effects;
+        let block = match subject_blocks.as_slice() {
+            [block] => {
+                require_unique(&mut identifiers, &block.id, "random-effect block")?;
+                if block.effects.is_empty() {
+                    return Err(MantraError::Validation(
+                        "random-effect block cannot be empty".into(),
+                    ));
+                }
+                *block
+            }
+            [] => {
+                let needs_subject_effects = [
+                    (
+                        !self.random_effects.is_empty(),
+                        "a random-effect block above the subject",
+                    ),
+                    (self.population_mixture.is_some(), "a population mixture"),
+                    (
+                        !self.iov_lumped.is_empty(),
+                        "lumped inter-occasion variability",
+                    ),
+                    (self.frem.is_some(), "a FREM section"),
+                    (
+                        !self.random_effect_transforms.is_empty(),
+                        "a random-effect transform",
+                    ),
+                ];
+                if let Some((_, what)) =
+                    needs_subject_effects.iter().find(|(declared, _)| *declared)
+                {
+                    return Err(MantraError::Unsupported(format!(
+                        "the model declares {what} but no subject-level random-effect block; a \
+                         model with no subject-level block is executable only as a fixed-effects \
+                         model, with no random effect at any level (issue #389)"
+                    )));
+                }
+                no_random_effects = RandomEffectBlock {
+                    id: SemanticId(String::new()),
+                    effects: Vec::new(),
+                    covariance: Vec::new(),
+                    covariance_cholesky: None,
+                    level: RandomEffectLevel::Subject,
+                    same: Vec::new(),
+                    structure: None,
+                };
+                &no_random_effects
+            }
+            _ => {
+                return Err(MantraError::Unsupported(
+                    "the initial executable subset requires at most one subject-level \
+                     random-effect block"
+                        .into(),
+                ))
+            }
+        };
         let mut eta_set = BTreeSet::new();
         for effect in &block.effects {
             require_unique(&mut identifiers, effect, "random effect")?;
@@ -27394,10 +27447,10 @@ pub const CHOLESKY_RELATIVE_PIVOT_FLOOR: f64 = 1e-14;
 /// The factor of a matrix that is accepted is the same, bit for bit, as under the old test.
 pub fn cholesky(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
     let n = matrix.len();
-    if n == 0 || matrix.iter().any(|row| row.len() != n) {
-        return Err(MantraError::Validation(
-            "matrix must be non-empty and square".into(),
-        ));
+    // The 0x0 matrix of a block with no random effect (issue #389) is positive definite, and its
+    // factor is empty.
+    if matrix.iter().any(|row| row.len() != n) {
+        return Err(MantraError::Validation("matrix must be square".into()));
     }
     let not_positive_definite =
         || MantraError::Numerical("matrix is not numerically positive definite".into());
