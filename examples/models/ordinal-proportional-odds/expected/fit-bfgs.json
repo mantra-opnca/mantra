@@ -2,10 +2,10 @@
  "converged": true,
  "estimates": {
   "parameters": {
-   "C1": 0.6061578290997071,
-   "D2": 1.2352942705334802,
-   "D3": 1.139578472070265,
-   "EC50": 1.7716314161567146,
+   "C1": 0.6061578290997081,
+   "D2": 1.2352942705334804,
+   "D3": 1.1395784720702655,
+   "EC50": 1.771631416156711,
    "EMAX": 3.6374855847930943
   },
   "random_effects": {
@@ -17,18 +17,18 @@
   }
  },
  "latent_structure": "single_level",
- "objective": 332.42849650238486,
+ "objective": 332.42849650238475,
  "optimizer": "damped_bfgs_product_manifold",
  "uncertainty": {
   "metric_operator": "full_observed_laplace_hessian",
   "qualified": true,
   "standard_errors": {
-   "C1": 0.339195302581502,
-   "D2": 0.15191720862431718,
+   "C1": 0.3391953025815019,
+   "D2": 0.15191720862431726,
    "D3": 0.15362798070999906,
-   "EC50": 1.0066598604449064,
-   "EMAX": 0.6304526062627156,
-   "omega_variance[ETA_U]": 0.3108133481302962
+   "EC50": 1.0066598604449046,
+   "EMAX": 0.6304526062627162,
+   "omega_variance[ETA_U]": 0.31081334813029626
   },
   "status": "ok"
  }

@@ -3,7 +3,7 @@
  "estimates": {
   "parameters": {
    "P0": 0.049764409424785584,
-   "SLOPE": 0.8960502695697903
+   "SLOPE": 0.8960502695697902
   },
   "random_effects": {
    "IIV": [
@@ -20,7 +20,7 @@
   "metric_operator": "full_observed_laplace_hessian",
   "qualified": true,
   "standard_errors": {
-   "P0": 0.02151060517571965,
+   "P0": 0.021510605175719653,
    "SLOPE": 0.15154761417834264,
    "omega_variance[ETA_B0]": 0.817549742290206
   },

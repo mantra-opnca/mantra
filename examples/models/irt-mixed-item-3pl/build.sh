@@ -29,11 +29,11 @@ q add-parameter "$m" D3_WFD 1.2 --unit 1 --domain positive --role residual
 # A doseless generic_ode carries the study time T (dT/dt = 1, years); a state is an amount and must
 # stay non-negative, so D, which takes either sign, is computed in each output port from T.
 q add-component "$m" generic_ode DISEASE --state T --derivative "T=1" --dosing direct:T
-D='{"op":"add","args":[{"op":"individual","id":"D0_i"},{"op":"multiply","args":[{"op":"individual","id":"S_i"},{"op":"state","id":"T"}]}]}'
-binary() { printf '{"id":"%s","expression":{"op":"multiply","args":[{"op":"fixed","id":"A_%s"},{"op":"subtract","left":%s,"right":{"op":"fixed","id":"B_%s"}}]}}' "$1" "$1" "$D" "$1"; }
-ordered() { printf '{"id":"%s","expression":{"op":"multiply","args":[{"op":"fixed","id":"A_%s"},%s]}}' "$1" "$1" "$D"; }
-q patch "$m" --patch "[{\"op\":\"add\",\"path\":\"/scientific_model/interface\",\"value\":{\"inputs\":[],\"outputs\":[
-  $(binary REC),$(binary CMD),$(binary NAM),$(ordered LNG),$(ordered WFD)]}}]"
+q add-output "$m" REC --expression "A_REC * (D0_i + S_i * T - B_REC)"
+q add-output "$m" CMD --expression "A_CMD * (D0_i + S_i * T - B_CMD)"
+q add-output "$m" NAM --expression "A_NAM * (D0_i + S_i * T - B_NAM)"
+q add-output "$m" LNG --expression "A_LNG * (D0_i + S_i * T)"
+q add-output "$m" WFD --expression "A_WFD * (D0_i + S_i * T)"
 # 3PL items as a mixture, exactly: with probability c an error (a point mass at y = 1), otherwise a 2PL
 # response, so P(y = 1) = c + (1 - c) expit(a (D - b)). The 2PL component is the reference
 # (logit 0) and the point mass's relative logit is LC, so c = expit(LC).

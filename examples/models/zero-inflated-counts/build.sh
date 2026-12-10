@@ -20,8 +20,7 @@ q add-component "$m" generic_ode PK --state depot --state central --state EXPECT
   --derivative "EXPECTED=BASE_i * IC50 * V_i / (IC50 * V_i + central)" \
   --set 'dosing={"mode":"routes","extravascular":{"kind":"direct","compartment":"depot","shapes":{"instantaneous":true,"finite":false}}}' \
   --set 'state_units={"depot":{"symbol":"mg"},"central":{"symbol":"mg"},"EXPECTED":{"symbol":"1"}}'
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/interface","value":{"inputs":[],"outputs":[
-  {"id":"MEAN_COUNT","unit":{"symbol":"1"},"expression":{"op":"state","id":"EXPECTED"}}]}}]'
+q add-output "$m" MEAN_COUNT --expression "EXPECTED" --unit 1
 # A day's count: zero-inflated Poisson. With probability w0 = expit(LOGIT_ZERO) the day is a
 # structural zero (no seizure possible); otherwise the count is Poisson with mean EXPECTED.
 q add-parameter --unit 1 --domain real --role residual -- "$m" LOGIT_ZERO -0.5

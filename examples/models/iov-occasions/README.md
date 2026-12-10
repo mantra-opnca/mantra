@@ -56,8 +56,8 @@ and a record before the first dose would be refused. Occasions come from this ev
 rule, never from a dataset occasion column ([`docs/model-ir.md`](../../../docs/model-ir.md),
 "Occasion-level random effects"). `mantra inspect-occasions` shows the resolved schedule.
 
-`build.sh` writes the package with `mantra model` commands; the occasion level is the one
-`patch`, since the authoring vocabulary has no flag for a block's level.
+`build.sh` writes the package with `mantra model` commands; the occasion level and its rule are
+`set-level`.
 
 ## Data
 

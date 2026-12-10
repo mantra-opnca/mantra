@@ -42,8 +42,11 @@ and `generic_ode` execution in [`validation/ode/`](../../../validation/ode/READM
     CL0_i  = CL0  exp(B_CL_IM [IM] + B_CL_PM [PM] + ETA_CL)
     RCLF_i = RCLF exp(B_RCLF_IM [IM] + B_RCLF_PM [PM] + ETA_RCLF)
 
-`[IM]` is `categorical_covariate_equals(CYP2C19, "IM")`: 1 for a subject whose declared phenotype is
-IM, 0 otherwise. NM and RM subjects take the reference values.
+`B_CL_IM [IM] + B_CL_PM [PM]` is written as a condition on the declared phenotype,
+`categorical_condition(covariate=CYP2C19, equal_to="IM", then=B_CL_IM, otherwise=categorical_condition(
+covariate=CYP2C19, equal_to="PM", then=B_CL_PM, otherwise=0.0))`, and the same for `RCLF_i`: IM and PM
+subjects take their effect, NM and RM subjects the reference values. The derivative of `CENT` reads
+these individual parameters, and the compiled tape reads the condition per subject (issue #391).
 
 **Auto-inhibition versus saturation.** A saturable clearance depends on the concentration now: it
 falls the moment concentrations rise and recovers as soon as they fall, and a single dose already
@@ -147,12 +150,8 @@ Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each
 
 - Not the source's model: one peripheral compartment fewer and an assumed inhibition-compartment
   equation (see Provenance). The phenotype effects are the source's estimates under its model.
-- RM has no parameter. Giving it one is one `mantra model add-parameter` and one more indicator term
-  in `CL0_i`; this design has only 4 RM subjects to inform it.
-- `categorical_condition` inside an individual parameter that a `generic_ode` derivative reads does
-  not compile at this revision ("categorical_select/categorical_condition are not yet valid inside
-  generic_ode derivatives"; issue #391), so the phenotype is read through
-  `categorical_covariate_equals` indicators, which give the same individual parameters.
+- RM has no parameter. Giving it one is one `mantra model add-parameter` and one more nested
+  condition in `CL0_i`; this design has only 4 RM subjects to inform it.
 - No saturable clearance, no IV doses, no body-weight or liver-function covariates.
 
 ## References

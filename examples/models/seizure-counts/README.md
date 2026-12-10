@@ -113,8 +113,7 @@ A categorical check (`mantra.categorical-vpc-request/v1alpha1`, `categories: cou
 - A maximal inhibition below one was tried first and was not identifiable from two dose levels: the
   estimate went to its bound. The example fixes it at one, a structural choice.
 - No placebo effect, no dropout, and the PK is not estimated (sequential IPP approach).
-- The model is a `generic_ode` because the expected count is an integral of the state-dependent rate;
-  see the binary example's README for why an output port of a closed-form component is avoided.
+- The model is a `generic_ode` because the expected count is an integral of the state-dependent rate.
 
 ## References
 

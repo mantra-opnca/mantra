@@ -37,7 +37,7 @@ so every covariance is a structural zero that estimation keeps at zero; without 
 declared zero would only be a starting value. With 16 subjects a full 4x4 covariance is not
 estimable: an earlier version without the structure converged to a near-singular Omega (eigenvalue
 ratio about 1e7) and an unqualified uncertainty report. [`build.sh`](build.sh) adds the structure
-with `mantra model patch`.
+with `mantra model set-block-structure`.
 
 ## Data
 

@@ -8,8 +8,7 @@ q new "$m" --id hmm-fev1-arm-split --force
 # The individual remission FEV1 (L), lognormal between subjects. Time is in weeks.
 q add-structural "$m" FEV1R 2.0 --unit L --individual FEV1R_i --mapping exponential --effect ETA_FEV1R --block IIV --variance 0.03
 q add-component "$m" generic_ode DISEASE --state T --derivative "T=1" --dosing direct:T
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/interface","value":{"inputs":[],"outputs":[
-  {"id":"FEV1R","expression":{"op":"individual","id":"FEV1R_i"}}]}}]'
+q add-output "$m" FEV1R --expression "FEV1R_i"
 # One endpoint per arm: each arm's records name FEV1_PBO or FEV1_TRT. Endpoints own disjoint residual
 # parameters (issue #46), so each declares its own chain parameters and `same` relations tie every
 # one but the remission-to-exacerbation logit T_RE, where the treatment acts.

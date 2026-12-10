@@ -159,9 +159,9 @@
    "subject": "s26"
   },
   {
-   "conditional_nll": 9.198539729674001,
+   "conditional_nll": 9.198539729674,
    "converged": true,
-   "laplace_nll": 8.725385350506553,
+   "laplace_nll": 8.725385350506551,
    "subject": "s27"
   },
   {

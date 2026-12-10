@@ -20,8 +20,8 @@ density, censored contributions and simulator are checked against independent re
 
 ## Model
 
-Exposure: the one-compartment oral `generic_ode` of the binary example (states `depot`, `central` in
-mg; `C = central / V_i`), with `CL_i`, `V_i`, `KA_i` read from the covariates `CLI` (L/h), `VI` (L)
+Exposure: the closed-form one-compartment oral model of the binary example (`one_compartment_linear`,
+read through its states `depot`, `central` in mg; `C = central / V_i`), with `CL_i`, `V_i`, `KA_i` read from the covariates `CLI` (L/h), `VI` (L)
 and `KAI` (1/h).
 
 Latent location (output port `LOCATION`, dimensionless):
@@ -124,8 +124,6 @@ A categorical check with `statistic: at_least`: the proportion of assessments at
 - The PK is not estimated (sequential IPP approach); its uncertainty does not propagate.
 - The Laplace approximation of each subject's integral is not exact for a categorical response, and
   its error is not measured here.
-- The model is a `generic_ode` rather than the closed-form `one_compartment_linear`; see the binary
-  example's README for why an output port of a closed-form component is avoided.
 
 ## References
 

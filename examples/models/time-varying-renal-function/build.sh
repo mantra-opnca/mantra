@@ -13,9 +13,8 @@ q add-effect "$m" ETA_CL --block IIV --variance 0.06
 q add-individual "$m" CL_i --unit L/h --expression "(CLNR + SLOPE * covariate(CRCL)) * exp(ETA_CL)"
 # CRCL is read with its unit (an input port) and, where the events declare it as a series, between
 # its measurements by last observation carried forward (declared, never defaulted silently).
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/interface","value":{"inputs":[
-  {"id":"CRCL_IN","covariate":"CRCL","unit":{"symbol":"mL/min"}}],"outputs":[]}},
-  {"op":"add","path":"/scientific_model/covariates","value":[{"id":"CRCL","imputation":"step_forward"}]}]'
+q add-input "$m" CRCL_IN --covariate CRCL --unit mL/min
+q set-imputation "$m" CRCL step_forward
 q add-component "$m" one_compartment_linear PK --set clearance=CL_i --set volume=V_i --set administration=infusion
 q add-endpoint "$m" DV --component PK --prediction central_concentration --unit mg/L \
   --likelihood combined_normal --new-residual sigma_add=SIGMA_ADD=1.0:mg/L --new-residual sigma_prop=SIGMA_PROP=0.1:1 --require compiles

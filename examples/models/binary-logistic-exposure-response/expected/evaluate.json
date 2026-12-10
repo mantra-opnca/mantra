@@ -87,9 +87,9 @@
    "subject": "s14"
   },
   {
-   "conditional_nll": 4.555290504793853,
+   "conditional_nll": 4.555290504793852,
    "converged": true,
-   "laplace_nll": 3.965587464251914,
+   "laplace_nll": 3.965587464251913,
    "subject": "s15"
   },
   {
@@ -117,9 +117,9 @@
    "subject": "s19"
   },
   {
-   "conditional_nll": 3.089884802333608,
+   "conditional_nll": 3.0898848023336067,
    "converged": true,
-   "laplace_nll": 2.507081916908309,
+   "laplace_nll": 2.5070819169083074,
    "subject": "s20"
   },
   {
@@ -165,9 +165,9 @@
    "subject": "s27"
   },
   {
-   "conditional_nll": 2.903377133302695,
+   "conditional_nll": 2.903377133302694,
    "converged": true,
-   "laplace_nll": 2.3551143638831267,
+   "laplace_nll": 2.355114363883126,
    "subject": "s28"
   },
   {

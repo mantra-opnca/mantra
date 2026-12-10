@@ -11,20 +11,15 @@ q new "$m" --id binary-logistic-exposure-response --force
 q add-individual "$m" CL_i --unit L/h --expression "covariate(CLI)"
 q add-individual "$m" V_i --unit L --expression "covariate(VI)"
 q add-individual "$m" KA_i --unit 1/h --expression "covariate(KAI)"
-q add-component "$m" generic_ode PK --state depot --state central \
-  --derivative "depot=-KA_i * depot" \
-  --derivative "central=KA_i * depot - CL_i / V_i * central" \
-  --set 'dosing={"mode":"routes","extravascular":{"kind":"direct","compartment":"depot","shapes":{"instantaneous":true,"finite":false}}}' \
-  --set 'state_units={"depot":{"symbol":"mg"},"central":{"symbol":"mg"}}'
+q add-component "$m" one_compartment_linear PK --set clearance=CL_i --set volume=V_i --set absorption_rate=KA_i \
+  --set administration=extravascular_first_order
 # Response: logit P(event at t) = logit(P0) + ETA_B0 + SLOPE * C(t).
 q add-parameter "$m" P0 0.08 --unit 1 --domain bounded:0,1
 q add-effect "$m" ETA_B0 --block IIV --variance 1.0
 q add-individual "$m" B0_i --unit 1 --expression "logit(P0) + ETA_B0"
 q add-parameter "$m" SLOPE 0.8 --unit L/mg --domain real
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/interface","value":{"inputs":[],"outputs":[
-  {"id":"LOGIT_P","unit":{"symbol":"1"},"expression":{"op":"add","args":[{"op":"individual","id":"B0_i"},
-   {"op":"multiply","args":[{"op":"fixed","id":"SLOPE"},
-    {"op":"divide","numerator":{"op":"state","id":"central"},"denominator":{"op":"individual","id":"V_i"}}]}]}}]}}]'
+# The linear predictor is an output port over the closed form's central amount (its state `central`).
+q add-output "$m" LOGIT_P --expression "B0_i + SLOPE * (central / V_i)" --unit 1
 q add-endpoint "$m" AE --component PK --prediction output=LOGIT_P --unit 1 \
   --likelihood-json '{"kind":"distribution","family":"bernoulli","parameters":{"theta":{"prediction":{"link":"logit"}}}}' \
   --require compiles

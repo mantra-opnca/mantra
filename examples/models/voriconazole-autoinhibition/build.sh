@@ -21,10 +21,10 @@ q add-parameter "$m" B_RCLF_PM --unit 1 --domain real -- -0.44
 # Initial clearance and the fraction of it that cannot be inhibited.
 q add-parameter "$m" CL0 45.3 --unit L/h
 q add-effect "$m" ETA_CL --block IIV --variance 0.0448
-q add-individual "$m" CL0_i --unit L/h --expression 'CL0 * exp(B_CL_IM * categorical_covariate_equals(id=CYP2C19, value="IM") + B_CL_PM * categorical_covariate_equals(id=CYP2C19, value="PM") + ETA_CL)'
+q add-individual "$m" CL0_i --unit L/h --expression 'CL0 * exp(categorical_condition(covariate=CYP2C19, equal_to="IM", then=B_CL_IM, otherwise=categorical_condition(covariate=CYP2C19, equal_to="PM", then=B_CL_PM, otherwise=0.0)) + ETA_CL)'
 q add-parameter "$m" RCLF 0.162 --unit 1
 q add-effect "$m" ETA_RCLF --block IIV --variance 0.259
-q add-individual "$m" RCLF_i --unit 1 --expression 'RCLF * exp(B_RCLF_IM * categorical_covariate_equals(id=CYP2C19, value="IM") + B_RCLF_PM * categorical_covariate_equals(id=CYP2C19, value="PM") + ETA_RCLF)'
+q add-individual "$m" RCLF_i --unit 1 --expression 'RCLF * exp(categorical_condition(covariate=CYP2C19, equal_to="IM", then=B_RCLF_IM, otherwise=categorical_condition(covariate=CYP2C19, equal_to="PM", then=B_RCLF_PM, otherwise=0.0)) + ETA_RCLF)'
 # Inhibition compartment: rate constant KIC; IC50 is held at 0.01 mg/L when fitting, as Kim et al. fixed it.
 q add-parameter "$m" KIC 0.002 --unit 1/h
 q add-parameter "$m" IC50 0.01 --unit mg/L
@@ -38,7 +38,6 @@ q add-component "$m" generic_ode VORICONAZOLE --state DEPOT --state CENT --state
   --set 'dosing={"mode":"routes","extravascular":{"kind":"direct","compartment":"DEPOT","dose_values":{"bioavailability":{"source":"literal","value":0.876},"lag":{"source":"literal","value":0.237}}}}' \
   --set 'state_units={"DEPOT":{"symbol":"mg"},"CENT":{"symbol":"mg"},"PERI":{"symbol":"mg"},"CINH":{"symbol":"mg/L"}}'
 # Observed quantity: plasma concentration.
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/interface","value":{"inputs":[],"outputs":[
-  {"id":"CP","unit":{"symbol":"mg/L"},"expression":{"op":"divide","numerator":{"op":"state","id":"CENT"},"denominator":{"op":"fixed","id":"V2"}}}]}}]'
+q add-output "$m" CP --expression "CENT / V2" --unit mg/L
 q add-endpoint "$m" CONC --component VORICONAZOLE --prediction output=CP --unit mg/L \
   --likelihood additive_normal --new-residual sigma_add=SD_ADD=0.208:mg/L --require compiles

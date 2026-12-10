@@ -12,8 +12,7 @@ q add-structural "$m" Ka 1.5 --unit 1/h --individual Ka_i --mapping exponential 
 # Between-occasion variability (block IOV): one fresh draw of KAPPA_CL and KAPPA_KA at every dose.
 q add-effect "$m" KAPPA_CL --block IOV --variance 0.04
 q add-effect "$m" KAPPA_KA --block IOV --variance 0.09
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/random_effects/1/level","value":{"occasion":{
-  "trigger":{"kind":"dose"},"sharing":{"mode":"independent"},"before_first_boundary":"reject"}}}]'
+q set-level "$m" IOV occasion --trigger dose --sharing independent --before-first-boundary reject
 q set-expression "$m" CL_i --expression "CL * exp(ETA_CL + KAPPA_CL)"
 q set-expression "$m" Ka_i --expression "Ka * exp(ETA_KA + KAPPA_KA)"
 q add-component "$m" one_compartment_linear PK --set clearance=CL_i --set volume=V_i --set absorption_rate=Ka_i \

@@ -49,8 +49,8 @@ covariates). An input port `CRCL_IN` gives the covariate its unit, `mL/min`, so 
 `SLOPE * CRCL` as L/h and events that record CRCL in another unit are refused unless a data binding
 converts them.
 
-`build.sh` writes the package with `mantra model` commands; the input port and the imputation are one
-`patch`.
+`build.sh` writes the package with `mantra model` commands; the input port and the imputation are
+`add-input` and `set-imputation`.
 
 ## Data
 

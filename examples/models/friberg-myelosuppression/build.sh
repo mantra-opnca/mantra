@@ -28,9 +28,8 @@ q add-component "$m" generic_ode MYELO --state A --state PROL --state T1 --state
   --set 'initial_state={"PROL":{"source":"individual","id":"CIRC0_i"},"T1":{"source":"individual","id":"CIRC0_i"},"T2":{"source":"individual","id":"CIRC0_i"},"T3":{"source":"individual","id":"CIRC0_i"},"CIRC":{"source":"individual","id":"CIRC0_i"}}' \
   --set 'state_units={"A":{"symbol":"mg"},"PROL":{"symbol":"10*9/L"},"T1":{"symbol":"10*9/L"},"T2":{"symbol":"10*9/L"},"T3":{"symbol":"10*9/L"},"CIRC":{"symbol":"10*9/L"}}'
 # Observed quantities: plasma concentration and the absolute neutrophil count.
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/interface","value":{"inputs":[],"outputs":[
-  {"id":"CP","unit":{"symbol":"mg/L"},"expression":{"op":"divide","numerator":{"op":"state","id":"A"},"denominator":{"op":"fixed","id":"V"}}},
-  {"id":"ANC","unit":{"symbol":"10*9/L"},"expression":{"op":"state","id":"CIRC"}}]}}]'
+q add-output "$m" CP --expression "A / V" --unit mg/L
+q add-output "$m" ANC --expression "CIRC" --unit '10*9/L'
 q add-endpoint "$m" CONC --component MYELO --prediction output=CP --unit mg/L \
   --likelihood proportional_normal --new-residual sigma_prop=PROP_CP=0.15:1
 q add-endpoint "$m" NEUTROPHILS --component MYELO --prediction output=ANC --unit "10*9/L" \

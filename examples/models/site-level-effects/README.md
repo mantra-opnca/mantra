@@ -48,7 +48,7 @@ declared, time-invariant categorical covariate `SITE` (missingness forbidden), r
 subject, never inferred. Between sites, typical clearance varies by about 30% (CV); within a site,
 subjects' clearances vary by about 20%.
 
-`build.sh` writes the package with `mantra model` commands (the group level is the one `patch`)
+`build.sh` writes the package with `mantra model` commands (the group level is `set-level`)
 and then derives `naive.model.json` from it: the same model with `KAPPA_SITE` removed and
 `CL_i = CL * exp(ETA_CL)`.
 

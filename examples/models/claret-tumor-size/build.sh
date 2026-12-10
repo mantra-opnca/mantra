@@ -22,6 +22,6 @@ q add-component "$m" generic_ode TSD --state Y --state R \
 q add-endpoint "$m" TUMOR_SIZE --component TSD --prediction compartment=Y --unit mm \
   --likelihood combined_normal --new-residual sigma_add=SIGMA_ADD=2.0:mm --new-residual sigma_prop=SIGMA_PROP=0.08:1
 # The three effects are independent: a block-diagonal structure keeps their covariances at zero.
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/random_effects/0/structure","value":{"kind":"block_diagonal","blocks":[["ETA_Y0"],["ETA_KL"],["ETA_KD0"]]}}]'
+q set-block-structure "$m" IIV --group ETA_Y0 --group ETA_KL --group ETA_KD0
 # EXPO is a step function: each value holds from its own record until the next (last observation carried forward).
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/covariates","value":[{"id":"EXPO","imputation":"step_forward"}]}]' --require compiles
+q set-imputation "$m" EXPO step_forward --require compiles

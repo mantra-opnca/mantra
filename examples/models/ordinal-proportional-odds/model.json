@@ -2,7 +2,8 @@
   "capability_requirements": [
     "covariate.time_invariant",
     "iiv.lognormal",
-    "pk.generic_ode"
+    "pk.one_compartment",
+    "route.extravascular_first_order"
   ],
   "data_bindings": [],
   "extensions": {},
@@ -10,85 +11,12 @@
   "scientific_model": {
     "components": [
       {
-        "compartments": [
-          "depot",
-          "central"
-        ],
-        "derivatives": [
-          {
-            "args": [
-              {
-                "arg": {
-                  "id": "KA_i",
-                  "op": "individual"
-                },
-                "op": "negate"
-              },
-              {
-                "id": "depot",
-                "op": "state"
-              }
-            ],
-            "op": "multiply"
-          },
-          {
-            "left": {
-              "args": [
-                {
-                  "id": "KA_i",
-                  "op": "individual"
-                },
-                {
-                  "id": "depot",
-                  "op": "state"
-                }
-              ],
-              "op": "multiply"
-            },
-            "op": "subtract",
-            "right": {
-              "args": [
-                {
-                  "denominator": {
-                    "id": "V_i",
-                    "op": "individual"
-                  },
-                  "numerator": {
-                    "id": "CL_i",
-                    "op": "individual"
-                  },
-                  "op": "divide"
-                },
-                {
-                  "id": "central",
-                  "op": "state"
-                }
-              ],
-              "op": "multiply"
-            }
-          }
-        ],
-        "dosing": {
-          "extravascular": {
-            "compartment": "depot",
-            "kind": "direct",
-            "shapes": {
-              "finite": false,
-              "instantaneous": true
-            }
-          },
-          "mode": "routes"
-        },
+        "absorption_rate": "KA_i",
+        "administration": "extravascular_first_order",
+        "clearance": "CL_i",
         "id": "PK",
-        "kind": "generic_ode",
-        "state_units": {
-          "central": {
-            "symbol": "mg"
-          },
-          "depot": {
-            "symbol": "mg"
-          }
-        }
+        "kind": "one_compartment_linear",
+        "volume": "V_i"
       }
     ],
     "endpoints": [

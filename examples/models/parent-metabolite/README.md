@@ -44,7 +44,7 @@ model instead.
 
 `CL_i`, `V_i` and `CLM_i` are log-normal (variances 0.09, 0.04, 0.09), block-diagonal; KA and VM have no
 random effect. [`build.sh`](build.sh) writes the package; the output ports are added with `mantra
-model patch` (the text form has no syntax for them).
+model add-output` and the structure with `set-block-structure`.
 
 ## Data
 

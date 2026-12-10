@@ -59,7 +59,7 @@ wk but the events declare it in d; convert it in the data binding`). Without the
 `covariate(...)` read carries no unit, and nothing would catch a PMA recorded in days. The fit holds
 `WT_REF` with `held-request.json`.
 
-`build.sh` writes the package with `mantra model` commands; the input ports are one `patch`.
+`build.sh` writes the package with `mantra model` commands; the input ports are `add-input`.
 
 ## Data
 

@@ -14,8 +14,7 @@ q add-individual "$m" FEV1R_i --unit L --expression "FEV1R * exp(ETA_FEV1R) * (1
 # A doseless generic_ode with one inert state; the prediction is the output port FEV1R, the
 # remission mean.
 q add-component "$m" generic_ode DISEASE --state T --derivative "T=1" --dosing direct:T
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/interface","value":{"inputs":[],"outputs":[
-  {"id":"FEV1R","expression":{"op":"individual","id":"FEV1R_i"}}]}}]'
+q add-output "$m" FEV1R --expression "FEV1R_i"
 # The hidden chain's parameters (residual role: they belong to the endpoint's likelihood).
 q add-parameter --unit L --domain real --role residual -- "$m" SHIFT_E -0.25
 q add-parameter "$m" SIGMA 0.1225 --unit L --domain positive --role residual

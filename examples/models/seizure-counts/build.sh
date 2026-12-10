@@ -23,8 +23,7 @@ q add-component "$m" generic_ode PK --state depot --state central --state EXPECT
 # A period's seizure count: negative binomial with mean EXPECTED and overdispersion PHI
 # (variance mu + mu^2 / PHI).
 q add-parameter "$m" PHI 4.0 --unit 1 --role residual
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/interface","value":{"inputs":[],"outputs":[
-  {"id":"MEAN_COUNT","unit":{"symbol":"1"},"expression":{"op":"state","id":"EXPECTED"}}]}}]'
+q add-output "$m" MEAN_COUNT --expression "EXPECTED" --unit 1
 q add-endpoint "$m" SEIZURES --component PK --prediction output=MEAN_COUNT --unit 1 \
   --likelihood-json '{"kind":"distribution","family":"neg_binomial_2","parameters":{"mu":{"prediction":{"link":"identity"}},"phi":{"residual":{"id":"PHI"}}}}' \
   --require compiles

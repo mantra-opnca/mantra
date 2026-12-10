@@ -24,9 +24,8 @@ q add-component "$m" generic_ode IDR --state A --state R \
   --set 'initial_state={"R":{"source":"individual","id":"R0_i"}}' \
   --set 'state_units={"A":{"symbol":"ug"},"R":{"symbol":"1"}}'
 # Observed quantities: plasma concentration in ug/L (= ng/mL; amounts and doses are in ug) and the response.
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/interface","value":{"inputs":[],"outputs":[
-  {"id":"CP","unit":{"symbol":"ug/L"},"expression":{"op":"divide","numerator":{"op":"state","id":"A"},"denominator":{"op":"fixed","id":"V"}}},
-  {"id":"RESP","unit":{"symbol":"1"},"expression":{"op":"state","id":"R"}}]}}]'
+q add-output "$m" CP --expression "A / V" --unit ug/L
+q add-output "$m" RESP --expression "R" --unit 1
 q add-endpoint "$m" CONC --component IDR --prediction output=CP --unit ug/L \
   --likelihood proportional_normal --new-residual sigma_prop=PROP_CP=0.1:1
 q add-endpoint "$m" RESPONSE --component IDR --prediction output=RESP --unit 1 \

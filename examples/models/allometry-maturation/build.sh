@@ -28,7 +28,7 @@ q add-component "$m" mammillary_linear PK --set central_clearance=CL_i --set cen
   --set 'peripherals=[{"clearance":"Q_i","volume":"V2_i"}]' --set 'dosing={"mode":"direct","route":"infusion"}'
 # Input ports give the covariates their units: the unit check reads WT in kg and PMA in weeks, and
 # events that record either in another unit are refused unless a data binding converts them.
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/interface","value":{"inputs":[
-  {"id":"WT_IN","covariate":"WT","unit":{"symbol":"kg"}},{"id":"PMA_IN","covariate":"PMA","unit":{"symbol":"wk"}}],"outputs":[]}}]'
+q add-input "$m" WT_IN --covariate WT --unit kg
+q add-input "$m" PMA_IN --covariate PMA --unit wk
 q add-endpoint "$m" DV --component PK --prediction central_concentration --unit mg/L \
   --likelihood combined_normal --new-residual sigma_add=SIGMA_ADD=0.53:mg/L --new-residual sigma_prop=SIGMA_PROP=0.105:1 --require compiles

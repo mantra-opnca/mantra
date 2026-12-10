@@ -23,7 +23,6 @@ q add-component "$m" generic_ode AUTOINDUCTION --state DEPOT --state CENT --stat
   --set 'initial_state={"ENZ":{"source":"literal","value":1.0}}' \
   --set 'state_units={"DEPOT":{"symbol":"mg"},"CENT":{"symbol":"mg"},"ENZ":{"symbol":"1"}}'
 # Observed quantity: plasma concentration only (the enzyme pool is latent).
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/interface","value":{"inputs":[],"outputs":[
-  {"id":"CP","unit":{"symbol":"mg/L"},"expression":{"op":"divide","numerator":{"op":"state","id":"CENT"},"denominator":{"op":"individual","id":"V_i"}}}]}}]'
+q add-output "$m" CP --expression "CENT / V_i" --unit mg/L
 q add-endpoint "$m" CONC --component AUTOINDUCTION --prediction output=CP --unit mg/L \
   --likelihood combined_normal --new-residual sigma_add=SD_ADD=0.2:mg/L --new-residual sigma_prop=PROP=0.08:1 --require compiles

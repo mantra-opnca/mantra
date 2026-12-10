@@ -12,7 +12,7 @@ q add-structural "$m" V 53.4 --unit L --individual V_i --mapping exponential --e
 q add-structural "$m" FK0 0.73 --unit 1 --domain bounded:0,1 --individual FK0_i --mapping none
 q add-structural "$m" TK0 3.0 --unit h --individual TK0_i --mapping exponential --effect ETA_TK0 --block IIV --variance 0.04
 q add-structural "$m" TLAG 0.9 --unit h --individual TLAG_i --mapping none
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/random_effects/0/structure","value":{"kind":"block_diagonal","blocks":[["ETA_CL"],["ETA_V"],["ETA_TK0"]]}}]'
+q set-block-structure "$m" IIV --group ETA_CL --group ETA_V --group ETA_TK0
 # After the lag, fraction FK0 of each dose enters at a constant rate over TK0; the rest is then absorbed by a
 # first-order process whose rate constant is linked, FK0 / ((1 - FK0) TK0), so the input rate is continuous at the
 # switch (k0ka_star).

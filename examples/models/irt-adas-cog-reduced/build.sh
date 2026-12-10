@@ -33,12 +33,13 @@ q add-parameter "$m" C1_WFD 0.0 --unit 1 --domain real --role residual
 q add-parameter "$m" D2_WFD 1.2 --unit 1 --domain positive --role residual
 q add-parameter "$m" D3_WFD 1.2 --unit 1 --domain positive --role residual
 # One output port per item, its linear predictor: a_j (D - b_j) for a binary item, a_j D for an ordered
-# one, with D = D0_i + S_i T (the grammar has no text form for output ports).
-D='{"op":"add","args":[{"op":"individual","id":"D0_i"},{"op":"multiply","args":[{"op":"individual","id":"S_i"},{"op":"state","id":"T"}]}]}'
-binary() { printf '{"id":"%s","expression":{"op":"multiply","args":[{"op":"fixed","id":"A_%s"},{"op":"subtract","left":%s,"right":{"op":"fixed","id":"B_%s"}}]}}' "$1" "$1" "$D" "$1"; }
-ordered() { printf '{"id":"%s","expression":{"op":"multiply","args":[{"op":"fixed","id":"A_%s"},%s]}}' "$1" "$1" "$D"; }
-q patch "$m" --patch "[{\"op\":\"add\",\"path\":\"/scientific_model/interface\",\"value\":{\"inputs\":[],\"outputs\":[
-  $(binary ORI),$(binary NAM),$(binary CMD),$(binary PRX),$(ordered LNG),$(ordered WFD)]}}]"
+# one, with D = D0_i + S_i T.
+q add-output "$m" ORI --expression "A_ORI * (D0_i + S_i * T - B_ORI)"
+q add-output "$m" NAM --expression "A_NAM * (D0_i + S_i * T - B_NAM)"
+q add-output "$m" CMD --expression "A_CMD * (D0_i + S_i * T - B_CMD)"
+q add-output "$m" PRX --expression "A_PRX * (D0_i + S_i * T - B_PRX)"
+q add-output "$m" LNG --expression "A_LNG * (D0_i + S_i * T)"
+q add-output "$m" WFD --expression "A_WFD * (D0_i + S_i * T)"
 # Binary items: y = 1 is an error, P(y = 1) = expit(a_j (D - b_j)).
 for id in ORI NAM CMD PRX; do
   q add-endpoint "$m" $id --component DISEASE --prediction output=$id --unit 1 --likelihood-json \

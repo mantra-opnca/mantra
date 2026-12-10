@@ -11,7 +11,7 @@ q add-structural "$m" V1 30.0 --unit L --individual V1_i --mapping exponential -
 q add-structural "$m" Q 8.0 --unit L/h --individual Q_i --mapping none
 q add-structural "$m" V2 100.0 --unit L --individual V2_i --mapping none
 q add-structural "$m" KA 1.5 --unit 1/h --individual KA_i --mapping exponential --effect ETA_KA --block IIV --variance 0.09
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/random_effects/0/structure","value":{"kind":"block_diagonal","blocks":[["ETA_CL","ETA_V1"],["ETA_KA"]]}}]'
+q set-block-structure "$m" IIV --group ETA_CL,ETA_V1 --group ETA_KA
 # One first-order depot receives each extravascular dose as a bolus.
 q add-component "$m" mammillary_linear PK --set central_clearance=CL_i --set central_volume=V1_i \
   --set 'dosing={"mode":"depot","depots":[{"rate_constant":"KA_i","dosing":"bolus","dose_fraction":null}]}' \

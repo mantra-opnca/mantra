@@ -16,9 +16,8 @@ q add-component "$m" generic_ode PKTTE --state A --state CH \
   --derivative "A=-CL_i / V_i * A" \
   --derivative "CH=H0 * exp(BETA * (A / V_i - 0.6))" \
   --dosing direct:A
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/interface","value":{"inputs":[],"outputs":[
-  {"id":"CONC","expression":{"op":"divide","numerator":{"op":"state","id":"A"},"denominator":{"op":"individual","id":"V_i"}}},
-  {"id":"HAZ","expression":{"op":"multiply","args":[{"op":"fixed","id":"H0"},{"op":"exp","arg":{"op":"multiply","args":[{"op":"fixed","id":"BETA"},{"op":"subtract","left":{"op":"divide","numerator":{"op":"state","id":"A"},"denominator":{"op":"individual","id":"V_i"}},"right":{"op":"constant","value":0.6}}]}}]}}]}}]'
+q add-output "$m" CONC --expression "A / V_i"
+q add-output "$m" HAZ --expression "H0 * exp(BETA * (A / V_i - 0.6))"
 q add-endpoint "$m" CONC --component PKTTE --prediction output=CONC --unit mg/L \
   --likelihood proportional_normal --new-residual sigma_prop=PROP=0.15:1
 # Progression-free survival: a record at the event time scores -ln f(t) = CH(t) - ln h(t); a

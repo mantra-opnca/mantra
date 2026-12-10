@@ -13,7 +13,7 @@ q add-structural "$m" LAMBDA1 0.814 --unit g/d --individual LAMBDA1_i --mapping 
 q add-structural "$m" K2 0.000629 --unit "mL/(ng.d)" --individual K2_i --mapping exponential --effect ETA_K2 --block IIV --variance 0.09
 q add-parameter "$m" K1 0.968 --unit 1/d
 # The three effects are independent: a block-diagonal structure keeps their covariances at zero.
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/random_effects/0/structure","value":{"kind":"block_diagonal","blocks":[["ETA_W0"],["ETA_LAMBDA1"],["ETA_K2"]]}}]'
+q set-block-structure "$m" IIV --group ETA_W0 --group ETA_LAMBDA1 --group ETA_K2
 # Paclitaxel plasma pharmacokinetics in nude mice: the two-compartment model Simeoni et al. fitted
 # separately (V1 = 0.81 L/kg, k10 = 0.868 1/h, k12 = 0.0060 1/h, k21 = 0.0838 1/h), held as constants
 # here in 1/d: k10 = 20.832, k12 = 0.144, k21 = 2.0112. Concentration in ng/mL is 1000 * A / 0.81.
@@ -27,8 +27,7 @@ q add-component "$m" generic_ode TGI --state A --state AP --state X1 --state X2 
   --derivative "X4=K1 * (X3 - X4)" \
   --dosing direct:A \
   --set 'initial_state={"X1":{"source":"individual","id":"W0_i"}}'
-# Observed quantity: total tumour weight (an output port; the grammar has no text form for one).
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/interface","value":{"inputs":[],"outputs":[
-  {"id":"WTUMOR","expression":{"op":"add","args":[{"op":"state","id":"X1"},{"op":"state","id":"X2"},{"op":"state","id":"X3"},{"op":"state","id":"X4"}]}}]}}]'
+# Observed quantity: total tumour weight (an output port).
+q add-output "$m" WTUMOR --expression "X1 + X2 + X3 + X4"
 q add-endpoint "$m" TUMOR_WEIGHT --component TGI --prediction output=WTUMOR --unit g \
   --likelihood combined_normal --new-residual sigma_add=SIGMA_ADD=0.01:g --new-residual sigma_prop=SIGMA_PROP=0.1:1 --require compiles

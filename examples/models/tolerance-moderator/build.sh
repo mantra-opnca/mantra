@@ -27,9 +27,8 @@ q add-component "$m" generic_ode TOLERANCE --state A --state R --state M \
   --set 'initial_state={"R":{"source":"individual","id":"R0_i"},"M":{"source":"literal","value":1.0}}' \
   --set 'state_units={"A":{"symbol":"mg"},"R":{"symbol":"1"},"M":{"symbol":"1"}}'
 # Observed quantities: plasma concentration and the response.
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/interface","value":{"inputs":[],"outputs":[
-  {"id":"CP","unit":{"symbol":"mg/L"},"expression":{"op":"divide","numerator":{"op":"state","id":"A"},"denominator":{"op":"fixed","id":"V"}}},
-  {"id":"RESP","unit":{"symbol":"1"},"expression":{"op":"state","id":"R"}}]}}]'
+q add-output "$m" CP --expression "A / V" --unit mg/L
+q add-output "$m" RESP --expression "R" --unit 1
 q add-endpoint "$m" CONC --component TOLERANCE --prediction output=CP --unit mg/L \
   --likelihood proportional_normal --new-residual sigma_prop=PROP_CP=0.1:1
 q add-endpoint "$m" RESPONSE --component TOLERANCE --prediction output=RESP --unit 1 \

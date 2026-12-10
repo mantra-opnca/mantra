@@ -13,7 +13,7 @@ q add-structural "$m" Q2 1.29 --unit L/min --individual Q2_i --mapping none
 q add-structural "$m" V2 18.9 --unit L --individual V2_i --mapping exponential --effect ETA_V2 --block IIV --variance 0.09
 q add-structural "$m" Q3 0.836 --unit L/min --individual Q3_i --mapping none
 q add-structural "$m" V3 238.0 --unit L --individual V3_i --mapping none
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/random_effects/0/structure","value":{"kind":"block_diagonal","blocks":[["ETA_CL"],["ETA_V1"],["ETA_V2"]]}}]'
+q set-block-structure "$m" IIV --group ETA_CL --group ETA_V1 --group ETA_V2
 q add-component "$m" mammillary_linear PK --set central_clearance=CL_i --set central_volume=V1_i \
   --set 'dosing={"mode":"direct","route":"infusion"}' \
   --set 'peripherals=[{"clearance":"Q2_i","volume":"V2_i"},{"clearance":"Q3_i","volume":"V3_i"}]'

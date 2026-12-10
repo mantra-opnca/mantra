@@ -12,22 +12,25 @@ subject's PK parameters are fixed at their estimates from an earlier PK fit (the
 Beal and Sheiner 2003). Parameter values, the design and the drug are invented for the example.
 **Status:** runnable. This example is a regression check, not validation. The `bernoulli` family's
 density, censoring and Fisher weight are checked in
-[`validation/likelihood_library/`](../../../validation/likelihood_library/README.md); the
-`generic_ode` kernel in [`validation/ode/`](../../../validation/ode/README.md).
+[`validation/likelihood_library/`](../../../validation/likelihood_library/README.md); the lowering of
+a closed-form component observed through an output port in
+[`validation/model_composition/`](../../../validation/model_composition/README.md).
 
 ## Model
 
-Exposure. A one-compartment model with first-order absorption, written as a `generic_ode` with states
-`depot` and `central` (mg):
+Exposure. The closed-form one-compartment model with first-order absorption
+(`one_compartment_linear`, `administration = extravascular_first_order`), its amounts named by the
+states of the `generic_ode` it solves, `depot` and `central` (mg):
 
     d(depot)/dt   = -KA_i * depot
     d(central)/dt =  KA_i * depot - (CL_i / V_i) * central
     C(t) = central / V_i                                      (mg/L)
 
-An oral dose (`extravascular` in the events) enters `depot` through the component's declared route
-set. The compiler proves the system affine and propagates it exactly by the matrix exponential
-(notice `proved_affine_matrix_exponential_backend`). `CL_i`, `V_i` and `KA_i` are read from the
-subject's covariates `CLI` (L/h), `VI` (L) and `KAI` (1/h). No PK parameter is estimated here.
+An oral dose (`extravascular` in the events) enters `depot`. Because the endpoint observes an output
+port over `central`, the compiler writes the component as that `generic_ode` and propagates it exactly
+by the matrix exponential (notice `lowered_for_outputs`); the package and a fit's result keep the
+closed form (issue #388). `CL_i`, `V_i` and `KA_i` are read from the subject's covariates `CLI` (L/h),
+`VI` (L) and `KAI` (1/h). No PK parameter is estimated here.
 
 Response. The endpoint `AE` observes the output port `LOGIT_P`:
 
@@ -102,12 +105,6 @@ A categorical check (`mantra.categorical-vpc-request/v1alpha1`) with `statistic:
   simultaneous fit would add a concentration endpoint and estimate both.
 - The model is linear in concentration on the logit scale. An Emax on the logit is a one-line change
   of the output port, but 32 subjects of binary data do not inform an EC50 well.
-- The model is written as a `generic_ode` rather than the closed-form `one_compartment_linear`
-  because an endpoint that observes an output port of a closed-form component is compiled as the
-  lowered `generic_ode`, and a fit then writes that lowered component into its result, which makes the
-  default uncertainty step report `uncertainty_unavailable` ("fit result differs from the supplied
-  model package beyond fitted parameter values and Omega"). Writing the `generic_ode` directly is the
-  same model with nothing lowered (issue #388).
 - No Markov dependence between consecutive assessments; see the observed-lag likelihoods
   (`docs/likelihood-library.md`) for that.
 

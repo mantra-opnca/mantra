@@ -306,32 +306,26 @@
               "arg": {
                 "args": [
                   {
-                    "args": [
-                      {
-                        "id": "B_CL_IM",
-                        "op": "fixed"
+                    "covariate": "CYP2C19",
+                    "equal_to": "IM",
+                    "op": "categorical_condition",
+                    "otherwise": {
+                      "covariate": "CYP2C19",
+                      "equal_to": "PM",
+                      "op": "categorical_condition",
+                      "otherwise": {
+                        "op": "constant",
+                        "value": 0.0
                       },
-                      {
-                        "id": "CYP2C19",
-                        "op": "categorical_covariate_equals",
-                        "value": "IM"
-                      }
-                    ],
-                    "op": "multiply"
-                  },
-                  {
-                    "args": [
-                      {
+                      "then": {
                         "id": "B_CL_PM",
                         "op": "fixed"
-                      },
-                      {
-                        "id": "CYP2C19",
-                        "op": "categorical_covariate_equals",
-                        "value": "PM"
                       }
-                    ],
-                    "op": "multiply"
+                    },
+                    "then": {
+                      "id": "B_CL_IM",
+                      "op": "fixed"
+                    }
                   },
                   {
                     "id": "ETA_CL",
@@ -361,32 +355,26 @@
               "arg": {
                 "args": [
                   {
-                    "args": [
-                      {
-                        "id": "B_RCLF_IM",
-                        "op": "fixed"
+                    "covariate": "CYP2C19",
+                    "equal_to": "IM",
+                    "op": "categorical_condition",
+                    "otherwise": {
+                      "covariate": "CYP2C19",
+                      "equal_to": "PM",
+                      "op": "categorical_condition",
+                      "otherwise": {
+                        "op": "constant",
+                        "value": 0.0
                       },
-                      {
-                        "id": "CYP2C19",
-                        "op": "categorical_covariate_equals",
-                        "value": "IM"
-                      }
-                    ],
-                    "op": "multiply"
-                  },
-                  {
-                    "args": [
-                      {
+                      "then": {
                         "id": "B_RCLF_PM",
                         "op": "fixed"
-                      },
-                      {
-                        "id": "CYP2C19",
-                        "op": "categorical_covariate_equals",
-                        "value": "PM"
                       }
-                    ],
-                    "op": "multiply"
+                    },
+                    "then": {
+                      "id": "B_RCLF_IM",
+                      "op": "fixed"
+                    }
                   },
                   {
                     "id": "ETA_RCLF",

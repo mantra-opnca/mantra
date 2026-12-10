@@ -26,11 +26,8 @@ q add-component "$m" generic_ode PKPD --state A1 --state A2 --state CE \
   --set 'state_units={"A1":{"symbol":"mg"},"A2":{"symbol":"mg"},"CE":{"symbol":"mg/L"}}'
 # Observed quantities: plasma concentration and the effect (twitch depression, %),
 # EFFECT = EMAX * (CE / CE50)^GAMMA / (1 + (CE / CE50)^GAMMA), the Hill equation written on a dimensionless base.
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/interface","value":{"inputs":[],"outputs":[
-  {"id":"CP","unit":{"symbol":"mg/L"},"expression":{"op":"divide","numerator":{"op":"state","id":"A1"},"denominator":{"op":"individual","id":"V1_i"}}},
-  {"id":"EFFECT","unit":{"symbol":"%"},"expression":{"op":"divide",
-    "numerator":{"op":"multiply","args":[{"op":"fixed","id":"EMAX"},{"op":"pow","base":{"op":"divide","numerator":{"op":"state","id":"CE"},"denominator":{"op":"individual","id":"CE50_i"}},"exponent":{"op":"fixed","id":"GAMMA"}}]},
-    "denominator":{"op":"add","args":[{"op":"constant","value":1.0},{"op":"pow","base":{"op":"divide","numerator":{"op":"state","id":"CE"},"denominator":{"op":"individual","id":"CE50_i"}},"exponent":{"op":"fixed","id":"GAMMA"}}]}}}]}}]'
+q add-output "$m" CP --expression "A1 / V1_i" --unit mg/L
+q add-output "$m" EFFECT --expression "EMAX * (CE / CE50_i) ^ GAMMA / (1.0 + (CE / CE50_i) ^ GAMMA)" --unit %
 q add-endpoint "$m" CONC --component PKPD --prediction output=CP --unit mg/L \
   --likelihood proportional_normal --new-residual sigma_prop=PROP_CP=0.1:1
 q add-endpoint "$m" PARALYSIS --component PKPD --prediction output=EFFECT --unit % \

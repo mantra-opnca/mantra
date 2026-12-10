@@ -58,7 +58,7 @@ not affine in the state. `mantra inspect-model` reports which backend compiled.
 
 The package is authored with `mantra model` commands in [`build.sh`](build.sh). The check replays
 the script and requires the committed model's semantic hash. The output ports are written with
-`mantra model patch`, because the grammar has no text form for an output port.
+`mantra model add-output`.
 
 ## Data
 

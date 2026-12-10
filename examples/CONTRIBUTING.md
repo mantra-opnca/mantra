@@ -122,7 +122,7 @@ Do not loosen a tolerance to make a failure go away. Find out what moved.
 
 These are lessons from writing the first examples:
 - **One subject-level block.** A package has one subject-level random-effect block. To fix the covariances
-  at zero, declare its `structure` as `block_diagonal` with singleton groups (`mantra model patch`). A
+  at zero, declare its `structure` as `block_diagonal` with singleton groups (`mantra model set-block-structure`). A
   dense Omega estimated from a few dozen subjects often runs into a correlation of one.
 - **`generic_ode` dosing.** A `generic_ode` declares `dosing` even when the events carry no dose, as in a
   disease model. Declare a direct route and say in the README that no dose is given.

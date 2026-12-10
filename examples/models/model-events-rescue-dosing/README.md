@@ -57,8 +57,8 @@ time `t*` is differentiated exactly by the implicit function theorem, `dt*/dp = 
 rescue per subject. For the typical subject the concentration falls through 10 mg/L at
 `ln(2) / 0.1 = 6.93 h`, so the rescue is at 7.93 h.
 
-`build.sh` writes the package with `mantra model` commands; the output port and the rule are two
-`patch` operations, since the authoring text has no form for either.
+`build.sh` writes the package with `mantra model` commands; the output port is `add-output`, and the
+rule is the one `patch`, since the authoring vocabulary has no leaf for a model-triggered event yet.
 
 ## Data
 

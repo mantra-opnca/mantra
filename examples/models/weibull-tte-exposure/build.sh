@@ -22,9 +22,7 @@ q add-component "$m" generic_ode PK --state central \
 # ln lambda_i = ln LAMBDA0 + BETA * AUC_i (LAMBDA0 the hazard scale with no drug, time in days).
 q add-parameter "$m" LAMBDA0 0.0004 --unit 1
 q add-parameter "$m" BETA 0.48 --unit "L/(mg.d)" --domain real
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/interface","value":{"inputs":[],"outputs":[
-  {"id":"LOG_LAMBDA","unit":{"symbol":"1"},"expression":{"op":"add","args":[{"op":"log","arg":{"op":"fixed","id":"LAMBDA0"}},
-   {"op":"multiply","args":[{"op":"fixed","id":"BETA"},{"op":"individual","id":"AUC_i"}]}]}}]}}]'
+q add-output "$m" LOG_LAMBDA --expression "log(LAMBDA0) + BETA * AUC_i" --unit 1
 q add-parameter "$m" K 1.3 --unit 1 --role residual
 q add-endpoint "$m" AE_ONSET --component PK --prediction output=LOG_LAMBDA --unit 1 \
   --likelihood-json '{"kind":"distribution","family":"weibull_ph","parameters":{"lambda":{"prediction":{"link":"log"}},"k":{"residual":{"id":"K"}}}}' \

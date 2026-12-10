@@ -12,7 +12,7 @@ q add-structural "$m" CL 5.0 --unit L/h --individual CL_i --mapping exponential 
 q add-structural "$m" V 50.0 --unit L --individual V_i --mapping exponential --effect ETA_V --block IIV --variance 0.04
 q add-structural "$m" KA 1.0 --unit 1/h --individual KA_i --mapping exponential --effect ETA_KA --block IIV --variance 0.09
 q add-structural "$m" TLAG 0.5 --unit h --individual TLAG_i --mapping exponential --effect ETA_TLAG --block IIV --variance 0.04
-q patch "$m" --patch '[{"op":"add","path":"/scientific_model/random_effects/0/structure","value":{"kind":"block_diagonal","blocks":[["ETA_CL"],["ETA_V"],["ETA_KA"],["ETA_TLAG"]]}}]'
+q set-block-structure "$m" IIV --group ETA_CL --group ETA_V --group ETA_KA --group ETA_TLAG
 q add-component "$m" one_compartment_linear PK --set clearance=CL_i --set volume=V_i \
   --set administration=extravascular_first_order --set absorption_rate=KA_i
 # Every dose's lag is the model's: the dose record carries none.
