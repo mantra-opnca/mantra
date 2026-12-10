@@ -10,7 +10,7 @@ capabilities = ["one_compartment_linear", "iv_bolus", "group_random_effects", "c
 validation_evidence = ["validation/nested_random_effects/README.md", "validation/group_uncertainty/README.md"]
 model = "model.json"
 events = "events.json"
-extra_files = ["design.py", "naive.model.json"]
+extra_files = ["design.py", "naive.model.json", "vpc-request.json"]
 
 [authoring]
 script = "build.sh"
@@ -83,3 +83,34 @@ description = "The naive control: the same data fitted without the site tier (`n
 args = ["fit", "{dir}/naive.model.json", "{events}", "--threads", "1", "--output", "{out}"]
 rtol = 1e-4
 atol = 1e-7
+
+[[workflows]]
+name = "vpc-simulation"
+tier = "quick"
+description = "200 replicates of the fitted model (`fit`) on the observed design, for the visual predictive check."
+args = ["simulate", "{model}", "{events}", "--fit", "{fit.out}", "--replicates", "200", "--seed", "2361193", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "vpc"
+tier = "quick"
+description = "The visual predictive check of the fit: uncorrected: the observed statistics against the replicates (vpc-request.json)."
+args = ["vpc", "{model}", "{events}", "--fit", "{fit.out}", "--simulation", "{vpc-simulation.out}", "--request", "{dir}/vpc-request.json", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "vpc-plot"
+tier = "quick"
+description = "The check as a figure specification."
+args = ["plot", "vpc", "{vpc.out}", "--unit", "mg/L", "--output", "{out}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "vpc-figure"
+tier = "quick"
+description = "The figure drawn as SVG (figures/vpc.svg, compared byte for byte)."
+args = ["plot", "render", "{vpc-plot.out}", "--format", "svg", "--output", "{out}"]
+figure = "figures/vpc.svg"

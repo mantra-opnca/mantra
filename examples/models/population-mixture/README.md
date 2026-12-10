@@ -116,9 +116,16 @@ a qualified report.
 The last workflow is a declared refusal: residual diagnostics (IWRES, CWRES, NPDE, epsilon
 shrinkage) assume one continuous eta per subject and refuse a `population_mixture` model by name.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check is uncorrected (`correction: none`): `mantra vpc` refuses a prediction correction of a population mixture by name, since its population prediction is not one profile (issue #393). Each replicate draws every subject's class from the fitted proportions. The two classes show in the percentiles: the 95th follows the poor metabolizers, whose concentrations stay high to 48 h, while the median and the 5th follow the extensive metabolizers. The observed 5th percentile at 48 h sits on its interval's lower bound (the additive error takes it below zero); every other observed percentile lies inside its interval.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
-- No predictive-check figure: `mantra vpc` refuses a population-mixture plan, even for an uncorrected check (issue #393).
 - Classes differ here in a typical clearance only; a mixture may also split variances or other
   parameters (`add-mixture --split` per parameter), not shown.
 - Label switching: the likelihood is invariant to swapping the class labels when the classes'

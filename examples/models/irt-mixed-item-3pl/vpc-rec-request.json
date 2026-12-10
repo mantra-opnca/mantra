@@ -1,0 +1,24 @@
+{
+  "schema_version": "mantra.categorical-vpc-request/v1alpha1",
+  "endpoint": "REC",
+  "x": {
+    "kind": "time"
+  },
+  "binning": {
+    "kind": "distinct_x",
+    "maximum": 40
+  },
+  "categories": {
+    "kind": "levels",
+    "levels": [
+      0.0,
+      1.0
+    ]
+  },
+  "statistic": "at_least",
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "minimum_records": 5,
+  "design_assumptions": "assessments as recorded; no dropout",
+  "failure_policy": "keep_in_denominator"
+}

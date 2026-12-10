@@ -126,9 +126,16 @@ crossing moves to 7.59 h and the rescue to 8.59 h (the `model-events-fitted` wor
 rules generate. The commands that take a model with rules are `simulate`, `evaluate-population`,
 `model-events`, `fit`, `fit-pipeline` and `uncertainty`.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check is uncorrected and against time (`x: time`, issue #393): the rescue doses are not in the events, and each replicate's rules give them at its own times, so `mantra vpc` refuses by name what reads the design's dose times (time after dose, a selection by dose) and a prediction correction. The replicates compare what the rule does, not only the planned dose: the rescue doses (near 8 h for a typical subject) hold the concentrations up between the 4 h and 13 h samples, where the planned dose alone would have them fall by more than half. One observed percentile of 27 (the 95th at 0.5 h) falls just above its interval.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
-- No predictive-check figure: `mantra vpc` refuses a model with `model_events` rules by name, since it would run the model without the doses they generate (see issue #393 for an uncorrected check).
 - The objective is discontinuous where a decision changes. A design with samples close to the
   crossing times lets the fit cross such a jump: a first draft of this example, with a rule that
   fired each time the concentration fell through the target (four rescues per subject) and samples

@@ -96,9 +96,16 @@ errors from their generating values and IC50 about one: 18 subjects of daily cou
 are zeros that carry little information on the rate, estimate the drug effect only roughly. This is a
 demonstration of the likelihood, not a recovery study.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+A categorical check (`mantra.categorical-vpc-request/v1alpha1`, `categories: counts`, maximum 4): the proportion of subjects with 0, 1, 2, 3 and 4 or more seizures on each day, observed (line) against the 90% interval across the replicates (band, median dashed). The `mixed_likelihood` of a point mass at zero and a Poisson is a count, so the categorical check reads it (issue #394); the zero panel holds both the structural and the Poisson zeros. Every observed proportion lies inside its interval.
+
+![Categorical predictive check of the daily seizure counts](figures/vpc.svg)
+
 ## Limitations
 
-- No predictive-check figure: a categorical check refuses a `mixed_likelihood` endpoint as not discrete, although this zero-inflated Poisson is (issue #394).
 - The zero-inflation probability is constant. A `mixed_likelihood` weight may instead be
   `linear_in_prediction` (its logit linear in the expected count), which this example does not use.
 - A hurdle (a truncated Poisson for the positive counts) is the same kind with `exclude: [0]` on the

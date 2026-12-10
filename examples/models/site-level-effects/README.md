@@ -113,9 +113,16 @@ puts the site variance into the subjects' (0.122, about 0.035 + 0.085) and repor
 precisely (SE 0.25), because it treats 30 subjects as 30 independent units when they are 10 groups.
 The naive objective is 6.9 higher with one fewer variance parameter.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check is uncorrected (`correction: none`): a prediction correction reads the population prediction with every random effect at zero, which a group-level plan does not define, so `mantra vpc` refuses it by name (issue #393). Each replicate draws new site effects as well as new subject effects, so the bands carry both tiers of variability. Every observed percentile lies inside its interval.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
-- No predictive-check figure: `mantra vpc` refuses a group-level plan, even for an uncorrected check (issue #393).
 - One unparented group tier. Deeper chains (arm within site within study) are fitted by the
   group-chain fitter, but the middle tier carries a variance bias that does not shrink with more
   studies (`validation/nested_random_effects`, RQ6); a crossed design (a forest of unrelated tiers)

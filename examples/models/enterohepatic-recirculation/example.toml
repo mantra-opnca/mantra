@@ -97,7 +97,7 @@ atol = 1e-9
 name = "vpc-plot"
 tier = "full"
 description = "The check as a figure specification."
-args = ["plot", "vpc", "{vpc.out}", "--unit", "mg/L", "--output", "{out}"]
+args = ["plot", "vpc", "{vpc.out}", "--unit", "mg/L", "--y-scale", "log10", "--output", "{out}"]
 rtol = 0.0
 atol = 0.0
 

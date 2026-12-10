@@ -108,7 +108,7 @@ variance of the recycled fraction only roughly.
 
 The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
 
-Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. One observed percentile of 45 (the 5th at 6 h) falls just outside its interval. On the linear axis `mantra plot vpc` draws, the secondary peak near 9 h and the terminal phase are flattened against zero; a log axis is issue #395.
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. One observed percentile of 45 (the 5th at 6 h) falls just outside its interval. The figure is drawn on a log axis (`plot vpc --y-scale log10`, issue #395), so the secondary peak near 9 h and the terminal phase are readable. Where the additive error takes a percentile to zero or below (the 5th at 48 h), the figure leaves it out and counts it in a note.
 
 ![Visual predictive check of the fit](figures/vpc.svg)
 

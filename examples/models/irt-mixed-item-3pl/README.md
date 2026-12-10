@@ -114,11 +114,15 @@ held request that names only the `ETA_D0` group.
 
 ## Predictive check
 
-The `vpc-lng-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-lng-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+The `vpc-lng-*` and `vpc-rec-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, requests `vpc-lng-request.json` and `vpc-rec-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figures are compared byte for byte by `check`; they are pictures of this fit, not validation evidence.
 
-A categorical check (`mantra.categorical-vpc-request/v1alpha1`, `statistic: at_least`) of the four-level language item (`LNG`): P(LNG >= 2, 3, 4) at each annual visit, observed (line) against the 90% interval across the replicates (band, median dashed). Every observed proportion lies inside its interval. The 3PL items are not checked: a categorical check refuses a `mixed_likelihood` endpoint as not discrete (issue #394).
+A categorical check (`mantra.categorical-vpc-request/v1alpha1`, `statistic: at_least`) of the four-level language item (`LNG`): P(LNG >= 2, 3, 4) at each annual visit, observed (line) against the 90% interval across the replicates (band, median dashed). Every observed proportion lies inside its interval.
 
 ![Categorical predictive check of the ordered language item](figures/vpc-lng.svg)
+
+The 3PL recall item (`REC`) is a `mixed_likelihood` of a Bernoulli and a point mass at 1, both discrete, so a categorical check reads it (issue #394): P(REC >= 1), the proportion recalled, at each annual visit. Every observed proportion lies inside its interval. The other two 3PL items (`CMD`, `NAM`) take the same check.
+
+![Categorical predictive check of the 3PL recall item](figures/vpc-rec.svg)
 
 ## Limitations
 

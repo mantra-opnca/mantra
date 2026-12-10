@@ -122,9 +122,16 @@ The last workflow is a declared refusal: `mantra information` does not take an o
 and says so by name (`does not support occasion-level random effects`). The occasion-aware expected
 information is reached through the fit's uncertainty report instead.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check is uncorrected (`correction: none`): a prediction correction reads the population prediction with every random effect at zero, which an occasion-level plan does not define, so `mantra vpc` refuses it by name, while an uncorrected check reads no population prediction (issue #393). The replicates draw a new clearance and absorption effect at each dose, as the fit does. One observed percentile of 63 (the median at 0.5 h) falls just below its interval.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
-- No predictive-check figure: `mantra vpc` refuses an occasion-level plan, even for an uncorrected check (issue #393).
 - At most one occasion-level block (plus an optional period block nested in it) and exactly one
   subject-level block are supported; a likelihood may not read an occasion effect.
 - `information`, `diagnostics` and `geometry` refuse occasion-level plans; the occasion fitter's

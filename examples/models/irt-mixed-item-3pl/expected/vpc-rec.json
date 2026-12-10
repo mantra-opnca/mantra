@@ -1,0 +1,109 @@
+{
+ "categories": [
+  ">= 1"
+ ],
+ "endpoint": "REC",
+ "notes": [
+  "fixed-estimate check: every replicate simulates the fitted estimates"
+ ],
+ "other_states": {},
+ "replicates": 200,
+ "request_digest": "sha256:214b19883dc52b327586f0847b50c120c2f10510ffed586b5f784390b617f276",
+ "schema_version": "mantra.categorical-vpc-summary/v1alpha1",
+ "strata": [
+  {
+   "bins": [
+    {
+     "lower": 0.0,
+     "observed_counts": [
+      10,
+      20
+     ],
+     "proportions": [
+      {
+       "category": ">= 1",
+       "defined_replicates": 200,
+       "lower": 0.49833333333333324,
+       "median": 0.6333333333333333,
+       "observed": 0.6666666666666666,
+       "upper": 0.8
+      }
+     ],
+     "records": 30,
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 0.0,
+     "x": 0.0
+    },
+    {
+     "lower": 1.0,
+     "observed_counts": [
+      12,
+      18
+     ],
+     "proportions": [
+      {
+       "category": ">= 1",
+       "defined_replicates": 200,
+       "lower": 0.5333333333333333,
+       "median": 0.6666666666666666,
+       "observed": 0.6,
+       "upper": 0.8016666666666662
+      }
+     ],
+     "records": 30,
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 1.0,
+     "x": 1.0
+    },
+    {
+     "lower": 2.0,
+     "observed_counts": [
+      8,
+      22
+     ],
+     "proportions": [
+      {
+       "category": ">= 1",
+       "defined_replicates": 200,
+       "lower": 0.5666666666666667,
+       "median": 0.7,
+       "observed": 0.7333333333333333,
+       "upper": 0.8333333333333334
+      }
+     ],
+     "records": 30,
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 2.0,
+     "x": 2.0
+    },
+    {
+     "lower": 3.0,
+     "observed_counts": [
+      9,
+      21
+     ],
+     "proportions": [
+      {
+       "category": ">= 1",
+       "defined_replicates": 200,
+       "lower": 0.5666666666666667,
+       "median": 0.7,
+       "observed": 0.7,
+       "upper": 0.8666666666666667
+      }
+     ],
+     "records": 30,
+     "simulated_absent": 0,
+     "simulated_expected": 6000,
+     "upper": 3.0,
+     "x": 3.0
+    }
+   ],
+   "name": "all"
+  }
+ ],
+ "time_unit": "a"
+}
