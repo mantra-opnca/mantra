@@ -603,9 +603,13 @@ def prepared_counters_block(report, before):
         # more pass per subject at the final point and so one more binding where a model binds a
         # covariate. Everything before that pass is the work the earlier count was taken on.
         audit = row["subjects"] if old["covariate_plan_binds"] else 0
-        if row["covariate_plan_binds"] != old["covariate_plan_binds"] + audit:
+        # Issue #392: a single-level fit's closing evaluation also searches every mode from the
+        # prior mean, one more evaluation at the final point, whose binds the test counts apart.
+        closing = row.get("closing_prior_mean_binds", 0)
+        if row["covariate_plan_binds"] != old["covariate_plan_binds"] + audit + closing:
             fail(f"`{row['workload']}`: covariate_plan_binds changed by other than the closing "
-                 "audit's one per subject, so the two fits did different work")
+                 "audit's one per subject and the closing evaluation's prior-mean start, so the "
+                 "two fits did different work")
         rows.append([row["workload"], row["subjects"], f"{row['covariate_plan_binds']:,}"]
                     + [f"{old[key]:,} to {row[key]:,}"
                        for key in ("plan_body_copies", "plan_compiles", "plan_data_read_scans")])

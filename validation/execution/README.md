@@ -427,11 +427,11 @@ if they drift from this table):
 |---|---:|---:|---:|
 | Pools built | 1 | 3 | 4 |
 | Regions entered from the caller's thread | 1 | 0 | 8 |
-| Regions that inherited the enclosing one | 36 | 222 | 24 |
+| Regions that inherited the enclosing one | 37 | 228 | 24 |
 | Outer axes | 0 | 1 | 1 |
 | Outer-axis workers | 0 | 3 | 3 |
-| Leaf axes mapped | 37 | 222 | 32 |
-| Subject tasks | 1,776 | 10,656 | 1,536 |
+| Leaf axes mapped | 38 | 228 | 32 |
+| Subject tasks | 1,824 | 10,944 | 1,536 |
 | Regions opened inside a leaf task | 0 | 0 | 0 |
 | Leaf axes mapped outside every region | 0 | 0 | 0 |
 | Thread requests not honoured | 0 | 0 | 0 |
@@ -648,8 +648,8 @@ One fit of each model (rtr, 8 iterations, 2 threads unless the row says otherwis
 
 | Model | Subjects | Subject bindings | Plan bodies copied | Model compilations | Scans of what the plan reads |
 |---|---:|---:|---:|---:|---:|
-| numeric covariate (validation/covariates) | 60 | 8,266 | 0 to 0 | 2,211 to 87 | 2,229 to 105 |
-| categorical covariate (validation/categorical_covariates, sex) | 60 | 2,640 | 2,580 to 34 | 1,968 to 80 | 3,185 to 131 |
+| numeric covariate (validation/covariates) | 60 | 8,847 | 0 to 0 | 2,211 to 87 | 2,229 to 105 |
+| categorical covariate (validation/categorical_covariates, sex) | 60 | 2,700 | 2,580 to 34 | 1,968 to 80 | 3,185 to 131 |
 | no covariate (validation/basic) | 8 | 0 | 0 to 0 | 301 to 77 | 317 to 93 |
 | occasion model, 4 iterations (validation/iov_lumped_eta) | 50 | 0 | 0 to 0 | 10,516 to 226 | 2,505 to 55 |
 <!-- generated:prepared-counters:end -->
@@ -1964,11 +1964,11 @@ shared routine. They also return how many passes a lane pass computed, so a call
 what a request for lanes amounted to.
 
 <!-- generated:lane-capabilities:begin -->
-The table `lane_passes::LANE_CAPABILITIES`, which the dispatch reads, with the 583 checked-in models that compile (24 of 607 are invalid on purpose) placed in their rows: 425 of them (73%) are plans of a kernel with a lane form.
+The table `lane_passes::LANE_CAPABILITIES`, which the dispatch reads, with the 585 checked-in models that compile (24 of 609 are invalid on purpose) placed in their rows: 427 of them (73%) are plans of a kernel with a lane form.
 
 | Kernel | Plans | Lane passes | Dose records a lane pass executes | Checked-in models |
 |---|---|---|---|---:|
-| `one_compartment_linear` | all | runs on the lane loop | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop` | 270 |
+| `one_compartment_linear` | all | runs on the lane loop | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop` | 272 |
 | `mammillary_linear` | central dosing, depots, and route sets of those | runs on the lane loop | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop`, `extravascular_infusion_start`, `extravascular_infusion_stop` | 138 |
 | `mammillary_linear` | an absorption model | no lane form: each read-out sums over a dose history | none | 10 |
 | `mammillary_linear` | more peripherals than the analytical kernel solves (the matrix-exponential backend) | no lane form: a backend compilation infers (the matrix exponential past three peripherals, issue #92, or for a generic_ode proved affine, issue #139) runs the scalar loop | none | 1 |

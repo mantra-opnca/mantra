@@ -3,7 +3,8 @@
   "issue": 17,
   "rows": [
     {
-      "covariate_plan_binds": 8266,
+      "closing_prior_mean_binds": 581,
+      "covariate_plan_binds": 8847,
       "plan_body_copies": 0,
       "plan_compiles": 87,
       "plan_data_read_scans": 105,
@@ -11,7 +12,8 @@
       "workload": "numeric covariate (validation/covariates)"
     },
     {
-      "covariate_plan_binds": 2640,
+      "closing_prior_mean_binds": 60,
+      "covariate_plan_binds": 2700,
       "plan_body_copies": 34,
       "plan_compiles": 80,
       "plan_data_read_scans": 131,
@@ -19,6 +21,7 @@
       "workload": "categorical covariate (validation/categorical_covariates, sex)"
     },
     {
+      "closing_prior_mean_binds": 0,
       "covariate_plan_binds": 0,
       "plan_body_copies": 0,
       "plan_compiles": 77,
@@ -27,6 +30,7 @@
       "workload": "no covariate (validation/basic)"
     },
     {
+      "closing_prior_mean_binds": 0,
       "covariate_plan_binds": 0,
       "plan_body_copies": 0,
       "plan_compiles": 226,

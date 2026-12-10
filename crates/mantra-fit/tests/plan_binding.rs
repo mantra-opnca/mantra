@@ -27,6 +27,24 @@ fn counted<R>(operation: impl FnOnce() -> R) -> (R, ExecutionTelemetry) {
     (result, recorder.execution())
 }
 
+/// The covariate binds of one evaluation from the prior mean at a fit's reported point: what a
+/// single-level fit's closing evaluation adds by searching every mode from that second start
+/// (issue #392), so the evidence can tell it from any other change in a fit's work.
+fn cold_evaluation_binds(
+    package: &[u8],
+    fit: &FitResult,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> u64 {
+    let mut package = load_model_package(package).unwrap().package;
+    package.scientific_model = fit.model.clone();
+    let fitted = package.compile().unwrap();
+    let (evaluation, binds) =
+        counted(|| mantra_engine::evaluate_population(&fitted, population, policy));
+    evaluation.unwrap();
+    binds.covariate_plan_binds
+}
+
 #[test]
 fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
     let policy = RuntimePolicy {
@@ -44,13 +62,15 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
     // A numeric covariate: a bind sets two small maps beside the shared plan body. The body is
     // copied only where the fit itself writes a new parameter point into it, which happens per
     // candidate point, never per subject.
-    let numeric_plan = plan(include_bytes!(
-        "../../../validation/covariates/fixtures/initial_covariate.model.json"
-    ));
+    let numeric_package =
+        include_bytes!("../../../validation/covariates/fixtures/initial_covariate.model.json");
+    let numeric_plan = plan(numeric_package);
     let numeric_population = population(include_bytes!(
         "../../../validation/covariates/fixtures/population.events.json"
     ));
-    let (_, numeric) = counted(|| fit(&numeric_plan, &numeric_population));
+    let (numeric_fit, numeric) = counted(|| fit(&numeric_plan, &numeric_population));
+    let numeric_cold =
+        cold_evaluation_binds(numeric_package, &numeric_fit, &numeric_population, &policy);
     let subjects = numeric_population.subjects.len() as u64;
     assert!(numeric.covariate_plan_binds > 100 * subjects);
     assert!(
@@ -65,13 +85,21 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
     // copies the body. The rewritten body is kept per set of levels, so the copies follow the
     // number of level sets and of candidate parameter points, not the number of subject
     // bindings (every binding used to copy: 2,580 here).
-    let categorical_plan = plan(include_bytes!(
+    let categorical_package = include_bytes!(
         "../../../validation/categorical_covariates/fixtures/initial_sex_categorical_ocl.model.json"
-    ));
+    );
+    let categorical_plan = plan(categorical_package);
     let categorical_population = population(include_bytes!(
         "../../../validation/categorical_covariates/fixtures/population_sex.events.json"
     ));
-    let (_, categorical) = counted(|| fit(&categorical_plan, &categorical_population));
+    let (categorical_fit, categorical) =
+        counted(|| fit(&categorical_plan, &categorical_population));
+    let categorical_cold = cold_evaluation_binds(
+        categorical_package,
+        &categorical_fit,
+        &categorical_population,
+        &policy,
+    );
     assert!(categorical.covariate_plan_binds > 10 * subjects);
     assert!(categorical.plan_body_copies > 0);
     assert!(
@@ -166,11 +194,17 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
 
     // The counts are deterministic, so the README's table is this test's own output: written
     // with `MANTRA_WRITE_EVIDENCE` set, compared with the committed report otherwise.
-    let row = |workload: &str, population: &SegmentedPopulation, snapshot: &ExecutionTelemetry| {
+    // `closing_prior_mean_binds`: the binds of the single-level closing evaluation's second
+    // start (issue #392); the occasion fitter keeps its warm closing evaluation.
+    let row = |workload: &str,
+               population: &SegmentedPopulation,
+               snapshot: &ExecutionTelemetry,
+               closing_prior_mean_binds: u64| {
         serde_json::json!({
             "workload": workload,
             "subjects": population.subjects.len(),
             "covariate_plan_binds": snapshot.covariate_plan_binds,
+            "closing_prior_mean_binds": closing_prior_mean_binds,
             "plan_body_copies": snapshot.plan_body_copies,
             "plan_compiles": snapshot.plan_compiles,
             "plan_data_read_scans": snapshot.plan_data_read_scans,
@@ -181,12 +215,13 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
         "stage": 2,
         "fit": "rtr, 8 iterations, 2 threads",
         "rows": [
-            row("numeric covariate (validation/covariates)", &numeric_population, &numeric),
+            row("numeric covariate (validation/covariates)", &numeric_population, &numeric,
+                numeric_cold),
             row("categorical covariate (validation/categorical_covariates, sex)",
-                &categorical_population, &categorical),
-            row("no covariate (validation/basic)", &plain_population, &plain),
+                &categorical_population, &categorical, categorical_cold),
+            row("no covariate (validation/basic)", &plain_population, &plain, 0),
             row("occasion model, 4 iterations (validation/iov_lumped_eta)",
-                &occasion_population, &occasion),
+                &occasion_population, &occasion, 0),
         ],
     });
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
