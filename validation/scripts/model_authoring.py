@@ -335,7 +335,7 @@ class Study:
         status = report["status"]
         self.claim("its report says the model is not ready and lists every missing declaration",
                    status["ready"] is False and [f["code"] for f in status["missing"]]
-                   == ["no_component", "no_random_effects", "no_endpoint"],
+                   == ["no_component", "no_endpoint"],
                    missing=[f["code"] for f in status["missing"]],
                    next=[self.placeholder(n) for n in status["next"]])
         before = m.read_bytes()
