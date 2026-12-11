@@ -432,7 +432,7 @@ class Study:
         refuse("a report built here", None, "document", "new", "--schema", "vpc-summary",
                "--draft", sc / "never.draft.json", expect=("not built by hand", "a command writes it"))
         stage = sc / "stage.json"
-        stage.write_text(json.dumps({"schema_version": "mantra.composition-stage/v1alpha1"}) + "\n")
+        stage.write_bytes((json.dumps({"schema_version": "mantra.composition-stage/v1alpha1"}) + "\n").encode())
         refuse("a version two contracts share, with no key", None, "document", "check", "--file", stage,
                expect=("composition-stage", "composition-stage-record", "--schema"))
         for path in (sc / "never.json", sc / "never.draft.json"):
@@ -452,7 +452,7 @@ class Study:
             rows_out = [r.split(",") for r in records]
             edit(rows_out)
             path = self.scratch / f"{name}.csv"
-            path.write_text("\n".join([header] + [",".join(r) for r in rows_out]) + "\n")
+            path.write_bytes(("\n".join([header] + [",".join(r) for r in rows_out]) + "\n").encode())
             done = self.raw("document", "check", "--file", binding, "--context", f"data={path}")
             report = json.loads(done.stdout) if done.stdout.strip().startswith("{") else {}
             found = diagnostics(report, "context")
@@ -555,7 +555,7 @@ class Study:
                 f'invisible(mantra_document_export(d, file.path(scratch, "{name}.r.json")))',
             ]
         script = self.scratch / "build.R"
-        script.write_text("\n".join(lines) + "\n")
+        script.write_bytes(("\n".join(lines) + "\n").encode())
         done = subprocess.run(["Rscript", str(script), str(self.scratch)], cwd=self.root,
                               capture_output=True, text=True)
         rows = []
