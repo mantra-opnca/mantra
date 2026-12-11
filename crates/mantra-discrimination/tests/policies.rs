@@ -734,3 +734,51 @@ fn a_left_out_endpoint_s_residual_parameters_are_held_and_its_records_dropped() 
         .to_string()
         .contains("model a is declared restricted but estimates 7 coordinates against the"));
 }
+
+/// Issue #386: a hidden chain whose every member endpoint is left out has no record either, so its
+/// own residual parameters (logits) are held beside the member's; a chain with a member kept is
+/// estimated. Fails under a leave-out that holds only endpoints' residual ranges.
+#[test]
+fn a_chain_with_every_member_left_out_holds_its_own_parameters() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/hidden_markov_shared_chain_bivariate.model.json");
+    let mut document: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let model = &mut document["scientific_model"];
+    // PRO leaves the chain: a plain normal endpoint, and the FEV1-PRO correlation goes with it.
+    model["endpoints"][1]["likelihood"] =
+        serde_json::json!({"kind": "additive_normal", "sigma_add": "SIG_P"});
+    model["hidden_markov_chains"][0]["correlations"] = serde_json::json!([]);
+    model["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|p| !matches!(p["id"].as_str(), Some("SHIFT_P" | "RHO_R" | "RHO_E")));
+    let package = mantra_model::load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package;
+    let plan = package.compile().unwrap();
+    let chain = &plan.hidden_markov_chains[0];
+    let residual = plan.residual_parameter_ids();
+    let logits: Vec<String> = residual[chain.residual_range.clone()]
+        .iter()
+        .map(|id| id.0.clone())
+        .collect();
+    assert!(!logits.is_empty());
+
+    let policy = RuntimePolicy::default();
+    let mut request = request("endpoint_smoke.request.json");
+    request.leave_out_endpoints = vec!["FEV1".into()];
+    let pair = Pair::new(&package, &package, &request, &policy).unwrap();
+    for held in &pair.held_for_left_out {
+        for logit in &logits {
+            assert!(held.contains(logit), "{logit} not held: {held:?}");
+        }
+        assert!(held.iter().any(|id| id == "SIG_F"), "{held:?}");
+        assert!(!held.iter().any(|id| id == "SIG_P"), "{held:?}");
+    }
+    request.leave_out_endpoints = vec!["PRO".into()];
+    let pair = Pair::new(&package, &package, &request, &policy).unwrap();
+    for held in &pair.held_for_left_out {
+        assert_eq!(held, &vec!["SIG_P".to_string()]);
+    }
+}

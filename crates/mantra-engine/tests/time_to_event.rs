@@ -87,6 +87,11 @@ fn typed() -> ExecutableModelPlan {
 /// Subjects `s1..`, each a bolus at 0, its end of follow-up, and `record` (a JSON object without
 /// subject or row).
 fn population(records: &[Value]) -> SegmentedPopulation {
+    population_following_up(records, FOLLOW_UP)
+}
+
+/// [`population`] with every subject's end of follow-up at `follow_up`.
+fn population_following_up(records: &[Value], follow_up: f64) -> SegmentedPopulation {
     let mut all = Vec::new();
     for (index, record) in records.iter().enumerate() {
         let subject = format!("s{}", index + 1);
@@ -100,7 +105,7 @@ fn population(records: &[Value]) -> SegmentedPopulation {
         );
         all.push(json!({"subject": subject, "time": 0.0, "order": null,
             "source_row": 3 * index + 1, "kind": "covariate_value", "covariate": "FU",
-            "value": FOLLOW_UP}));
+            "value": follow_up}));
         all.push(tte);
     }
     let document: CanonicalEventDocument = serde_json::from_value(json!({
@@ -360,4 +365,49 @@ fn a_time_to_event_likelihood_compiles_only_with_its_hazard_as_the_prediction() 
     document["scientific_model"]["endpoints"][0]["prediction"] = json!("central_concentration");
     let error = compile(&document).unwrap_err();
     assert!(error.contains("its prediction is its hazard"), "{error}");
+}
+
+/// The simulation failure a stochastic simulation of `plan` over `population` reports.
+fn simulation_failure(plan: &ExecutableModelPlan, population: &SegmentedPopulation) -> String {
+    simulate_population_stochastic(
+        plan,
+        population,
+        &SimulationConfig {
+            seed: 1,
+            generic_ode_solver: solver(),
+            ..SimulationConfig::default()
+        },
+        &RuntimePolicy::default(),
+        "h",
+    )
+    .map(|report| report.simulation_failure.unwrap_or_default())
+    .unwrap_or_else(|error| error.to_string())
+}
+
+/// Fails under a simulator that root-finds a cumulative hazard that falls: `H0 - B A` is negative
+/// from the dose on (`0.02 - 0.004 * 100`), which is no hazard, so no event time is drawn from it.
+#[test]
+fn a_hazard_that_goes_negative_is_refused_where_the_cumulative_hazard_falls() {
+    let mut document = package(
+        json!({"kind": "time_to_event", "end_of_follow_up": "FU"}),
+        false,
+    );
+    document["scientific_model"]["interface"]["outputs"][0]["expression"] = json!({"op": "add",
+        "args": [fixed("H0"), {"op": "negate", "arg": {"op": "multiply",
+            "args": [fixed("B"), {"op": "state", "id": "A"}]}}]});
+    let plan = compile(&document).unwrap();
+    let error = simulation_failure(&plan, &population(&[event_at(10.0)]));
+    assert!(
+        error.contains("the hazard of time_to_event endpoint EVENT is negative after time 0"),
+        "{error}"
+    );
+}
+
+#[test]
+fn an_end_of_follow_up_at_the_state_start_is_refused_by_name() {
+    let error = simulation_failure(&typed(), &population_following_up(&[event_at(10.0)], 0.0));
+    assert!(
+        error.contains("end of follow-up 0 (covariate FU) is not after the state start 0"),
+        "{error}"
+    );
 }

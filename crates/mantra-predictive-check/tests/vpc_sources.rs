@@ -591,3 +591,37 @@ fn a_hidden_markov_endpoint_with_a_discrete_emission_is_refused_by_name() {
         "{error}"
     );
 }
+
+/// An observed record naming an endpoint the fitted model does not have is refused with its
+/// subject and row, never dropped from the observed side of the check.
+#[test]
+fn an_observed_record_of_an_undeclared_endpoint_is_refused_with_its_row() {
+    let fitted = package(SHARED_CHAIN);
+    let plan = fitted.compile().unwrap();
+    let hash = fitted.semantic_hash().unwrap();
+    let mut population = population(SHARED_CHAIN_EVENTS);
+    let simulation = simulate(&plan, &population, config(), &hash);
+    let subject = population.subjects[0].subject.0.clone();
+    let record = population.subjects[0]
+        .events
+        .iter_mut()
+        .find(|record| record.endpoint.is_some())
+        .unwrap();
+    record.endpoint = Some(mantra_types::SemanticId("NOPE".into()));
+    let row = record.source_row;
+    let request = VpcRequest {
+        endpoint: Some("FEV1".into()),
+        ..request()
+    };
+    let error = vpc(
+        sources(&plan, &hash, &population, &simulation),
+        &request,
+        &RuntimePolicy::default(),
+    )
+    .unwrap_err();
+    assert!(
+        error.starts_with(&format!("subject {subject} row {row}: ")),
+        "{error}"
+    );
+    assert!(error.contains("NOPE"), "{error}");
+}

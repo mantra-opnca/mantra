@@ -352,14 +352,32 @@ impl<'t> Span<'t> {
     }
 
     /// `name = value` as its name and value, or none for a positional value.
-    fn named(&self) -> Option<(&'t str, Span<'t>)> {
-        let end = self
-            .text
-            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '.'))?;
+    /// A name that is not a word (a map key with a space, say) is a string, as the writer
+    /// prints it: `"mu value" = 1`.
+    fn named(&self) -> Option<(String, Span<'t>)> {
+        let (name, end) = if self.text.starts_with('"') {
+            let bytes = self.text.as_bytes();
+            let mut i = 1;
+            while i < bytes.len() && bytes[i] != b'"' {
+                i += if bytes[i] == b'\\' { 2 } else { 1 };
+            }
+            let end = (i + 1).min(self.text.len());
+            (serde_json::from_str::<String>(&self.text[..end]).ok()?, end)
+        } else {
+            let end = self
+                .text
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '.'))?;
+            let word = &self.text[..end];
+            if end == 0 || !is_word(word) {
+                return None;
+            }
+            (word.to_string(), end)
+        };
         let rest = &self.text[end..];
         let eq = end + (rest.len() - rest.trim_start().len());
-        (end > 0 && self.text[eq..].starts_with('=') && is_word(&self.text[..end]))
-            .then(|| (&self.text[..end], self.sub(eq + 1, self.text.len())))
+        self.text[eq..]
+            .starts_with('=')
+            .then(|| (name, self.sub(eq + 1, self.text.len())))
     }
 
     /// The span as a call `name(...)`: its name and the inside of the parentheses.
@@ -538,23 +556,28 @@ impl Reader<'_> {
         }
         // A shape no tag names (a list, a record, a free string, a boolean): the first
         // alternative of that shape.
-        let mut last = None;
+        let (mut last, mut tried) = (None, 0);
         for alternative in &resolved {
             if internal_tag(alternative).is_some() || external_tag(alternative).is_some() {
                 continue;
             }
+            tried += 1;
             match self.value(span, alternative) {
                 Ok(value) => return Ok(value),
                 Err(error) => last = Some(error),
             }
         }
-        Err(last.unwrap_or_else(|| {
-            span.error(format!(
+        // A refusal inside the value (a field of a record, an item of a list) says more than the
+        // union does; one at the value itself, after several alternatives, names them all (an
+        // enum the grammar writes as several word alternatives, such as the distribution families).
+        match last {
+            Some(error) if tried == 1 || error.column != span.offset + 1 => Err(error),
+            _ => Err(span.error(format!(
                 "`{}` is none of {}",
                 span.text,
                 tag_words(&resolved).join(", ")
-            ))
-        }))
+            ))),
+        }
     }
 
     /// `name = value, ...` against a struct's properties (or a map's values); `tag` names the
@@ -590,6 +613,7 @@ impl Reader<'_> {
                     accepted()
                 )));
             };
+            let name = name.as_str();
             let field_schema = match (properties.and_then(|p| p.get(name)), map_values) {
                 (Some(field), _) if Some(name) != tag_field => field,
                 (None, Some(values)) => values,
@@ -843,5 +867,259 @@ fn scalar(value: &Value, out: &mut String) {
     match value {
         Value::String(s) if is_word(s) => out.push_str(s),
         other => out.push_str(&other.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bivariate() -> Declarations {
+        let bytes = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../fixtures/hidden_markov_shared_chain_bivariate.model.json"
+        ))
+        .unwrap();
+        Declarations::of_value(&serde_json::from_slice(&bytes).unwrap())
+    }
+
+    fn refusal(name: &str, text: &str) -> (usize, String) {
+        let error = parse_value(name, text, &bivariate()).expect_err(text);
+        (error.column, error.message)
+    }
+
+    const SIGMA: &str = "parameters = {mu = prediction(), sigma = SIG_F}";
+
+    #[test]
+    fn a_tag_the_grammar_does_not_have_is_refused_with_every_kind() {
+        let (column, message) = refusal("ObservationLikelihood", "nonsense(x = 1)");
+        assert_eq!(column, 1);
+        assert!(
+            message.starts_with("`nonsense` is not one of additive_normal(...), "),
+            "{message}"
+        );
+        assert!(
+            message.ends_with(", hidden_markov_member(...)"),
+            "{message}"
+        );
+        let (_, message) = refusal("ObservationLikelihood", "[1, 2]");
+        assert!(
+            message.starts_with("`[1, 2]` is none of additive_normal(...)"),
+            "{message}"
+        );
+    }
+
+    /// Fails under a union that reports only its last alternative's refusal: the distribution
+    /// families are a list of words and several single words, and a rule's lifecycle two words,
+    /// so a wrong word was refused as "not one of ordered_logistic" and "one of per_anchor".
+    #[test]
+    fn a_word_outside_an_enum_of_several_alternatives_names_every_word() {
+        let text = format!("distribution(family = sideways, {SIGMA})");
+        let (column, message) = refusal("ObservationLikelihood", &text);
+        assert_eq!(column, 23);
+        assert!(
+            message.starts_with("`sideways` is none of normal, student_t, "),
+            "{message}"
+        );
+        assert!(
+            message.contains("gamma_mean") && message.contains("ordered_logistic"),
+            "{message}"
+        );
+        for family in ["[normal]", "{a = 1}"] {
+            let text = format!("distribution(family = {family}, {SIGMA})");
+            let (_, message) = refusal("ObservationLikelihood", &text);
+            assert!(
+                message.starts_with(&format!("`{family}` is none of normal, ")),
+                "{message}"
+            );
+        }
+        let rule = "{id = r, trigger = state_start(), lifecycle = 3, events = []}";
+        assert_eq!(
+            refusal("ModelEventRule", rule),
+            (47, "`3` is none of once, per_anchor".to_string())
+        );
+    }
+
+    #[test]
+    fn a_malformed_record_is_refused_at_its_column() {
+        let fields = "its fields: correlations, id, initial, states, transition_rates, transitions";
+        for (name, text, column, message) in [
+            (
+                "ObservationLikelihood",
+                format!("distribution(family = normal, , {SIGMA})"),
+                31,
+                "an empty item between commas".to_string(),
+            ),
+            (
+                "ObservationLikelihood",
+                format!("distribution(family = , {SIGMA})"),
+                22,
+                "a value is missing".to_string(),
+            ),
+            (
+                "ObservationLikelihood",
+                format!("distribution(family = normal, {SIGMA}, bogus = 1)"),
+                80,
+                "`distribution` has no field `bogus`; its fields: family, parameters".to_string(),
+            ),
+            (
+                "ObservationLikelihood",
+                format!("distribution(family = normal, family = normal, {SIGMA})"),
+                31,
+                "`family` is given twice".to_string(),
+            ),
+            (
+                "ObservationLikelihood",
+                format!("distribution({SIGMA})"),
+                14,
+                "`distribution` needs `family`; its fields: family, parameters".to_string(),
+            ),
+            (
+                "ObservationLikelihood",
+                "distribution(normal)".to_string(),
+                14,
+                "`distribution` takes `field = value`; its fields: family, parameters".to_string(),
+            ),
+            (
+                "HiddenMarkovChain",
+                "{id = c}".to_string(),
+                2,
+                format!("the record needs `states`; {fields}"),
+            ),
+            (
+                "HiddenMarkovChain",
+                "{c}".to_string(),
+                2,
+                format!("the record takes `field = value`; {fields}"),
+            ),
+            (
+                "HiddenMarkovChain",
+                "[c]".to_string(),
+                1,
+                "a list where a record `{field = value, ...}` goes".to_string(),
+            ),
+            (
+                "HiddenMarkovChain",
+                "c".to_string(),
+                1,
+                "`c` where a record `{field = value, ...}` goes".to_string(),
+            ),
+            (
+                "HiddenMarkovChain",
+                "{id = \"c\\q\"}".to_string(),
+                7,
+                "`\"c\\q\"` is not a string".to_string(),
+            ),
+            (
+                "HiddenMarkovChain",
+                "{id = 3}".to_string(),
+                7,
+                "`3` where a word or a string goes".to_string(),
+            ),
+            (
+                "ModelEventRegister",
+                "{id = x, initial = \"no\"}".to_string(),
+                20,
+                "`\"no\"` where a number goes".to_string(),
+            ),
+            (
+                "ModelEventRegister",
+                "{id = x, initial = {a = 1}}".to_string(),
+                20,
+                "a record where a number goes".to_string(),
+            ),
+        ] {
+            assert_eq!(refusal(name, &text), (column, message), "{text}");
+        }
+    }
+
+    #[test]
+    fn an_expression_refusal_is_placed_in_the_whole_text() {
+        let rule = "{id = r, trigger = threshold(expression = A / V_i, direction = falling, \
+                    threshold = 1), events = []}";
+        let (column, message) = refusal("ModelEventRule", rule);
+        assert_eq!(&rule[column - 1..column], "A");
+        assert!(message.starts_with("`A` is not declared"), "{message}");
+    }
+
+    /// Fails under a split that counts a bracket or quote inside a string.
+    #[test]
+    fn brackets_and_quotes_inside_a_string_do_not_split_the_text() {
+        let rule = r#"{id = r, trigger = state_start(), events = [{action = dose(administration = iv, amount = 1), delay = 1, unit = {symbol = "m)g\",["}}]}"#;
+        let value = parse_value("ModelEventRule", rule, &bivariate()).unwrap();
+        assert_eq!(value["events"][0]["unit"]["symbol"], "m)g\",[");
+    }
+
+    /// Fails under a reader that takes only a bare word before `=`: the writer quotes a map key
+    /// that is not a word, and `show` must read back what it prints.
+    #[test]
+    fn a_quoted_field_name_reads_back_as_the_writer_prints_it() {
+        let value = serde_json::json!({
+            "kind": "distribution", "family": "normal",
+            "parameters": {"mu value": {"constant": {"value": 1}}, "sigma": {"residual": {"id": "SIG_F"}}},
+        });
+        let d = bivariate();
+        let text = print_value("ObservationLikelihood", &value, &d);
+        assert_eq!(
+            text,
+            r#"distribution(family = normal, parameters = {"mu value" = 1, sigma = SIG_F})"#
+        );
+        assert_eq!(
+            parse_value("ObservationLikelihood", &text, &d).unwrap(),
+            value
+        );
+    }
+
+    #[test]
+    fn the_writer_prints_what_no_alternative_fits_as_json_and_skips_unknown_fields() {
+        let d = Declarations::default();
+        for (family, printed) in [
+            (serde_json::json!(3), "3"),
+            (serde_json::json!(true), "true"),
+            (serde_json::json!([1, 2]), "[1,2]"),
+            (serde_json::json!({"a": 1}), r#"{"a":1}"#),
+            (Value::Null, "null"),
+        ] {
+            let value = serde_json::json!({
+                "kind": "distribution", "family": family, "parameters": {}, "unknown": 2,
+            });
+            assert_eq!(
+                print_value("ObservationLikelihood", &value, &d),
+                format!("distribution(family = {printed}, parameters = {{}})")
+            );
+        }
+    }
+
+    #[test]
+    fn a_value_the_grammar_reads_but_the_type_refuses_names_its_definition() {
+        let d = bivariate();
+        for (name, text, word) in [
+            (
+                "ObservationLikelihood",
+                format!("distribution(family = normal, {SIGMA})"),
+                "likelihood",
+            ),
+            (
+                "ModelEventRule",
+                "{id = r, trigger = state_start(), events = []}".into(),
+                "model-event rule",
+            ),
+            (
+                "ModelEventRegister",
+                "{id = x, initial = 0}".into(),
+                "model-event register",
+            ),
+            ("RuleLifecycle", "once".into(), "declaration"),
+        ] {
+            let error = parse::<u8>(name, &text, &d).expect_err(&text);
+            assert!(
+                error
+                    .message
+                    .starts_with(&format!("not a {word} the grammar accepts: ")),
+                "{name}: {}",
+                error.message
+            );
+        }
+        assert_eq!(word_of_definition("HiddenMarkovChain"), "hidden chain");
     }
 }

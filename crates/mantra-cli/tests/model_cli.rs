@@ -1644,3 +1644,106 @@ fn a_fit_through_an_output_port_keeps_the_closed_form_model_and_its_uncertainty(
     );
     assert!((a - b).abs() <= 1e-6 * b.abs(), "{a} against {b}");
 }
+
+/// Issue #396: a shared hidden chain, a model-event rule and a rule register are written as text,
+/// `show` prints each in the form the command reads, and each removal gives back the model the
+/// addition started from.
+#[test]
+fn a_chain_a_rule_and_a_register_round_trip_through_their_text_forms() {
+    let dir = scratch("chain-rule-register");
+    let oral = "fixtures/one_compartment_oral.model.json";
+    let original: Value = serde_json::from_slice(&fs::read(root().join(oral)).unwrap()).unwrap();
+    let chain = "{id = DISEASE, states = [calm, flare], initial = [{state = calm}, {state = flare, \
+                 logit = -2.0}], transitions = [{from = calm, to = [{state = calm}, {state = flare, \
+                 logit = -3.0}]}, {from = flare, to = [{state = calm, logit = -1.0}, {state = flare}]}]}";
+    let rule =
+        "{id = EXTRA, trigger = state_start(), events = [{delay = 2.0, unit = {symbol = h}, \
+                action = dose(administration = extravascular, amount = 5.0)}]}";
+    let with = dir.join("with.model.json");
+    let with = with.to_str().unwrap();
+    let back = dir.join("back.model.json");
+    let back = back.to_str().unwrap();
+    let scientific = |path: &str| -> Value {
+        serde_json::from_slice::<Value>(&fs::read(path).unwrap()).unwrap()["scientific_model"]
+            .clone()
+    };
+
+    edit(&[
+        "model",
+        "add-hidden-chain",
+        oral,
+        "--chain",
+        chain,
+        "--output",
+        with,
+    ]);
+    let shown = text(&["model", "show", with]);
+    assert!(shown.contains("hidden chains (1)"), "{shown}");
+    assert!(shown.contains("states = [calm, flare]"), "{shown}");
+    edit(&[
+        "model",
+        "remove-hidden-chain",
+        with,
+        "DISEASE",
+        "--output",
+        back,
+    ]);
+    assert_eq!(scientific(back), original["scientific_model"]);
+
+    edit(&[
+        "model",
+        "add-model-event",
+        oral,
+        "--rule",
+        rule,
+        "--output",
+        with,
+    ]);
+    let shown = text(&["model", "show", with]);
+    assert!(shown.contains("model-event rules (1)"), "{shown}");
+    assert!(shown.contains("trigger = state_start()"), "{shown}");
+    edit(&[
+        "model",
+        "remove-model-event",
+        with,
+        "EXTRA",
+        "--output",
+        back,
+    ]);
+    assert_eq!(scientific(back), original["scientific_model"]);
+
+    edit(&[
+        "model",
+        "add-model-event-register",
+        oral,
+        "DOSES",
+        "--initial",
+        "0",
+        "--output",
+        with,
+    ]);
+    assert_eq!(
+        scientific(with)["model_event_registers"],
+        serde_json::json!([{"id": "DOSES", "initial": 0.0}])
+    );
+    edit(&[
+        "model",
+        "remove-model-event-register",
+        with,
+        "DOSES",
+        "--output",
+        back,
+    ]);
+    assert_eq!(scientific(back), original["scientific_model"]);
+
+    // A rule reading a name the model does not declare is refused at the flag, with its column.
+    let refused = failure(&[
+        "model", "add-model-event", oral, "--rule",
+        "{id = R, trigger = threshold(expression = NOPE, direction = falling, threshold = 1), events = []}",
+    ]);
+    assert!(
+        refused.contains("--rule: column 43: `NOPE` is not declared"),
+        "{refused}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
