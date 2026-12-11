@@ -903,6 +903,10 @@ pub fn result_kind(command: &str) -> &'static str {
         // `plot render` writes the image it is given with `--output` and prints its rendering
         // record (issue #87): `--output` is not the report's destination.
         "plot render" => "file",
+        // The document leaves that write a document at `--output` print their report (issue
+        // #384); `schemas` and `show` print text unless `--format json`.
+        "document export" | "document migrate" | "document build" => "file",
+        "document schemas" | "document show" => "text",
         name if name.starts_with("model ") => "model",
         _ => "report",
     }

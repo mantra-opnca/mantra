@@ -13,7 +13,7 @@ use crate::schema::{SchemaGraph, Unsupported};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
@@ -529,6 +529,24 @@ pub struct Listing {
     pub context: Vec<ContextRole>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub consumers: Vec<Consumer>,
+    /// The fields reachable from the root (each property of each object, once per schema node).
+    pub fields: usize,
+    /// How many of `fields` carry a description, on the property or on the schema it refers to.
+    pub described_fields: usize,
+}
+
+/// One schema keyword over the entries listed: where it is used and whether the builder
+/// supports it (an unsupported keyword makes its entry's authoring `refused`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct KeywordUse {
+    /// The keyword; a `format` value as `format:NAME`.
+    pub keyword: String,
+    pub supported: bool,
+    /// Schema nodes that use it, over the entries listed.
+    pub nodes: usize,
+    /// Entries that use it.
+    pub entries: usize,
 }
 
 /// `mantra.document-catalog/v1alpha1`: the registered contracts, filtered.
@@ -541,10 +559,13 @@ pub struct CatalogListing {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub shared_versions: BTreeMap<String, Vec<String>>,
     pub entries: Vec<Listing>,
+    /// Every schema keyword the listed entries use, with its support state.
+    pub vocabulary: Vec<KeywordUse>,
 }
 
 impl Entry {
     pub fn listing(&self) -> Listing {
+        let described = self.graph().described_properties();
         Listing {
             key: self.key.clone(),
             schema_id: self.schema_id.clone(),
@@ -562,6 +583,8 @@ impl Entry {
             },
             context: self.context.clone(),
             consumers: self.consumers.clone(),
+            fields: described.len(),
+            described_fields: described.iter().filter(|(_, d)| *d).count(),
         }
     }
 }
@@ -581,15 +604,31 @@ impl Catalog {
     }
 
     pub fn listing(&self, keep: impl Fn(&Entry) -> bool) -> CatalogListing {
+        let kept: Vec<&Entry> = self.entries.iter().filter(|e| keep(e)).collect();
+        let mut vocabulary: BTreeMap<String, KeywordUse> = BTreeMap::new();
+        for entry in &kept {
+            let graph = entry.graph();
+            let unsupported: BTreeSet<String> =
+                graph.unsupported().into_iter().map(|u| u.keyword).collect();
+            for (keyword, nodes) in graph.keyword_counts() {
+                let used = vocabulary
+                    .entry(keyword.clone())
+                    .or_insert_with(|| KeywordUse {
+                        keyword: keyword.clone(),
+                        supported: true,
+                        nodes: 0,
+                        entries: 0,
+                    });
+                used.nodes += nodes;
+                used.entries += 1;
+                used.supported &= !unsupported.contains(&keyword);
+            }
+        }
         CatalogListing {
             schema_version: DOCUMENT_CATALOG_SCHEMA.into(),
             shared_versions: self.shared_versions(),
-            entries: self
-                .entries
-                .iter()
-                .filter(|e| keep(e))
-                .map(Entry::listing)
-                .collect(),
+            entries: kept.into_iter().map(Entry::listing).collect(),
+            vocabulary: vocabulary.into_values().collect(),
         }
     }
 }

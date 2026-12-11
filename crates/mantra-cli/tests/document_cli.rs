@@ -93,6 +93,51 @@ fn the_catalog_lists_every_generated_schema_once() {
     // The pair that shares a version is named, never one of them picked.
     let shared = &listing["shared_versions"];
     assert!(shared.to_string().contains("composition-stage-record"));
+    // Every keyword the contracts use is listed with its support state, and every entry counts
+    // its described fields.
+    let vocabulary = listing["vocabulary"].as_array().unwrap();
+    let used = |k: &str| vocabulary.iter().find(|v| v["keyword"] == k).cloned();
+    assert_eq!(used("$ref").unwrap()["supported"], true);
+    assert_eq!(used("oneOf").unwrap()["supported"], true);
+    for entry in entries {
+        assert!(
+            entry["described_fields"].as_u64() <= entry["fields"].as_u64(),
+            "{entry}"
+        );
+    }
+    let vpc = entries.iter().find(|e| e["key"] == "vpc-request").unwrap();
+    assert_eq!(vpc["described_fields"], vpc["fields"]);
+}
+
+#[test]
+fn a_union_is_shown_as_its_alternatives() {
+    // The union at `--at` itself needs no choice; a field below it does.
+    let view = ok(&[
+        "document",
+        "show",
+        "--schema",
+        "vpc-request",
+        "--at",
+        "/binning",
+        "--format",
+        "json",
+    ]);
+    let labels: Vec<&str> = view["node"]["alternatives"]["options"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(labels, ["edges", "equal_count", "distinct_x", "binless"]);
+    let below = refused(&[
+        "document",
+        "show",
+        "--schema",
+        "vpc-request",
+        "--at",
+        "/binning/kind",
+    ]);
+    assert!(below.contains("choice_unresolved"), "{below}");
 }
 
 #[test]
@@ -222,7 +267,8 @@ fn kinds_are_what_the_author_says() {
     ok(&["document", "set", d, "/simulated_lloq", "--null"]);
     assert_eq!(instance(&draft)["simulated_lloq"], Value::Null);
     ok(&["document", "set", d, "/simulated_lloq", "--number", "0"]);
-    assert_eq!(instance(&draft)["simulated_lloq"], json!(0));
+    // A field that holds a double reads `0` as `0.0`, as its owner writes it.
+    assert_eq!(instance(&draft)["simulated_lloq"], json!(0.0));
     ok(&["document", "unset", d, "/simulated_lloq"]);
     assert!(instance(&draft).get("simulated_lloq").is_none());
     // An enum takes only its listed values.

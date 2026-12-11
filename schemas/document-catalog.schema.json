@@ -109,6 +109,38 @@
       ],
       "type": "object"
     },
+    "KeywordUse": {
+      "additionalProperties": false,
+      "description": "One schema keyword over the entries listed: where it is used and whether the builder\nsupports it (an unsupported keyword makes its entry's authoring `refused`).",
+      "properties": {
+        "entries": {
+          "description": "Entries that use it.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "keyword": {
+          "description": "The keyword; a `format` value as `format:NAME`.",
+          "type": "string"
+        },
+        "nodes": {
+          "description": "Schema nodes that use it, over the entries listed.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "supported": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "keyword",
+        "supported",
+        "nodes",
+        "entries"
+      ],
+      "type": "object"
+    },
     "Listing": {
       "additionalProperties": false,
       "description": "One entry, listed.",
@@ -127,6 +159,18 @@
             "$ref": "#/$defs/ContextRole"
           },
           "type": "array"
+        },
+        "described_fields": {
+          "description": "How many of `fields` carry a description, on the property or on the schema it refers to.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fields": {
+          "description": "The fields reachable from the root (each property of each object, once per schema node).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
         },
         "key": {
           "type": "string"
@@ -160,7 +204,9 @@
         "role",
         "authoring",
         "owner_type",
-        "layers"
+        "layers",
+        "fields",
+        "described_fields"
       ],
       "type": "object"
     },
@@ -259,11 +305,19 @@
       },
       "description": "Versions held by more than one entry, with the keys holding each: identified only by an\nexplicit key.",
       "type": "object"
+    },
+    "vocabulary": {
+      "description": "Every schema keyword the listed entries use, with its support state.",
+      "items": {
+        "$ref": "#/$defs/KeywordUse"
+      },
+      "type": "array"
     }
   },
   "required": [
     "schema_version",
-    "entries"
+    "entries",
+    "vocabulary"
   ],
   "title": "MANTRA document catalog",
   "type": "object"

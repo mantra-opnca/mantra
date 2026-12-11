@@ -39,6 +39,16 @@ parity_cases <- function() {
   count_events <- "validation/vpc/fixtures/counts.events.json"
   nca_events <- "validation/nca_check/fixtures/observed.events.json"
   oral_model <- file.path(fx, "one_compartment_oral.model.json")
+  # `mantra document` (issue #384): a committed draft copied into a case's own directory, so each
+  # side edits its own copy.
+  vpc_binless <- "validation/vpc/fixtures/requests/binless_kernel.json"
+  legacy_plot <- "validation/project/fixtures/plot_spec_event_timeline.v1alpha1.json"
+  document_paths <- "^(draft|output|next|repair)$"
+  draft_copy <- function(out, name = "document-vpc.draft.json") {
+    path <- file.path(out, "draft.json")
+    if (!file.exists(path)) file.copy(file.path(parity, name), path)
+    path
+  }
   # The keys of a `mantra model` report that carry each side's own path: the file read and
   # written, and (issue #336) the draft status's repair commands, which name the file to edit.
   model_paths <- "^(model|output|next|repair)$"
@@ -132,6 +142,98 @@ parity_cases <- function() {
     case("validate-data", "validate-data",
       function(out) mantra::mantra_validate_data(file.path(fx, "one_compartment_oral.events.v1alpha1.json")),
       function(out) c("validate-data", file.path(fx, "one_compartment_oral.events.v1alpha1.json"))),
+    # `mantra document` (issue #384): every leaf but the terminal-only `build`. An editing leaf
+    # edits its own copy of a committed draft (`draft.json`), so the draft bytes are compared;
+    # the keys that carry each side's own path (`draft`, `output`, and the repair commands in
+    # `next` and `repair`) are volatile.
+    case("document-schemas", "document schemas",
+      function(out) mantra::mantra_document_schemas(role = "input"),
+      function(out) c("document", "schemas", "--role", "input"),
+      report = "stdout"),
+    case("document-schemas-json", "document schemas",
+      function(out) mantra::mantra_document_schemas(consumer = "vpc:request", format = "json"),
+      function(out) c("document", "schemas", "--consumer", "vpc:request", "--format", "json"),
+      report = "stdout"),
+    case("document-show", "document show",
+      function(out) mantra::mantra_document_show(schema = "vpc-request", at = "/binning"),
+      function(out) c("document", "show", "--schema", "vpc-request", "--at", "/binning"),
+      report = "stdout"),
+    case("document-show-file", "document show",
+      function(out) mantra::mantra_document_show(file = vpc_binless, format = "json"),
+      function(out) c("document", "show", "--file", vpc_binless, "--format", "json"),
+      report = "stdout"),
+    case("document-check", "document check",
+      function(out) mantra::mantra_document_check(file.path(fx, "one_compartment_oral.binding.json"),
+        context = c(data = file.path(fx, "one_compartment_oral.csv"))),
+      function(out) c("document", "check", "--file", file.path(fx, "one_compartment_oral.binding.json"),
+        "--context", paste0("data=", file.path(fx, "one_compartment_oral.csv")))),
+    case("document-new", "document new",
+      function(out) mantra::mantra_document_new("vpc-request", file.path(out, "draft.json")),
+      function(out) c("document", "new", "--schema", "vpc-request", "--draft", file.path(out, "draft.json")),
+      report = "stdout", files = "draft.json", volatile = document_paths),
+    case("document-open", "document open",
+      function(out) mantra::mantra_document_open(vpc_binless, file.path(out, "draft.json")),
+      function(out) c("document", "open", "--file", vpc_binless, "--draft", file.path(out, "draft.json")),
+      report = "stdout", files = "draft.json", volatile = document_paths),
+    case("document-set", "document set",
+      function(out) mantra::mantra_document_set(draft_copy(out), "/interval", number = 0.9),
+      function(out) c("document", "set", draft_copy(out), "/interval", "--number", "0.9"),
+      report = "stdout", files = "draft.json", volatile = document_paths),
+    case("document-set-string", "document set",
+      function(out) mantra::mantra_document_set(draft_copy(out), "/design_assumptions", string = "007"),
+      function(out) c("document", "set", draft_copy(out), "/design_assumptions", "--string", "007"),
+      report = "stdout", files = "draft.json", volatile = document_paths),
+    case("document-unset", "document unset",
+      function(out) mantra::mantra_document_unset(draft_copy(out), "/simulated_lloq"),
+      function(out) c("document", "unset", draft_copy(out), "/simulated_lloq"),
+      report = "stdout", files = "draft.json", volatile = document_paths),
+    case("document-choose", "document choose",
+      function(out) mantra::mantra_document_choose(draft_copy(out), "/binning", "equal_count",
+        discard = TRUE),
+      function(out) c("document", "choose", draft_copy(out), "/binning", "equal_count", "--discard"),
+      report = "stdout", files = "draft.json", volatile = document_paths),
+    case("document-insert", "document insert",
+      function(out) mantra::mantra_document_insert(draft_copy(out), "/quantiles/-", number = 0.25),
+      function(out) c("document", "insert", draft_copy(out), "/quantiles/-", "--number", "0.25"),
+      report = "stdout", files = "draft.json", volatile = document_paths),
+    case("document-remove", "document remove",
+      function(out) mantra::mantra_document_remove(draft_copy(out), "/quantiles/0"),
+      function(out) c("document", "remove", draft_copy(out), "/quantiles/0"),
+      report = "stdout", files = "draft.json", volatile = document_paths),
+    case("document-move", "document move",
+      function(out) mantra::mantra_document_move(draft_copy(out), "/quantiles/0", "/quantiles/1"),
+      function(out) c("document", "move", draft_copy(out), "/quantiles/0", "/quantiles/1"),
+      report = "stdout", files = "draft.json", volatile = document_paths),
+    case("document-import", "document import",
+      function(out) mantra::mantra_document_import(draft_copy(out), "/correction",
+        json = file.path(parity, "document-correction.json")),
+      function(out) c("document", "import", draft_copy(out), "/correction",
+        "--json", file.path(parity, "document-correction.json")),
+      report = "stdout", files = "draft.json", volatile = document_paths),
+    case("document-apply", "document apply",
+      function(out) mantra::mantra_document_apply(draft_copy(out, "document-vpc-complete.draft.json"),
+        ops = file.path(parity, "document.ops.json")),
+      function(out) c("document", "apply", draft_copy(out, "document-vpc-complete.draft.json"),
+        "--ops", file.path(parity, "document.ops.json")),
+      report = "stdout", files = "draft.json", volatile = document_paths),
+    case("document-status", "document status",
+      function(out) mantra::mantra_document_status(draft_copy(out, "document-vpc-complete.draft.json")),
+      function(out) c("document", "status", draft_copy(out, "document-vpc-complete.draft.json")),
+      report = "stdout", volatile = document_paths),
+    case("document-prompt", "document prompt",
+      function(out) mantra::mantra_document_prompt(draft_copy(out), answer = "kernel_quantile"),
+      function(out) c("document", "prompt", draft_copy(out), "--answer", "kernel_quantile"),
+      report = "stdout", files = "draft.json", volatile = document_paths),
+    case("document-export", "document export",
+      function(out) mantra::mantra_document_export(draft_copy(out, "document-vpc-complete.draft.json"),
+        file.path(out, "request.json")),
+      function(out) c("document", "export", draft_copy(out, "document-vpc-complete.draft.json"),
+        "--output", file.path(out, "request.json")),
+      report = "stdout", files = "request.json", volatile = document_paths),
+    case("document-migrate", "document migrate",
+      function(out) mantra::mantra_document_migrate(legacy_plot, file.path(out, "figure.json")),
+      function(out) c("document", "migrate", "--file", legacy_plot, "--output", file.path(out, "figure.json")),
+      report = "stdout", files = "figure.json", volatile = document_paths),
     # `mantra model` (issue #59): every editing leaf edits a committed fixture into `edited.json`
     # (`--output`, so the fixture stays), its report on stdout; the keys that carry each side's
     # own paths (`model`, `output`) are volatile.

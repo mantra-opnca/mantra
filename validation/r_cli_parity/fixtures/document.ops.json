@@ -1,0 +1,23 @@
+[
+  {
+    "op": "choose",
+    "path": "/x",
+    "alternative": "time_after_dose"
+  },
+  {
+    "op": "set",
+    "path": "/interval",
+    "value": {
+      "type": "number",
+      "value": 0.8
+    }
+  },
+  {
+    "op": "insert",
+    "path": "/quantiles/-",
+    "value": {
+      "type": "number",
+      "value": 0.25
+    }
+  }
+]

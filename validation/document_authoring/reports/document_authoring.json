@@ -1,0 +1,4523 @@
+{
+  "schema_version": "mantra.document-authoring-report/v1alpha1",
+  "usability_study": "not run (owner decision on issue #384); the transcripts are the evidence",
+  "workflows": [
+    {
+      "name": "binding",
+      "key": "data-binding",
+      "target": "fixtures/one_compartment_oral.binding.json",
+      "commands": [
+        "mantra document new --schema data-binding --draft '$SCRATCH/binding.draft.json'",
+        "mantra document set '$SCRATCH/binding.draft.json' /id --string one-compartment-oral-long-form",
+        "mantra document set '$SCRATCH/binding.draft.json' /columns/id --string ID",
+        "mantra document set '$SCRATCH/binding.draft.json' /columns/time --string TIME",
+        "mantra document set '$SCRATCH/binding.draft.json' /columns/evid --string EVID",
+        "mantra document set '$SCRATCH/binding.draft.json' /columns/amt --string AMT",
+        "mantra document set '$SCRATCH/binding.draft.json' /columns/dv --string DV",
+        "mantra document set '$SCRATCH/binding.draft.json' /columns/mdv --string MDV",
+        "mantra document set '$SCRATCH/binding.draft.json' /columns/cens --string CENS",
+        "mantra document set '$SCRATCH/binding.draft.json' /columns/lloq --string LLOQ",
+        "mantra document set '$SCRATCH/binding.draft.json' /columns/order --string ORDER",
+        "mantra document set '$SCRATCH/binding.draft.json' /event_codes/0 --string observation",
+        "mantra document set '$SCRATCH/binding.draft.json' /event_codes/1 --string dose",
+        "mantra document choose '$SCRATCH/binding.draft.json' /mdv_mapping BooleanStateMapping",
+        "mantra document insert '$SCRATCH/binding.draft.json' /mdv_mapping/true_values/- --string 1",
+        "mantra document insert '$SCRATCH/binding.draft.json' /mdv_mapping/false_values/- --string 0",
+        "mantra document set '$SCRATCH/binding.draft.json' /mdv_mapping/blank_is_false --boolean false",
+        "mantra document choose '$SCRATCH/binding.draft.json' /cens_mapping BooleanStateMapping",
+        "mantra document insert '$SCRATCH/binding.draft.json' /cens_mapping/true_values/- --string 1",
+        "mantra document insert '$SCRATCH/binding.draft.json' /cens_mapping/false_values/- --string 0",
+        "mantra document set '$SCRATCH/binding.draft.json' /cens_mapping/blank_is_false --boolean false",
+        "mantra document set '$SCRATCH/binding.draft.json' /default_route --string extravascular",
+        "mantra document set '$SCRATCH/binding.draft.json' /units/time/source_unit --string h",
+        "mantra document set '$SCRATCH/binding.draft.json' /units/time/canonical_unit --string h",
+        "mantra document set '$SCRATCH/binding.draft.json' /units/time/factor --number 1.0",
+        "mantra document set '$SCRATCH/binding.draft.json' /units/amount/source_unit --string mg",
+        "mantra document set '$SCRATCH/binding.draft.json' /units/amount/canonical_unit --string mg",
+        "mantra document set '$SCRATCH/binding.draft.json' /units/amount/factor --number 1.0",
+        "mantra document set '$SCRATCH/binding.draft.json' /units/concentration/source_unit --string mg/L",
+        "mantra document set '$SCRATCH/binding.draft.json' /units/concentration/canonical_unit --string mg/L",
+        "mantra document set '$SCRATCH/binding.draft.json' /units/concentration/factor --number 1.0",
+        "mantra document set '$SCRATCH/binding.draft.json' /units/rate/source_unit --string mg/h",
+        "mantra document set '$SCRATCH/binding.draft.json' /units/rate/canonical_unit --string mg/h",
+        "mantra document set '$SCRATCH/binding.draft.json' /units/rate/factor --number 1.0",
+        "mantra document status '$SCRATCH/binding.draft.json'",
+        "mantra document export '$SCRATCH/binding.draft.json' --output '$SCRATCH/binding.json'",
+        "mantra bind-data fixtures/one_compartment_oral.csv --binding '$SCRATCH/binding.json' --output '$SCRATCH/bound.events.json'"
+      ],
+      "claims": [
+        {
+          "claim": "the draft is complete",
+          "holds": true,
+          "evidence": {
+            "missing": [],
+            "unresolved": []
+          }
+        },
+        {
+          "claim": "the export is the committed document, value for value and kind for kind",
+          "holds": true,
+          "evidence": {
+            "differences": []
+          }
+        }
+      ],
+      "widened": [],
+      "edits": 33,
+      "sha256": "6e6a2a664f5c3d7321410c9ee91fea6f4df22bcfe9a74db4a614d6400cf2a977",
+      "consumer": "mantra bind-data fixtures/one_compartment_oral.csv --binding '$SCRATCH/binding.json' --output '$SCRATCH/bound.events.json'"
+    },
+    {
+      "name": "vpc",
+      "key": "vpc-request",
+      "target": "validation/vpc/fixtures/requests/vpc.json",
+      "commands": [
+        "mantra document new --schema vpc-request --draft '$SCRATCH/vpc.draft.json'",
+        "mantra document choose '$SCRATCH/vpc.draft.json' /x time",
+        "mantra document choose '$SCRATCH/vpc.draft.json' /binning distinct_x",
+        "mantra document set '$SCRATCH/vpc.draft.json' /binning/maximum --integer 20",
+        "mantra document insert '$SCRATCH/vpc.draft.json' /quantiles/- --number 0.05",
+        "mantra document insert '$SCRATCH/vpc.draft.json' /quantiles/- --number 0.5",
+        "mantra document insert '$SCRATCH/vpc.draft.json' /quantiles/- --number 0.95",
+        "mantra document set '$SCRATCH/vpc.draft.json' /quantile_type --string type7",
+        "mantra document set '$SCRATCH/vpc.draft.json' /interval --number 0.9",
+        "mantra document choose '$SCRATCH/vpc.draft.json' /correction none",
+        "mantra document set '$SCRATCH/vpc.draft.json' /simulated_lloq --number 0.05",
+        "mantra document set '$SCRATCH/vpc.draft.json' /minimum_records --integer 5",
+        "mantra document set '$SCRATCH/vpc.draft.json' /design_assumptions --string 'dosing and sampling as recorded; no dropout; no adaptive dosing'",
+        "mantra document set '$SCRATCH/vpc.draft.json' /failure_policy --string keep_in_denominator",
+        "mantra document status '$SCRATCH/vpc.draft.json'",
+        "mantra document export '$SCRATCH/vpc.draft.json' --output '$SCRATCH/vpc.json'",
+        "mantra vpc validation/plotting/fixtures/golden_bundle/model/package.json validation/plotting/fixtures/golden_bundle/events.json --fit validation/plotting/fixtures/golden_bundle --simulation '$SCRATCH/golden.simulation.json' --request '$SCRATCH/vpc.json' --output '$SCRATCH/vpc.summary.json'"
+      ],
+      "claims": [
+        {
+          "claim": "the draft is complete",
+          "holds": true,
+          "evidence": {
+            "missing": [],
+            "unresolved": []
+          }
+        },
+        {
+          "claim": "the export is the committed document, value for value and kind for kind",
+          "holds": true,
+          "evidence": {
+            "differences": []
+          }
+        }
+      ],
+      "widened": [],
+      "edits": 13,
+      "sha256": "95db64cd132f44a51d4d5f9511aa37e5fad6dc2470b1f86cd07b788d4ee48259",
+      "consumer": "mantra vpc validation/plotting/fixtures/golden_bundle/model/package.json validation/plotting/fixtures/golden_bundle/events.json --fit validation/plotting/fixtures/golden_bundle --simulation '$SCRATCH/golden.simulation.json' --request '$SCRATCH/vpc.json' --output '$SCRATCH/vpc.summary.json'"
+    },
+    {
+      "name": "vpc-binless",
+      "key": "vpc-request",
+      "target": "validation/vpc/fixtures/requests/binless_kernel.json",
+      "commands": [
+        "mantra document new --schema vpc-request --draft '$SCRATCH/vpc-binless.draft.json'",
+        "mantra document choose '$SCRATCH/vpc-binless.draft.json' /x time",
+        "mantra document choose '$SCRATCH/vpc-binless.draft.json' /binning binless",
+        "mantra document set '$SCRATCH/vpc-binless.draft.json' /binning/grid_points --integer 49",
+        "mantra document choose '$SCRATCH/vpc-binless.draft.json' /binning/method kernel_quantile",
+        "mantra document choose '$SCRATCH/vpc-binless.draft.json' /binning/method/bandwidth silverman",
+        "mantra document insert '$SCRATCH/vpc-binless.draft.json' /quantiles/- --number 0.05",
+        "mantra document insert '$SCRATCH/vpc-binless.draft.json' /quantiles/- --number 0.5",
+        "mantra document insert '$SCRATCH/vpc-binless.draft.json' /quantiles/- --number 0.95",
+        "mantra document set '$SCRATCH/vpc-binless.draft.json' /quantile_type --string type7",
+        "mantra document set '$SCRATCH/vpc-binless.draft.json' /interval --number 0.9",
+        "mantra document choose '$SCRATCH/vpc-binless.draft.json' /correction none",
+        "mantra document set '$SCRATCH/vpc-binless.draft.json' /simulated_lloq --number 0.05",
+        "mantra document set '$SCRATCH/vpc-binless.draft.json' /minimum_records --integer 5",
+        "mantra document set '$SCRATCH/vpc-binless.draft.json' /design_assumptions --string 'dosing and sampling as recorded; no dropout; no adaptive dosing'",
+        "mantra document set '$SCRATCH/vpc-binless.draft.json' /failure_policy --string keep_in_denominator",
+        "mantra document status '$SCRATCH/vpc-binless.draft.json'",
+        "mantra document export '$SCRATCH/vpc-binless.draft.json' --output '$SCRATCH/vpc-binless.json'",
+        "mantra vpc validation/plotting/fixtures/golden_bundle/model/package.json validation/plotting/fixtures/golden_bundle/events.json --fit validation/plotting/fixtures/golden_bundle --simulation '$SCRATCH/golden.simulation.json' --request '$SCRATCH/vpc-binless.json' --output '$SCRATCH/vpc-binless.summary.json'"
+      ],
+      "claims": [
+        {
+          "claim": "the draft is complete",
+          "holds": true,
+          "evidence": {
+            "missing": [],
+            "unresolved": []
+          }
+        },
+        {
+          "claim": "the export is the committed document, value for value and kind for kind",
+          "holds": true,
+          "evidence": {
+            "differences": []
+          }
+        }
+      ],
+      "widened": [],
+      "edits": 15,
+      "sha256": "77f6f0fa10083e89a1c0aa6d892320e6585ad7c8793f9e0179f7fdd30a4402e0",
+      "consumer": "mantra vpc validation/plotting/fixtures/golden_bundle/model/package.json validation/plotting/fixtures/golden_bundle/events.json --fit validation/plotting/fixtures/golden_bundle --simulation '$SCRATCH/golden.simulation.json' --request '$SCRATCH/vpc-binless.json' --output '$SCRATCH/vpc-binless.summary.json'"
+    },
+    {
+      "name": "vpc-categorical",
+      "key": "categorical-vpc-request",
+      "target": "validation/vpc/fixtures/requests/categorical_counts_stratified.json",
+      "commands": [
+        "mantra document new --schema categorical-vpc-request --draft '$SCRATCH/vpc-categorical.draft.json'",
+        "mantra document choose '$SCRATCH/vpc-categorical.draft.json' /x time",
+        "mantra document choose '$SCRATCH/vpc-categorical.draft.json' /binning edges",
+        "mantra document insert '$SCRATCH/vpc-categorical.draft.json' /binning/edges/- --integer 0",
+        "mantra document insert '$SCRATCH/vpc-categorical.draft.json' /binning/edges/- --number 1.5",
+        "mantra document insert '$SCRATCH/vpc-categorical.draft.json' /binning/edges/- --integer 6",
+        "mantra document insert '$SCRATCH/vpc-categorical.draft.json' /binning/edges/- --integer 24",
+        "mantra document set '$SCRATCH/vpc-categorical.draft.json' /binning/closed --string left",
+        "mantra document choose '$SCRATCH/vpc-categorical.draft.json' /categories counts",
+        "mantra document set '$SCRATCH/vpc-categorical.draft.json' /categories/maximum --integer 2",
+        "mantra document set '$SCRATCH/vpc-categorical.draft.json' /quantile_type --string type7",
+        "mantra document set '$SCRATCH/vpc-categorical.draft.json' /interval --number 0.9",
+        "mantra document set '$SCRATCH/vpc-categorical.draft.json' /minimum_records --integer 5",
+        "mantra document set '$SCRATCH/vpc-categorical.draft.json' /design_assumptions --string 'doses and sampling as recorded; no dropout'",
+        "mantra document set '$SCRATCH/vpc-categorical.draft.json' /failure_policy --string keep_in_denominator",
+        "mantra document choose '$SCRATCH/vpc-categorical.draft.json' /stratify Stratify",
+        "mantra document set '$SCRATCH/vpc-categorical.draft.json' /stratify/covariate --string DOSEGRP",
+        "mantra document status '$SCRATCH/vpc-categorical.draft.json'",
+        "mantra document export '$SCRATCH/vpc-categorical.draft.json' --output '$SCRATCH/vpc-categorical.json'",
+        "mantra vpc validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/vpc/fixtures/counts.events.json --simulation '$SCRATCH/counts.simulation.json' --request '$SCRATCH/vpc-categorical.json' --output '$SCRATCH/vpc-categorical.summary.json'"
+      ],
+      "claims": [
+        {
+          "claim": "the draft is complete",
+          "holds": true,
+          "evidence": {
+            "missing": [],
+            "unresolved": []
+          }
+        },
+        {
+          "claim": "the export is the committed document, value for value and kind for kind",
+          "holds": true,
+          "evidence": {
+            "differences": []
+          }
+        }
+      ],
+      "widened": [
+        "/binning/edges/0",
+        "/binning/edges/2",
+        "/binning/edges/3"
+      ],
+      "edits": 16,
+      "sha256": "4383b7683d3d7a6523c67bb012fc0b1bcbe112c297a9cf011592e48f07a9058c",
+      "consumer": "mantra vpc validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/vpc/fixtures/counts.events.json --simulation '$SCRATCH/counts.simulation.json' --request '$SCRATCH/vpc-categorical.json' --output '$SCRATCH/vpc-categorical.summary.json'"
+    },
+    {
+      "name": "vpc-survival",
+      "key": "survival-vpc-request",
+      "target": "validation/vpc/fixtures/requests/survival.json",
+      "commands": [
+        "mantra document new --schema survival-vpc-request --draft '$SCRATCH/vpc-survival.draft.json'",
+        "mantra document insert '$SCRATCH/vpc-survival.draft.json' /times/- --number 0.0",
+        "mantra document insert '$SCRATCH/vpc-survival.draft.json' /times/- --number 0.5",
+        "mantra document insert '$SCRATCH/vpc-survival.draft.json' /times/- --number 1.0",
+        "mantra document insert '$SCRATCH/vpc-survival.draft.json' /times/- --number 1.5",
+        "mantra document insert '$SCRATCH/vpc-survival.draft.json' /times/- --number 2.0",
+        "mantra document insert '$SCRATCH/vpc-survival.draft.json' /times/- --number 2.5",
+        "mantra document insert '$SCRATCH/vpc-survival.draft.json' /times/- --number 3.0",
+        "mantra document insert '$SCRATCH/vpc-survival.draft.json' /times/- --number 3.5",
+        "mantra document insert '$SCRATCH/vpc-survival.draft.json' /times/- --number 4.0",
+        "mantra document insert '$SCRATCH/vpc-survival.draft.json' /times/- --number 4.5",
+        "mantra document insert '$SCRATCH/vpc-survival.draft.json' /times/- --number 5.0",
+        "mantra document insert '$SCRATCH/vpc-survival.draft.json' /times/- --number 5.5",
+        "mantra document insert '$SCRATCH/vpc-survival.draft.json' /times/- --number 6.0",
+        "mantra document insert '$SCRATCH/vpc-survival.draft.json' /times/- --number 6.5",
+        "mantra document insert '$SCRATCH/vpc-survival.draft.json' /times/- --number 7.0",
+        "mantra document insert '$SCRATCH/vpc-survival.draft.json' /times/- --number 7.5",
+        "mantra document insert '$SCRATCH/vpc-survival.draft.json' /times/- --number 8.0",
+        "mantra document set '$SCRATCH/vpc-survival.draft.json' /administrative_censoring --number 8.0",
+        "mantra document set '$SCRATCH/vpc-survival.draft.json' /quantile_type --string type7",
+        "mantra document set '$SCRATCH/vpc-survival.draft.json' /interval --number 0.9",
+        "mantra document set '$SCRATCH/vpc-survival.draft.json' /design_assumptions --string 'every subject followed for 8 h; no other dropout'",
+        "mantra document set '$SCRATCH/vpc-survival.draft.json' /failure_policy --string keep_in_denominator",
+        "mantra document status '$SCRATCH/vpc-survival.draft.json'",
+        "mantra document export '$SCRATCH/vpc-survival.draft.json' --output '$SCRATCH/vpc-survival.json'",
+        "mantra vpc validation/tte/fixtures/weibull_ph_right_censored.model.json validation/vpc/fixtures/event_times.events.json --simulation '$SCRATCH/events.simulation.json' --request '$SCRATCH/vpc-survival.json' --output '$SCRATCH/vpc-survival.summary.json'"
+      ],
+      "claims": [
+        {
+          "claim": "the draft is complete",
+          "holds": true,
+          "evidence": {
+            "missing": [],
+            "unresolved": []
+          }
+        },
+        {
+          "claim": "the export is the committed document, value for value and kind for kind",
+          "holds": true,
+          "evidence": {
+            "differences": []
+          }
+        }
+      ],
+      "widened": [],
+      "edits": 22,
+      "sha256": "552bad46522aed257fb8e6d6d96c9e9d58c28b6ac01a79ba2ac472bc9f449d77",
+      "consumer": "mantra vpc validation/tte/fixtures/weibull_ph_right_censored.model.json validation/vpc/fixtures/event_times.events.json --simulation '$SCRATCH/events.simulation.json' --request '$SCRATCH/vpc-survival.json' --output '$SCRATCH/vpc-survival.summary.json'"
+    },
+    {
+      "name": "vpc-derived",
+      "key": "derived-metric-vpc-request",
+      "target": "validation/vpc/fixtures/requests/derived.json",
+      "commands": [
+        "mantra document new --schema derived-metric-vpc-request --draft '$SCRATCH/vpc-derived.draft.json'",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /derived/- --object",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/endpoint --string BIO",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/interpolation --string linear_trapezoid",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /derived/0/series/- --object",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/series/0/id --string cfb",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /derived/0/series/0/transform absolute_change_from_reference",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/series/0/transform/direction --string increase",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /derived/0/series/0/transform/reference observed_schedule_value",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/series/0/transform/reference/time --number 0.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /derived/0/series/- --object",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/series/1/id --string pct",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /derived/0/series/1/transform percent_change_from_reference",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/series/1/transform/direction --string increase",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /derived/0/series/1/transform/reference observed_schedule_value",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/series/1/transform/reference/time --number 0.0",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /derived/0/metrics/- first_sustained_attainment",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/metrics/0/id --string fall_25",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/metrics/0/sustained_for --number 4.0",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/metrics/0/detection --string visit_time",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/metrics/0/condition/series --string pct",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/metrics/0/condition/comparison --string less_than_or_equal",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/metrics/0/condition/threshold --number -25.0",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /derived/0/metrics/- condition_at_time",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/metrics/1/id --string responder_8h",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/metrics/1/time --number 8.0",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/metrics/1/condition/series --string cfb",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/metrics/1/condition/comparison --string less_than_or_equal",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/metrics/1/condition/threshold --number -30.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /derived/- --object",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/1/endpoint --string CP",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/1/interpolation --string linear_trapezoid",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/1/simulated_lloq --number 0.2",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /derived/1/metrics/- episodes",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/1/metrics/0/id --string cp_episode",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/1/metrics/0/detection --string visit_time",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/1/metrics/0/prevalent --string count_as_incident",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/1/metrics/0/condition/comparison --string greater_than_or_equal",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/1/metrics/0/condition/threshold --number 3.0",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /derived/1/metrics/0/events EventDefinition",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/1/metrics/0/events/exit_threshold --number 2.4",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/1/metrics/0/events/minimum_dwell --number 3.0",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /derived/1/metrics/- maximum",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/1/metrics/1/id --string cmax",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /derived/1/metrics/- duration_above",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/1/metrics/2/id --string time_above_2",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/1/metrics/2/threshold --number 2.0",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/1/metrics/2/boundary --string strict",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /derived/- --object",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/2/endpoint --string GRADE",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/2/interpolation --string linear_trapezoid",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /derived/2/metrics/- first_attainment",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/2/metrics/0/id --string grade_3",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/2/metrics/0/detection --string visit_time",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/2/metrics/0/prevalent --string count_as_incident",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/2/metrics/0/condition/comparison --string greater_than_or_equal",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/2/metrics/0/condition/threshold --number 3.0",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /derived/2/metrics/- episode_count",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/2/metrics/1/id --string grade_episodes",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/2/metrics/1/detection --string visit_time",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/2/metrics/1/prevalent --string count_as_incident",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/2/metrics/1/condition/comparison --string greater_than_or_equal",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/2/metrics/1/condition/threshold --number 3.0",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /views/- series",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/0/name --string cfb",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/0/endpoint --string BIO",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/0/series --string cfb",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /views/0/x time",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /views/0/binning distinct_x",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/0/binning/maximum --integer 10",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/0/quantiles/- --number 0.05",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/0/quantiles/- --number 0.5",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/0/quantiles/- --number 0.95",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/0/minimum_records --integer 5",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /views/- incidence",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/1/name --string fall_25",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/1/event/name --string '25% fall held 4 h'",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /views/1/event/source metric",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/1/event/source/metric --string fall_25",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/competing/- --object",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/1/competing/0/name --string dropout",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /views/1/competing/0/source endpoint_event_time",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/1/competing/0/source/endpoint --string DROP",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 0.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 1.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 2.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 3.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 4.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 5.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 6.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 7.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 8.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 9.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 10.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 11.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 12.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 13.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 14.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 15.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 16.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 17.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 18.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 19.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 20.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 21.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 22.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 23.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/1/times/- --number 24.0",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/1/administrative_censoring --number 24.0",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /views/- incidence",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/2/name --string grade_3_or_dropout",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/2/event/name --string 'grade 3 or dropout'",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /views/2/event/source first_of",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /views/2/event/source/sources/- metric",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/2/event/source/sources/0/metric --string grade_3",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /views/2/event/source/sources/- endpoint_event_time",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/2/event/source/sources/1/endpoint --string DROP",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 0.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 1.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 2.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 3.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 4.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 5.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 6.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 7.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 8.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 9.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 10.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 11.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 12.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 13.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 14.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 15.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 16.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 17.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 18.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 19.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 20.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 21.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 22.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 23.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/2/times/- --number 24.0",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/2/administrative_censoring --number 24.0",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /views/- incidence",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/3/name --string cp_episode",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/3/event/name --string 'CP >= 3 episode'",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /views/3/event/source metric",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/3/event/source/metric --string cp_episode",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 0.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 1.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 2.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 3.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 4.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 5.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 6.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 7.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 8.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 9.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 10.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 11.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 12.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 13.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 14.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 15.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 16.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 17.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 18.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 19.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 20.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 21.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 22.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 23.0",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/3/times/- --number 24.0",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/3/administrative_censoring --number 24.0",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /views/- proportion",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/4/name --string responder_8h",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/4/metric --string responder_8h",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /views/- distribution",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/5/name --string cmax",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/5/metric --string cmax",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/5/quantiles/- --number 0.1",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/5/quantiles/- --number 0.5",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/5/quantiles/- --number 0.9",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /views/- distribution",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/6/name --string time_above_2",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/6/metric --string time_above_2",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/6/quantiles/- --number 0.1",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/6/quantiles/- --number 0.5",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/6/quantiles/- --number 0.9",
+        "mantra document choose '$SCRATCH/vpc-derived.draft.json' /views/- distribution",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/7/name --string grade_episodes",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /views/7/metric --string grade_episodes",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/7/quantiles/- --number 0.5",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /views/7/quantiles/- --number 0.9",
+        "mantra document insert '$SCRATCH/vpc-derived.draft.json' /follow_up_ends_at/- --string DROP",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /quantile_type --string type7",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /interval --number 0.9",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /design_assumptions --string 'visits as recorded to each subject'\\''s dropout; dropout drawn by the model'",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /failure_policy --string keep_in_denominator",
+        "mantra document status '$SCRATCH/vpc-derived.draft.json'",
+        "mantra document export '$SCRATCH/vpc-derived.draft.json' --output '$SCRATCH/vpc-derived.json'",
+        "mantra vpc validation/vpc/fixtures/derived_endpoints.model.json validation/vpc/fixtures/derived_endpoints.events.json --simulation '$SCRATCH/derived.simulation.json' --request '$SCRATCH/vpc-derived.json' --output '$SCRATCH/vpc-derived.summary.json'"
+      ],
+      "claims": [
+        {
+          "claim": "the draft is complete",
+          "holds": true,
+          "evidence": {
+            "missing": [],
+            "unresolved": []
+          }
+        },
+        {
+          "claim": "the export is the committed document, value for value and kind for kind",
+          "holds": true,
+          "evidence": {
+            "differences": []
+          }
+        }
+      ],
+      "widened": [],
+      "edits": 198,
+      "sha256": "57734fc5979eafa30a588064627239be8840e9841ffa5fcd4d374f1fef7ba702",
+      "consumer": "mantra vpc validation/vpc/fixtures/derived_endpoints.model.json validation/vpc/fixtures/derived_endpoints.events.json --simulation '$SCRATCH/derived.simulation.json' --request '$SCRATCH/vpc-derived.json' --output '$SCRATCH/vpc-derived.summary.json'"
+    },
+    {
+      "name": "figure",
+      "key": "plot-spec",
+      "target": "validation/plotting/figures/shrinkage.figure.json",
+      "commands": [
+        "mantra document new --schema plot-spec --draft '$SCRATCH/figure.draft.json'",
+        "mantra document set '$SCRATCH/figure.draft.json' /title --string 'Eta shrinkage (SD, percent)'",
+        "mantra document set '$SCRATCH/figure.draft.json' /analysis --string eta_shrinkage",
+        "mantra document insert '$SCRATCH/figure.draft.json' /tables/- --object",
+        "mantra document set '$SCRATCH/figure.draft.json' /tables/0/id --string t0",
+        "mantra document insert '$SCRATCH/figure.draft.json' /tables/0/columns/- --object",
+        "mantra document set '$SCRATCH/figure.draft.json' /tables/0/columns/0/name --string x",
+        "mantra document choose '$SCRATCH/figure.draft.json' /tables/0/columns/0/values category",
+        "mantra document insert '$SCRATCH/figure.draft.json' /tables/0/columns/0/values/levels/- --string ETA_CL",
+        "mantra document insert '$SCRATCH/figure.draft.json' /tables/0/columns/0/values/levels/- --string ETA_V",
+        "mantra document insert '$SCRATCH/figure.draft.json' /tables/0/columns/0/values/levels/- --string ETA_KA",
+        "mantra document insert '$SCRATCH/figure.draft.json' /tables/0/columns/0/values/codes/- --integer 0",
+        "mantra document insert '$SCRATCH/figure.draft.json' /tables/0/columns/0/values/codes/- --integer 1",
+        "mantra document insert '$SCRATCH/figure.draft.json' /tables/0/columns/0/values/codes/- --integer 2",
+        "mantra document insert '$SCRATCH/figure.draft.json' /tables/0/columns/- --object",
+        "mantra document set '$SCRATCH/figure.draft.json' /tables/0/columns/1/name --string y",
+        "mantra document choose '$SCRATCH/figure.draft.json' /tables/0/columns/1/values number",
+        "mantra document insert '$SCRATCH/figure.draft.json' /tables/0/columns/1/values/data/- --number -4.4357343407704475",
+        "mantra document insert '$SCRATCH/figure.draft.json' /tables/0/columns/1/values/data/- --number -0.7965221705566128",
+        "mantra document insert '$SCRATCH/figure.draft.json' /tables/0/columns/1/values/data/- --number -2.4607845378372906",
+        "mantra document insert '$SCRATCH/figure.draft.json' /tables/0/columns/- --object",
+        "mantra document set '$SCRATCH/figure.draft.json' /tables/0/columns/2/name --string label",
+        "mantra document set '$SCRATCH/figure.draft.json' /tables/0/columns/2/role --string label",
+        "mantra document choose '$SCRATCH/figure.draft.json' /tables/0/columns/2/values text",
+        "mantra document insert '$SCRATCH/figure.draft.json' /tables/0/columns/2/values/data/- --string 'ETA_CL: empirical SD 0.1202, population SD 0.1151'",
+        "mantra document insert '$SCRATCH/figure.draft.json' /tables/0/columns/2/values/data/- --string 'ETA_V: empirical SD 0.1444, population SD 0.1433'",
+        "mantra document insert '$SCRATCH/figure.draft.json' /tables/0/columns/2/values/data/- --string 'ETA_KA: empirical SD 0.2853, population SD 0.2784'",
+        "mantra document insert '$SCRATCH/figure.draft.json' /layers/- --object",
+        "mantra document set '$SCRATCH/figure.draft.json' /layers/0/id --string l0",
+        "mantra document set '$SCRATCH/figure.draft.json' /layers/0/name --string 'sd shrinkage'",
+        "mantra document set '$SCRATCH/figure.draft.json' /layers/0/role --string other",
+        "mantra document choose '$SCRATCH/figure.draft.json' /layers/0/geom bar",
+        "mantra document set '$SCRATCH/figure.draft.json' /layers/0/geom/baseline --number 0.0",
+        "mantra document set '$SCRATCH/figure.draft.json' /layers/0/table --string t0",
+        "mantra document set '$SCRATCH/figure.draft.json' /layers/0/mapping/x --string x",
+        "mantra document set '$SCRATCH/figure.draft.json' /layers/0/mapping/y --string y",
+        "mantra document set '$SCRATCH/figure.draft.json' /layers/0/mapping/label --string label",
+        "mantra document choose '$SCRATCH/figure.draft.json' /x discrete",
+        "mantra document set '$SCRATCH/figure.draft.json' /x/label --string 'random effect'",
+        "mantra document insert '$SCRATCH/figure.draft.json' /x/levels/- --string ETA_CL",
+        "mantra document insert '$SCRATCH/figure.draft.json' /x/levels/- --string ETA_V",
+        "mantra document insert '$SCRATCH/figure.draft.json' /x/levels/- --string ETA_KA",
+        "mantra document choose '$SCRATCH/figure.draft.json' /y continuous",
+        "mantra document set '$SCRATCH/figure.draft.json' /y/label --string 'shrinkage %'",
+        "mantra document insert '$SCRATCH/figure.draft.json' /notes/- --string 'epsilon SD shrinkage 17.8% over 64 observations'",
+        "mantra document set '$SCRATCH/figure.draft.json' /provenance/model_id --string simple-population-initial",
+        "mantra document set '$SCRATCH/figure.draft.json' /provenance/model_semantic_hash --string 9d59519220c15581a7295c7bdc5d34974fe693c9797e5537c25180b764f0521b",
+        "mantra document set '$SCRATCH/figure.draft.json' /provenance/bundle_id --string run-20261101170310",
+        "mantra document set '$SCRATCH/figure.draft.json' /provenance/run_id --string run-20261101170310",
+        "mantra document choose '$SCRATCH/figure.draft.json' /provenance/builder BuilderId",
+        "mantra document set '$SCRATCH/figure.draft.json' /provenance/builder/name --string mantra-plot::eta_shrinkage",
+        "mantra document set '$SCRATCH/figure.draft.json' /provenance/builder/version --string 0.1.0",
+        "mantra document insert '$SCRATCH/figure.draft.json' /provenance/sources/- --object",
+        "mantra document set '$SCRATCH/figure.draft.json' /provenance/sources/0/kind --string run_bundle:population_diagnostics",
+        "mantra document set '$SCRATCH/figure.draft.json' /provenance/sources/0/id --string run-20261101170310",
+        "mantra document set '$SCRATCH/figure.draft.json' /provenance/sources/0/digest --string sha256:14222c025718f787283c13e8e3729ef911d31599eca3d2c078845ba0b9967f66",
+        "mantra document status '$SCRATCH/figure.draft.json'",
+        "mantra document export '$SCRATCH/figure.draft.json' --output '$SCRATCH/figure.json'",
+        "mantra plot render '$SCRATCH/figure.json' --format svg --output '$SCRATCH/figure.svg'"
+      ],
+      "claims": [
+        {
+          "claim": "the draft is complete",
+          "holds": true,
+          "evidence": {
+            "missing": [],
+            "unresolved": []
+          }
+        },
+        {
+          "claim": "the export is the committed document, value for value and kind for kind",
+          "holds": true,
+          "evidence": {
+            "differences": []
+          }
+        }
+      ],
+      "widened": [],
+      "edits": 55,
+      "sha256": "955e33da9eea8b69fdc46f1dab48f8662279393d0ec8f71112274bb4f9dfa023",
+      "consumer": "mantra plot render '$SCRATCH/figure.json' --format svg --output '$SCRATCH/figure.svg'"
+    },
+    {
+      "name": "theme",
+      "key": "plot-theme",
+      "target": "validation/plotting/fixtures/theme_light.json",
+      "commands": [
+        "mantra document new --schema plot-theme --draft '$SCRATCH/theme.draft.json'",
+        "mantra document set '$SCRATCH/theme.draft.json' /name --string light",
+        "mantra document set '$SCRATCH/theme.draft.json' /typography/family --string 'DejaVu Sans'",
+        "mantra document insert '$SCRATCH/theme.draft.json' /typography/fallback/- --string Helvetica",
+        "mantra document insert '$SCRATCH/theme.draft.json' /typography/fallback/- --string Arial",
+        "mantra document insert '$SCRATCH/theme.draft.json' /typography/fallback/- --string sans-serif",
+        "mantra document set '$SCRATCH/theme.draft.json' /typography/title --number 15.0",
+        "mantra document set '$SCRATCH/theme.draft.json' /typography/axis_title --number 12.0",
+        "mantra document set '$SCRATCH/theme.draft.json' /typography/tick --number 10.5",
+        "mantra document set '$SCRATCH/theme.draft.json' /typography/legend --number 11.0",
+        "mantra document set '$SCRATCH/theme.draft.json' /typography/strip --number 11.0",
+        "mantra document set '$SCRATCH/theme.draft.json' /typography/note --number 10.0",
+        "mantra document set '$SCRATCH/theme.draft.json' /typography/footer --number 9.0",
+        "mantra document set '$SCRATCH/theme.draft.json' /colors/background --string #FFFFFF",
+        "mantra document set '$SCRATCH/theme.draft.json' /colors/panel --string #FFFFFF",
+        "mantra document set '$SCRATCH/theme.draft.json' /colors/text --string #1A1A1A",
+        "mantra document set '$SCRATCH/theme.draft.json' /colors/muted --string #555555",
+        "mantra document set '$SCRATCH/theme.draft.json' /colors/axis --string #444444",
+        "mantra document set '$SCRATCH/theme.draft.json' /colors/grid --string #E3E3E3",
+        "mantra document set '$SCRATCH/theme.draft.json' /colors/strip_background --string #EFEFEF",
+        "mantra document set '$SCRATCH/theme.draft.json' /colors/strip_text --string #1A1A1A",
+        "mantra document set '$SCRATCH/theme.draft.json' /colors/footer --string #555555",
+        "mantra document set '$SCRATCH/theme.draft.json' /colors/watermark --string #9A9A9A",
+        "mantra document insert '$SCRATCH/theme.draft.json' /palette/qualitative/- --string #000000",
+        "mantra document insert '$SCRATCH/theme.draft.json' /palette/qualitative/- --string #0072B2",
+        "mantra document insert '$SCRATCH/theme.draft.json' /palette/qualitative/- --string #D55E00",
+        "mantra document insert '$SCRATCH/theme.draft.json' /palette/qualitative/- --string #009E73",
+        "mantra document insert '$SCRATCH/theme.draft.json' /palette/qualitative/- --string #CA73A3",
+        "mantra document insert '$SCRATCH/theme.draft.json' /palette/qualitative/- --string #5A5A5A",
+        "mantra document insert '$SCRATCH/theme.draft.json' /palette/sequential/- --string #F7FBFF",
+        "mantra document insert '$SCRATCH/theme.draft.json' /palette/sequential/- --string #9ECAE1",
+        "mantra document insert '$SCRATCH/theme.draft.json' /palette/sequential/- --string #4292C6",
+        "mantra document insert '$SCRATCH/theme.draft.json' /palette/sequential/- --string #08519C",
+        "mantra document insert '$SCRATCH/theme.draft.json' /palette/sequential/- --string #08306B",
+        "mantra document insert '$SCRATCH/theme.draft.json' /palette/diverging/- --string #B2182B",
+        "mantra document insert '$SCRATCH/theme.draft.json' /palette/diverging/- --string #EF8A62",
+        "mantra document insert '$SCRATCH/theme.draft.json' /palette/diverging/- --string #F7F7F7",
+        "mantra document insert '$SCRATCH/theme.draft.json' /palette/diverging/- --string #67A9CF",
+        "mantra document insert '$SCRATCH/theme.draft.json' /palette/diverging/- --string #2166AC",
+        "mantra document set '$SCRATCH/theme.draft.json' /lines/axis --number 1.0",
+        "mantra document set '$SCRATCH/theme.draft.json' /lines/grid --number 0.6",
+        "mantra document set '$SCRATCH/theme.draft.json' /lines/data --number 1.6",
+        "mantra document set '$SCRATCH/theme.draft.json' /lines/reference --number 1.0",
+        "mantra document set '$SCRATCH/theme.draft.json' /lines/interval --number 1.2",
+        "mantra document set '$SCRATCH/theme.draft.json' /spacing/margin --number 14.0",
+        "mantra document set '$SCRATCH/theme.draft.json' /spacing/panel_gap --number 14.0",
+        "mantra document set '$SCRATCH/theme.draft.json' /spacing/legend_gap --number 16.0",
+        "mantra document set '$SCRATCH/theme.draft.json' /spacing/marker_size --number 6.0",
+        "mantra document set '$SCRATCH/theme.draft.json' /major_grid --boolean true",
+        "mantra document set '$SCRATCH/theme.draft.json' /interval_opacity --number 0.22",
+        "mantra document set '$SCRATCH/theme.draft.json' /legend --string right",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/0/role --string observed",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/0/color --integer 0",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/0/shape --string circle",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/0/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/0/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/1/role --string predicted",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/1/color --integer 1",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/1/shape --string none",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/1/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/1/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/2/role --string population_predicted",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/2/color --integer 2",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/2/shape --string none",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/2/dash --string dashed",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/2/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/3/role --string censored",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/3/color --integer 4",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/3/shape --string triangle",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/3/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/3/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/4/role --string excluded",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/4/color --integer 2",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/4/shape --string cross",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/4/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/4/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/5/role --string missing",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/5/color --integer 5",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/5/shape --string square",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/5/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/5/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/6/role --string aggregate",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/6/color --integer 3",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/6/shape --string diamond",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/6/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/6/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/7/role --string dose",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/7/color --integer 0",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/7/shape --string arrow",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/7/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/7/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/8/role --string reset",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/8/color --integer 5",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/8/shape --string ring",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/8/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/8/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/9/role --string event",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/9/color --integer 5",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/9/shape --string plus",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/9/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/9/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/10/role --string covariate_measurement",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/10/color --integer 3",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/10/shape --string ring",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/10/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/10/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/11/role --string iteration",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/11/color --integer 1",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/11/shape --string none",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/11/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/11/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/12/role --string rejected_iteration",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/12/color --integer 2",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/12/shape --string cross",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/12/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/12/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/13/role --string eigenvalue",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/13/color --integer 1",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/13/shape --string disc",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/13/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/13/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/14/role --string failed",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/14/color --integer 2",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/14/shape --string cross",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/14/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/14/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/15/role --string estimate",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/15/color --integer 1",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/15/shape --string filled_diamond",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/15/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/15/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/16/role --string simulated",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/16/color --integer 5",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/16/shape --string disc",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/16/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/16/opacity --number 0.35",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/17/role --string observed_statistic",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/17/color --integer 0",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/17/shape --string disc",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/17/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/17/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/18/role --string simulated_statistic",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/18/color --integer 1",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/18/shape --string none",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/18/dash --string dashed",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/18/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/19/role --string reference",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/19/color --integer 5",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/19/shape --string none",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/19/dash --string dotted",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/19/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/20/role --string distribution",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/20/color --integer 1",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/20/shape --string none",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/20/dash --string solid",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/20/opacity --number 1.0",
+        "mantra document insert '$SCRATCH/theme.draft.json' /roles/- --object",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/21/role --string other",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/21/color --integer 3",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/21/shape --string filled_square",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/21/dash --string dash_dot",
+        "mantra document set '$SCRATCH/theme.draft.json' /roles/21/opacity --number 1.0",
+        "mantra document set '$SCRATCH/theme.draft.json' /footer/visible --boolean true",
+        "mantra document insert '$SCRATCH/theme.draft.json' /footer/fields/- --string title",
+        "mantra document insert '$SCRATCH/theme.draft.json' /footer/fields/- --string model",
+        "mantra document insert '$SCRATCH/theme.draft.json' /footer/fields/- --string run",
+        "mantra document insert '$SCRATCH/theme.draft.json' /footer/fields/- --string revision",
+        "mantra document insert '$SCRATCH/theme.draft.json' /footer/fields/- --string endpoint",
+        "mantra document insert '$SCRATCH/theme.draft.json' /footer/fields/- --string objective",
+        "mantra document insert '$SCRATCH/theme.draft.json' /footer/fields/- --string status",
+        "mantra document insert '$SCRATCH/theme.draft.json' /footer/fields/- --string figure_id",
+        "mantra document set '$SCRATCH/theme.draft.json' /footer/separator --string ' · '",
+        "mantra document set '$SCRATCH/theme.draft.json' /watermark/visible --boolean true",
+        "mantra document set '$SCRATCH/theme.draft.json' /watermark/opacity --number 0.12",
+        "mantra document set '$SCRATCH/theme.draft.json' /watermark/angle --number 30.0",
+        "mantra document set '$SCRATCH/theme.draft.json' /watermark/size --number 64.0",
+        "mantra document status '$SCRATCH/theme.draft.json'",
+        "mantra document export '$SCRATCH/theme.draft.json' --output '$SCRATCH/theme.json'",
+        "mantra plot render '$SCRATCH/figure.json' --theme '$SCRATCH/theme.json' --format svg --output '$SCRATCH/figure-themed.svg'"
+      ],
+      "claims": [
+        {
+          "claim": "the draft is complete",
+          "holds": true,
+          "evidence": {
+            "missing": [],
+            "unresolved": []
+          }
+        },
+        {
+          "claim": "the export is the committed document, value for value and kind for kind",
+          "holds": true,
+          "evidence": {
+            "differences": []
+          }
+        }
+      ],
+      "widened": [],
+      "edits": 196,
+      "sha256": "ad85118be51b6464b830f89539df466a4988ccf62868a27fd195c927bbf7d1ca",
+      "consumer": "mantra plot render '$SCRATCH/figure.json' --theme '$SCRATCH/theme.json' --format svg --output '$SCRATCH/figure-themed.svg'"
+    },
+    {
+      "name": "plotset",
+      "key": "plotset",
+      "target": "validation/plotsets/fixtures/plotset.json",
+      "commands": [
+        "mantra document new --schema plotset --draft '$SCRATCH/plotset.draft.json'",
+        "mantra document set '$SCRATCH/plotset.draft.json' /name --string report",
+        "mantra document set '$SCRATCH/plotset.draft.json' /description --string 'The figures of the oral one-compartment fit: observations and predictions, residuals, estimates, the fit trace and its VPC (validation/plotsets).'",
+        "mantra document set '$SCRATCH/plotset.draft.json' /theme/base --string house",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /theme/patches/- --object",
+        "mantra document set '$SCRATCH/plotset.draft.json' /theme/patches/0/footer --object",
+        "mantra document set '$SCRATCH/plotset.draft.json' /theme/patches/0/footer/fields --array",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /theme/patches/0/footer/fields/- --string title",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /theme/patches/0/footer/fields/- --string model",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /theme/patches/0/footer/fields/- --string run",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /theme/patches/0/footer/fields/- --string endpoint",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /theme/patches/0/footer/fields/- --string objective",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /theme/patches/0/footer/fields/- --string status",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /theme/patches/0/footer/fields/- --string figure_id",
+        "mantra document set '$SCRATCH/plotset.draft.json' /size/width --number 720.0",
+        "mantra document set '$SCRATCH/plotset.draft.json' /size/height --number 480.0",
+        "mantra document set '$SCRATCH/plotset.draft.json' /size/dpi --number 144.0",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /formats/- --string svg",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /formats/- --string png",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /sources/fit ref",
+        "mantra document set '$SCRATCH/plotset.draft.json' /sources/fit/name --string fit",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /sources/latest_fit latest",
+        "mantra document set '$SCRATCH/plotset.draft.json' /sources/latest_fit/analysis --string fit-analysis",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /sources/sim ref",
+        "mantra document set '$SCRATCH/plotset.draft.json' /sources/sim/name --string sim",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /sources/sim_threads4 ref",
+        "mantra document set '$SCRATCH/plotset.draft.json' /sources/sim_threads4/name --string sim-threads4",
+        "mantra document set '$SCRATCH/plotset.draft.json' /documents/vpc_request --object",
+        "mantra document set '$SCRATCH/plotset.draft.json' /documents/vpc_request/schema_version --string mantra.vpc-request/v1alpha1",
+        "mantra document set '$SCRATCH/plotset.draft.json' /documents/vpc_request/x --object",
+        "mantra document set '$SCRATCH/plotset.draft.json' /documents/vpc_request/x/kind --string time",
+        "mantra document set '$SCRATCH/plotset.draft.json' /documents/vpc_request/binning --object",
+        "mantra document set '$SCRATCH/plotset.draft.json' /documents/vpc_request/binning/kind --string distinct_x",
+        "mantra document set '$SCRATCH/plotset.draft.json' /documents/vpc_request/binning/maximum --integer 20",
+        "mantra document set '$SCRATCH/plotset.draft.json' /documents/vpc_request/quantiles --array",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /documents/vpc_request/quantiles/- --number 0.05",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /documents/vpc_request/quantiles/- --number 0.5",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /documents/vpc_request/quantiles/- --number 0.95",
+        "mantra document set '$SCRATCH/plotset.draft.json' /documents/vpc_request/quantile_type --string type7",
+        "mantra document set '$SCRATCH/plotset.draft.json' /documents/vpc_request/interval --number 0.9",
+        "mantra document set '$SCRATCH/plotset.draft.json' /documents/vpc_request/correction --object",
+        "mantra document set '$SCRATCH/plotset.draft.json' /documents/vpc_request/correction/kind --string none",
+        "mantra document set '$SCRATCH/plotset.draft.json' /documents/vpc_request/simulated_lloq --number 0.05",
+        "mantra document set '$SCRATCH/plotset.draft.json' /documents/vpc_request/minimum_records --integer 5",
+        "mantra document set '$SCRATCH/plotset.draft.json' /documents/vpc_request/design_assumptions --string 'dosing and sampling as recorded; no dropout; no adaptive dosing'",
+        "mantra document set '$SCRATCH/plotset.draft.json' /documents/vpc_request/failure_policy --string keep_in_denominator",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/- --object",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/0/name --string observations",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/0/builder --string observations",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/0/arguments/- InputArgument",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/0/arguments/0/source --string fit",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/0/arguments/- --string --diagnostics",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/0/arguments/- InputArgument",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/0/arguments/2/source --string fit",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/- --object",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/1/name --string cwres",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/1/builder --string residuals",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/1/arguments/- InputArgument",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/1/arguments/0/source --string latest_fit",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/1/arguments/- --string --kind",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/1/arguments/- --string cwres",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/1/arguments/- --string --against",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/1/arguments/- --string prediction",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/- --object",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/2/name --string forest",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/2/builder --string forest",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/2/arguments/- InputArgument",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/2/arguments/0/source --string fit",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/2/size PlotSize",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/2/size/width --number 720.0",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/2/size/height --number 360.0",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/2/size/dpi --number 144.0",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/- --object",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/3/name --string trace",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/3/builder --string trace",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/3/arguments/- InputArgument",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/3/arguments/0/source --string fit",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/3/formats/- --string svg",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/3/theme_patches/- --object",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/3/theme_patches/0/footer --object",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/3/theme_patches/0/footer/visible --boolean false",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/- --object",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/4/name --string vpc",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/4/builder --string vpc",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/4/check CheckStep",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/4/check/command --string vpc",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/4/check/arguments/- InputArgument",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/4/check/arguments/0/source --string fit",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/4/check/arguments/0/part --string model",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/4/check/arguments/- InputArgument",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/4/check/arguments/1/source --string fit",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/4/check/arguments/1/part --string events",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/4/check/arguments/- --string --fit",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/4/check/arguments/- InputArgument",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/4/check/arguments/3/source --string fit",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/4/check/arguments/- --string --simulation",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/4/check/arguments/- InputArgument",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/4/check/arguments/5/source --string sim",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/4/check/arguments/- --string --request",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/4/check/arguments/- InputArgument",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/4/check/arguments/7/document --string vpc_request",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/4/arguments/- InputArgument",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/4/arguments/0/summary --boolean true",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/- --object",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/5/name --string vpc-threads4",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/5/builder --string vpc",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/5/check CheckStep",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/5/check/command --string vpc",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/5/check/arguments/- InputArgument",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/5/check/arguments/0/source --string fit",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/5/check/arguments/0/part --string model",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/5/check/arguments/- InputArgument",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/5/check/arguments/1/source --string fit",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/5/check/arguments/1/part --string events",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/5/check/arguments/- --string --fit",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/5/check/arguments/- InputArgument",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/5/check/arguments/3/source --string fit",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/5/check/arguments/- --string --simulation",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/5/check/arguments/- InputArgument",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/5/check/arguments/5/source --string sim_threads4",
+        "mantra document insert '$SCRATCH/plotset.draft.json' /plots/5/check/arguments/- --string --request",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/5/check/arguments/- InputArgument",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/5/check/arguments/7/document --string vpc_request",
+        "mantra document choose '$SCRATCH/plotset.draft.json' /plots/5/arguments/- InputArgument",
+        "mantra document set '$SCRATCH/plotset.draft.json' /plots/5/arguments/0/summary --boolean true",
+        "mantra document set '$SCRATCH/plotset.draft.json' /aliases/run-20261101170310 --string 'base fit'",
+        "mantra document status '$SCRATCH/plotset.draft.json'",
+        "mantra document export '$SCRATCH/plotset.draft.json' --output '$SCRATCH/plotset.json'",
+        "mantra project validate-plotset --project '$SCRATCH/project' '$SCRATCH/plotset.json'",
+        "mantra document check --file '$SCRATCH/plotset.json' --context 'project=$SCRATCH/project'"
+      ],
+      "claims": [
+        {
+          "claim": "the draft is complete",
+          "holds": true,
+          "evidence": {
+            "missing": [],
+            "unresolved": []
+          }
+        },
+        {
+          "claim": "the export is the committed document, value for value and kind for kind",
+          "holds": true,
+          "evidence": {
+            "differences": []
+          }
+        },
+        {
+          "claim": "the plotset's context layer runs against the project and passes",
+          "holds": true,
+          "evidence": {
+            "layers": {
+              "parse_schema": "passed",
+              "typed_version": "passed",
+              "standalone": "passed",
+              "context": "passed",
+              "execution": "not_run"
+            }
+          }
+        }
+      ],
+      "widened": [],
+      "edits": 125,
+      "sha256": "9d78d9dcc50dc0275544f896a610c60d863f97127c5d6666236e228395da5cd1",
+      "consumer": "mantra project validate-plotset --project '$SCRATCH/project' '$SCRATCH/plotset.json'"
+    },
+    {
+      "name": "generality",
+      "key": "mie-bioequivalence-request",
+      "target": "validation/mie_bioequivalence/fixtures/typical.mie-request.json",
+      "commands": [
+        "mantra document new --schema mie-bioequivalence-request --draft '$SCRATCH/generality.draft.json'",
+        "mantra document set '$SCRATCH/generality.draft.json' /design/kind --string two_by_two_crossover",
+        "mantra document set '$SCRATCH/generality.draft.json' /design/formulation/covariate --string TRT",
+        "mantra document set '$SCRATCH/generality.draft.json' /design/formulation/test --number 1.0",
+        "mantra document set '$SCRATCH/generality.draft.json' /design/formulation/reference --number 0.0",
+        "mantra document set '$SCRATCH/generality.draft.json' /design/period/covariate --string PER",
+        "mantra document insert '$SCRATCH/generality.draft.json' /design/period/levels/- --number 0.0",
+        "mantra document insert '$SCRATCH/generality.draft.json' /design/period/levels/- --number 1.0",
+        "mantra document set '$SCRATCH/generality.draft.json' /design/period/reference --number 0.0",
+        "mantra document set '$SCRATCH/generality.draft.json' /design/sequence/covariate --string SEQ",
+        "mantra document set '$SCRATCH/generality.draft.json' /design/sequence/reference --number 0.0",
+        "mantra document insert '$SCRATCH/generality.draft.json' /design/sequence/levels/- --object",
+        "mantra document set '$SCRATCH/generality.draft.json' /design/sequence/levels/0/value --number 0.0",
+        "mantra document insert '$SCRATCH/generality.draft.json' /design/sequence/levels/0/order/- --string reference",
+        "mantra document insert '$SCRATCH/generality.draft.json' /design/sequence/levels/0/order/- --string test",
+        "mantra document insert '$SCRATCH/generality.draft.json' /design/sequence/levels/- --object",
+        "mantra document set '$SCRATCH/generality.draft.json' /design/sequence/levels/1/value --number 1.0",
+        "mantra document insert '$SCRATCH/generality.draft.json' /design/sequence/levels/1/order/- --string test",
+        "mantra document insert '$SCRATCH/generality.draft.json' /design/sequence/levels/1/order/- --string reference",
+        "mantra document insert '$SCRATCH/generality.draft.json' /effects/treatment/- --string LF_TRT",
+        "mantra document insert '$SCRATCH/generality.draft.json' /effects/treatment/- --string LKA_TRT",
+        "mantra document insert '$SCRATCH/generality.draft.json' /effects/period/- --string LF_PER",
+        "mantra document insert '$SCRATCH/generality.draft.json' /effects/period/- --string LKA_PER",
+        "mantra document insert '$SCRATCH/generality.draft.json' /effects/sequence/- --string LF_SEQ",
+        "mantra document insert '$SCRATCH/generality.draft.json' /effects/sequence/- --string LKA_SEQ",
+        "mantra document insert '$SCRATCH/generality.draft.json' /effects/absorption_parameters/- --string F_i",
+        "mantra document insert '$SCRATCH/generality.draft.json' /effects/absorption_parameters/- --string Ka_i",
+        "mantra document set '$SCRATCH/generality.draft.json' /endpoint --string DV",
+        "mantra document insert '$SCRATCH/generality.draft.json' /metrics/- --object",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/0/primary --boolean true",
+        "mantra document choose '$SCRATCH/generality.draft.json' /metrics/0/trajectory continuous_prediction",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/0/trajectory/window/start --number 0.0",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/0/trajectory/window/end --number 24.0",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/0/trajectory/event_side --string after",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/0/trajectory/end_event_side --string before",
+        "mantra document choose '$SCRATCH/generality.draft.json' /metrics/0/metric maximum",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/0/metric/id --string cmax",
+        "mantra document insert '$SCRATCH/generality.draft.json' /metrics/- --object",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/1/primary --boolean true",
+        "mantra document choose '$SCRATCH/generality.draft.json' /metrics/1/trajectory continuous_prediction",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/1/trajectory/window/start --number 0.0",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/1/trajectory/window/end --number 24.0",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/1/trajectory/event_side --string after",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/1/trajectory/end_event_side --string before",
+        "mantra document choose '$SCRATCH/generality.draft.json' /metrics/1/metric integral",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/1/metric/id --string auc_0_24",
+        "mantra document insert '$SCRATCH/generality.draft.json' /metrics/- --object",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/2/primary --boolean true",
+        "mantra document choose '$SCRATCH/generality.draft.json' /metrics/2/trajectory continuous_prediction",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/2/trajectory/window/start --number 0.0",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/2/trajectory/window/end --number 24.0",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/2/trajectory/event_side --string after",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/2/trajectory/end_event_side --string before",
+        "mantra document choose '$SCRATCH/generality.draft.json' /metrics/2/metric integral_to_infinity",
+        "mantra document set '$SCRATCH/generality.draft.json' /metrics/2/metric/id --string auc_0_inf",
+        "mantra document choose '$SCRATCH/generality.draft.json' /target typical",
+        "mantra document set '$SCRATCH/generality.draft.json' /interval/confidence_level --number 0.9",
+        "mantra document set '$SCRATCH/generality.draft.json' /interval/quantile_type --string type7",
+        "mantra document set '$SCRATCH/generality.draft.json' /limits/lower --number 0.8",
+        "mantra document set '$SCRATCH/generality.draft.json' /limits/upper --number 1.25",
+        "mantra document set '$SCRATCH/generality.draft.json' /limits/boundary --string exclusive",
+        "mantra document set '$SCRATCH/generality.draft.json' /combination --string all_primary",
+        "mantra document set '$SCRATCH/generality.draft.json' /monte_carlo/resolution --string required",
+        "mantra document set '$SCRATCH/generality.draft.json' /monte_carlo/level --number 0.95",
+        "mantra document set '$SCRATCH/generality.draft.json' /failures/max_failed_draw_fraction --number 0.0",
+        "mantra document set '$SCRATCH/generality.draft.json' /numerics/absolute_tolerance --number 1e-10",
+        "mantra document set '$SCRATCH/generality.draft.json' /numerics/relative_tolerance --number 1e-09",
+        "mantra document set '$SCRATCH/generality.draft.json' /numerics/maximum_refinements --integer 30",
+        "mantra document set '$SCRATCH/generality.draft.json' /seed --integer 237",
+        "mantra document set '$SCRATCH/generality.draft.json' /prespecification/declared --boolean true",
+        "mantra document set '$SCRATCH/generality.draft.json' /prespecification/statement --string 'the analysis model, effects, metrics, limits and rule were fixed before the simulated study was generated'",
+        "mantra document status '$SCRATCH/generality.draft.json'",
+        "mantra document export '$SCRATCH/generality.draft.json' --output '$SCRATCH/generality.json'",
+        "mantra mie-be validation/mie_bioequivalence/fixtures/analysis.model.json validation/mie_bioequivalence/fixtures/study_n24_rich.events.json '$SCRATCH/generality.json' --fit validation/mie_bioequivalence/fixtures/study_n24_rich.fit.json --scenario validation/mie_bioequivalence/fixtures/scenario.events.json --output '$SCRATCH/mie.json'"
+      ],
+      "claims": [
+        {
+          "claim": "the draft is complete",
+          "holds": true,
+          "evidence": {
+            "missing": [],
+            "unresolved": []
+          }
+        },
+        {
+          "claim": "the export is the committed document, value for value and kind for kind",
+          "holds": true,
+          "evidence": {
+            "differences": []
+          }
+        }
+      ],
+      "widened": [],
+      "edits": 70,
+      "sha256": "3d014fc288d2d097565484edfe2caad238b1c53494c2b58fe95104263beb4b3d",
+      "consumer": "mantra mie-be validation/mie_bioequivalence/fixtures/analysis.model.json validation/mie_bioequivalence/fixtures/study_n24_rich.events.json '$SCRATCH/generality.json' --fit validation/mie_bioequivalence/fixtures/study_n24_rich.fit.json --scenario validation/mie_bioequivalence/fixtures/scenario.events.json --output '$SCRATCH/mie.json'"
+    }
+  ],
+  "guided": {
+    "name": "guided",
+    "key": "vpc-request",
+    "commands": [
+      "mantra document new --schema vpc-request --draft '$SCRATCH/guided.draft.json'",
+      "mantra document prompt '$SCRATCH/guided.draft.json'",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer 1",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer binless",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer kernel_quantile",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer silverman",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer 49",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer 0.05",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer 0.5",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer 0.95",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer :done",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer type7",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer 0.9",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer none",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer 5",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer 'dosing and sampling as recorded; no dropout; no adaptive dosing'",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer keep_in_denominator",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer ':include /simulated_lloq'",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer 0.05",
+      "mantra document prompt '$SCRATCH/guided.draft.json' --answer :done",
+      "mantra document export '$SCRATCH/guided.draft.json' --output '$SCRATCH/guided.json'"
+    ],
+    "claims": [
+      {
+        "claim": "the session ends on :done with nothing left to ask",
+        "holds": true,
+        "evidence": {
+          "outcome": "done"
+        }
+      },
+      {
+        "claim": "the guided export is the typed build's export byte for byte",
+        "holds": true,
+        "evidence": {}
+      },
+      {
+        "claim": "no answer was JSON",
+        "holds": true,
+        "evidence": {}
+      }
+    ],
+    "questions": [
+      {
+        "pointer": "/x",
+        "kind": "choice",
+        "answer": "1",
+        "state": "ask"
+      },
+      {
+        "pointer": "/binning",
+        "kind": "choice",
+        "answer": "binless",
+        "state": "ask"
+      },
+      {
+        "pointer": "/binning/method",
+        "kind": "choice",
+        "answer": "kernel_quantile",
+        "state": "ask"
+      },
+      {
+        "pointer": "/binning/method/bandwidth",
+        "kind": "choice",
+        "answer": "silverman",
+        "state": "ask"
+      },
+      {
+        "pointer": "/binning/grid_points",
+        "kind": "integer",
+        "answer": "49",
+        "state": "ask"
+      },
+      {
+        "pointer": "/quantiles",
+        "kind": "element",
+        "answer": "0.05",
+        "state": "ask"
+      },
+      {
+        "pointer": "/quantiles",
+        "kind": "element",
+        "answer": "0.5",
+        "state": "ask"
+      },
+      {
+        "pointer": "/quantiles",
+        "kind": "element",
+        "answer": "0.95",
+        "state": "ask"
+      },
+      {
+        "pointer": "/quantiles",
+        "kind": "element",
+        "answer": ":done",
+        "state": "ask"
+      },
+      {
+        "pointer": "/quantile_type",
+        "kind": "string",
+        "answer": "type7",
+        "state": "ask"
+      },
+      {
+        "pointer": "/interval",
+        "kind": "number",
+        "answer": "0.9",
+        "state": "ask"
+      },
+      {
+        "pointer": "/correction",
+        "kind": "choice",
+        "answer": "none",
+        "state": "ask"
+      },
+      {
+        "pointer": "/minimum_records",
+        "kind": "integer",
+        "answer": "5",
+        "state": "ask"
+      },
+      {
+        "pointer": "/design_assumptions",
+        "kind": "string",
+        "answer": "dosing and sampling as recorded; no dropout; no adaptive dosing",
+        "state": "ask"
+      },
+      {
+        "pointer": "/failure_policy",
+        "kind": "choice",
+        "answer": "keep_in_denominator",
+        "state": "ask"
+      },
+      {
+        "pointer": null,
+        "kind": null,
+        "answer": ":include /simulated_lloq",
+        "state": "complete"
+      },
+      {
+        "pointer": "/simulated_lloq",
+        "kind": "number",
+        "answer": "0.05",
+        "state": "ask"
+      },
+      {
+        "pointer": null,
+        "kind": null,
+        "answer": ":done",
+        "state": "complete"
+      }
+    ]
+  },
+  "refusals": [
+    {
+      "refusal": "a number given as a string",
+      "command": "mantra document set '$SCRATCH/refusals.draft.json' /interval --string 0.9",
+      "message": "Error: wrong_value at /interval: a string cannot go here (expected number) (give it as a number: mantra document set $SCRATCH/refusals.draft.json '/interval' --number 0.9)",
+      "names": [
+        "/interval",
+        "--number"
+      ],
+      "wrote_nothing": true,
+      "holds": true
+    },
+    {
+      "refusal": "a fraction where the field is an integer",
+      "command": "mantra document set '$SCRATCH/refusals.draft.json' /minimum_records --number 5.5",
+      "message": "Error: wrong_value at /minimum_records: a number cannot go here (expected integer): 5.5 is not a whole number",
+      "names": [
+        "/minimum_records"
+      ],
+      "wrote_nothing": true,
+      "holds": true
+    },
+    {
+      "refusal": "an integer beyond 64 bits",
+      "command": "mantra document set '$SCRATCH/refusals.draft.json' /minimum_records --integer 18446744073709551616",
+      "message": "Error: --integer \"18446744073709551616\" is not an integer within 64 bits (-9223372036854775808 to 18446744073709551615)",
+      "names": [
+        "64 bits"
+      ],
+      "wrote_nothing": true,
+      "holds": true
+    },
+    {
+      "refusal": "a number JSON does not write",
+      "command": "mantra document set '$SCRATCH/refusals.draft.json' /interval --number .9",
+      "message": "error: invalid value '.9' for '--number <NUMBER>': \".9\" is not a JSON number (write it as JSON does: `7`, `0.5`, `-1e-3`)\n\nFor more information, try '--help'.",
+      "names": [
+        "not a JSON number"
+      ],
+      "wrote_nothing": true,
+      "holds": true
+    },
+    {
+      "refusal": "a field the contract does not have",
+      "command": "mantra document set '$SCRATCH/refusals.draft.json' /intervals --number 0.9",
+      "message": "Error: not_allowed at /intervals: \"intervals\" is not a field here; the fields are: schema_version, x, binning, quantiles, quantile_type, interval, correction, minimum_records, design_assumptions, failure_policy, endpoint, select, simulated_lloq, stratify",
+      "names": [
+        "/intervals",
+        "interval"
+      ],
+      "wrote_nothing": true,
+      "holds": true
+    },
+    {
+      "refusal": "a value outside the listed ones",
+      "command": "mantra document set '$SCRATCH/refusals.draft.json' /quantile_type --string type10",
+      "message": "Error: wrong_value at /quantile_type: this string is not allowed here: one of: type1, type2, type3, type4, type5, type6, type7, type8, type9",
+      "names": [
+        "/quantile_type",
+        "type7"
+      ],
+      "wrote_nothing": true,
+      "holds": true
+    },
+    {
+      "refusal": "an alternative switched with values that would be lost",
+      "command": "mantra document choose '$SCRATCH/refusals.draft.json' /binning edges",
+      "message": "Error: choice_discards at /binning: choosing edges drops values it does not admit: /binning/grid_points, /binning/kind (mantra document choose $SCRATCH/refusals.draft.json '/binning' edges --discard)",
+      "names": [
+        "/binning/grid_points",
+        "--discard"
+      ],
+      "wrote_nothing": true,
+      "holds": true
+    },
+    {
+      "refusal": "an edit against a stale digest",
+      "command": "mantra document set '$SCRATCH/refusals.draft.json' /interval --number 0.9 --expect-digest 0000000000000000000000000000000000000000000000000000000000000000",
+      "message": "Error: the draft this edit writes has digest 82149d2645df6fa2b86395bbc208435279a59f12998b16adb8a8928fb6ddd2d8, not the expected 0000000000000000000000000000000000000000000000000000000000000000: the draft or the operation changed since the preview; nothing was written",
+      "names": [
+        "digest"
+      ],
+      "wrote_nothing": true,
+      "holds": true
+    },
+    {
+      "refusal": "an export of an incomplete draft",
+      "command": "mantra document export '$SCRATCH/refusals.draft.json' --output '$SCRATCH/never.json'",
+      "message": "not written: $SCRATCH/never.json did not pass its check (10 problem(s); first: schema_required at (document): \"x\" is a required property)",
+      "names": [
+        "not written",
+        "schema_required"
+      ],
+      "wrote_nothing": true,
+      "holds": true
+    },
+    {
+      "refusal": "an export over an existing file",
+      "command": "mantra document export '$SCRATCH/vpc.draft.json' --output '$SCRATCH/vpc.json'",
+      "message": "Error: $SCRATCH/vpc.json exists; give --force to replace it (--preview shows what changes)",
+      "names": [
+        "--force"
+      ],
+      "wrote_nothing": true,
+      "holds": true
+    },
+    {
+      "refusal": "a guided build with no terminal",
+      "command": "mantra document build --schema vpc-request --interactive --output '$SCRATCH/never.json'",
+      "message": "Error: guided entry needs a terminal on stdin and stderr; off one, drive it with `mantra document prompt DRAFT --answer TEXT` or build with the typed operations (`mantra document new`, `set`, `choose`, ...)",
+      "names": [
+        "document prompt"
+      ],
+      "wrote_nothing": true,
+      "holds": true
+    },
+    {
+      "refusal": "a model package built here",
+      "command": "mantra document new --schema model-package --draft '$SCRATCH/never.draft.json'",
+      "message": "Error: model-package is built with `mantra model`, which knows its grammar; `mantra document show` and `check` read it",
+      "names": [
+        "mantra model"
+      ],
+      "wrote_nothing": true,
+      "holds": true
+    },
+    {
+      "refusal": "a report built here",
+      "command": "mantra document new --schema vpc-summary --draft '$SCRATCH/never.draft.json'",
+      "message": "Error: vpc-summary is not built by hand: a command writes it",
+      "names": [
+        "not built by hand",
+        "a command writes it"
+      ],
+      "wrote_nothing": true,
+      "holds": true
+    },
+    {
+      "refusal": "a version two contracts share, with no key",
+      "command": "mantra document check --file '$SCRATCH/stage.json'",
+      "message": "Error: ambiguous_identification at /schema_version: the version \"mantra.composition-stage/v1alpha1\" is held by 2 registered contracts: composition-stage, composition-stage-record (name one with --schema (composition-stage or composition-stage-record))",
+      "names": [
+        "composition-stage",
+        "composition-stage-record",
+        "--schema"
+      ],
+      "wrote_nothing": true,
+      "holds": true
+    },
+    {
+      "refusal": "binding context: ambiguous simultaneous events",
+      "command": "mantra document check --file '$SCRATCH/binding.json' --context 'data=$SCRATCH/ambiguous simultaneous events.csv'",
+      "message": "validation error: subject subject-1 has ambiguous action/observation ordering at time 0.5",
+      "names": [
+        "ambiguous"
+      ],
+      "wrote_nothing": true,
+      "holds": true
+    },
+    {
+      "refusal": "binding context: contradictory observation state",
+      "command": "mantra document check --file '$SCRATCH/binding.json' --context 'data=$SCRATCH/contradictory observation state.csv'",
+      "message": "data row 1: validation error: MDV marks a missing observation but DV is present",
+      "names": [
+        "MDV"
+      ],
+      "wrote_nothing": true,
+      "holds": true
+    }
+  ],
+  "r": {
+    "script": [
+      "library(mantra)",
+      "args <- commandArgs(trailingOnly = TRUE)",
+      "scratch <- args[[1]]",
+      "# binding: data-binding",
+      "d <- mantra_document_new(\"data-binding\", file.path(scratch, \"binding.r.draft.json\"))",
+      "d <- mantra_document_fill(d, list(id = \"one-compartment-oral-long-form\", columns = list(id = \"ID\", time = \"TIME\", evid = \"EVID\", amt = \"AMT\", dv = \"DV\", mdv = \"MDV\", cens = \"CENS\", lloq = \"LLOQ\", order = \"ORDER\"), event_codes = list(`0` = \"observation\", `1` = \"dose\"), mdv_mapping = mantra_choice(\"BooleanStateMapping\", true_values = mantra_array(\"1\"), false_values = mantra_array(\"0\"), blank_is_false = FALSE), cens_mapping = mantra_choice(\"BooleanStateMapping\", true_values = mantra_array(\"1\"), false_values = mantra_array(\"0\"), blank_is_false = FALSE), default_route = \"extravascular\", units = list(time = list(source_unit = \"h\", canonical_unit = \"h\", factor = 1.0), amount = list(source_unit = \"mg\", canonical_unit = \"mg\", factor = 1.0), concentration = list(source_unit = \"mg/L\", canonical_unit = \"mg/L\", factor = 1.0), rate = list(source_unit = \"mg/h\", canonical_unit = \"mg/h\", factor = 1.0))))",
+      "invisible(mantra_document_export(d, file.path(scratch, \"binding.r.json\")))",
+      "# vpc: vpc-request",
+      "d <- mantra_document_new(\"vpc-request\", file.path(scratch, \"vpc.r.draft.json\"))",
+      "d <- mantra_document_fill(d, list(x = mantra_choice(\"time\"), binning = mantra_choice(\"distinct_x\", maximum = 20L), quantiles = mantra_array(0.05, 0.5, 0.95), quantile_type = \"type7\", interval = 0.9, correction = mantra_choice(\"none\"), simulated_lloq = 0.05, minimum_records = 5L, design_assumptions = \"dosing and sampling as recorded; no dropout; no adaptive dosing\", failure_policy = \"keep_in_denominator\"))",
+      "invisible(mantra_document_export(d, file.path(scratch, \"vpc.r.json\")))",
+      "# vpc-binless: vpc-request",
+      "d <- mantra_document_new(\"vpc-request\", file.path(scratch, \"vpc-binless.r.draft.json\"))",
+      "d <- mantra_document_fill(d, list(x = mantra_choice(\"time\"), binning = mantra_choice(\"binless\", grid_points = 49L, method = mantra_choice(\"kernel_quantile\", bandwidth = mantra_choice(\"silverman\"))), quantiles = mantra_array(0.05, 0.5, 0.95), quantile_type = \"type7\", interval = 0.9, correction = mantra_choice(\"none\"), simulated_lloq = 0.05, minimum_records = 5L, design_assumptions = \"dosing and sampling as recorded; no dropout; no adaptive dosing\", failure_policy = \"keep_in_denominator\"))",
+      "invisible(mantra_document_export(d, file.path(scratch, \"vpc-binless.r.json\")))",
+      "# vpc-categorical: categorical-vpc-request",
+      "d <- mantra_document_new(\"categorical-vpc-request\", file.path(scratch, \"vpc-categorical.r.draft.json\"))",
+      "d <- mantra_document_fill(d, list(x = mantra_choice(\"time\"), binning = mantra_choice(\"edges\", edges = mantra_array(0L, 1.5, 6L, 24L), closed = \"left\"), categories = mantra_choice(\"counts\", maximum = 2L), quantile_type = \"type7\", interval = 0.9, minimum_records = 5L, design_assumptions = \"doses and sampling as recorded; no dropout\", failure_policy = \"keep_in_denominator\", stratify = mantra_choice(\"Stratify\", covariate = \"DOSEGRP\")))",
+      "invisible(mantra_document_export(d, file.path(scratch, \"vpc-categorical.r.json\")))",
+      "# vpc-survival: survival-vpc-request",
+      "d <- mantra_document_new(\"survival-vpc-request\", file.path(scratch, \"vpc-survival.r.draft.json\"))",
+      "d <- mantra_document_fill(d, list(times = mantra_array(0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0), administrative_censoring = 8.0, quantile_type = \"type7\", interval = 0.9, design_assumptions = \"every subject followed for 8 h; no other dropout\", failure_policy = \"keep_in_denominator\"))",
+      "invisible(mantra_document_export(d, file.path(scratch, \"vpc-survival.r.json\")))",
+      "# vpc-derived: derived-metric-vpc-request",
+      "d <- mantra_document_new(\"derived-metric-vpc-request\", file.path(scratch, \"vpc-derived.r.draft.json\"))",
+      "d <- mantra_document_fill(d, list(derived = mantra_array(list(endpoint = \"BIO\", interpolation = \"linear_trapezoid\", series = mantra_array(list(id = \"cfb\", transform = mantra_choice(\"absolute_change_from_reference\", direction = \"increase\", reference = mantra_choice(\"observed_schedule_value\", time = 0.0))), list(id = \"pct\", transform = mantra_choice(\"percent_change_from_reference\", direction = \"increase\", reference = mantra_choice(\"observed_schedule_value\", time = 0.0)))), metrics = mantra_array(mantra_choice(\"first_sustained_attainment\", id = \"fall_25\", sustained_for = 4.0, detection = \"visit_time\", condition = list(series = \"pct\", comparison = \"less_than_or_equal\", threshold = -25.0)), mantra_choice(\"condition_at_time\", id = \"responder_8h\", time = 8.0, condition = list(series = \"cfb\", comparison = \"less_than_or_equal\", threshold = -30.0)))), list(endpoint = \"CP\", interpolation = \"linear_trapezoid\", simulated_lloq = 0.2, metrics = mantra_array(mantra_choice(\"episodes\", id = \"cp_episode\", detection = \"visit_time\", prevalent = \"count_as_incident\", condition = list(comparison = \"greater_than_or_equal\", threshold = 3.0), events = mantra_choice(\"EventDefinition\", exit_threshold = 2.4, minimum_dwell = 3.0)), mantra_choice(\"maximum\", id = \"cmax\"), mantra_choice(\"duration_above\", id = \"time_above_2\", threshold = 2.0, boundary = \"strict\"))), list(endpoint = \"GRADE\", interpolation = \"linear_trapezoid\", metrics = mantra_array(mantra_choice(\"first_attainment\", id = \"grade_3\", detection = \"visit_time\", prevalent = \"count_as_incident\", condition = list(comparison = \"greater_than_or_equal\", threshold = 3.0)), mantra_choice(\"episode_count\", id = \"grade_episodes\", detection = \"visit_time\", prevalent = \"count_as_incident\", condition = list(comparison = \"greater_than_or_equal\", threshold = 3.0))))), views = mantra_array(mantra_choice(\"series\", name = \"cfb\", endpoint = \"BIO\", series = \"cfb\", x = mantra_choice(\"time\"), binning = mantra_choice(\"distinct_x\", maximum = 10L), quantiles = mantra_array(0.05, 0.5, 0.95), minimum_records = 5L), mantra_choice(\"incidence\", name = \"fall_25\", event = list(name = \"25% fall held 4 h\", source = mantra_choice(\"metric\", metric = \"fall_25\")), competing = mantra_array(list(name = \"dropout\", source = mantra_choice(\"endpoint_event_time\", endpoint = \"DROP\"))), times = mantra_array(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0), administrative_censoring = 24.0), mantra_choice(\"incidence\", name = \"grade_3_or_dropout\", event = list(name = \"grade 3 or dropout\", source = mantra_choice(\"first_of\", sources = mantra_array(mantra_choice(\"metric\", metric = \"grade_3\"), mantra_choice(\"endpoint_event_time\", endpoint = \"DROP\")))), times = mantra_array(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0), administrative_censoring = 24.0), mantra_choice(\"incidence\", name = \"cp_episode\", event = list(name = \"CP >= 3 episode\", source = mantra_choice(\"metric\", metric = \"cp_episode\")), times = mantra_array(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0), administrative_censoring = 24.0), mantra_choice(\"proportion\", name = \"responder_8h\", metric = \"responder_8h\"), mantra_choice(\"distribution\", name = \"cmax\", metric = \"cmax\", quantiles = mantra_array(0.1, 0.5, 0.9)), mantra_choice(\"distribution\", name = \"time_above_2\", metric = \"time_above_2\", quantiles = mantra_array(0.1, 0.5, 0.9)), mantra_choice(\"distribution\", name = \"grade_episodes\", metric = \"grade_episodes\", quantiles = mantra_array(0.5, 0.9))), follow_up_ends_at = mantra_array(\"DROP\"), quantile_type = \"type7\", interval = 0.9, design_assumptions = \"visits as recorded to each subject's dropout; dropout drawn by the model\", failure_policy = \"keep_in_denominator\"))",
+      "invisible(mantra_document_export(d, file.path(scratch, \"vpc-derived.r.json\")))",
+      "# figure: plot-spec",
+      "d <- mantra_document_new(\"plot-spec\", file.path(scratch, \"figure.r.draft.json\"))",
+      "d <- mantra_document_fill(d, list(title = \"Eta shrinkage (SD, percent)\", analysis = \"eta_shrinkage\", tables = mantra_array(list(id = \"t0\", columns = mantra_array(list(name = \"x\", values = mantra_choice(\"category\", levels = mantra_array(\"ETA_CL\", \"ETA_V\", \"ETA_KA\"), codes = mantra_array(0L, 1L, 2L))), list(name = \"y\", values = mantra_choice(\"number\", data = mantra_array(-4.4357343407704475, -0.7965221705566128, -2.4607845378372906))), list(name = \"label\", role = \"label\", values = mantra_choice(\"text\", data = mantra_array(\"ETA_CL: empirical SD 0.1202, population SD 0.1151\", \"ETA_V: empirical SD 0.1444, population SD 0.1433\", \"ETA_KA: empirical SD 0.2853, population SD 0.2784\")))))), layers = mantra_array(list(id = \"l0\", name = \"sd shrinkage\", role = \"other\", geom = mantra_choice(\"bar\", baseline = 0.0), table = \"t0\", mapping = list(x = \"x\", y = \"y\", label = \"label\"))), x = mantra_choice(\"discrete\", label = \"random effect\", levels = mantra_array(\"ETA_CL\", \"ETA_V\", \"ETA_KA\")), y = mantra_choice(\"continuous\", label = \"shrinkage %\"), notes = mantra_array(\"epsilon SD shrinkage 17.8% over 64 observations\"), provenance = list(model_id = \"simple-population-initial\", model_semantic_hash = \"9d59519220c15581a7295c7bdc5d34974fe693c9797e5537c25180b764f0521b\", bundle_id = \"run-20261101170310\", run_id = \"run-20261101170310\", builder = mantra_choice(\"BuilderId\", name = \"mantra-plot::eta_shrinkage\", version = \"0.1.0\"), sources = mantra_array(list(kind = \"run_bundle:population_diagnostics\", id = \"run-20261101170310\", digest = \"sha256:14222c025718f787283c13e8e3729ef911d31599eca3d2c078845ba0b9967f66\")))))",
+      "invisible(mantra_document_export(d, file.path(scratch, \"figure.r.json\")))",
+      "# theme: plot-theme",
+      "d <- mantra_document_new(\"plot-theme\", file.path(scratch, \"theme.r.draft.json\"))",
+      "d <- mantra_document_fill(d, list(name = \"light\", typography = list(family = \"DejaVu Sans\", fallback = mantra_array(\"Helvetica\", \"Arial\", \"sans-serif\"), title = 15.0, axis_title = 12.0, tick = 10.5, legend = 11.0, strip = 11.0, note = 10.0, footer = 9.0), colors = list(background = \"#FFFFFF\", panel = \"#FFFFFF\", text = \"#1A1A1A\", muted = \"#555555\", axis = \"#444444\", grid = \"#E3E3E3\", strip_background = \"#EFEFEF\", strip_text = \"#1A1A1A\", footer = \"#555555\", watermark = \"#9A9A9A\"), palette = list(qualitative = mantra_array(\"#000000\", \"#0072B2\", \"#D55E00\", \"#009E73\", \"#CA73A3\", \"#5A5A5A\"), sequential = mantra_array(\"#F7FBFF\", \"#9ECAE1\", \"#4292C6\", \"#08519C\", \"#08306B\"), diverging = mantra_array(\"#B2182B\", \"#EF8A62\", \"#F7F7F7\", \"#67A9CF\", \"#2166AC\")), lines = list(axis = 1.0, grid = 0.6, data = 1.6, reference = 1.0, interval = 1.2), spacing = list(margin = 14.0, panel_gap = 14.0, legend_gap = 16.0, marker_size = 6.0), major_grid = TRUE, interval_opacity = 0.22, legend = \"right\", roles = mantra_array(list(role = \"observed\", color = 0L, shape = \"circle\", dash = \"solid\", opacity = 1.0), list(role = \"predicted\", color = 1L, shape = \"none\", dash = \"solid\", opacity = 1.0), list(role = \"population_predicted\", color = 2L, shape = \"none\", dash = \"dashed\", opacity = 1.0), list(role = \"censored\", color = 4L, shape = \"triangle\", dash = \"solid\", opacity = 1.0), list(role = \"excluded\", color = 2L, shape = \"cross\", dash = \"solid\", opacity = 1.0), list(role = \"missing\", color = 5L, shape = \"square\", dash = \"solid\", opacity = 1.0), list(role = \"aggregate\", color = 3L, shape = \"diamond\", dash = \"solid\", opacity = 1.0), list(role = \"dose\", color = 0L, shape = \"arrow\", dash = \"solid\", opacity = 1.0), list(role = \"reset\", color = 5L, shape = \"ring\", dash = \"solid\", opacity = 1.0), list(role = \"event\", color = 5L, shape = \"plus\", dash = \"solid\", opacity = 1.0), list(role = \"covariate_measurement\", color = 3L, shape = \"ring\", dash = \"solid\", opacity = 1.0), list(role = \"iteration\", color = 1L, shape = \"none\", dash = \"solid\", opacity = 1.0), list(role = \"rejected_iteration\", color = 2L, shape = \"cross\", dash = \"solid\", opacity = 1.0), list(role = \"eigenvalue\", color = 1L, shape = \"disc\", dash = \"solid\", opacity = 1.0), list(role = \"failed\", color = 2L, shape = \"cross\", dash = \"solid\", opacity = 1.0), list(role = \"estimate\", color = 1L, shape = \"filled_diamond\", dash = \"solid\", opacity = 1.0), list(role = \"simulated\", color = 5L, shape = \"disc\", dash = \"solid\", opacity = 0.35), list(role = \"observed_statistic\", color = 0L, shape = \"disc\", dash = \"solid\", opacity = 1.0), list(role = \"simulated_statistic\", color = 1L, shape = \"none\", dash = \"dashed\", opacity = 1.0), list(role = \"reference\", color = 5L, shape = \"none\", dash = \"dotted\", opacity = 1.0), list(role = \"distribution\", color = 1L, shape = \"none\", dash = \"solid\", opacity = 1.0), list(role = \"other\", color = 3L, shape = \"filled_square\", dash = \"dash_dot\", opacity = 1.0)), footer = list(visible = TRUE, fields = mantra_array(\"title\", \"model\", \"run\", \"revision\", \"endpoint\", \"objective\", \"status\", \"figure_id\"), separator = \" · \"), watermark = list(visible = TRUE, opacity = 0.12, angle = 30.0, size = 64.0)))",
+      "invisible(mantra_document_export(d, file.path(scratch, \"theme.r.json\")))",
+      "# plotset: plotset",
+      "d <- mantra_document_new(\"plotset\", file.path(scratch, \"plotset.r.draft.json\"))",
+      "d <- mantra_document_fill(d, list(name = \"report\", description = \"The figures of the oral one-compartment fit: observations and predictions, residuals, estimates, the fit trace and its VPC (validation/plotsets).\", theme = list(base = \"house\", patches = mantra_array(list(footer = list(fields = mantra_array(\"title\", \"model\", \"run\", \"endpoint\", \"objective\", \"status\", \"figure_id\"))))), size = list(width = 720.0, height = 480.0, dpi = 144.0), formats = mantra_array(\"svg\", \"png\"), sources = list(fit = mantra_choice(\"ref\", name = \"fit\"), latest_fit = mantra_choice(\"latest\", analysis = \"fit-analysis\"), sim = mantra_choice(\"ref\", name = \"sim\"), sim_threads4 = mantra_choice(\"ref\", name = \"sim-threads4\")), documents = list(vpc_request = list(schema_version = \"mantra.vpc-request/v1alpha1\", x = list(kind = \"time\"), binning = list(kind = \"distinct_x\", maximum = 20L), quantiles = mantra_array(0.05, 0.5, 0.95), quantile_type = \"type7\", interval = 0.9, correction = list(kind = \"none\"), simulated_lloq = 0.05, minimum_records = 5L, design_assumptions = \"dosing and sampling as recorded; no dropout; no adaptive dosing\", failure_policy = \"keep_in_denominator\")), plots = mantra_array(list(name = \"observations\", builder = \"observations\", arguments = mantra_array(mantra_choice(\"InputArgument\", source = \"fit\"), \"--diagnostics\", mantra_choice(\"InputArgument\", source = \"fit\"))), list(name = \"cwres\", builder = \"residuals\", arguments = mantra_array(mantra_choice(\"InputArgument\", source = \"latest_fit\"), \"--kind\", \"cwres\", \"--against\", \"prediction\")), list(name = \"forest\", builder = \"forest\", arguments = mantra_array(mantra_choice(\"InputArgument\", source = \"fit\")), size = mantra_choice(\"PlotSize\", width = 720.0, height = 360.0, dpi = 144.0)), list(name = \"trace\", builder = \"trace\", arguments = mantra_array(mantra_choice(\"InputArgument\", source = \"fit\")), formats = mantra_array(\"svg\"), theme_patches = mantra_array(list(footer = list(visible = FALSE)))), list(name = \"vpc\", builder = \"vpc\", check = mantra_choice(\"CheckStep\", command = \"vpc\", arguments = mantra_array(mantra_choice(\"InputArgument\", source = \"fit\", part = \"model\"), mantra_choice(\"InputArgument\", source = \"fit\", part = \"events\"), \"--fit\", mantra_choice(\"InputArgument\", source = \"fit\"), \"--simulation\", mantra_choice(\"InputArgument\", source = \"sim\"), \"--request\", mantra_choice(\"InputArgument\", document = \"vpc_request\"))), arguments = mantra_array(mantra_choice(\"InputArgument\", summary = TRUE))), list(name = \"vpc-threads4\", builder = \"vpc\", check = mantra_choice(\"CheckStep\", command = \"vpc\", arguments = mantra_array(mantra_choice(\"InputArgument\", source = \"fit\", part = \"model\"), mantra_choice(\"InputArgument\", source = \"fit\", part = \"events\"), \"--fit\", mantra_choice(\"InputArgument\", source = \"fit\"), \"--simulation\", mantra_choice(\"InputArgument\", source = \"sim_threads4\"), \"--request\", mantra_choice(\"InputArgument\", document = \"vpc_request\"))), arguments = mantra_array(mantra_choice(\"InputArgument\", summary = TRUE)))), aliases = list(`run-20261101170310` = \"base fit\")))",
+      "invisible(mantra_document_export(d, file.path(scratch, \"plotset.r.json\")))",
+      "# generality: mie-bioequivalence-request",
+      "d <- mantra_document_new(\"mie-bioequivalence-request\", file.path(scratch, \"generality.r.draft.json\"))",
+      "d <- mantra_document_fill(d, list(design = list(kind = \"two_by_two_crossover\", formulation = list(covariate = \"TRT\", test = 1.0, reference = 0.0), period = list(covariate = \"PER\", levels = mantra_array(0.0, 1.0), reference = 0.0), sequence = list(covariate = \"SEQ\", reference = 0.0, levels = mantra_array(list(value = 0.0, order = mantra_array(\"reference\", \"test\")), list(value = 1.0, order = mantra_array(\"test\", \"reference\"))))), effects = list(treatment = mantra_array(\"LF_TRT\", \"LKA_TRT\"), period = mantra_array(\"LF_PER\", \"LKA_PER\"), sequence = mantra_array(\"LF_SEQ\", \"LKA_SEQ\"), absorption_parameters = mantra_array(\"F_i\", \"Ka_i\")), endpoint = \"DV\", metrics = mantra_array(list(primary = TRUE, trajectory = mantra_choice(\"continuous_prediction\", window = list(start = 0.0, end = 24.0), event_side = \"after\", end_event_side = \"before\"), metric = mantra_choice(\"maximum\", id = \"cmax\")), list(primary = TRUE, trajectory = mantra_choice(\"continuous_prediction\", window = list(start = 0.0, end = 24.0), event_side = \"after\", end_event_side = \"before\"), metric = mantra_choice(\"integral\", id = \"auc_0_24\")), list(primary = TRUE, trajectory = mantra_choice(\"continuous_prediction\", window = list(start = 0.0, end = 24.0), event_side = \"after\", end_event_side = \"before\"), metric = mantra_choice(\"integral_to_infinity\", id = \"auc_0_inf\"))), target = mantra_choice(\"typical\"), interval = list(confidence_level = 0.9, quantile_type = \"type7\"), limits = list(lower = 0.8, upper = 1.25, boundary = \"exclusive\"), combination = \"all_primary\", monte_carlo = list(resolution = \"required\", level = 0.95), failures = list(max_failed_draw_fraction = 0.0), numerics = list(absolute_tolerance = 1e-10, relative_tolerance = 1e-09, maximum_refinements = 30L), seed = 237L, prespecification = list(declared = TRUE, statement = \"the analysis model, effects, metrics, limits and rule were fixed before the simulated study was generated\")))",
+      "invisible(mantra_document_export(d, file.path(scratch, \"generality.r.json\")))"
+    ],
+    "workflows": [
+      {
+        "name": "binding",
+        "key": "data-binding",
+        "identical": true
+      },
+      {
+        "name": "vpc",
+        "key": "vpc-request",
+        "identical": true
+      },
+      {
+        "name": "vpc-binless",
+        "key": "vpc-request",
+        "identical": true
+      },
+      {
+        "name": "vpc-categorical",
+        "key": "categorical-vpc-request",
+        "identical": true
+      },
+      {
+        "name": "vpc-survival",
+        "key": "survival-vpc-request",
+        "identical": true
+      },
+      {
+        "name": "vpc-derived",
+        "key": "derived-metric-vpc-request",
+        "identical": true
+      },
+      {
+        "name": "figure",
+        "key": "plot-spec",
+        "identical": true
+      },
+      {
+        "name": "theme",
+        "key": "plot-theme",
+        "identical": true
+      },
+      {
+        "name": "plotset",
+        "key": "plotset",
+        "identical": true
+      },
+      {
+        "name": "generality",
+        "key": "mie-bioequivalence-request",
+        "identical": true
+      }
+    ]
+  },
+  "coverage": {
+    "entries": [
+      {
+        "key": "model-package",
+        "role": "both",
+        "authoring": "specialized",
+        "reason": "mantra model",
+        "layers": [
+          "typed",
+          "owner_reader"
+        ],
+        "context": [],
+        "consumers": [
+          "* --model",
+          "* --model-a",
+          "* --model-b",
+          "frem construct --package",
+          "benchmark-fit --start-package",
+          "postre decide --exported-model"
+        ],
+        "fields": 1283,
+        "described_fields": 704
+      },
+      {
+        "key": "progress-event",
+        "role": "stream_row",
+        "authoring": "read_only",
+        "reason": "a line of a stream a command writes",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 26,
+        "described_fields": 18
+      },
+      {
+        "key": "model-composition",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "* --composition"
+        ],
+        "fields": 324,
+        "described_fields": 243
+      },
+      {
+        "key": "composition-stage",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "compose-stage --request"
+        ],
+        "fields": 4,
+        "described_fields": 3
+      },
+      {
+        "key": "composition-stage-record",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 11,
+        "described_fields": 8
+      },
+      {
+        "key": "composition-record",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 300,
+        "described_fields": 232
+      },
+      {
+        "key": "events",
+        "role": "both",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "owner_reader",
+          "standalone"
+        ],
+        "context": [],
+        "consumers": [
+          "* --events",
+          "vpc --reference-events",
+          "mie-be --scenario"
+        ],
+        "fields": 107,
+        "described_fields": 67
+      },
+      {
+        "key": "data-binding",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone",
+          "context"
+        ],
+        "context": [
+          "data",
+          "unit_definitions"
+        ],
+        "consumers": [
+          "bind-data --binding",
+          "project add-data --binding"
+        ],
+        "fields": 134,
+        "described_fields": 134
+      },
+      {
+        "key": "data-binding-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 65,
+        "described_fields": 19
+      },
+      {
+        "key": "identifiability-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "identifiability --request"
+        ],
+        "fields": 74,
+        "described_fields": 50
+      },
+      {
+        "key": "identifiability-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 269,
+        "described_fields": 83
+      },
+      {
+        "key": "effect-sample-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "propose-effect sample --request"
+        ],
+        "fields": 44,
+        "described_fields": 26
+      },
+      {
+        "key": "effect-samples",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 77,
+        "described_fields": 42
+      },
+      {
+        "key": "effect-proposal-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "propose-effect propose --request"
+        ],
+        "fields": 54,
+        "described_fields": 26
+      },
+      {
+        "key": "effect-proposal",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 466,
+        "described_fields": 194
+      },
+      {
+        "key": "effect-refit-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "propose-effect refit --request"
+        ],
+        "fields": 27,
+        "described_fields": 9
+      },
+      {
+        "key": "effect-refit-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 1134,
+        "described_fields": 513
+      },
+      {
+        "key": "population-description",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "* --population"
+        ],
+        "fields": 39,
+        "described_fields": 20
+      },
+      {
+        "key": "aggregation-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "aggregate check --request",
+          "aggregate moments --request",
+          "aggregate evaluate --request",
+          "aggregate fit --request",
+          "aggregate simulate --request"
+        ],
+        "fields": 29,
+        "described_fields": 18
+      },
+      {
+        "key": "model-discrimination-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "discriminate check --request",
+          "discriminate apply --request",
+          "discriminate study --request",
+          "discriminate mapped --request",
+          "discriminate parametric --request",
+          "discriminate geometry --request"
+        ],
+        "fields": 107,
+        "described_fields": 61
+      },
+      {
+        "key": "model-discrimination-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 239,
+        "described_fields": 94
+      },
+      {
+        "key": "model-discrimination-mapped-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 96,
+        "described_fields": 48
+      },
+      {
+        "key": "model-discrimination-parametric-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 67,
+        "described_fields": 23
+      },
+      {
+        "key": "model-discrimination-geometry-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 48,
+        "described_fields": 16
+      },
+      {
+        "key": "model-discrimination-check",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [],
+        "context": [],
+        "consumers": [],
+        "fields": 44,
+        "described_fields": 18
+      },
+      {
+        "key": "aggregation-check",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [],
+        "context": [],
+        "consumers": [],
+        "fields": 14,
+        "described_fields": 5
+      },
+      {
+        "key": "aggregation-moments",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 20,
+        "described_fields": 10
+      },
+      {
+        "key": "aggregation-evaluation",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 13,
+        "described_fields": 2
+      },
+      {
+        "key": "aggregation-fit",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 35,
+        "described_fields": 9
+      },
+      {
+        "key": "causal-er-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "causal-er --request"
+        ],
+        "fields": 370,
+        "described_fields": 171
+      },
+      {
+        "key": "causal-er-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 566,
+        "described_fields": 248
+      },
+      {
+        "key": "postre-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "postre bank --request",
+          "postre surface --request",
+          "postre select --request",
+          "postre stepwise --request",
+          "postre lasso --request",
+          "postre full-model --request",
+          "postre frem --request",
+          "postre search --request",
+          "postre projpred --request",
+          "postre library --request",
+          "postre refit --request",
+          "postre export --request",
+          "postre decide --request"
+        ],
+        "fields": 424,
+        "described_fields": 264
+      },
+      {
+        "key": "postre-bank",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 102,
+        "described_fields": 50
+      },
+      {
+        "key": "postre-draw-bank",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 61,
+        "described_fields": 43
+      },
+      {
+        "key": "postre-surface-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 65,
+        "described_fields": 27
+      },
+      {
+        "key": "postre-selection",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 147,
+        "described_fields": 67
+      },
+      {
+        "key": "postre-stepwise",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 135,
+        "described_fields": 65
+      },
+      {
+        "key": "postre-lasso",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 109,
+        "described_fields": 51
+      },
+      {
+        "key": "postre-full-model",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 68,
+        "described_fields": 26
+      },
+      {
+        "key": "postre-frem-bank",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 110,
+        "described_fields": 71
+      },
+      {
+        "key": "postre-projpred",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 159,
+        "described_fields": 62
+      },
+      {
+        "key": "postre-export",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 65,
+        "described_fields": 36
+      },
+      {
+        "key": "postre-decision",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 51,
+        "described_fields": 16
+      },
+      {
+        "key": "held-out-density-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "held-out-density --request"
+        ],
+        "fields": 10,
+        "described_fields": 8
+      },
+      {
+        "key": "held-out-density",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 36,
+        "described_fields": 20
+      },
+      {
+        "key": "group-lasso-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "fit --group-lasso-request"
+        ],
+        "fields": 7,
+        "described_fields": 3
+      },
+      {
+        "key": "postre-library-search",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 175,
+        "described_fields": 81
+      },
+      {
+        "key": "covariate-search",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 192,
+        "described_fields": 89
+      },
+      {
+        "key": "postre-refit",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 60,
+        "described_fields": 29
+      },
+      {
+        "key": "postre-bank-check",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 25,
+        "described_fields": 5
+      },
+      {
+        "key": "mie-bioequivalence-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone"
+        ],
+        "context": [],
+        "consumers": [
+          "mie-be --request"
+        ],
+        "fields": 255,
+        "described_fields": 255
+      },
+      {
+        "key": "mie-bioequivalence-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 371,
+        "described_fields": 296
+      },
+      {
+        "key": "mie-bioequivalence-design-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "design-mie-be --request"
+        ],
+        "fields": 354,
+        "described_fields": 306
+      },
+      {
+        "key": "mie-bioequivalence-design-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 469,
+        "described_fields": 338
+      },
+      {
+        "key": "fit-benchmark-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "benchmark-fit --request"
+        ],
+        "fields": 37,
+        "described_fields": 28
+      },
+      {
+        "key": "fit-benchmark-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 186,
+        "described_fields": 82
+      },
+      {
+        "key": "geometry-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "geometry --request"
+        ],
+        "fields": 43,
+        "described_fields": 21
+      },
+      {
+        "key": "geometry-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 384,
+        "described_fields": 94
+      },
+      {
+        "key": "laplace-adequacy-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 46,
+        "described_fields": 15
+      },
+      {
+        "key": "derived-metric-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "metrics --request"
+        ],
+        "fields": 277,
+        "described_fields": 243
+      },
+      {
+        "key": "derived-metric-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 508,
+        "described_fields": 366
+      },
+      {
+        "key": "model-event-trace",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 70,
+        "described_fields": 29
+      },
+      {
+        "key": "simulation-draws",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "simulate --supplied-draws"
+        ],
+        "fields": 9,
+        "described_fields": 1
+      },
+      {
+        "key": "output-trace-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "outputs --request",
+          "fit --output-trace-request"
+        ],
+        "fields": 114,
+        "described_fields": 57
+      },
+      {
+        "key": "output-trace-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 182,
+        "described_fields": 79
+      },
+      {
+        "key": "decision-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "design --request"
+        ],
+        "fields": 456,
+        "described_fields": 372
+      },
+      {
+        "key": "decision-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 669,
+        "described_fields": 450
+      },
+      {
+        "key": "decision-sensitivity-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 28,
+        "described_fields": 12
+      },
+      {
+        "key": "surface-exploration-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "explore --request"
+        ],
+        "fields": 374,
+        "described_fields": 295
+      },
+      {
+        "key": "surface-exploration-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 200,
+        "described_fields": 68
+      },
+      {
+        "key": "surface-exploration-point",
+        "role": "stream_row",
+        "authoring": "read_only",
+        "reason": "a line of a stream a command writes",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 33,
+        "described_fields": 15
+      },
+      {
+        "key": "surface-exploration-stream",
+        "role": "stream_header",
+        "authoring": "read_only",
+        "reason": "a line of a stream a command writes",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 12,
+        "described_fields": 9
+      },
+      {
+        "key": "unit-definitions",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "* --unit-definitions"
+        ],
+        "fields": 16,
+        "described_fields": 13
+      },
+      {
+        "key": "population-prior",
+        "role": "both",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "context"
+        ],
+        "context": [
+          "model"
+        ],
+        "consumers": [
+          "fit --population-prior",
+          "prior check --request",
+          "prior predictive --request"
+        ],
+        "fields": 149,
+        "described_fields": 74
+      },
+      {
+        "key": "population-prior-check",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 47,
+        "described_fields": 20
+      },
+      {
+        "key": "population-prior-predictive",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 101,
+        "described_fields": 43
+      },
+      {
+        "key": "posterior-predictive",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 113,
+        "described_fields": 47
+      },
+      {
+        "key": "global-search-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "fit --search-request"
+        ],
+        "fields": 116,
+        "described_fields": 72
+      },
+      {
+        "key": "global-search-candidate",
+        "role": "stream_row",
+        "authoring": "read_only",
+        "reason": "a line of a stream a command writes",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 34,
+        "described_fields": 26
+      },
+      {
+        "key": "global-search-stream",
+        "role": "stream_header",
+        "authoring": "read_only",
+        "reason": "a line of a stream a command writes",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 6,
+        "described_fields": 2
+      },
+      {
+        "key": "local-sensitivity-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "explore-sensitivity --request"
+        ],
+        "fields": 408,
+        "described_fields": 308
+      },
+      {
+        "key": "local-sensitivity-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 54,
+        "described_fields": 18
+      },
+      {
+        "key": "output-trace-sensitivity-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 151,
+        "described_fields": 66
+      },
+      {
+        "key": "experimental-design-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "design-sampling --request"
+        ],
+        "fields": 480,
+        "described_fields": 367
+      },
+      {
+        "key": "experimental-design-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 538,
+        "described_fields": 201
+      },
+      {
+        "key": "design-comparison-certificate",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "design-sampling --certificates"
+        ],
+        "fields": 50,
+        "described_fields": 21
+      },
+      {
+        "key": "simulation-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 92,
+        "described_fields": 38
+      },
+      {
+        "key": "parameter-uncertainty-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "uncertainty --request",
+          "fit --uncertainty-request"
+        ],
+        "fields": 24,
+        "described_fields": 4
+      },
+      {
+        "key": "parameter-uncertainty-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 311,
+        "described_fields": 103
+      },
+      {
+        "key": "sir-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "sir --request"
+        ],
+        "fields": 43,
+        "described_fields": 19
+      },
+      {
+        "key": "sir-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 807,
+        "described_fields": 246
+      },
+      {
+        "key": "held-parameter-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "* --held-request"
+        ],
+        "fields": 13,
+        "described_fields": 5
+      },
+      {
+        "key": "occasion-diagnostics-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "diagnostics --occasion-diagnostics-request"
+        ],
+        "fields": 4,
+        "described_fields": 4
+      },
+      {
+        "key": "group-diagnostics-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "diagnostics --group-diagnostics-request"
+        ],
+        "fields": 3,
+        "described_fields": 3
+      },
+      {
+        "key": "group-occasion-diagnostics-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "diagnostics --group-occasion-diagnostics-request"
+        ],
+        "fields": 5,
+        "described_fields": 4
+      },
+      {
+        "key": "occasion-parameter-uncertainty-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "uncertainty --request",
+          "fit --uncertainty-request"
+        ],
+        "fields": 17,
+        "described_fields": 3
+      },
+      {
+        "key": "occasion-parameter-uncertainty-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 289,
+        "described_fields": 98
+      },
+      {
+        "key": "simulation-report-with-parameter-uncertainty",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 113,
+        "described_fields": 38
+      },
+      {
+        "key": "group-parameter-uncertainty-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "uncertainty --request",
+          "fit --uncertainty-request"
+        ],
+        "fields": 18,
+        "described_fields": 4
+      },
+      {
+        "key": "group-parameter-uncertainty-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 283,
+        "described_fields": 99
+      },
+      {
+        "key": "group-occasion-parameter-uncertainty-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "uncertainty --request",
+          "fit --uncertainty-request"
+        ],
+        "fields": 18,
+        "described_fields": 4
+      },
+      {
+        "key": "group-occasion-parameter-uncertainty-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 283,
+        "described_fields": 99
+      },
+      {
+        "key": "occasion-schedule-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 54,
+        "described_fields": 24
+      },
+      {
+        "key": "segmentation-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "* --segmentation-request"
+        ],
+        "fields": 18,
+        "described_fields": 13
+      },
+      {
+        "key": "segmentation-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 59,
+        "described_fields": 26
+      },
+      {
+        "key": "ordered-time-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "inspect-segmentation --ordered-time"
+        ],
+        "fields": 2,
+        "described_fields": 2
+      },
+      {
+        "key": "ordered-time-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 33,
+        "described_fields": 16
+      },
+      {
+        "key": "imm-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "imm --imm-request"
+        ],
+        "fields": 8,
+        "described_fields": 6
+      },
+      {
+        "key": "imm-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 31,
+        "described_fields": 15
+      },
+      {
+        "key": "diagnostics-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 316,
+        "described_fields": 117
+      },
+      {
+        "key": "state-decoding-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 52,
+        "described_fields": 20
+      },
+      {
+        "key": "mixture-classification-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 8,
+        "described_fields": 5
+      },
+      {
+        "key": "run-bundle-manifest",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 47,
+        "described_fields": 16
+      },
+      {
+        "key": "project",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 7,
+        "described_fields": 4
+      },
+      {
+        "key": "project-refs",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 5,
+        "described_fields": 2
+      },
+      {
+        "key": "model-revision",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 1136,
+        "described_fields": 538
+      },
+      {
+        "key": "data-artifact",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 20,
+        "described_fields": 9
+      },
+      {
+        "key": "data-view",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 29,
+        "described_fields": 13
+      },
+      {
+        "key": "analysis",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 18,
+        "described_fields": 10
+      },
+      {
+        "key": "attempt",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 49,
+        "described_fields": 25
+      },
+      {
+        "key": "run-record",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 57,
+        "described_fields": 24
+      },
+      {
+        "key": "step",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 25,
+        "described_fields": 8
+      },
+      {
+        "key": "step-receipt",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 13,
+        "described_fields": 5
+      },
+      {
+        "key": "comparison",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 160,
+        "described_fields": 57
+      },
+      {
+        "key": "decision",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 24,
+        "described_fields": 16
+      },
+      {
+        "key": "run-table",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 23,
+        "described_fields": 4
+      },
+      {
+        "key": "screening-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "screen-models --request"
+        ],
+        "fields": 1996,
+        "described_fields": 1101
+      },
+      {
+        "key": "covariate-screening-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "screen-covariates --request"
+        ],
+        "fields": 87,
+        "described_fields": 61
+      },
+      {
+        "key": "covariate-search-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "search-covariates --request"
+        ],
+        "fields": 122,
+        "described_fields": 84
+      },
+      {
+        "key": "frem-construction-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "frem construct --request"
+        ],
+        "fields": 21,
+        "described_fields": 18
+      },
+      {
+        "key": "frem-construction-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 74,
+        "described_fields": 39
+      },
+      {
+        "key": "frem-report-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "frem report --request"
+        ],
+        "fields": 6,
+        "described_fields": 6
+      },
+      {
+        "key": "frem-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 161,
+        "described_fields": 91
+      },
+      {
+        "key": "frem-prediction-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "frem predict --request"
+        ],
+        "fields": 8,
+        "described_fields": 5
+      },
+      {
+        "key": "frem-prediction-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 37,
+        "described_fields": 18
+      },
+      {
+        "key": "frem-simulation-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 110,
+        "described_fields": 45
+      },
+      {
+        "key": "covariate-screening-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 383,
+        "described_fields": 220
+      },
+      {
+        "key": "screening-catalog",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 19,
+        "described_fields": 7
+      },
+      {
+        "key": "screening-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 2955,
+        "described_fields": 1274
+      },
+      {
+        "key": "screening-candidate-graph",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 1404,
+        "described_fields": 747
+      },
+      {
+        "key": "project-archive",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 28,
+        "described_fields": 16
+      },
+      {
+        "key": "data-correction",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 9,
+        "described_fields": 9
+      },
+      {
+        "key": "staleness-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 39,
+        "described_fields": 22
+      },
+      {
+        "key": "lineage",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 43,
+        "described_fields": 14
+      },
+      {
+        "key": "project-gc",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 40,
+        "described_fields": 16
+      },
+      {
+        "key": "job-request",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 32,
+        "described_fields": 20
+      },
+      {
+        "key": "job-supervisor",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 7,
+        "described_fields": 3
+      },
+      {
+        "key": "job-exit",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 15,
+        "described_fields": 10
+      },
+      {
+        "key": "job-status",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 106,
+        "described_fields": 66
+      },
+      {
+        "key": "job-remote",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 22,
+        "described_fields": 20
+      },
+      {
+        "key": "execution-profile",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "* --profile"
+        ],
+        "fields": 31,
+        "described_fields": 27
+      },
+      {
+        "key": "site-check",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 15,
+        "described_fields": 3
+      },
+      {
+        "key": "request-preview",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 40,
+        "described_fields": 31
+      },
+      {
+        "key": "plot-spec",
+        "role": "both",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "owner_reader",
+          "standalone",
+          "migrate"
+        ],
+        "context": [],
+        "consumers": [
+          "plot render --spec",
+          "plot validate --spec",
+          "plot migrate --spec",
+          "plot frames --spec"
+        ],
+        "fields": 258,
+        "described_fields": 258
+      },
+      {
+        "key": "plot-theme",
+        "role": "both",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone"
+        ],
+        "context": [],
+        "consumers": [
+          "project add-theme --theme"
+        ],
+        "fields": 70,
+        "described_fields": 70
+      },
+      {
+        "key": "plot-render",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 44,
+        "described_fields": 28
+      },
+      {
+        "key": "theme-record",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 81,
+        "described_fields": 79
+      },
+      {
+        "key": "plotset",
+        "role": "both",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone",
+          "context"
+        ],
+        "context": [
+          "project"
+        ],
+        "consumers": [
+          "project validate-plotset --plotset",
+          "project add-plotset --plotset"
+        ],
+        "fields": 56,
+        "described_fields": 56
+      },
+      {
+        "key": "figure",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 83,
+        "described_fields": 53
+      },
+      {
+        "key": "figure-list",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 16,
+        "described_fields": 4
+      },
+      {
+        "key": "plotset-check",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [],
+        "context": [],
+        "consumers": [],
+        "fields": 13,
+        "described_fields": 7
+      },
+      {
+        "key": "plotset-render",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [],
+        "context": [],
+        "consumers": [],
+        "fields": 40,
+        "described_fields": 18
+      },
+      {
+        "key": "figure-verification",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [],
+        "context": [],
+        "consumers": [],
+        "fields": 11,
+        "described_fields": 2
+      },
+      {
+        "key": "figure-resolution",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [],
+        "context": [],
+        "consumers": [],
+        "fields": 13,
+        "described_fields": 4
+      },
+      {
+        "key": "vpc-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone",
+          "context"
+        ],
+        "context": [
+          "model",
+          "events"
+        ],
+        "consumers": [
+          "vpc --request",
+          "project starter-plotset --vpc-request"
+        ],
+        "fields": 64,
+        "described_fields": 64
+      },
+      {
+        "key": "vpc-summary",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "plot vpc --source",
+          "plot vpc --against"
+        ],
+        "fields": 137,
+        "described_fields": 95
+      },
+      {
+        "key": "categorical-vpc-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone",
+          "context"
+        ],
+        "context": [
+          "model",
+          "events"
+        ],
+        "consumers": [
+          "vpc --request",
+          "project starter-plotset --vpc-request"
+        ],
+        "fields": 62,
+        "described_fields": 62
+      },
+      {
+        "key": "categorical-vpc-summary",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 136,
+        "described_fields": 88
+      },
+      {
+        "key": "survival-vpc-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone",
+          "context"
+        ],
+        "context": [
+          "model",
+          "events"
+        ],
+        "consumers": [
+          "vpc --request",
+          "project starter-plotset --vpc-request"
+        ],
+        "fields": 33,
+        "described_fields": 33
+      },
+      {
+        "key": "survival-vpc-summary",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 75,
+        "described_fields": 44
+      },
+      {
+        "key": "derived-metric-vpc-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone",
+          "context"
+        ],
+        "context": [
+          "model",
+          "events"
+        ],
+        "consumers": [
+          "vpc --request",
+          "project starter-plotset --vpc-request"
+        ],
+        "fields": 292,
+        "described_fields": 292
+      },
+      {
+        "key": "derived-metric-vpc-summary",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 501,
+        "described_fields": 393
+      },
+      {
+        "key": "nca-check-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "nca-check --request"
+        ],
+        "fields": 37,
+        "described_fields": 31
+      },
+      {
+        "key": "nca-check-summary",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "plot nca-check --source"
+        ],
+        "fields": 102,
+        "described_fields": 56
+      },
+      {
+        "key": "fit-pipeline-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "fit-pipeline --request"
+        ],
+        "fields": 23,
+        "described_fields": 18
+      },
+      {
+        "key": "fit-pipeline-result",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 2956,
+        "described_fields": 1608
+      },
+      {
+        "key": "fit-stage-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "fit --stage-request"
+        ],
+        "fields": 11,
+        "described_fields": 7
+      },
+      {
+        "key": "tuning-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "project tune --request"
+        ],
+        "fields": 1123,
+        "described_fields": 538
+      },
+      {
+        "key": "tuning-plan",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 58,
+        "described_fields": 28
+      },
+      {
+        "key": "tuning-inventory",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 63,
+        "described_fields": 33
+      },
+      {
+        "key": "tuning-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 56,
+        "described_fields": 33
+      },
+      {
+        "key": "stage-result",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 2905,
+        "described_fields": 1581
+      },
+      {
+        "key": "first-order-evaluation",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 86,
+        "described_fields": 24
+      },
+      {
+        "key": "objective-decomposition-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 191,
+        "described_fields": 89
+      },
+      {
+        "key": "step-analysis",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 4,
+        "described_fields": 4
+      },
+      {
+        "key": "model-map",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 46,
+        "described_fields": 30
+      },
+      {
+        "key": "model-map-tables",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 64,
+        "described_fields": 11
+      },
+      {
+        "key": "model-map-v1alpha1",
+        "role": "legacy",
+        "authoring": "read_only",
+        "reason": "a read-only migration input",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 44,
+        "described_fields": 28
+      },
+      {
+        "key": "model-map-tables-v1alpha1",
+        "role": "legacy",
+        "authoring": "read_only",
+        "reason": "a read-only migration input",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 62,
+        "described_fields": 9
+      },
+      {
+        "key": "model-review",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 112,
+        "described_fields": 57
+      },
+      {
+        "key": "document-check",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 30,
+        "described_fields": 25
+      },
+      {
+        "key": "document-view",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 175,
+        "described_fields": 91
+      },
+      {
+        "key": "document-catalog",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 36,
+        "described_fields": 19
+      },
+      {
+        "key": "document-draft",
+        "role": "both",
+        "authoring": "read_only",
+        "reason": "written by `mantra document new` or `open` and changed by its operations",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "document new --draft",
+          "document open --draft",
+          "document set --draft",
+          "document unset --draft",
+          "document choose --draft",
+          "document insert --draft",
+          "document remove --draft",
+          "document move --draft",
+          "document import --draft",
+          "document apply --draft",
+          "document status --draft",
+          "document export --draft",
+          "document prompt --draft",
+          "document build --draft"
+        ],
+        "fields": 45,
+        "described_fields": 27
+      },
+      {
+        "key": "document-edit",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 95,
+        "described_fields": 59
+      },
+      {
+        "key": "document-status",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 48,
+        "described_fields": 32
+      },
+      {
+        "key": "document-prompt",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 56,
+        "described_fields": 41
+      },
+      {
+        "key": "document-export",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 43,
+        "described_fields": 30
+      }
+    ],
+    "shared_versions": {
+      "mantra.composition-stage/v1alpha1": [
+        "composition-stage",
+        "composition-stage-record"
+      ]
+    },
+    "vocabulary": [
+      {
+        "keyword": "$defs",
+        "supported": true,
+        "nodes": 195,
+        "entries": 195
+      },
+      {
+        "keyword": "$id",
+        "supported": true,
+        "nodes": 198,
+        "entries": 198
+      },
+      {
+        "keyword": "$ref",
+        "supported": true,
+        "nodes": 10480,
+        "entries": 195
+      },
+      {
+        "keyword": "$schema",
+        "supported": true,
+        "nodes": 198,
+        "entries": 198
+      },
+      {
+        "keyword": "additionalProperties",
+        "supported": true,
+        "nodes": 8350,
+        "entries": 193
+      },
+      {
+        "keyword": "anyOf",
+        "supported": true,
+        "nodes": 2229,
+        "entries": 134
+      },
+      {
+        "keyword": "const",
+        "supported": true,
+        "nodes": 8320,
+        "entries": 196
+      },
+      {
+        "keyword": "default",
+        "supported": true,
+        "nodes": 1247,
+        "entries": 96
+      },
+      {
+        "keyword": "description",
+        "supported": true,
+        "nodes": 21210,
+        "entries": 198
+      },
+      {
+        "keyword": "enum",
+        "supported": true,
+        "nodes": 899,
+        "entries": 139
+      },
+      {
+        "keyword": "format",
+        "supported": true,
+        "nodes": 8838,
+        "entries": 179
+      },
+      {
+        "keyword": "format:double",
+        "supported": true,
+        "nodes": 5691,
+        "entries": 150
+      },
+      {
+        "keyword": "format:int32",
+        "supported": true,
+        "nodes": 47,
+        "entries": 33
+      },
+      {
+        "keyword": "format:int64",
+        "supported": true,
+        "nodes": 2,
+        "entries": 2
+      },
+      {
+        "keyword": "format:int8",
+        "supported": true,
+        "nodes": 7,
+        "entries": 4
+      },
+      {
+        "keyword": "format:uint",
+        "supported": true,
+        "nodes": 2470,
+        "entries": 143
+      },
+      {
+        "keyword": "format:uint32",
+        "supported": true,
+        "nodes": 147,
+        "entries": 40
+      },
+      {
+        "keyword": "format:uint64",
+        "supported": true,
+        "nodes": 463,
+        "entries": 100
+      },
+      {
+        "keyword": "format:uint8",
+        "supported": true,
+        "nodes": 11,
+        "entries": 8
+      },
+      {
+        "keyword": "items",
+        "supported": true,
+        "nodes": 4036,
+        "entries": 184
+      },
+      {
+        "keyword": "maxItems",
+        "supported": true,
+        "nodes": 109,
+        "entries": 39
+      },
+      {
+        "keyword": "maximum",
+        "supported": true,
+        "nodes": 18,
+        "entries": 10
+      },
+      {
+        "keyword": "minItems",
+        "supported": true,
+        "nodes": 109,
+        "entries": 39
+      },
+      {
+        "keyword": "minimum",
+        "supported": true,
+        "nodes": 3098,
+        "entries": 169
+      },
+      {
+        "keyword": "oneOf",
+        "supported": true,
+        "nodes": 2093,
+        "entries": 172
+      },
+      {
+        "keyword": "patternProperties",
+        "supported": true,
+        "nodes": 9,
+        "entries": 5
+      },
+      {
+        "keyword": "prefixItems",
+        "supported": true,
+        "nodes": 49,
+        "entries": 19
+      },
+      {
+        "keyword": "properties",
+        "supported": true,
+        "nodes": 9050,
+        "entries": 198
+      },
+      {
+        "keyword": "required",
+        "supported": true,
+        "nodes": 8769,
+        "entries": 198
+      },
+      {
+        "keyword": "title",
+        "supported": true,
+        "nodes": 213,
+        "entries": 198
+      },
+      {
+        "keyword": "type",
+        "supported": true,
+        "nodes": 41799,
+        "entries": 198
+      },
+      {
+        "keyword": "unevaluatedProperties",
+        "supported": true,
+        "nodes": 2,
+        "entries": 2
+      },
+      {
+        "keyword": "uniqueItems",
+        "supported": true,
+        "nodes": 1,
+        "entries": 1
+      }
+    ]
+  },
+  "samples": [
+    "catalog",
+    "check",
+    "draft",
+    "edit",
+    "export",
+    "prompt",
+    "status",
+    "view_file",
+    "view_schema"
+  ],
+  "claims_total": 50,
+  "claims_failed": 0
+}

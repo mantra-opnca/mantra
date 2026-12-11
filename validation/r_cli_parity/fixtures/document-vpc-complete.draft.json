@@ -1,0 +1,138 @@
+{
+  "schema_version": "mantra.document-draft/v1alpha1",
+  "key": "vpc-request",
+  "schema_id": "mantra.vpc-request/v1alpha1",
+  "instance": {
+    "binning": {
+      "grid_points": 49,
+      "kind": "binless",
+      "method": {
+        "bandwidth": {
+          "kind": "silverman"
+        },
+        "kind": "kernel_quantile"
+      }
+    },
+    "correction": {
+      "kind": "none"
+    },
+    "design_assumptions": "dosing and sampling as recorded; no dropout; no adaptive dosing",
+    "failure_policy": "keep_in_denominator",
+    "interval": 0.9,
+    "minimum_records": 5,
+    "quantile_type": "type7",
+    "quantiles": [
+      0.05,
+      0.5,
+      0.95
+    ],
+    "schema_version": "mantra.vpc-request/v1alpha1",
+    "x": {
+      "kind": "time"
+    }
+  },
+  "choices": {
+    "/binning": "binless",
+    "/binning/method": "kernel_quantile",
+    "/binning/method/bandwidth": "silverman",
+    "/correction": "none",
+    "/failure_policy": "keep_in_denominator",
+    "/x": "time"
+  },
+  "operations": [
+    {
+      "op": "choose",
+      "path": "/x",
+      "alternative": "time"
+    },
+    {
+      "op": "choose",
+      "path": "/binning",
+      "alternative": "binless"
+    },
+    {
+      "op": "choose",
+      "path": "/binning/method",
+      "alternative": "kernel_quantile"
+    },
+    {
+      "op": "choose",
+      "path": "/binning/method/bandwidth",
+      "alternative": "silverman"
+    },
+    {
+      "op": "set",
+      "path": "/binning/grid_points",
+      "value": {
+        "type": "integer",
+        "value": 49
+      }
+    },
+    {
+      "op": "insert",
+      "path": "/quantiles/-",
+      "value": {
+        "type": "number",
+        "value": 0.05
+      }
+    },
+    {
+      "op": "insert",
+      "path": "/quantiles/-",
+      "value": {
+        "type": "number",
+        "value": 0.5
+      }
+    },
+    {
+      "op": "insert",
+      "path": "/quantiles/-",
+      "value": {
+        "type": "number",
+        "value": 0.95
+      }
+    },
+    {
+      "op": "set",
+      "path": "/quantile_type",
+      "value": {
+        "type": "string",
+        "value": "type7"
+      }
+    },
+    {
+      "op": "set",
+      "path": "/interval",
+      "value": {
+        "type": "number",
+        "value": 0.9
+      }
+    },
+    {
+      "op": "choose",
+      "path": "/correction",
+      "alternative": "none"
+    },
+    {
+      "op": "set",
+      "path": "/minimum_records",
+      "value": {
+        "type": "integer",
+        "value": 5
+      }
+    },
+    {
+      "op": "set",
+      "path": "/design_assumptions",
+      "value": {
+        "type": "string",
+        "value": "dosing and sampling as recorded; no dropout; no adaptive dosing"
+      }
+    },
+    {
+      "op": "choose",
+      "path": "/failure_policy",
+      "alternative": "keep_in_denominator"
+    }
+  ]
+}

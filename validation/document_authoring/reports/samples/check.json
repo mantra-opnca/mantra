@@ -1,0 +1,33 @@
+{
+  "schema_version": "mantra.document-check/v1alpha1",
+  "key": "data-binding",
+  "schema_id": "mantra.data-binding/v1alpha2",
+  "identified_by": "version",
+  "document_version": "mantra.data-binding/v1alpha2",
+  "legacy": false,
+  "sha256": "6e6a2a664f5c3d7321410c9ee91fea6f4df22bcfe9a74db4a614d6400cf2a977",
+  "layers": [
+    {
+      "layer": "parse_schema",
+      "state": "passed"
+    },
+    {
+      "layer": "typed_version",
+      "state": "passed"
+    },
+    {
+      "layer": "standalone",
+      "state": "passed"
+    },
+    {
+      "layer": "context",
+      "state": "passed"
+    },
+    {
+      "layer": "execution",
+      "state": "not_run",
+      "reason": "performed only by the consuming command (mantra bind-data --binding, mantra project add-data --binding); a passed check is not a run"
+    }
+  ],
+  "passed": true
+}

@@ -1,0 +1,38 @@
+{
+  "schema_version": "mantra.document-prompt/v1alpha1",
+  "key": "vpc-request",
+  "state": "ask",
+  "reply": {
+    "outcome": "retry",
+    "message": "\"kernel_quantile\" is not one of: time, time_after_dose"
+  },
+  "question": {
+    "pointer": "/x",
+    "kind": "choice",
+    "required": true,
+    "alternatives": [
+      {
+        "label": "time"
+      },
+      {
+        "label": "time_after_dose"
+      }
+    ],
+    "nullable": false,
+    "text": "/x (choice, required)\n  choose one:\n    1. time\n    2. time_after_dose"
+  },
+  "words": [
+    ":help",
+    ":skip",
+    ":discard ALTERNATIVE",
+    ":string TEXT",
+    ":number X",
+    ":integer N",
+    ":boolean B",
+    ":back",
+    ":include POINTER",
+    ":edit POINTER",
+    ":save",
+    ":quit"
+  ]
+}

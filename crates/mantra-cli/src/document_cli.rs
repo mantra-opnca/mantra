@@ -293,9 +293,10 @@ pub enum DocumentCommand {
 pub struct ValueArgs {
     #[arg(long, value_name = "TEXT", allow_hyphen_values = true)]
     string: Option<String>,
-    /// A JSON number; written as an integer where the field is integral and the number whole.
-    #[arg(long, value_name = "NUMBER", allow_hyphen_values = true)]
-    number: Option<String>,
+    /// A JSON number, kept as its text (`7`, `0.5`, `-1e-3`); written as an integer where it has
+    /// no fraction or exponent, or where the field is integral and the number whole.
+    #[arg(long, value_name = "NUMBER", allow_hyphen_values = true, value_parser = json_number)]
+    number: Option<JsonNumber>,
     /// An exact integer (64-bit).
     #[arg(long, value_name = "INTEGER", allow_hyphen_values = true)]
     integer: Option<String>,
@@ -309,6 +310,21 @@ pub struct ValueArgs {
     /// An empty array.
     #[arg(long)]
     array: bool,
+}
+
+/// A number as JSON writes it, kept as its text so nothing is rounded before the draft reads it
+/// (a binding's spec lists it as a `number`).
+#[derive(Debug, Clone)]
+pub struct JsonNumber(pub String);
+
+fn json_number(text: &str) -> std::result::Result<JsonNumber, String> {
+    // JSON's own number syntax: no leading zero, sign `+`, bare `.5` or `NaN`.
+    if serde_json::from_str::<serde_json::Number>(text).is_err() {
+        return Err(format!(
+            "{text:?} is not a JSON number (write it as JSON does: `7`, `0.5`, `-1e-3`)"
+        ));
+    }
+    Ok(JsonNumber(text.to_string()))
 }
 
 /// How an editing leaf writes the draft.
@@ -649,11 +665,7 @@ pub(crate) fn run(ctx: &Ctx, action: DocumentCommand) -> Result<Exit> {
                 expect_digest.as_deref(),
             )?;
             ctx.write_json_value(&report, None)?;
-            Ok(if report.check.gate() {
-                Exit::Success
-            } else {
-                Exit::Failure
-            })
+            Ok(export_exit(ctx, &report))
         }
         DocumentCommand::Prompt {
             draft,
@@ -757,11 +769,7 @@ pub(crate) fn run(ctx: &Ctx, action: DocumentCommand) -> Result<Exit> {
                 None,
             )?;
             ctx.write_json_value(&report, None)?;
-            Ok(if report.check.gate() {
-                Exit::Success
-            } else {
-                Exit::Failure
-            })
+            Ok(export_exit(ctx, &report))
         }
     }
 }
@@ -1048,11 +1056,7 @@ fn edit_draft(
 fn literal(value: &ValueArgs) -> Result<Literal> {
     Ok(if let Some(text) = &value.string {
         Literal::String(text.clone())
-    } else if let Some(text) = &value.number {
-        // JSON's own number syntax: no leading zero, sign `+`, bare `.5` or `NaN`.
-        if serde_json::from_str::<serde_json::Number>(text).is_err() {
-            bail!("--number {text:?} is not a JSON number (write it as JSON does: `7`, `0.5`, `-1e-3`)");
-        }
+    } else if let Some(JsonNumber(text)) = &value.number {
         // A number written without a fraction or exponent is written as written: `0`, not
         // `0.0`, and exactly.
         if !text.contains(['.', 'e', 'E']) {
@@ -1181,6 +1185,29 @@ fn export(
         .with_context(|| format!("write {}", output.display()))?;
     out.written = true;
     Ok(out)
+}
+
+/// A refused export says so on stderr too, with its first problem; the report on stdout has all.
+fn export_exit(ctx: &Ctx, report: &ExportReport) -> Exit {
+    if report.check.gate() {
+        return Exit::Success;
+    }
+    let errors = report.check.errors();
+    let first = errors.first().map(|d| {
+        let at = if d.instance_pointer.is_empty() {
+            "(document)"
+        } else {
+            &d.instance_pointer
+        };
+        format!("; first: {} at {at}: {}", d.code, d.message)
+    });
+    ctx.frontend.note(&format!(
+        "not written: {} did not pass its check ({} problem(s){})",
+        report.output,
+        errors.len(),
+        first.unwrap_or_default()
+    ));
+    Exit::Failure
 }
 
 /// A status for a person.

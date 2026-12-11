@@ -1,0 +1,43 @@
+{
+  "schema_version": "mantra.document-export/v1alpha1",
+  "output": "$SCRATCH/sample.json",
+  "key": "vpc-request",
+  "schema_id": "mantra.vpc-request/v1alpha1",
+  "sha256": "77f6f0fa10083e89a1c0aa6d892320e6585ad7c8793f9e0179f7fdd30a4402e0",
+  "bytes": "serialized",
+  "written": true,
+  "check": {
+    "schema_version": "mantra.document-check/v1alpha1",
+    "key": "vpc-request",
+    "schema_id": "mantra.vpc-request/v1alpha1",
+    "identified_by": "requested",
+    "document_version": "mantra.vpc-request/v1alpha1",
+    "legacy": false,
+    "sha256": "77f6f0fa10083e89a1c0aa6d892320e6585ad7c8793f9e0179f7fdd30a4402e0",
+    "layers": [
+      {
+        "layer": "parse_schema",
+        "state": "passed"
+      },
+      {
+        "layer": "typed_version",
+        "state": "passed"
+      },
+      {
+        "layer": "standalone",
+        "state": "passed"
+      },
+      {
+        "layer": "context",
+        "state": "not_run",
+        "reason": "no context supplied; it can be checked against: --context model=PATH (the model the check is of (the fitted model's package)), --context events=PATH (the observed events the check compares)"
+      },
+      {
+        "layer": "execution",
+        "state": "not_run",
+        "reason": "performed only by the consuming command (mantra vpc --request, mantra project starter-plotset --vpc-request); a passed check is not a run"
+      }
+    ],
+    "passed": true
+  }
+}

@@ -2591,6 +2591,11 @@ validation-serial:
     python3 validation/scripts/verify_observation_profiles.py .
     just occasion-exact-closure
     just segmented-iov
+    # Issue #384: ten committed documents rebuilt by `mantra document` with no handwritten JSON,
+    # each read by its consumer and built again from R (it needs the R package installed at this
+    # commit: `just check-r`), with the refusals and the coverage matrix. About half a minute.
+    python3 validation/scripts/document_authoring.py .
+    python3 validation/scripts/verify_document_authoring.py .
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/check_denominator_conservation.py .

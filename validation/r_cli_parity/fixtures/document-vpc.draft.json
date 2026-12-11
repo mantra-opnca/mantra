@@ -1,0 +1,77 @@
+{
+  "schema_version": "mantra.document-draft/v1alpha1",
+  "key": "vpc-request",
+  "schema_id": "mantra.vpc-request/v1alpha1",
+  "instance": {
+    "binning": {
+      "grid_points": 49,
+      "kind": "binless"
+    },
+    "quantiles": [
+      0.5,
+      0.05,
+      0.95
+    ],
+    "schema_version": "mantra.vpc-request/v1alpha1",
+    "simulated_lloq": 0.05,
+    "x": {
+      "kind": "time"
+    }
+  },
+  "choices": {
+    "/binning": "binless",
+    "/x": "time"
+  },
+  "operations": [
+    {
+      "op": "choose",
+      "path": "/x",
+      "alternative": "time"
+    },
+    {
+      "op": "choose",
+      "path": "/binning",
+      "alternative": "binless"
+    },
+    {
+      "op": "set",
+      "path": "/binning/grid_points",
+      "value": {
+        "type": "integer",
+        "value": 49
+      }
+    },
+    {
+      "op": "insert",
+      "path": "/quantiles/-",
+      "value": {
+        "type": "number",
+        "value": 0.5
+      }
+    },
+    {
+      "op": "insert",
+      "path": "/quantiles/-",
+      "value": {
+        "type": "number",
+        "value": 0.05
+      }
+    },
+    {
+      "op": "insert",
+      "path": "/quantiles/-",
+      "value": {
+        "type": "number",
+        "value": 0.95
+      }
+    },
+    {
+      "op": "set",
+      "path": "/simulated_lloq",
+      "value": {
+        "type": "number",
+        "value": 0.05
+      }
+    }
+  ]
+}

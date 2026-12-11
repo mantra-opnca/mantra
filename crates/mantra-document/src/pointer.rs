@@ -50,13 +50,15 @@ fn unescape(token: &str, pointer: &str) -> Result<String, PointerError> {
             match chars.next() {
                 Some('0') => out.push('~'),
                 Some('1') => out.push('/'),
-                other => return Err(error(
-                    "pointer_escape",
-                    format!(
+                other => {
+                    return Err(error(
+                        "pointer_escape",
+                        format!(
                         "{pointer:?} has '~' followed by {}; write '~0' for '~' and '~1' for '/'",
                         other.map_or("nothing".to_string(), |c| format!("{c:?}"))
                     ),
-                )),
+                    ))
+                }
             }
         } else {
             out.push(c);

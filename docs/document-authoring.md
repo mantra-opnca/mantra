@@ -112,7 +112,9 @@ What an operation refuses, and why:
 - **Kinds are what the author says.** `--string 007` stays the string `"007"`; a string where a
   number goes is refused (with the `--number` form as the repair), never converted. A whole
   `--number` in an `integer` field is written as an integer; beyond `2^53` it is refused, and
-  `--integer` takes any 64-bit integer exactly.
+  `--integer` takes any 64-bit integer exactly. A field that holds a double (`number` and not
+  `integer`) is written as one: `--number 720` and `--integer 720` both write `720.0`, as the
+  field's owner writes it.
 - **Missing, null, false, zero and empty are distinct**, and each is written only when given.
 - **Nothing is defaulted.** A schema default, an example and a consumer's default are shown and
   labelled, never inserted. The one value written unasked is a required constant.
@@ -140,6 +142,9 @@ passes. The bytes are the source file's when the draft is an unchanged open of i
 document serialized (sorted keys, two-space indent, a final newline). An existing file is replaced
 only with `--force`, always atomically; `--preview` reports the digest and what would change, and
 `--expect-digest` pins it. `export` never runs the consuming command.
+
+A refused export writes nothing, exits 1, prints the report with every problem on stdout and
+names the first on stderr.
 
 `migrate --file PATH --output OUT` writes a legacy document as the current version where its owner
 migrates it (a plot spec `v1alpha1`); elsewhere it is refused by name.
@@ -175,3 +180,40 @@ runs the session at a terminal: questions on stderr, stdout clean, the document 
 the export gate on `:done`. Off a terminal it is refused by name and points at `prompt` and the
 typed leaves, so nothing waits on input that never comes; `:quit` or the end of input writes
 nothing, and the draft only where `:save` wrote it to `--draft`.
+
+## From R
+
+Each leaf is an R function (`mantra_document_new()`, `mantra_document_set()`, ...,
+`mantra_document_export()`), generated from the command spec like every other command. An editing
+leaf returns its report with class `mantra_document`. It prints as the draft's status and passes
+on as the next edit's `draft`. Passed where a command reads a document
+(`mantra_vpc(request = d)`), it is exported through the gate to a scratch file first. A draft that
+does not pass its check stops there, by name.
+
+Two functions write R values rather than one flag at a time:
+
+- `mantra_document_fill(d, list(...))` writes a nested named list.
+- `mantra_document_put(d, pointer, value)` writes one value at a pointer.
+
+Both become the draft's operations, applied all or none through `apply`.
+
+R's types say most kinds. A character string is a JSON string however numeric it looks, a logical
+is a boolean, an integer is an integer, and a double is a number. A whole double is written as an
+integer, or as a double where the field holds one. Constructors say the rest:
+
+- `mantra_null()`: `NULL` in a list leaves the field out.
+- `mantra_integer("18446744073709551615")`: an integer past R's 32 bits, exactly.
+- `mantra_array(...)`: a length-one vector is a value, not an array; `mantra_array()` is the
+  empty array.
+- `mantra_object()`: the empty object.
+- `mantra_choice("binless", grid_points = 49L, ...)`: a union's alternative, then its fields.
+
+Refused by name: `NA`, `NaN`, `Inf`, a whole double past `2^53`, and a list with some elements
+unnamed. Nothing is inferred from a value's length.
+
+`mantra_document_guided(d, input = readline)` asks the guided questions at the console through
+`prompt`, with the same plain answers and words. No Shiny and no browser are involved, and
+`input` and `output` can be replaced so a script or a test answers.
+
+`validation/document_authoring/` rebuilds ten committed documents from typed commands and from R,
+and holds the exports byte for byte equal.

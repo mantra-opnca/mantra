@@ -1071,7 +1071,22 @@ fn convert(
             if !(facets.admits("integer") || facets.admits("number")) || n.is_f64() {
                 return Err(format!("this field takes {}", facets.type_name()));
             }
-            Value::Number(n.clone())
+            if number_only(facets) {
+                // A field that holds a double reads a whole number as one (`720.0`), as its
+                // owner writes it; past 2^53 the integer has no exact double.
+                let exact = n
+                    .as_i64()
+                    .map(|i| i.unsigned_abs() <= 1 << 53)
+                    .or_else(|| n.as_u64().map(|u| u <= 1 << 53))
+                    .unwrap_or(false);
+                if !exact {
+                    return Err(format!("{n} has no exact double, and this field holds one"));
+                }
+                let x = n.as_f64().ok_or("not representable")?;
+                Value::Number(Number::from_f64(x).ok_or("not representable")?)
+            } else {
+                Value::Number(n.clone())
+            }
         }
         Literal::Boolean(b) => {
             if !facets.admits("boolean") {
@@ -1143,6 +1158,14 @@ fn convert(
 }
 
 /// Whether a node takes integers only.
+/// A field whose only numeric type is `number`: it holds a double.
+fn number_only(facets: &Facets) -> bool {
+    facets
+        .types
+        .as_ref()
+        .is_some_and(|t| t.contains("number") && !t.contains("integer"))
+}
+
 fn integral_only(facets: &Facets) -> bool {
     facets
         .types
@@ -1407,6 +1430,19 @@ mod tests {
         assert!(set(&mut d, &g, "/count", Literal::Integer(Number::from(300))).is_err());
         set(&mut d, &g, "/scale", Literal::Number(2.0)).unwrap();
         assert_eq!(serde_json::to_string(&d.instance["scale"]).unwrap(), "2.0");
+        // A whole number into a double is written as a double, as its owner writes it.
+        set(&mut d, &g, "/scale", Literal::Integer(Number::from(720))).unwrap();
+        assert_eq!(
+            serde_json::to_string(&d.instance["scale"]).unwrap(),
+            "720.0"
+        );
+        assert!(set(
+            &mut d,
+            &g,
+            "/scale",
+            Literal::Integer(Number::from(1u64 << 60))
+        )
+        .is_err());
     }
 
     #[test]

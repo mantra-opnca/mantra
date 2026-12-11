@@ -2522,6 +2522,27 @@
    "after": [
     106
    ]
+  },
+  {
+   "command": "python3 validation/scripts/document_authoring.py .",
+   "seconds": 30.0,
+   "after": [
+    105,
+    173,
+    342,
+    343,
+    344,
+    345,
+    347,
+    363
+   ]
+  },
+  {
+   "command": "python3 validation/scripts/verify_document_authoring.py .",
+   "seconds": 0.1,
+   "after": [
+    388
+   ]
   }
  ],
  "epilogue": [

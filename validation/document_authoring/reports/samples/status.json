@@ -1,0 +1,230 @@
+{
+  "schema_version": "mantra.document-status/v1alpha1",
+  "key": "vpc-request",
+  "schema_id": "mantra.vpc-request/v1alpha1",
+  "complete": false,
+  "missing": [
+    {
+      "pointer": "/x",
+      "kind": "choice",
+      "alternatives": [
+        "time",
+        "time_after_dose"
+      ],
+      "description": "The x axis: `time`, or `time_after_dose` (a record with no dose at or before it is\nexcluded by name).",
+      "repair": "mantra document choose $SCRATCH/sample.draft.json '/x' time"
+    },
+    {
+      "pointer": "/binning/method",
+      "kind": "choice",
+      "alternatives": [
+        "kernel_quantile",
+        "additive_quantile_regression"
+      ],
+      "description": "How each percentile is smoothed over x, the same setting on the observed records and\nin every replicate.",
+      "repair": "mantra document choose $SCRATCH/sample.draft.json '/binning/method' kernel_quantile"
+    },
+    {
+      "pointer": "/binning/grid_points",
+      "kind": "integer",
+      "description": "The number of evenly spaced x values the smooth is read at, from the stratum's least x\nto its greatest; at least two.",
+      "repair": "mantra document set $SCRATCH/sample.draft.json '/binning/grid_points' --integer VALUE"
+    },
+    {
+      "pointer": "/quantiles",
+      "kind": "array",
+      "description": "The percentiles compared, in (0, 1) (`[0.05, 0.5, 0.95]`).",
+      "repair": "mantra document insert $SCRATCH/sample.draft.json '/quantiles/-' --number VALUE"
+    },
+    {
+      "pointer": "/quantile_type",
+      "kind": "string",
+      "allowed": [
+        "type1",
+        "type2",
+        "type3",
+        "type4",
+        "type5",
+        "type6",
+        "type7",
+        "type8",
+        "type9"
+      ],
+      "description": "The sample quantile definition, used for every quantile the check forms.",
+      "repair": "mantra document set $SCRATCH/sample.draft.json '/quantile_type' --string type1"
+    },
+    {
+      "pointer": "/interval",
+      "kind": "number",
+      "description": "The level of the interval of each simulated percentile across replicates (`0.9`).",
+      "repair": "mantra document set $SCRATCH/sample.draft.json '/interval' --number VALUE"
+    },
+    {
+      "pointer": "/correction",
+      "kind": "choice",
+      "alternatives": [
+        "none",
+        "prediction",
+        "reference"
+      ],
+      "description": "`none`, prediction correction or reference correction. A correction reads population\npredictions, so it is refused on occasion, group, mixture and model-events plans.",
+      "repair": "mantra document choose $SCRATCH/sample.draft.json '/correction' none"
+    },
+    {
+      "pointer": "/minimum_records",
+      "kind": "integer",
+      "description": "Fewer records in a bin leave its quantiles undefined.",
+      "repair": "mantra document set $SCRATCH/sample.draft.json '/minimum_records' --integer VALUE"
+    },
+    {
+      "pointer": "/design_assumptions",
+      "kind": "string",
+      "description": "What the simulations assume of dosing, sampling and dropout, printed on the figure\n(Hughes, Bergstrand & Keizer 2026: an adaptive design can make a correct model look wrong).",
+      "repair": "mantra document set $SCRATCH/sample.draft.json '/design_assumptions' --string VALUE"
+    },
+    {
+      "pointer": "/failure_policy",
+      "kind": "choice",
+      "alternatives": [
+        "keep_in_denominator",
+        "refuse"
+      ],
+      "description": "What an absent simulated value does: `keep_in_denominator` counts it and forms each\nreplicate's statistics from the values it has, `refuse` refuses the check.",
+      "repair": "mantra document choose $SCRATCH/sample.draft.json '/failure_policy' keep_in_denominator"
+    }
+  ],
+  "unresolved": [],
+  "choices": {
+    "/binning": "binless"
+  },
+  "check": {
+    "schema_version": "mantra.document-check/v1alpha1",
+    "key": "vpc-request",
+    "schema_id": "mantra.vpc-request/v1alpha1",
+    "identified_by": "requested",
+    "document_version": "mantra.vpc-request/v1alpha1",
+    "legacy": false,
+    "sha256": "6ee4672cec9aeed581f020722570a77c675fc4e4eb52dc047739d34e9eaa5da2",
+    "layers": [
+      {
+        "layer": "parse_schema",
+        "state": "failed",
+        "diagnostics": [
+          {
+            "code": "schema_required",
+            "layer": "parse_schema",
+            "severity": "error",
+            "instance_pointer": "",
+            "schema_pointer": "/required",
+            "message": "\"x\" is a required property"
+          },
+          {
+            "code": "schema_required",
+            "layer": "parse_schema",
+            "severity": "error",
+            "instance_pointer": "",
+            "schema_pointer": "/required",
+            "message": "\"quantiles\" is a required property"
+          },
+          {
+            "code": "schema_required",
+            "layer": "parse_schema",
+            "severity": "error",
+            "instance_pointer": "",
+            "schema_pointer": "/required",
+            "message": "\"quantile_type\" is a required property"
+          },
+          {
+            "code": "schema_required",
+            "layer": "parse_schema",
+            "severity": "error",
+            "instance_pointer": "",
+            "schema_pointer": "/required",
+            "message": "\"interval\" is a required property"
+          },
+          {
+            "code": "schema_required",
+            "layer": "parse_schema",
+            "severity": "error",
+            "instance_pointer": "",
+            "schema_pointer": "/required",
+            "message": "\"correction\" is a required property"
+          },
+          {
+            "code": "schema_required",
+            "layer": "parse_schema",
+            "severity": "error",
+            "instance_pointer": "",
+            "schema_pointer": "/required",
+            "message": "\"minimum_records\" is a required property"
+          },
+          {
+            "code": "schema_required",
+            "layer": "parse_schema",
+            "severity": "error",
+            "instance_pointer": "",
+            "schema_pointer": "/required",
+            "message": "\"design_assumptions\" is a required property"
+          },
+          {
+            "code": "schema_required",
+            "layer": "parse_schema",
+            "severity": "error",
+            "instance_pointer": "",
+            "schema_pointer": "/required",
+            "message": "\"failure_policy\" is a required property"
+          },
+          {
+            "code": "schema_one_of",
+            "layer": "parse_schema",
+            "severity": "error",
+            "instance_pointer": "/binning",
+            "schema_pointer": "/$defs/Binning/oneOf",
+            "message": "value is not valid under any of the schemas listed in the 'oneOf' keyword"
+          }
+        ]
+      },
+      {
+        "layer": "typed_version",
+        "state": "failed",
+        "diagnostics": [
+          {
+            "code": "typed_reader",
+            "layer": "typed_version",
+            "severity": "error",
+            "instance_pointer": "",
+            "message": "missing field `method`"
+          }
+        ]
+      },
+      {
+        "layer": "standalone",
+        "state": "not_run",
+        "reason": "the typed reader did not accept the document"
+      },
+      {
+        "layer": "context",
+        "state": "not_run",
+        "reason": "no context supplied; it can be checked against: --context model=PATH (the model the check is of (the fitted model's package)), --context events=PATH (the observed events the check compares)"
+      },
+      {
+        "layer": "execution",
+        "state": "not_run",
+        "reason": "performed only by the consuming command (mantra vpc --request, mantra project starter-plotset --vpc-request); a passed check is not a run"
+      }
+    ],
+    "passed": false
+  },
+  "next": [
+    "mantra document choose $SCRATCH/sample.draft.json '/x' time",
+    "mantra document choose $SCRATCH/sample.draft.json '/binning/method' kernel_quantile",
+    "mantra document set $SCRATCH/sample.draft.json '/binning/grid_points' --integer VALUE",
+    "mantra document insert $SCRATCH/sample.draft.json '/quantiles/-' --number VALUE",
+    "mantra document set $SCRATCH/sample.draft.json '/quantile_type' --string type1",
+    "mantra document set $SCRATCH/sample.draft.json '/interval' --number VALUE",
+    "mantra document choose $SCRATCH/sample.draft.json '/correction' none",
+    "mantra document set $SCRATCH/sample.draft.json '/minimum_records' --integer VALUE",
+    "mantra document set $SCRATCH/sample.draft.json '/design_assumptions' --string VALUE",
+    "mantra document choose $SCRATCH/sample.draft.json '/failure_policy' keep_in_denominator"
+  ]
+}

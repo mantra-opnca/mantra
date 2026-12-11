@@ -1,0 +1,1749 @@
+{
+  "schema_version": "mantra.document-catalog/v1alpha1",
+  "shared_versions": {
+    "mantra.composition-stage/v1alpha1": [
+      "composition-stage",
+      "composition-stage-record"
+    ]
+  },
+  "entries": [
+    {
+      "key": "model-composition",
+      "schema_id": "mantra.model-composition/v1alpha2",
+      "title": "MANTRA model composition",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_model::composition::document::ModelComposition",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "*",
+          "argument": "composition"
+        }
+      ],
+      "fields": 324,
+      "described_fields": 243
+    },
+    {
+      "key": "composition-stage",
+      "schema_id": "mantra.composition-stage/v1alpha1",
+      "title": "MANTRA composition stage request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::composition_stage::CompositionStageRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "compose-stage",
+          "argument": "request"
+        }
+      ],
+      "fields": 4,
+      "described_fields": 3
+    },
+    {
+      "key": "data-binding",
+      "schema_id": "mantra.data-binding/v1alpha2",
+      "title": "MANTRA executable CSV data-binding profile",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_data::DataBindingProfile",
+      "legacy_versions": [
+        "mantra.data-binding/v1alpha1"
+      ],
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": true,
+        "migrate": false
+      },
+      "context": [
+        {
+          "name": "data",
+          "description": "the CSV the profile binds: bound in memory, nothing written (headers, ambiguous simultaneous events, contradictory record states)"
+        },
+        {
+          "name": "unit_definitions",
+          "description": "the mantra.unit-definitions document the profile names by digest"
+        }
+      ],
+      "consumers": [
+        {
+          "command": "bind-data",
+          "argument": "binding"
+        },
+        {
+          "command": "project add-data",
+          "argument": "binding"
+        }
+      ],
+      "fields": 134,
+      "described_fields": 134
+    },
+    {
+      "key": "identifiability-request",
+      "schema_id": "mantra.identifiability-request/v1alpha1",
+      "title": "MANTRA identifiability request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_identifiability::request::IdentifiabilityRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "identifiability",
+          "argument": "request"
+        }
+      ],
+      "fields": 74,
+      "described_fields": 50
+    },
+    {
+      "key": "effect-sample-request",
+      "schema_id": "mantra.effect-sample-request/v1alpha1",
+      "title": "MANTRA effect sample request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_effect_discovery::sample::SampleRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "propose-effect sample",
+          "argument": "request"
+        }
+      ],
+      "fields": 44,
+      "described_fields": 26
+    },
+    {
+      "key": "effect-proposal-request",
+      "schema_id": "mantra.effect-proposal-request/v1alpha1",
+      "title": "MANTRA effect proposal request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_effect_discovery::request::ProposalRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "propose-effect propose",
+          "argument": "request"
+        }
+      ],
+      "fields": 54,
+      "described_fields": 26
+    },
+    {
+      "key": "effect-refit-request",
+      "schema_id": "mantra.effect-refit-request/v1alpha1",
+      "title": "MANTRA effect refit request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_effect_discovery::refit::RefitRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "propose-effect refit",
+          "argument": "request"
+        }
+      ],
+      "fields": 27,
+      "described_fields": 9
+    },
+    {
+      "key": "population-description",
+      "schema_id": "mantra.population-description/v1alpha1",
+      "title": "MANTRA population description",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_aggregation::request::PopulationDescription",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "*",
+          "argument": "population"
+        }
+      ],
+      "fields": 39,
+      "described_fields": 20
+    },
+    {
+      "key": "aggregation-request",
+      "schema_id": "mantra.aggregation-request/v1alpha1",
+      "title": "MANTRA aggregation request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_aggregation::request::AggregationRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "aggregate check",
+          "argument": "request"
+        },
+        {
+          "command": "aggregate moments",
+          "argument": "request"
+        },
+        {
+          "command": "aggregate evaluate",
+          "argument": "request"
+        },
+        {
+          "command": "aggregate fit",
+          "argument": "request"
+        },
+        {
+          "command": "aggregate simulate",
+          "argument": "request"
+        }
+      ],
+      "fields": 29,
+      "described_fields": 18
+    },
+    {
+      "key": "model-discrimination-request",
+      "schema_id": "mantra.model-discrimination-request/v1alpha1",
+      "title": "MANTRA model discrimination request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_discrimination::request::DiscriminationRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "discriminate check",
+          "argument": "request"
+        },
+        {
+          "command": "discriminate apply",
+          "argument": "request"
+        },
+        {
+          "command": "discriminate study",
+          "argument": "request"
+        },
+        {
+          "command": "discriminate mapped",
+          "argument": "request"
+        },
+        {
+          "command": "discriminate parametric",
+          "argument": "request"
+        },
+        {
+          "command": "discriminate geometry",
+          "argument": "request"
+        }
+      ],
+      "fields": 107,
+      "described_fields": 61
+    },
+    {
+      "key": "causal-er-request",
+      "schema_id": "mantra.causal-er-request/v1alpha1",
+      "title": "MANTRA causal exposure-response request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_causal_er::request::CausalErRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "causal-er",
+          "argument": "request"
+        }
+      ],
+      "fields": 370,
+      "described_fields": 171
+    },
+    {
+      "key": "postre-request",
+      "schema_id": "mantra.postre-request/v1alpha1",
+      "title": "MANTRA PostRe likelihood-surface request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_postre::request::PostreRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "postre bank",
+          "argument": "request"
+        },
+        {
+          "command": "postre surface",
+          "argument": "request"
+        },
+        {
+          "command": "postre select",
+          "argument": "request"
+        },
+        {
+          "command": "postre stepwise",
+          "argument": "request"
+        },
+        {
+          "command": "postre lasso",
+          "argument": "request"
+        },
+        {
+          "command": "postre full-model",
+          "argument": "request"
+        },
+        {
+          "command": "postre frem",
+          "argument": "request"
+        },
+        {
+          "command": "postre search",
+          "argument": "request"
+        },
+        {
+          "command": "postre projpred",
+          "argument": "request"
+        },
+        {
+          "command": "postre library",
+          "argument": "request"
+        },
+        {
+          "command": "postre refit",
+          "argument": "request"
+        },
+        {
+          "command": "postre export",
+          "argument": "request"
+        },
+        {
+          "command": "postre decide",
+          "argument": "request"
+        }
+      ],
+      "fields": 424,
+      "described_fields": 264
+    },
+    {
+      "key": "held-out-density-request",
+      "schema_id": "mantra.held-out-density-request/v1alpha1",
+      "title": "MANTRA held-out predictive density request (issue #379)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::posterior_sampling::held_out::HeldOutDensityRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "held-out-density",
+          "argument": "request"
+        }
+      ],
+      "fields": 10,
+      "described_fields": 8
+    },
+    {
+      "key": "group-lasso-request",
+      "schema_id": "mantra.group-lasso-request/v1alpha1",
+      "title": "MANTRA group-LASSO request of the group-lasso optimizer (issue #368)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::group_lasso::fit::GroupLassoRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "fit",
+          "argument": "group_lasso_request"
+        }
+      ],
+      "fields": 7,
+      "described_fields": 3
+    },
+    {
+      "key": "mie-bioequivalence-request",
+      "schema_id": "mantra.mie-bioequivalence-request/v1alpha1",
+      "title": "MANTRA MIE bioequivalence request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_evidence::mie_be::request::MieBeRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "mie-be",
+          "argument": "request"
+        }
+      ],
+      "fields": 255,
+      "described_fields": 255
+    },
+    {
+      "key": "mie-bioequivalence-design-request",
+      "schema_id": "mantra.mie-bioequivalence-design-request/v1alpha1",
+      "title": "MANTRA MIE bioequivalence design request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_design::mie_be::request::MieBeDesignRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "design-mie-be",
+          "argument": "request"
+        }
+      ],
+      "fields": 354,
+      "described_fields": 306
+    },
+    {
+      "key": "fit-benchmark-request",
+      "schema_id": "mantra.fit-benchmark-request/v1alpha1",
+      "title": "MANTRA fit benchmark request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_benchmark::request::FitBenchmarkRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "benchmark-fit",
+          "argument": "request"
+        }
+      ],
+      "fields": 37,
+      "described_fields": 28
+    },
+    {
+      "key": "geometry-request",
+      "schema_id": "mantra.geometry-request/v1alpha2",
+      "title": "MANTRA geometry analysis request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_geometry::GeometryRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "geometry",
+          "argument": "request"
+        }
+      ],
+      "fields": 43,
+      "described_fields": 21
+    },
+    {
+      "key": "derived-metric-request",
+      "schema_id": "mantra.derived-metric-request/v1alpha2",
+      "title": "MANTRA derived-metric analysis request (issues #64 and #255)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_engine::derived_metrics::request::DerivedMetricRequest",
+      "legacy_versions": [
+        "mantra.derived-metric-request/v1alpha1"
+      ],
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "metrics",
+          "argument": "request"
+        }
+      ],
+      "fields": 277,
+      "described_fields": 243
+    },
+    {
+      "key": "simulation-draws",
+      "schema_id": "mantra.simulation-draws/v1alpha1",
+      "title": "MANTRA simulation draws: random effects and residual draws a simulation is given (issue #326)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_engine::simulation_draws::SimulationDraws",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "simulate",
+          "argument": "supplied_draws"
+        }
+      ],
+      "fields": 9,
+      "described_fields": 1
+    },
+    {
+      "key": "output-trace-request",
+      "schema_id": "mantra.output-trace-request/v1alpha1",
+      "title": "MANTRA model-output trace request (issue #100)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_engine::output_trace::request::OutputTraceRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "outputs",
+          "argument": "request"
+        },
+        {
+          "command": "fit",
+          "argument": "output_trace_request"
+        }
+      ],
+      "fields": 114,
+      "described_fields": 57
+    },
+    {
+      "key": "decision-request",
+      "schema_id": "mantra.decision-request/v1alpha1",
+      "title": "MANTRA decision-analysis request (issue #66)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_design::request::DecisionRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "design",
+          "argument": "request"
+        }
+      ],
+      "fields": 456,
+      "described_fields": 372
+    },
+    {
+      "key": "surface-exploration-request",
+      "schema_id": "mantra.surface-exploration-request/v1alpha1",
+      "title": "MANTRA surface-exploration request: slices and profiles (issue #65)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_explore::request::ExplorationRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "explore",
+          "argument": "request"
+        }
+      ],
+      "fields": 374,
+      "described_fields": 295
+    },
+    {
+      "key": "unit-definitions",
+      "schema_id": "mantra.unit-definitions/v1alpha1",
+      "title": "MANTRA unit definitions: declared substances, molar masses and potency equivalences a unit code cannot carry (issue #240)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_types::unit_definitions::UnitDefinitions",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "*",
+          "argument": "unit_definitions"
+        }
+      ],
+      "fields": 16,
+      "described_fields": 13
+    },
+    {
+      "key": "global-search-request",
+      "schema_id": "mantra.global-search-request/v1alpha1",
+      "title": "MANTRA global search request: gage, cma-es or multistart over a declared box of chart coordinates (issue #306)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::global_search::request::GlobalSearchRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "fit",
+          "argument": "search_request"
+        }
+      ],
+      "fields": 116,
+      "described_fields": 72
+    },
+    {
+      "key": "local-sensitivity-request",
+      "schema_id": "mantra.local-sensitivity-request/v1alpha1",
+      "title": "MANTRA local-sensitivity request: per-parameter sensitivity curves and metric bars (issue #65)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_explore::local_sensitivity::SensitivityRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "explore-sensitivity",
+          "argument": "request"
+        }
+      ],
+      "fields": 408,
+      "described_fields": 308
+    },
+    {
+      "key": "experimental-design-request",
+      "schema_id": "mantra.experimental-design-request/v1alpha2",
+      "title": "MANTRA experimental-design request: D-optimal observation times (issue #45)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_design::sampling::request::ExperimentalDesignRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "design-sampling",
+          "argument": "request"
+        }
+      ],
+      "fields": 480,
+      "described_fields": 367
+    },
+    {
+      "key": "parameter-uncertainty-request",
+      "schema_id": "mantra.parameter-uncertainty-request/v1alpha1",
+      "title": "MANTRA explicit population-parameter uncertainty request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::uncertainty::ParameterUncertaintyRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "uncertainty",
+          "argument": "request"
+        },
+        {
+          "command": "fit",
+          "argument": "uncertainty_request"
+        }
+      ],
+      "fields": 24,
+      "described_fields": 4
+    },
+    {
+      "key": "sir-request",
+      "schema_id": "mantra.sir-request/v1alpha1",
+      "title": "MANTRA iterative SIR uncertainty request (issue #108)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::sir::SirRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "sir",
+          "argument": "request"
+        }
+      ],
+      "fields": 43,
+      "described_fields": 19
+    },
+    {
+      "key": "held-parameter-request",
+      "schema_id": "mantra.held-parameter-request/v1alpha1",
+      "title": "MANTRA held-parameter request for population estimation (issue #199)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_model::held::HeldParameterRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "*",
+          "argument": "held_request"
+        }
+      ],
+      "fields": 13,
+      "described_fields": 5
+    },
+    {
+      "key": "occasion-diagnostics-request",
+      "schema_id": "mantra.occasion-diagnostics-request/v1alpha1",
+      "title": "MANTRA occasion-level kappa shrinkage diagnostics request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_engine::occasion_diagnostics::OccasionDiagnosticsRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "diagnostics",
+          "argument": "occasion_diagnostics_request"
+        }
+      ],
+      "fields": 4,
+      "described_fields": 4
+    },
+    {
+      "key": "group-diagnostics-request",
+      "schema_id": "mantra.group-diagnostics-request/v1alpha1",
+      "title": "MANTRA group-level kappa shrinkage diagnostics request (issue #81 axis 1 item C, phase C-xv)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_engine::group_diagnostics::GroupDiagnosticsRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "diagnostics",
+          "argument": "group_diagnostics_request"
+        }
+      ],
+      "fields": 3,
+      "described_fields": 3
+    },
+    {
+      "key": "group-occasion-diagnostics-request",
+      "schema_id": "mantra.group-occasion-diagnostics-request/v1alpha1",
+      "title": "MANTRA group+occasion(+period) kappa shrinkage diagnostics request (issue #81 axis 1 item C, phase C-xv)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_engine::group_diagnostics::GroupOccasionDiagnosticsRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "diagnostics",
+          "argument": "group_occasion_diagnostics_request"
+        }
+      ],
+      "fields": 5,
+      "described_fields": 4
+    },
+    {
+      "key": "occasion-parameter-uncertainty-request",
+      "schema_id": "mantra.occasion-parameter-uncertainty-request/v1alpha1",
+      "title": "MANTRA occasion-aware (IOV) population-parameter uncertainty request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::occasion_uncertainty::OccasionParameterUncertaintyRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "uncertainty",
+          "argument": "request"
+        },
+        {
+          "command": "fit",
+          "argument": "uncertainty_request"
+        }
+      ],
+      "fields": 17,
+      "described_fields": 3
+    },
+    {
+      "key": "group-parameter-uncertainty-request",
+      "schema_id": "mantra.group-parameter-uncertainty-request/v1alpha1",
+      "title": "MANTRA group-hub (issue #81 axis 1) population-parameter uncertainty request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::group_uncertainty::GroupParameterUncertaintyRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "uncertainty",
+          "argument": "request"
+        },
+        {
+          "command": "fit",
+          "argument": "uncertainty_request"
+        }
+      ],
+      "fields": 18,
+      "described_fields": 4
+    },
+    {
+      "key": "group-occasion-parameter-uncertainty-request",
+      "schema_id": "mantra.group-occasion-parameter-uncertainty-request/v1alpha1",
+      "title": "MANTRA group + occasion/period (issue #81 axis 1 item C) population-parameter uncertainty request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::group_occasion_uncertainty::GroupOccasionParameterUncertaintyRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "uncertainty",
+          "argument": "request"
+        },
+        {
+          "command": "fit",
+          "argument": "uncertainty_request"
+        }
+      ],
+      "fields": 18,
+      "described_fields": 4
+    },
+    {
+      "key": "segmentation-request",
+      "schema_id": "mantra.segmentation-request/v1alpha1",
+      "title": "MANTRA segmentation request: candidate cuts, admissibility and analysis of an inferred occasion process (issue #293)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_engine::segmentation::SegmentationRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "*",
+          "argument": "segmentation_request"
+        }
+      ],
+      "fields": 18,
+      "described_fields": 13
+    },
+    {
+      "key": "ordered-time-request",
+      "schema_id": "mantra.ordered-time-request/v1alpha1",
+      "title": "MANTRA ordered-time request: the window and minimum separation of a Stage 3 segmented IOV analysis (issue #293)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_engine::ordered_time::OrderedTimeRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "inspect-segmentation",
+          "argument": "ordered_time"
+        }
+      ],
+      "fields": 2,
+      "described_fields": 2
+    },
+    {
+      "key": "imm-request",
+      "schema_id": "mantra.imm-request/v1alpha1",
+      "title": "MANTRA IMM request: the support digest, update grid and transition law of a sequential interacting multiple-model filter (issue #293)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_engine::imm::ImmRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "imm",
+          "argument": "imm_request"
+        }
+      ],
+      "fields": 8,
+      "described_fields": 6
+    },
+    {
+      "key": "screening-request",
+      "schema_id": "mantra.screening-request/v1alpha1",
+      "title": "MANTRA model screening request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_screening::request::ScreeningRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "screen-models",
+          "argument": "request"
+        }
+      ],
+      "fields": 1996,
+      "described_fields": 1101
+    },
+    {
+      "key": "covariate-screening-request",
+      "schema_id": "mantra.covariate-screening-request/v1alpha1",
+      "title": "MANTRA covariate screening request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_screening::covariate_score::request::CovariateScreeningRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "screen-covariates",
+          "argument": "request"
+        }
+      ],
+      "fields": 87,
+      "described_fields": 61
+    },
+    {
+      "key": "covariate-search-request",
+      "schema_id": "mantra.covariate-search-request/v1alpha1",
+      "title": "MANTRA covariate search request on exact fits",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_screening::covariate_search::request::CovariateSearchRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "search-covariates",
+          "argument": "request"
+        }
+      ],
+      "fields": 122,
+      "described_fields": 84
+    },
+    {
+      "key": "frem-construction-request",
+      "schema_id": "mantra.frem-construction-request/v1alpha1",
+      "title": "MANTRA FREM construction request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_frem::request::FremConstructionRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "frem construct",
+          "argument": "request"
+        }
+      ],
+      "fields": 21,
+      "described_fields": 18
+    },
+    {
+      "key": "frem-report-request",
+      "schema_id": "mantra.frem-report-request/v1alpha1",
+      "title": "MANTRA FREM report request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_frem::report::FremReportRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "frem report",
+          "argument": "request"
+        }
+      ],
+      "fields": 6,
+      "described_fields": 6
+    },
+    {
+      "key": "frem-prediction-request",
+      "schema_id": "mantra.frem-prediction-request/v1alpha1",
+      "title": "MANTRA FREM prediction request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_frem::predict::FremPredictionRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "frem predict",
+          "argument": "request"
+        }
+      ],
+      "fields": 8,
+      "described_fields": 5
+    },
+    {
+      "key": "screening-catalog",
+      "schema_id": "mantra.screening-catalog/v1alpha1",
+      "title": "MANTRA model screening mechanism catalog",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_screening::catalog::Catalog",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "fields": 19,
+      "described_fields": 7
+    },
+    {
+      "key": "execution-profile",
+      "schema_id": "mantra.execution-profile/v1alpha1",
+      "title": "MANTRA execution profile",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_sites::profile::ExecutionProfile",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "*",
+          "argument": "profile"
+        }
+      ],
+      "fields": 31,
+      "described_fields": 27
+    },
+    {
+      "key": "vpc-request",
+      "schema_id": "mantra.vpc-request/v1alpha1",
+      "title": "MANTRA visual predictive check request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_predictive_check::vpc::VpcRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": true,
+        "migrate": false
+      },
+      "context": [
+        {
+          "name": "model",
+          "description": "the model the check is of (the fitted model's package)"
+        },
+        {
+          "name": "events",
+          "description": "the observed events the check compares"
+        }
+      ],
+      "consumers": [
+        {
+          "command": "vpc",
+          "argument": "request"
+        },
+        {
+          "command": "project starter-plotset",
+          "argument": "vpc_request"
+        }
+      ],
+      "fields": 64,
+      "described_fields": 64
+    },
+    {
+      "key": "categorical-vpc-request",
+      "schema_id": "mantra.categorical-vpc-request/v1alpha1",
+      "title": "MANTRA categorical visual predictive check request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_predictive_check::categorical::CategoricalVpcRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": true,
+        "migrate": false
+      },
+      "context": [
+        {
+          "name": "model",
+          "description": "the model the check is of (the fitted model's package)"
+        },
+        {
+          "name": "events",
+          "description": "the observed events the check compares"
+        }
+      ],
+      "consumers": [
+        {
+          "command": "vpc",
+          "argument": "request"
+        },
+        {
+          "command": "project starter-plotset",
+          "argument": "vpc_request"
+        }
+      ],
+      "fields": 62,
+      "described_fields": 62
+    },
+    {
+      "key": "survival-vpc-request",
+      "schema_id": "mantra.survival-vpc-request/v1alpha1",
+      "title": "MANTRA Kaplan-Meier visual predictive check request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_predictive_check::survival::SurvivalVpcRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": true,
+        "migrate": false
+      },
+      "context": [
+        {
+          "name": "model",
+          "description": "the model the check is of (the fitted model's package)"
+        },
+        {
+          "name": "events",
+          "description": "the observed events the check compares"
+        }
+      ],
+      "consumers": [
+        {
+          "command": "vpc",
+          "argument": "request"
+        },
+        {
+          "command": "project starter-plotset",
+          "argument": "vpc_request"
+        }
+      ],
+      "fields": 33,
+      "described_fields": 33
+    },
+    {
+      "key": "derived-metric-vpc-request",
+      "schema_id": "mantra.derived-metric-vpc-request/v1alpha1",
+      "title": "MANTRA derived-metric visual predictive check request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_predictive_check::derived::DerivedMetricVpcRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": true,
+        "migrate": false
+      },
+      "context": [
+        {
+          "name": "model",
+          "description": "the model the check is of (the fitted model's package)"
+        },
+        {
+          "name": "events",
+          "description": "the observed events the check compares"
+        }
+      ],
+      "consumers": [
+        {
+          "command": "vpc",
+          "argument": "request"
+        },
+        {
+          "command": "project starter-plotset",
+          "argument": "vpc_request"
+        }
+      ],
+      "fields": 292,
+      "described_fields": 292
+    },
+    {
+      "key": "nca-check-request",
+      "schema_id": "mantra.nca-check-request/v1alpha1",
+      "title": "MANTRA NCA predictive check request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_predictive_check::nca::NcaCheckRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "nca-check",
+          "argument": "request"
+        }
+      ],
+      "fields": 37,
+      "described_fields": 31
+    },
+    {
+      "key": "fit-pipeline-request",
+      "schema_id": "mantra.fit-pipeline-request/v1alpha1",
+      "title": "MANTRA fit pipeline request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::pipeline::PipelineRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "fit-pipeline",
+          "argument": "request"
+        }
+      ],
+      "fields": 23,
+      "described_fields": 18
+    },
+    {
+      "key": "fit-stage-request",
+      "schema_id": "mantra.fit-stage-request/v1alpha1",
+      "title": "MANTRA fit stage request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::pipeline::StageFitRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "fit",
+          "argument": "stage_request"
+        }
+      ],
+      "fields": 11,
+      "described_fields": 7
+    },
+    {
+      "key": "tuning-request",
+      "schema_id": "mantra.tuning-request/v1alpha1",
+      "title": "MANTRA tuning request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_tuning::request::TuningRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "project tune",
+          "argument": "request"
+        }
+      ],
+      "fields": 1123,
+      "described_fields": 538
+    },
+    {
+      "key": "step-analysis",
+      "schema_id": "mantra.step-analysis/v1alpha1",
+      "title": "MANTRA step analysis request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_project::steps::StepAnalysis",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "fields": 4,
+      "described_fields": 4
+    }
+  ],
+  "vocabulary": [
+    {
+      "keyword": "$defs",
+      "supported": true,
+      "nodes": 54,
+      "entries": 54
+    },
+    {
+      "keyword": "$id",
+      "supported": true,
+      "nodes": 56,
+      "entries": 56
+    },
+    {
+      "keyword": "$ref",
+      "supported": true,
+      "nodes": 2754,
+      "entries": 54
+    },
+    {
+      "keyword": "$schema",
+      "supported": true,
+      "nodes": 56,
+      "entries": 56
+    },
+    {
+      "keyword": "additionalProperties",
+      "supported": true,
+      "nodes": 2192,
+      "entries": 56
+    },
+    {
+      "keyword": "anyOf",
+      "supported": true,
+      "nodes": 677,
+      "entries": 40
+    },
+    {
+      "keyword": "const",
+      "supported": true,
+      "nodes": 2547,
+      "entries": 55
+    },
+    {
+      "keyword": "default",
+      "supported": true,
+      "nodes": 568,
+      "entries": 39
+    },
+    {
+      "keyword": "description",
+      "supported": true,
+      "nodes": 5821,
+      "entries": 56
+    },
+    {
+      "keyword": "enum",
+      "supported": true,
+      "nodes": 273,
+      "entries": 43
+    },
+    {
+      "keyword": "format",
+      "supported": true,
+      "nodes": 1821,
+      "entries": 51
+    },
+    {
+      "keyword": "format:double",
+      "supported": true,
+      "nodes": 1261,
+      "entries": 49
+    },
+    {
+      "keyword": "format:int32",
+      "supported": true,
+      "nodes": 16,
+      "entries": 9
+    },
+    {
+      "keyword": "format:uint",
+      "supported": true,
+      "nodes": 414,
+      "entries": 42
+    },
+    {
+      "keyword": "format:uint32",
+      "supported": true,
+      "nodes": 30,
+      "entries": 9
+    },
+    {
+      "keyword": "format:uint64",
+      "supported": true,
+      "nodes": 98,
+      "entries": 30
+    },
+    {
+      "keyword": "format:uint8",
+      "supported": true,
+      "nodes": 2,
+      "entries": 2
+    },
+    {
+      "keyword": "items",
+      "supported": true,
+      "nodes": 668,
+      "entries": 51
+    },
+    {
+      "keyword": "maxItems",
+      "supported": true,
+      "nodes": 16,
+      "entries": 7
+    },
+    {
+      "keyword": "maximum",
+      "supported": true,
+      "nodes": 2,
+      "entries": 2
+    },
+    {
+      "keyword": "minItems",
+      "supported": true,
+      "nodes": 16,
+      "entries": 7
+    },
+    {
+      "keyword": "minimum",
+      "supported": true,
+      "nodes": 544,
+      "entries": 44
+    },
+    {
+      "keyword": "oneOf",
+      "supported": true,
+      "nodes": 660,
+      "entries": 51
+    },
+    {
+      "keyword": "properties",
+      "supported": true,
+      "nodes": 2516,
+      "entries": 56
+    },
+    {
+      "keyword": "required",
+      "supported": true,
+      "nodes": 2412,
+      "entries": 56
+    },
+    {
+      "keyword": "title",
+      "supported": true,
+      "nodes": 57,
+      "entries": 56
+    },
+    {
+      "keyword": "type",
+      "supported": true,
+      "nodes": 9801,
+      "entries": 56
+    },
+    {
+      "keyword": "uniqueItems",
+      "supported": true,
+      "nodes": 1,
+      "entries": 1
+    }
+  ]
+}

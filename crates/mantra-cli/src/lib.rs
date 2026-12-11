@@ -3116,7 +3116,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 118] = [
+        let cases: [(&str, &[&str]); 126] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3694,6 +3694,24 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 "unit-definitions.schema.json",
                 &["fixtures/opioids.unit-definitions.json"],
             ),
+            // `mantra document` (issue #384): one of each output, from its study.
+            (
+                "document-catalog.schema.json",
+                &["validation/document_authoring/reports/samples/catalog.json"],
+            ),
+            (
+                "document-view.schema.json",
+                &[
+                    "validation/document_authoring/reports/samples/view_schema.json",
+                    "validation/document_authoring/reports/samples/view_file.json",
+                ],
+            ),
+            ("document-check.schema.json", &["validation/document_authoring/reports/samples/check.json"]),
+            ("document-edit.schema.json", &["validation/document_authoring/reports/samples/edit.json"]),
+            ("document-status.schema.json", &["validation/document_authoring/reports/samples/status.json"]),
+            ("document-prompt.schema.json", &["validation/document_authoring/reports/samples/prompt.json"]),
+            ("document-export.schema.json", &["validation/document_authoring/reports/samples/export.json"]),
+            ("document-draft.schema.json", &["validation/document_authoring/reports/samples/draft.json"]),
             (
                 "objective-decomposition-report.schema.json",
                 &[
@@ -9460,7 +9478,10 @@ pub fn command_spec() -> Value {
                 .map(ToString::to_string),
             // Interactive-only: a binding lists it so it can refuse it by name, and
             // generates no function for it (issue #189).
-            "interactive": INTERACTIVE_COMMANDS.iter().any(|(interactive, _)| *interactive == name),
+            // `document build` asks a person at a terminal (issue #384); a binding drives
+            // guided entry through `document prompt` instead.
+            "interactive": INTERACTIVE_COMMANDS.iter().any(|(interactive, _)| *interactive == name)
+                || name == "document build",
             // What stdout is (issue #59): `report` (one JSON document), `model` (an editing arm
             // of `mantra model`, whose report names the package it wrote) or `text`.
             "result": model_cli::result_kind(&name),
@@ -9535,7 +9556,7 @@ fn argument_spec(arg: &clap::Arg) -> Value {
         || parser == TypeId::of::<u32>()
     {
         "integer"
-    } else if parser == TypeId::of::<f64>() {
+    } else if parser == TypeId::of::<f64>() || parser == TypeId::of::<document_cli::JsonNumber>() {
         "number"
     } else if parser == TypeId::of::<String>() || !arg.get_possible_values().is_empty() {
         // A `ValueEnum` flag (`--agq-grid-factor`) is written as one of its value names.
@@ -9866,9 +9887,8 @@ mod tests {
             .expect("ui is listed");
         assert_eq!(ui["interactive"], true);
         for command in commands {
-            if command["name"] != "ui" {
-                assert_eq!(command["interactive"], false, "{}", command["name"]);
-            }
+            let interactive = command["name"] == "ui" || command["name"] == "document build";
+            assert_eq!(command["interactive"], interactive, "{}", command["name"]);
         }
         use clap::CommandFactory;
         let mut root = Cli::command();

@@ -1,0 +1,223 @@
+{
+  "schema_version": "mantra.document-view/v1alpha1",
+  "mode": "schema",
+  "key": "vpc-request",
+  "schema_id": "mantra.vpc-request/v1alpha1",
+  "title": "MANTRA visual predictive check request",
+  "role": "input",
+  "authoring": {
+    "kind": "generic"
+  },
+  "consumers": [
+    {
+      "command": "vpc",
+      "argument": "request"
+    },
+    {
+      "command": "project starter-plotset",
+      "argument": "vpc_request"
+    }
+  ],
+  "context": [
+    {
+      "name": "model",
+      "description": "the model the check is of (the fitted model's package)"
+    },
+    {
+      "name": "events",
+      "description": "the observed events the check compares"
+    }
+  ],
+  "at": "/binning",
+  "node": {
+    "pointer": "/binning",
+    "schema_pointer": "/properties/binning",
+    "description": "How records are binned on x, in each stratum.",
+    "type": "choice",
+    "alternatives": {
+      "combinator": "oneOf",
+      "tag": "kind",
+      "options": [
+        {
+          "label": "edges",
+          "description": "Declared edges, ascending; a record outside them is excluded by name.",
+          "node": {
+            "pointer": "/binning",
+            "schema_pointer": "/$defs/Binning/oneOf/0",
+            "description": "Declared edges, ascending; a record outside them is excluded by name.",
+            "type": "object",
+            "constraints": [
+              "no other fields"
+            ],
+            "fields": [
+              {
+                "pointer": "/binning/kind",
+                "name": "kind",
+                "schema_pointer": "/$defs/Binning/oneOf/0/properties/kind",
+                "type": "const \"edges\"",
+                "required": true,
+                "constant": "edges"
+              },
+              {
+                "pointer": "/binning/edges",
+                "name": "edges",
+                "schema_pointer": "/$defs/Binning/oneOf/0/properties/edges",
+                "description": "The bin edges on x, at least two and strictly increasing.",
+                "type": "array",
+                "required": true,
+                "truncated": "depth: show it with --at or a larger --depth"
+              },
+              {
+                "pointer": "/binning/closed",
+                "name": "closed",
+                "schema_pointer": "/$defs/Binning/oneOf/0/properties/closed",
+                "description": "Which end of a bin is closed: `left` is `[a, b)` with the last bin `[a, b]`, `right`\nthe mirror.",
+                "type": "choice",
+                "required": true,
+                "alternatives": {
+                  "combinator": "oneOf",
+                  "options": [
+                    {
+                      "label": "left",
+                      "description": "`[a, b)`, the last bin `[a, b]`."
+                    },
+                    {
+                      "label": "right",
+                      "description": "`(a, b]`, the first bin `[a, b]`."
+                    }
+                  ]
+                },
+                "truncated": "depth: show it with --at or a larger --depth"
+              }
+            ]
+          }
+        },
+        {
+          "label": "equal_count",
+          "description": "`bins` bins with edges at the type-7 quantiles of the stratum's x values (equal counts up\nto ties), left-closed.",
+          "node": {
+            "pointer": "/binning",
+            "schema_pointer": "/$defs/Binning/oneOf/1",
+            "description": "`bins` bins with edges at the type-7 quantiles of the stratum's x values (equal counts up\nto ties), left-closed.",
+            "type": "object",
+            "constraints": [
+              "no other fields"
+            ],
+            "fields": [
+              {
+                "pointer": "/binning/kind",
+                "name": "kind",
+                "schema_pointer": "/$defs/Binning/oneOf/1/properties/kind",
+                "type": "const \"equal_count\"",
+                "required": true,
+                "constant": "equal_count"
+              },
+              {
+                "pointer": "/binning/bins",
+                "name": "bins",
+                "schema_pointer": "/$defs/Binning/oneOf/1/properties/bins",
+                "description": "The number of bins in each stratum, at least one; tied edges are merged.",
+                "type": "integer",
+                "required": true,
+                "constraints": [
+                  "uint: an integer from 0 to 18446744073709551615"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "label": "distinct_x",
+          "description": "Each distinct x value its own bin (a nominal-time design), at most `maximum` of them.",
+          "node": {
+            "pointer": "/binning",
+            "schema_pointer": "/$defs/Binning/oneOf/2",
+            "description": "Each distinct x value its own bin (a nominal-time design), at most `maximum` of them.",
+            "type": "object",
+            "constraints": [
+              "no other fields"
+            ],
+            "fields": [
+              {
+                "pointer": "/binning/kind",
+                "name": "kind",
+                "schema_pointer": "/$defs/Binning/oneOf/2/properties/kind",
+                "type": "const \"distinct_x\"",
+                "required": true,
+                "constant": "distinct_x"
+              },
+              {
+                "pointer": "/binning/maximum",
+                "name": "maximum",
+                "schema_pointer": "/$defs/Binning/oneOf/2/properties/maximum",
+                "description": "The most distinct x values a stratum may have; more refuse the check, naming edges or\nequal-count bins instead.",
+                "type": "integer",
+                "required": true,
+                "constraints": [
+                  "uint: an integer from 0 to 18446744073709551615"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "label": "binless",
+          "description": "No bins: each percentile a smooth function of x, evaluated at `grid_points` evenly spaced\nx values from the stratum's least to its greatest (`docs/vpc.md`, \"Binless checks\").",
+          "node": {
+            "pointer": "/binning",
+            "schema_pointer": "/$defs/Binning/oneOf/3",
+            "description": "No bins: each percentile a smooth function of x, evaluated at `grid_points` evenly spaced\nx values from the stratum's least to its greatest (`docs/vpc.md`, \"Binless checks\").",
+            "type": "object",
+            "constraints": [
+              "no other fields"
+            ],
+            "fields": [
+              {
+                "pointer": "/binning/kind",
+                "name": "kind",
+                "schema_pointer": "/$defs/Binning/oneOf/3/properties/kind",
+                "type": "const \"binless\"",
+                "required": true,
+                "constant": "binless"
+              },
+              {
+                "pointer": "/binning/method",
+                "name": "method",
+                "schema_pointer": "/$defs/Binning/oneOf/3/properties/method",
+                "description": "How each percentile is smoothed over x, the same setting on the observed records and\nin every replicate.",
+                "type": "choice",
+                "required": true,
+                "alternatives": {
+                  "combinator": "oneOf",
+                  "tag": "kind",
+                  "options": [
+                    {
+                      "label": "kernel_quantile",
+                      "description": "At each x, the weighted quantile of the stratum's values, Gaussian kernel weights in x."
+                    },
+                    {
+                      "label": "additive_quantile_regression",
+                      "description": "Additive quantile regression (Jamsen et al. 2018; Koenker, Ng & Portnoy 1994): per\npercentile, the piecewise-linear function with knots at the distinct x minimizing the\ncheck loss plus half `lambda` times the total variation of its slope (quantreg's `rqss`\nconvention), `lambda` chosen on the observed records and used for every replicate."
+                    }
+                  ]
+                },
+                "truncated": "depth: show it with --at or a larger --depth"
+              },
+              {
+                "pointer": "/binning/grid_points",
+                "name": "grid_points",
+                "schema_pointer": "/$defs/Binning/oneOf/3/properties/grid_points",
+                "description": "The number of evenly spaced x values the smooth is read at, from the stratum's least x\nto its greatest; at least two.",
+                "type": "integer",
+                "required": true,
+                "constraints": [
+                  "uint: an integer from 0 to 18446744073709551615"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

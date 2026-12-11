@@ -204,13 +204,23 @@ impl View {
 /// The schema view of an entry at an instance pointer.
 pub fn schema_view(entry: &Entry, options: &ViewOptions) -> Result<View, LocateError> {
     let graph = entry.graph();
-    let located = graph.locate_schema(options.at, options.choices)?;
+    // The union at `--at` itself is shown as its alternatives; only a field below one needs the
+    // choice made.
+    let facets = match graph.locate_schema(options.at, options.choices) {
+        Ok(located) => located.facets,
+        Err(LocateError::Unresolved {
+            instance_pointer,
+            schema_pointer,
+            ..
+        }) if instance_pointer == options.at => Some(graph.facets(&schema_pointer)?),
+        Err(error) => return Err(error),
+    };
     let mut builder = Builder {
         graph,
         hints: &entry.hints,
         stack: Vec::new(),
     };
-    let node = match &located.facets {
+    let node = match &facets {
         Some(facets) => builder.schema_node(facets, options.at, None, options.depth),
         None => free_node(options.at),
     };
