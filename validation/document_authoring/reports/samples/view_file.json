@@ -451,7 +451,7 @@
         "required": false,
         "presence": "absent",
         "alternatives": {
-          "combinator": "oneOf/anyOf",
+          "combinator": "anyOf",
           "unresolved": "no alternative chosen yet",
           "options": [
             {
@@ -485,7 +485,7 @@
         "required": false,
         "presence": "absent",
         "alternatives": {
-          "combinator": "oneOf/anyOf",
+          "combinator": "anyOf",
           "unresolved": "no alternative chosen yet",
           "options": [
             {

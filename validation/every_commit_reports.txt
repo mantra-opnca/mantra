@@ -344,6 +344,16 @@ validation/diagnostics/reports/generalized_residuals.json
 validation/diagnostics/reports/numpy_oracle_comparison.json
 validation/diagnostics/reports/oracle_verification.json
 validation/diagnostics/reports/oral_diagnostics.json
+validation/document_authoring/reports/document_authoring.json
+validation/document_authoring/reports/samples/catalog.json
+validation/document_authoring/reports/samples/check.json
+validation/document_authoring/reports/samples/draft.json
+validation/document_authoring/reports/samples/edit.json
+validation/document_authoring/reports/samples/export.json
+validation/document_authoring/reports/samples/prompt.json
+validation/document_authoring/reports/samples/status.json
+validation/document_authoring/reports/samples/view_file.json
+validation/document_authoring/reports/samples/view_schema.json
 validation/dose_boundary_restart/reports/generic_ode_dose_boundary_restart_cost.json
 validation/error-handling/reports/evaluation_partial_success.json
 validation/error-handling/reports/evaluation_total_failure.json
