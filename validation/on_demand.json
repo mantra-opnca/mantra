@@ -547,6 +547,10 @@
   "hidden-markov-shared-chain-evidence": {
    "class": "heavy"
   },
+  "multimodal-conditional-slices": {
+   "class": "record",
+   "note": "issue #404 Stage A: the stalled hidden-chain fits sliced under four integrals, for the owner's choice of objective"
+  },
   "hidden-markov-spike-reports": {
    "class": "record"
   },

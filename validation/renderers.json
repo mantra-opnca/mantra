@@ -143,6 +143,14 @@
   "write": true
  },
  {
+  "script": "render_multimodal_conditional_slices.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/multimodal_conditionals/reports/multimodal_conditional_slices.json"
+  ]
+ },
+ {
   "script": "render_neural_calibration.py",
   "args": [],
   "write": true,

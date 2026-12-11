@@ -2821,6 +2821,15 @@ hidden-markov-logit-evidence:
     cargo run --release -p mantra-fit --example hidden_markov_logit_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_hidden_markov_logits.py .
 
+# Issue #404 Stage A: the stalled hidden-chain fits (#385 seed 2, #386 seeds 2 and 4) refitted and
+# sliced through their stall points under the declared objective, a brute-force reference, the
+# mode-free prior grid and a two-mode adaptive grid. On demand: three 120-iteration fits and dense
+# reference grids. The example's `--smoke` takes the #385 case at its generating point with a
+# coarse grid (no fit), to check the figures.
+multimodal-conditional-slices:
+    cargo run --release -p mantra-fit --example multimodal_conditional_slices
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_multimodal_conditional_slices.py .
+
 # Issue #386: one hidden chain shared by FEV1 and a patient-reported outcome, correlated within each
 # state. Five data sets of 120 subjects fitted by the default `rtr` (each with a control with
 # independent emissions), so on demand; `just check` holds the value, every derivative path, the

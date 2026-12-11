@@ -720,6 +720,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-engine --test multi_route*`, `-p mantra-fit --test multi_route_recovery`); reports, figures and README tables in `just validation`"
   },
   {
+    "dir": "multimodal_conditionals",
+    "evidence": "Issue #404 Stage A (research): the stalled hidden-chain fits (#385 seed 2, #386 seeds 2 and 4) sliced through their stall points, each named subject's term under the declared objective, a brute-force reference, the mode-free prior grid and a two-mode adaptive grid, to choose which, if either, is built.",
+    "tier": "on demand",
+    "runs": "`just on-demand multimodal-conditional-slices`; out of `just validation`"
+  },
+  {
     "dir": "nca_check",
     "evidence": "NCA predictive checks (issue #87, slice 3): `mantra nca-check` runs one declared NCA recipe on every observed profile and the same profile in every simulated replicate (first, each or last dose; actual or nominal time; below-limit rules by position; missing and excluded records left out on both sides), every profile, treatment, metric, statistic, interval and percentile against an independent NumPy oracle, a misspecified control the check detects, refusals by name; MANTRA's sampled reducers against opnca against PKNCA on demand.",
     "tier": "every commit",
