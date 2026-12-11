@@ -154,13 +154,13 @@ its joint gradient and Hessian over `[fixed_log; eta]`, and the population `Lapl
 objective.
 
 <!-- generated:lowering-headline:begin -->
-256 analytical fixtures: 170 lowered and compared against their closed forms (156 of them through the joint Hessian), 61 lowered without a comparison the generated design could make, 25 refused by name. The largest prediction gap is 2.99e-09 and the largest conditional NLL, gradient or Hessian gap 1.23e-10, at ODE tolerances rtol 1.00e-10, atol 1.00e-12.
+257 analytical fixtures: 170 lowered and compared against their closed forms (156 of them through the joint Hessian), 67 lowered without a comparison the generated design could make, 20 refused by name. The largest prediction gap is 2.99e-09 and the largest conditional NLL, gradient or Hessian gap 1.23e-10, at ODE tolerances rtol 1.00e-10, atol 1.00e-12.
 <!-- generated:lowering-headline:end -->
 
 <!-- generated:lowering-summary:begin -->
 | kind | fixtures | lowered and compared | lowered, not compared | refused | largest prediction gap | largest conditional NLL gap | largest joint gradient gap | largest joint Hessian gap | largest Laplace objective gap |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `one_compartment_linear` | 210 | 142 | 56 | 12 | 2.21e-14 | 1.13e-13 | 3.54e-13 | 1.62e-13 | 9.56e-14 |
+| `one_compartment_linear` | 211 | 142 | 62 | 7 | 2.21e-14 | 1.13e-13 | 3.54e-13 | 1.62e-13 | 9.56e-14 |
 | `mammillary_linear` | 24 | 11 | 2 | 11 | 1.18e-14 | 1.58e-13 | 3.55e-13 | 6.56e-13 | 6.93e-14 |
 | `one_compartment_michaelis_menten` | 2 | 1 | 1 | 0 | 9.88e-10 | 9.13e-12 | 4.50e-12 | 5.81e-12 | 1.08e-12 |
 | `transit_absorption_linear` | 5 | 4 | 1 | 0 | 2.99e-09 | 2.61e-11 | 4.14e-11 | 1.23e-10 | 7.12e-11 |
@@ -179,7 +179,6 @@ objective.
 | `mammillary_linear` | unsupported feature: a mammillary_linear component cannot be written as a generic_ode exactly: a complex administration (depots plus a closed-form absorption submodel sharing each dose) has no ODE form here (issue #34) | `mammillary_complex_routes_iv.model.json`, `mammillary_complex_transit_late_depot.model.json`, `complex_control_no_release.model.json`, `complex_control_no_transit.model.json`, `complex_recovery_start.model.json` |
 | `mammillary_linear` | unsupported feature: a mammillary_linear component cannot be written as a generic_ode exactly: a dose split across several depots has no route form (issue #34) | `mammillary_multi_depot_absorption.model.json` |
 | `one_compartment_linear` | unsupported feature: a one_compartment_linear component cannot be written as a generic_ode exactly: covariate WT is smooth-imputed, which the closed form resamples at events and a generic_ode evaluates continuously (issue #34) | `initial_covariate_smooth.model.json`, `oracle_smooth_log_one_compartment_linear.model.json`, `oracle_smooth_one_compartment_linear.model.json`, `truth_smooth.model.json` |
-| `one_compartment_linear` | validation error: the one_compartment_linear component written as a generic_ode: validation error: categorical_select/categorical_condition are not yet valid inside generic_ode derivatives | `initial_form_step_backward.model.json`, `initial_form_step_forward.model.json`, `initial_sex_categorical_ocl.model.json`, `truth_form.model.json`, `truth_sex.model.json` |
 | `one_compartment_linear` | validation error: the one_compartment_linear component written as a generic_ode: validation error: linear_algebra is not supported in generic_ode derivatives or in the individual parameters they reference | `five_by_five_marginal_initial.model.json`, `five_by_five_solve_initial.model.json`, `solve_initial.model.json` |
 | `one_compartment_zero_order_elimination` | unsupported feature: a one_compartment_zero_order_elimination component cannot be written as a generic_ode exactly: its elimination stops at zero amount, a clamp no smooth right-hand side carries (issue #34) | `one_compartment_zero_order_elimination_multi_dose.model.json`, `zero_order_occasion.model.json` |
 <!-- generated:lowering-refused:end -->
@@ -199,6 +198,8 @@ a free `omega` read (issue #97). The lowered package still compiles:
 | everything | unsupported feature: iov_lumped models are only implemented for the one_compartment_linear kernel (issue #183 research spike) | 3 |
 | everything | validation error: dose at source row 12 carries a recorded bioavailability, but the model declares dose_values.bioavailability; a quantity has exactly one sourc | 2 |
 | everything | validation error: dose at source row 12 carries a recorded lag, but the model declares dose_values.lag; a quantity has exactly one source and there is no overri | 1 |
+| everything | validation error: unresolved categorical covariate FORM | 3 |
+| everything | validation error: unresolved categorical covariate SEX | 2 |
 | everything | validation error: unresolved fixed parameter or covariate ADA | 2 |
 | everything | validation error: unresolved fixed parameter or covariate B | 1 |
 | everything | validation error: unresolved fixed parameter or covariate ENZ | 1 |
@@ -206,7 +207,7 @@ a free `omega` read (issue #97). The lowered package still compiles:
 | everything | validation error: unresolved fixed parameter or covariate WT | 20 |
 | everything | validation error: unresolved fixed parameter or covariate __mixture_eq::COHORT::COHORT::0_0 | 1 |
 | everything | validation error: unresolved fixed parameter or covariate __mixture_eq::COHORT::SLOW | 2 |
-| everything | validation error: unresolved random effect KAPPA_CL | 11 |
+| everything | validation error: unresolved random effect KAPPA_CL | 12 |
 | everything | validation error: unresolved random effect KAPPA_KA | 2 |
 | everything | validation error: unresolved random effect KAPPA_KTR | 1 |
 | everything | validation error: unresolved random effect KAPPA_SITE | 4 |

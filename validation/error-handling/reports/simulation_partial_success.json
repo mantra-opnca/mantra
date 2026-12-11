@@ -12,7 +12,7 @@
       "numerical_mode": "strict",
       "reduction": "ordered_left_fold"
     },
-    "threads": 14
+    "threads": 2
   },
   "records": [
     {
@@ -20,8 +20,8 @@
       "subject": "subject-1",
       "time": 0.5,
       "source_row": 1,
-      "prediction": 3.955801817431777,
-      "simulated_observation": 3.4626527080339558,
+      "prediction": 3.9558018174317766,
+      "simulated_observation": 3.462652708033955,
       "record_state": "observed",
       "eta": [
         -0.16024468780372972,
@@ -34,8 +34,8 @@
       "subject": "subject-1",
       "time": 1.0,
       "source_row": 2,
-      "prediction": 5.34960780877238,
-      "simulated_observation": 4.88830174759865,
+      "prediction": 5.3496078087723795,
+      "simulated_observation": 4.888301747598649,
       "record_state": "observed",
       "eta": [
         -0.16024468780372972,
@@ -48,8 +48,8 @@
       "subject": "subject-1",
       "time": 2.0,
       "source_row": 3,
-      "prediction": 5.286452869492696,
-      "simulated_observation": 5.883118952754973,
+      "prediction": 5.286452869492695,
+      "simulated_observation": 5.883118952754971,
       "record_state": "observed",
       "eta": [
         -0.16024468780372972,
@@ -62,8 +62,8 @@
       "subject": "subject-1",
       "time": 4.0,
       "source_row": 4,
-      "prediction": 3.2944590819348134,
-      "simulated_observation": 3.2050290691927894,
+      "prediction": 3.294459081934813,
+      "simulated_observation": 3.205029069192789,
       "record_state": "observed",
       "eta": [
         -0.16024468780372972,
@@ -76,8 +76,8 @@
       "subject": "subject-1",
       "time": 8.0,
       "source_row": 5,
-      "prediction": 1.0737964356323086,
-      "simulated_observation": 0.8918991652071144,
+      "prediction": 1.0737964356323084,
+      "simulated_observation": 0.8918991652071142,
       "record_state": "observed",
       "eta": [
         -0.16024468780372972,
@@ -90,8 +90,8 @@
       "subject": "subject-1",
       "time": 24.0,
       "source_row": 6,
-      "prediction": 0.011677704899602966,
-      "simulated_observation": 0.009320172086122812,
+      "prediction": 0.011677704899602978,
+      "simulated_observation": 0.00932017208612282,
       "record_state": "observed",
       "eta": [
         -0.16024468780372972,
@@ -132,8 +132,8 @@
       "subject": "subject-3",
       "time": 2.0,
       "source_row": 12,
-      "prediction": 2.0792120563099914,
-      "simulated_observation": 2.389007310656724,
+      "prediction": 2.079212056309992,
+      "simulated_observation": 2.3890073106567242,
       "record_state": "observed",
       "eta": [
         -0.2834453655198857,
@@ -160,7 +160,7 @@
       "subject": "subject-3",
       "time": 8.0,
       "source_row": 14,
-      "prediction": 1.998353374789572,
+      "prediction": 1.9983533747895723,
       "simulated_observation": 2.2016027312546096,
       "record_state": "observed",
       "eta": [
@@ -174,8 +174,8 @@
       "subject": "subject-3",
       "time": 24.0,
       "source_row": 15,
-      "prediction": 0.27897402804422006,
-      "simulated_observation": 0.28666247547059853,
+      "prediction": 0.2789740280442201,
+      "simulated_observation": 0.2866624754705986,
       "record_state": "observed",
       "eta": [
         -0.2834453655198857,
@@ -189,7 +189,7 @@
       "replicate": 0,
       "subject": "subject-2",
       "error_kind": "observation_noise_failed",
-      "message": "numerical failure: lognormal residual error requires strictly positive prediction"
+      "message": "numerical failure: subject subject-2 row 8 (time 0, prediction 0): lognormal residual error requires strictly positive prediction"
     }
   ]
 }

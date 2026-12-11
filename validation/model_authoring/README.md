@@ -138,7 +138,7 @@ apply`, byte for byte: a macro is its expansion.
 | intent review | with events that declare it the covariate is declared, the checks pass and the model is evaluated | holds |
 | intent review | with events that do not, it is refused by name and nothing is evaluated | holds |
 | intent review | record states are counted apart, and the evaluation is `mantra simulate`'s own predictions | holds |
-| explain | each of the 7 component and 20 likelihood kinds has an example whose operations compile under `--require compiles` | holds |
+| explain | each of the 7 component and 22 likelihood kinds has an example whose operations compile under `--require compiles` | holds |
 | variance or SD | `--sd 0.3` stores variance 0.09, `--variance 0.3` stores 0.3, and the review of the latter reads sd 0.547723 | holds |
 <!-- ux-claims:end -->
 
@@ -222,7 +222,7 @@ components (1)
     volume = V_i
 
 endpoints (1)
-  DV: PK central_concentration — combined_normal(sigma_add=SIGMA_ADD, sigma_prop=SIGMA_PROP)
+  DV: PK central_concentration — combined_normal(sigma_add = SIGMA_ADD, sigma_prop = SIGMA_PROP)
 ```
 
 #### `validation/basic/fixtures/simple_covariate.model.json`
@@ -273,7 +273,7 @@ components (1)
     volume = V_i
 
 endpoints (1)
-  DV: PK central_concentration — additive_normal(sigma_add=SIGMA_ADD)
+  DV: PK central_concentration — additive_normal(sigma_add = SIGMA_ADD)
 ```
 
 #### `fixtures/one_compartment_iv_bolus_michaelis_menten.model.json`
@@ -323,7 +323,7 @@ components (1)
     dosing = {"dose_compartment":"Central","mode":"direct"}
 
 endpoints (1)
-  DV: PK {"compartment":{"id":"Central"}} — additive_normal(sigma_add=SIGMA_ADD)
+  DV: PK compartment=Central — additive_normal(sigma_add = SIGMA_ADD)
 ```
 
 #### `validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json`
@@ -437,7 +437,7 @@ components (1)
     transfers = [{"from":"Gut","rate":"k_a","to":"CentralParent"},{"from":"CentralParent","rate":"k_dist_p","to":"PeripheralTissue"},{"from":"PeripheralTissue","rate":"k_redist_p","to":"CentralParent"},{"from":"CentralParent","rate":"k_hep","to":"Liver"},{"from":"Liver","rate":"k_biliary","to":"BileDuct"},{"from":"BileDuct","rate":"k_gallbladder","to":"Gallbladder"},{"from":"Gallbladder","rate":"k_ehc","to":"Gut"},{"from":"Liver","rate":"k_met","to":"CentralMetabolite"}]
 
 endpoints (2)
-  DV_Parent: PK {"compartment":{"id":"CentralParent"}} — additive_normal(sigma_add=SIGMA_ADD)
-  DV_Metabolite: PK {"compartment":{"id":"CentralMetabolite"}} — additive_normal(sigma_add=SIGMA_MET)
+  DV_Parent: PK compartment=CentralParent — additive_normal(sigma_add = SIGMA_ADD)
+  DV_Metabolite: PK compartment=CentralMetabolite — additive_normal(sigma_add = SIGMA_MET)
 ```
 <!-- transcripts:end -->

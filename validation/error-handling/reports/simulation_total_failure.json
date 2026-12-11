@@ -12,7 +12,7 @@
       "numerical_mode": "strict",
       "reduction": "ordered_left_fold"
     },
-    "threads": 14
+    "threads": 2
   },
   "records": [],
   "failures": [
@@ -20,13 +20,13 @@
       "replicate": 0,
       "subject": "subject-1",
       "error_kind": "observation_noise_failed",
-      "message": "numerical failure: lognormal residual error requires strictly positive prediction"
+      "message": "numerical failure: subject subject-1 row 1 (time 0, prediction 0): lognormal residual error requires strictly positive prediction"
     },
     {
       "replicate": 0,
       "subject": "subject-2",
       "error_kind": "observation_noise_failed",
-      "message": "numerical failure: lognormal residual error requires strictly positive prediction"
+      "message": "numerical failure: subject subject-2 row 3 (time 0, prediction 0): lognormal residual error requires strictly positive prediction"
     }
   ],
   "simulation_failure": "all 2 simulation tasks failed"

@@ -86,7 +86,7 @@ The screen is an on-demand tier; its prediction is on the full page.
 | deep_peripheral_extrapolation | 12 x 4 | geometric v5 (main) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | — | — |
 | deep_peripheral_extrapolation | 12 x 4 | objective only | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | — | — |
 | deep_peripheral_extrapolation | 12 x 4 | rank only | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | — | — |
-| blq_censored_1cmt | 12 x 4 | geometric v1 | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | — | — |
+| blq_censored_1cmt | 12 x 4 | geometric v1 | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0.246 | 0.978 |
 | blq_censored_1cmt | 12 x 4 | geometric v2 | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | — | — |
 | blq_censored_1cmt | 12 x 4 | geometric v3 | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | — | — |
 | blq_censored_1cmt | 12 x 4 | geometric v4 | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | — | — |
@@ -1061,7 +1061,7 @@ nlmixr2 differences:
 | deep_peripheral_extrapolation | 12 x 4 | geometric v5 (main) | 1 | 1 | 0% (0/2, ±33) | 50% (1/2, ±41) |
 | deep_peripheral_extrapolation | 12 x 4 | objective only | 2 | 7.73e+04 ± 6.1e+04 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | deep_peripheral_extrapolation | 12 x 4 | rank only | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
-| blq_censored_1cmt | 12 x 4 | geometric v1 | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
+| blq_censored_1cmt | 12 x 4 | geometric v1 | 2 | 1.03 ± 0.026 | 0% (0/2, ±33) | 50% (1/2, ±41) |
 | blq_censored_1cmt | 12 x 4 | geometric v2 | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
 | blq_censored_1cmt | 12 x 4 | geometric v3 | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |
 | blq_censored_1cmt | 12 x 4 | geometric v4 | 2 | 1 ± 0 | 0% (0/2, ±33) | 100% (2/2, ±33) |

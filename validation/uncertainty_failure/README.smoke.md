@@ -6,8 +6,8 @@
 | Scenario | What it is | Converged | Objective | Iterations | Subjects evaluated | Boundary diagnostics | Conditional-Hessian audit |
 |---|---|---|---:|---:|---:|---:|---|
 | S0 | positive control: the well-characterized 48-subject oral population | yes | 18.1781 | 6 | 48 / 48 | 0 | — |
-| S1 | absolute bioavailability from oral data only (exact structural null) | yes | 18.1781 | 38 | 48 / 48 | 1 | — |
-| S3 | a converged fit at the exchange-symmetry saddle of a flip-flop parameterization | yes | 639.7079 | 1 | 48 / 48 | 1 | — |
+| S1 | absolute bioavailability from oral data only (exact structural null) | yes | 18.1781 | 38 | 48 / 48 | 0 | — |
+| S3 | a converged fit at the exchange-symmetry saddle of a flip-flop parameterization | yes | 639.7079 | 1 | 48 / 48 | 0 | — |
 <!-- fits:end -->
 
 <!-- outcomes:start -->
@@ -18,16 +18,16 @@
 | S0 | SIR from the fitted block covariance | **estimated** | `positive_definite` | 0 | — | — | 0 / 400 candidates |
 | S0 | SIR from the full observed geometry | **estimated** | `positive_definite` | 0 | — | — | 0 / 400 candidates |
 | S0 | SIR from the expected-product geometry | **estimated** | `positive_definite` | 0 | — | — | 0 / 400 candidates |
-| S1 | geometry, full observed Laplace Hessian | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `d_ofv_cdf_above_chi_square` | — | 0 / 64 draws |
-| S1 | geometry, expected block-product information | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `d_ofv_cdf_above_chi_square` | — | 0 / 64 draws |
-| S1 | SIR from the fitted block covariance | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient` | — | 388 / 400 candidates |
-| S1 | SIR from the full observed geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient` | — | 388 / 400 candidates |
-| S1 | SIR from the expected-product geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient` | — | 388 / 400 candidates |
-| S3 | geometry, full observed Laplace Hessian | **regularized** | `regularized_indefinite` | 1 | `fit_boundary_diagnostics`, `metric_regularized_indefinite`, `d_ofv_below_fitted_objective` | — | 0 / 64 draws |
-| S3 | geometry, expected block-product information | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `d_ofv_cdf_above_chi_square`, `d_ofv_below_fitted_objective` | — | 0 / 64 draws |
-| S3 | SIR from the fitted block covariance | **regularized** | `regularized_indefinite` | 1 | `fit_boundary_diagnostics`, `metric_regularized_indefinite`, `d_ofv_below_fitted_objective`, `sir_proposal_under_dispersed` | — | 0 / 400 candidates |
-| S3 | SIR from the full observed geometry | **regularized** | `regularized_indefinite` | 1 | `fit_boundary_diagnostics`, `metric_regularized_indefinite`, `sir_proposal_under_dispersed` | — | 0 / 400 candidates |
-| S3 | SIR from the expected-product geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `d_ofv_below_fitted_objective` | — | 378 / 400 candidates |
+| S1 | geometry, full observed Laplace Hessian | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `metric_regularized_rank_deficient`, `d_ofv_cdf_above_chi_square` | — | 0 / 64 draws |
+| S1 | geometry, expected block-product information | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `metric_regularized_rank_deficient`, `d_ofv_cdf_above_chi_square` | — | 0 / 64 draws |
+| S1 | SIR from the fitted block covariance | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `metric_regularized_rank_deficient` | — | 388 / 400 candidates |
+| S1 | SIR from the full observed geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `metric_regularized_rank_deficient` | — | 388 / 400 candidates |
+| S1 | SIR from the expected-product geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `metric_regularized_rank_deficient` | — | 388 / 400 candidates |
+| S3 | geometry, full observed Laplace Hessian | **regularized** | `regularized_indefinite` | 1 | `metric_regularized_indefinite`, `d_ofv_below_fitted_objective` | — | 0 / 64 draws |
+| S3 | geometry, expected block-product information | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `metric_regularized_rank_deficient`, `d_ofv_cdf_above_chi_square`, `d_ofv_below_fitted_objective` | — | 0 / 64 draws |
+| S3 | SIR from the fitted block covariance | **regularized** | `regularized_indefinite` | 1 | `metric_regularized_indefinite`, `d_ofv_below_fitted_objective`, `sir_proposal_under_dispersed` | — | 0 / 400 candidates |
+| S3 | SIR from the full observed geometry | **regularized** | `regularized_indefinite` | 1 | `metric_regularized_indefinite`, `sir_proposal_under_dispersed` | — | 0 / 400 candidates |
+| S3 | SIR from the expected-product geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `metric_regularized_rank_deficient`, `d_ofv_below_fitted_objective` | — | 378 / 400 candidates |
 <!-- outcomes:end -->
 
 <!-- spectra:start -->

@@ -54,10 +54,10 @@ stop measuring the integrator. On this fixture (8 subjects, 1 eta, 1 compartment
 <!-- cost:start -->
 | representation | outer iterations | converged | wall time (ms) | final objective |
 |---|---:|---|---:|---:|
-| `analytical` | 20 | no | 16.5 | 73.330335 |
-| `generic_ode` | 20 | no | 63.4 | 73.330335 |
+| `analytical` | 20 | no | 29.3 | 73.330335 |
+| `generic_ode` | 20 | no | 87.1 | 73.330335 |
 
-The integrator-backed `generic_ode` fit takes 3.8x the closed-form fit's wall time: the gap issue #112 measured is present even on this minimal, non-stiff, single-eta fixture.
+The integrator-backed `generic_ode` fit takes 3.0x the closed-form fit's wall time: the gap issue #112 measured is present even on this minimal, non-stiff, single-eta fixture.
 <!-- cost:end -->
 
 The matrix-exponential kernel's own cost comparison is in

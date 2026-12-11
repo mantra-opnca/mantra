@@ -82,6 +82,24 @@
       ]
     },
     {
+      "path": "fixtures/hidden_markov_fev1_emission_treatment.model.json",
+      "model": "hmm-fev1-two-state",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 1
+    },
+    {
+      "path": "fixtures/hidden_markov_shared_chain_bivariate.model.json",
+      "model": "hmm-fev1-pro-bivariate",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 2
+    },
+    {
       "path": "fixtures/neural_hybrid_ode.model.json",
       "model": "neural-hybrid-two-compartment-generic-ode",
       "compartments": 3,

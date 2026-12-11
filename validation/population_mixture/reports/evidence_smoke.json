@@ -196,8 +196,7 @@
       "fit": {
         "boundary_diagnostics": [
           "Omega is near-singular: eigenvalue ratio 1.851e10 exceeds 1e4 (min 2.656e-13, max 4.915e-3)",
-          "3 trial points proposed a prior covariance at the fit's covariance pivot floor and were refused (covariance_pivot_floor = 1e-14: a Cholesky pivot at or below that fraction of its variance): a variance, or a combination of random effects, is going to zero and the search does not follow it further; unless the fit converged, its estimate is at that bound and not at a stationary point of the objective (issue #278)",
-          "the metric came from the Monte Carlo score outer product in 20 assemblies (16 simulated population replicates each, seed 20260921): the likelihood has no usable per-record Fisher weight (a latent chain, or a family with no closed form); the fixed, Omega and residual blocks are the diagonal blocks of that estimate (cross-block information dropped), a noisy preconditioner, not an exact expected information"
+          "3 trial points proposed a prior covariance at the fit's covariance pivot floor and were refused (covariance_pivot_floor = 1e-14: a Cholesky pivot at or below that fraction of its variance): a variance, or a combination of random effects, is going to zero and the search does not follow it further; unless the fit converged, its estimate is at that bound and not at a stationary point of the objective (issue #278)"
         ],
         "converged": true,
         "final_gradient_norm": 8.429270864546594e-6,
@@ -219,8 +218,7 @@
     "weights_rtr": {
       "fit": {
         "boundary_diagnostics": [
-          "Omega is near-singular: eigenvalue ratio 1.158e9 exceeds 1e4 (min 4.112e-12, max 4.760e-3)",
-          "the metric came from the Monte Carlo score outer product in 19 assemblies (16 simulated population replicates each, seed 20260921): the likelihood has no usable per-record Fisher weight (a latent chain, or a family with no closed form); the fixed, Omega and residual blocks are the diagonal blocks of that estimate (cross-block information dropped), a noisy preconditioner, not an exact expected information"
+          "Omega is near-singular: eigenvalue ratio 1.158e9 exceeds 1e4 (min 4.112e-12, max 4.760e-3)"
         ],
         "converged": true,
         "final_gradient_norm": 4.169908655436712e-6,

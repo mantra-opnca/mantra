@@ -1,6 +1,6 @@
 {
   "draws_per_geometry_method": 64,
-  "head": "552d7f42cb78e59e2f9c8975f45e8a28b648833f",
+  "head": "0e92378b4d9bdc721146a9627e49c5de75cbea32",
   "issue": 106,
   "max_iterations": 200,
   "mode": "smoke",
@@ -2888,9 +2888,7 @@
       },
       "events": "validation/geometric_uncertainty/fixtures/population.events.json",
       "fit": {
-        "boundary_diagnostics": [
-          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 28 of 28 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
-        ],
+        "boundary_diagnostics": [],
         "conditional_hessian_audit_flagged": null,
         "converged": true,
         "estimates": {
@@ -3488,7 +3486,6 @@
           },
           "qualified": false,
           "unqualified_because": [
-            "fit_boundary_diagnostics",
             "metric_regularized_rank_deficient",
             "d_ofv_cdf_above_chi_square"
           ]
@@ -4177,7 +4174,6 @@
           },
           "qualified": false,
           "unqualified_because": [
-            "fit_boundary_diagnostics",
             "metric_regularized_rank_deficient",
             "d_ofv_cdf_above_chi_square"
           ]
@@ -4771,7 +4767,6 @@
             "iterations_executed": 2
           },
           "unqualified_because": [
-            "fit_boundary_diagnostics",
             "metric_regularized_rank_deficient"
           ]
         },
@@ -5481,7 +5476,6 @@
             "iterations_executed": 2
           },
           "unqualified_because": [
-            "fit_boundary_diagnostics",
             "metric_regularized_rank_deficient"
           ]
         },
@@ -6191,7 +6185,6 @@
             "iterations_executed": 2
           },
           "unqualified_because": [
-            "fit_boundary_diagnostics",
             "metric_regularized_rank_deficient"
           ]
         }
@@ -6280,9 +6273,7 @@
       },
       "events": "validation/geometric_uncertainty/fixtures/population.events.json",
       "fit": {
-        "boundary_diagnostics": [
-          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 1 of 1 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
-        ],
+        "boundary_diagnostics": [],
         "conditional_hessian_audit_flagged": null,
         "converged": true,
         "estimates": {
@@ -6631,7 +6622,6 @@
           },
           "qualified": false,
           "unqualified_because": [
-            "fit_boundary_diagnostics",
             "metric_regularized_rank_deficient",
             "d_ofv_cdf_above_chi_square",
             "d_ofv_below_fitted_objective"
@@ -7024,7 +7014,6 @@
           },
           "qualified": false,
           "unqualified_because": [
-            "fit_boundary_diagnostics",
             "metric_regularized_indefinite",
             "d_ofv_below_fitted_objective"
           ]
@@ -7374,7 +7363,6 @@
             "iterations_executed": 2
           },
           "unqualified_because": [
-            "fit_boundary_diagnostics",
             "metric_regularized_rank_deficient",
             "d_ofv_below_fitted_objective"
           ]
@@ -7787,7 +7775,6 @@
             "iterations_executed": 2
           },
           "unqualified_because": [
-            "fit_boundary_diagnostics",
             "metric_regularized_indefinite",
             "d_ofv_below_fitted_objective",
             "sir_proposal_under_dispersed"
@@ -8201,7 +8188,6 @@
             "iterations_executed": 2
           },
           "unqualified_because": [
-            "fit_boundary_diagnostics",
             "metric_regularized_indefinite",
             "sir_proposal_under_dispersed"
           ]

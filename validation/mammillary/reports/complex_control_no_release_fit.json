@@ -2493,15 +2493,8 @@
   ],
   "uncertainty": {
     "schema_version": "mantra.parameter-uncertainty-report/v1alpha1",
-    "status": "warning",
-    "diagnostics": [
-      {
-        "code": "parameter_uncertainty_unqualified",
-        "status": "warning",
-        "message": "parameter uncertainty did not satisfy every enabled fit, metric, draw, and dOFV qualification condition",
-        "context": {}
-      }
-    ],
+    "status": "ok",
+    "diagnostics": [],
     "source_model_hash": "28943c4a9614b570deb9128fec96b7c34e099689cd94b7cae2b6b745347dd8cb",
     "fitted_model_hash": "51505c95c5470c30d2333fdb1dc28f142dd16cc1e0d237dd47f8fed02b860140",
     "request": {
@@ -6222,7 +6215,7 @@
     "draw_coordinate_matrix_summary": null,
     "draw_natural_matrix_summary": null,
     "qualification": {
-      "qualified": false,
+      "qualified": true,
       "fit": {
         "converged": true,
         "total_subjects": 40,
@@ -6230,18 +6223,17 @@
         "failed_subjects": 0,
         "all_subjects_evaluated": true,
         "no_subject_failures": true,
-        "no_boundary_diagnostics": false,
+        "no_boundary_diagnostics": true,
         "failures": [],
-        "boundary_diagnostics": [
-          "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 24 of 120 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
-        ]
+        "boundary_diagnostics": []
       },
       "metric": "positive_definite",
       "draws": null,
       "d_ofv": null
     }
   },
-  "boundary_diagnostics": [
+  "boundary_diagnostics": [],
+  "fit_metric_provenance": [
     "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 24 of 120 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
   ],
   "diagnostics": {
@@ -27672,11 +27664,11 @@
         "typical_value": 4.333049997970144,
         "omega": 0.26409780862445026,
         "intrinsic_riemannian_dispersion": 0.26409780862445026,
-        "conventional_integration_cv_percent": 26.877047952302497,
+        "conventional_integration_cv_percent": 26.877047952302423,
         "conventional_delta_cv_percent": 26.409780862445025,
-        "natural_mean": 4.486825821801702,
-        "natural_variance": 1.4542583077481979,
-        "natural_standard_deviation": 1.2059263276619339,
+        "natural_mean": 4.486825821801703,
+        "natural_variance": 1.4542583077481908,
+        "natural_standard_deviation": 1.205926327661931,
         "provenance": {
           "chart": "log_positive",
           "quadrature_method": "Gauss-Hermite (Golub-Welsch)",
@@ -27691,11 +27683,11 @@
         "typical_value": 23.218790724794875,
         "omega": 0.24531916072524826,
         "intrinsic_riemannian_dispersion": 0.24531916072524826,
-        "conventional_integration_cv_percent": 24.905677546755648,
+        "conventional_integration_cv_percent": 24.905677546755737,
         "conventional_delta_cv_percent": 24.531916072524826,
-        "natural_mean": 23.928079437738933,
-        "natural_variance": 35.51504797226744,
-        "natural_standard_deviation": 5.959450307894801,
+        "natural_mean": 23.928079437738926,
+        "natural_variance": 35.515047972267666,
+        "natural_standard_deviation": 5.95945030789482,
         "provenance": {
           "chart": "log_positive",
           "quadrature_method": "Gauss-Hermite (Golub-Welsch)",
@@ -27710,11 +27702,11 @@
         "typical_value": 2.271060855598174,
         "omega": 0.32307054670486174,
         "intrinsic_riemannian_dispersion": 0.32307054670486174,
-        "conventional_integration_cv_percent": 33.16868475720288,
+        "conventional_integration_cv_percent": 33.16868475720291,
         "conventional_delta_cv_percent": 32.307054670486174,
-        "natural_mean": 2.392728505002529,
-        "natural_variance": 0.6298590130507842,
-        "natural_standard_deviation": 0.7936365749200223,
+        "natural_mean": 2.3927285050025286,
+        "natural_variance": 0.6298590130507851,
+        "natural_standard_deviation": 0.7936365749200228,
         "provenance": {
           "chart": "log_positive",
           "quadrature_method": "Gauss-Hermite (Golub-Welsch)",

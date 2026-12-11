@@ -169,12 +169,12 @@ A Newton step whose predicted decrease is within `1e-12 * max(1, |objective|)` a
 |---|---:|---:|
 | Objective | 104.666151 | 104.666151 |
 | Optimizer iterations | 37 | 37 |
-| Subject evaluations | 1137 | 1128 |
+| Subject evaluations | 1137 | 1140 |
 | Subject evaluations without a converged mode | 31 | 0 |
-| Conditional-mode iterations | 3182 | 2793 |
-| Line searches | 2045 | 1665 |
+| Conditional-mode iterations | 3182 | 2817 |
+| Line searches | 2045 | 1677 |
 | Line searches exhausted | 360 | 0 |
-| Objective evaluations in line searches | 8360 | 895 |
+| Objective evaluations in line searches | 8360 | 907 |
 | Converged | yes | yes |
 
 ## A loose prior

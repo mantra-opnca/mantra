@@ -5922,7 +5922,6 @@
         "boundary_diagnostics": [
           "Omega is near-singular: eigenvalue ratio 6.463e7 exceeds 1e4 (min 2.055e-9, max 1.328e-1)",
           "6 trial points proposed a prior covariance at the fit's covariance pivot floor and were refused (covariance_pivot_floor = 1e-14: a Cholesky pivot at or below that fraction of its variance): a variance, or a combination of random effects, is going to zero and the search does not follow it further; unless the fit converged, its estimate is at that bound and not at a stationary point of the objective (issue #278)",
-          "the Omega metric block was replaced by the empirical outer-product-of-scores information in 1 of 75 metric assemblies, because its expected-information block was numerically degenerate there (a random effect referenced only by a residual-effect binding has zero mean sensitivity; issue #81 axis 3 phase 11); that block is an observed-data quantity, not an expectation",
           "the Omega expected-information metric block had a coordinate with negligible information in 12 of 75 metric assemblies and was kept, because the empirical outer-product-of-scores information had none there either: the data do not inform that coordinate (a variance going to zero is the usual cause); its metric entry is the information the random effects themselves would carry if observed, (N/2) tr(S S) in the basis where Omega is the identity, an upper bound (issue #280)"
         ]
       },
@@ -5934,8 +5933,10 @@
   "boundary_diagnostics": [
     "Omega is near-singular: eigenvalue ratio 6.463e7 exceeds 1e4 (min 2.055e-9, max 1.328e-1)",
     "6 trial points proposed a prior covariance at the fit's covariance pivot floor and were refused (covariance_pivot_floor = 1e-14: a Cholesky pivot at or below that fraction of its variance): a variance, or a combination of random effects, is going to zero and the search does not follow it further; unless the fit converged, its estimate is at that bound and not at a stationary point of the objective (issue #278)",
-    "the Omega metric block was replaced by the empirical outer-product-of-scores information in 1 of 75 metric assemblies, because its expected-information block was numerically degenerate there (a random effect referenced only by a residual-effect binding has zero mean sensitivity; issue #81 axis 3 phase 11); that block is an observed-data quantity, not an expectation",
     "the Omega expected-information metric block had a coordinate with negligible information in 12 of 75 metric assemblies and was kept, because the empirical outer-product-of-scores information had none there either: the data do not inform that coordinate (a variance going to zero is the usual cause); its metric entry is the information the random effects themselves would carry if observed, (N/2) tr(S S) in the basis where Omega is the identity, an upper bound (issue #280)"
+  ],
+  "fit_metric_provenance": [
+    "the Omega metric block was replaced by the empirical outer-product-of-scores information in 1 of 75 metric assemblies, because its expected-information block was numerically degenerate there (a random effect referenced only by a residual-effect binding has zero mean sensitivity; issue #81 axis 3 phase 11); that block is an observed-data quantity, not an expectation"
   ],
   "diagnostics": {
     "schema_version": "mantra.diagnostics-report/v1alpha2",
@@ -27525,11 +27526,11 @@
         "typical_value": 3.597821764801168,
         "omega": 0.33474378129686255,
         "intrinsic_riemannian_dispersion": 0.33474378129686255,
-        "conventional_integration_cv_percent": 34.434370887065356,
+        "conventional_integration_cv_percent": 34.43437088706548,
         "conventional_delta_cv_percent": 33.47437812968626,
-        "natural_mean": 3.8051495594077287,
-        "natural_variance": 1.7168318757015015,
-        "natural_standard_deviation": 1.3102793120939906,
+        "natural_mean": 3.805149559407728,
+        "natural_variance": 1.7168318757015122,
+        "natural_standard_deviation": 1.3102793120939948,
         "provenance": {
           "chart": "log_positive",
           "quadrature_method": "Gauss-Hermite (Golub-Welsch)",
@@ -27544,11 +27545,11 @@
         "typical_value": 30.62381597784512,
         "omega": 0.04103421649579836,
         "intrinsic_riemannian_dispersion": 0.04103421649579836,
-        "conventional_integration_cv_percent": 4.1051495981172605,
+        "conventional_integration_cv_percent": 4.105149598118444,
         "conventional_delta_cv_percent": 4.103421649579836,
-        "natural_mean": 30.649609130676538,
-        "natural_variance": 1.583098207101898,
-        "natural_standard_deviation": 1.2582123060524792,
+        "natural_mean": 30.649609130676517,
+        "natural_variance": 1.5830982071028075,
+        "natural_standard_deviation": 1.2582123060528407,
         "provenance": {
           "chart": "log_positive",
           "quadrature_method": "Gauss-Hermite (Golub-Welsch)",

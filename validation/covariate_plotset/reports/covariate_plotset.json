@@ -12,7 +12,7 @@
       "uncertainty_draws": 300,
       "failed_draws": 0,
       "retained_quantities": 87,
-      "uncertainty_qualified": false
+      "uncertainty_qualified": true
     },
     "search": {
       "method": "cossac",
@@ -284,24 +284,24 @@
         "plotted": 12,
         "in_report": 12,
         "matched": 12,
-        "qualification": "unqualified",
-        "qualification_reason": "the fit's uncertainty report is not qualified (status warning)"
+        "qualification": "qualified",
+        "qualification_reason": null
       },
       {
         "series": "FREM adjusted for WT",
         "plotted": 4,
         "in_report": 4,
         "matched": 4,
-        "qualification": "unqualified",
-        "qualification_reason": "the fit's uncertainty report is not qualified (status warning)"
+        "qualification": "qualified",
+        "qualification_reason": null
       },
       {
         "series": "FREM unadjusted for the categorical covariates",
         "plotted": 10,
         "in_report": 10,
         "matched": 10,
-        "qualification": "unqualified",
-        "qualification_reason": "the fit's uncertainty report is not qualified (status warning)"
+        "qualification": "qualified",
+        "qualification_reason": null
       }
     ],
     "combined": {
@@ -426,6 +426,6 @@
     "exports_drawn_again_to_the_same_bytes": 42,
     "exports_of_the_two_starters": 28
   },
-  "head": "3dd1500914a111d811f497eab1c7fda77f82b263",
+  "head": "0e92378b4d9bdc721146a9627e49c5de75cbea32",
   "working_tree_dirty": true
 }

@@ -70,7 +70,7 @@ def starters_block(report):
 
 def forest_rows(rows, source):
     return [[source, r["series"], str(r["plotted"]), str(r["in_report"]), str(r["matched"]),
-             f"{r['qualification']}: {r['qualification_reason']}"] for r in rows]
+             r["qualification"] if r["qualification_reason"] is None else f"{r['qualification']}: {r['qualification_reason']}"] for r in rows]
 
 
 def readback_block(report):

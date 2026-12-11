@@ -50,7 +50,7 @@ the two are at most, relative to the check's value. The study takes a few second
 | Repeated-dose population (selection checks) | 36 subjects in studies S1, S2, S3, 100 mg at 0, 24, 48 h, 7 samples after each dose; 714 observations, 42 censored; fit CL 3.806, V 19, Ka 1.346 (converged); simulated with seed 89, 0 failed |
 | Statistics compared with the oracle | 7,370 across 14 checks |
 | Disagreements beyond a relative 1e-9 | 0 |
-| MANTRA revision | a working tree based at `dfa2022c86` with uncommitted changes to the code |
+| MANTRA revision | `0e92378b4d` |
 <!-- summary:end -->
 
 ## Each check against the oracle
@@ -152,7 +152,7 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 | Values compared with the oracle | 7,950 across 15 checks |
 | Disagreements beyond a relative 1e-12 (1e-07 for a logit fit) | 0 |
 | Requests refused by name | 12 of 12 |
-| MANTRA revision | a working tree based at `dfa2022c86` with uncommitted changes to the code |
+| MANTRA revision | `0e92378b4d` |
 <!-- discrete_summary:end -->
 
 <!-- discrete_checks:start -->
@@ -196,7 +196,7 @@ replicate:
 |---|---|---|
 | a continuous VPC of a count endpoint | yes | Error: endpoint `DV` has a poisson likelihood (discrete): a VPC of quantiles compares a continuous variable, and this endpoint needs a categorical check, `mantra.categorical-vpc-request/v1alpha1` |
 | a categorical check of event times | yes | Error: endpoint `T` has a weibull_ph likelihood, which is not discrete: a categorical check compares the categories of a count, binary or ordinal endpoint |
-| a Kaplan-Meier check of counts | yes | Error: endpoint `DV` has a poisson likelihood, not one of the time-to-event families a Kaplan-Meier check reads (exponential_tte, exponential, weibull, weibull_ph, gompertz, log_logistic, lognormal) |
+| a Kaplan-Meier check of counts | yes | Error: endpoint `DV` has a poisson likelihood, not one of the time-to-event families a Kaplan-Meier check reads (exponential_tte, time_to_event, exponential, weibull, weibull_ph, gompertz, log_logistic, lognormal) |
 | a level the request does not declare | yes | Error: subject c02 source row 14: the value 3 is none of the declared levels; declare every level the endpoint takes |
 | a quantile smoother in a categorical check | yes | Error: refusal_binless.json is not a categorical VPC request (`schema_version` mantra.categorical-vpc-request/v1alpha1): unknown variant `kernel_quantile`, expected `kernel_proportion` or `penalized_multinomial_logit` |
 | a P-spline of three coefficients | yes | Error: the categorical VPC request is invalid: binning.method.coefficients: a cubic P-spline needs at least four |
@@ -313,7 +313,7 @@ independent. Two responder checks report the share of grades at or above each le
 | Values compared with the oracle | 5,117 across 8 checks |
 | Disagreements beyond a relative 1e-12 | 0 |
 | Requests refused by name | 12 of 12 |
-| MANTRA revision | `cad39398c5` |
+| MANTRA revision | `0e92378b4d` |
 <!-- derived_summary:end -->
 
 <!-- derived_checks:start -->

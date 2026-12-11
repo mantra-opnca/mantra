@@ -996,16 +996,30 @@
       "subjects": 2
     },
     {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "validation/categorical_covariates/fixtures/initial_form_step_backward.model.json",
       "kind": "one_compartment_linear",
-      "reason": "validation error: the one_compartment_linear component written as a generic_ode: validation error: categorical_select/categorical_condition are not yet valid inside generic_ode derivatives",
-      "status": "refused"
+      "reason": "validation error: unresolved categorical covariate FORM",
+      "status": "lowered, not compared"
     },
     {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "validation/categorical_covariates/fixtures/initial_form_step_forward.model.json",
       "kind": "one_compartment_linear",
-      "reason": "validation error: the one_compartment_linear component written as a generic_ode: validation error: categorical_select/categorical_condition are not yet valid inside generic_ode derivatives",
-      "status": "refused"
+      "reason": "validation error: unresolved categorical covariate FORM",
+      "status": "lowered, not compared"
     },
     {
       "accepted_shapes": [
@@ -1046,10 +1060,17 @@
       "subjects": 2
     },
     {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "validation/categorical_covariates/fixtures/initial_sex_categorical_ocl.model.json",
       "kind": "one_compartment_linear",
-      "reason": "validation error: the one_compartment_linear component written as a generic_ode: validation error: categorical_select/categorical_condition are not yet valid inside generic_ode derivatives",
-      "status": "refused"
+      "reason": "validation error: unresolved categorical covariate SEX",
+      "status": "lowered, not compared"
     },
     {
       "accepted_shapes": [
@@ -1077,10 +1098,17 @@
       "subjects": 2
     },
     {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "validation/categorical_covariates/fixtures/truth_form.model.json",
       "kind": "one_compartment_linear",
-      "reason": "validation error: the one_compartment_linear component written as a generic_ode: validation error: categorical_select/categorical_condition are not yet valid inside generic_ode derivatives",
-      "status": "refused"
+      "reason": "validation error: unresolved categorical covariate FORM",
+      "status": "lowered, not compared"
     },
     {
       "accepted_shapes": [
@@ -1096,10 +1124,17 @@
       "status": "lowered, not compared"
     },
     {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "validation/categorical_covariates/fixtures/truth_sex.model.json",
       "kind": "one_compartment_linear",
-      "reason": "validation error: the one_compartment_linear component written as a generic_ode: validation error: categorical_select/categorical_condition are not yet valid inside generic_ode derivatives",
-      "status": "refused"
+      "reason": "validation error: unresolved categorical covariate SEX",
+      "status": "lowered, not compared"
     },
     {
       "accepted_shapes": [
@@ -5387,6 +5422,20 @@
       "smallest_prediction_at_modes": 0.00003200016467316651,
       "status": "lowered",
       "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
+      "fixture": "validation/vpc/fixtures/occasion.model.json",
+      "kind": "one_compartment_linear",
+      "reason": "validation error: unresolved random effect KAPPA_CL",
+      "status": "lowered, not compared"
     }
   ],
   "tolerances": {

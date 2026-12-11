@@ -543,7 +543,7 @@
     {
       "case": "a Kaplan-Meier check of counts",
       "refused": true,
-      "message": "Error: endpoint `DV` has a poisson likelihood, not one of the time-to-event families a Kaplan-Meier check reads (exponential_tte, exponential, weibull, weibull_ph, gompertz, log_logistic, lognormal)",
+      "message": "Error: endpoint `DV` has a poisson likelihood, not one of the time-to-event families a Kaplan-Meier check reads (exponential_tte, time_to_event, exponential, weibull, weibull_ph, gompertz, log_logistic, lognormal)",
       "expected_phrase": "not one of the time-to-event families",
       "phrase_found": true
     },
@@ -611,6 +611,6 @@
       "phrase_found": true
     }
   ],
-  "head": "dfa2022c8637c712ee8a42ceee808e635b4ed307",
-  "working_tree_dirty": true
+  "head": "0e92378b4d9bdc721146a9627e49c5de75cbea32",
+  "working_tree_dirty": false
 }

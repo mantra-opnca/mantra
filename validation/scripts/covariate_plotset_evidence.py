@@ -399,7 +399,8 @@ def main():
         for row in frem_forest + full_forest:
             if row["plotted"] != row["matched"] or row["plotted"] != row["in_report"]:
                 failures.append(f"forest series `{row['series']}`: {row}")
-        if any(row["qualification"] != "unqualified" for row in frem_forest) or uncertainty["qualification"]["qualified"]:
+        carried = "qualified" if uncertainty["qualification"]["qualified"] else "unqualified"
+        if any(row["qualification"] != carried for row in frem_forest):
             failures.append("the FREM intervals do not carry the uncertainty report's qualification")
         if full_forest[0]["qualification"] != "unqualified":
             failures.append("the full model's interval is not marked unqualified")

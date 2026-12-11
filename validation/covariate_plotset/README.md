@@ -24,14 +24,14 @@ Each run is recorded in one project; the two starters are written, recorded and 
 |  |  |
 |---|---|
 | Population | `validation/covariate_plotset/fixtures/population.events.json`: 80 subjects; CL ~ (WT/70)^0.75, 1.3 times in M; V ~ WT/70 |
-| FREM | LaplaceContinuous joint p(y, c); 300 uncertainty draws, 0 failed; 87 contrast quantities retained per draw; uncertainty report qualified: no |
+| FREM | LaplaceContinuous joint p(y, c); 300 uncertainty draws, 0 failed; 87 contrast quantities retained per draw; uncertainty report qualified: yes |
 | Search | `cossac` on LaplaceContinuous: selected `CL_i~WT:linear + V_i~WT:linear + CL_i~SEX:contrasts` (4 structures fitted, 0 with no fit) |
 | Base and refit objectives | 69.104 and 13.810; the refit is the search's selected fit: yes |
 | Interval-only source | PostRe full model under ImportanceRecycledMarginalContinuous (maturity `research`) |
 | Simulations | 200 replicates of each fit, seed 380 |
 | Starter figures | 14 plots in two plotsets, 14 written, 0 failed |
 | Exports verified | 42 exports of 21 figures drawn again to the same bytes; all figures verify: yes |
-| MANTRA revision | a working tree based at `3dd1500914` with uncommitted changes to the code |
+| MANTRA revision | a working tree based at `0e92378b4d` with uncommitted changes to the code |
 <!-- summary:end -->
 
 ## What each starter draws
@@ -73,8 +73,9 @@ ratios of the individual parameter to its value at the reference. Effects of dif
 are different series: `FREM marginal` conditions on the covariate alone, `FREM adjusted for WT` is
 the sex contrast with weight held, and `FREM unadjusted for the categorical covariates` is the
 weight effect as a mixture over the sex cells. They share a row only where covariate, value,
-reference and scale are the same. `Ka_i` has no covariate reaching it and is named, not drawn. The
-intervals are unqualified because the fit's uncertainty report is, and each figure says so.
+reference and scale are the same. `Ka_i` has no covariate reaching it and is named, not drawn. Each
+interval carries the fit's uncertainty report's qualification (qualified since #390 kept the
+fit-metric provenance out of it), and each figure says which.
 
 ![FREM effects](assets/frem-effects-forest.png)
 
@@ -129,9 +130,9 @@ with the tables of the recorded specification to a relative `1e-12`.
 <!-- readback:start -->
 | Source | Series | Rows plotted | Contrasts in the report | Estimate and interval equal | Interval qualification on the figure |
 |---|---|---:|---:|---:|---|
-| FREM report | FREM marginal | 12 | 12 | 12 | unqualified: the fit's uncertainty report is not qualified (status warning) |
-| FREM report | FREM adjusted for WT | 4 | 4 | 4 | unqualified: the fit's uncertainty report is not qualified (status warning) |
-| FREM report | FREM unadjusted for the categorical covariates | 10 | 10 | 10 | unqualified: the fit's uncertainty report is not qualified (status warning) |
+| FREM report | FREM marginal | 12 | 12 | 12 | qualified |
+| FREM report | FREM adjusted for WT | 4 | 4 | 4 | qualified |
+| FREM report | FREM unadjusted for the categorical covariates | 10 | 10 | 10 | qualified |
 | PostRe full model | full model | 6 | 6 | 6 | unqualified: a research estimate: it carries neither the held parameters' uncertainty nor the importance estimate's Monte Carlo error |
 
 The combined figure has 3 ridge layers over 300 retained draws (0 failed); the interval-only source's figure has 0 distribution layers.
