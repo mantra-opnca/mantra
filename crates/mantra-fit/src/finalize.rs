@@ -669,6 +669,9 @@ pub(crate) struct ClosingEvaluation<'p> {
     pub(crate) evaluation: mantra_engine::PopulationEvaluation,
     pub(crate) start_dependent_modes: Vec<crate::conditional_hessian_audit::StartDependentMode>,
     pub(crate) not_converged: Option<String>,
+    /// Under a population mixture, the classes' modes in `evaluation` where it is not the warm
+    /// evaluation (issue #400).
+    pub(crate) mixture_seeds: Option<MixtureModeCache>,
 }
 
 /// The closing evaluation of `model` as [`finalize_result`] reports it. An episode fitter runs it
@@ -688,6 +691,7 @@ pub(crate) fn closing_evaluation<'p>(
 ) -> Result<ClosingEvaluation<'p>> {
     let start_dependent_modes;
     let two_start_not_converged;
+    let mixture_seeds;
     let (active_population, evaluation) = if !policy.capture_subject_failures
         || policy.retry_captured_subjects
         || permanently_excluded.is_empty()
@@ -698,6 +702,7 @@ pub(crate) fn closing_evaluation<'p>(
         // its subjects serve the closing passes too (issue #17).
         start_dependent_modes = two_start.start_dependent_modes;
         two_start_not_converged = reason;
+        mixture_seeds = two_start.mixture_seeds;
         (std::borrow::Cow::Borrowed(population), two_start.evaluation)
     } else {
         let active = population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject));
@@ -705,6 +710,7 @@ pub(crate) fn closing_evaluation<'p>(
             evaluate_closing_population(model, &active, policy, config, cache, mixture_cache)?;
         start_dependent_modes = two_start.start_dependent_modes;
         two_start_not_converged = reason;
+        mixture_seeds = two_start.mixture_seeds;
         (std::borrow::Cow::Owned(active), two_start.evaluation)
     };
     Ok(ClosingEvaluation {
@@ -712,6 +718,7 @@ pub(crate) fn closing_evaluation<'p>(
         evaluation,
         start_dependent_modes,
         not_converged: two_start_not_converged,
+        mixture_seeds,
     })
 }
 
@@ -745,6 +752,7 @@ pub(crate) fn finalize_result(
         evaluation: population_evaluation,
         start_dependent_modes,
         not_converged: two_start_not_converged,
+        mixture_seeds: _,
     } = match closing {
         Some(closing) => closing,
         None => closing_evaluation(

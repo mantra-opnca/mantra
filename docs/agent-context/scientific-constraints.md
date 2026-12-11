@@ -38,8 +38,12 @@ whitened axis and keeps the resolvably lowest converged joint objective (#386, `
 the prior mean a local search can stop at the reading one shift away. Searches within `1e-6 * max(1,
 |value|)` of each other are one mode and keep the warm search (byte-identical); `rtr`'s fresh
 re-evaluation (#34) takes the fresh search instead, except where the warm mode is resolvably
-lower, and measures the resolution from the fresh evaluation. A
-population mixture and the structured fitters keep their warm closing evaluation.
+lower, and measures the resolution from the fresh evaluation. Every fitter compares its blocks
+so (#400): a population mixture each class of each subject (named with its `class`, each class's
+warm start re-seeded at the kept mode), the occasion, group-family and segmented fitters each of
+their blocks; a structured fitter whose kept modes lower its objective resumes as the episode
+fitters do (`structured_two_start.rs`). `rtr`'s fresh re-evaluation still reaches only the
+single-level fitters.
 A record whose residual variance is zero (a
 proportional or power error at a zero prediction: before the first dose, inside a lag) has no density
 and is refused by name on every path that scores or weights it (issue #312,

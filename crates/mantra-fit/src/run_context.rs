@@ -46,6 +46,11 @@ pub(crate) struct Trial {
     pub(crate) objective: f64,
     /// `-log pi` at `model`; `0` without a prior.
     pub(crate) population_prior: f64,
+    /// Under a population mixture, each class's modes in `evaluation` where the trial is not the
+    /// warm evaluation of the point (issue #400: a two-start merge), which [`FitRunContext::adopt`]
+    /// records as the classes' warm starts. `None` leaves the class caches as the derivatives at
+    /// the adopted point record them.
+    pub(crate) mixture_seeds: Option<MixtureModeCache>,
 }
 
 /// The accepted point [`FitRunContext::adopt`] replaced, for [`FitRunContext::restore`].
@@ -422,6 +427,7 @@ impl<'a> FitRunContext<'a> {
             evaluation,
             objective,
             population_prior,
+            mixture_seeds: None,
         })
     }
 
@@ -454,8 +460,8 @@ impl<'a> FitRunContext<'a> {
         )?;
         let fresh_objective =
             with_prior(cold.objective_value()?, &self.prior, self.population_prior);
-        let evaluation = if crate::two_start::compares_two_starts(&self.model) {
-            crate::two_start::merge_two_starts(
+        let (evaluation, mixture_seeds) = if crate::two_start::compares_two_starts(&self.model) {
+            let merged = crate::two_start::merge_two_starts(
                 &self.model,
                 &self.active_population,
                 self.policy,
@@ -463,10 +469,10 @@ impl<'a> FitRunContext<'a> {
                 self.evaluation.clone(),
                 cold,
                 crate::conditional_hessian_audit::ModeStart::PriorMean,
-            )?
-            .evaluation
+            )?;
+            (merged.evaluation, merged.mixture_seeds)
         } else {
-            cold
+            (cold, None)
         };
         let objective = with_prior(
             evaluation.objective_value()?,
@@ -479,6 +485,7 @@ impl<'a> FitRunContext<'a> {
                 evaluation,
                 objective,
                 population_prior: self.population_prior,
+                mixture_seeds,
             },
             fresh_objective,
         ))
@@ -499,6 +506,9 @@ impl<'a> FitRunContext<'a> {
             permanently_excluded: self.permanently_excluded.clone(),
         };
         self.cache.record_from_population(&self.evaluation);
+        if let Some(seeds) = trial.mixture_seeds {
+            self.mixture_cache = seeds;
+        }
         self.record_current_failures_and_refresh_population();
         self.record_point();
         previous
@@ -703,20 +713,14 @@ impl<'a> FitRunContext<'a> {
                     &self.prior,
                     self.population_prior,
                 );
-                let subjects = closing
-                    .start_dependent_modes
-                    .iter()
-                    .filter(|mode| {
-                        mode.kept == crate::conditional_hessian_audit::ModeStart::PriorMean
-                    })
-                    .map(|mode| mode.block.clone())
-                    .collect();
+                let subjects = crate::two_start::switched_blocks(&closing.start_dependent_modes);
                 Some(LowerModes {
                     trial: Trial {
                         model: self.model.clone(),
                         evaluation,
                         objective,
                         population_prior: self.population_prior,
+                        mixture_seeds: closing.mixture_seeds.clone(),
                     },
                     subjects,
                     from: self.objective,

@@ -493,8 +493,22 @@ pub(crate) fn sr1_update(b: &mut [Vec<f64>], s: &[f64], y: &[f64]) {
 /// closure (objective, gradient and Hessian in one evaluation), the warm-start cache the closure
 /// reads, and its coordinate chart.
 pub(crate) trait LatentClosure {
-    type Cache: Clone;
+    type Cache: Clone + Default;
     type Closure;
+
+    /// What one of the closure's blocks is (issue #400).
+    fn block_kind(&self) -> crate::BlockKind;
+    /// Each block's conditional-mode search, in the closure's order (issue #400).
+    fn unit_searches(closure: &Self::Closure) -> Vec<crate::structured_two_start::UnitSearch>;
+    /// The warm starts at `warm`'s modes, except the blocks in `kept`, which start at `cold`'s.
+    fn kept_cache(
+        warm: &Self::Closure,
+        cold: &Self::Closure,
+        kept: &std::collections::BTreeSet<(String, Option<String>)>,
+    ) -> Self::Cache;
+    /// Test seam: warm starts at `value` in every latent coordinate of every block of `closure`.
+    #[cfg(test)]
+    fn uniform_cache(closure: &Self::Closure, value: f64) -> Self::Cache;
 
     fn evaluate(&self, model: &ExecutableModelPlan, cache: &Self::Cache) -> Result<Self::Closure>;
     /// Seeds the cache from an accepted closure; a rejected trial never writes to it.
@@ -610,6 +624,9 @@ pub(crate) struct LatentClosureProblem<'a, S: LatentClosure> {
     pub(crate) closure_evaluations: usize,
     /// The objective decomposed at the start and at every committed point (issue #225).
     pub(crate) decompositions: crate::objective_trace::AcceptedDecompositions,
+    /// What the next trace entry's iteration is numbered after: a run resumed from lower modes
+    /// continues the trace (issue #400).
+    iteration_offset: usize,
 }
 
 impl<'a, S: LatentClosure> LatentClosureProblem<'a, S> {
@@ -683,6 +700,7 @@ impl<'a, S: LatentClosure> LatentClosureProblem<'a, S> {
             prior_value,
             closure_evaluations: 1,
             decompositions: Default::default(),
+            iteration_offset: 0,
         };
         problem.decompositions =
             crate::objective_trace::AcceptedDecompositions::new(problem.point_decomposition(true));
@@ -851,11 +869,82 @@ impl<S: LatentClosure> TrustRegionProblem for LatentClosureProblem<'_, S> {
         Ok(())
     }
     fn record(&mut self, entry: FitIteration) {
+        let entry = FitIteration {
+            iteration: entry.iteration + self.iteration_offset,
+            ..entry
+        };
         self.decompositions.label(&entry);
         self.trace.push(stamped(entry));
     }
     fn block_curvatures(&self) -> Vec<BlockCurvature> {
         self.structure.block_curvatures(&self.model, &self.closure)
+    }
+}
+
+impl<S: LatentClosure> crate::structured_two_start::StructuredTwoStart
+    for LatentClosureProblem<'_, S>
+{
+    fn block_kind(&self) -> crate::BlockKind {
+        self.structure.block_kind()
+    }
+    fn closing_comparison(
+        &mut self,
+    ) -> Result<crate::structured_two_start::ClosingComparison<Self::Candidate>> {
+        use crate::structured_two_start::{compare, kept_from_prior_mean, ClosingComparison};
+        let warm = S::unit_searches(&self.closure);
+        if warm.is_empty() {
+            return Ok(ClosingComparison::unchanged(Vec::new()));
+        }
+        // Every block from the prior mean: a closure that fails as a whole leaves the point.
+        self.closure_evaluations += 1;
+        let Ok(cold) = self.structure.evaluate(&self.model, &S::Cache::default()) else {
+            return Ok(ClosingComparison::unchanged(Vec::new()));
+        };
+        self.evaluations.record(S::blocks(&cold));
+        let modes = compare(&warm, &S::unit_searches(&cold));
+        let kept = kept_from_prior_mean(&modes);
+        if kept.is_empty() {
+            return Ok(ClosingComparison::unchanged(modes));
+        }
+        let seeds = S::kept_cache(&self.closure, &cold, &kept);
+        self.closure_evaluations += 1;
+        let Ok(closure) = self.structure.evaluate(&self.model, &seeds) else {
+            return Ok(ClosingComparison::unchanged(modes));
+        };
+        // Adopted or not, the evaluation is one the fit ran.
+        self.evaluations.record(S::blocks(&closure));
+        let objective = S::objective(&closure)
+            + if self.prior.is_some() {
+                self.prior_value
+            } else {
+                0.0
+            };
+        Ok(ClosingComparison {
+            modes,
+            kept: Some(((self.model.clone(), self.point.clone(), closure), objective)),
+        })
+    }
+    fn iterations_recorded(&self) -> usize {
+        self.trace.len()
+    }
+    fn set_iteration_offset(&mut self, offset: usize) {
+        self.iteration_offset = offset;
+    }
+    fn next_is_lower_modes(&mut self) {
+        self.decompositions
+            .next_is(crate::objective_trace::AcceptanceCause::LowerModes);
+    }
+    #[cfg(test)]
+    fn model_id_for_test(&self) -> String {
+        self.model.model.id.0.clone()
+    }
+    #[cfg(test)]
+    fn rewarm_for_test(&mut self, value: f64) -> Result<()> {
+        let seeds = S::uniform_cache(&self.closure, value);
+        self.closure = self.structure.evaluate(&self.model, &seeds)?;
+        self.cache = seeds;
+        S::record_modes(&self.closure, &mut self.cache);
+        Ok(())
     }
 }
 

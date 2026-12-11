@@ -154,8 +154,13 @@ chain also starts one prior standard deviation either way along each whitened ax
 with the resolvably lowest joint objective (issue #386, `mantra-engine`'s `evaluate_subject_detailed_inner`;
 `crates/mantra-engine/tests/hidden_markov_cold_starts.rs`). On the bivariate FEV1 and PRO model the prior-mean start
 alone stopped at that mode for 14 of 40 subjects and biased a fit's exacerbation-to-remission logit by one unit. A converged search is never replaced by one that did
-not converge; a population mixture keeps its classes' own warm starts (issue #175) and is not compared, nor are the
-structured fitters' closing evaluations yet. The choice is a function of each subject's two searches, so it is
+not converge. The rule holds for every block a fitter searches (issue #400): a population mixture compares each class
+of each subject apart and names it with its `class`, re-seeding each class's own warm start (issue #175) at the kept
+mode; the occasion fitter compares each subject, the group, group-chain and group-occasion fitters each group or
+chain unit, and the segmented fitter each subject under each segmentation (its fingerprint the `class`). A structured
+fitter's closing comparison is part of its drive (`mantra-fit`'s `structured_two_start::run_with_two_starts`): where
+the kept modes lower the objective it adopts them and resumes on the budget left, at most three times, as the episode
+fitters do, and with none left reports the point at the kept modes as `converged = false`. The choice is a function of each subject's two searches, so it is
 thread-invariant, and a fit whose starts agree is byte-identical.
 
 **A fit that follows a Laplace block toward a singular Hessian says so (issue #271).** A Laplace block (a subject's

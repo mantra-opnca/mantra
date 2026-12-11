@@ -124,6 +124,8 @@ pub(crate) const LOWER_MODE_RESUMES: usize = 3;
 /// One resumption from lower modes (issues #392, #385).
 pub(crate) struct LowerModeResume {
     pub(crate) subjects: Vec<String>,
+    /// What a block is: a subject, a group, a chain unit (issue #400).
+    pub(crate) noun: &'static str,
     pub(crate) from: f64,
     pub(crate) to: f64,
     /// The trace entry the resumed episode started at.
@@ -167,6 +169,7 @@ pub(crate) fn resume_from_lower_modes<'a, D: EpisodeDriver<'a>>(
         }
         resumes.push(LowerModeResume {
             subjects: lower.subjects,
+            noun: "subject",
             from: lower.from,
             to,
             first_iteration,
@@ -194,7 +197,7 @@ pub(crate) fn lower_mode_resume_diagnostic(resumes: &[LowerModeResume]) -> Optio
                         .iter()
                         .map(String::as_str)
                         .collect::<Vec<_>>(),
-                    |subject| format!("subject {subject}")
+                    |block| format!("{} {block}", resume.noun)
                 ),
                 resume.from,
                 resume.to

@@ -55,6 +55,7 @@ fn the_sums_a_step_is_judged_on_are_taken_in_the_declared_order() {
             evaluation: candidate.clone(),
             objective: 6.0,
             population_prior: 0.0,
+            mixture_seeds: None,
         };
 
         assert_eq!(

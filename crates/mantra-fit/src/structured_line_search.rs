@@ -563,6 +563,40 @@ pub(crate) fn drive<P: StructuredLineSearchProblem>(
     }
 }
 
+/// [`drive`] followed by the fit's closing two-start comparison, resuming from lower modes it
+/// finds with the budget left (issue #400, `structured_two_start.rs`).
+pub(crate) fn drive_with_two_starts<
+    P: StructuredLineSearchProblem + crate::structured_two_start::StructuredTwoStart,
+>(
+    problem: &mut P,
+    driver: StructuredDriver,
+    config: &FitConfig,
+) -> Result<(
+    TrustRegionOutcome,
+    crate::structured_two_start::StructuredClosing,
+)> {
+    let steps = matches!(
+        driver,
+        StructuredDriver::TrustRegion | StructuredDriver::LineSearch(_)
+    );
+    crate::structured_two_start::run_with_two_starts(
+        problem,
+        config.max_iterations,
+        steps,
+        |problem, budget| {
+            if budget == config.max_iterations {
+                drive(problem, driver, config)
+            } else {
+                let resumed = FitConfig {
+                    max_iterations: budget,
+                    ..config.clone()
+                };
+                drive(problem, driver, &resumed)
+            }
+        },
+    )
+}
+
 /// Why `optimizer` does not fit a `structure` plan, by name, with what was measured (issue #314,
 /// `validation/structured_optimizers`).
 pub(crate) fn structure_refusal(

@@ -57,6 +57,7 @@ mod marginal_approximation;
 mod metric_assembly;
 mod metric_blocks;
 pub mod no_estimated_coordinate;
+mod structured_two_start;
 mod two_start;
 pub use no_estimated_coordinate::{estimated_coordinate_names, estimates_no_coordinate};
 pub mod metric_spectrum;

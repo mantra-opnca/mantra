@@ -116,6 +116,11 @@ pub enum ModeStart {
 #[serde(deny_unknown_fields)]
 pub struct StartDependentMode {
     pub block: String,
+    /// The mixture class, where the block is one class's term of a subject's marginal (issue
+    /// #400), or the segmentation, where it is one segmentation's term of a subject's segmented
+    /// marginal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class: Option<String>,
     pub kept: ModeStart,
     /// `-ln p(y | eta) - ln p(eta)` at the mode the warm search reached.
     pub warm_start_joint_objective: f64,
@@ -525,7 +530,10 @@ fn message(
             if modes.len() == 1 { "has" } else { "have" },
             named(modes, |mode| format!(
                 "{}: {} from the warm start, {} from the prior mean, kept the {}",
-                mode.block,
+                match &mode.class {
+                    Some(class) => format!("{} ({class})", mode.block),
+                    None => mode.block.clone(),
+                },
                 significant(mode.warm_start_joint_objective),
                 significant(mode.prior_mean_start_joint_objective),
                 match mode.kept {

@@ -77,7 +77,10 @@ crates/
                        structure lists (#314: `rtr`; bfgs/lbfgs on all four; rbfgs on group and
                        chain; natural-gradient on occasion, `structured_line_search.rs`; the three
                        population searches, `global_search/structured.rs`; every other refused by
-                       name with its measured reason, `validation/structured_optimizers`); each
+                       name with its measured reason, `validation/structured_optimizers`); a
+                       structured fit's closing compares two starts per block and resumes from
+                       lower modes (#400, `structured_two_start.rs`; single-level: `two_start.rs`,
+                       `episode.rs`); each
                        result keeps its own type
                        behind a `latent_structure` tag (`AnyFitResult`) that every reader routes by
   mantra-interop       rebinding plus atomic, hash-verified run bundles

@@ -17896,6 +17896,13 @@
         "block": {
           "type": "string"
         },
+        "class": {
+          "description": "The mixture class, where the block is one class's term of a subject's marginal (issue\n#400), or the segmentation, where it is one segmentation's term of a subject's segmented\nmarginal.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "kept": {
           "$ref": "#/$defs/ModeStart"
         },

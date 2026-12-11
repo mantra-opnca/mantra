@@ -269,3 +269,144 @@ fn a_fit_with_no_budget_left_reports_the_lower_modes_as_not_converged() {
         .iter()
         .any(|line| line.starts_with("not converged") && line.contains("subject s06")));
 }
+
+/// The fixture under a two-class population mixture (issue #400): each class's conditional is
+/// searched from its own warm start, so each is compared apart.
+fn mixture_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+    let mut document: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../../fixtures/hidden_markov_fev1_emission_treatment.model.json"
+    ))
+    .unwrap();
+    document["scientific_model"]["population_mixture"] = serde_json::json!({
+        "id": "COHORT", "classes": [{"id": "LOW"}, {"id": "HIGH"}],
+        "weights": {"kind": "fixed", "values": [0.4, 0.6]}});
+    let plan = load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    (plan, fixture().1)
+}
+
+/// Every class of every subject warm-started at `seed`.
+fn class_seeded(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    seed: f64,
+) -> mantra_engine::MixtureModeCache {
+    let mut cache = mantra_engine::MixtureModeCache::new();
+    for class in &plan.population_mixture.as_ref().unwrap().classes {
+        for subject in &population.subjects {
+            cache
+                .class_mut(&class.id)
+                .record(subject.subject.clone(), vec![seed]);
+        }
+    }
+    cache
+}
+
+/// Fails under a closing evaluation that keeps a mixture's warm evaluation (issue #400): each
+/// class of each subject is compared apart, named with its class, kept at its lower mode, and the
+/// subject's term is the mixture at the kept modes, so the objective is the prior-mean one.
+#[test]
+fn a_mixture_keeps_each_classs_lower_mode() {
+    let (plan, population) = mixture_fixture();
+    let policy = threads(1);
+    let config = FitConfig::default();
+    let cold = evaluate(&plan, &population, &policy, &config, None, None).unwrap();
+    let seeds = class_seeded(&plan, &population, -0.6);
+    let warm = evaluate(&plan, &population, &policy, &config, None, Some(&seeds)).unwrap();
+    let warm_objective = warm.objective_value().unwrap();
+    let two = two_start_evaluation(&plan, &population, &policy, &config, warm).unwrap();
+
+    let named: Vec<(&str, Option<&str>)> = two
+        .start_dependent_modes
+        .iter()
+        .map(|mode| (mode.block.as_str(), mode.class.as_deref()))
+        .collect();
+    assert!(named.contains(&("s06", Some("LOW"))), "{named:?}");
+    assert!(named.contains(&("s06", Some("HIGH"))), "{named:?}");
+    assert!(two
+        .start_dependent_modes
+        .iter()
+        .all(|mode| mode.class.is_some() && mode.kept == ModeStart::PriorMean));
+    let objective = two.evaluation.objective_value().unwrap();
+    assert!(
+        (objective - cold.objective_value().unwrap()).abs() < 1e-8,
+        "{objective} against {}",
+        cold.objective_value().unwrap()
+    );
+    assert!(objective < warm_objective - 1.0);
+    // The classes' next searches start where the reported point holds each class.
+    let kept = two.mixture_seeds.as_ref().unwrap();
+    for subject in &two.evaluation.subjects {
+        for class in &subject.mixture.as_ref().unwrap().classes {
+            assert_eq!(
+                kept.class(&class.class).unwrap().seed_for(&subject.subject),
+                Some(class.evaluation.eta.as_slice())
+            );
+        }
+    }
+    let reason = not_converged_reason(warm_objective, &two).unwrap().unwrap();
+    assert!(reason.contains("subject s06,"), "{reason}");
+    assert_eq!(reason.matches("subject s06").count(), 1, "{reason}");
+}
+
+/// A mixture fit that stopped on its classes' higher modes resumes from the lower ones through
+/// the single-level episode path (issues #385, #400).
+#[test]
+fn a_mixture_fit_resumes_from_its_classes_lower_modes() {
+    let (plan, population) = mixture_fixture();
+    let policy = threads(1);
+    let config = FitConfig::default();
+    let cold = evaluate(&plan, &population, &policy, &config, None, None)
+        .unwrap()
+        .objective_value()
+        .unwrap();
+    let mut run =
+        crate::run_context::FitRunContext::start(&plan, &population, &policy, &config).unwrap();
+    let seeds = class_seeded(&plan, &population, -0.6);
+    let warm = evaluate(&plan, &population, &policy, &config, None, Some(&seeds)).unwrap();
+    run.mixture_cache = seeds;
+    run.cache = SubjectModeCache::new();
+    run.cache.record_from_population(&warm);
+    run.objective = warm.objective_value().unwrap();
+    run.evaluation = warm;
+    let stuck = run.objective;
+    let calls = std::cell::Cell::new(0);
+    let mut driver = crate::episode::LineSearchDriver {
+        run,
+        episode: converged_episode(&calls),
+    };
+    let driven = crate::saddle_audit::drive(&mut driver).unwrap();
+    assert_eq!(calls.get(), 2);
+    assert_eq!(driven.lower_mode_resumes.len(), 1);
+    assert!(driven.lower_mode_resumes[0]
+        .subjects
+        .contains(&"s06".to_string()));
+    let result = crate::saddle_audit::finish(driver.run, ("test", "test"), driven).unwrap();
+    assert!(result.converged, "{:?}", result.boundary_diagnostics);
+    assert!(
+        (result.objective - cold).abs() < 1e-8,
+        "{} against {cold}",
+        result.objective
+    );
+    assert!(result.objective < stuck - 1.0);
+}
+
+/// The per-class comparison is the same on one thread and on four.
+#[test]
+fn a_mixtures_comparison_is_thread_invariant() {
+    let (plan, population) = mixture_fixture();
+    let config = FitConfig::default();
+    let run = |policy: &RuntimePolicy| {
+        let seeds = class_seeded(&plan, &population, -0.6);
+        let warm = evaluate(&plan, &population, policy, &config, None, Some(&seeds)).unwrap();
+        let two = two_start_evaluation(&plan, &population, policy, &config, warm).unwrap();
+        (
+            serde_json::to_value(&two.evaluation).unwrap(),
+            two.start_dependent_modes,
+        )
+    };
+    assert_eq!(run(&threads(1)), run(&threads(4)));
+}

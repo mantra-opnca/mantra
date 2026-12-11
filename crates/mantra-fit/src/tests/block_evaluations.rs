@@ -32,6 +32,21 @@ impl LatentClosure for Scripted {
     type Cache = ();
     type Closure = ScriptedClosure;
 
+    fn block_kind(&self) -> crate::BlockKind {
+        crate::BlockKind::Group
+    }
+    // A scripted closure records no searches, so its fit compares no starts.
+    fn unit_searches(_closure: &ScriptedClosure) -> Vec<crate::structured_two_start::UnitSearch> {
+        Vec::new()
+    }
+    fn kept_cache(
+        _warm: &ScriptedClosure,
+        _cold: &ScriptedClosure,
+        _kept: &std::collections::BTreeSet<(String, Option<String>)>,
+    ) {
+    }
+    fn uniform_cache(_closure: &ScriptedClosure, _value: f64) {}
+
     fn evaluate(&self, _model: &ExecutableModelPlan, _cache: &()) -> Result<ScriptedClosure> {
         let index = self.next.get();
         self.next.set(index + 1);

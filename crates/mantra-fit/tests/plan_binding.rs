@@ -195,7 +195,8 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
     // The counts are deterministic, so the README's table is this test's own output: written
     // with `MANTRA_WRITE_EVIDENCE` set, compared with the committed report otherwise.
     // `closing_prior_mean_binds`: the binds of the single-level closing evaluation's second
-    // start (issue #392); the occasion fitter keeps its warm closing evaluation.
+    // start (issue #392); the occasion model binds no covariate, so its own second start (issue
+    // #400) binds none.
     let row = |workload: &str,
                population: &SegmentedPopulation,
                snapshot: &ExecutionTelemetry,

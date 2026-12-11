@@ -53,7 +53,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::block_evaluations::BlockEvaluations;
 use crate::metric_assembly::place_blocks;
-use crate::structured_line_search::{drive, StructuredDriver};
+use crate::structured_line_search::StructuredDriver;
 use crate::trust_region::{
     identity_metric, model_hessian, sr1_update, ProblemMetric, TrustRegionProblem,
 };
@@ -718,6 +718,9 @@ pub(crate) struct OccasionProblem<'a> {
     prior: Option<crate::run_context::RunPopulationPrior>,
     /// The objective decomposed at the start and at every committed point (issue #225).
     decompositions: crate::objective_trace::AcceptedDecompositions,
+    /// What the next trace entry's iteration is numbered after: a run resumed from lower modes
+    /// continues the trace (issue #400).
+    iteration_offset: usize,
 }
 
 pub(crate) struct OccasionCandidate {
@@ -875,6 +878,7 @@ impl<'a> OccasionProblem<'a> {
             trace: Vec::new(),
             evaluations,
             prior,
+            iteration_offset: 0,
         })
     }
 }
@@ -1066,6 +1070,10 @@ impl TrustRegionProblem for OccasionProblem<'_> {
         refreshed
     }
     fn record(&mut self, entry: FitIteration) {
+        let entry = FitIteration {
+            iteration: entry.iteration + self.iteration_offset,
+            ..entry
+        };
         self.decompositions.label(&entry);
         self.trace.push(crate::run_context::stamped(entry));
     }
@@ -1076,6 +1084,141 @@ impl TrustRegionProblem for OccasionProblem<'_> {
             &self.evaluation,
             self.policy.generic_ode_solver,
         )
+    }
+}
+
+/// Each evaluated subject's `[eta; kappa]` search (issue #400).
+fn occasion_searches(
+    evaluation: &OccasionPopulationEvaluation,
+) -> Vec<crate::structured_two_start::UnitSearch> {
+    evaluation
+        .subjects
+        .iter()
+        .filter_map(|outcome| match outcome {
+            mantra_engine::occasion_population::OccasionSubjectOutcome::Evaluated(subject) => {
+                Some(crate::structured_two_start::UnitSearch {
+                    label: subject.subject.0.clone(),
+                    class: None,
+                    joint_objective: subject.conditional_nll,
+                    term: subject.laplace_nll,
+                    converged: subject.converged,
+                })
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+impl crate::structured_two_start::StructuredTwoStart for OccasionProblem<'_> {
+    fn block_kind(&self) -> crate::BlockKind {
+        crate::BlockKind::SubjectWithOccasions
+    }
+    fn closing_comparison(
+        &mut self,
+    ) -> Result<crate::structured_two_start::ClosingComparison<OccasionCandidate>> {
+        use crate::structured_two_start::{compare, kept_from_prior_mean, ClosingComparison};
+        if self.model.eta_dimension() == 0 && self.model.occasion_block.is_none() {
+            return Ok(ClosingComparison::unchanged(Vec::new()));
+        }
+        // Every subject from the prior mean: an evaluation the fit ran, so counted and recorded
+        // as a rejected trial's is.
+        let Ok((_, cold)) = objective_at(
+            &self.model,
+            self.population,
+            self.policy,
+            None,
+            &mut self.counters,
+            &mut self.evaluations,
+        ) else {
+            return Ok(ClosingComparison::unchanged(Vec::new()));
+        };
+        let modes = compare(
+            &occasion_searches(&self.evaluation),
+            &occasion_searches(&cold),
+        );
+        let kept = kept_from_prior_mean(&modes);
+        if kept.is_empty() {
+            return Ok(ClosingComparison::unchanged(modes));
+        }
+        let mut seeds = OccasionSubjectModeCache::new();
+        seeds.record_from_evaluation(&self.evaluation);
+        for outcome in &cold.subjects {
+            if let mantra_engine::occasion_population::OccasionSubjectOutcome::Evaluated(subject) =
+                outcome
+            {
+                if kept.contains(&(subject.subject.0.clone(), None)) {
+                    seeds.record(subject.subject.clone(), subject.mode.clone());
+                }
+            }
+        }
+        let Ok((objective, evaluation)) = objective_at(
+            &self.model,
+            self.population,
+            self.policy,
+            Some(&seeds),
+            &mut self.counters,
+            &mut self.evaluations,
+        ) else {
+            return Ok(ClosingComparison::unchanged(modes));
+        };
+        let objective = match &self.prior {
+            Some(prior) => objective + prior.value_at(&self.model)?,
+            None => objective,
+        };
+        Ok(ClosingComparison {
+            modes,
+            kept: Some((
+                OccasionCandidate {
+                    model: self.model.clone(),
+                    coordinates: self.coordinates.clone(),
+                    point: self.point.clone(),
+                    objective,
+                    evaluation,
+                },
+                objective,
+            )),
+        })
+    }
+    fn iterations_recorded(&self) -> usize {
+        self.trace.len()
+    }
+    fn set_iteration_offset(&mut self, offset: usize) {
+        self.iteration_offset = offset;
+    }
+    fn next_is_lower_modes(&mut self) {
+        self.decompositions
+            .next_is(crate::objective_trace::AcceptanceCause::LowerModes);
+    }
+    #[cfg(test)]
+    fn model_id_for_test(&self) -> String {
+        self.model.model.id.0.clone()
+    }
+    #[cfg(test)]
+    fn rewarm_for_test(&mut self, value: f64) -> Result<()> {
+        let mut seeds = OccasionSubjectModeCache::new();
+        for outcome in &self.evaluation.subjects {
+            if let mantra_engine::occasion_population::OccasionSubjectOutcome::Evaluated(subject) =
+                outcome
+            {
+                seeds.record(subject.subject.clone(), vec![value; subject.mode.len()]);
+            }
+        }
+        let (objective, evaluation) = objective_at(
+            &self.model,
+            self.population,
+            self.policy,
+            Some(&seeds),
+            &mut self.counters,
+            &mut self.evaluations,
+        )?;
+        self.objective = match &self.prior {
+            Some(prior) => objective + prior.value_at(&self.model)?,
+            None => objective,
+        };
+        self.cache = OccasionSubjectModeCache::new();
+        self.cache.record_from_evaluation(&evaluation);
+        self.evaluation = evaluation;
+        Ok(())
     }
 }
 
@@ -1214,7 +1357,8 @@ fn fit_occasion_in_region(
     // The shared plateau rule, with its tiny-step gate (issue #246: a relative-reduction rule
     // with no step gate declared convergence at gradient norm ~0.1 against a 1e-3 tolerance,
     // stopping along the CL-Omega valley at start-dependent objectives).
-    let outcome = drive(&mut problem, driver, fit)?;
+    let (outcome, closing) =
+        crate::structured_line_search::drive_with_two_starts(&mut problem, driver, fit)?;
     let converged = outcome.converged;
     let final_point = problem.point_decomposition(true);
     let OccasionProblem {
@@ -1350,11 +1494,13 @@ default; omega/pi fallback step {fallback_step:e})"
                 crate::BlockKind::SubjectWithOccasions,
                 "fit_trust_region_occasion",
                 current_eval.failed_subjects,
-            ),
+            )
+            .with_start_dependent_modes(closing.modes.clone()),
             fit.conditional_hessian_flag_below()?,
         ),
         &mut boundary_diagnostics,
     );
+    boundary_diagnostics.extend(closing.boundary_lines());
     let fitted_hash = mantra_model::scientific_model_semantic_hash(&model.model)?;
     let diagnostics = mantra_engine::compute_population_diagnostics_for_occasion_block(
         &model,

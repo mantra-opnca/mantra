@@ -72,7 +72,7 @@ use mantra_model::{ExecutableModelPlan, RuntimePolicy, ScientificModel};
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::structured_line_search::{drive, StructuredDriver};
+use crate::structured_line_search::StructuredDriver;
 use crate::trust_region::{ClosureDerivatives, LatentClosure, LatentClosureProblem};
 use crate::{
     apply_coordinates, read_coordinates, FitConfig, FitIteration, JointCoordinates, OptimizerKind,
@@ -169,6 +169,45 @@ struct GroupStructure<'a> {
 impl LatentClosure for GroupStructure<'_> {
     type Cache = GroupModeCache;
     type Closure = GroupPopulationClosure;
+
+    fn block_kind(&self) -> crate::BlockKind {
+        crate::BlockKind::Group
+    }
+    fn unit_searches(closure: &Self::Closure) -> Vec<crate::structured_two_start::UnitSearch> {
+        closure
+            .group_closures
+            .iter()
+            .map(|unit| crate::structured_two_start::UnitSearch {
+                label: unit.group_label.clone(),
+                class: None,
+                joint_objective: unit.conditional_nll,
+                term: unit.laplace_nll,
+                converged: unit.converged,
+            })
+            .collect()
+    }
+    fn kept_cache(
+        warm: &Self::Closure,
+        cold: &Self::Closure,
+        kept: &std::collections::BTreeSet<(String, Option<String>)>,
+    ) -> Self::Cache {
+        let mut cache = Self::Cache::default();
+        warm.record_modes(&mut cache);
+        for unit in &cold.group_closures {
+            if kept.contains(&(unit.group_label.clone(), None)) {
+                cache.record(unit.group_label.clone(), unit.mode.clone());
+            }
+        }
+        cache
+    }
+    #[cfg(test)]
+    fn uniform_cache(closure: &Self::Closure, value: f64) -> Self::Cache {
+        let mut cache = Self::Cache::default();
+        for unit in &closure.group_closures {
+            cache.record(unit.group_label.clone(), vec![value; unit.mode.len()]);
+        }
+        cache
+    }
 
     fn units(
         closure: &Self::Closure,
@@ -372,7 +411,8 @@ unparented group-level random-effect block (issue #81 axis 1 phase 4b-ii+ scope)
         )?,
         driver.needs_expected_metric(false).then_some(&config.fit),
     )?;
-    let outcome = drive(&mut problem, driver, &config.fit)?;
+    let (outcome, closing) =
+        crate::structured_line_search::drive_with_two_starts(&mut problem, driver, &config.fit)?;
     let converged = outcome.converged;
     let final_point = problem.point_decomposition(true);
     let objective_decomposition = Some(Box::new(
@@ -455,11 +495,13 @@ unparented group-level random-effect block (issue #81 axis 1 phase 4b-ii+ scope)
                 crate::BlockKind::Group,
                 "fit_trust_region_group",
                 0,
-            ),
+            )
+            .with_start_dependent_modes(closing.modes.clone()),
             config.fit.conditional_hessian_flag_below()?,
         ),
         &mut boundary_diagnostics,
     );
+    boundary_diagnostics.extend(closing.boundary_lines());
 
     Ok(GroupFitResult {
         objective_decomposition,

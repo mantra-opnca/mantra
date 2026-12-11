@@ -35,7 +35,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use mantra_data::SegmentedPopulation;
 use mantra_engine::segmentation::{SegmentationAnalysis, SegmentationRequest};
 use mantra_information::segmentation_report::{
-    segmentation_report, SegmentationReport, SEGMENTED_IOV_PROFILE_MAP_NAME,
+    segmentation_report_seeded, SegmentationReport, SEGMENTED_IOV_PROFILE_MAP_NAME,
 };
 use mantra_information::segmented_mixture_closure::{
     inferred_process, population_segmented_closure, population_selected_closure,
@@ -52,7 +52,7 @@ use crate::segmented_count_face::{
     count_law_minimum, count_terms, kkt_derivatives, kkt_tolerance, CountLawMinimum,
 };
 use crate::trust_region::{
-    identity_metric, model_hessian, run_trust_region, run_trust_region_for, TrustRegionProblem,
+    identity_metric, model_hessian, run_trust_region_for, TrustRegionProblem,
 };
 use crate::{FitConfig, FitIteration};
 
@@ -256,7 +256,12 @@ fn fit_in_region(
                     config,
                     Some(selection.clone()),
                 )?;
-                let outcome = run_trust_region(&mut problem, fit)?;
+                let (outcome, closing) = crate::structured_two_start::run_with_two_starts(
+                    &mut problem,
+                    fit.max_iterations,
+                    true,
+                    |problem, budget| run_trust_region_for(problem, fit, budget),
+                )?;
                 plan = problem.model.clone();
                 let next = select(&plan, population, policy, &config.request)?;
                 let changed: Vec<String> = next
@@ -272,7 +277,7 @@ fn fit_in_region(
                 });
                 let converged = outcome.converged;
                 let noise = outcome.stopped_at_noise_floor;
-                last = Some((problem, converged, noise));
+                last = Some((problem, converged, noise, closing));
                 if changed.is_empty() {
                     stop = "selection_repeated";
                     break;
@@ -283,7 +288,7 @@ fn fit_in_region(
                 }
                 selection = next;
             }
-            let (problem, converged, noise) = last.ok_or_else(|| {
+            let (problem, converged, noise, closing) = last.ok_or_else(|| {
                 MantraError::Validation("a profile fit needs at least one round".into())
             })?;
             finish(
@@ -297,6 +302,7 @@ fn fit_in_region(
                     rounds,
                     stop: stop.into(),
                 }),
+                closing,
             )
         }
     }
@@ -327,7 +333,12 @@ fn fit_mixture(
     loop {
         let mut problem = SegmentedProblem::start(&plan, population, policy, config, None)?;
         let budget = fit.max_iterations.saturating_sub(trace.len());
-        let outcome = run_trust_region_for(&mut problem, fit, budget)?;
+        let (outcome, closing) = crate::structured_two_start::run_with_two_starts(
+            &mut problem,
+            budget,
+            true,
+            |problem, budget| run_trust_region_for(problem, fit, budget),
+        )?;
         let offset = trace.len();
         let iterations = problem.trace.len();
         trace.extend(problem.trace.drain(..).map(|mut entry| {
@@ -428,6 +439,7 @@ fn fit_mixture(
             converged,
             outcome.stopped_at_noise_floor,
             None,
+            closing,
         )?;
         if let Some(face) = &face {
             if !face.held_at_zero.is_empty() {
@@ -503,8 +515,17 @@ fn finish(
     converged: bool,
     stopped_at_noise_floor: bool,
     profile: Option<ProfileAlternation>,
+    closing: crate::structured_two_start::StructuredClosing,
 ) -> Result<SegmentedFitResult> {
-    let report = segmentation_report(&problem.model, population, &config.request, policy, 5)?;
+    // At the modes the fit's objective kept (issue #400), not afresh.
+    let report = segmentation_report_seeded(
+        &problem.model,
+        population,
+        &config.request,
+        policy,
+        5,
+        Some(&problem.cache),
+    )?;
     let mut boundary_diagnostics = Vec::new();
     // Every contributing Laplace block audited at the estimate (issue #271): each evaluated
     // segmentation of each subject, its conditional Hessian recomputed at its own mode.
@@ -530,11 +551,13 @@ fn finish(
     let conditional_hessian_audit = crate::conditional_hessian_audit::attach(
         crate::conditional_hessian_audit::audit_blocks(
             &curvatures,
-            &crate::conditional_hessian_audit::AuditContext::segmented(objective_name, 0),
+            &crate::conditional_hessian_audit::AuditContext::segmented(objective_name, 0)
+                .with_start_dependent_modes(closing.modes.clone()),
             config.fit.conditional_hessian_flag_below()?,
         ),
         &mut boundary_diagnostics,
     );
+    boundary_diagnostics.extend(closing.boundary_lines());
     let unconverged: usize = report.subjects.iter().map(|s| s.unconverged.len()).sum();
     if unconverged > 0 {
         boundary_diagnostics.push(format!(
@@ -758,6 +781,9 @@ pub(crate) struct SegmentedProblem<'a> {
     metric: Vec<Vec<f64>>,
     cache: SegmentationModeCache,
     trace: Vec<FitIteration>,
+    /// What the next trace entry's iteration is numbered after: a run resumed from lower modes
+    /// continues the episode's trace (issue #400).
+    iteration_offset: usize,
 }
 
 pub(crate) struct SegmentedCandidate {
@@ -809,6 +835,7 @@ impl<'a> SegmentedProblem<'a> {
             metric: identity_metric(dimension),
             cache: SegmentationModeCache::default(),
             trace: Vec::new(),
+            iteration_offset: 0,
         };
         let closure = problem.closure(initial, SegmentedDerivatives::Value)?;
         problem.cache.record_from(&closure);
@@ -893,6 +920,16 @@ impl<'a> SegmentedProblem<'a> {
         plan: &ExecutableModelPlan,
         derivatives: SegmentedDerivatives,
     ) -> Result<SegmentedPopulationClosure> {
+        self.closure_seeded(plan, derivatives, Some(&self.cache))
+    }
+
+    /// [`Self::closure`] with every search started at `seeds`, or at the prior mean with `None`.
+    fn closure_seeded(
+        &self,
+        plan: &ExecutableModelPlan,
+        derivatives: SegmentedDerivatives,
+        seeds: Option<&SegmentationModeCache>,
+    ) -> Result<SegmentedPopulationClosure> {
         let support = &self.config.request.support;
         match &self.selection {
             None => population_segmented_closure(
@@ -901,7 +938,7 @@ impl<'a> SegmentedProblem<'a> {
                 support,
                 self.policy,
                 derivatives,
-                Some(&self.cache),
+                seeds,
             ),
             Some(selection) => population_selected_closure(
                 plan,
@@ -909,7 +946,7 @@ impl<'a> SegmentedProblem<'a> {
                 support,
                 self.policy,
                 derivatives,
-                Some(&self.cache),
+                seeds,
                 selection,
             ),
         }
@@ -1045,10 +1082,129 @@ impl TrustRegionProblem for SegmentedProblem<'_> {
         self.support_change.is_some()
     }
     fn record(&mut self, entry: FitIteration) {
+        let entry = FitIteration {
+            iteration: entry.iteration + self.iteration_offset,
+            ..entry
+        };
         self.trace.push(crate::run_context::stamped(entry));
     }
     fn block_curvatures(&self) -> Vec<mantra_engine::prior_whitened_curvature::BlockCurvature> {
         Vec::new()
+    }
+}
+
+/// Each evaluated segmentation's search of each subject (issue #400), the segmentation as the
+/// block's class.
+fn segmentation_searches(
+    closure: &SegmentedPopulationClosure,
+) -> Vec<crate::structured_two_start::UnitSearch> {
+    let mut searches = Vec::new();
+    for subject in &closure.subjects {
+        for configuration in &subject.configurations {
+            let (Some(term), Some(joint)) =
+                (configuration.laplace_nll, configuration.conditional_nll)
+            else {
+                continue;
+            };
+            searches.push(crate::structured_two_start::UnitSearch {
+                label: subject.subject.0.clone(),
+                class: Some(configuration.fingerprint.clone()),
+                joint_objective: joint,
+                term,
+                converged: configuration.converged,
+            });
+        }
+    }
+    searches
+}
+
+impl crate::structured_two_start::StructuredTwoStart for SegmentedProblem<'_> {
+    fn block_kind(&self) -> crate::BlockKind {
+        crate::BlockKind::SubjectSegmentation
+    }
+    fn closing_comparison(
+        &mut self,
+    ) -> Result<crate::structured_two_start::ClosingComparison<SegmentedCandidate>> {
+        use crate::structured_two_start::{compare, kept_from_prior_mean, ClosingComparison};
+        // The problem keeps the point's modes, not its closure: the warm searches are run again
+        // from them, where they stop at once.
+        let warm = self.closure(&self.model, SegmentedDerivatives::Value)?;
+        let Ok(cold) = self.closure_seeded(&self.model, SegmentedDerivatives::Value, None) else {
+            return Ok(ClosingComparison::unchanged(Vec::new()));
+        };
+        let modes = compare(&segmentation_searches(&warm), &segmentation_searches(&cold));
+        let kept = kept_from_prior_mean(&modes);
+        if kept.is_empty() {
+            return Ok(ClosingComparison::unchanged(modes));
+        }
+        let mut seeds = SegmentationModeCache::default();
+        seeds.record_from(&warm);
+        for subject in &cold.subjects {
+            for configuration in &subject.configurations {
+                let block = (
+                    subject.subject.0.clone(),
+                    Some(configuration.fingerprint.clone()),
+                );
+                if let (true, Some(mode)) = (kept.contains(&block), &configuration.mode) {
+                    seeds.record(
+                        subject.subject.clone(),
+                        configuration.fingerprint.clone(),
+                        mode.clone(),
+                    );
+                }
+            }
+        }
+        let Ok(closure) =
+            self.closure_seeded(&self.model, SegmentedDerivatives::Value, Some(&seeds))
+        else {
+            return Ok(ClosingComparison::unchanged(modes));
+        };
+        let objective = closure.objective;
+        Ok(ClosingComparison {
+            modes,
+            kept: Some((
+                SegmentedCandidate {
+                    model: self.model.clone(),
+                    point: self.point.clone(),
+                    objective,
+                    closure,
+                },
+                objective,
+            )),
+        })
+    }
+    fn iterations_recorded(&self) -> usize {
+        self.trace.len()
+    }
+    fn set_iteration_offset(&mut self, offset: usize) {
+        self.iteration_offset = offset;
+    }
+    fn next_is_lower_modes(&mut self) {}
+    #[cfg(test)]
+    fn model_id_for_test(&self) -> String {
+        self.model.model.id.0.clone()
+    }
+    #[cfg(test)]
+    fn rewarm_for_test(&mut self, value: f64) -> Result<()> {
+        let current = self.closure(&self.model, SegmentedDerivatives::Value)?;
+        let mut seeds = SegmentationModeCache::default();
+        for subject in &current.subjects {
+            for configuration in &subject.configurations {
+                if let Some(mode) = &configuration.mode {
+                    seeds.record(
+                        subject.subject.clone(),
+                        configuration.fingerprint.clone(),
+                        vec![value; mode.len()],
+                    );
+                }
+            }
+        }
+        let closure =
+            self.closure_seeded(&self.model, SegmentedDerivatives::Value, Some(&seeds))?;
+        self.cache = SegmentationModeCache::default();
+        self.cache.record_from(&closure);
+        self.objective = closure.objective;
+        Ok(())
     }
 }
 

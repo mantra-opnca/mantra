@@ -93,6 +93,9 @@ pub struct SegmentedConfiguration {
     pub log_prior: f64,
     /// The segmentation's occasion Laplace term; `None` where it was not evaluated.
     pub laplace_nll: Option<f64>,
+    /// `-ln p(y | latent) - ln p(latent)` at its conditional mode, where evaluated: what the
+    /// two-start comparison of a closing evaluation reads (issue #400).
+    pub conditional_nll: Option<f64>,
     /// `P(S | y)`.
     pub posterior: f64,
     /// The conditional mode `[eta; kappa_0; ...]`, where evaluated.
@@ -175,6 +178,7 @@ pub fn subject_segmented_closure(
             source_rows: segmentation.source_rows.clone(),
             log_prior,
             laplace_nll: None,
+            conditional_nll: None,
             posterior: 0.0,
             mode: None,
             converged: false,
@@ -191,66 +195,74 @@ pub fn subject_segmented_closure(
         };
         let schedule = SubjectOccasionSchedule::from_cuts(subject, &segmentation.cuts)?;
         let seed = seeds.and_then(|cache| cache.seed(&subject.subject, &fingerprint));
-        let (laplace_nll, mode, converged) = if derivatives == SegmentedDerivatives::Value {
-            let detailed = evaluate_subject_occasion_aware_laplace_detailed_and_period(
-                model,
-                subject,
-                &schedule,
-                None,
-                policy.eta_tolerance,
-                policy.eta_max_iterations,
-                policy.generic_ode_solver,
-                seed,
-            )
-            .map_err(in_configuration)?;
-            (
-                detailed.result.laplace_nll,
-                detailed.result.mode,
-                detailed.result.converged,
-            )
-        } else {
-            let closure = subject_occasion_exact_laplace_closure(
-                model,
-                subject,
-                &schedule,
-                policy,
-                derivatives == SegmentedDerivatives::Hessian,
-                seed,
-            )
-            .map_err(in_configuration)?;
-            theta_dimension = closure.conditional_gradient.len();
-            // `-a_S = laplace_nll - log p(S)`: theta from the closure, the count probabilities
-            // from the prior.
-            let mut gradient = closure.laplace_gradient();
-            if count_law_fitted {
-                gradient.extend(prior.gradient_by_count[count].iter().map(|value| -value));
-            }
-            gradients.push(gradient);
-            if derivatives == SegmentedDerivatives::Hessian {
-                let theta_hessian = closure.laplace_hessian().ok_or_else(|| {
-                    in_configuration(MantraError::Validation(
-                        "the exact closure gave no Hessian".into(),
-                    ))
-                })?;
-                let dimension = theta_dimension + if count_law_fitted { counts } else { 0 };
-                let mut hessian = zero_matrix(dimension);
-                for (a, row) in theta_hessian.iter().enumerate() {
-                    hessian[a][..theta_dimension].copy_from_slice(row);
-                }
+        let (laplace_nll, conditional_nll, mode, converged) =
+            if derivatives == SegmentedDerivatives::Value {
+                let detailed = evaluate_subject_occasion_aware_laplace_detailed_and_period(
+                    model,
+                    subject,
+                    &schedule,
+                    None,
+                    policy.eta_tolerance,
+                    policy.eta_max_iterations,
+                    policy.generic_ode_solver,
+                    seed,
+                )
+                .map_err(in_configuration)?;
+                (
+                    detailed.result.laplace_nll,
+                    detailed.result.conditional_nll,
+                    detailed.result.mode,
+                    detailed.result.converged,
+                )
+            } else {
+                let closure = subject_occasion_exact_laplace_closure(
+                    model,
+                    subject,
+                    &schedule,
+                    policy,
+                    derivatives == SegmentedDerivatives::Hessian,
+                    seed,
+                )
+                .map_err(in_configuration)?;
+                theta_dimension = closure.conditional_gradient.len();
+                // `-a_S = laplace_nll - log p(S)`: theta from the closure, the count probabilities
+                // from the prior.
+                let mut gradient = closure.laplace_gradient();
                 if count_law_fitted {
-                    for j in 0..counts {
-                        for l in 0..counts {
-                            hessian[theta_dimension + j][theta_dimension + l] =
-                                -prior.hessian_by_count[count][j][l];
+                    gradient.extend(prior.gradient_by_count[count].iter().map(|value| -value));
+                }
+                gradients.push(gradient);
+                if derivatives == SegmentedDerivatives::Hessian {
+                    let theta_hessian = closure.laplace_hessian().ok_or_else(|| {
+                        in_configuration(MantraError::Validation(
+                            "the exact closure gave no Hessian".into(),
+                        ))
+                    })?;
+                    let dimension = theta_dimension + if count_law_fitted { counts } else { 0 };
+                    let mut hessian = zero_matrix(dimension);
+                    for (a, row) in theta_hessian.iter().enumerate() {
+                        hessian[a][..theta_dimension].copy_from_slice(row);
+                    }
+                    if count_law_fitted {
+                        for j in 0..counts {
+                            for l in 0..counts {
+                                hessian[theta_dimension + j][theta_dimension + l] =
+                                    -prior.hessian_by_count[count][j][l];
+                            }
                         }
                     }
+                    hessians.push(hessian);
                 }
-                hessians.push(hessian);
-            }
-            (closure.laplace_nll, closure.mode, closure.converged)
-        };
+                (
+                    closure.laplace_nll,
+                    closure.conditional_nll,
+                    closure.mode,
+                    closure.converged,
+                )
+            };
         ln_terms.push(log_prior - laplace_nll);
         configuration.laplace_nll = Some(laplace_nll);
+        configuration.conditional_nll = Some(conditional_nll);
         configuration.mode = Some(mode);
         configuration.converged = converged;
         evaluated.push(position);

@@ -51,7 +51,7 @@ use mantra_model::{ExecutableModelPlan, RuntimePolicy, ScientificModel};
 use mantra_types::Result;
 use serde::{Deserialize, Serialize};
 
-use crate::structured_line_search::{drive, StructuredDriver};
+use crate::structured_line_search::StructuredDriver;
 use crate::trust_region::{ClosureDerivatives, LatentClosure, LatentClosureProblem};
 use crate::{FitConfig, FitIteration, OptimizerKind};
 
@@ -142,6 +142,45 @@ struct GroupChainStructure<'a> {
 impl LatentClosure for GroupChainStructure<'_> {
     type Cache = GroupChainModeCache;
     type Closure = GroupChainPopulationClosure;
+
+    fn block_kind(&self) -> crate::BlockKind {
+        crate::BlockKind::GroupChainUnit
+    }
+    fn unit_searches(closure: &Self::Closure) -> Vec<crate::structured_two_start::UnitSearch> {
+        closure
+            .unit_closures
+            .iter()
+            .map(|unit| crate::structured_two_start::UnitSearch {
+                label: unit.root_label.clone(),
+                class: None,
+                joint_objective: unit.conditional_nll,
+                term: unit.laplace_nll,
+                converged: unit.converged,
+            })
+            .collect()
+    }
+    fn kept_cache(
+        warm: &Self::Closure,
+        cold: &Self::Closure,
+        kept: &std::collections::BTreeSet<(String, Option<String>)>,
+    ) -> Self::Cache {
+        let mut cache = Self::Cache::default();
+        warm.record_modes(&mut cache);
+        for unit in &cold.unit_closures {
+            if kept.contains(&(unit.root_label.clone(), None)) {
+                cache.record(unit.root_label.clone(), unit.mode.clone());
+            }
+        }
+        cache
+    }
+    #[cfg(test)]
+    fn uniform_cache(closure: &Self::Closure, value: f64) -> Self::Cache {
+        let mut cache = Self::Cache::default();
+        for unit in &closure.unit_closures {
+            cache.record(unit.root_label.clone(), vec![value; unit.mode.len()]);
+        }
+        cache
+    }
 
     fn units(
         closure: &Self::Closure,
@@ -333,7 +372,8 @@ fn fit_group_chain_in_region(
         )?,
         driver.needs_expected_metric(false).then_some(&config.fit),
     )?;
-    let outcome = drive(&mut problem, driver, &config.fit)?;
+    let (outcome, closing) =
+        crate::structured_line_search::drive_with_two_starts(&mut problem, driver, &config.fit)?;
     let converged = outcome.converged;
     let final_point = problem.point_decomposition(true);
     let objective_decomposition = Some(Box::new(
@@ -436,11 +476,13 @@ fn fit_group_chain_in_region(
                 crate::BlockKind::GroupChainUnit,
                 "fit_trust_region_group_chain",
                 0,
-            ),
+            )
+            .with_start_dependent_modes(closing.modes.clone()),
             config.fit.conditional_hessian_flag_below()?,
         ),
         &mut boundary_diagnostics,
     );
+    boundary_diagnostics.extend(closing.boundary_lines());
 
     Ok(GroupChainFitResult {
         objective_decomposition,

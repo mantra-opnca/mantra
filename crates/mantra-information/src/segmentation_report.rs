@@ -145,6 +145,19 @@ pub fn segmentation_report(
     policy: &RuntimePolicy,
     top: usize,
 ) -> Result<SegmentationReport> {
+    segmentation_report_seeded(model, population, request, policy, top, None)
+}
+
+/// [`segmentation_report`] with each segmentation's mode search started at `seeds` (issue #400:
+/// a fit reports its segmentations at the modes its objective kept), or afresh with `None`.
+pub fn segmentation_report_seeded(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    request: &SegmentationRequest,
+    policy: &RuntimePolicy,
+    top: usize,
+    seeds: Option<&crate::segmented_mixture_closure::SegmentationModeCache>,
+) -> Result<SegmentationReport> {
     let process = inferred_process(model, "inspect-segmentation")?;
     let closure = population_segmented_closure(
         model,
@@ -152,7 +165,7 @@ pub fn segmentation_report(
         &request.support,
         policy,
         SegmentedDerivatives::Value,
-        None,
+        seeds,
     )?;
     let subjects: Vec<SubjectSegmentationReport> = closure
         .subjects
