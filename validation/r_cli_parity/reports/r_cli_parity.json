@@ -43,8 +43,10 @@
     "fit-pipeline",
     "screen-models",
     "screen-covariates",
+    "search-covariates",
     "verify-bundle",
     "objective-decomposition",
+    "held-out-density",
     "optimizers",
     "project verify",
     "project ls",
@@ -83,6 +85,20 @@
     "model remove-individual",
     "model add-component",
     "model add-endpoint",
+    "model add-output",
+    "model remove-output",
+    "model add-input",
+    "model remove-input",
+    "model add-hidden-chain",
+    "model remove-hidden-chain",
+    "model add-model-event",
+    "model remove-model-event",
+    "model add-model-event-register",
+    "model remove-model-event-register",
+    "model set-block-structure",
+    "model set-imputation",
+    "model set-level",
+    "model add-occasion-effect",
     "model remove-endpoint",
     "model set-dose-value",
     "model add-trajectory",
@@ -100,11 +116,47 @@
     "postre frem",
     "postre search",
     "postre projpred",
+    "postre library",
     "postre refit",
+    "postre export",
+    "postre decide",
     "postre check",
+    "propose-effect folds",
+    "propose-effect sample",
+    "propose-effect propose",
+    "propose-effect lower",
+    "propose-effect refit",
+    "aggregate check",
+    "aggregate moments",
+    "aggregate evaluate",
+    "aggregate fit",
+    "aggregate simulate",
+    "discriminate check",
+    "discriminate apply",
+    "discriminate study",
+    "discriminate mapped",
+    "discriminate parametric",
+    "discriminate geometry",
     "prior check",
     "prior predictive",
     "prior from-fit",
+    "document schemas",
+    "document show",
+    "document check",
+    "document new",
+    "document open",
+    "document set",
+    "document unset",
+    "document choose",
+    "document insert",
+    "document remove",
+    "document move",
+    "document import",
+    "document apply",
+    "document status",
+    "document export",
+    "document prompt",
+    "document migrate",
     "plot timeline",
     "plot observations",
     "plot residuals",
@@ -121,6 +173,10 @@
     "plot comparison",
     "plot slice",
     "plot vectors",
+    "plot covariate-effects",
+    "plot frem-variability",
+    "plot covariate-search",
+    "plot covariate-correlation",
     "plot surface",
     "plot frames",
     "plot sensitivity",
@@ -140,6 +196,7 @@
   "left_out": [
     "schema",
     "ui",
+    "document build",
     "project init",
     "project add-model",
     "project add-data",
@@ -195,7 +252,7 @@
         }
       ],
       "volatile_keys_removed": [],
-      "seconds": 1.5,
+      "seconds": 1.83,
       "passed": true
     },
     {
@@ -205,14 +262,332 @@
       "report_bytes": 889,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.02,
+      "seconds": 0.01,
+      "passed": true
+    },
+    {
+      "id": "document-schemas",
+      "command": "document schemas",
+      "report_identical": true,
+      "report_bytes": 9270,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.33,
+      "passed": true
+    },
+    {
+      "id": "document-schemas-json",
+      "command": "document schemas",
+      "report_identical": true,
+      "report_bytes": 6539,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.05,
+      "passed": true
+    },
+    {
+      "id": "document-show",
+      "command": "document show",
+      "report_identical": true,
+      "report_bytes": 3180,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.05,
+      "passed": true
+    },
+    {
+      "id": "document-show-file",
+      "command": "document show",
+      "report_identical": true,
+      "report_bytes": 17026,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.06,
+      "passed": true
+    },
+    {
+      "id": "document-check",
+      "command": "document check",
+      "report_identical": true,
+      "report_bytes": 831,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.05,
+      "passed": true
+    },
+    {
+      "id": "document-new",
+      "command": "document new",
+      "report_identical": true,
+      "report_bytes": 10618,
+      "files": [
+        {
+          "name": "draft.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "draft",
+        "next",
+        "repair"
+      ],
+      "seconds": 0.08,
+      "passed": true
+    },
+    {
+      "id": "document-open",
+      "command": "document open",
+      "report_identical": true,
+      "report_bytes": 1947,
+      "files": [
+        {
+          "name": "draft.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "draft",
+        "next"
+      ],
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "id": "document-set",
+      "command": "document set",
+      "report_identical": true,
+      "report_bytes": 8327,
+      "files": [
+        {
+          "name": "draft.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "draft",
+        "next",
+        "repair"
+      ],
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "id": "document-set-string",
+      "command": "document set",
+      "report_identical": true,
+      "report_bytes": 8217,
+      "files": [
+        {
+          "name": "draft.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "draft",
+        "next",
+        "repair"
+      ],
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "id": "document-unset",
+      "command": "document unset",
+      "report_identical": true,
+      "report_bytes": 9093,
+      "files": [
+        {
+          "name": "draft.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "draft",
+        "next",
+        "repair"
+      ],
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "id": "document-choose",
+      "command": "document choose",
+      "report_identical": true,
+      "report_bytes": 9263,
+      "files": [
+        {
+          "name": "draft.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "draft",
+        "next",
+        "repair"
+      ],
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "id": "document-insert",
+      "command": "document insert",
+      "report_identical": true,
+      "report_bytes": 9158,
+      "files": [
+        {
+          "name": "draft.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "draft",
+        "next",
+        "repair"
+      ],
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "id": "document-remove",
+      "command": "document remove",
+      "report_identical": true,
+      "report_bytes": 9303,
+      "files": [
+        {
+          "name": "draft.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "draft",
+        "next",
+        "repair"
+      ],
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "id": "document-move",
+      "command": "document move",
+      "report_identical": true,
+      "report_bytes": 9242,
+      "files": [
+        {
+          "name": "draft.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "draft",
+        "next",
+        "repair"
+      ],
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "id": "document-import",
+      "command": "document import",
+      "report_identical": true,
+      "report_bytes": 8157,
+      "files": [
+        {
+          "name": "draft.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "draft",
+        "next",
+        "repair"
+      ],
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "id": "document-apply",
+      "command": "document apply",
+      "report_identical": true,
+      "report_bytes": 2910,
+      "files": [
+        {
+          "name": "draft.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "draft",
+        "next"
+      ],
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "id": "document-status",
+      "command": "document status",
+      "report_identical": true,
+      "report_bytes": 1705,
+      "files": [],
+      "volatile_keys_removed": [
+        "next"
+      ],
+      "seconds": 0.05,
+      "passed": true
+    },
+    {
+      "id": "document-prompt",
+      "command": "document prompt",
+      "report_identical": true,
+      "report_bytes": 867,
+      "files": [
+        {
+          "name": "draft.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [],
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "id": "document-export",
+      "command": "document export",
+      "report_identical": true,
+      "report_bytes": 1504,
+      "files": [
+        {
+          "name": "request.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "output"
+      ],
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "id": "document-migrate",
+      "command": "document migrate",
+      "report_identical": true,
+      "report_bytes": 1403,
+      "files": [
+        {
+          "name": "figure.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "output"
+      ],
+      "seconds": 0.07,
       "passed": true
     },
     {
       "id": "model-new",
       "command": "model new",
       "report_identical": true,
-      "report_bytes": 785,
+      "report_bytes": 787,
       "files": [
         {
           "name": "new.json",
@@ -224,14 +599,14 @@
         "next",
         "output"
       ],
-      "seconds": 0.09,
+      "seconds": 0.05,
       "passed": true
     },
     {
       "id": "model-show",
       "command": "model show",
       "report_identical": true,
-      "report_bytes": 949,
+      "report_bytes": 953,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.02,
@@ -254,7 +629,7 @@
       "report_bytes": 432,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -281,7 +656,7 @@
       "id": "model-apply",
       "command": "model apply",
       "report_identical": true,
-      "report_bytes": 979,
+      "report_bytes": 980,
       "files": [
         {
           "name": "edited.json",
@@ -300,7 +675,7 @@
       "id": "model-patch",
       "command": "model patch",
       "report_identical": true,
-      "report_bytes": 1087,
+      "report_bytes": 1088,
       "files": [
         {
           "name": "edited.json",
@@ -319,7 +694,7 @@
       "id": "model-add-parameter",
       "command": "model add-parameter",
       "report_identical": true,
-      "report_bytes": 1557,
+      "report_bytes": 1558,
       "files": [
         {
           "name": "edited.json",
@@ -338,7 +713,7 @@
       "id": "model-set-parameter",
       "command": "model set-parameter",
       "report_identical": true,
-      "report_bytes": 974,
+      "report_bytes": 975,
       "files": [
         {
           "name": "edited.json",
@@ -357,7 +732,7 @@
       "id": "model-remove-parameter",
       "command": "model remove-parameter",
       "report_identical": true,
-      "report_bytes": 1966,
+      "report_bytes": 1969,
       "files": [
         {
           "name": "edited.json",
@@ -377,7 +752,7 @@
       "id": "model-add-effect",
       "command": "model add-effect",
       "report_identical": true,
-      "report_bytes": 1984,
+      "report_bytes": 1985,
       "files": [
         {
           "name": "edited.json",
@@ -396,7 +771,7 @@
       "id": "model-remove-effect",
       "command": "model remove-effect",
       "report_identical": true,
-      "report_bytes": 2253,
+      "report_bytes": 2256,
       "files": [
         {
           "name": "edited.json",
@@ -409,14 +784,14 @@
         "output",
         "repair"
       ],
-      "seconds": 0.04,
+      "seconds": 0.03,
       "passed": true
     },
     {
       "id": "model-set-covariance",
       "command": "model set-covariance",
       "report_identical": true,
-      "report_bytes": 1192,
+      "report_bytes": 1193,
       "files": [
         {
           "name": "edited.json",
@@ -445,7 +820,7 @@
       "id": "model-explain",
       "command": "model explain",
       "report_identical": true,
-      "report_bytes": 1554,
+      "report_bytes": 1751,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.02,
@@ -475,7 +850,7 @@
       "id": "model-add-structural",
       "command": "model add-structural",
       "report_identical": true,
-      "report_bytes": 3773,
+      "report_bytes": 3774,
       "files": [
         {
           "name": "edited.json",
@@ -494,7 +869,7 @@
       "id": "model-set-correlation",
       "command": "model set-covariance",
       "report_identical": true,
-      "report_bytes": 1494,
+      "report_bytes": 1495,
       "files": [
         {
           "name": "edited.json",
@@ -513,7 +888,7 @@
       "id": "model-set-residual-error",
       "command": "model set-residual-error",
       "report_identical": true,
-      "report_bytes": 2526,
+      "report_bytes": 2527,
       "files": [
         {
           "name": "edited.json",
@@ -532,7 +907,7 @@
       "id": "model-add-covariate-effect",
       "command": "model add-covariate-effect",
       "report_identical": true,
-      "report_bytes": 2543,
+      "report_bytes": 2544,
       "files": [
         {
           "name": "edited.json",
@@ -551,7 +926,7 @@
       "id": "model-add-covariate-term",
       "command": "model add-covariate-term",
       "report_identical": true,
-      "report_bytes": 2921,
+      "report_bytes": 2922,
       "files": [
         {
           "name": "edited.json",
@@ -570,7 +945,7 @@
       "id": "model-add-individual",
       "command": "model add-individual",
       "report_identical": true,
-      "report_bytes": 1759,
+      "report_bytes": 1760,
       "files": [
         {
           "name": "edited.json",
@@ -589,7 +964,7 @@
       "id": "model-set-expression",
       "command": "model set-expression",
       "report_identical": true,
-      "report_bytes": 1924,
+      "report_bytes": 1925,
       "files": [
         {
           "name": "edited.json",
@@ -608,7 +983,7 @@
       "id": "model-remove-individual",
       "command": "model remove-individual",
       "report_identical": true,
-      "report_bytes": 2596,
+      "report_bytes": 2599,
       "files": [
         {
           "name": "edited.json",
@@ -628,7 +1003,7 @@
       "id": "model-add-component",
       "command": "model add-component",
       "report_identical": true,
-      "report_bytes": 1832,
+      "report_bytes": 1833,
       "files": [
         {
           "name": "edited.json",
@@ -647,7 +1022,27 @@
       "id": "model-add-endpoint",
       "command": "model add-endpoint",
       "report_identical": true,
-      "report_bytes": 2211,
+      "report_bytes": 2214,
+      "files": [
+        {
+          "name": "edited.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "model",
+        "next",
+        "output",
+        "repair"
+      ],
+      "seconds": 0.03,
+      "passed": true
+    },
+    {
+      "id": "model-add-hidden-chain",
+      "command": "model add-hidden-chain",
+      "report_identical": true,
+      "report_bytes": 4040,
       "files": [
         {
           "name": "edited.json",
@@ -664,10 +1059,106 @@
       "passed": true
     },
     {
+      "id": "model-remove-hidden-chain",
+      "command": "model remove-hidden-chain",
+      "report_identical": true,
+      "report_bytes": 2338,
+      "files": [
+        {
+          "name": "edited.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "model",
+        "next",
+        "output"
+      ],
+      "seconds": 0.05,
+      "passed": true
+    },
+    {
+      "id": "model-add-model-event",
+      "command": "model add-model-event",
+      "report_identical": true,
+      "report_bytes": 2250,
+      "files": [
+        {
+          "name": "edited.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "model",
+        "next",
+        "output"
+      ],
+      "seconds": 0.04,
+      "passed": true
+    },
+    {
+      "id": "model-remove-model-event",
+      "command": "model remove-model-event",
+      "report_identical": true,
+      "report_bytes": 1805,
+      "files": [
+        {
+          "name": "edited.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "model",
+        "next",
+        "output"
+      ],
+      "seconds": 0.05,
+      "passed": true
+    },
+    {
+      "id": "model-add-model-event-register",
+      "command": "model add-model-event-register",
+      "report_identical": true,
+      "report_bytes": 1815,
+      "files": [
+        {
+          "name": "edited.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "model",
+        "next",
+        "output",
+        "repair"
+      ],
+      "seconds": 0.03,
+      "passed": true
+    },
+    {
+      "id": "model-remove-model-event-register",
+      "command": "model remove-model-event-register",
+      "report_identical": true,
+      "report_bytes": 1119,
+      "files": [
+        {
+          "name": "edited.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "model",
+        "next",
+        "output"
+      ],
+      "seconds": 0.05,
+      "passed": true
+    },
+    {
       "id": "model-add-trajectory",
       "command": "model add-trajectory",
       "report_identical": true,
-      "report_bytes": 10601,
+      "report_bytes": 10602,
       "files": [
         {
           "name": "edited.json",
@@ -686,7 +1177,7 @@
       "id": "model-relate",
       "command": "model relate",
       "report_identical": true,
-      "report_bytes": 1795,
+      "report_bytes": 1796,
       "files": [
         {
           "name": "edited.json",
@@ -698,14 +1189,14 @@
         "next",
         "output"
       ],
-      "seconds": 0.03,
+      "seconds": 0.04,
       "passed": true
     },
     {
       "id": "model-remove-relation",
       "command": "model remove-relation",
       "report_identical": true,
-      "report_bytes": 1673,
+      "report_bytes": 1675,
       "files": [
         {
           "name": "edited.json",
@@ -724,7 +1215,7 @@
       "id": "model-add-mixture",
       "command": "model add-mixture",
       "report_identical": true,
-      "report_bytes": 3595,
+      "report_bytes": 3596,
       "files": [
         {
           "name": "edited.json",
@@ -743,7 +1234,7 @@
       "id": "model-add-network",
       "command": "model add-network",
       "report_identical": true,
-      "report_bytes": 11527,
+      "report_bytes": 11528,
       "files": [
         {
           "name": "edited.json",
@@ -755,14 +1246,14 @@
         "next",
         "output"
       ],
-      "seconds": 0.03,
+      "seconds": 0.04,
       "passed": true
     },
     {
       "id": "model-remove-mixture",
       "command": "model remove-mixture",
       "report_identical": true,
-      "report_bytes": 2751,
+      "report_bytes": 2752,
       "files": [
         {
           "name": "edited.json",
@@ -781,7 +1272,7 @@
       "id": "model-remove-endpoint",
       "command": "model remove-endpoint",
       "report_identical": true,
-      "report_bytes": 2456,
+      "report_bytes": 2459,
       "files": [
         {
           "name": "edited.json",
@@ -801,7 +1292,7 @@
       "id": "model-set-dose-value",
       "command": "model set-dose-value",
       "report_identical": true,
-      "report_bytes": 1883,
+      "report_bytes": 1886,
       "files": [
         {
           "name": "edited.json",
@@ -818,10 +1309,163 @@
       "passed": true
     },
     {
+      "id": "model-add-output",
+      "command": "model add-output",
+      "report_identical": true,
+      "report_bytes": 1651,
+      "files": [
+        {
+          "name": "edited.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "model",
+        "next",
+        "output"
+      ],
+      "seconds": 0.03,
+      "passed": true
+    },
+    {
+      "id": "model-remove-output",
+      "command": "model remove-output",
+      "report_identical": true,
+      "report_bytes": 1491,
+      "files": [
+        {
+          "name": "edited.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "model",
+        "next",
+        "output"
+      ],
+      "seconds": 0.05,
+      "passed": true
+    },
+    {
+      "id": "model-add-input",
+      "command": "model add-input",
+      "report_identical": true,
+      "report_bytes": 1812,
+      "files": [
+        {
+          "name": "edited.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "model",
+        "next",
+        "output",
+        "repair"
+      ],
+      "seconds": 0.03,
+      "passed": true
+    },
+    {
+      "id": "model-remove-input",
+      "command": "model remove-input",
+      "report_identical": true,
+      "report_bytes": 1206,
+      "files": [
+        {
+          "name": "edited.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "model",
+        "next",
+        "output"
+      ],
+      "seconds": 0.05,
+      "passed": true
+    },
+    {
+      "id": "model-set-block-structure",
+      "command": "model set-block-structure",
+      "report_identical": true,
+      "report_bytes": 1359,
+      "files": [
+        {
+          "name": "edited.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "model",
+        "next",
+        "output"
+      ],
+      "seconds": 0.03,
+      "passed": true
+    },
+    {
+      "id": "model-set-imputation",
+      "command": "model set-imputation",
+      "report_identical": true,
+      "report_bytes": 1192,
+      "files": [
+        {
+          "name": "edited.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "model",
+        "next",
+        "output"
+      ],
+      "seconds": 0.03,
+      "passed": true
+    },
+    {
+      "id": "model-set-level",
+      "command": "model set-level",
+      "report_identical": true,
+      "report_bytes": 2189,
+      "files": [
+        {
+          "name": "edited.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "model",
+        "next",
+        "output"
+      ],
+      "seconds": 0.03,
+      "passed": true
+    },
+    {
+      "id": "model-add-occasion-effect",
+      "command": "model add-occasion-effect",
+      "report_identical": true,
+      "report_bytes": 2463,
+      "files": [
+        {
+          "name": "edited.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [
+        "model",
+        "next",
+        "output"
+      ],
+      "seconds": 0.03,
+      "passed": true
+    },
+    {
       "id": "model-rename",
       "command": "model rename",
       "report_identical": true,
-      "report_bytes": 1627,
+      "report_bytes": 1628,
       "files": [
         {
           "name": "edited.json",
@@ -887,7 +1531,7 @@
       "report_bytes": 87413,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.02,
+      "seconds": 0.01,
       "passed": true
     },
     {
@@ -942,7 +1586,7 @@
       "report_bytes": 2982,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.83,
+      "seconds": 0.82,
       "passed": true
     },
     {
@@ -962,7 +1606,7 @@
       "report_bytes": 1173,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -1019,7 +1663,7 @@
       "id": "screen-models",
       "command": "screen-models",
       "report_identical": true,
-      "report_bytes": 3186490,
+      "report_bytes": 3186193,
       "files": [],
       "bundle": {
         "command": "screen-models",
@@ -1032,7 +1676,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 21.06,
+      "seconds": 21.32,
       "passed": true
     },
     {
@@ -1056,15 +1700,25 @@
       "passed": true
     },
     {
+      "id": "search-covariates",
+      "command": "search-covariates",
+      "report_identical": true,
+      "report_bytes": 16963,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.27,
+      "passed": true
+    },
+    {
       "id": "postre-bank",
       "command": "postre bank",
       "report_identical": true,
-      "report_bytes": 52943,
+      "report_bytes": 52941,
       "files": [],
       "volatile_keys_removed": [
         "wall_seconds"
       ],
-      "seconds": 0.07,
+      "seconds": 0.06,
       "passed": true
     },
     {
@@ -1094,7 +1748,7 @@
       "report_bytes": 36261,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.1,
+      "seconds": 0.09,
       "passed": true
     },
     {
@@ -1124,14 +1778,14 @@
       "report_bytes": 12551,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.07,
+      "seconds": 0.08,
       "passed": true
     },
     {
       "id": "postre-full-model",
       "command": "postre full-model",
       "report_identical": true,
-      "report_bytes": 6306,
+      "report_bytes": 6695,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.07,
@@ -1154,7 +1808,176 @@
       "report_bytes": 9135,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.21,
+      "seconds": 0.2,
+      "passed": true
+    },
+    {
+      "id": "postre-export",
+      "command": "postre export",
+      "report_identical": true,
+      "report_bytes": 2374,
+      "files": [
+        {
+          "name": "export.model.json",
+          "identical": true
+        },
+        {
+          "name": "export.prior.json",
+          "identical": true
+        }
+      ],
+      "volatile_keys_removed": [],
+      "seconds": 0.03,
+      "passed": true
+    },
+    {
+      "id": "postre-decide",
+      "command": "postre decide",
+      "report_identical": true,
+      "report_bytes": 5198,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.03,
+      "passed": true
+    },
+    {
+      "id": "held-out-density-fit",
+      "command": "held-out-density",
+      "report_identical": true,
+      "report_bytes": 3598,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.02,
+      "passed": true
+    },
+    {
+      "id": "held-out-density-sample",
+      "command": "held-out-density",
+      "report_identical": true,
+      "report_bytes": 3989,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.04,
+      "passed": true
+    },
+    {
+      "id": "postre-library",
+      "command": "postre library",
+      "report_identical": true,
+      "report_bytes": 7392,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 11.35,
+      "passed": true
+    },
+    {
+      "id": "discriminate-check",
+      "command": "discriminate check",
+      "report_identical": true,
+      "report_bytes": 1422,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.03,
+      "passed": true
+    },
+    {
+      "id": "discriminate-apply",
+      "command": "discriminate apply",
+      "report_identical": true,
+      "report_bytes": 2577,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.29,
+      "passed": true
+    },
+    {
+      "id": "discriminate-study",
+      "command": "discriminate study",
+      "report_identical": true,
+      "report_bytes": 25899,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 1.09,
+      "passed": true
+    },
+    {
+      "id": "discriminate-mapped",
+      "command": "discriminate mapped",
+      "report_identical": true,
+      "report_bytes": 6477,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.37,
+      "passed": true
+    },
+    {
+      "id": "discriminate-parametric",
+      "command": "discriminate parametric",
+      "report_identical": true,
+      "report_bytes": 3741,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.81,
+      "passed": true
+    },
+    {
+      "id": "discriminate-geometry",
+      "command": "discriminate geometry",
+      "report_identical": true,
+      "report_bytes": 4041,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.03,
+      "passed": true
+    },
+    {
+      "id": "aggregate-check",
+      "command": "aggregate check",
+      "report_identical": true,
+      "report_bytes": 1477,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.02,
+      "passed": true
+    },
+    {
+      "id": "aggregate-moments",
+      "command": "aggregate moments",
+      "report_identical": true,
+      "report_bytes": 1583,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.02,
+      "passed": true
+    },
+    {
+      "id": "aggregate-evaluate",
+      "command": "aggregate evaluate",
+      "report_identical": true,
+      "report_bytes": 755,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 1.05,
+      "passed": true
+    },
+    {
+      "id": "aggregate-fit",
+      "command": "aggregate fit",
+      "report_identical": true,
+      "report_bytes": 2932,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 17.18,
+      "passed": true
+    },
+    {
+      "id": "aggregate-simulate",
+      "command": "aggregate simulate",
+      "report_identical": true,
+      "report_bytes": 30765,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -1171,7 +1994,7 @@
       "id": "frem-construct",
       "command": "frem construct",
       "report_identical": true,
-      "report_bytes": 6599,
+      "report_bytes": 6601,
       "files": [
         {
           "name": "frem.model.json",
@@ -1336,7 +2159,7 @@
         "simulation_estimation_wall_seconds",
         "total_wall_seconds"
       ],
-      "seconds": 0.49,
+      "seconds": 0.47,
       "passed": true
     },
     {
@@ -1386,7 +2209,7 @@
       "report_bytes": 266232,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.03,
+      "seconds": 0.04,
       "passed": true
     },
     {
@@ -1396,7 +2219,7 @@
       "report_bytes": 10051,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -1426,7 +2249,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.06,
+      "seconds": 0.07,
       "passed": true
     },
     {
@@ -1476,7 +2299,7 @@
       "report_bytes": 333866,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.05,
+      "seconds": 0.08,
       "passed": true
     },
     {
@@ -1536,14 +2359,14 @@
       "report_bytes": 47321,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.71,
+      "seconds": 0.67,
       "passed": true
     },
     {
       "id": "benchmark-fit",
       "command": "benchmark-fit",
       "report_identical": true,
-      "report_bytes": 11037,
+      "report_bytes": 11043,
       "files": [],
       "volatile_keys_removed": [
         "finish_seconds",
@@ -1570,7 +2393,7 @@
       "report_bytes": 96241,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.37,
+      "seconds": 0.38,
       "passed": true
     },
     {
@@ -1580,7 +2403,7 @@
       "report_bytes": 10305,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 1.61,
+      "seconds": 1.64,
       "passed": true
     },
     {
@@ -1591,6 +2414,58 @@
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.09,
+      "passed": true
+    },
+    {
+      "id": "propose-effect-folds",
+      "command": "propose-effect folds",
+      "report_identical": true,
+      "report_bytes": 885,
+      "files": [],
+      "volatile_keys_removed": [
+        "training_events"
+      ],
+      "seconds": 0.02,
+      "passed": true
+    },
+    {
+      "id": "propose-effect-sample",
+      "command": "propose-effect sample",
+      "report_identical": true,
+      "report_bytes": 18185,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.05,
+      "passed": true
+    },
+    {
+      "id": "propose-effect-propose",
+      "command": "propose-effect propose",
+      "report_identical": true,
+      "report_bytes": 31830,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.97,
+      "passed": true
+    },
+    {
+      "id": "propose-effect-lower",
+      "command": "propose-effect lower",
+      "report_identical": true,
+      "report_bytes": 4623,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.02,
+      "passed": true
+    },
+    {
+      "id": "propose-effect-refit",
+      "command": "propose-effect refit",
+      "report_identical": true,
+      "report_bytes": 5889,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.15,
       "passed": true
     },
     {
@@ -1625,7 +2500,7 @@
         }
       ],
       "volatile_keys_removed": [],
-      "seconds": 0.35,
+      "seconds": 0.36,
       "passed": true
     },
     {
@@ -1645,14 +2520,14 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.16,
+      "seconds": 0.17,
       "passed": true
     },
     {
       "id": "fit (uncertainty unavailable)",
       "command": "fit",
       "report_identical": true,
-      "report_bytes": 70225,
+      "report_bytes": 70258,
       "files": [],
       "bundle": {
         "command": "fit",
@@ -1682,7 +2557,7 @@
       "id": "fit (saddle audit)",
       "command": "fit",
       "report_identical": true,
-      "report_bytes": 893328,
+      "report_bytes": 893361,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.18,
@@ -1715,7 +2590,7 @@
       "report_bytes": 559162,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.18,
+      "seconds": 0.19,
       "passed": true
     },
     {
@@ -1754,7 +2629,7 @@
       "id": "fit-pipeline",
       "command": "fit-pipeline",
       "report_identical": true,
-      "report_bytes": 342280,
+      "report_bytes": 342284,
       "files": [],
       "bundle": {
         "command": "fit-pipeline",
@@ -1799,7 +2674,7 @@
       "id": "fit-pipeline (iterative two-stage)",
       "command": "fit-pipeline",
       "report_identical": true,
-      "report_bytes": 542264,
+      "report_bytes": 541923,
       "files": [],
       "bundle": {
         "command": "fit-pipeline",
@@ -1855,7 +2730,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.24,
+      "seconds": 0.23,
       "passed": true
     },
     {
@@ -1895,7 +2770,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.34,
+      "seconds": 0.35,
       "passed": true
     },
     {
@@ -2035,14 +2910,14 @@
       "report_bytes": 51022,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
       "id": "plot frames",
       "command": "plot frames",
       "report_identical": true,
-      "report_bytes": 4624,
+      "report_bytes": 4627,
       "files": [
         {
           "name": "frames/1.svg",
@@ -2067,7 +2942,7 @@
       "id": "plot render html",
       "command": "plot render",
       "report_identical": true,
-      "report_bytes": 1566,
+      "report_bytes": 1567,
       "files": [
         {
           "name": "figure.html",
@@ -2117,7 +2992,7 @@
       "report_bytes": 17078,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -2127,7 +3002,7 @@
       "report_bytes": 6821,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -2157,7 +3032,7 @@
       "report_bytes": 3755,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.04,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -2198,6 +3073,46 @@
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.13,
+      "passed": true
+    },
+    {
+      "id": "plot covariate-effects",
+      "command": "plot covariate-effects",
+      "report_identical": true,
+      "report_bytes": 7887,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.01,
+      "passed": true
+    },
+    {
+      "id": "plot frem-variability",
+      "command": "plot frem-variability",
+      "report_identical": true,
+      "report_bytes": 4947,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.01,
+      "passed": true
+    },
+    {
+      "id": "plot covariate-search",
+      "command": "plot covariate-search",
+      "report_identical": true,
+      "report_bytes": 4488,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.01,
+      "passed": true
+    },
+    {
+      "id": "plot covariate-correlation",
+      "command": "plot covariate-correlation",
+      "report_identical": true,
+      "report_bytes": 5610,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -2247,14 +3162,14 @@
       "report_bytes": 21718,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
       "id": "plot render",
       "command": "plot render",
       "report_identical": true,
-      "report_bytes": 680,
+      "report_bytes": 681,
       "files": [
         {
           "name": "figure.svg",
@@ -2301,7 +3216,7 @@
       "id": "project ls",
       "command": "project ls",
       "report_identical": true,
-      "report_bytes": 80920,
+      "report_bytes": 81252,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.02,
@@ -2341,7 +3256,7 @@
       "id": "project show comparison",
       "command": "project show",
       "report_identical": true,
-      "report_bytes": 30477,
+      "report_bytes": 30757,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.01,
@@ -2411,17 +3326,17 @@
       "id": "optimizers",
       "command": "optimizers",
       "report_identical": true,
-      "report_bytes": 11525,
+      "report_bytes": 12129,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.01,
       "passed": true
     }
   ],
-  "head": "07a5c79e03365987b0575e89eed7e7f400911557",
+  "head": "c818841b75ecdbe74d950c3f8db7223bd192b6fa",
   "working_tree_dirty": false,
   "bindings_r": {
-    "head": "2e15dac38872b983c821b57e07292c79445c4659",
+    "head": "9fc1ee6ffb48b72654f1224da745926d621e4896",
     "working_tree_dirty": false
   }
 }

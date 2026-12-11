@@ -77,15 +77,15 @@ two path keys.
 <!-- summary:start -->
 |  |  |
 |---|---|
-| Cases identical | 167 / 167 |
-| CLI subcommands covered (all but `schema`) | 132 / 132 |
+| Cases identical | 227 / 227 |
+| CLI subcommands covered (all but `schema`) | 188 / 188 |
 | Run bundles compared | 21 |
-| Cases with keys masked | `model-new`, `model-apply`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-structural`, `model-set-correlation`, `model-set-residual-error`, `model-add-covariate-effect`, `model-add-covariate-term`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-add-trajectory`, `model-relate`, `model-remove-relation`, `model-add-mixture`, `model-add-network`, `model-remove-mixture`, `model-remove-endpoint`, `model-set-dose-value`, `model-rename`, `postre-bank`, `frem-construct`, `design-sampling`, `benchmark-fit`, `fit (first-order recovery)`, `fit-pipeline`, `fit (iterative two-stage)`, `fit-pipeline (iterative two-stage)`, `plot frames`, `plot render html`, `plot render` |
+| Cases with keys masked | `document-new`, `document-open`, `document-set`, `document-set-string`, `document-unset`, `document-choose`, `document-insert`, `document-remove`, `document-move`, `document-import`, `document-apply`, `document-status`, `document-export`, `document-migrate`, `model-new`, `model-apply`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-structural`, `model-set-correlation`, `model-set-residual-error`, `model-add-covariate-effect`, `model-add-covariate-term`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-add-hidden-chain`, `model-remove-hidden-chain`, `model-add-model-event`, `model-remove-model-event`, `model-add-model-event-register`, `model-remove-model-event-register`, `model-add-trajectory`, `model-relate`, `model-remove-relation`, `model-add-mixture`, `model-add-network`, `model-remove-mixture`, `model-remove-endpoint`, `model-set-dose-value`, `model-add-output`, `model-remove-output`, `model-add-input`, `model-remove-input`, `model-set-block-structure`, `model-set-imputation`, `model-set-level`, `model-add-occasion-effect`, `model-rename`, `postre-bank`, `frem-construct`, `design-sampling`, `benchmark-fit`, `propose-effect-folds`, `fit (first-order recovery)`, `fit-pipeline`, `fit (iterative two-stage)`, `fit-pipeline (iterative two-stage)`, `plot frames`, `plot render html`, `plot render` |
 | `mantra` CLI version | 0.1.0 |
 | R package version | 0.1.0 |
 | R | R version 4.6.1 (2026-06-24) |
-| MANTRA revision | `07a5c79e03365987b0575e89eed7e7f400911557` |
-| `bindings/r` revision | `2e15dac38872b983c821b57e07292c79445c4659` |
+| MANTRA revision | `c818841b75ecdbe74d950c3f8db7223bd192b6fa` |
+| `bindings/r` revision | `9fc1ee6ffb48b72654f1224da745926d621e4896` |
 <!-- summary:end -->
 
 ![R/CLI parity matrix](assets/r-cli-parity.svg)
@@ -95,6 +95,26 @@ two path keys.
 |---|---|---|---|---|---|
 | bind-data | `bind-data` | identical | 1 / 1 identical | — | — |
 | validate-data | `validate-data` | identical | — | — | — |
+| document-schemas | `document schemas` | identical | — | — | — |
+| document-schemas-json | `document schemas` | identical | — | — | — |
+| document-show | `document show` | identical | — | — | — |
+| document-show-file | `document show` | identical | — | — | — |
+| document-check | `document check` | identical | — | — | — |
+| document-new | `document new` | identical | 1 / 1 identical | — | `draft`, `next`, `repair` |
+| document-open | `document open` | identical | 1 / 1 identical | — | `draft`, `next` |
+| document-set | `document set` | identical | 1 / 1 identical | — | `draft`, `next`, `repair` |
+| document-set-string | `document set` | identical | 1 / 1 identical | — | `draft`, `next`, `repair` |
+| document-unset | `document unset` | identical | 1 / 1 identical | — | `draft`, `next`, `repair` |
+| document-choose | `document choose` | identical | 1 / 1 identical | — | `draft`, `next`, `repair` |
+| document-insert | `document insert` | identical | 1 / 1 identical | — | `draft`, `next`, `repair` |
+| document-remove | `document remove` | identical | 1 / 1 identical | — | `draft`, `next`, `repair` |
+| document-move | `document move` | identical | 1 / 1 identical | — | `draft`, `next`, `repair` |
+| document-import | `document import` | identical | 1 / 1 identical | — | `draft`, `next`, `repair` |
+| document-apply | `document apply` | identical | 1 / 1 identical | — | `draft`, `next` |
+| document-status | `document status` | identical | — | — | `next` |
+| document-prompt | `document prompt` | identical | 1 / 1 identical | — | — |
+| document-export | `document export` | identical | 1 / 1 identical | — | `output` |
+| document-migrate | `document migrate` | identical | 1 / 1 identical | — | `output` |
 | model-new | `model new` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-show | `model show` | identical | — | — | — |
 | model-show-json | `model show` | identical | — | — | — |
@@ -123,6 +143,12 @@ two path keys.
 | model-remove-individual | `model remove-individual` | identical | 1 / 1 identical | — | `model`, `next`, `output`, `repair` |
 | model-add-component | `model add-component` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-add-endpoint | `model add-endpoint` | identical | 1 / 1 identical | — | `model`, `next`, `output`, `repair` |
+| model-add-hidden-chain | `model add-hidden-chain` | identical | 1 / 1 identical | — | `model`, `next`, `output`, `repair` |
+| model-remove-hidden-chain | `model remove-hidden-chain` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-add-model-event | `model add-model-event` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-remove-model-event | `model remove-model-event` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-add-model-event-register | `model add-model-event-register` | identical | 1 / 1 identical | — | `model`, `next`, `output`, `repair` |
+| model-remove-model-event-register | `model remove-model-event-register` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-add-trajectory | `model add-trajectory` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-relate | `model relate` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-remove-relation | `model remove-relation` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
@@ -131,6 +157,14 @@ two path keys.
 | model-remove-mixture | `model remove-mixture` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-remove-endpoint | `model remove-endpoint` | identical | 1 / 1 identical | — | `model`, `next`, `output`, `repair` |
 | model-set-dose-value | `model set-dose-value` | identical | 1 / 1 identical | — | `model`, `next`, `output`, `repair` |
+| model-add-output | `model add-output` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-remove-output | `model remove-output` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-add-input | `model add-input` | identical | 1 / 1 identical | — | `model`, `next`, `output`, `repair` |
+| model-remove-input | `model remove-input` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-set-block-structure | `model set-block-structure` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-set-imputation | `model set-imputation` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-set-level | `model set-level` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-add-occasion-effect | `model add-occasion-effect` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-rename | `model rename` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | inspect-model | `inspect-model` | identical | — | — | — |
 | compose | `compose` | identical | 1 / 1 identical | — | — |
@@ -149,6 +183,7 @@ two path keys.
 | screen-models (dry run) | `screen-models` | identical | — | — | — |
 | screen-models | `screen-models` | identical | — | 39 / 39 files; manifest identical; verifies: yes | — |
 | screen-covariates | `screen-covariates` | identical | — | 10 / 10 files; manifest identical; verifies: yes | — |
+| search-covariates | `search-covariates` | identical | — | — | — |
 | postre-bank | `postre bank` | identical | — | — | `wall_seconds` |
 | postre-check | `postre check` | identical | — | — | — |
 | postre-surface | `postre surface` | identical | — | — | — |
@@ -159,6 +194,22 @@ two path keys.
 | postre-full-model | `postre full-model` | identical | — | — | — |
 | postre-frem | `postre frem` | identical | — | — | — |
 | postre-projpred | `postre projpred` | identical | — | — | — |
+| postre-export | `postre export` | identical | 2 / 2 identical | — | — |
+| postre-decide | `postre decide` | identical | — | — | — |
+| held-out-density-fit | `held-out-density` | identical | — | — | — |
+| held-out-density-sample | `held-out-density` | identical | — | — | — |
+| postre-library | `postre library` | identical | — | — | — |
+| discriminate-check | `discriminate check` | identical | — | — | — |
+| discriminate-apply | `discriminate apply` | identical | — | — | — |
+| discriminate-study | `discriminate study` | identical | — | — | — |
+| discriminate-mapped | `discriminate mapped` | identical | — | — | — |
+| discriminate-parametric | `discriminate parametric` | identical | — | — | — |
+| discriminate-geometry | `discriminate geometry` | identical | — | — | — |
+| aggregate-check | `aggregate check` | identical | — | — | — |
+| aggregate-moments | `aggregate moments` | identical | — | — | — |
+| aggregate-evaluate | `aggregate evaluate` | identical | — | — | — |
+| aggregate-fit | `aggregate fit` | identical | — | — | — |
+| aggregate-simulate | `aggregate simulate` | identical | — | — | — |
 | postre-refit | `postre refit` | identical | — | — | — |
 | frem-construct | `frem construct` | identical | 1 / 1 identical | — | `package` |
 | frem-report | `frem report` | identical | — | — | — |
@@ -194,6 +245,11 @@ two path keys.
 | mie-be | `mie-be` | identical | — | — | — |
 | design-mie-be | `design-mie-be` | identical | — | — | — |
 | causal-er | `causal-er` | identical | — | — | — |
+| propose-effect-folds | `propose-effect folds` | identical | — | — | `training_events` |
+| propose-effect-sample | `propose-effect sample` | identical | — | — | — |
+| propose-effect-propose | `propose-effect propose` | identical | — | — | — |
+| propose-effect-lower | `propose-effect lower` | identical | — | — | — |
+| propose-effect-refit | `propose-effect refit` | identical | — | — | — |
 | uncertainty | `uncertainty` | identical | — | 6 / 6 files; manifest identical; verifies: yes | — |
 | sir | `sir` | identical | 1 / 1 identical | — | — |
 | fit | `fit` | identical | — | 9 / 9 files; manifest identical; verifies: yes | — |
@@ -239,6 +295,10 @@ two path keys.
 | plot envelope | `plot envelope` | identical | — | — | — |
 | plot ridgeline | `plot ridgeline` | identical | — | — | — |
 | plot exposure-forest | `plot exposure-forest` | identical | — | — | — |
+| plot covariate-effects | `plot covariate-effects` | identical | — | — | — |
+| plot frem-variability | `plot frem-variability` | identical | — | — | — |
+| plot covariate-search | `plot covariate-search` | identical | — | — | — |
+| plot covariate-correlation | `plot covariate-correlation` | identical | — | — | — |
 | plot vpc | `plot vpc` | identical | — | — | — |
 | vpc | `vpc` | identical | — | — | — |
 | vpc categorical | `vpc` | identical | — | — | — |
