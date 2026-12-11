@@ -113,20 +113,21 @@ SLP = 0, SIGMA = 0.2` and converges (objective -253.140, `expected/fit.json`):
 
 | Parameter | Generating value | Estimate (SE) |
 |---|---|---|
-| FEV1R | 2.0 | 2.038 (0.049) |
-| T_RE | -2.944 (p = 0.05) | -2.80 (0.32) |
-| SLP | 0.5 | 0.38 (0.30) |
-| SHIFT_E | -0.25 | -0.272 (0.018) |
-| SIGMA | 0.1225 | 0.1253 (0.0089) |
-| T_ER | -1.735 (p = 0.15) | -1.54 (0.32) |
-| PI_E | -2.197 (p = 0.10) | -1.6 (1.0) |
+| FEV1R | 2.0 | 2.038 (0.050) |
+| T_RE | -2.944 (p = 0.05) | -2.80 (0.46) |
+| SLP | 0.5 | 0.38 (0.79) |
+| SHIFT_E | -0.25 | -0.272 (0.024) |
+| SIGMA | 0.1225 | 0.1253 (0.0055) |
+| T_ER | -1.735 (p = 0.15) | -1.54 (0.94) |
+| PI_E | -2.197 (p = 0.10) | -1.63 (0.75) |
 | Var(ETA_FEV1R) | 0.03 | 0.012 (0.004) |
-| Var(ETA_RE) | 0.06 | 2.3e-9 (at the boundary) |
+| Var(ETA_RE) | 0.06 | 1e-67 (at the boundary) |
 
 **What the fit does not certify.** Twenty subjects cannot separate between-subject variability of the
 remission-to-exacerbation logit from the chain's own randomness: `Var(ETA_RE)` goes to its boundary,
 so the uncertainty report is not qualified (`status: warning`), and the treatment effect is estimated
-with a standard error of the size of the effect. The source's power analysis needed about 63 subjects
+with a standard error twice its size. Read at a variance on its boundary, the standard errors move
+with how far the variance has collapsed, so they are no more than an order of magnitude. The source's power analysis needed about 63 subjects
 for 80% power on `SLP` from FEV1 alone. The mode search is local: a subject's conditional can have
 two modes, which the closing evaluation compares from the warm start and the prior mean (issue #392;
 issue #203 studied the Laplace and multimodality questions for hidden Markov models). Treat these estimates as illustrative.

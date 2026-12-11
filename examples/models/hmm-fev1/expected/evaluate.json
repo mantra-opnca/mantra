@@ -1,5 +1,5 @@
 {
- "objective": -233.74283904971205,
+ "objective": -247.22308031855306,
  "objective_name": "LaplaceContinuous",
  "per_subject": [
   {
@@ -9,9 +9,9 @@
    "subject": "s01"
   },
   {
-   "conditional_nll": -16.617079710183692,
+   "conditional_nll": -18.524644711685248,
    "converged": true,
-   "laplace_nll": -12.837650761738303,
+   "laplace_nll": -14.333292680758007,
    "subject": "s02"
   },
   {
@@ -99,9 +99,9 @@
    "subject": "s16"
   },
   {
-   "conditional_nll": -5.339745791101836,
+   "conditional_nll": -9.87052394063803,
    "converged": true,
-   "laplace_nll": -1.5842214530351093,
+   "laplace_nll": -6.379089770019229,
    "subject": "s17"
   },
   {
@@ -117,9 +117,9 @@
    "subject": "s19"
   },
   {
-   "conditional_nll": -10.691131663183693,
+   "conditional_nll": -17.707308170007565,
    "converged": true,
-   "laplace_nll": -6.900188413879236,
+   "laplace_nll": -14.089919446716404,
    "subject": "s20"
   }
  ],

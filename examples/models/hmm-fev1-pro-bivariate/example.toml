@@ -72,7 +72,7 @@ atol = 0.0
 name = "fit"
 tier = "full"
 description = "Fit AdaptiveGaussHermiteContinuous (3 nodes per dimension over the three random effects, grid anchored on the prior-floored conditional Hessian) from perturbed starting values with rtr, on the Monte Carlo score metric: no treatment effect, no correlation. Under the default anchor this fit stalls next to subject s17's fold (docs/agq.md, \"The grid anchor\")."
-args = ["fit", "{model}", "{events}", "--agq-nodes", "3", "--agq-anchor", "prior-floored", "--threads", "1", "--output", "{out}"]
+args = ["fit", "{model}", "{events}", "--agq-nodes", "3", "--agq-anchor", "prior-floored", "--max-iterations", "60", "--threads", "1", "--output", "{out}"]
 start = { SLP = 0.0, RHO_R = 0.0, RHO_E = 0.0, FEV1R = 1.9, PROR = 2.3 }
 rtol = 1e-4
 atol = 1e-7

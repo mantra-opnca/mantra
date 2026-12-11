@@ -193,8 +193,12 @@ The error is against the floored rule at 31 nodes per dimension, where it has co
 The default anchor is still 1.6 nats off at 21 nodes per dimension. At that point the default objective's one-sided differences
 along a fixed effect (s17 alone) are $+1057$ and $-1380$ at a step of $10^{-5}$, a near-cusp, where the floored objective's are
 $23.8$ and $21.9$ about its slope of $22.9$.
-Subject s15, whose smallest eigenvalue is one less $6\times10^{-11}$ (along the collapsed variance), moves by $4\times10^{-15}$;
-the 38 others are bit-identical. ANCHOR_FIT
+Subject s15, whose smallest eigenvalue is $1-6\times10^{-11}$ (along the collapsed variance), moves by $4\times10^{-15}$;
+the 38 others are bit-identical. Refit from the same start with `--agq-nodes 3 --agq-anchor prior-floored`, the example
+converges in 41 iterations (final gradient norm $4.4\times10^{-4}$, objective $-599.0097$), where the default anchor stopped
+at its 150-iteration budget with a gradient norm near 100. The audit still names s17 (smallest prior-whitened eigenvalue
+0.218): the floor bounds the grid's width, not the subject's information, and the marginal's resolution there is read
+from the node table above.
 
 The default is unchanged.
 

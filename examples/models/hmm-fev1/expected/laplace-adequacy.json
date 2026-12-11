@@ -2,17 +2,17 @@
  "corrected_objective_name": "LaplaceSecondOrderCorrectedContinuous",
  "objective_name": "LaplaceContinuous",
  "totals": {
-  "corrected_objective": -234.73153255234635,
+  "corrected_objective": -247.34344637821476,
   "evaluated_subjects": 20,
   "failed_subjects": 0,
-  "laplace_objective": -233.74283904971205,
+  "laplace_objective": -247.22308031855306,
   "measured": {
-   "agq_objective": -243.1283106431366,
+   "agq_objective": -247.7292104224785,
    "grid_evaluated_subjects": 20,
-   "measured_log_marginal_gain": 9.385471593424523,
+   "measured_log_marginal_gain": 0.5061301039254715,
    "nodes_per_dimension": 11,
    "nodes_per_subject": 121
   },
-  "predicted_log_marginal_gain": 0.9886935026343578
+  "predicted_log_marginal_gain": 0.12036605966175182
  }
 }

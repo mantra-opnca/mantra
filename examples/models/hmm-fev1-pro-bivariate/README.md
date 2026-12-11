@@ -78,7 +78,39 @@ its visit's state probabilities and its own forward pseudo-residual. The objecti
 unavailable by name (workflow `decomposition-unavailable`): the forward marginal over the members'
 visits does not factorize by endpoint, so there is no FEV1 term apart from a PRO term.
 
-<!-- fit results: filled in from expected/fit.json -->
+The checked fit starts from no treatment effect and no correlation (`SLP = 0`, `RHO_R = RHO_E = 0`)
+and from `FEV1R = 1.9, PROR = 2.3`, on `AdaptiveGaussHermiteContinuous` with 3 nodes per dimension
+and the `prior_floored` grid anchor (`docs/agq.md`, "The grid anchor"). It converges (objective
+-599.010, `expected/fit.json`):
+
+| Parameter | Generating value | Estimate (SE) |
+|---|---|---|
+| FEV1R | 2.0 | 2.005 (0.061) |
+| PROR | 2.5 | 2.551 (0.036) |
+| SHIFT_F | -0.25 | -0.247 (0.012) |
+| SIG_F | 0.1225 | 0.1196 (0.0028) |
+| SHIFT_P | 0.5 | 0.502 (0.022) |
+| SIG_P | 0.2236 | 0.2290 (0.0052) |
+| RHO_R | -0.33 | -0.322 (0.030) |
+| RHO_E | -0.33 | -0.301 (0.059) |
+| T_RE | -2.944 (p = 0.05) | -2.84 (0.25) |
+| SLP | 0.5 | 0.69 (0.39) |
+| T_ER | -1.735 (p = 0.15) | -1.49 (0.21) |
+| PI_E | -2.197 (p = 0.10) | -2.83 (0.87) |
+| Var(ETA_FEV1R) | 0.03 | 0.037 (0.008) |
+| Var(ETA_PROR) | 0.09 | 0.051 (0.011) |
+| Var(ETA_RE) | 0.06 | 5e-10 (at the boundary) |
+
+**What the fit does not certify.** As in `hmm-fev1`, forty subjects cannot separate between-subject
+variability of the remission-to-exacerbation logit from the chain's own randomness: `Var(ETA_RE)`
+goes to its boundary and the uncertainty report is not qualified (`status: warning`). The exact
+likelihood prefers these estimates to the generating values, so their distance from them is the
+design's sampling error. The conditional-Hessian audit names subject s17 (smallest prior-whitened
+eigenvalue 0.22). Under the default grid anchor the fit stalls next to it at its iteration budget,
+because the default's grid there is wider than the prior and its objective has a near-cusp; the
+floored anchor's grid is no wider than the prior. The fit also resumes once from lower conditional
+modes that the closing evaluation finds for two subjects (issue #385). Treat these estimates as
+illustrative.
 
 ## Running it
 
@@ -91,7 +123,7 @@ target/release/mantra simulate $D/model.json $D/events.json --seed 13 --threads 
 target/release/mantra evaluate-population $D/model.json $D/events.json --output eval.json
 target/release/mantra objective-decomposition eval.json      # unavailable by name
 target/release/mantra decode $D/model.json $D/events.json
-target/release/mantra fit $D/model.json $D/events.json --agq-nodes 3 --agq-anchor prior-floored \
+target/release/mantra fit $D/model.json $D/events.json --agq-nodes 3 --agq-anchor prior-floored --max-iterations 60 \
   --threads 1 --output fit.json
 target/release/mantra decode $D/model.json $D/events.json --fit-result fit.json
 ```
@@ -100,7 +132,10 @@ target/release/mantra decode $D/model.json $D/events.json --fit-result fit.json
 
 - No random effects on the exacerbation shifts, and no drift of the PRO over time (above).
 - No predictive-check figure: `mantra vpc` refuses a hidden Markov endpoint by name.
-- The objective's mode search is local (issue #392 names a subject whose two searches disagree).
+- The objective's mode search is local (issue #392 names a subject whose two searches disagree); a
+  subject with two competing modes makes the objective non-smooth where the kept mode changes
+  (issue #404).
+- `Var(ETA_RE)` is not estimable from this design (above).
 
 ## References
 

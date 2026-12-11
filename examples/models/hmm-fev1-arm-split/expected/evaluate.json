@@ -1,5 +1,5 @@
 {
- "objective": -229.35500405204067,
+ "objective": -240.08337537981674,
  "objective_name": "LaplaceContinuous",
  "per_subject": [
   {
@@ -105,9 +105,9 @@
    "subject": "s17"
   },
   {
-   "conditional_nll": -9.932349564101692,
+   "conditional_nll": -20.926589868549822,
    "converged": true,
-   "laplace_nll": -6.395171558633013,
+   "laplace_nll": -17.123542886409105,
    "subject": "s18"
   },
   {
