@@ -1307,7 +1307,7 @@
     {
       "refusal": "an alternative switched with values that would be lost",
       "command": "mantra document choose '$SCRATCH/refusals.draft.json' /binning edges",
-      "message": "Error: choice_discards at /binning: choosing edges drops values it does not admit: /binning/grid_points, /binning/kind (mantra document choose $SCRATCH/refusals.draft.json '/binning' edges --discard)",
+      "message": "Error: choice_discards at /binning: choosing edges drops values it does not admit: /binning/grid_points (mantra document choose $SCRATCH/refusals.draft.json '/binning' edges --discard)",
       "names": [
         "/binning/grid_points",
         "--discard"

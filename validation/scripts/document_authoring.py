@@ -388,11 +388,12 @@ class Study:
         rows = []
         sc = self.scratch
 
-        def refuse(what, draft, *args, expect=()):
+        def refuse(what, draft, *args, expect=(), absent=()):
             before = draft.read_bytes() if draft is not None and draft.exists() else None
             message = self.refused(*args)
             after = draft.read_bytes() if draft is not None and draft.exists() else None
-            holds = before == after and all(e in message for e in expect)
+            holds = before == after and all(e in message for e in expect) \
+                and not any(a in message for a in absent)
             rows.append({"refusal": what, "command": self.shown(args), "message": message,
                          "names": list(expect), "wrote_nothing": before == after, "holds": holds})
             if not holds:
@@ -415,7 +416,9 @@ class Study:
         refuse("a value outside the listed ones", draft, "document", "set", draft, "/quantile_type",
                "--string", "type10", expect=("/quantile_type", "type7"))
         refuse("an alternative switched with values that would be lost", draft, "document", "choose", draft,
-               "/binning", "edges", expect=("/binning/grid_points", "--discard"))
+               "/binning", "edges", expect=("/binning/grid_points", "--discard"),
+               # The tag is rewritten to the new alternative's, never counted as dropped.
+               absent=("/binning/kind",))
         refuse("an edit against a stale digest", draft, "document", "set", draft, "/interval", "--number", "0.9",
                "--expect-digest", "0" * 64, expect=("digest",))
         refuse("an export of an incomplete draft", draft, "document", "export", draft,

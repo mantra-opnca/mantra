@@ -76,10 +76,16 @@ def main():
     # name those paths (`model`, `output`, and the `next`/`repair` commands of a draft's status, which
     # name the file to edit; issue #336) differ by construction and are masked; `frem construct`
     # writes its package into each side's own directory the same way (`package`), and `plot render`
-    # and `plot frames` their figures (`output`). Nothing else is.
+    # and `plot frames` their figures (`output`). A `mantra document` leaf (issue #384) edits each
+    # side's own copy of a draft or writes its own export, so its `draft` and `output`, and the
+    # `next`/`repair` commands naming that draft, are masked the same way; `propose-effect folds`
+    # (issue #227) names the fold files it writes into each side's own directory
+    # (`training_events`). Nothing else is.
     own_path_keys = lambda command: (
         ("model", "output", "next", "repair") if command.startswith("model ")
+        else ("draft", "output", "next", "repair") if command.startswith("document ")
         else ("package",) if command == "frem construct"
+        else ("training_events",) if command == "propose-effect folds"
         else ("output",) if command in ("plot render", "plot frames")
         else ()
     )

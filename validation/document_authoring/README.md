@@ -188,7 +188,7 @@ the error in it, and nothing is bound or written.
 
   ```text
   mantra document choose '$SCRATCH/refusals.draft.json' /binning edges
-  Error: choice_discards at /binning: choosing edges drops values it does not admit: /binning/grid_points, /binning/kind (mantra document choose $SCRATCH/refusals.draft.json '/binning' edges --discard)
+  Error: choice_discards at /binning: choosing edges drops values it does not admit: /binning/grid_points (mantra document choose $SCRATCH/refusals.draft.json '/binning' edges --discard)
   ```
 
 - an edit against a stale digest:
