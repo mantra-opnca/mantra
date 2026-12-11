@@ -132,9 +132,17 @@ for 80% power on `SLP` from FEV1 alone. The mode search is local: a subject's co
 two modes, which the closing evaluation compares from the warm start and the prior mean (issue #392;
 issue #203 studied the Laplace and multimodality questions for hidden Markov models). Treat these estimates as illustrative.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`: in each replicate one hidden path per subject, then the emissions), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each weekly visit; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check is uncorrected (`correction: none`): a record's typical value under the chain depends on the state it is in, which the population prediction does not hold, so `mantra vpc` refuses a corrected check of a hidden Markov endpoint by name (`docs/vpc.md`). Two of the 90 observed percentiles fall outside their intervals, both medians just above them (weeks 1 and 28).
+
+![Visual predictive check of FEV1](figures/vpc.svg)
+
 ## Limitations
 
-- No predictive-check figure: `mantra vpc` refuses a hidden Markov endpoint by name; such an endpoint needs a check of the decoded states, which is not built.
+- The predictive check compares the records, not the hidden states: a check of decoded states (observed state occupancy against the replicates' paths) is not built (issue #405).
 - No PRO (the bivariate model is its own example), no variability on the exacerbation drop.
 - The objective's mode search is local: a subject with two conditional modes can give different
   objective values depending on where its search starts (above).

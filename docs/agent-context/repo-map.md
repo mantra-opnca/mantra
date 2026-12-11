@@ -176,7 +176,8 @@ crates/
                        `levels`, then as met) with an opt-in `missing: stratum` last (#380; default refuse); a discrete endpoint (#394: a
                        mixture of point masses and discrete distributions included) by category proportions (`categorical.rs`; binned, or binless by
                        kernel proportions or a symmetric penalized multinomial logit, `multinomial_spline.rs`), an
-                       event time by Kaplan-Meier curves (`survival.rs`), state endpoints refused by name; derived metrics
+                       event time by Kaplan-Meier curves (`survival.rs`), a hidden-Markov endpoint with continuous emissions
+                       as continuous (uncorrected only), other state endpoints refused by name; derived metrics
                        (`derived.rs`: series and metrics in the derived-metric vocabulary, computed per subject on observed
                        and simulated visits by `sampled_profile::metrics_on_visits`, the planned design's own visits on the
                        simulated side, a terminal event ending follow-up) as a series VPC, cumulative incidence (Kaplan-Meier

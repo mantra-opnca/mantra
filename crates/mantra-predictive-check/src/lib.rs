@@ -119,18 +119,59 @@ fn resolve_endpoint(requested: Option<&String>, endpoints: &[String]) -> Result<
     }
 }
 
+/// The families that exist only for event times (docs/likelihood-library.md); `exponential`,
+/// `weibull` and `lognormal` also model a continuous variable and stay one (issue #324).
+fn event_time_only(d: mantra_model::DistributionFamily) -> bool {
+    use mantra_model::DistributionFamily as D;
+    matches!(d, D::WeibullPh | D::Gompertz | D::LogLogistic)
+}
+
+/// The emission of each latent state of hidden-Markov endpoint `index`: its own chain's states
+/// for a `hidden_markov_likelihood`, its member's for a shared chain (issue #386). Empty for any
+/// other endpoint.
+fn hidden_emissions(
+    plan: &ExecutableModelPlan,
+    index: usize,
+) -> Vec<&mantra_model::CompiledHiddenState> {
+    use mantra_model::ResidualError;
+    if let ResidualError::Custom(custom) = &plan.endpoints[index].residual {
+        if let Some(chain) = &custom.hidden_markov {
+            return chain.states.iter().collect();
+        }
+    }
+    plan.hidden_markov_chains
+        .iter()
+        .flat_map(|chain| &chain.members)
+        .filter(|member| member.endpoint == index)
+        .flat_map(|member| &member.states)
+        .collect()
+}
+
+/// The first latent state of hidden-Markov endpoint `index` whose emission is not a continuous
+/// library distribution (a discrete or event-time-only family, or a mixture), if any.
+fn non_continuous_emission(plan: &ExecutableModelPlan, index: usize) -> Option<String> {
+    use mantra_model::LikelihoodFamily as F;
+    hidden_emissions(plan, index)
+        .into_iter()
+        .find(|state| {
+            !matches!(state.emission.family,
+                F::Distribution(d) if !d.is_discrete() && !event_time_only(d))
+        })
+        .map(|state| state.id.0.clone())
+}
+
 /// Whether endpoint `index` of `plan` has a continuous predictive distribution, which a VPC of
 /// quantiles compares; a discrete, time-to-event or state-space endpoint is refused by name. A
-/// user-written `custom` likelihood is taken as continuous, and the note says so.
+/// hidden-Markov endpoint every state of which emits a continuous library distribution is one:
+/// its records' predictive distribution is a mixture over the chain's paths, which the simulation
+/// draws, path first. A user-written `custom` likelihood is taken as continuous, and the note says
+/// so.
 fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Option<String>, String> {
-    use mantra_model::{DistributionFamily as D, LikelihoodFamily as F, ResidualError};
+    use mantra_model::{LikelihoodFamily as F, ResidualError};
     let endpoint = &plan.endpoints[index];
     let ResidualError::Custom(custom) = &endpoint.residual else {
         return Ok(None);
     };
-    // The families that exist only for event times (docs/likelihood-library.md); `exponential`,
-    // `weibull` and `lognormal` also model a continuous variable and stay one (issue #324).
-    let event_time_only = |d: D| matches!(d, D::WeibullPh | D::Gompertz | D::LogLogistic);
     let refused = |what: &str| {
         Err(format!(
             "endpoint `{}` has a {} likelihood ({what}): a VPC of quantiles compares a continuous \
@@ -145,7 +186,8 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
                     "a Kaplan-Meier check, `mantra.survival-vpc-request/v1alpha1`"
                 }
                 F::HiddenMarkovLikelihood | F::HiddenMarkovMember => {
-                    "a check of the decoded states, not built yet"
+                    "a check of the decoded states, not built yet (a chain whose every state \
+                     emits a continuous distribution is compared as continuous)"
                 }
                 F::Poisson | F::NegativeBinomial | F::BernoulliLogit => {
                     "a categorical check, `mantra.categorical-vpc-request/v1alpha1`"
@@ -170,7 +212,15 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
         }
         F::MixedLikelihood => refused("a mixture with a continuous component"),
         F::ObservedLagLikelihood => refused("conditional on the previous observation"),
-        F::HiddenMarkovLikelihood | F::HiddenMarkovMember => refused("a latent state chain"),
+        F::HiddenMarkovLikelihood | F::HiddenMarkovMember => {
+            match non_continuous_emission(plan, index) {
+                None => Ok(None),
+                Some(state) => refused(&format!(
+                    "a latent state chain whose state `{state}` emits a discrete, event-time or \
+                     mixture distribution"
+                )),
+            }
+        }
         F::Distribution(_) => Ok(None),
         F::UserDefined => Ok(Some(format!(
             "endpoint `{}` has a custom likelihood, compared as a continuous variable",
@@ -258,6 +308,14 @@ pub fn vpc(
         .position(|e| e.id.0 == endpoint)
         .expect("resolved above");
     let custom_note = continuous_endpoint(plan, index)?;
+    if request.correction != vpc::Correction::None && !hidden_emissions(plan, index).is_empty() {
+        return Err(format!(
+            "endpoint `{endpoint}` has a hidden-Markov likelihood: a corrected check divides by \
+             PRED, the prediction at zero random effects, and a record's typical value under a \
+             latent state chain depends on the state it is in, which PRED does not hold; compare \
+             its records uncorrected (`correction: none`)"
+        ));
+    }
     design_doses_are_complete(plan, request.x, request.select.as_ref())?;
     let mut records = observed_records(plan, population)?;
     if request.correction != vpc::Correction::None {
@@ -903,6 +961,13 @@ fn valued_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<(), Strin
     }
     if discrete_endpoint(plan, index).is_ok() {
         return Ok(());
+    }
+    if !hidden_emissions(plan, index).is_empty() {
+        return Err(format!(
+            "endpoint `{}` has a hidden-Markov likelihood: derived metrics of a latent state \
+             chain's records are not built (its records are compared by a VPC of quantiles)",
+            plan.endpoints[index].id.0
+        ));
     }
     continuous_endpoint(plan, index).map(|_| ()).map_err(|e| {
         format!("{e}; derived metrics read the values of a continuous or discrete endpoint")

@@ -421,3 +421,173 @@ fn categorical_strata_take_the_declared_level_order_and_an_unlisted_level_is_ref
         "{refused}"
     );
 }
+
+const SHARED_CHAIN: &[u8] =
+    include_bytes!("../../../fixtures/hidden_markov_shared_chain_bivariate.model.json");
+const SHARED_CHAIN_EVENTS: &[u8] =
+    include_bytes!("../../../fixtures/hidden_markov_shared_chain_bivariate.events.json");
+const SEIZURES: &[u8] = include_bytes!(
+    "../../../validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json"
+);
+const SEIZURE_EVENTS: &[u8] = include_bytes!(
+    "../../../validation/hidden_markov_likelihoods/fixtures/seizure_chain.events.json"
+);
+
+/// The type-7 median, written out here apart from the crate's quantile routine.
+fn median(values: &mut [f64]) -> f64 {
+    values.sort_by(f64::total_cmp);
+    let h = (values.len() - 1) as f64 * 0.5;
+    let (low, high) = (h.floor() as usize, h.ceil() as usize);
+    values[low] + (h - low as f64) * (values[high] - values[low])
+}
+
+/// Each member of a shared chain whose states emit normal distributions is checked as a
+/// continuous variable (issue #386): every weekly visit is a bin, its observed median is the
+/// median of that member's own records at that visit, and its simulated median is the median over
+/// replicates of each replicate's median of that member's draws there. Reading the other member's
+/// records, or the records of every endpoint at a visit, fails both.
+#[test]
+fn a_hidden_markov_member_with_continuous_emissions_is_compared_as_continuous() {
+    let fitted = package(SHARED_CHAIN);
+    let plan = fitted.compile().unwrap();
+    let hash = fitted.semantic_hash().unwrap();
+    let population = population(SHARED_CHAIN_EVENTS);
+    let simulation = simulate(
+        &plan,
+        &population,
+        SimulationConfig {
+            seed: 386,
+            replicates: 40,
+            ..Default::default()
+        },
+        &hash,
+    );
+    let document = load_event_document(SHARED_CHAIN_EVENTS).unwrap().document;
+    let records = serde_json::to_value(&document).unwrap()["records"].clone();
+    for endpoint in ["FEV1", "PRO"] {
+        let request = VpcRequest {
+            endpoint: Some(endpoint.into()),
+            binning: Binning::DistinctX { maximum: 40 },
+            quantiles: vec![0.5],
+            ..request()
+        };
+        let summary = vpc(
+            sources(&plan, &hash, &population, &simulation),
+            &request,
+            &RuntimePolicy::default(),
+        )
+        .unwrap();
+        assert_eq!(summary.kind, "vpc");
+        let bins = &summary.strata[0].bins;
+        assert_eq!(bins.len(), 30, "{endpoint}: one bin per weekly visit");
+        for bin in bins {
+            let mut observed: Vec<f64> = records
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|r| r["endpoint"] == endpoint && r["time"].as_f64() == Some(bin.x))
+                .map(|r| r["value"].as_f64().unwrap())
+                .collect();
+            assert_eq!(observed.len(), 40);
+            assert_eq!(bin.records, 40);
+            let expected = median(&mut observed);
+            let got = bin.observed[0].value.unwrap();
+            assert!(
+                (got - expected).abs() <= 1e-12,
+                "{endpoint} at {}: {got} against {expected}",
+                bin.x
+            );
+            let mut per_replicate: Vec<f64> = (0..40)
+                .map(|replicate| {
+                    let mut draws: Vec<f64> = simulation
+                        .records
+                        .iter()
+                        .filter(|r| {
+                            r.replicate == replicate
+                                && r.time == bin.x
+                                && r.endpoint.as_ref().is_some_and(|e| e.0 == endpoint)
+                        })
+                        .map(|r| r.simulated_observation.unwrap())
+                        .collect();
+                    assert_eq!(draws.len(), 40);
+                    median(&mut draws)
+                })
+                .collect();
+            let expected = median(&mut per_replicate);
+            let got = bin.simulated[0].median.unwrap();
+            assert!(
+                (got - expected).abs() <= 1e-12,
+                "{endpoint} at {}: {got} against {expected}",
+                bin.x
+            );
+        }
+    }
+    // FEV1 sits near 2 L and the PRO near 2.5: the two members' checks are of different records.
+    let first_visit_median = |endpoint: &str| {
+        let request = VpcRequest {
+            endpoint: Some(endpoint.into()),
+            binning: Binning::DistinctX { maximum: 40 },
+            ..request()
+        };
+        vpc(
+            sources(&plan, &hash, &population, &simulation),
+            &request,
+            &RuntimePolicy::default(),
+        )
+        .unwrap()
+        .strata[0]
+            .bins[0]
+            .observed[1]
+            .value
+            .unwrap()
+    };
+    assert!(first_visit_median("PRO") - first_visit_median("FEV1") > 0.2);
+}
+
+#[test]
+fn a_corrected_check_of_a_hidden_markov_endpoint_is_refused_by_name() {
+    let fitted = package(SHARED_CHAIN);
+    let plan = fitted.compile().unwrap();
+    let hash = fitted.semantic_hash().unwrap();
+    let population = population(SHARED_CHAIN_EVENTS);
+    let simulation = simulate(&plan, &population, config(), &hash);
+    let request = VpcRequest {
+        endpoint: Some("FEV1".into()),
+        correction: Correction::Prediction { lower_bound: 0.0 },
+        ..request()
+    };
+    let error = vpc(
+        sources(&plan, &hash, &population, &simulation),
+        &request,
+        &RuntimePolicy::default(),
+    )
+    .unwrap_err();
+    assert!(
+        error.contains("endpoint `FEV1` has a hidden-Markov likelihood"),
+        "{error}"
+    );
+    assert!(error.contains("`correction: none`"), "{error}");
+}
+
+#[test]
+fn a_hidden_markov_endpoint_with_a_discrete_emission_is_refused_by_name() {
+    let fitted = package(SEIZURES);
+    let plan = fitted.compile().unwrap();
+    let hash = fitted.semantic_hash().unwrap();
+    let population = population(SEIZURE_EVENTS);
+    let simulation = simulate(&plan, &population, config(), &hash);
+    let error = vpc(
+        sources(&plan, &hash, &population, &simulation),
+        &request(),
+        &RuntimePolicy::default(),
+    )
+    .unwrap_err();
+    assert!(
+        error.contains("a latent state chain whose state `"),
+        "{error}"
+    );
+    assert!(
+        error.contains("a check of the decoded states, not built yet"),
+        "{error}"
+    );
+}

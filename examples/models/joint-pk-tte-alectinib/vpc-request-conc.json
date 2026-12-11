@@ -1,0 +1,24 @@
+{
+  "schema_version": "mantra.vpc-request/v1alpha1",
+  "endpoint": "CONC",
+  "x": {
+    "kind": "time"
+  },
+  "binning": {
+    "kind": "distinct_x",
+    "maximum": 20
+  },
+  "quantiles": [
+    0.05,
+    0.5,
+    0.95
+  ],
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "correction": {
+    "kind": "none"
+  },
+  "minimum_records": 5,
+  "design_assumptions": "dosing and sampling as recorded: sampling stops at each subject's observed progression, and the replicates keep those sampling times whatever progression time they draw (the simulation has no dropout), so the dropout is the design's, not simulated",
+  "failure_policy": "keep_in_denominator"
+}

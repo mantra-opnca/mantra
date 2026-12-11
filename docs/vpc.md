@@ -39,10 +39,16 @@ a run of its own; `mantra vpc` reads it and runs nothing.
   (Poisson, negative binomial, Bernoulli, a discrete library distribution), a time-to-event one
   (`exponential_tte`, or the library's event-time-only `weibull_ph`, `gompertz` and `log_logistic`;
   `exponential`, `weibull` and `lognormal` also model continuous variables and are compared as such), a
-  `mixed_likelihood`, an observed-lag or hidden-Markov likelihood is refused by name, with the check it
-  needs: a categorical check (below) for a discrete endpoint, a discrete mixture among them, a
-  Kaplan-Meier check (below) for an event time; a check of decoded states, and one for a mixture
-  with a continuous component, are not built.
+  `mixed_likelihood`, an observed-lag likelihood, or a hidden-Markov likelihood with a state whose
+  emission is not a continuous library distribution is refused by name, with the check it needs: a
+  categorical check (below) for a discrete endpoint, a discrete mixture among them, a Kaplan-Meier
+  check (below) for an event time; a check of decoded states, and one for a mixture with a
+  continuous component, are not built.
+  A hidden-Markov endpoint (its own chain, or a member of a shared one, #386) whose every state emits
+  a continuous distribution is compared as continuous: its records' predictive distribution is a
+  mixture over the chain's paths, which the simulation draws path first. Only uncorrected: a
+  correction divides by PRED, and a record's typical value under a chain depends on its state, which
+  PRED does not hold, so a corrected check of one is refused by name, as are derived metrics of one.
   A user-written `custom` likelihood is compared as continuous, and the summary says so.
 - **Population predictions, only where a correction reads them.** PRED is the model's prediction with
   every random effect at zero, computed per record on the fitted plan. Only a prediction- or

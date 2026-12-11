@@ -1,0 +1,71 @@
+{
+ "analysis": "vpc",
+ "layers": [
+  {
+   "geom": "ribbon",
+   "name": "simulated 5th and 95th percentiles",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "ribbon",
+   "name": "simulated median",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "ribbon",
+   "name": "simulated 5th and 95th percentiles",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "simulated 5th and 95th percentiles",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "simulated median",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "simulated 5th and 95th percentiles",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "point",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "point",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "point",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  }
+ ],
+ "notes": [
+  "design assumptions: sampling as recorded; no dropout",
+  "fixed-estimate check: every replicate simulates the fitted estimates"
+ ],
+ "schema_version": "mantra.plot-spec/v1alpha2",
+ "title": "VPC \u00b7 FEV1_TRT"
+}

@@ -112,6 +112,16 @@ floored anchor's grid is no wider than the prior. The fit also resumes once from
 modes that the closing evaluation finds for two subjects (issue #385). Treat these estimates as
 illustrative.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc-fev1-*` and `vpc-pro-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`: in each replicate one hidden path per subject, then the emissions), compare them with the data (`mantra vpc`, one check per member, requests `vpc-request-fev1.json` and `vpc-request-pro.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figures are compared byte for byte by `check`; each is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each weekly visit; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check is uncorrected (`correction: none`): a record's typical value under the chain depends on the state it is in, which the population prediction does not hold, so `mantra vpc` refuses a corrected check of a hidden Markov endpoint by name (`docs/vpc.md`). One of 90 FEV1 percentiles and four of 90 PRO percentiles fall outside their intervals (three of the latter the PRO's 5th percentile at weeks 5, 6 and 9). The PRO's simulated 95th percentile rises over the first weeks, as more subjects leave the initial remission for an exacerbation.
+
+![Visual predictive check of FEV1](figures/vpc-fev1.svg)
+
+![Visual predictive check of the patient-reported outcome](figures/vpc-pro.svg)
+
 ## Running it
 
 From the repository root, after `cargo build --release -p mantra-cli`:
@@ -131,7 +141,8 @@ target/release/mantra decode $D/model.json $D/events.json --fit-result fit.json
 ## Limitations
 
 - No random effects on the exacerbation shifts, and no drift of the PRO over time (above).
-- No predictive-check figure: `mantra vpc` refuses a hidden Markov endpoint by name.
+- The predictive checks compare each member's records, not the hidden states or the two members'
+  correlation: a check of decoded states is not built (issue #405).
 - The objective's mode search is local (issue #392 names a subject whose two searches disagree); a
   subject with two competing modes makes the objective non-smooth where the kept mode changes
   (issue #404).

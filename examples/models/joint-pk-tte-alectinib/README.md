@@ -139,10 +139,23 @@ keeps the observed curve inside the replicates' 90% interval over the 18 months:
 
 ![Kaplan-Meier VPC of progression-free survival](figures/vpc.svg)
 
+The concentrations are checked against the same replicates (`vpc-conc-*` workflows, request
+`vpc-request-conc.json`, uncorrected): the observed 5th, 50th and 95th percentiles at each sampling day
+against the 90% interval of each across the replicates. Sampling stops at each subject's observed
+progression, so 14 of the 30 subjects are left at day 336, and they are the ones whose higher
+concentrations lowered their hazard (`BETA < 0`). The replicates keep those sampling times but draw each
+subject's clearance afresh, so they do not select on it: the observed median at day 336 (0.85 mg/L)
+lies above its interval (0.52 to 0.77 mg/L). That is informative dropout, which the check reads as the
+design's and does not simulate; the other 17 observed percentiles lie inside their intervals but one
+(the 95th at day 1, just above).
+
+![VPC of the concentrations](figures/vpc-conc.svg)
+
 ## Limitations
 
 - A simulated progression does not stop the subject's concentration sampling: the simulator keeps
-  every other endpoint's records (no dropout after the event).
+  every other endpoint's records (no dropout after the event), so the concentration check cannot
+  reproduce the dropout the data have (above; issue #401 tracks terminal events).
 - Twice-daily dosing is averaged to a zero-order input: a dose record every 12 hours for 18 months
   would make the events file hundreds of times larger, and with an elimination half-life of about 1.4
   days the within-day fluctuation is modest. The hazard therefore follows the smoothed concentration.

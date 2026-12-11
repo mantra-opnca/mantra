@@ -122,9 +122,27 @@ The transition estimates follow the realized transitions closely. The report giv
 for the contrast itself (it would need the covariance of the two logits); if the two logits were
 uncorrelated it would be about 0.5, so this design cannot claim the effect.
 
+## Predictive check
+
+The `vpc-simulation`, `vpc-placebo-*` and `vpc-treated-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`: in each replicate one hidden path per subject, then the emissions), compare them with the data (`mantra vpc`, one check per arm, requests `vpc-request-placebo.json` and `vpc-request-treated.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figures are compared byte for byte by `check`; each is a picture of this fit, not validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each weekly visit; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check is uncorrected (`correction: none`): a record's typical value under the chain depends on the state it is in, which the population prediction does not hold, so `mantra vpc` refuses a corrected check of a hidden Markov endpoint by name (`docs/vpc.md`).
+
+Each arm holds ten subjects, and every visit reads the same ten subjects' effects, so the observed percentiles of
+an arm move together across visits and a miss at one visit is not independent of a miss at the next. The arms show
+this: eight of the ten placebo subjects sit below 2.0 L, and their median falls below its interval at 7 of 32 visits;
+two treated subjects sit at 2.5 and 2.8 L, and the treated 95th percentile lies above its interval at 11 visits.
+The pooled fit's single `FEV1R` and variance describe both arms together, and with ten subjects an arm's sample of
+effects can sit this far to one side.
+
+![Visual predictive check of the placebo arm](figures/vpc-placebo.svg)
+
+![Visual predictive check of the treated arm](figures/vpc-treated.svg)
+
 ## Limitations
 
-- No predictive-check figure: `mantra vpc` refuses a hidden Markov endpoint by name; such an endpoint needs a check of the decoded states, which is not built.
+- The predictive checks compare the records, not the hidden states: a check of decoded states is not built
+  (issue #405).
 - Categorical, time-invariant treatment only (above); an expression logit for the general case.
 - The objective is the 11-node adaptive quadrature, not the exact marginal: a subject with two
   conditional modes is integrated by a grid centred on the one its mode search found.

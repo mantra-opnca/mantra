@@ -85,3 +85,57 @@ args = ["decode", "{model}", "{events}", "--fit-result", "{fit.out}", "--output"
 summary = ["chains[0].summary"]
 rtol = 1e-6
 atol = 1e-8
+
+[[workflows]]
+name = "vpc-simulation"
+tier = "full"
+description = "200 replicates of the fitted model (`fit`) on the observed design, for the visual predictive check: one hidden path per subject and replicate, then the emissions."
+args = ["simulate", "{model}", "{events}", "--fit", "{fit.out}", "--replicates", "200", "--seed", "2361387", "--threads", "1", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "vpc-fev1"
+tier = "full"
+description = "The visual predictive check of `FEV1` of the fit, uncorrected: the observed statistics against the replicates (vpc-request-fev1.json)."
+args = ["vpc", "{model}", "{events}", "--fit", "{fit.out}", "--simulation", "{vpc-simulation.out}", "--request", "{dir}/vpc-request-fev1.json", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "vpc-fev1-plot"
+tier = "full"
+description = "The check of `FEV1` as a figure specification."
+args = ["plot", "vpc", "{vpc-fev1.out}", "--unit", "L", "--output", "{out}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "vpc-fev1-figure"
+tier = "full"
+description = "The figure drawn as SVG (figures/vpc-fev1.svg, compared byte for byte)."
+args = ["plot", "render", "{vpc-fev1-plot.out}", "--format", "svg", "--output", "{out}"]
+figure = "figures/vpc-fev1.svg"
+
+[[workflows]]
+name = "vpc-pro"
+tier = "full"
+description = "The visual predictive check of `PRO` of the fit, uncorrected: the observed statistics against the replicates (vpc-request-pro.json)."
+args = ["vpc", "{model}", "{events}", "--fit", "{fit.out}", "--simulation", "{vpc-simulation.out}", "--request", "{dir}/vpc-request-pro.json", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "vpc-pro-plot"
+tier = "full"
+description = "The check of `PRO` as a figure specification."
+args = ["plot", "vpc", "{vpc-pro.out}", "--unit", "1", "--output", "{out}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "vpc-pro-figure"
+tier = "full"
+description = "The figure drawn as SVG (figures/vpc-pro.svg, compared byte for byte)."
+args = ["plot", "render", "{vpc-pro-plot.out}", "--format", "svg", "--output", "{out}"]
+figure = "figures/vpc-pro.svg"
