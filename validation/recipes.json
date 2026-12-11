@@ -1446,6 +1446,13 @@
    ],
    "seconds": 625.0
   },
+  "multimodal-conditional-slices": {
+   "head": "860b45ee19d09af5f11a0879085ec19263d59b1d",
+   "reports": [
+    "validation/multimodal_conditionals/reports/multimodal_conditional_slices.json"
+   ],
+   "seconds": 1484.3
+  },
   "nca-check-comparison": {
    "head": "46faebb52d0d73ae23481e2bf0341e98e7591146",
    "reports": [

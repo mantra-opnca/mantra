@@ -183,6 +183,66 @@ def duration(seconds):
     return f"{seconds / 3600:.1f} hours"
 
 
+def modes_table(report):
+    """Each named subject at the stall point: what the declared objective kept against the modes
+    the reference grid finds, with the lower mode's distance from the prior mean in prior SDs."""
+    rows = []
+    for case in report["cases"]:
+        subjects = {s["subject"]: s for s in case["center"]["subjects"]}
+        for name in case["named"]:
+            s = subjects[name]
+            modes = sorted(s["modes"], key=lambda m: m["joint"])
+            lower = modes[0]
+            rows.append([
+                case["name"], name,
+                f"{s['declared'] - s['reference']:+.2f}",
+                f"{s['one_mode_agq'] - s['reference']:+.2f}",
+                ", ".join(f"{m['joint']:.2f}" for m in modes),
+                f"{float(np.hypot(*lower['w'])):.2f}",
+            ])
+    return table(["case", "subject", "declared minus reference", "one-mode AGQ minus reference",
+                  "joint objective at each mode", "lower mode from the prior mean (SD)"], rows)
+
+
+def check_findings(report):
+    """What the README's finding states, held against the full report."""
+    cases = {case["name"]: case for case in report["cases"]}
+    if report["nll_failures"]:
+        fail(f"{report['nll_failures']} observation-NLL evaluations failed")
+    logit = center_errors(report, cases["expression_logits_seed_2"])
+    if np.nanmax(np.abs(logit["prior_grid_20"])) >= 1e-3:
+        fail("the 20 x 20 prior grid is not within 1e-3 nats on every #385 subject")
+    for name in ("shared_chain_seed_2", "shared_chain_seed_4"):
+        errors = center_errors(report, cases[name])
+        if np.nanmedian(np.abs(errors["prior_grid_50"])) < 0.5:
+            fail(f"{name}: the 50 x 50 prior grid's median error is under half a nat")
+    for name, subject, low in [("shared_chain_seed_2", "s056", 7.0),
+                               ("shared_chain_seed_2", "s096", 7.0),
+                               ("shared_chain_seed_4", "s030", 3.0)]:
+        s = next(x for x in cases[name]["center"]["subjects"] if x["subject"] == subject)
+        if s["declared"] - s["reference"] < low:
+            fail(f"{name} {subject}: the declared term is not {low} nats above the reference")
+        if abs(s["one_mode_agq"] - s["reference"]) > 0.1:
+            fail(f"{name} {subject}: AGQ at the lower mode is not within 0.1 nats")
+        lower = min(s["modes"], key=lambda m: m["joint"])
+        if float(np.hypot(*lower["w"])) < 1.5:
+            fail(f"{name} {subject}: the lower mode is within 1.5 prior SDs of the prior mean")
+    jumps = {}
+    for case in report["cases"]:
+        for owner, label, worst, _, _ in departures(report, case):
+            if label == "two-mode AGQ (5, floored)":
+                jumps[(case["name"], owner)] = worst
+    for key, low in [(("expression_logits_seed_2", "s137"), 1e-2),
+                     (("shared_chain_seed_2", "s104"), 0.1),
+                     (("shared_chain_seed_4", "s030"), 1.0)]:
+        if jumps[key] < low:
+            fail(f"{key}: the two-mode AGQ does not jump by {low} nats")
+    rough = {label: worst for owner, label, worst, _, _ in
+             departures(report, cases["expression_logits_seed_2"]) if owner == "s137"}
+    if rough["declared, warm"] > 1e-4:
+        fail("#385 s137: the declared objective is not smooth along the slice")
+
+
 def fits_table(report):
     rows = []
     for case in report["cases"]:
@@ -239,6 +299,7 @@ def blocks(report, mode):
         ]),
         "slices_fits": fits,
         "slices_accuracy": accuracy_table(report),
+        "slices_modes": modes_table(report),
         "slices_reference": "\n".join([
             steps, "",
             f"The largest share of any subject's reference mass on the grid's edge is `{edge:.1e}`.",
@@ -352,6 +413,8 @@ def main():
     args = parser.parse_args()
     root = Path(args.root)
     report = json.loads(report_path(root / LAYER / "reports", STEM, args.mode).read_text())
+    if args.mode == "full":
+        check_findings(report)
     rendered = blocks(report, args.mode)
     layer = root / LAYER
     if args.check:

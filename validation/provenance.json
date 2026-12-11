@@ -1746,6 +1746,12 @@
    "recipe": "objective-decomposition-overhead",
    "working_tree_dirty": false
   },
+  "validation/multimodal_conditionals/reports/multimodal_conditional_slices.json": {
+   "finished": "2026-12-11T20:08:45Z",
+   "head": "860b45ee19d09af5f11a0879085ec19263d59b1d",
+   "recipe": "multimodal-conditional-slices",
+   "working_tree_dirty": false
+  },
   "validation/nested_random_effects/reports/group_hub_mbma_recovery_evidence_full.json": {
    "finished": "2026-10-17T13:39:45Z",
    "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
