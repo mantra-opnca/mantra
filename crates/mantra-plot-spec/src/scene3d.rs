@@ -88,7 +88,11 @@ pub enum Projection {
     Orthographic,
     /// From an eye `distance` box units from the box's centre along the camera's direction. The
     /// whole box must be in front of the eye: `distance` exceeds the box's half-diagonal.
-    Perspective { distance: f64 },
+    Perspective {
+        /// The eye's distance from the box's centre, in box units; more than the box's
+        /// half-diagonal.
+        distance: f64,
+    },
 }
 
 impl Projection {
@@ -106,8 +110,11 @@ impl Projection {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Camera {
+    /// The eye's direction around the box, in degrees from +x toward +y.
     pub azimuth_deg: f64,
+    /// The eye's direction above the grid's plane, in degrees in [-90, 90] (negative is below).
     pub elevation_deg: f64,
+    /// The angle in degrees the page's vertical is turned from the box's +z; absent is 0.
     #[serde(default, skip_serializing_if = "crate::figure::is_default")]
     pub roll_deg: f64,
     pub projection: Projection,
@@ -271,8 +278,14 @@ impl crate::Figure {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum FrameValue {
-    Number { value: f64 },
-    Level { value: String },
+    Number {
+        /// The frame's finite value on the axis, in the axis's unit.
+        value: f64,
+    },
+    Level {
+        /// The frame's level on the axis.
+        value: String,
+    },
 }
 
 impl FrameValue {
@@ -289,8 +302,11 @@ impl FrameValue {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Frame {
+    /// The frame's id, unique on the axis: what a surface's frame column names for each row.
     pub id: String,
     pub value: FrameValue,
+    /// The words the ticker prints for the frame in place of its value and unit; absent prints
+    /// the value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
 }
@@ -345,8 +361,11 @@ impl Default for Playback {
 pub struct FrameAxis {
     /// The quantity the frames step through (`clearance`).
     pub label: String,
+    /// The unit the ticker prints after a frame's value; absent prints none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit: Option<String>,
+    /// The frames in drawing order: at least one, ids and values distinct, the values all
+    /// numbers or all levels.
     pub frames: Vec<Frame>,
     /// The frame a static rendering shows and an interactive view opens on; absent is the first.
     #[serde(default, skip_serializing_if = "Option::is_none")]

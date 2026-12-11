@@ -110,7 +110,10 @@ pub enum MetricBase {
     /// At each row's own base point.
     PerPoint,
     /// At one named point, and used unchanged at every row: not the metric at the rows' points.
-    FrozenAt { point: String },
+    FrozenAt {
+        /// The name of the point the metric was evaluated at.
+        point: String,
+    },
 }
 
 /// The metric or operator a direction was raised with, or a norm taken in.
@@ -121,8 +124,12 @@ pub struct MetricDeclaration {
     pub kind: String,
     /// The chart its entries are stated in.
     pub chart: String,
+    /// The expectation the operator is taken under, as its source names it; absent where the
+    /// source names none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expectation: Option<String>,
+    /// How the operator treats the random effects, as its source names it; absent where the
+    /// source names none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub random_effect_treatment: Option<String>,
     /// Any regularization the source applied (`none` where it states so).
@@ -152,12 +159,21 @@ pub enum Representation {
 pub enum VectorLength {
     /// The components times one declared factor, in the axes' units: lengths compare between
     /// arrows, and the factor never depends on the rows drawn.
-    SignedRaw { scale: f64 },
+    SignedRaw {
+        /// The factor the components are multiplied by; positive, and 1 for a displacement.
+        scale: f64,
+    },
     /// Every arrow the same length on the page: direction only. The components and the declared
     /// magnitude stay in the table.
-    DirectionOnly { length_px: f64 },
+    DirectionOnly {
+        /// Every arrow's length on the page, in CSS pixels; positive.
+        length_px: f64,
+    },
     /// A fixed length on the page for a sparse diagnostic, with no quantity read from it.
-    FixedLength { length_px: f64 },
+    FixedLength {
+        /// Every arrow's length on the page, in CSS pixels; positive.
+        length_px: f64,
+    },
 }
 
 impl VectorLength {
@@ -196,6 +212,7 @@ pub struct VectorDisplay {
     pub length: VectorLength,
     #[serde(default, skip_serializing_if = "crate::figure::is_default")]
     pub anchor: VectorAnchor,
+    /// Whether the arrow has a head at its tip: `headless` exactly for an `unsigned` axis.
     pub head: VectorHead,
     /// The head's length in CSS pixels.
     pub head_px: f64,
@@ -255,6 +272,8 @@ pub struct VectorSemantics {
     /// no Euclidean norm of components in different units is formed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reference_scales: Option<Vec<f64>>,
+    /// The metric the rows were raised with or a norm taken in; required on a
+    /// `raised_direction`, absent where no metric was used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metric: Option<MetricDeclaration>,
     pub restriction: Restriction,
@@ -267,6 +286,8 @@ pub struct VectorSemantics {
     /// How the rows are approximate, where they are (`central difference, eps = 1e-6`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub approximate: Option<String>,
+    /// The table column holding each row's scalar magnitude and what it is; absent where the
+    /// table carries none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub magnitude: Option<MagnitudeDeclaration>,
     pub qualification: Qualification,

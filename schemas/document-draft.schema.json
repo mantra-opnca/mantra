@@ -1,0 +1,367 @@
+{
+  "$defs": {
+    "Literal": {
+      "description": "A literal an operation writes. Its kind is the author's, never inferred from text.",
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "string",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A JSON number; written as an integer where the slot is integral and the number whole.",
+          "properties": {
+            "type": {
+              "const": "number",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An exact integer within the signed or unsigned 64-bit range.",
+          "properties": {
+            "type": {
+              "const": "integer",
+              "type": "string"
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "boolean",
+              "type": "string"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "null",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An empty object, with the required constants its schema fixes.",
+          "properties": {
+            "type": {
+              "const": "object",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An empty array.",
+          "properties": {
+            "type": {
+              "const": "array",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Operation": {
+      "description": "One edit of a draft, at RFC 6901 pointers.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Write a value at a field or an existing element.",
+          "properties": {
+            "op": {
+              "const": "set",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Literal"
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Remove an object's field.",
+          "properties": {
+            "op": {
+              "const": "unset",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Choose an alternative of the union at `path`. `discarded` lists what the choice removed,\neach pointer accepted by the author.",
+          "properties": {
+            "alternative": {
+              "type": "string"
+            },
+            "discarded": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "choose",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "alternative"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Insert an element into an array at an index, or at the end (`-`).",
+          "properties": {
+            "op": {
+              "const": "insert",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Literal"
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Remove an array element or an object's field.",
+          "properties": {
+            "op": {
+              "const": "remove",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Move a value from one pointer to another.",
+          "properties": {
+            "from": {
+              "type": "string"
+            },
+            "op": {
+              "const": "move",
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "from",
+            "to"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Place a JSON value whole: the expert's escape hatch, recorded as such.",
+          "properties": {
+            "json": true,
+            "op": {
+              "const": "import",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "json"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Source": {
+      "additionalProperties": false,
+      "description": "Where a draft was opened from.",
+      "properties": {
+        "instance_sha256": {
+          "description": "The instance's digest when opened: an export of an unchanged instance writes the source's\nown bytes.",
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "description": "SHA-256 of the file's bytes when opened.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "instance_sha256"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.document-draft/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra.document-draft/v1alpha1`.",
+  "properties": {
+    "choices": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "The author's choice at each union, by instance pointer.",
+      "type": "object"
+    },
+    "cursor": {
+      "description": "Guided entry: the arrays being filled, innermost last.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "instance": {
+      "description": "The document so far."
+    },
+    "key": {
+      "description": "The catalog key of the contract being built.",
+      "type": "string"
+    },
+    "operations": {
+      "description": "Every operation applied, in order; replaying them on the starting instance gives this one.",
+      "items": {
+        "$ref": "#/$defs/Operation"
+      },
+      "type": "array"
+    },
+    "pending": {
+      "description": "Guided entry: the pointers the author asked to fill or edit next (`:include`, `:edit`).",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "schema_id": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.document-draft/v1alpha1"
+    },
+    "source": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Source"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "start": {
+      "description": "The instance the operations started from (an opened document), absent for a new draft."
+    },
+    "visited": {
+      "description": "Guided entry's place: the pointers already answered or skipped.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "key",
+    "schema_id",
+    "instance"
+  ],
+  "title": "MANTRA document draft",
+  "type": "object"
+}

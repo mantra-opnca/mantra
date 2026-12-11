@@ -32,9 +32,14 @@ pub struct RecordSelection {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TimeWindow {
+    /// The axis the window is on: `time`, or `time_after_dose`, on which a record before every
+    /// dose is left out.
     pub on: XVariable,
+    /// The window's start, included; absent, the window is open below. `from` or `to` is
+    /// required.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<f64>,
+    /// The window's end, included; absent, the window is open above.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<f64>,
 }
@@ -46,7 +51,9 @@ pub struct TimeWindow {
 pub enum DoseNumber {
     /// Numbers `from` to `to`, both included; `to` left open keeps every later dose.
     Range {
+        /// The first dose number kept (0 keeps the records before the first dose).
         from: usize,
+        /// The last dose number kept, included; absent, every later dose is kept.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         to: Option<usize>,
     },
@@ -60,14 +67,21 @@ pub enum DoseNumber {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum CovariateCondition {
+    /// The subjects whose categorical baseline value is one of `levels`.
     Levels {
+        /// The categorical baseline covariate read; one condition per covariate.
         covariate: String,
+        /// The levels kept, one or more; a level no subject has is refused by name.
         levels: Vec<String>,
     },
+    /// The subjects whose numeric baseline value lies in `[from, to)`.
     Range {
+        /// The numeric baseline covariate read; one condition per covariate.
         covariate: String,
+        /// The lower bound, included; absent, open below. `from` or `to` is required.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         from: Option<f64>,
+        /// The upper bound, excluded; absent, open above.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         to: Option<f64>,
     },

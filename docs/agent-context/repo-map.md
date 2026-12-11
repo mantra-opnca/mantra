@@ -350,6 +350,17 @@ crates/
                        unridged local identifiability check at the truth; only `num_threads` varies, refusals
                        are by name before timing, a failed slot keeps its place with nulls, never zeros, and the
                        summary is a first-iteration planning estimate, never a total-fit-time prediction
+  mantra-document      the document service (#384, docs/document-authoring.md): the catalog types
+                       (`catalog.rs`: roles, authoring routes, consumers, context roles, identification
+                       by version, never by first match), the schema graph over the composed schema
+                       (`schema.rs`: `$ref`/`allOf` facets, unions labelled by tag and matched by
+                       validating each alternative, format ranges, the unsupported-keyword inventory),
+                       RFC 6901 pointers, the lossless parse (`lossless.rs`), the layered check
+                       (`check.rs`), the draft and its operations (`draft.rs`), status, diff and export
+                       reports (`status.rs`), views (`view.rs`) and guided entry (`guided.rs`). No domain
+                       crate, no clap, no prompting I/O; the registrations and owner adapters are
+                       `mantra-cli`'s `document_catalog.rs` and `document_adapters.rs`, the commands
+                       `document_cli.rs`
   mantra-api           assembles the supported library surface
   mantra-cli           the `mantra` binary and generated schema surface; a lib+bin whose library holds the
                        clap parser and every command arm, writing through a `Frontend` (issue #43), so

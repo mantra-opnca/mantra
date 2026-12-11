@@ -7,6 +7,7 @@
           "description": "A declared bandwidth, in x's unit.",
           "properties": {
             "h": {
+              "description": "The bandwidth, positive and finite, in x's unit.",
               "format": "double",
               "type": "number"
             },
@@ -45,7 +46,8 @@
           "description": "At each x, the weighted quantile of the stratum's values, Gaussian kernel weights in x.",
           "properties": {
             "bandwidth": {
-              "$ref": "#/$defs/Bandwidth"
+              "$ref": "#/$defs/Bandwidth",
+              "description": "The Gaussian kernel's bandwidth in x: declared, or Silverman's rule on the stratum's x."
             },
             "kind": {
               "const": "kernel_quantile",
@@ -67,7 +69,8 @@
               "type": "string"
             },
             "lambda": {
-              "$ref": "#/$defs/Lambda"
+              "$ref": "#/$defs/Lambda",
+              "description": "The smoothing parameter: declared, or chosen per percentile by AIC on the observed\nrecords."
             }
           },
           "required": [
@@ -86,9 +89,11 @@
           "description": "Declared edges, ascending; a record outside them is excluded by name.",
           "properties": {
             "closed": {
-              "$ref": "#/$defs/Closed"
+              "$ref": "#/$defs/Closed",
+              "description": "Which end of a bin is closed: `left` is `[a, b)` with the last bin `[a, b]`, `right`\nthe mirror."
             },
             "edges": {
+              "description": "The bin edges on x, at least two and strictly increasing.",
               "items": {
                 "format": "double",
                 "type": "number"
@@ -112,6 +117,7 @@
           "description": "`bins` bins with edges at the type-7 quantiles of the stratum's x values (equal counts up\nto ties), left-closed.",
           "properties": {
             "bins": {
+              "description": "The number of bins in each stratum, at least one; tied edges are merged.",
               "format": "uint",
               "minimum": 0,
               "type": "integer"
@@ -136,6 +142,7 @@
               "type": "string"
             },
             "maximum": {
+              "description": "The most distinct x values a stratum may have; more refuse the check, naming edges or\nequal-count bins instead.",
               "format": "uint",
               "minimum": 0,
               "type": "integer"
@@ -152,6 +159,7 @@
           "description": "No bins: each percentile a smooth function of x, evaluated at `grid_points` evenly spaced\nx values from the stratum's least to its greatest (`docs/vpc.md`, \"Binless checks\").",
           "properties": {
             "grid_points": {
+              "description": "The number of evenly spaced x values the smooth is read at, from the stratum's least x\nto its greatest; at least two.",
               "format": "uint",
               "minimum": 0,
               "type": "integer"
@@ -161,7 +169,8 @@
               "type": "string"
             },
             "method": {
-              "$ref": "#/$defs/BinlessMethod"
+              "$ref": "#/$defs/BinlessMethod",
+              "description": "How each percentile is smoothed over x, the same setting on the observed records and\nin every replicate."
             }
           },
           "required": [
@@ -212,6 +221,7 @@
               "type": "string"
             },
             "lower_bound": {
+              "description": "The variable's lower bound `lb`, finite; a record with `PRED - lb <= 0` has no valid\ncorrection and is excluded by name from both sides.",
               "format": "double",
               "type": "number"
             }
@@ -235,6 +245,7 @@
               "type": "string"
             },
             "variability": {
+              "description": "Whether eq. 1 also rescales each record's log-scale spread to the reference\nsimulations' (`--reference-simulation` then required); `false` is eq. 2 alone.",
               "type": "boolean"
             }
           },
@@ -252,8 +263,10 @@
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "The subjects whose categorical baseline value is one of `levels`.",
           "properties": {
             "covariate": {
+              "description": "The categorical baseline covariate read; one condition per covariate.",
               "type": "string"
             },
             "kind": {
@@ -261,6 +274,7 @@
               "type": "string"
             },
             "levels": {
+              "description": "The levels kept, one or more; a level no subject has is refused by name.",
               "items": {
                 "type": "string"
               },
@@ -276,11 +290,14 @@
         },
         {
           "additionalProperties": false,
+          "description": "The subjects whose numeric baseline value lies in `[from, to)`.",
           "properties": {
             "covariate": {
+              "description": "The numeric baseline covariate read; one condition per covariate.",
               "type": "string"
             },
             "from": {
+              "description": "The lower bound, included; absent, open below. `from` or `to` is required.",
               "format": "double",
               "type": [
                 "number",
@@ -292,6 +309,7 @@
               "type": "string"
             },
             "to": {
+              "description": "The upper bound, excluded; absent, open above.",
               "format": "double",
               "type": [
                 "number",
@@ -315,6 +333,7 @@
           "description": "Numbers `from` to `to`, both included; `to` left open keeps every later dose.",
           "properties": {
             "from": {
+              "description": "The first dose number kept (0 keeps the records before the first dose).",
               "format": "uint",
               "minimum": 0,
               "type": "integer"
@@ -324,6 +343,7 @@
               "type": "string"
             },
             "to": {
+              "description": "The last dose number kept, included; absent, every later dose is kept.",
               "format": "uint",
               "minimum": 0,
               "type": [
@@ -379,6 +399,7 @@
               "type": "string"
             },
             "lambda": {
+              "description": "The smoothing parameter, finite and nonnegative, used for every percentile and every\nreplicate.",
               "format": "double",
               "type": "number"
             }
@@ -394,6 +415,7 @@
           "description": "Per percentile, the candidate with the least AIC on the observed records (quantreg's\n`AIC.rqss`: `-2 n (ln(tau (1 - tau)) - 1 - ln(mean check loss)) + 2 edf`, `edf` the\nrecords the fit interpolates).",
           "properties": {
             "candidates": {
+              "description": "The candidate values, one or more, finite and nonnegative; a tie goes to the first\nlisted, and a candidate whose fit interpolates every record has no AIC.",
               "items": {
                 "format": "double",
                 "type": "number"
@@ -487,6 +509,7 @@
           ]
         },
         "covariate": {
+          "description": "The baseline covariate a subject's stratum is read from: its level, or with `breaks` the\ninterval its value falls in.",
           "type": "string"
         },
         "levels": {
@@ -514,6 +537,7 @@
       "description": "`[from, to]` on the time axis named, both ends included; either end may be left open.",
       "properties": {
         "from": {
+          "description": "The window's start, included; absent, the window is open below. `from` or `to` is\nrequired.",
           "format": "double",
           "type": [
             "number",
@@ -521,9 +545,11 @@
           ]
         },
         "on": {
-          "$ref": "#/$defs/XVariable"
+          "$ref": "#/$defs/XVariable",
+          "description": "The axis the window is on: `time`, or `time_after_dose`, on which a record before every\ndose is left out."
         },
         "to": {
+          "description": "The window's end, included; absent, the window is open above.",
           "format": "double",
           "type": [
             "number",
@@ -578,7 +604,8 @@
       "$ref": "#/$defs/Binning"
     },
     "correction": {
-      "$ref": "#/$defs/Correction"
+      "$ref": "#/$defs/Correction",
+      "description": "`none`, prediction correction or reference correction. A correction reads population\npredictions, so it is refused on occasion, group, mixture and model-events plans."
     },
     "design_assumptions": {
       "description": "What the simulations assume of dosing, sampling and dropout, printed on the figure\n(Hughes, Bergstrand & Keizer 2026: an adaptive design can make a correct model look wrong).",
@@ -592,7 +619,8 @@
       ]
     },
     "failure_policy": {
-      "$ref": "#/$defs/FailurePolicy"
+      "$ref": "#/$defs/FailurePolicy",
+      "description": "What an absent simulated value does: `keep_in_denominator` counts it and forms each\nreplicate's statistics from the values it has, `refuse` refuses the check."
     },
     "interval": {
       "description": "The level of the interval of each simulated percentile across replicates (`0.9`).",
@@ -647,10 +675,12 @@
         {
           "type": "null"
         }
-      ]
+      ],
+      "description": "Strata by a subject's baseline covariate, reported in the declaration's order; absent,\nevery record is in one stratum."
     },
     "x": {
-      "$ref": "#/$defs/XVariable"
+      "$ref": "#/$defs/XVariable",
+      "description": "The x axis: `time`, or `time_after_dose` (a record with no dose at or before it is\nexcluded by name)."
     }
   },
   "required": [

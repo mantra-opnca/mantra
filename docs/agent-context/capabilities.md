@@ -330,3 +330,22 @@ information criteria; `CheckRule::GroupLasso` in a project comparison); the defa
 step records `uncertainty_unavailable`. It refuses a population prior, model events, a mixture and
 a FREM plan. A catalog loop on a model with no real-domain coefficient skips it by
 `OptimizerKind::is_penalized`.
+
+**Document authoring** (issue #384, `docs/document-authoring.md`, `mantra-document`, `mantra
+document`): one catalog over every generated schema (`mantra-cli`'s `document_catalog.rs`, which
+`mantra schema` writes from) gives each contract a role, an authoring route (`generic`,
+`specialized` for the model package, `read_only` for every report and record, or `refused` with the
+keyword the builder does not support), its legacy versions, the command arguments that read it and
+the context roles its owner checks it against. `document show` explains a contract or a file and
+writes nothing; `document check` reports five layers (lossless parse and schema, the owner's typed
+reader, the owner's standalone checks, the owner's checks against supplied artifacts, and
+execution, always `not_run`), every adapter in `document_adapters.rs` calling the owner's own check
+and copying no algorithm. A draft (`mantra.document-draft/v1alpha1`) is a sidecar; typed operations
+at RFC 6901 pointers apply whole or not at all, write a value of the kind named only, never default
+(a required constant is the one value written unasked), never overwrite a container and never prune
+on a branch switch without `--discard`; `export` writes only through the parse/typed/standalone gate
+(and any context given), atomically, the source's own bytes for an unchanged open. Guided entry
+(`guided.rs`, `document prompt`, `build --interactive`) turns plain answers into the same operations
+and is refused off a terminal. A path argument of every command is a catalog consumer or named
+`not_a_document` (a test holds both directions). No moderated usability study was run, by owner
+decision; the scripted transcripts under `validation/document_authoring/` are the evidence.

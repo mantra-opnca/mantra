@@ -30,6 +30,8 @@ pub const SURVIVAL_VPC_SUMMARY_SCHEMA: &str = "mantra.survival-vpc-summary/v1alp
 pub struct SurvivalVpcRequest {
     /// Always `mantra.survival-vpc-request/v1alpha1`.
     pub schema_version: String,
+    /// The event-time endpoint checked; required where the model has more than one, absent the
+    /// model's only endpoint.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoint: Option<String>,
     /// The times the curves are read at, ascending, in the event times' unit.
@@ -38,7 +40,10 @@ pub struct SurvivalVpcRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub administrative_censoring: Option<f64>,
     pub quantile_type: QuantileType,
+    /// The level of the interval of the replicates' survival at each time, in (0, 1).
     pub interval: f64,
+    /// Strata by a subject's baseline covariate, reported in the declaration's order; absent,
+    /// every subject is in one stratum.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stratify: Option<Stratify>,
     /// The subjects compared, by baseline covariate conditions alone (`docs/vpc.md`, "Selecting
@@ -46,7 +51,10 @@ pub struct SurvivalVpcRequest {
     /// refused; follow-up is bounded by `times` and `administrative_censoring`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub select: Option<crate::selection::RecordSelection>,
+    /// What the simulations assume of follow-up and dropout, printed on the figure. Required.
     pub design_assumptions: String,
+    /// What an absent simulated event time does: `keep_in_denominator` counts it, `refuse`
+    /// refuses the check.
     pub failure_policy: FailurePolicy,
 }
 

@@ -51,26 +51,39 @@ pub enum MetricKind {
     Maximum,
     Minimum,
     TimeOfMaximum {
+        /// Which time is reported when the maximum is reached at several: the `first` or the
+        /// `last`.
         tie: TiePolicy,
     },
     TimeOfMinimum {
+        /// Which time is reported when the minimum is reached at several: the `first` or the
+        /// `last`.
         tie: TiePolicy,
     },
     ValueAtTime {
+        /// The time the trajectory is read at; it must lie in the trajectory window.
         time: f64,
+        /// Which side of a dose, infusion, reset or covariate change at `time` is read
+        /// (`before` or `after`); required when `time` falls on one, and otherwise unused.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         event_side: Option<EventSide>,
     },
     FirstCrossing {
+        /// The value whose first crossing is located.
         threshold: f64,
+        /// The crossings that count: `rising`, `falling` or `either`.
         direction: CrossingDirection,
     },
     DurationAbove {
+        /// The value the trajectory is timed above.
         threshold: f64,
+        /// Whether time at exactly `threshold` counts (`non_strict`) or not (`strict`).
         boundary: BoundaryConvention,
     },
     DurationBelow {
+        /// The value the trajectory is timed below.
         threshold: f64,
+        /// Whether time at exactly `threshold` counts (`non_strict`) or not (`strict`).
         boundary: BoundaryConvention,
     },
     /// `integral / (window.end - window.start)`: the fixed-window interval average
@@ -90,54 +103,80 @@ pub enum MetricKind {
     /// Whether `condition` holds at one declared assessment: a typed indicator with its margin
     /// `value - threshold`, never a numeric 0/1.
     ConditionAtTime {
+        /// The condition assessed.
         condition: ConditionSpec,
+        /// The assessment time.
         time: f64,
+        /// Which side of a dose, infusion, reset or covariate change at `time` is read
+        /// (`before` or `after`); required when `time` falls on one, and otherwise unused.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         event_side: Option<EventSide>,
     },
     /// Whether `condition` holds at any of the declared assessment times (three-valued: an
     /// assessment whose state is unknown makes the answer unknown unless another one decides it).
     AnyCondition {
+        /// The condition assessed.
         condition: ConditionSpec,
+        /// The declared assessment times, each finite.
         times: Vec<f64>,
+        /// Which side of a dose, infusion, reset or covariate change an assessment time on one
+        /// reads (`before` or `after`); required when any time falls on one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         event_side: Option<EventSide>,
     },
     /// Whether `condition` holds at every declared assessment time.
     AllCondition {
+        /// The condition assessed.
         condition: ConditionSpec,
+        /// The declared assessment times, each finite.
         times: Vec<f64>,
+        /// Which side of a dose, infusion, reset or covariate change an assessment time on one
+        /// reads (`before` or `after`); required when any time falls on one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         event_side: Option<EventSide>,
     },
     /// The fraction of the declared assessment times at which `condition` holds; the denominator
     /// (the number of assessments) is reported with it.
     ConditionFraction {
+        /// The condition assessed.
         condition: ConditionSpec,
+        /// The declared assessment times, each finite.
         times: Vec<f64>,
+        /// Which side of a dose, infusion, reset or covariate change an assessment time on one
+        /// reads (`before` or `after`); required when any time falls on one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         event_side: Option<EventSide>,
     },
     /// `duration on which condition holds / window length`, over the series' domain.
     ConditionDurationFraction {
+        /// The condition whose time held is measured.
         condition: ConditionSpec,
     },
     /// The first time `condition` holds, as an event-time observation from the window start with
     /// follow-up ending at the window end (lowered to [`MetricKind::TimeToCondition`]).
     FirstAttainment {
+        /// The condition whose first attainment is the event.
         condition: ConditionSpec,
+        /// What a condition already holding at the start is; absent means `already_met`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         prevalent: Option<PrevalentConvention>,
+        /// How the event is located: absent or `exact` on a continuous trajectory; a sampled
+        /// schedule must declare `visit_time`, `interval` or `linear_interpolation`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         detection: Option<Detection>,
     },
     /// The start of the first stretch on which `condition` holds for at least `sustained_for`
     /// (lowered to [`MetricKind::TimeToCondition`]).
     FirstSustainedAttainment {
+        /// The condition whose sustained attainment is the event.
         condition: ConditionSpec,
+        /// The least length, positive, of a stretch on which the condition holds for it to count.
         sustained_for: f64,
+        /// What a condition already holding at the start is; absent means `already_met`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         prevalent: Option<PrevalentConvention>,
+        /// How the event is located: absent or `exact` on a continuous trajectory; a sampled
+        /// schedule must declare `visit_time`, `interval` or `linear_interpolation`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         detection: Option<Detection>,
     },
@@ -145,34 +184,60 @@ pub enum MetricKind {
     /// as a tagged event-time observation: an event never seen by `horizon` is right-censored, not
     /// a failure and not a dropped row. Not a hazard.
     TimeToCondition {
+        /// The condition whose attainment is the event.
         condition: ConditionSpec,
+        /// The time follow-up starts and the event time is measured from; finite.
         origin: f64,
+        /// Which side of a dose, infusion, reset or covariate change at `origin` follow-up starts
+        /// on (`before` or `after`); required when `origin` falls on one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         origin_event_side: Option<EventSide>,
+        /// The end of follow-up, finite and not before `origin`; an event not seen by it is
+        /// right-censored.
         horizon: f64,
+        /// Which side of a dose, infusion, reset or covariate change at `horizon` follow-up ends
+        /// on (`before` or `after`); required when `horizon` falls on one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         horizon_event_side: Option<EventSide>,
+        /// The least length, positive, of a stretch on which the condition holds for it to count;
+        /// absent means the first instant it holds is the event.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         sustained_for: Option<f64>,
+        /// What a condition already holding at `origin` is; absent means `already_met`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         prevalent: Option<PrevalentConvention>,
+        /// How the event is located: absent or `exact` on a continuous trajectory; a sampled
+        /// schedule must declare `visit_time`, `interval` or `linear_interpolation`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         detection: Option<Detection>,
     },
     /// `min(T, horizon) - origin` for the same event time as [`MetricKind::TimeToCondition`]:
     /// the scalar companion of the censored event time (a non-event contributes the horizon).
     RestrictedEventFreeTime {
+        /// The condition whose attainment is the event.
         condition: ConditionSpec,
+        /// The time follow-up starts and the event time is measured from; finite.
         origin: f64,
+        /// Which side of a dose, infusion, reset or covariate change at `origin` follow-up starts
+        /// on (`before` or `after`); required when `origin` falls on one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         origin_event_side: Option<EventSide>,
+        /// The end of follow-up, finite and not before `origin`; an event not seen by it
+        /// contributes the horizon.
         horizon: f64,
+        /// Which side of a dose, infusion, reset or covariate change at `horizon` follow-up ends
+        /// on (`before` or `after`); required when `horizon` falls on one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         horizon_event_side: Option<EventSide>,
+        /// The least length, positive, of a stretch on which the condition holds for it to count;
+        /// absent means the first instant it holds is the event.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         sustained_for: Option<f64>,
+        /// What a condition already holding at `origin` is; absent means `already_met`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         prevalent: Option<PrevalentConvention>,
+        /// How the event is located: absent or `exact` on a continuous trajectory; a sampled
+        /// schedule must declare `visit_time`, `interval` or `linear_interpolation`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         detection: Option<Detection>,
     },
@@ -180,38 +245,59 @@ pub enum MetricKind {
     // ---- issue #255: recurrent crossings and episodes -----------------------------------
     /// The number of crossings of `threshold` in `direction`; a tangential touch is not one.
     CrossingCount {
+        /// The value whose crossings are counted.
         threshold: f64,
+        /// The crossings that count: `rising`, `falling` or `either`.
         direction: CrossingDirection,
     },
     /// The time of the `n`-th crossing (1-based); `no_crossing` when there are fewer.
     TimeOfNthCrossing {
+        /// The value whose crossings are located.
         threshold: f64,
+        /// The crossings that count: `rising`, `falling` or `either`.
         direction: CrossingDirection,
+        /// Which crossing is reported, counted from 1.
         n: usize,
     },
     /// The time of the last crossing; `no_crossing` when there is none.
     LastCrossing {
+        /// The value whose crossings are located.
         threshold: f64,
+        /// The crossings that count: `rising`, `falling` or `either`.
         direction: CrossingDirection,
     },
     /// The number of qualifying episodes (entries into `condition`) under `events`.
     EpisodeCount {
+        /// The condition whose episodes are counted.
         condition: ConditionSpec,
+        /// The rules that delimit episodes; absent means an episode lasts while the condition
+        /// holds, with no minimum dwell and no refractory merge.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         events: Option<EventDefinition>,
+        /// What an episode already in progress at the start is; absent means `already_met`
+        /// (not counted).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         prevalent: Option<PrevalentConvention>,
+        /// How episodes are located: absent or `exact` on a continuous trajectory; a sampled
+        /// schedule must declare `visit_time`, `interval` or `linear_interpolation`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         detection: Option<Detection>,
     },
     /// Every episode with its start, end, span and time in condition, plus the count, total and
     /// longest; the same episodes [`MetricKind::EpisodeCount`] counts.
     Episodes {
+        /// The condition whose episodes are listed.
         condition: ConditionSpec,
+        /// The rules that delimit episodes; absent means an episode lasts while the condition
+        /// holds, with no minimum dwell and no refractory merge.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         events: Option<EventDefinition>,
+        /// What an episode already in progress at the start is; absent means `already_met`
+        /// (not counted).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         prevalent: Option<PrevalentConvention>,
+        /// How episodes are located: absent or `exact` on a continuous trajectory; a sampled
+        /// schedule must declare `visit_time`, `interval` or `linear_interpolation`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         detection: Option<Detection>,
     },
@@ -219,25 +305,37 @@ pub enum MetricKind {
     // ---- issue #255: burden, change and slope -------------------------------------------
     /// `integral max(y - threshold, 0) dt`: a burden that keeps magnitude, unlike a duration.
     ExcessIntegral {
+        /// The level above which the trajectory's excess is integrated.
         threshold: f64,
     },
     /// `integral max(threshold - y, 0) dt`.
     DeficitIntegral {
+        /// The level below which the trajectory's shortfall is integrated.
         threshold: f64,
     },
     /// `y(time) - r` (`increase`) or `r - y(time)` (`decrease`) for a declared reference `r`.
     ChangeFromReferenceAtTime {
+        /// The reference value `r` the change is taken from.
         reference: ReferenceSpec,
+        /// Which way the change is counted: `increase` or `decrease`.
         direction: ChangeDirection,
+        /// The time the trajectory is read at.
         time: f64,
+        /// Which side of a dose, infusion, reset or covariate change at `time` is read
+        /// (`before` or `after`); required when `time` falls on one, and otherwise unused.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         event_side: Option<EventSide>,
     },
     /// `100 (y(time) - r) / r` (`increase`) or `100 (r - y(time)) / r` (`decrease`).
     PercentChangeFromReferenceAtTime {
+        /// The reference value `r` the change is taken from.
         reference: ReferenceSpec,
+        /// Which way the change is counted: `increase` or `decrease`.
         direction: ChangeDirection,
+        /// The time the trajectory is read at.
         time: f64,
+        /// Which side of a dose, infusion, reset or covariate change at `time` is read
+        /// (`before` or `after`); required when `time` falls on one, and otherwise unused.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         event_side: Option<EventSide>,
     },
@@ -245,7 +343,9 @@ pub enum MetricKind {
     /// right one, each inside the segment on that side (never across a dose, reset or covariate
     /// change).
     SlopeAtTime {
+        /// The time the derivative is taken at.
         time: f64,
+        /// `before` for the left derivative, `after` for the right one.
         side: EventSide,
     },
     /// The largest one-sided time derivative over the window.
@@ -255,7 +355,10 @@ pub enum MetricKind {
     /// The series' value at each declared time, with a pointwise status and certificate: a
     /// bounded series output, never averaged again.
     SeriesValues {
+        /// The times the series is read at, each finite.
         times: Vec<f64>,
+        /// Which side of a dose, infusion, reset or covariate change a time on one reads
+        /// (`before` or `after`); required when any time falls on one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         event_side: Option<EventSide>,
     },
@@ -263,8 +366,12 @@ pub enum MetricKind {
     /// observation distribution (its CDF or PMF), not a Monte Carlo frequency. The condition is
     /// on the observation scale: it names no derived series.
     ProbabilityOfCondition {
+        /// The condition on the observation; it names no series.
         condition: ConditionSpec,
+        /// The time of the prediction the observation law is taken at.
         time: f64,
+        /// Which side of a dose, infusion, reset or covariate change at `time` is read
+        /// (`before` or `after`); required when `time` falls on one, and otherwise unused.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         event_side: Option<EventSide>,
     },
@@ -396,10 +503,12 @@ impl OutputKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SeriesSpec {
+    /// The id metrics, conditions and later series name the series by.
     pub id: String,
     /// A series declared earlier in `series`; the endpoint trajectory when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
+    /// The closed transform applied to the source.
     pub transform: SeriesTransform,
 }
 
@@ -425,11 +534,15 @@ pub enum SeriesTransform {
     /// at `t = origin` (so no event side is needed: the average over a positive-length window
     /// does not see which side of the origin a jump was read on). The series' domain starts at
     /// `origin`, which must lie in the source's domain.
-    CumulativeTimeAverage { origin: f64 },
+    CumulativeTimeAverage {
+        /// The time the average runs from: the series' domain start, inside the source's domain.
+        origin: f64,
+    },
     /// `integral_{t-width}^t y ds / width`. The trajectory window bounds what is available: where
     /// `t - width` is before the window start the full window is unavailable and
     /// `incomplete_window` decides; no padding rule exists.
     MovingTimeAverage {
+        /// The window's length, positive: the average at `t` is over `[t - width, t]`.
         width: f64,
         alignment: WindowAlignment,
         incomplete_window: IncompleteWindowPolicy,
@@ -485,19 +598,31 @@ pub enum ReferenceSpec {
     /// The residual-free source series at `time` (for `observed_outcome` too: the prediction,
     /// not a drawn value).
     TrajectoryValue {
+        /// The time the source series is read at.
         time: f64,
+        /// Which side of a discontinuity of the source at `time` is read (`before` or `after`);
+        /// required when `time` falls on one, and otherwise unused.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         event_side: Option<EventSide>,
     },
     /// `observed_outcome` only: the drawn observation at the schedule time `time` — the same draw
     /// the follow-up is compared with, never a second "baseline" draw.
-    ObservedScheduleValue { time: f64 },
+    ObservedScheduleValue {
+        /// The schedule time whose drawn observation is the reference.
+        time: f64,
+    },
     /// A numeric covariate declared in the event document and resolved once per subject. Its
     /// unit must be the source's unit; nothing is converted.
-    DeclaredCovariate { id: String },
+    DeclaredCovariate {
+        /// The id of the covariate the event document declares.
+        id: String,
+    },
     /// A numeric event series declared in the event document: a step function of time (the most
     /// recent record at or before `t`), so the reference may change over the window.
-    DeclaredSeries { id: String },
+    DeclaredSeries {
+        /// The id of the event series the event document declares.
+        id: String,
+    },
 }
 
 /// A condition on a series: `value <comparison> threshold`. The comparison is the equality
@@ -508,7 +633,9 @@ pub struct ConditionSpec {
     /// A declared series; the endpoint trajectory when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub series: Option<String>,
+    /// How the value is compared with `threshold`; the `_or_equal` forms admit equality.
     pub comparison: Comparison,
+    /// The value the series is compared with; finite.
     pub threshold: f64,
     /// When given, it must be exactly the series' unit (nothing is converted).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -561,6 +688,8 @@ pub struct EventDefinition {
     /// A raw episode shorter than this is not an episode.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub minimum_dwell: Option<f64>,
+    /// The rule that merges an episode beginning soon after the previous counted one into it;
+    /// absent means no episode is merged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refractory: Option<Refractory>,
 }
@@ -570,7 +699,10 @@ pub struct EventDefinition {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Refractory {
+    /// The refractory length, positive: an episode beginning less than this after the anchor
+    /// is merged.
     pub duration: f64,
+    /// Whether the refractory length runs from the previous counted episode's `entry` or `exit`.
     pub from: RefractoryAnchor,
 }
 

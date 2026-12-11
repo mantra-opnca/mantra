@@ -19,8 +19,11 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LabelRule {
+    /// Literal text with `{name}` placeholders, each matching one or more identifier characters.
     pub pattern: String,
+    /// What a match is written as, with `{name}` or `{name:lower}` for a captured value.
     pub unicode: String,
+    /// The same output in ASCII, written where the labels ask for `ascii`.
     pub ascii: String,
 }
 

@@ -264,6 +264,188 @@ fn design_doses_are_complete(
     }
 }
 
+/// What a continuous check decides from its request and the model alone: the request's own
+/// problems, the endpoint, its family (with the note a custom likelihood adds), whether a
+/// correction can divide by PRED there, and whether the design's doses are complete.
+fn continuous_head(
+    plan: &ExecutableModelPlan,
+    request: &VpcRequest,
+) -> Result<(String, Option<String>), String> {
+    let problems = request.problems();
+    if !problems.is_empty() {
+        return Err(format!(
+            "the VPC request is invalid: {}",
+            problems.join("; ")
+        ));
+    }
+    let endpoints: Vec<String> = plan.endpoints.iter().map(|e| e.id.0.clone()).collect();
+    let endpoint = resolve_endpoint(request.endpoint.as_ref(), &endpoints)?;
+    let index = plan
+        .endpoints
+        .iter()
+        .position(|e| e.id.0 == endpoint)
+        .expect("resolved above");
+    let custom_note = continuous_endpoint(plan, index)?;
+    if request.correction != vpc::Correction::None && !hidden_emissions(plan, index).is_empty() {
+        return Err(format!(
+            "endpoint `{endpoint}` has a hidden-Markov likelihood: a corrected check divides by \
+             PRED, the prediction at zero random effects, and a record's typical value under a \
+             latent state chain depends on the state it is in, which PRED does not hold; compare \
+             its records uncorrected (`correction: none`)"
+        ));
+    }
+    design_doses_are_complete(plan, request.x, request.select.as_ref())?;
+    Ok((endpoint, custom_note))
+}
+
+/// What a categorical or Kaplan-Meier check decides from the model alone: the endpoint, its
+/// family and whether the design's doses are complete.
+fn prepared_head(
+    plan: &ExecutableModelPlan,
+    requested: Option<&String>,
+    x_variable: XVariable,
+    selection: Option<&selection::RecordSelection>,
+    family: fn(&ExecutableModelPlan, usize) -> Result<(), String>,
+) -> Result<String, String> {
+    let endpoints: Vec<String> = plan.endpoints.iter().map(|e| e.id.0.clone()).collect();
+    let endpoint = resolve_endpoint(requested, &endpoints)?;
+    let index = plan
+        .endpoints
+        .iter()
+        .position(|e| e.id.0 == endpoint)
+        .expect("resolved above");
+    family(plan, index)?;
+    design_doses_are_complete(plan, x_variable, selection)?;
+    Ok(endpoint)
+}
+
+/// What a derived-metric check decides from its request and the model alone: the request's own
+/// problems, each endpoint its rules read and its family, and that no rule generates doses.
+fn derived_head(
+    plan: &ExecutableModelPlan,
+    request: &derived::DerivedMetricVpcRequest,
+) -> Result<(), String> {
+    let problems = request.problems();
+    if !problems.is_empty() {
+        return Err(format!(
+            "the derived-metric VPC request is invalid: {}",
+            problems.join("; ")
+        ));
+    }
+    let endpoints: Vec<String> = plan.endpoints.iter().map(|e| e.id.0.clone()).collect();
+    for (endpoint, as_time) in &request.endpoints() {
+        let index = endpoints
+            .iter()
+            .position(|e| e == endpoint)
+            .ok_or_else(|| {
+                format!(
+                    "the model has no endpoint `{endpoint}` (it has {})",
+                    endpoints.join(", ")
+                )
+            })?;
+        if *as_time {
+            event_time_endpoint(plan, index)?;
+        } else {
+            valued_endpoint(plan, index)?;
+        }
+    }
+    if has_model_events(plan) {
+        return Err(
+            "a derived-metric check reads the observed design's dose times (each metric's \
+             interpolation breaks at them), and this model's `model_events` rules generate doses \
+             that are not in it and fall at another time in each replicate; a continuous, \
+             categorical or Kaplan-Meier check against `x: time` reads no dose"
+                .into(),
+        );
+    }
+    Ok(())
+}
+
+/// A request of one of the four check families, for [`check_design`].
+#[derive(Debug, Clone, Copy)]
+pub enum DesignRequest<'a> {
+    Continuous(&'a VpcRequest),
+    Categorical(&'a categorical::CategoricalVpcRequest),
+    Survival(&'a survival::SurvivalVpcRequest),
+    Derived(&'a derived::DerivedMetricVpcRequest),
+}
+
+/// Every check a predictive check makes of its request against the model and the observed events
+/// before it reads a simulation (issue #384, `mantra document check --context`): the same
+/// functions the check calls, so a request that passes here fails a check only on its
+/// simulation. Returns the endpoints the check reads.
+pub fn check_design(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    request: DesignRequest<'_>,
+) -> Result<Vec<String>, String> {
+    let (endpoints, stratify, selection) = match request {
+        DesignRequest::Continuous(r) => (
+            vec![continuous_head(plan, r)?.0],
+            r.stratify.as_ref(),
+            r.select.as_ref(),
+        ),
+        DesignRequest::Categorical(r) => {
+            let problems = r.problems();
+            if !problems.is_empty() {
+                return Err(format!(
+                    "the categorical VPC request is invalid: {}",
+                    problems.join("; ")
+                ));
+            }
+            (
+                vec![prepared_head(
+                    plan,
+                    r.endpoint.as_ref(),
+                    r.x,
+                    r.select.as_ref(),
+                    discrete_endpoint,
+                )?],
+                r.stratify.as_ref(),
+                r.select.as_ref(),
+            )
+        }
+        DesignRequest::Survival(r) => {
+            let problems = r.problems();
+            if !problems.is_empty() {
+                return Err(format!(
+                    "the Kaplan-Meier VPC request is invalid: {}",
+                    problems.join("; ")
+                ));
+            }
+            (
+                vec![prepared_head(
+                    plan,
+                    r.endpoint.as_ref(),
+                    XVariable::Time,
+                    r.select.as_ref(),
+                    event_time_endpoint,
+                )?],
+                r.stratify.as_ref(),
+                r.select.as_ref(),
+            )
+        }
+        DesignRequest::Derived(r) => {
+            derived_head(plan, r)?;
+            (
+                r.endpoints().into_iter().map(|(e, _)| e).collect(),
+                r.stratify.as_ref(),
+                r.select.as_ref(),
+            )
+        }
+    };
+    if let Some(stratify) = stratify {
+        for subject in &population.subjects {
+            stratum_of(stratify, subject)?;
+        }
+    }
+    if let Some(selection) = selection {
+        let records = observed_records(plan, population)?;
+        selection::apply_to(selection, population, &endpoints, records)?;
+    }
+    Ok(endpoints)
+}
+
 /// The VPC of `sources` under `request`.
 pub fn vpc(
     sources: VpcSources,
@@ -293,30 +475,8 @@ pub fn vpc(
             ));
         }
     }
-    let problems = request.problems();
-    if !problems.is_empty() {
-        return Err(format!(
-            "the VPC request is invalid: {}",
-            problems.join("; ")
-        ));
-    }
     let endpoints: Vec<String> = plan.endpoints.iter().map(|e| e.id.0.clone()).collect();
-    let endpoint = resolve_endpoint(request.endpoint.as_ref(), &endpoints)?;
-    let index = plan
-        .endpoints
-        .iter()
-        .position(|e| e.id.0 == endpoint)
-        .expect("resolved above");
-    let custom_note = continuous_endpoint(plan, index)?;
-    if request.correction != vpc::Correction::None && !hidden_emissions(plan, index).is_empty() {
-        return Err(format!(
-            "endpoint `{endpoint}` has a hidden-Markov likelihood: a corrected check divides by \
-             PRED, the prediction at zero random effects, and a record's typical value under a \
-             latent state chain depends on the state it is in, which PRED does not hold; compare \
-             its records uncorrected (`correction: none`)"
-        ));
-    }
-    design_doses_are_complete(plan, request.x, request.select.as_ref())?;
+    let (endpoint, custom_note) = continuous_head(plan, request)?;
     let mut records = observed_records(plan, population)?;
     if request.correction != vpc::Correction::None {
         with_population_predictions(plan, population, policy, &mut records)?;
@@ -781,14 +941,7 @@ fn prepare(
     }
     let plan = sources.plan;
     let endpoints: Vec<String> = plan.endpoints.iter().map(|e| e.id.0.clone()).collect();
-    let endpoint = resolve_endpoint(requested, &endpoints)?;
-    let index = plan
-        .endpoints
-        .iter()
-        .position(|e| e.id.0 == endpoint)
-        .expect("resolved above");
-    family(plan, index)?;
-    design_doses_are_complete(plan, x_variable, selection)?;
+    let endpoint = prepared_head(plan, requested, x_variable, selection, family)?;
     let records = observed_records(plan, sources.population)?;
     let mut x = BTreeMap::new();
     let mut strata = BTreeMap::new();
@@ -989,41 +1142,9 @@ pub fn derived_metric_vpc(
     if sources.reference.is_some() {
         return Err("a reference dataset corrects a continuous VPC only".into());
     }
-    let problems = request.problems();
-    if !problems.is_empty() {
-        return Err(format!(
-            "the derived-metric VPC request is invalid: {}",
-            problems.join("; ")
-        ));
-    }
     let plan = sources.plan;
     let endpoints: Vec<String> = plan.endpoints.iter().map(|e| e.id.0.clone()).collect();
-    let read_endpoints = request.endpoints();
-    for (endpoint, as_time) in &read_endpoints {
-        let index = endpoints
-            .iter()
-            .position(|e| e == endpoint)
-            .ok_or_else(|| {
-                format!(
-                    "the model has no endpoint `{endpoint}` (it has {})",
-                    endpoints.join(", ")
-                )
-            })?;
-        if *as_time {
-            event_time_endpoint(plan, index)?;
-        } else {
-            valued_endpoint(plan, index)?;
-        }
-    }
-    if has_model_events(plan) {
-        return Err(
-            "a derived-metric check reads the observed design's dose times (each metric's \
-             interpolation breaks at them), and this model's `model_events` rules generate doses \
-             that are not in it and fall at another time in each replicate; a continuous, \
-             categorical or Kaplan-Meier check against `x: time` reads no dose"
-                .into(),
-        );
-    }
+    derived_head(plan, request)?;
     let records = observed_records(plan, sources.population)?;
     records::predictive(sources.simulation)?;
     let replicates = sources.simulation.provenance.replicates;
@@ -1039,7 +1160,7 @@ pub fn derived_metric_vpc(
             strata.insert(subject.subject.0.clone(), stratum_of(stratify, subject)?);
         }
     }
-    let names: Vec<String> = read_endpoints.iter().map(|(e, _)| e.clone()).collect();
+    let names: Vec<String> = request.endpoints().into_iter().map(|(e, _)| e).collect();
     let (records, selection) = match &request.select {
         None => (records, None),
         Some(s) => {

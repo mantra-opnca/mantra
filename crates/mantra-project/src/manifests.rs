@@ -104,6 +104,8 @@ pub struct ModelEntry {
 pub struct Agent {
     /// `mantra`, `mantra-ui`, `mantra-r`, an adapter.
     pub frontend: String,
+    /// The recording user's name, read from the `USER` environment variable; absent where that is
+    /// unset or empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user: Option<String>,
 }

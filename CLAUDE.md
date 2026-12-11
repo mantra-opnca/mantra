@@ -105,6 +105,8 @@ Analysis requests and research capabilities:
 - **Calibrated model discrimination** (#238, research, `docs/model-discrimination.md`,
   `mantra discriminate`).
 - **Tuning sweeps** (#176, `docs/tuning.md`, `mantra project tune`).
+- **Document authoring** (#384, `docs/document-authoring.md`, `mantra document`): every contract
+  shown, checked by layer and built by typed operations or guided entry; never run, never defaulted.
 
 ## Scientific constraints
 
@@ -219,6 +221,7 @@ crates/
   mantra-aggregation       aggregate contributions from an individual model (#207, research)
   mantra-discrimination    calibrated discrimination of a model pair (#238, research)
   mantra-benchmark         mantra benchmark-fit, a strong-scaling probe (#86)
+  mantra-document          the document catalog, layered checks, drafts and guided entry (#384)
   mantra-api               assembles the supported library surface
   mantra-cli               the mantra binary, a lib+bin writing through a Frontend; mantra project
   mantra-tui               the mantra-ui executable (#189, docs/tui.md); depends on mantra-cli, never the reverse

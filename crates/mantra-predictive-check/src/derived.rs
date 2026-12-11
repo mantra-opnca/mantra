@@ -52,6 +52,8 @@ pub const DERIVED_METRIC_VPC_SUMMARY_SCHEMA: &str = "mantra.derived-metric-vpc-s
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EndpointMetrics {
+    /// The endpoint whose visits the series and metrics are computed on, each endpoint once;
+    /// continuous or discrete, a time-to-event endpoint refused.
     pub endpoint: String,
     /// Declared series (`docs/derived-metrics.md`); a reference is an `observed_schedule_value`, a
     /// declared covariate or a declared series, never a `trajectory_value`.
@@ -74,19 +76,30 @@ pub struct EndpointMetrics {
 pub enum EventSource {
     /// A derived event-time metric (`first_attainment`, `first_sustained_attainment`,
     /// `time_to_condition`), or the start of the first counted episode of an `episodes` metric.
-    Metric { metric: String },
+    Metric {
+        /// The id of a declared `first_attainment`, `first_sustained_attainment`,
+        /// `time_to_condition` or `episodes` metric; interval detection is refused.
+        metric: String,
+    },
     /// A time-to-event endpoint of the model, one record per subject: its value is the event
     /// time, and a record censored above its limit is right-censored there.
-    EndpointEventTime { endpoint: String },
+    EndpointEventTime {
+        /// The model's time-to-event endpoint, one record per subject.
+        endpoint: String,
+    },
     /// The earliest of several events (a composite): the earliest event time, right-censored at
     /// the earliest censoring where that comes first.
-    FirstOf { sources: Vec<EventSource> },
+    FirstOf {
+        /// The events composed, at least two.
+        sources: Vec<EventSource>,
+    },
 }
 
 /// An event and the name its incidence is reported under.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NamedEvent {
+    /// The name the cause's incidence is reported under, unique within its view.
     pub name: String,
     pub source: EventSource,
 }
@@ -98,33 +111,56 @@ pub enum View {
     /// A declared series of `endpoint` (the endpoint's own values where absent) at every visit, as
     /// a VPC of its quantiles over x.
     Series {
+        /// The view's name, unique over the request: the summary's `endpoint`, and what
+        /// `plot vpc --view` selects.
         name: String,
+        /// One of the `derived` endpoints.
         endpoint: String,
+        /// A series declared for `endpoint`; absent, the endpoint's own values, which keep their
+        /// censoring at the endpoint group's `simulated_lloq`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         series: Option<String>,
+        /// The x axis: `time`, or `time_after_dose` (a record with no dose at or before it is
+        /// excluded by name).
         x: XVariable,
         binning: Binning,
+        /// The percentiles compared, in (0, 1).
         quantiles: Vec<f64>,
+        /// Fewer records in a bin leave its percentiles undefined; at least one.
         minimum_records: usize,
     },
     /// The cumulative incidence of `event`, against `competing` events where declared, read at
     /// `times`.
     Incidence {
+        /// The view's name, unique over the request; what `plot vpc --view` selects.
         name: String,
         event: NamedEvent,
+        /// Competing events, each its own cause by Aalen-Johansen, never `1 - KM` with the others
+        /// censored; absent, the event's incidence is Kaplan-Meier, `1 - S`.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         competing: Vec<NamedEvent>,
+        /// The times the incidence is read at, one or more, finite and strictly increasing.
         times: Vec<f64>,
         /// Outcomes beyond it are censored at it, observed and simulated alike.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         administrative_censoring: Option<f64>,
     },
     /// The share of subjects whose indicator `metric` holds, of those it is decided for.
-    Proportion { name: String, metric: String },
+    Proportion {
+        /// The view's name, unique over the request; what `plot vpc --view` selects.
+        name: String,
+        /// The id of a declared indicator metric (`condition_at_time`, `any_condition`,
+        /// `all_condition`); undecided and failed subjects are counted.
+        metric: String,
+    },
     /// The quantiles over subjects of a scalar, time, fraction or count `metric`.
     Distribution {
+        /// The view's name, unique over the request; what `plot vpc --view` selects.
         name: String,
+        /// The id of a declared scalar, time, fraction or count metric; subjects without a
+        /// value are counted.
         metric: String,
+        /// The quantiles over subjects compared, in (0, 1).
         quantiles: Vec<f64>,
     },
 }
@@ -149,6 +185,8 @@ pub struct DerivedMetricVpcRequest {
     pub schema_version: String,
     /// What is derived from each endpoint's visits.
     pub derived: Vec<EndpointMetrics>,
+    /// The comparisons made, one or more, each named once: a series VPC, a cumulative
+    /// incidence, a proportion of subjects or a distribution over subjects.
     pub views: Vec<View>,
     /// Time-to-event endpoints whose event ends a subject's follow-up (death, dropout).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -156,6 +194,8 @@ pub struct DerivedMetricVpcRequest {
     pub quantile_type: QuantileType,
     /// The level of each replicate interval.
     pub interval: f64,
+    /// Strata by a subject's baseline covariate, reported in the declaration's order; absent,
+    /// every subject is in one stratum.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stratify: Option<Stratify>,
     /// The subjects compared, by baseline covariate conditions alone: the metrics are read from
@@ -165,7 +205,11 @@ pub struct DerivedMetricVpcRequest {
     /// The derived-metric numerical policy; its default where absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub numerics: Option<NumericsPolicy>,
+    /// What the simulations assume of visits, follow-up and dropout, printed on the figure.
+    /// Required.
     pub design_assumptions: String,
+    /// What an absent simulated subject-replicate does: `keep_in_denominator` counts it,
+    /// `refuse` refuses the check.
     pub failure_policy: FailurePolicy,
 }
 

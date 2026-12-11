@@ -33,9 +33,16 @@ pub const CATEGORICAL_VPC_SUMMARY_SCHEMA: &str = "mantra.categorical-vpc-summary
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Categories {
     /// Each declared value its own category; any other value is refused by name.
-    Levels { levels: Vec<f64> },
+    Levels {
+        /// The values the endpoint takes, at least two, distinct and finite, in the order the
+        /// categories are reported; ascending where `statistic` is `at_least`.
+        levels: Vec<f64>,
+    },
     /// Each count `0, 1, ..., maximum - 1` its own category and `>= maximum` the last.
-    Counts { maximum: u32 },
+    Counts {
+        /// The count at and above which every value shares the last category; at least one.
+        maximum: u32,
+    },
 }
 
 impl Categories {
@@ -87,15 +94,32 @@ fn is_proportion(s: &CategoricalStatistic) -> bool {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum CategoricalBinning {
     /// Declared edges, ascending; a record outside them is excluded by name.
-    Edges { edges: Vec<f64>, closed: Closed },
+    Edges {
+        /// The bin edges on x, at least two and strictly increasing.
+        edges: Vec<f64>,
+        /// Which end of a bin is closed: `left` is `[a, b)` with the last bin `[a, b]`, `right`
+        /// the mirror.
+        closed: Closed,
+    },
     /// `bins` bins with edges at the type-7 quantiles of the stratum's x values, left-closed.
-    EqualCount { bins: usize },
+    EqualCount {
+        /// The number of bins in each stratum, at least one; tied edges are merged.
+        bins: usize,
+    },
     /// Each distinct x value its own bin, at most `maximum` of them.
-    DistinctX { maximum: usize },
+    DistinctX {
+        /// The most distinct x values a stratum may have; more refuse the check, naming edges or
+        /// equal-count bins instead.
+        maximum: usize,
+    },
     /// No bins: each category's proportion a smooth function of x, evaluated at `grid_points`
     /// evenly spaced x values from the stratum's least to its greatest.
     Binless {
+        /// How the proportions are smoothed over x, the same setting on the observed records and
+        /// in every replicate.
         method: CategoricalSmoother,
+        /// The number of evenly spaced x values the smooth is read at, from the stratum's least x
+        /// to its greatest; at least two.
         grid_points: usize,
     },
 }
@@ -122,14 +146,19 @@ pub enum CategoricalSmoother {
     /// At each x, the share of the stratum's Gaussian kernel weight (in x) on the records of
     /// each category, over the present values; Kish's effective number of records is the
     /// denominator `minimum_records` is held to.
-    KernelProportion { bandwidth: Bandwidth },
+    KernelProportion {
+        /// The Gaussian kernel's bandwidth in x: declared, or Silverman's rule on the stratum's x.
+        bandwidth: Bandwidth,
+    },
     /// A multinomial logit whose every category's log-odds is a cubic P-spline with
     /// `coefficients` coefficients on equally spaced knots over the stratum's x range, the
     /// categories' coefficients summing to zero (no reference category), minimizing the negative
     /// log-likelihood plus `lambda / 2` times every category's sum of squared second differences.
     /// `lambda` is chosen on the observed records and used for every replicate.
     PenalizedMultinomialLogit {
+        /// The number of cubic P-spline coefficients of each category's log-odds; at least four.
         coefficients: usize,
+        /// The smoothing parameter: declared, or chosen by AIC on the observed records.
         lambda: LogitLambda,
     },
 }
@@ -138,10 +167,18 @@ pub enum CategoricalSmoother {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum LogitLambda {
     /// One declared smoothing parameter.
-    Value { lambda: f64 },
+    Value {
+        /// The smoothing parameter, finite and nonnegative, used for the observed records and
+        /// every replicate.
+        lambda: f64,
+    },
     /// The candidate with the least AIC on the observed records, `2 NLL + 2 edf` with
     /// `edf = tr((H + lambda S)^-1 H)`, `H` the likelihood's information at the fit.
-    Aic { candidates: Vec<f64> },
+    Aic {
+        /// The candidate values, one or more, finite and nonnegative; a choice at the least or
+        /// greatest is noted.
+        candidates: Vec<f64>,
+    },
 }
 
 /// `mantra.categorical-vpc-request/v1alpha1`.
@@ -151,8 +188,12 @@ pub enum LogitLambda {
 pub struct CategoricalVpcRequest {
     /// Always `mantra.categorical-vpc-request/v1alpha1`.
     pub schema_version: String,
+    /// The discrete endpoint checked; required where the model has more than one, absent the
+    /// model's only endpoint.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoint: Option<String>,
+    /// The x axis: `time`, or `time_after_dose` (a record with no dose at or before it is
+    /// excluded by name).
     pub x: XVariable,
     /// Edges, equal-count or distinct-x bins, or a binless smooth.
     pub binning: CategoricalBinning,
@@ -162,15 +203,24 @@ pub struct CategoricalVpcRequest {
     pub statistic: CategoricalStatistic,
     /// The sample quantile definition of the interval across replicates and of each bin's x.
     pub quantile_type: QuantileType,
+    /// The level of the interval of each simulated proportion across replicates, in (0, 1).
     pub interval: f64,
+    /// Strata by a subject's baseline covariate, reported in the declaration's order; absent,
+    /// every record is in one stratum.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stratify: Option<Stratify>,
     /// The records compared (`docs/vpc.md`, "Selecting records"): a time window, dose numbers
     /// and baseline covariate levels, applied alike to the observed and the simulated side.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub select: Option<crate::selection::RecordSelection>,
+    /// Fewer values on a side leave that side's proportions undefined; a binless kernel
+    /// proportion holds Kish's effective number of records to it. At least one.
     pub minimum_records: usize,
+    /// What the simulations assume of dosing, sampling and dropout, printed on the figure.
+    /// Required.
     pub design_assumptions: String,
+    /// What an absent simulated value does: `keep_in_denominator` leaves it out of that
+    /// replicate's denominator and counts it, `refuse` refuses the check.
     pub failure_policy: FailurePolicy,
 }
 

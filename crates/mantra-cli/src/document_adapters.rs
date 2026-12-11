@@ -1,0 +1,1046 @@
+//! What each registered contract's owner contributes to the document service (issue #384): the
+//! owner's reader and rules, the context they check against, the command arguments that consume
+//! the contract, and its presentation hints. Every function here calls an existing owner; none
+//! restates a rule.
+
+use super::*;
+use mantra_api::predictive_check::{self as check, DesignRequest};
+use mantra_document::catalog::{Consumer, Context, ContextRole, Declared, Entry, Role, Typed};
+use mantra_document::check::{CheckReport, DOCUMENT_CHECK_SCHEMA};
+use mantra_document::hints::{FieldHint, Hints, Suggest};
+use mantra_document::{Diagnostic, Layer};
+
+/// The command arguments that read each contract, by catalog key. `*` is every command with an
+/// argument of that id. Every path argument of the command spec is here or in
+/// [`NOT_A_DOCUMENT`] (a test holds both ways).
+pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
+    (
+        "document-draft",
+        &[
+            ("document new", "draft"),
+            ("document open", "draft"),
+            ("document set", "draft"),
+            ("document unset", "draft"),
+            ("document choose", "draft"),
+            ("document insert", "draft"),
+            ("document remove", "draft"),
+            ("document move", "draft"),
+            ("document import", "draft"),
+            ("document apply", "draft"),
+            ("document status", "draft"),
+            ("document export", "draft"),
+            ("document prompt", "draft"),
+            ("document build", "draft"),
+        ],
+    ),
+    (
+        "model-package",
+        &[
+            ("*", "model"),
+            ("*", "model_a"),
+            ("*", "model_b"),
+            ("frem construct", "package"),
+            ("benchmark-fit", "start_package"),
+            ("postre decide", "exported_model"),
+        ],
+    ),
+    (
+        "events",
+        &[
+            ("*", "events"),
+            ("vpc", "reference_events"),
+            ("mie-be", "scenario"),
+        ],
+    ),
+    (
+        "data-binding",
+        &[("bind-data", "binding"), ("project add-data", "binding")],
+    ),
+    ("unit-definitions", &[("*", "unit_definitions")]),
+    ("held-parameter-request", &[("*", "held_request")]),
+    (
+        "population-prior",
+        &[
+            ("fit", "population_prior"),
+            ("prior check", "request"),
+            ("prior predictive", "request"),
+        ],
+    ),
+    ("model-composition", &[("*", "composition")]),
+    ("composition-stage", &[("compose-stage", "request")]),
+    ("segmentation-request", &[("*", "segmentation_request")]),
+    (
+        "ordered-time-request",
+        &[("inspect-segmentation", "ordered_time")],
+    ),
+    ("imm-request", &[("imm", "imm_request")]),
+    ("simulation-draws", &[("simulate", "supplied_draws")]),
+    ("derived-metric-request", &[("metrics", "request")]),
+    (
+        "output-trace-request",
+        &[("outputs", "request"), ("fit", "output_trace_request")],
+    ),
+    ("decision-request", &[("design", "request")]),
+    (
+        "experimental-design-request",
+        &[("design-sampling", "request")],
+    ),
+    (
+        "mie-bioequivalence-design-request",
+        &[("design-mie-be", "request")],
+    ),
+    ("surface-exploration-request", &[("explore", "request")]),
+    (
+        "local-sensitivity-request",
+        &[("explore-sensitivity", "request")],
+    ),
+    (
+        "vpc-request",
+        &[
+            ("vpc", "request"),
+            ("project starter-plotset", "vpc_request"),
+        ],
+    ),
+    (
+        "categorical-vpc-request",
+        &[
+            ("vpc", "request"),
+            ("project starter-plotset", "vpc_request"),
+        ],
+    ),
+    (
+        "survival-vpc-request",
+        &[
+            ("vpc", "request"),
+            ("project starter-plotset", "vpc_request"),
+        ],
+    ),
+    (
+        "derived-metric-vpc-request",
+        &[
+            ("vpc", "request"),
+            ("project starter-plotset", "vpc_request"),
+        ],
+    ),
+    ("nca-check-request", &[("nca-check", "request")]),
+    ("geometry-request", &[("geometry", "request")]),
+    ("identifiability-request", &[("identifiability", "request")]),
+    ("causal-er-request", &[("causal-er", "request")]),
+    ("mie-bioequivalence-request", &[("mie-be", "request")]),
+    ("fit-benchmark-request", &[("benchmark-fit", "request")]),
+    (
+        "parameter-uncertainty-request",
+        &[("uncertainty", "request"), ("fit", "uncertainty_request")],
+    ),
+    (
+        "occasion-parameter-uncertainty-request",
+        &[("uncertainty", "request"), ("fit", "uncertainty_request")],
+    ),
+    (
+        "group-parameter-uncertainty-request",
+        &[("uncertainty", "request"), ("fit", "uncertainty_request")],
+    ),
+    (
+        "group-occasion-parameter-uncertainty-request",
+        &[("uncertainty", "request"), ("fit", "uncertainty_request")],
+    ),
+    ("sir-request", &[("sir", "request")]),
+    ("global-search-request", &[("fit", "search_request")]),
+    ("group-lasso-request", &[("fit", "group_lasso_request")]),
+    ("fit-stage-request", &[("fit", "stage_request")]),
+    ("fit-pipeline-request", &[("fit-pipeline", "request")]),
+    ("screening-request", &[("screen-models", "request")]),
+    (
+        "covariate-screening-request",
+        &[("screen-covariates", "request")],
+    ),
+    (
+        "covariate-search-request",
+        &[("search-covariates", "request")],
+    ),
+    (
+        "held-out-density-request",
+        &[("held-out-density", "request")],
+    ),
+    (
+        "occasion-diagnostics-request",
+        &[("diagnostics", "occasion_diagnostics_request")],
+    ),
+    (
+        "group-diagnostics-request",
+        &[("diagnostics", "group_diagnostics_request")],
+    ),
+    (
+        "group-occasion-diagnostics-request",
+        &[("diagnostics", "group_occasion_diagnostics_request")],
+    ),
+    ("tuning-request", &[("project tune", "request")]),
+    (
+        "frem-construction-request",
+        &[("frem construct", "request")],
+    ),
+    ("frem-report-request", &[("frem report", "request")]),
+    ("frem-prediction-request", &[("frem predict", "request")]),
+    (
+        "postre-request",
+        &[
+            ("postre bank", "request"),
+            ("postre surface", "request"),
+            ("postre select", "request"),
+            ("postre stepwise", "request"),
+            ("postre lasso", "request"),
+            ("postre full-model", "request"),
+            ("postre frem", "request"),
+            ("postre search", "request"),
+            ("postre projpred", "request"),
+            ("postre library", "request"),
+            ("postre refit", "request"),
+            ("postre export", "request"),
+            ("postre decide", "request"),
+        ],
+    ),
+    (
+        "effect-sample-request",
+        &[("propose-effect sample", "request")],
+    ),
+    (
+        "effect-proposal-request",
+        &[("propose-effect propose", "request")],
+    ),
+    (
+        "effect-refit-request",
+        &[("propose-effect refit", "request")],
+    ),
+    ("population-description", &[("*", "population")]),
+    (
+        "aggregation-request",
+        &[
+            ("aggregate check", "request"),
+            ("aggregate moments", "request"),
+            ("aggregate evaluate", "request"),
+            ("aggregate fit", "request"),
+            ("aggregate simulate", "request"),
+        ],
+    ),
+    (
+        "model-discrimination-request",
+        &[
+            ("discriminate check", "request"),
+            ("discriminate apply", "request"),
+            ("discriminate study", "request"),
+            ("discriminate mapped", "request"),
+            ("discriminate parametric", "request"),
+            ("discriminate geometry", "request"),
+        ],
+    ),
+    ("execution-profile", &[("*", "profile")]),
+    (
+        "design-comparison-certificate",
+        &[("design-sampling", "certificates")],
+    ),
+    (
+        "plot-spec",
+        &[
+            ("plot render", "spec"),
+            ("plot validate", "spec"),
+            ("plot migrate", "spec"),
+            ("plot frames", "spec"),
+        ],
+    ),
+    ("plot-theme", &[("project add-theme", "theme")]),
+    (
+        "plotset",
+        &[
+            ("project validate-plotset", "plotset"),
+            ("project add-plotset", "plotset"),
+        ],
+    ),
+    (
+        "vpc-summary",
+        &[("plot vpc", "source"), ("plot vpc", "against")],
+    ),
+    ("nca-check-summary", &[("plot nca-check", "source")]),
+];
+
+/// Why a path argument names no registered contract to build, by command and argument id (`*`:
+/// any command). `result` arguments read what another command wrote (a report, or the run bundle
+/// holding it): read-only artifacts, never authored. `unregistered` arguments read JSON that no
+/// registered schema describes yet; the coverage matrix lists them.
+pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
+    // Written, never read.
+    ("*", "output", "output"),
+    ("*", "report_output", "output"),
+    ("*", "out_dir", "directory"),
+    ("*", "output_dir", "directory"),
+    ("*", "export_dir", "directory"),
+    ("*", "draws_output", "output"),
+    ("*", "bank_output", "output"),
+    ("*", "held_output", "output"),
+    ("*", "output_model", "output"),
+    ("*", "output_prior", "output"),
+    ("*", "output_held", "output"),
+    ("*", "uncertainty_output", "output"),
+    ("*", "record", "output"),
+    ("propose-effect lower", "operations", "output"),
+    ("propose-effect refit", "models", "directory"),
+    ("design-mie-be", "studies", "directory"),
+    ("project extract", "model_file", "output"),
+    ("project export", "archive", "output"),
+    // Stores, directories, archives and executables.
+    ("*", "project", "store"),
+    ("*", "jobs_root", "store"),
+    ("fit", "search_project", "store"),
+    ("*", "dir", "directory"),
+    ("project import", "into", "directory"),
+    ("project import", "archive", "archive"),
+    ("verify-bundle", "bundle_dir", "bundle"),
+    ("nca-check", "opnca", "executable"),
+    // A rendered figure (SVG or PNG) whose embedded project figure id is read.
+    ("project verify-figure", "file", "rendered_figure"),
+    ("project resolve-figure", "file", "rendered_figure"),
+    // Tables.
+    ("bind-data", "source", "csv"),
+    ("project add-data", "source", "csv"),
+    // A batch of `mantra model` operations: that command's own file, never a contract here.
+    ("*", "to_batch", "model_operations"),
+    // The document service's own subjects: any registered contract.
+    ("document show", "file", "any_document"),
+    ("document check", "file", "any_document"),
+    ("document open", "file", "any_document"),
+    ("document migrate", "file", "any_document"),
+    ("document build", "file", "any_document"),
+    // Any JSON value, placed whole: the expert's escape hatch.
+    ("document import", "json", "any_json"),
+    // A JSON array of a draft's operations (`mantra.document-draft`'s `operations`).
+    ("document apply", "ops", "document_operations"),
+    // What another command wrote, read back.
+    ("*", "bundle", "result"),
+    ("*", "fit", "result"),
+    ("*", "fit_result", "result"),
+    ("*", "upstream_fit", "result"),
+    ("*", "resume", "result"),
+    ("*", "simulation", "result"),
+    ("*", "reference_simulation", "result"),
+    ("*", "checkpoint", "result"),
+    ("*", "posterior_sample", "result"),
+    ("*", "parameter_uncertainty_report", "result"),
+    ("*", "support_distribution", "result"),
+    ("*", "fit_report", "result"),
+    ("*", "calibration", "result"),
+    ("*", "bank", "result"),
+    ("*", "parent", "result"),
+    ("*", "proposal", "result"),
+    ("*", "source", "result"),
+    ("*", "sources", "result"),
+    ("*", "uncertainty", "result"),
+    ("*", "points", "result"),
+    ("*", "metric", "result"),
+    ("*", "against", "result"),
+    ("*", "selection", "result"),
+    ("*", "report", "result"),
+    ("mie-be", "sir_report", "result"),
+    ("objective-decomposition", "input", "result"),
+    ("propose-effect propose", "samples", "result"),
+    ("postre decide", "export", "result"),
+    ("postre decide", "reference", "result"),
+    ("plot observations", "diagnostics", "result"),
+    ("plot observations", "trace", "result"),
+    ("plot covariate-effects", "draws", "result"),
+    ("project add-model", "imported_from", "result"),
+    ("project add-model", "certificate", "result"),
+    ("project submit", "step", "result"),
+    ("project record-attempt", "job", "result"),
+    ("fit", "latent_seed", "result"),
+    ("outputs", "evaluation", "result"),
+    // JSON a command reads that no registered schema describes yet.
+    ("*", "theme_patch", "unregistered"),
+    ("project add-theme", "patches", "unregistered"),
+    ("model-events", "random_effects", "unregistered"),
+    ("design", "point", "unregistered"),
+    ("information", "louis_request", "unregistered"),
+    ("fit", "fisher_rao_request", "unregistered"),
+    ("fit", "its_request", "unregistered"),
+    ("fit", "saem_request", "unregistered"),
+    ("fit", "importance_request", "unregistered"),
+    ("fit", "importance_em_request", "unregistered"),
+    ("fit", "sampling_request", "unregistered"),
+    ("fit", "support_request", "unregistered"),
+];
+
+/// The category [`NOT_A_DOCUMENT`] gives a path argument, where it gives one: the command's own
+/// row first, then the `*` row.
+pub(crate) fn not_a_document(command: &str, argument: &str) -> Option<&'static str> {
+    NOT_A_DOCUMENT
+        .iter()
+        .find(|(c, a, _)| *a == argument && *c == command)
+        .or_else(|| {
+            NOT_A_DOCUMENT
+                .iter()
+                .find(|(c, a, _)| *a == argument && *c == "*")
+        })
+        .map(|(_, _, category)| *category)
+}
+
+/// Adds the owner's functions, context, consumers and hints to a registered entry.
+pub(crate) fn attach(entry: &mut Entry) {
+    if let Some((_, consumers)) = CONSUMERS.iter().find(|(key, _)| *key == entry.key) {
+        entry.consumers = consumers
+            .iter()
+            .map(|(command, argument)| Consumer::new(command, argument))
+            .collect();
+    }
+    match entry.key.as_str() {
+        "model-package" => model_package(entry),
+        "events" => events(entry),
+        "data-binding" => data_binding(entry),
+        "vpc-request" => vpc_family(entry, |v| {
+            Ok(DesignOwned::Continuous(serde_json::from_value(v.clone())?))
+        }),
+        "categorical-vpc-request" => vpc_family(entry, |v| {
+            Ok(DesignOwned::Categorical(serde_json::from_value(v.clone())?))
+        }),
+        "survival-vpc-request" => vpc_family(entry, |v| {
+            Ok(DesignOwned::Survival(serde_json::from_value(v.clone())?))
+        }),
+        "derived-metric-vpc-request" => {
+            vpc_family(entry, |v| {
+                Ok(DesignOwned::Derived(serde_json::from_value(v.clone())?))
+            });
+            // Its endpoints are named inside its series rules, not in one field.
+            entry.hints = Hints::default();
+        }
+        "plot-spec" => plot_spec(entry),
+        "plot-theme" => plot_theme(entry),
+        "plotset" => plotset(entry),
+        "mie-bioequivalence-request" => mie_bioequivalence(entry),
+        "population-prior" => population_prior(entry),
+        _ => {}
+    }
+}
+
+// ---- helpers ---------------------------------------------------------------------------------
+
+/// An owner's message as a diagnostic. A message that opens with a field path (`plots: ...`,
+/// `layers[0].x: ...`) is placed at that field's pointer; any other stays at the root.
+fn owner_message(code: &str, layer: Layer, message: &str) -> Diagnostic {
+    let (pointer, text) = match message.split_once(": ") {
+        Some((path, rest)) if is_field_path(path) => (dotted_pointer(path), rest),
+        _ => (String::new(), message),
+    };
+    Diagnostic::error(code, layer, &pointer, text)
+}
+
+fn is_field_path(path: &str) -> bool {
+    path.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && path
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '[' | ']'))
+}
+
+/// `layers[0].x` as `/layers/0/x`.
+fn dotted_pointer(path: &str) -> String {
+    let mut tokens = Vec::new();
+    for part in path.split('.') {
+        match part.find('[') {
+            None => tokens.push(part.to_string()),
+            Some(open) => {
+                tokens.push(part[..open].to_string());
+                let mut rest = &part[open..];
+                while let Some(stripped) = rest.strip_prefix('[') {
+                    let Some(close) = stripped.find(']') else {
+                        break;
+                    };
+                    tokens.push(stripped[..close].to_string());
+                    rest = &stripped[close + 1..];
+                }
+            }
+        }
+    }
+    tokens
+        .iter()
+        .map(|t| format!("/{}", mantra_document::pointer::escape(t)))
+        .collect()
+}
+
+fn supplied<'c>(context: &'c Context, name: &str) -> Option<&'c Path> {
+    context.supplied.get(name).map(PathBuf::as_path)
+}
+
+fn read_supplied(path: &Path) -> std::result::Result<Vec<u8>, String> {
+    fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))
+}
+
+/// A context artifact that could not be read as its role.
+fn unreadable(role: &str, message: impl std::fmt::Display) -> Diagnostic {
+    Diagnostic::error(
+        "context_unreadable",
+        Layer::Context,
+        "",
+        format!("--context {role}: {message}"),
+    )
+}
+
+/// The model's plan for the population, as the commands compile it: the package's own
+/// compilation with series-backed covariates bound to the events' declarations. A refusal is the
+/// diagnostic the context layer reports, whole.
+#[allow(clippy::result_large_err)]
+fn plan_for(
+    model_path: &Path,
+    events_path: &Path,
+) -> std::result::Result<(model::ExecutableModelPlan, data::SegmentedPopulation), Diagnostic> {
+    let bytes = read_supplied(model_path).map_err(|e| unreadable("model", e))?;
+    let package = model::load_model_package(&bytes)
+        .map_err(|e| unreadable("model", e))?
+        .package;
+    let bytes = read_supplied(events_path).map_err(|e| unreadable("events", e))?;
+    let loaded = data::load_event_document(&bytes).map_err(|e| unreadable("events", e))?;
+    let population =
+        data::compile_event_document(&loaded.document).map_err(|e| unreadable("events", e))?;
+    let plan = package.compile().map_err(|e| unreadable("model", e))?;
+    let plan = engine::covariates::bind_series_backed_covariates(plan, &population.declarations)
+        .map_err(|e| unreadable("model", e))?;
+    Ok((plan, population))
+}
+
+fn hint(at: &str, label: &str, group: &str, order: i32) -> FieldHint {
+    FieldHint {
+        at: at.into(),
+        label: Some(label.into()),
+        group: Some(group.into()),
+        order: Some(order),
+        ..FieldHint::default()
+    }
+}
+
+// ---- owners ----------------------------------------------------------------------------------
+
+fn model_package(entry: &mut Entry) {
+    entry.declared = Declared::Specialized("mantra model");
+    entry.legacy_versions = vec![
+        model::V1ALPHA4_MODEL_PACKAGE_SCHEMA.into(),
+        model::PREVIOUS_MODEL_PACKAGE_SCHEMA.into(),
+        model::LEGACY_MODEL_PACKAGE_SCHEMA.into(),
+    ];
+    entry.owner.typed = Some(Box::new(|value| {
+        let bytes = serde_json::to_vec(value).map_err(|e| e.to_string())?;
+        let loaded = model::load_model_package(&bytes).map_err(|e| e.to_string())?;
+        Ok(Typed {
+            notices: loaded
+                .migration
+                .map(|m| {
+                    vec![format!(
+                        "read as {} by migrating {} in memory ({} steps)",
+                        m.to_schema,
+                        m.from_schema,
+                        m.applied_steps.len()
+                    )]
+                })
+                .unwrap_or_default(),
+        })
+    }));
+}
+
+fn events(entry: &mut Entry) {
+    entry.legacy_versions = vec![
+        data::V1ALPHA4_EVENTS_SCHEMA.into(),
+        data::PREVIOUS_EVENTS_SCHEMA.into(),
+        data::OLDER_EVENTS_SCHEMA.into(),
+        data::LEGACY_EVENTS_SCHEMA.into(),
+    ];
+    entry.owner.typed = Some(Box::new(|value| {
+        let bytes = serde_json::to_vec(value).map_err(|e| e.to_string())?;
+        let loaded = data::load_event_document(&bytes).map_err(|e| e.to_string())?;
+        let mut notices = Vec::new();
+        if loaded.migration.source_version != loaded.migration.target_version {
+            notices.push(format!(
+                "read as {} by migrating {} in memory",
+                loaded.migration.target_version, loaded.migration.source_version
+            ));
+        }
+        Ok(Typed { notices })
+    }));
+    entry.owner.standalone = Some(Box::new(|value| {
+        let Ok(bytes) = serde_json::to_vec(value) else {
+            return Vec::new();
+        };
+        match data::load_event_document(&bytes)
+            .and_then(|loaded| data::compile_event_document(&loaded.document))
+        {
+            Ok(_) => Vec::new(),
+            Err(e) => vec![owner_message(
+                "events_invalid",
+                Layer::Standalone,
+                &e.to_string(),
+            )],
+        }
+    }));
+}
+
+fn data_binding(entry: &mut Entry) {
+    entry.legacy_versions = vec![data::PREVIOUS_DATA_BINDING_SCHEMA.into()];
+    entry.context = vec![
+        ContextRole::new(
+            "data",
+            "the CSV the profile binds: bound in memory, nothing written (headers, ambiguous \
+             simultaneous events, contradictory record states)",
+        ),
+        ContextRole::new(
+            "unit_definitions",
+            "the mantra.unit-definitions document the profile names by digest",
+        ),
+    ];
+    entry.owner.standalone = Some(Box::new(|value| {
+        let Ok(profile) = serde_json::from_value::<data::DataBindingProfile>(value.clone()) else {
+            return Vec::new();
+        };
+        if let Some(named) = &profile.unit_definitions {
+            // The profile's rules include its pairing with the document it names: they are
+            // checked with that document, in the context layer.
+            return vec![Diagnostic::notice(
+                "needs_context",
+                Layer::Standalone,
+                "/unit_definitions",
+                format!(
+                    "the profile names unit definitions {}; its rules are checked with \
+                     --context unit_definitions=PATH",
+                    named.digest
+                ),
+            )];
+        }
+        match profile.validate() {
+            Ok(()) => Vec::new(),
+            Err(e) => vec![owner_message(
+                "binding_invalid",
+                Layer::Standalone,
+                &e.to_string(),
+            )],
+        }
+    }));
+    entry.owner.context = Some(Box::new(|value, context| {
+        let profile = serde_json::from_value::<data::DataBindingProfile>(value.clone())
+            .map_err(|e| e.to_string())?;
+        let definitions = match supplied(context, "unit_definitions") {
+            None => None,
+            Some(path) => {
+                let bytes = read_supplied(path)?;
+                match serde_json::from_slice::<types::unit_definitions::UnitDefinitions>(&bytes) {
+                    Ok(document) => Some(document),
+                    Err(e) => return Ok(vec![unreadable("unit_definitions", e)]),
+                }
+            }
+        };
+        let mut out = Vec::new();
+        if profile.unit_definitions.is_some() || definitions.is_some() {
+            let checked = types::unit_definitions::ResolvedUnitDefinitions::from_optional(
+                definitions.as_ref(),
+            )
+            .map_err(|e| e.to_string())
+            .and_then(|resolved| profile.validate_with(&resolved).map_err(|e| e.to_string()));
+            if let Err(message) = checked {
+                out.push(owner_message("binding_invalid", Layer::Context, &message));
+            }
+        }
+        if let Some(path) = supplied(context, "data") {
+            let source = read_supplied(path)?;
+            let bytes = serde_json::to_vec(value).map_err(|e| e.to_string())?;
+            let outcome = data::bind_csv_profile_bytes_with_definitions(
+                &bytes,
+                &source,
+                definitions.as_ref(),
+            );
+            for diagnostic in &outcome.report.diagnostics {
+                if diagnostic.status == types::Status::Ok {
+                    continue;
+                }
+                let mut message = diagnostic.message.clone();
+                if !diagnostic.context.is_empty() {
+                    let detail: Vec<String> = diagnostic
+                        .context
+                        .iter()
+                        .map(|(k, v)| format!("{k}={v}"))
+                        .collect();
+                    message = format!("{message} ({})", detail.join(", "));
+                }
+                out.push(match diagnostic.status {
+                    types::Status::Warning => {
+                        Diagnostic::notice(&diagnostic.code, Layer::Context, "", message)
+                    }
+                    _ => Diagnostic::error(&diagnostic.code, Layer::Context, "", message),
+                });
+            }
+            if outcome.document.is_none() && !out.iter().any(Diagnostic::is_error) {
+                out.push(Diagnostic::error(
+                    "binding_failed",
+                    Layer::Context,
+                    "",
+                    "the data did not bind",
+                ));
+            }
+        }
+        Ok(out)
+    }));
+    entry.hints = Hints::default()
+        .field(hint("/schema_version", "Contract version", "identity", 0))
+        .field(hint("/id", "Profile id", "identity", 1))
+        .field(hint("/columns", "Columns", "columns", 10))
+        .field(hint("/units", "Units", "units", 20))
+        .field(hint("/timeline", "Timeline", "time", 30));
+    for column in [
+        "id",
+        "time",
+        "evid",
+        "amt",
+        "dv",
+        "mdv",
+        "cens",
+        "cens_direction",
+        "compartment",
+        "dur",
+        "rate",
+        "route",
+        "endpoint",
+        "lloq",
+        "uloq",
+        "order",
+        "nominal_time",
+        "addl",
+        "ii",
+        "exclusion_reason",
+    ] {
+        entry.hints.fields.push(FieldHint {
+            at: format!("/columns/{column}"),
+            group: Some("columns".into()),
+            suggest: Some(Suggest::CsvHeader),
+            ..FieldHint::default()
+        });
+    }
+}
+
+/// A VPC request of one family, read.
+enum DesignOwned {
+    Continuous(check::vpc::VpcRequest),
+    Categorical(check::categorical::CategoricalVpcRequest),
+    Survival(check::survival::SurvivalVpcRequest),
+    Derived(check::derived::DerivedMetricVpcRequest),
+}
+
+impl DesignOwned {
+    fn problems(&self) -> Vec<String> {
+        match self {
+            Self::Continuous(r) => r.problems(),
+            Self::Categorical(r) => r.problems(),
+            Self::Survival(r) => r.problems(),
+            Self::Derived(r) => r.problems(),
+        }
+    }
+
+    fn request(&self) -> DesignRequest<'_> {
+        match self {
+            Self::Continuous(r) => DesignRequest::Continuous(r),
+            Self::Categorical(r) => DesignRequest::Categorical(r),
+            Self::Survival(r) => DesignRequest::Survival(r),
+            Self::Derived(r) => DesignRequest::Derived(r),
+        }
+    }
+}
+
+type DesignReader = fn(&Value) -> std::result::Result<DesignOwned, serde_json::Error>;
+
+fn vpc_family(entry: &mut Entry, read: DesignReader) {
+    entry.context = vec![
+        ContextRole::new(
+            "model",
+            "the model the check is of (the fitted model's package)",
+        ),
+        ContextRole::new("events", "the observed events the check compares"),
+    ];
+    entry.owner.standalone = Some(Box::new(move |value| match read(value) {
+        Ok(request) => request
+            .problems()
+            .iter()
+            .map(|p| owner_message("request_invalid", Layer::Standalone, p))
+            .collect(),
+        Err(_) => Vec::new(),
+    }));
+    entry.owner.context = Some(Box::new(move |value, context| {
+        let request = read(value).map_err(|e| e.to_string())?;
+        let (Some(model_path), Some(events_path)) =
+            (supplied(context, "model"), supplied(context, "events"))
+        else {
+            return Ok(vec![Diagnostic::error(
+                "context_incomplete",
+                Layer::Context,
+                "",
+                "a VPC request is checked against its model and its events together: give \
+                 --context model=PATH and --context events=PATH",
+            )]);
+        };
+        let (plan, population) = match plan_for(model_path, events_path) {
+            Ok(both) => both,
+            Err(d) => return Ok(vec![d]),
+        };
+        Ok(
+            match check::check_design(&plan, &population, request.request()) {
+                Ok(_) => Vec::new(),
+                Err(message) => vec![owner_message(
+                    "design_incompatible",
+                    Layer::Context,
+                    &message,
+                )],
+            },
+        )
+    }));
+    entry.hints = Hints::default().field(FieldHint {
+        at: "/endpoint".into(),
+        suggest: Some(Suggest::ModelEndpoints),
+        ..FieldHint::default()
+    });
+}
+
+fn plot_spec(entry: &mut Entry) {
+    entry.legacy_versions = vec![plot::v1alpha1::PLOT_SPEC_V1ALPHA1.into()];
+    entry.owner.typed = Some(Box::new(|value| {
+        let bytes = serde_json::to_vec(value).map_err(|e| e.to_string())?;
+        let migrated = value.get("schema_version").and_then(Value::as_str)
+            == Some(plot::v1alpha1::PLOT_SPEC_V1ALPHA1);
+        match plot::read_figure(&bytes, mantra_api::plot_render::SUPPORTED_CAPABILITIES) {
+            // A figure whose content breaks the specification is read: its problems are the
+            // standalone layer's.
+            Ok(_) | Err(plot::ReadError::Invalid(_)) => Ok(Typed {
+                notices: if migrated {
+                    vec![format!(
+                        "read as {} by migrating {} in memory",
+                        plot::PLOT_SPEC_SCHEMA,
+                        plot::v1alpha1::PLOT_SPEC_V1ALPHA1
+                    )]
+                } else {
+                    Vec::new()
+                },
+            }),
+            Err(e) => Err(e.to_string()),
+        }
+    }));
+    entry.owner.standalone = Some(Box::new(|value| {
+        let Ok(bytes) = serde_json::to_vec(value) else {
+            return Vec::new();
+        };
+        match plot::read_figure(&bytes, mantra_api::plot_render::SUPPORTED_CAPABILITIES) {
+            Err(plot::ReadError::Invalid(problems)) => problems
+                .iter()
+                .map(|p| {
+                    let pointer = if is_field_path(&p.path) {
+                        dotted_pointer(&p.path)
+                    } else {
+                        String::new()
+                    };
+                    let message = if pointer.is_empty() && !p.path.is_empty() {
+                        format!("{}: {}", p.path, p.message)
+                    } else {
+                        p.message.clone()
+                    };
+                    Diagnostic::error("figure_invalid", Layer::Standalone, &pointer, message)
+                })
+                .collect(),
+            _ => Vec::new(),
+        }
+    }));
+    entry.owner.migrate = Some(Box::new(|value| {
+        let bytes = serde_json::to_vec(value).map_err(|e| e.to_string())?;
+        let figure = plot::read_figure(&bytes, mantra_api::plot_render::SUPPORTED_CAPABILITIES)
+            .map_err(|e| e.to_string())?;
+        serde_json::to_value(figure).map_err(|e| e.to_string())
+    }));
+}
+
+fn plot_theme(entry: &mut Entry) {
+    entry.owner.standalone = Some(Box::new(|value| {
+        match serde_json::from_value::<plot::Theme>(value.clone()) {
+            Ok(theme) => theme
+                .problems()
+                .iter()
+                .map(|p| owner_message("theme_invalid", Layer::Standalone, p))
+                .collect(),
+            Err(_) => Vec::new(),
+        }
+    }));
+}
+
+fn plotset(entry: &mut Entry) {
+    entry.context = vec![ContextRole::new(
+        "project",
+        "the project store the plotset is recorded in: its theme, runs and attempts resolved \
+         there, nothing written",
+    )];
+    entry.owner.standalone = Some(Box::new(|value| {
+        match serde_json::from_value::<project::Plotset>(value.clone()) {
+            Ok(document) => crate::figure_cli::check_plotset(&document)
+                .problems
+                .iter()
+                .map(|p| owner_message("plotset_invalid", Layer::Standalone, p))
+                .collect(),
+            Err(_) => Vec::new(),
+        }
+    }));
+    entry.owner.context = Some(Box::new(|value, context| {
+        let document =
+            serde_json::from_value::<project::Plotset>(value.clone()).map_err(|e| e.to_string())?;
+        let Some(root) = supplied(context, "project") else {
+            return Ok(Vec::new());
+        };
+        let store = match project::Store::open(root) {
+            Ok(store) => store,
+            Err(e) => return Ok(vec![unreadable("project", e)]),
+        };
+        // `prepare_plotset` resolves and stamps in memory; nothing is recorded.
+        let recorder = project::Recorder {
+            agent: project::Agent {
+                frontend: "mantra".into(),
+                user: None,
+            },
+            recorded_at: "1970-01-01T00:00:00Z".into(),
+        };
+        Ok(
+            match project::figures::prepare_plotset(&store, document, None, &recorder) {
+                Ok(_) => Vec::new(),
+                Err(e) => vec![owner_message(
+                    "plotset_unresolved",
+                    Layer::Context,
+                    &e.to_string(),
+                )],
+            },
+        )
+    }));
+}
+
+fn mie_bioequivalence(entry: &mut Entry) {
+    entry.owner.standalone = Some(Box::new(|value| {
+        match serde_json::from_value::<mantra_api::evidence::mie_be::MieBeRequest>(value.clone()) {
+            Ok(request) => match request.validate() {
+                Ok(()) => Vec::new(),
+                Err(e) => vec![owner_message(
+                    "request_invalid",
+                    Layer::Standalone,
+                    &e.to_string(),
+                )],
+            },
+            Err(_) => Vec::new(),
+        }
+    }));
+}
+
+fn population_prior(entry: &mut Entry) {
+    entry.context = vec![ContextRole::new(
+        "model",
+        "the model whose parameters the prior's factors name",
+    )];
+    entry.owner.context = Some(Box::new(|value, context| {
+        let document =
+            serde_json::from_value::<fit::population_prior::PopulationPriorDocument>(value.clone())
+                .map_err(|e| e.to_string())?;
+        let Some(path) = supplied(context, "model") else {
+            return Ok(Vec::new());
+        };
+        let package = match read_supplied(path)
+            .and_then(|b| model::load_model_package(&b).map_err(|e| e.to_string()))
+        {
+            Ok(loaded) => loaded.package,
+            Err(e) => return Ok(vec![unreadable("model", e)]),
+        };
+        let plan = match package.compile() {
+            Ok(plan) => plan,
+            Err(e) => return Ok(vec![unreadable("model", e)]),
+        };
+        Ok(
+            match fit::population_prior::check_population_prior(&document, &plan) {
+                Ok(_) => Vec::new(),
+                Err(e) => vec![owner_message(
+                    "prior_incompatible",
+                    Layer::Context,
+                    &e.to_string(),
+                )],
+            },
+        )
+    }));
+}
+
+/// The service's own contracts.
+pub(crate) fn service_entries() -> Result<Vec<Entry>> {
+    Ok([
+        document_catalog_reg::<CheckReport>(
+            Role::Output,
+            "document-check",
+            DOCUMENT_CHECK_SCHEMA,
+            "MANTRA document check",
+        )?,
+        document_catalog_reg::<mantra_document::view::View>(
+            Role::Output,
+            "document-view",
+            mantra_document::view::DOCUMENT_VIEW_SCHEMA,
+            "MANTRA document view",
+        )?,
+        document_catalog_reg::<mantra_document::catalog::CatalogListing>(
+            Role::Output,
+            "document-catalog",
+            mantra_document::catalog::DOCUMENT_CATALOG_SCHEMA,
+            "MANTRA document catalog",
+        )?,
+        {
+            let mut entry = document_catalog_reg::<mantra_document::draft::Draft>(
+                Role::Both,
+                "document-draft",
+                mantra_document::draft::DOCUMENT_DRAFT_SCHEMA,
+                "MANTRA document draft",
+            )?;
+            entry.declared = Declared::ReadOnly(
+                "written by `mantra document new` or `open` and changed by its operations",
+            );
+            entry
+        },
+        document_catalog_reg::<mantra_document::status::EditReport>(
+            Role::Output,
+            "document-edit",
+            mantra_document::status::DOCUMENT_EDIT_SCHEMA,
+            "MANTRA document edit",
+        )?,
+        document_catalog_reg::<mantra_document::status::Status>(
+            Role::Output,
+            "document-status",
+            mantra_document::status::DOCUMENT_STATUS_SCHEMA,
+            "MANTRA document status",
+        )?,
+        document_catalog_reg::<mantra_document::guided::Prompt>(
+            Role::Output,
+            "document-prompt",
+            mantra_document::guided::DOCUMENT_PROMPT_SCHEMA,
+            "MANTRA document guided-entry step",
+        )?,
+        document_catalog_reg::<mantra_document::status::ExportReport>(
+            Role::Output,
+            "document-export",
+            mantra_document::status::DOCUMENT_EXPORT_SCHEMA,
+            "MANTRA document export",
+        )?,
+    ]
+    .into_iter()
+    .map(|mut entry| {
+        attach(&mut entry);
+        entry
+    })
+    .collect())
+}
+
+fn document_catalog_reg<T: JsonSchema + serde::de::DeserializeOwned + 'static>(
+    role: Role,
+    key: &str,
+    id: &str,
+    title: &str,
+) -> Result<Entry> {
+    let schema = contract_schema::<T>(id, title)?;
+    let mut entry = Entry::new(key, role, std::any::type_name::<T>(), schema);
+    entry.deserialize = Some(Box::new(|value| {
+        serde_json::from_value::<T>(value.clone())
+            .map(|_| Typed::default())
+            .map_err(|error| error.to_string())
+    }));
+    Ok(entry)
+}

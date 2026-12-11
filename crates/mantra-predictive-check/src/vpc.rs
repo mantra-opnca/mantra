@@ -49,16 +49,33 @@ pub enum Closed {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Binning {
     /// Declared edges, ascending; a record outside them is excluded by name.
-    Edges { edges: Vec<f64>, closed: Closed },
+    Edges {
+        /// The bin edges on x, at least two and strictly increasing.
+        edges: Vec<f64>,
+        /// Which end of a bin is closed: `left` is `[a, b)` with the last bin `[a, b]`, `right`
+        /// the mirror.
+        closed: Closed,
+    },
     /// `bins` bins with edges at the type-7 quantiles of the stratum's x values (equal counts up
     /// to ties), left-closed.
-    EqualCount { bins: usize },
+    EqualCount {
+        /// The number of bins in each stratum, at least one; tied edges are merged.
+        bins: usize,
+    },
     /// Each distinct x value its own bin (a nominal-time design), at most `maximum` of them.
-    DistinctX { maximum: usize },
+    DistinctX {
+        /// The most distinct x values a stratum may have; more refuse the check, naming edges or
+        /// equal-count bins instead.
+        maximum: usize,
+    },
     /// No bins: each percentile a smooth function of x, evaluated at `grid_points` evenly spaced
     /// x values from the stratum's least to its greatest (`docs/vpc.md`, "Binless checks").
     Binless {
+        /// How each percentile is smoothed over x, the same setting on the observed records and
+        /// in every replicate.
         method: BinlessMethod,
+        /// The number of evenly spaced x values the smooth is read at, from the stratum's least x
+        /// to its greatest; at least two.
         grid_points: usize,
     },
 }
@@ -68,19 +85,29 @@ pub enum Binning {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum BinlessMethod {
     /// At each x, the weighted quantile of the stratum's values, Gaussian kernel weights in x.
-    KernelQuantile { bandwidth: Bandwidth },
+    KernelQuantile {
+        /// The Gaussian kernel's bandwidth in x: declared, or Silverman's rule on the stratum's x.
+        bandwidth: Bandwidth,
+    },
     /// Additive quantile regression (Jamsen et al. 2018; Koenker, Ng & Portnoy 1994): per
     /// percentile, the piecewise-linear function with knots at the distinct x minimizing the
     /// check loss plus half `lambda` times the total variation of its slope (quantreg's `rqss`
     /// convention), `lambda` chosen on the observed records and used for every replicate.
-    AdditiveQuantileRegression { lambda: Lambda },
+    AdditiveQuantileRegression {
+        /// The smoothing parameter: declared, or chosen per percentile by AIC on the observed
+        /// records.
+        lambda: Lambda,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Bandwidth {
     /// A declared bandwidth, in x's unit.
-    Value { h: f64 },
+    Value {
+        /// The bandwidth, positive and finite, in x's unit.
+        h: f64,
+    },
     /// Silverman's rule of thumb on the stratum's x values: `0.9 min(sd, IQR / 1.34) n^(-1/5)`.
     Silverman,
 }
@@ -89,11 +116,19 @@ pub enum Bandwidth {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Lambda {
     /// One declared smoothing parameter for every percentile.
-    Value { lambda: f64 },
+    Value {
+        /// The smoothing parameter, finite and nonnegative, used for every percentile and every
+        /// replicate.
+        lambda: f64,
+    },
     /// Per percentile, the candidate with the least AIC on the observed records (quantreg's
     /// `AIC.rqss`: `-2 n (ln(tau (1 - tau)) - 1 - ln(mean check loss)) + 2 edf`, `edf` the
     /// records the fit interpolates).
-    Aic { candidates: Vec<f64> },
+    Aic {
+        /// The candidate values, one or more, finite and nonnegative; a tie goes to the first
+        /// listed, and a candidate whose fit interpolates every record has no AIC.
+        candidates: Vec<f64>,
+    },
 }
 
 /// What a binless stratum was smoothed with.
@@ -143,6 +178,8 @@ pub struct LambdaScore {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Stratify {
+    /// The baseline covariate a subject's stratum is read from: its level, or with `breaks` the
+    /// interval its value falls in.
     pub covariate: String,
     /// For a numeric covariate: ascending breaks; strata are `< b1`, `[b1, b2)`, ..., `>= bk`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -258,13 +295,19 @@ pub enum Correction {
     /// An ordinary VPC.
     None,
     /// Prediction correction (Bergstrand et al. 2011) with the variable's lower bound.
-    Prediction { lower_bound: f64 },
+    Prediction {
+        /// The variable's lower bound `lb`, finite; a record with `PRED - lb <= 0` has no valid
+        /// correction and is excluded by name from both sides.
+        lower_bound: f64,
+    },
     /// Reference correction (Ibrahim, Jonsson & Bergstrand 2025) against a record-matched
     /// reference dataset, with or without the variability correction.
     Reference {
         /// What the reference dataset fixes (the reference covariates, dose and time), as the
         /// figure states it.
         reference_description: String,
+        /// Whether eq. 1 also rescales each record's log-scale spread to the reference
+        /// simulations' (`--reference-simulation` then required); `false` is eq. 2 alone.
         variability: bool,
     },
 }
@@ -300,6 +343,8 @@ pub struct VpcRequest {
     /// The endpoint checked; required where the model has more than one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoint: Option<String>,
+    /// The x axis: `time`, or `time_after_dose` (a record with no dose at or before it is
+    /// excluded by name).
     pub x: XVariable,
     pub binning: Binning,
     /// The percentiles compared, in (0, 1) (`[0.05, 0.5, 0.95]`).
@@ -308,12 +353,16 @@ pub struct VpcRequest {
     pub quantile_type: QuantileType,
     /// The level of the interval of each simulated percentile across replicates (`0.9`).
     pub interval: f64,
+    /// Strata by a subject's baseline covariate, reported in the declaration's order; absent,
+    /// every record is in one stratum.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stratify: Option<Stratify>,
     /// The records compared (`docs/vpc.md`, "Selecting records"): a time window, dose numbers
     /// and baseline covariate levels, applied alike to the observed and the simulated side.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub select: Option<crate::selection::RecordSelection>,
+    /// `none`, prediction correction or reference correction. A correction reads population
+    /// predictions, so it is refused on occasion, group, mixture and model-events plans.
     pub correction: Correction,
     /// A limit simulated values below are censored at; the observed side uses each record's own
     /// state and limit.
@@ -324,6 +373,8 @@ pub struct VpcRequest {
     /// What the simulations assume of dosing, sampling and dropout, printed on the figure
     /// (Hughes, Bergstrand & Keizer 2026: an adaptive design can make a correct model look wrong).
     pub design_assumptions: String,
+    /// What an absent simulated value does: `keep_in_denominator` counts it and forms each
+    /// replicate's statistics from the values it has, `refuse` refuses the check.
     pub failure_policy: FailurePolicy,
 }
 

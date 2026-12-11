@@ -754,7 +754,9 @@ pub struct Timeline {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TimelineOrigin {
+    /// The nonempty name of the event that time zero is (`first_dose`, `randomization`).
     pub name: String,
+    /// A free-text account of the origin. Absent, the name alone states it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
 }
@@ -1664,21 +1666,39 @@ pub fn is_covariate_measurement(record: &EventRecord, declarations: &EventDeclar
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BindingColumns {
+    /// The subject identifier column.
     pub id: String,
+    /// The event time column, in `units.time`'s source unit (a local reading under `calendar`).
+    /// A negative TIME requires a declared `timeline`.
     pub time: String,
+    /// The column whose code classes each row, through `event_codes`, as a dose, an observation
+    /// or a state start.
     pub evid: String,
+    /// The dose amount column, in `units.amount`'s source unit; a value must be positive. A blank
+    /// cell leaves the amount to the model. Dose rows need it or both `rate` and `dur`.
     #[serde(default)]
     pub amt: Option<String>,
+    /// The infusion rate column, in `units.rate`'s source unit; zero or blank is none. With AMT
+    /// and DUR the missing one of the three is derived, and a full triple must agree.
     #[serde(default)]
     pub rate: Option<String>,
+    /// The infusion duration column, in `units.time`'s source unit; zero or blank is none. RATE
+    /// or DUR on a dose row requires an infusion route.
     #[serde(default)]
     pub dur: Option<String>,
+    /// The observed value column, converted with `units.concentration`. Required when any EVID
+    /// code maps to `observation`.
     #[serde(default)]
     pub dv: Option<String>,
+    /// The missing-observation flag column, read through `mdv_mapping`; the two are declared
+    /// together. A row it marks missing must leave DV blank.
     #[serde(default)]
     pub mdv: Option<String>,
+    /// The censoring flag column, read through `cens_mapping`; the two are declared together.
     #[serde(default)]
     pub cens: Option<String>,
+    /// The lower censoring limit column, read for `left` and `interval` censored rows and
+    /// converted with `units.concentration`.
     #[serde(default)]
     pub lloq: Option<String>,
     /// Upper censoring limit column (issue #82); read for `right` and `interval` records and
@@ -1689,12 +1709,19 @@ pub struct BindingColumns {
     /// censored row is left-censored, as before.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cens_direction: Option<String>,
+    /// A column whose nonblank cell excludes an observation row with that text as its reason,
+    /// keeping its DV if one is present. A dose row may not carry one.
     #[serde(default)]
     pub exclusion_reason: Option<String>,
+    /// The dose route column, whose codes map to routes through `route_mappings`.
     #[serde(default)]
     pub route: Option<String>,
+    /// The compartment (`CMT`-style) column, whose codes map to dose routes through
+    /// `compartment_mappings`.
     #[serde(default)]
     pub compartment: Option<String>,
+    /// The explicit order column: a 32-bit integer ordering records at one time, lower first. A
+    /// blank cell takes the record kind's `event_priorities` entry.
     #[serde(default)]
     pub order: Option<String>,
     /// Observation endpoint column (`DVID`-style, issue #46); requires `endpoint_mappings`.
@@ -1772,8 +1799,12 @@ pub enum BindingRoute {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BooleanStateMapping {
+    /// Source codes read as true. Nonempty, and sharing no code with `false_values`.
     pub true_values: Vec<String>,
+    /// Source codes read as false. Nonempty.
     pub false_values: Vec<String>,
+    /// Whether a blank cell reads as false. Otherwise a blank must be one of the listed codes, or
+    /// it is an unknown code and an error.
     #[serde(default)]
     pub blank_is_false: bool,
 }
@@ -1817,8 +1848,12 @@ impl BooleanStateMapping {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MultiplicativeUnitConversion {
+    /// The UCUM unit the source column records the value in.
     pub source_unit: String,
+    /// The UCUM unit the bound events carry the value in.
     pub canonical_unit: String,
+    /// The positive, finite multiplier from source to canonical. It must equal the ratio the two
+    /// units imply within `1e-9` relative, or the declared unit definitions' constant (issue #240).
     pub factor: f64,
 }
 
@@ -1887,15 +1922,24 @@ impl MultiplicativeUnitConversion {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BindingUnits {
+    /// Converts TIME, DUR, II, the nominal time and anchor columns to the canonical time unit.
+    /// Under `calendar` TIME, the nominal time and anchors are local readings it does not convert.
     pub time: MultiplicativeUnitConversion,
+    /// Converts AMT to the canonical amount unit.
     pub amount: MultiplicativeUnitConversion,
+    /// Converts DV, LLOQ and ULOQ to the canonical concentration unit, which must be the
+    /// canonical amount per volume.
     pub concentration: MultiplicativeUnitConversion,
+    /// Converts RATE to the canonical rate unit, which must equal the canonical amount over the
+    /// canonical time in dimension and scale.
     pub rate: MultiplicativeUnitConversion,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
 #[serde(deny_unknown_fields)]
 pub struct EventPriorities {
+    /// The order given to a `bolus` or `extravascular` dose row's record when its order cell is
+    /// blank. Absent, such a record has no order.
     #[serde(default)]
     pub dose: Option<i32>,
     #[serde(default, skip_serializing)]
@@ -1910,6 +1954,8 @@ pub struct EventPriorities {
     #[serde(default, skip_serializing)]
     #[schemars(skip)]
     pub infusion_stop: Option<i32>,
+    /// The order given to an observation row's record (observed, censored, missing or excluded)
+    /// when its order cell is blank. Absent, such a record has no order.
     #[serde(default)]
     pub observation: Option<i32>,
 }
@@ -1959,6 +2005,7 @@ impl EventPriorities {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SeriesColumnBinding {
+    /// The source column lowered to the series' `series_event` records.
     pub column: String,
     pub declaration: SeriesDeclaration,
     /// Source code to declared level. When empty, a categorical cell must spell a declared level.
@@ -1980,10 +2027,14 @@ pub struct SeriesColumnBinding {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DoseTagColumnBinding {
+    /// The source column holding the tag, read on dose rows only.
     pub column: String,
     pub declaration: DoseTagDeclaration,
+    /// Source code to declared level. When empty, a cell must spell a declared level.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub level_codes: BTreeMap<String, String>,
+    /// Source code (including the empty cell, `""`) to declared missing state. A blank cell with no
+    /// declared missing code is an error, never an inferred missing value.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub missing_codes: BTreeMap<String, String>,
 }
@@ -2192,11 +2243,14 @@ impl DoseTagColumnBinding {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CovariateColumnBinding {
+    /// The source column collapsed to each subject's one `covariate_value` record.
     pub column: String,
     pub declaration: CovariateDeclaration,
     /// Source code (including the empty cell, `""`) to declared missing state.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub missing_codes: BTreeMap<String, String>,
+    /// Required for, and only for, a numeric covariate; its canonical unit must equal the
+    /// declared unit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit_conversion: Option<MultiplicativeUnitConversion>,
     /// Source code to declared level, required for a categorical covariate declaration.
@@ -2301,12 +2355,16 @@ impl CovariateColumnBinding {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MeasurementColumnBinding {
+    /// The source column holding the measured values.
     pub column: String,
     pub declaration: MeasuredCovariateDeclaration,
     /// Source code (including the empty cell, `""`, with a schedule) to declared missing state.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub missing_codes: BTreeMap<String, String>,
+    /// Converts the measured values; its canonical unit must equal the declared numeric unit.
     pub unit_conversion: MultiplicativeUnitConversion,
+    /// The rows that carry a scheduled measurement. Absent, every row with a nonblank cell is a
+    /// measurement and a blank is the absence of one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scheduled: Option<ScheduledMeasurementRows>,
 }
@@ -2316,7 +2374,10 @@ pub struct MeasurementColumnBinding {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ScheduledMeasurementRows {
+    /// The source column marking scheduled rows; it may mark the rows of several measurement
+    /// columns.
     pub column: String,
+    /// The codes of `column` that mark a row scheduled (true) or not (false).
     pub mapping: BooleanStateMapping,
 }
 
@@ -2443,29 +2504,48 @@ pub struct CovariateLoweringEntry {
 #[serde(deny_unknown_fields)]
 pub struct DataBindingProfile {
     pub schema_version: String,
+    /// A nonempty name for the profile. It is not written into the bound events; the binding
+    /// report names the profile by the hash of its canonical JSON.
     pub id: String,
+    /// The source columns that carry each standard role.
     pub columns: BindingColumns,
+    /// Source EVID code to the class of row it marks (`dose`, `observation` or `state_start`).
+    /// Nonempty; a row whose code is not mapped fails the binding.
     pub event_codes: BTreeMap<String, BindingRowClass>,
+    /// The codes of `columns.mdv` that mark an observation row missing; declared together with
+    /// that column. Absent, no row is missing by MDV.
     #[serde(default)]
     pub mdv_mapping: Option<BooleanStateMapping>,
+    /// The codes of `columns.cens` that mark an observation row censored; declared together with
+    /// that column. Absent, no row is censored.
     #[serde(default)]
     pub cens_mapping: Option<BooleanStateMapping>,
     /// Source censoring-direction code -> direction (issue #82). Applies to rows the CENS mapping
     /// marks censored; an unmapped code is an error rather than a silent left-censor.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub cens_direction_mapping: BTreeMap<String, CensoringDirection>,
+    /// Source route code to dose route; nonempty exactly when `columns.route` is bound. An
+    /// unmapped code on a dose row fails the binding.
     #[serde(default)]
     pub route_mappings: BTreeMap<String, BindingRoute>,
+    /// Source compartment code to dose route; nonempty exactly when `columns.compartment` is
+    /// bound. Where a row's route and compartment codes both map, the routes must agree.
     #[serde(default)]
     pub compartment_mappings: BTreeMap<String, BindingRoute>,
     /// Source endpoint code -> model endpoint id (issue #46). Every observation row must carry a
     /// mapped code once an endpoint column is bound.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub endpoint_mappings: BTreeMap<String, SemanticId>,
+    /// The route of a dose row whose route and compartment cells are blank or unbound. Absent,
+    /// such a dose row fails the binding.
     #[serde(default)]
     pub default_route: Option<BindingRoute>,
+    /// The order a record takes when its row's order cell is blank, by record kind, so a dose and
+    /// an observation at one time are not ambiguous.
     #[serde(default)]
     pub event_priorities: EventPriorities,
+    /// The multiplicative conversions from the source's units to the canonical units the bound
+    /// events declare.
     pub units: BindingUnits,
     /// Declared event-series columns (`mantra.data-binding/v1alpha2`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -2517,6 +2597,8 @@ pub struct UnitDefinitionsReference {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AnchorColumnBinding {
+    /// The source column holding the subject's anchor time, read like TIME. A subject that leaves
+    /// it blank has no such anchor; two different values for one subject fail the binding.
     pub column: String,
     /// The marker series the anchor is an occurrence of, declared by this binding.
     pub series: String,

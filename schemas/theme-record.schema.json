@@ -9,6 +9,7 @@
           "type": "string"
         },
         "user": {
+          "description": "The recording user's name, read from the `USER` environment variable; absent where that is\nunset or empty.",
           "type": [
             "string",
             "null"
@@ -25,33 +26,43 @@
       "description": "Colours as `#rrggbb`.",
       "properties": {
         "axis": {
+          "description": "The axis lines and ticks, and the casing under a stroke coloured by value.",
           "type": "string"
         },
         "background": {
+          "description": "The canvas behind the panels, legend, notes and footer.",
           "type": "string"
         },
         "footer": {
+          "description": "The footer caption's text.",
           "type": "string"
         },
         "grid": {
+          "description": "The major grid lines.",
           "type": "string"
         },
         "muted": {
+          "description": "Secondary ink: the notes under the panels, an empty panel's message, a colour bar's\nleader lines.",
           "type": "string"
         },
         "panel": {
+          "description": "The panels' fill, which an occluding region is also painted with.",
           "type": "string"
         },
         "strip_background": {
+          "description": "The facet strips' fill.",
           "type": "string"
         },
         "strip_text": {
+          "description": "The facet strips' text.",
           "type": "string"
         },
         "text": {
+          "description": "The ink of titles, tick labels, the legend and annotations.",
           "type": "string"
         },
         "watermark": {
+          "description": "The watermark's text.",
           "type": "string"
         }
       },
@@ -114,12 +125,14 @@
       "additionalProperties": false,
       "properties": {
         "fields": {
+          "description": "The caption's fields in the order printed; a field with no value is left out.",
           "items": {
             "$ref": "#/$defs/FooterField"
           },
           "type": "array"
         },
         "separator": {
+          "description": "The text printed between two fields.",
           "type": "string"
         },
         "visible": {
@@ -189,12 +202,15 @@
       "description": "One declared rule.",
       "properties": {
         "ascii": {
+          "description": "The same output in ASCII, written where the labels ask for `ascii`.",
           "type": "string"
         },
         "pattern": {
+          "description": "Literal text with `{name}` placeholders, each matching one or more identifier characters.",
           "type": "string"
         },
         "unicode": {
+          "description": "What a match is written as, with `{name}` or `{name:lower}` for a captured value.",
           "type": "string"
         }
       },
@@ -219,14 +235,17 @@
       "properties": {
         "draft": {
           "default": "DRAFT",
+          "description": "A draft figure's mark; absent is `DRAFT`.",
           "type": "string"
         },
         "final": {
           "default": "",
+          "description": "A final figure's mark; absent is empty, so none is drawn.",
           "type": "string"
         },
         "reviewed": {
           "default": "REVIEWED",
+          "description": "A reviewed figure's mark; absent is `REVIEWED`.",
           "type": "string"
         }
       },
@@ -236,22 +255,27 @@
       "additionalProperties": false,
       "properties": {
         "axis": {
+          "description": "The axis lines' width, in CSS pixels.",
           "format": "double",
           "type": "number"
         },
         "data": {
+          "description": "The width of data strokes (lines, steps, ticks, vector shafts), in CSS pixels.",
           "format": "double",
           "type": "number"
         },
         "grid": {
+          "description": "The major grid lines' width, in CSS pixels.",
           "format": "double",
           "type": "number"
         },
         "interval": {
+          "description": "The width of interval strokes (whiskers, error bars), in CSS pixels.",
           "format": "double",
           "type": "number"
         },
         "reference": {
+          "description": "The reference lines' width, in CSS pixels.",
           "format": "double",
           "type": "number"
         }
@@ -366,7 +390,8 @@
           "type": "integer"
         },
         "dash": {
-          "$ref": "#/$defs/Dash"
+          "$ref": "#/$defs/Dash",
+          "description": "The dash the role's lines are drawn with."
         },
         "opacity": {
           "description": "In (0, 1].",
@@ -377,7 +402,8 @@
           "$ref": "#/$defs/SeriesRole"
         },
         "shape": {
-          "$ref": "#/$defs/MarkerShape"
+          "$ref": "#/$defs/MarkerShape",
+          "description": "The marker the role's points are drawn with; `none` draws the role as a line only."
         }
       },
       "required": [
@@ -473,6 +499,7 @@
       "additionalProperties": false,
       "properties": {
         "legend_gap": {
+          "description": "The gap between the panels and a legend on the right, in CSS pixels.",
           "format": "double",
           "type": "number"
         },
@@ -482,10 +509,12 @@
           "type": "number"
         },
         "marker_size": {
+          "description": "A marker's width, in CSS pixels.",
           "format": "double",
           "type": "number"
         },
         "panel_gap": {
+          "description": "The gap between neighbouring panels, in CSS pixels.",
           "format": "double",
           "type": "number"
         }
@@ -505,7 +534,8 @@
           "$ref": "#/$defs/Colors"
         },
         "footer": {
-          "$ref": "#/$defs/Footer"
+          "$ref": "#/$defs/Footer",
+          "description": "The caption printed inside the canvas under the notes."
         },
         "interval_opacity": {
           "description": "The ribbon fill's opacity.",
@@ -517,15 +547,19 @@
           "description": "How ids are written on the figure (`crate::labels`); absent substitutes nothing."
         },
         "legend": {
-          "$ref": "#/$defs/LegendPosition"
+          "$ref": "#/$defs/LegendPosition",
+          "description": "Where the legend is drawn: `right`, `bottom` or `hidden`."
         },
         "lines": {
-          "$ref": "#/$defs/Lines"
+          "$ref": "#/$defs/Lines",
+          "description": "Stroke widths."
         },
         "major_grid": {
+          "description": "Whether each panel draws grid lines at its major ticks.",
           "type": "boolean"
         },
         "name": {
+          "description": "The theme's name (`light`, `dark`, `print`, a project's own), recorded with each\nrendering beside the resolved theme's digest.",
           "type": "string"
         },
         "notes": {
@@ -534,9 +568,11 @@
           "description": "Absent in a theme file is `full`."
         },
         "palette": {
-          "$ref": "#/$defs/Palettes"
+          "$ref": "#/$defs/Palettes",
+          "description": "The qualitative, sequential and diverging palettes, each colour `#rrggbb`."
         },
         "roles": {
+          "description": "One style for every record role, each role styled exactly once.",
           "items": {
             "$ref": "#/$defs/RoleStyle"
           },
@@ -547,13 +583,16 @@
           "type": "string"
         },
         "spacing": {
-          "$ref": "#/$defs/Spacing"
+          "$ref": "#/$defs/Spacing",
+          "description": "The figure's margin, the gaps between its parts and the marker size."
         },
         "typography": {
-          "$ref": "#/$defs/Typography"
+          "$ref": "#/$defs/Typography",
+          "description": "The font family and the text sizes."
         },
         "watermark": {
-          "$ref": "#/$defs/Watermark"
+          "$ref": "#/$defs/Watermark",
+          "description": "A presentation mark drawn over the panels, never evidence of qualification."
         }
       },
       "required": [
@@ -600,6 +639,7 @@
       "additionalProperties": false,
       "properties": {
         "axis_title": {
+          "description": "The axis titles' size, in CSS pixels.",
           "format": "double",
           "type": "number"
         },
@@ -615,22 +655,27 @@
           "type": "string"
         },
         "footer": {
+          "description": "The footer caption's size, in CSS pixels.",
           "format": "double",
           "type": "number"
         },
         "legend": {
+          "description": "The legend's size (its titles and entries), in CSS pixels.",
           "format": "double",
           "type": "number"
         },
         "note": {
+          "description": "The size of the notes under the panels, the annotations and an empty panel's message, in\nCSS pixels.",
           "format": "double",
           "type": "number"
         },
         "strip": {
+          "description": "The facet strips' size, in CSS pixels.",
           "format": "double",
           "type": "number"
         },
         "tick": {
+          "description": "The tick labels' size (on the axes and the colour bar), in CSS pixels.",
           "format": "double",
           "type": "number"
         },
@@ -671,6 +716,7 @@
           "type": "number"
         },
         "size": {
+          "description": "The text's size, in CSS pixels.",
           "format": "double",
           "type": "number"
         },
@@ -682,6 +728,7 @@
           ]
         },
         "visible": {
+          "description": "Whether a watermark is drawn at all.",
           "type": "boolean"
         }
       },

@@ -50,12 +50,15 @@
       "description": "A plot a plotset names and does not draw, and why.",
       "properties": {
         "builder": {
+          "description": "The `mantra plot` builder the plot would have run.",
           "type": "string"
         },
         "name": {
+          "description": "The plot's name, distinct from every plot's and every other omitted plot's.",
           "type": "string"
         },
         "reason": {
+          "description": "Why the inputs could not supply the plot; never empty.",
           "type": "string"
         }
       },
@@ -216,6 +219,7 @@
               "type": "string"
             },
             "run": {
+              "description": "The run's id; it must be in the project when the plotset is recorded.",
               "type": "string"
             }
           },
@@ -230,6 +234,7 @@
           "description": "The run an attempt recorded, by attempt id.",
           "properties": {
             "attempt": {
+              "description": "The attempt's id; it must be in the project, with a run, when the plotset is recorded.",
               "type": "string"
             },
             "kind": {
@@ -252,6 +257,7 @@
               "type": "string"
             },
             "name": {
+              "description": "The ref's name, resolved when the plotset is rendered.",
               "type": "string"
             }
           },
@@ -266,6 +272,7 @@
           "description": "The attempt of an analysis that ended last with a run recorded, when the plotset is\nrendered (`an:` id or a ref name of one).",
           "properties": {
             "analysis": {
+              "description": "The analysis, by `an:` id or a ref name of one.",
               "type": "string"
             },
             "kind": {

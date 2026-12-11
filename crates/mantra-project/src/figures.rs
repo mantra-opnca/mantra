@@ -117,14 +117,26 @@ impl ThemeRecord {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SourceRule {
     /// A run, by id (`run-...`).
-    Run { run: String },
+    Run {
+        /// The run's id; it must be in the project when the plotset is recorded.
+        run: String,
+    },
     /// The run an attempt recorded, by attempt id.
-    Attempt { attempt: String },
+    Attempt {
+        /// The attempt's id; it must be in the project, with a run, when the plotset is recorded.
+        attempt: String,
+    },
     /// The run or attempt a ref names when the plotset is rendered.
-    Ref { name: String },
+    Ref {
+        /// The ref's name, resolved when the plotset is rendered.
+        name: String,
+    },
     /// The attempt of an analysis that ended last with a run recorded, when the plotset is
     /// rendered (`an:` id or a ref name of one).
-    Latest { analysis: String },
+    Latest {
+        /// The analysis, by `an:` id or a ref name of one.
+        analysis: String,
+    },
 }
 
 impl SourceRule {
@@ -170,12 +182,18 @@ impl SourcePart {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct InputArgument {
+    /// A declared source by name: the path of its run's bundle, or of the file `part` names.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
+    /// Which file of the source's run (`bundle`, `model`, `events`); only beside `source`, and
+    /// absent is `bundle`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<SourcePart>,
+    /// One of the plotset's `documents` by name, written to a file whose path is the argument.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub document: Option<String>,
+    /// `true`: the path of the summary the plot's single `check` wrote; only in the plot's own
+    /// arguments, and only after a check.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub summary: Option<bool>,
     /// The summary one of the plot's named `checks` wrote, by its name (issue #380).
@@ -242,6 +260,7 @@ pub struct CheckStep {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     pub command: CheckCommand,
+    /// The check's command line after its name: literal text and inputs (a source, a document).
     pub arguments: Vec<PlotArgument>,
 }
 
@@ -249,8 +268,11 @@ pub struct CheckStep {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PlotSize {
+    /// The page's width in CSS pixels; positive.
     pub width: f64,
+    /// The page's height in CSS pixels; positive.
     pub height: f64,
+    /// The PNG's pixels per inch; positive.
     pub dpi: f64,
 }
 
@@ -286,19 +308,24 @@ pub struct PlotEntry {
     pub name: String,
     /// The `mantra plot` builder: `observations`, `residuals`, `vpc`, `forest`, ...
     pub builder: String,
+    /// A check run before the plot is drawn, whose summary an argument reads as
+    /// `{"summary": true}`; absent runs none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub check: Option<CheckStep>,
     /// Several checks run before the plot is drawn, each named (issue #380): the same check of
     /// two models, drawn side by side. A plot has a `check` or `checks`, not both.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub checks: Vec<CheckStep>,
+    /// The builder's command line after its name (no `--output`): literal text and inputs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub arguments: Vec<PlotArgument>,
     /// JSON merge patches applied after the plotset's own.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub theme_patches: Vec<Value>,
+    /// The plot's own page; absent is the plotset's `size`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<PlotSize>,
+    /// The plot's own export formats, none twice; absent is the plotset's `formats`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub formats: Option<Vec<RenderFormat>>,
 }
@@ -307,8 +334,11 @@ pub struct PlotEntry {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct OmittedPlot {
+    /// The plot's name, distinct from every plot's and every other omitted plot's.
     pub name: String,
+    /// The `mantra plot` builder the plot would have run.
     pub builder: String,
+    /// Why the inputs could not supply the plot; never empty.
     pub reason: String,
 }
 
@@ -358,18 +388,23 @@ pub struct Plotset {
     /// Figures of a plot supersede the earlier figures of the plot of that name in a plotset of
     /// this name.
     pub name: String,
+    /// What the plotset is for, in words; absent is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(default)]
     pub theme: PlotsetTheme,
     #[serde(default)]
     pub size: PlotSize,
+    /// The formats each plot is exported in, at least one and none twice; absent is `svg` and
+    /// `png`.
     #[serde(default = "default_formats")]
     pub formats: Vec<RenderFormat>,
+    /// The runs the plots read, each a rule under a file-safe name that some plot's input reads.
     pub sources: BTreeMap<String, SourceRule>,
     /// Documents an argument writes to a file (a VPC request), by name, inline.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub documents: BTreeMap<String, Value>,
+    /// The plots in order, at least one, each under a unique name.
     pub plots: Vec<PlotEntry>,
     /// The plots a starter could not write from the inputs it was given, each with the reason
     /// (issue #380): reported by validation and rendering, never drawn.
@@ -388,6 +423,7 @@ pub struct Plotset {
     /// RFC 3339 UTC; absent in a document not yet recorded.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub recorded_at: String,
+    /// Who recorded the plotset; absent in a document not yet recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<Agent>,
 }

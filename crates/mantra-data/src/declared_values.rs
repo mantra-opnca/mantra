@@ -20,13 +20,19 @@ pub enum DeclaredValueType {
     /// The record's occurrence is the information; it carries no value.
     Marker,
     /// A value from a declared, finite set of levels.
-    Categorical { levels: Vec<String> },
+    Categorical {
+        /// The admissible levels: nonempty, unique, nonblank labels.
+        levels: Vec<String>,
+    },
     /// A finite number in a declared canonical unit, optionally restricted to a closed interval.
     /// A value outside the declared bounds is an error, never clamped.
     Numeric {
+        /// The canonical UCUM unit the values are carried in.
         unit: String,
+        /// The inclusive lower bound, finite and below `upper`. Absent, no lower bound.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         lower: Option<f64>,
+        /// The inclusive upper bound, finite and above `lower`. Absent, no upper bound.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         upper: Option<f64>,
     },
@@ -38,7 +44,11 @@ pub enum DeclaredValueType {
 #[serde(tag = "policy", rename_all = "snake_case", deny_unknown_fields)]
 pub enum MissingnessDeclaration {
     Forbidden,
-    ExplicitStates { states: Vec<String> },
+    ExplicitStates {
+        /// The missing states a record may carry in place of a value: nonempty, unique, nonblank
+        /// labels.
+        states: Vec<String>,
+    },
 }
 
 impl MissingnessDeclaration {
@@ -72,6 +82,8 @@ impl MissingnessDeclaration {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SeriesDeclaration {
+    /// The series' id, nonempty and unique among the document's series; an occasion rule, a
+    /// clock anchor or a model's covariate read names the series by it.
     pub id: String,
     pub value: DeclaredValueType,
     pub missingness: MissingnessDeclaration,
@@ -82,7 +94,10 @@ pub struct SeriesDeclaration {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DoseTagDeclaration {
+    /// The tag's id, nonempty and unique among the document's dose tags; an occasion rule's
+    /// `tag_change` and a dose clock anchor's `tag` name it.
     pub id: String,
+    /// The tag's admissible levels: nonempty, unique, nonblank labels.
     pub levels: Vec<String>,
     pub missingness: MissingnessDeclaration,
 }
@@ -103,6 +118,8 @@ pub struct DoseTagDeclaration {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CovariateDeclaration {
+    /// The covariate's id, nonempty and unique among the document's covariates; a model's
+    /// `covariate` or categorical leaf names it.
     pub id: String,
     pub value: DeclaredValueType,
     pub missingness: MissingnessDeclaration,
@@ -119,6 +136,8 @@ pub struct CovariateDeclaration {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MeasuredCovariateDeclaration {
+    /// The measured covariate's id, nonempty and unique, and never also a series, covariate or
+    /// summary-statistic id; a model's FREM `trajectories` entry names it.
     pub id: String,
     pub value: DeclaredValueType,
     pub missingness: MissingnessDeclaration,

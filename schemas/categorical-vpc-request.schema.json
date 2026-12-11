@@ -7,6 +7,7 @@
           "description": "A declared bandwidth, in x's unit.",
           "properties": {
             "h": {
+              "description": "The bandwidth, positive and finite, in x's unit.",
               "format": "double",
               "type": "number"
             },
@@ -45,9 +46,11 @@
           "description": "Declared edges, ascending; a record outside them is excluded by name.",
           "properties": {
             "closed": {
-              "$ref": "#/$defs/Closed"
+              "$ref": "#/$defs/Closed",
+              "description": "Which end of a bin is closed: `left` is `[a, b)` with the last bin `[a, b]`, `right`\nthe mirror."
             },
             "edges": {
+              "description": "The bin edges on x, at least two and strictly increasing.",
               "items": {
                 "format": "double",
                 "type": "number"
@@ -71,6 +74,7 @@
           "description": "`bins` bins with edges at the type-7 quantiles of the stratum's x values, left-closed.",
           "properties": {
             "bins": {
+              "description": "The number of bins in each stratum, at least one; tied edges are merged.",
               "format": "uint",
               "minimum": 0,
               "type": "integer"
@@ -95,6 +99,7 @@
               "type": "string"
             },
             "maximum": {
+              "description": "The most distinct x values a stratum may have; more refuse the check, naming edges or\nequal-count bins instead.",
               "format": "uint",
               "minimum": 0,
               "type": "integer"
@@ -111,6 +116,7 @@
           "description": "No bins: each category's proportion a smooth function of x, evaluated at `grid_points`\nevenly spaced x values from the stratum's least to its greatest.",
           "properties": {
             "grid_points": {
+              "description": "The number of evenly spaced x values the smooth is read at, from the stratum's least x\nto its greatest; at least two.",
               "format": "uint",
               "minimum": 0,
               "type": "integer"
@@ -120,7 +126,8 @@
               "type": "string"
             },
             "method": {
-              "$ref": "#/$defs/CategoricalSmoother"
+              "$ref": "#/$defs/CategoricalSmoother",
+              "description": "How the proportions are smoothed over x, the same setting on the observed records and\nin every replicate."
             }
           },
           "required": [
@@ -140,7 +147,8 @@
           "description": "At each x, the share of the stratum's Gaussian kernel weight (in x) on the records of\neach category, over the present values; Kish's effective number of records is the\ndenominator `minimum_records` is held to.",
           "properties": {
             "bandwidth": {
-              "$ref": "#/$defs/Bandwidth"
+              "$ref": "#/$defs/Bandwidth",
+              "description": "The Gaussian kernel's bandwidth in x: declared, or Silverman's rule on the stratum's x."
             },
             "kind": {
               "const": "kernel_proportion",
@@ -158,6 +166,7 @@
           "description": "A multinomial logit whose every category's log-odds is a cubic P-spline with\n`coefficients` coefficients on equally spaced knots over the stratum's x range, the\ncategories' coefficients summing to zero (no reference category), minimizing the negative\nlog-likelihood plus `lambda / 2` times every category's sum of squared second differences.\n`lambda` is chosen on the observed records and used for every replicate.",
           "properties": {
             "coefficients": {
+              "description": "The number of cubic P-spline coefficients of each category's log-odds; at least four.",
               "format": "uint",
               "minimum": 0,
               "type": "integer"
@@ -167,7 +176,8 @@
               "type": "string"
             },
             "lambda": {
-              "$ref": "#/$defs/LogitLambda"
+              "$ref": "#/$defs/LogitLambda",
+              "description": "The smoothing parameter: declared, or chosen by AIC on the observed records."
             }
           },
           "required": [
@@ -206,6 +216,7 @@
               "type": "string"
             },
             "levels": {
+              "description": "The values the endpoint takes, at least two, distinct and finite, in the order the\ncategories are reported; ascending where `statistic` is `at_least`.",
               "items": {
                 "format": "double",
                 "type": "number"
@@ -228,6 +239,7 @@
               "type": "string"
             },
             "maximum": {
+              "description": "The count at and above which every value shares the last category; at least one.",
               "format": "uint32",
               "minimum": 0,
               "type": "integer"
@@ -260,8 +272,10 @@
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "The subjects whose categorical baseline value is one of `levels`.",
           "properties": {
             "covariate": {
+              "description": "The categorical baseline covariate read; one condition per covariate.",
               "type": "string"
             },
             "kind": {
@@ -269,6 +283,7 @@
               "type": "string"
             },
             "levels": {
+              "description": "The levels kept, one or more; a level no subject has is refused by name.",
               "items": {
                 "type": "string"
               },
@@ -284,11 +299,14 @@
         },
         {
           "additionalProperties": false,
+          "description": "The subjects whose numeric baseline value lies in `[from, to)`.",
           "properties": {
             "covariate": {
+              "description": "The numeric baseline covariate read; one condition per covariate.",
               "type": "string"
             },
             "from": {
+              "description": "The lower bound, included; absent, open below. `from` or `to` is required.",
               "format": "double",
               "type": [
                 "number",
@@ -300,6 +318,7 @@
               "type": "string"
             },
             "to": {
+              "description": "The upper bound, excluded; absent, open above.",
               "format": "double",
               "type": [
                 "number",
@@ -323,6 +342,7 @@
           "description": "Numbers `from` to `to`, both included; `to` left open keeps every later dose.",
           "properties": {
             "from": {
+              "description": "The first dose number kept (0 keeps the records before the first dose).",
               "format": "uint",
               "minimum": 0,
               "type": "integer"
@@ -332,6 +352,7 @@
               "type": "string"
             },
             "to": {
+              "description": "The last dose number kept, included; absent, every later dose is kept.",
               "format": "uint",
               "minimum": 0,
               "type": [
@@ -387,6 +408,7 @@
               "type": "string"
             },
             "lambda": {
+              "description": "The smoothing parameter, finite and nonnegative, used for the observed records and\nevery replicate.",
               "format": "double",
               "type": "number"
             }
@@ -402,6 +424,7 @@
           "description": "The candidate with the least AIC on the observed records, `2 NLL + 2 edf` with\n`edf = tr((H + lambda S)^-1 H)`, `H` the likelihood's information at the fit.",
           "properties": {
             "candidates": {
+              "description": "The candidate values, one or more, finite and nonnegative; a choice at the least or\ngreatest is noted.",
               "items": {
                 "format": "double",
                 "type": "number"
@@ -495,6 +518,7 @@
           ]
         },
         "covariate": {
+          "description": "The baseline covariate a subject's stratum is read from: its level, or with `breaks` the\ninterval its value falls in.",
           "type": "string"
         },
         "levels": {
@@ -522,6 +546,7 @@
       "description": "`[from, to]` on the time axis named, both ends included; either end may be left open.",
       "properties": {
         "from": {
+          "description": "The window's start, included; absent, the window is open below. `from` or `to` is\nrequired.",
           "format": "double",
           "type": [
             "number",
@@ -529,9 +554,11 @@
           ]
         },
         "on": {
-          "$ref": "#/$defs/XVariable"
+          "$ref": "#/$defs/XVariable",
+          "description": "The axis the window is on: `time`, or `time_after_dose`, on which a record before every\ndose is left out."
         },
         "to": {
+          "description": "The window's end, included; absent, the window is open above.",
           "format": "double",
           "type": [
             "number",
@@ -590,22 +617,27 @@
       "$ref": "#/$defs/Categories"
     },
     "design_assumptions": {
+      "description": "What the simulations assume of dosing, sampling and dropout, printed on the figure.\nRequired.",
       "type": "string"
     },
     "endpoint": {
+      "description": "The discrete endpoint checked; required where the model has more than one, absent the\nmodel's only endpoint.",
       "type": [
         "string",
         "null"
       ]
     },
     "failure_policy": {
-      "$ref": "#/$defs/FailurePolicy"
+      "$ref": "#/$defs/FailurePolicy",
+      "description": "What an absent simulated value does: `keep_in_denominator` leaves it out of that\nreplicate's denominator and counts it, `refuse` refuses the check."
     },
     "interval": {
+      "description": "The level of the interval of each simulated proportion across replicates, in (0, 1).",
       "format": "double",
       "type": "number"
     },
     "minimum_records": {
+      "description": "Fewer values on a side leave that side's proportions undefined; a binless kernel\nproportion holds Kish's effective number of records to it. At least one.",
       "format": "uint",
       "minimum": 0,
       "type": "integer"
@@ -640,10 +672,12 @@
         {
           "type": "null"
         }
-      ]
+      ],
+      "description": "Strata by a subject's baseline covariate, reported in the declaration's order; absent,\nevery record is in one stratum."
     },
     "x": {
-      "$ref": "#/$defs/XVariable"
+      "$ref": "#/$defs/XVariable",
+      "description": "The x axis: `time`, or `time_after_dose` (a record with no dose at or before it is\nexcluded by name)."
     }
   },
   "required": [

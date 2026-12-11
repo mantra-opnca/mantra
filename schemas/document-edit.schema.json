@@ -1,0 +1,736 @@
+{
+  "$defs": {
+    "Applied": {
+      "additionalProperties": false,
+      "description": "What an applied operation did beyond its own write.",
+      "properties": {
+        "created": {
+          "description": "Containers the operation created on the way to its pointer.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "discarded": {
+          "description": "Values a choice removed.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "filled": {
+          "description": "Required constants written into objects the operation created, by pointer.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Change": {
+      "additionalProperties": false,
+      "description": "One pointer-level change.",
+      "properties": {
+        "after": true,
+        "before": true,
+        "op": {
+          "description": "`add`, `remove` or `replace`.",
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "path"
+      ],
+      "type": "object"
+    },
+    "CheckReport": {
+      "additionalProperties": false,
+      "description": "`mantra.document-check/v1alpha1`: every layer of one document.",
+      "properties": {
+        "document_version": {
+          "description": "The version the document states, where it states one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "identified_by": {
+          "$ref": "#/$defs/IdentifiedBy"
+        },
+        "key": {
+          "description": "The catalog key the document was checked as.",
+          "type": "string"
+        },
+        "layers": {
+          "items": {
+            "$ref": "#/$defs/LayerReport"
+          },
+          "type": "array"
+        },
+        "legacy": {
+          "description": "The document states an older version its owner still reads.",
+          "type": "boolean"
+        },
+        "notices": {
+          "description": "Findings that refuse nothing (a number the text states more exactly than a double holds,\na migration the owner's reader performed in memory).",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": "array"
+        },
+        "passed": {
+          "description": "No layer that ran failed, and the three layers the export gate needs ran.",
+          "type": "boolean"
+        },
+        "schema_id": {
+          "type": "string"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "sha256": {
+          "description": "The SHA-256 of the bytes checked.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "key",
+        "schema_id",
+        "identified_by",
+        "legacy",
+        "sha256",
+        "layers",
+        "passed"
+      ],
+      "type": "object"
+    },
+    "Diagnostic": {
+      "additionalProperties": false,
+      "description": "One finding, placed at an instance pointer.",
+      "properties": {
+        "code": {
+          "description": "A stable code (`schema_required`, `duplicate_key`, `owner_problem`, ...).",
+          "type": "string"
+        },
+        "instance_pointer": {
+          "description": "The RFC 6901 pointer into the document, `\"\"` for the whole document.",
+          "type": "string"
+        },
+        "layer": {
+          "$ref": "#/$defs/Layer"
+        },
+        "message": {
+          "type": "string"
+        },
+        "pointers": {
+          "description": "The pointers a refusal names beyond its own (the values a choice would drop).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "repair": {
+          "description": "What to do about it, as a command or a sentence.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "schema_pointer": {
+          "description": "The pointer into the registered schema whose keyword failed, where one did.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        }
+      },
+      "required": [
+        "code",
+        "layer",
+        "severity",
+        "instance_pointer",
+        "message"
+      ],
+      "type": "object"
+    },
+    "IdentifiedBy": {
+      "description": "How a document was identified.",
+      "oneOf": [
+        {
+          "const": "requested",
+          "description": "`--schema KEY`.",
+          "type": "string"
+        },
+        {
+          "const": "version",
+          "description": "Its version field names exactly one entry.",
+          "type": "string"
+        },
+        {
+          "const": "legacy_version",
+          "description": "Its version field names an older version exactly one entry still reads.",
+          "type": "string"
+        }
+      ]
+    },
+    "Layer": {
+      "description": "The check layer a diagnostic belongs to.",
+      "oneOf": [
+        {
+          "const": "parse_schema",
+          "description": "Strict JSON and the declared dialect's constraints over the registered schema.",
+          "type": "string"
+        },
+        {
+          "const": "typed_version",
+          "description": "The owning type's typed reader and its supported contract versions.",
+          "type": "string"
+        },
+        {
+          "const": "standalone",
+          "description": "The owning type's own validation of the document alone.",
+          "type": "string"
+        },
+        {
+          "const": "context",
+          "description": "The owner's checks against explicitly supplied artifacts.",
+          "type": "string"
+        },
+        {
+          "const": "operation",
+          "description": "A typed operation on a draft, or a request to the service itself.",
+          "type": "string"
+        }
+      ]
+    },
+    "LayerName": {
+      "description": "The name of a reported layer.",
+      "enum": [
+        "parse_schema",
+        "typed_version",
+        "standalone",
+        "context",
+        "execution"
+      ],
+      "type": "string"
+    },
+    "LayerReport": {
+      "additionalProperties": false,
+      "description": "One layer's outcome and findings.",
+      "properties": {
+        "diagnostics": {
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": "array"
+        },
+        "layer": {
+          "$ref": "#/$defs/LayerName"
+        },
+        "reason": {
+          "description": "Why the layer did not run.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/LayerState"
+        }
+      },
+      "required": [
+        "layer",
+        "state"
+      ],
+      "type": "object"
+    },
+    "LayerState": {
+      "description": "The state of one layer.",
+      "oneOf": [
+        {
+          "enum": [
+            "passed",
+            "failed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "not_run",
+          "description": "Not run, for the report's `reason`.",
+          "type": "string"
+        }
+      ]
+    },
+    "Literal": {
+      "description": "A literal an operation writes. Its kind is the author's, never inferred from text.",
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "string",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A JSON number; written as an integer where the slot is integral and the number whole.",
+          "properties": {
+            "type": {
+              "const": "number",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An exact integer within the signed or unsigned 64-bit range.",
+          "properties": {
+            "type": {
+              "const": "integer",
+              "type": "string"
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "boolean",
+              "type": "string"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "null",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An empty object, with the required constants its schema fixes.",
+          "properties": {
+            "type": {
+              "const": "object",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An empty array.",
+          "properties": {
+            "type": {
+              "const": "array",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Missing": {
+      "additionalProperties": false,
+      "description": "A required field the draft lacks.",
+      "properties": {
+        "allowed": {
+          "description": "The values allowed, where the schema lists them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "alternatives": {
+          "description": "The alternatives, where the field is a union.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "What the field takes (`string`, `integer`, `object`, `choice`).",
+          "type": "string"
+        },
+        "pointer": {
+          "type": "string"
+        },
+        "repair": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "pointer",
+        "kind",
+        "repair"
+      ],
+      "type": "object"
+    },
+    "Operation": {
+      "description": "One edit of a draft, at RFC 6901 pointers.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Write a value at a field or an existing element.",
+          "properties": {
+            "op": {
+              "const": "set",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Literal"
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Remove an object's field.",
+          "properties": {
+            "op": {
+              "const": "unset",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Choose an alternative of the union at `path`. `discarded` lists what the choice removed,\neach pointer accepted by the author.",
+          "properties": {
+            "alternative": {
+              "type": "string"
+            },
+            "discarded": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "choose",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "alternative"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Insert an element into an array at an index, or at the end (`-`).",
+          "properties": {
+            "op": {
+              "const": "insert",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Literal"
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Remove an array element or an object's field.",
+          "properties": {
+            "op": {
+              "const": "remove",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Move a value from one pointer to another.",
+          "properties": {
+            "from": {
+              "type": "string"
+            },
+            "op": {
+              "const": "move",
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "from",
+            "to"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Place a JSON value whole: the expert's escape hatch, recorded as such.",
+          "properties": {
+            "json": true,
+            "op": {
+              "const": "import",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "json"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Severity": {
+      "description": "How much a diagnostic weighs.",
+      "oneOf": [
+        {
+          "const": "error",
+          "description": "The document or operation is refused.",
+          "type": "string"
+        },
+        {
+          "const": "notice",
+          "description": "Something a reader should know that refuses nothing (a number that is not exact).",
+          "type": "string"
+        }
+      ]
+    },
+    "Status": {
+      "additionalProperties": false,
+      "description": "`mantra.document-status/v1alpha1`.",
+      "properties": {
+        "check": {
+          "$ref": "#/$defs/CheckReport"
+        },
+        "choices": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The choices recorded, by pointer.",
+          "type": "object"
+        },
+        "complete": {
+          "description": "No required field missing, no union unresolved, and the export gate passed (schema, typed\nand standalone layers; context where supplied).",
+          "type": "boolean"
+        },
+        "key": {
+          "type": "string"
+        },
+        "missing": {
+          "items": {
+            "$ref": "#/$defs/Missing"
+          },
+          "type": "array"
+        },
+        "next": {
+          "description": "Commands that move the draft on, most pressing first.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "schema_id": {
+          "type": "string"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "unresolved": {
+          "items": {
+            "$ref": "#/$defs/Unresolved"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "key",
+        "schema_id",
+        "complete",
+        "missing",
+        "unresolved",
+        "check",
+        "next"
+      ],
+      "type": "object"
+    },
+    "Unresolved": {
+      "additionalProperties": false,
+      "description": "A union whose alternative the draft does not settle.",
+      "properties": {
+        "candidates": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "pointer": {
+          "type": "string"
+        },
+        "repair": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "pointer",
+        "candidates",
+        "repair"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.document-edit/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra.document-edit/v1alpha1`: what an editing leaf did to a draft.",
+  "properties": {
+    "applied": {
+      "$ref": "#/$defs/Applied"
+    },
+    "changes": {
+      "description": "The instance's changes, pointer by pointer.",
+      "items": {
+        "$ref": "#/$defs/Change"
+      },
+      "type": "array"
+    },
+    "draft": {
+      "description": "The draft file.",
+      "type": "string"
+    },
+    "key": {
+      "type": "string"
+    },
+    "operations": {
+      "description": "The operations this invocation applied, in order.",
+      "items": {
+        "$ref": "#/$defs/Operation"
+      },
+      "type": "array"
+    },
+    "result_digest": {
+      "description": "SHA-256 of the draft bytes this edit writes (or would write): `--expect-digest` holds a\ncommit to it.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.document-edit/v1alpha1"
+    },
+    "status": {
+      "$ref": "#/$defs/Status"
+    },
+    "written": {
+      "description": "Whether the draft file was written (not under `--dry-run` or `--preview`).",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version",
+    "draft",
+    "key",
+    "operations",
+    "applied",
+    "changes",
+    "result_digest",
+    "written",
+    "status"
+  ],
+  "title": "MANTRA document edit",
+  "type": "object"
+}

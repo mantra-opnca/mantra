@@ -239,6 +239,7 @@
           "type": "string"
         },
         "user": {
+          "description": "The recording user's name, read from the `USER` environment variable; absent where that is\nunset or empty.",
           "type": [
             "string",
             "null"

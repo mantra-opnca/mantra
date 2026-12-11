@@ -16,13 +16,16 @@
           "description": "The panel it belongs to; absent is every panel."
         },
         "text": {
+          "description": "The text printed, starting at (x, y).",
           "type": "string"
         },
         "x": {
+          "description": "Where the text starts along x, in the x scale's data units.",
           "format": "double",
           "type": "number"
         },
         "y": {
+          "description": "Where the text sits along y, in the y scale's data units.",
           "format": "double",
           "type": "number"
         }
@@ -59,9 +62,11 @@
       "description": "The builder that wrote a figure.",
       "properties": {
         "name": {
+          "description": "The program's name (`mantra-plot::vpc`, `mantra-plot-render`).",
           "type": "string"
         },
         "version": {
+          "description": "The program's version.",
           "type": "string"
         }
       },
@@ -76,10 +81,12 @@
       "description": "Where the camera looks from. The box is centred on the origin; the eye's direction is\n`(cos e cos a, cos e sin a, sin e)` for azimuth `a` (from +x toward +y) and elevation `e` (from\nthe grid's plane, positive above it), and the page's vertical is the box's +z turned by `roll`.",
       "properties": {
         "azimuth_deg": {
+          "description": "The eye's direction around the box, in degrees from +x toward +y.",
           "format": "double",
           "type": "number"
         },
         "elevation_deg": {
+          "description": "The eye's direction above the grid's plane, in degrees in [-90, 90] (negative is below).",
           "format": "double",
           "type": "number"
         },
@@ -87,6 +94,7 @@
           "$ref": "#/$defs/Projection"
         },
         "roll_deg": {
+          "description": "The angle in degrees the page's vertical is turned from the box's +z; absent is 0.",
           "format": "double",
           "type": "number"
         }
@@ -120,6 +128,7 @@
               "type": "string"
             },
             "label": {
+              "description": "The colour bar's title, printed with `unit` in parentheses.",
               "type": "string"
             },
             "limits": {
@@ -155,7 +164,8 @@
               "description": "What a value outside the limits is drawn as; absent clamps it to the nearer end colour,\nunmarked."
             },
             "palette": {
-              "$ref": "#/$defs/PaletteKind"
+              "$ref": "#/$defs/PaletteKind",
+              "description": "The theme palette values are coloured through: `sequential`, or `diverging` about\n`midpoint`."
             },
             "steps": {
               "description": "The colour bar drawn as steps between consecutive values (filled contour bands), each in\nthe colour of its midpoint on the transformed scale; absent is a continuous bar.",
@@ -173,6 +183,7 @@
               "description": "The transform the palette is read on: a value's colour is at its transformed value's\nplace between the transformed limits (`log10`: equal colour steps per decade)."
             },
             "unit": {
+              "description": "The unit printed after the colour bar's title; absent prints none.",
               "type": [
                 "string",
                 "null"
@@ -194,9 +205,11 @@
               "type": "string"
             },
             "label": {
+              "description": "The fill legend's title.",
               "type": "string"
             },
             "levels": {
+              "description": "The categories in legend order, coloured through the theme's qualitative palette from\nits second colour; every mapped value is one of them.",
               "items": {
                 "type": "string"
               },
@@ -216,12 +229,14 @@
       "additionalProperties": false,
       "properties": {
         "name": {
+          "description": "The column's name, unique in its table: what a layer's mapping and a facet name.",
           "type": "string"
         },
         "role": {
           "$ref": "#/$defs/ColumnRole"
         },
         "unit": {
+          "description": "The unit of the column's values; absent where none is stated.",
           "type": [
             "string",
             "null"
@@ -264,6 +279,7 @@
           "additionalProperties": false,
           "properties": {
             "data": {
+              "description": "One number per row; `null` where the record has no finite value (no mark is drawn).",
               "items": {
                 "format": "double",
                 "type": [
@@ -288,6 +304,7 @@
           "additionalProperties": false,
           "properties": {
             "data": {
+              "description": "One text per row; `null` where the record has none.",
               "items": {
                 "type": [
                   "string",
@@ -312,6 +329,7 @@
           "description": "A categorical variable with its declared level order; `codes` index `levels`.",
           "properties": {
             "codes": {
+              "description": "One index into `levels` per row; `null` where the record has no category.",
               "items": {
                 "format": "uint32",
                 "minimum": 0,
@@ -327,6 +345,7 @@
               "type": "string"
             },
             "levels": {
+              "description": "The categories in their declared order.",
               "items": {
                 "type": "string"
               },
@@ -347,12 +366,14 @@
       "description": "A named, columnar table. Every column has the table's row count.",
       "properties": {
         "columns": {
+          "description": "The table's columns, each holding one value per row of the table.",
           "items": {
             "$ref": "#/$defs/Column"
           },
           "type": "array"
         },
         "id": {
+          "description": "The table's id, unique in the figure: what a layer's `table` names.",
           "type": "string"
         }
       },
@@ -411,9 +432,11 @@
           "type": "string"
         },
         "payload": {
-          "default": null
+          "default": null,
+          "description": "The capability's own data, read only by a drawer that knows it; absent is `null`."
         },
         "required": {
+          "description": "Whether a reader must know the capability: one that does not refuses the figure by name;\nan optional one it may ignore.",
           "type": "boolean"
         }
       },
@@ -437,10 +460,12 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "The variable whose levels are the columns of panels, named in a strip above each;\nabsent is one column."
             },
             "empty": {
-              "$ref": "#/$defs/EmptyPanels"
+              "$ref": "#/$defs/EmptyPanels",
+              "description": "A panel with no rows: drawn labelled empty (`show`, the default) or left out (`drop`)."
             },
             "kind": {
               "const": "grid",
@@ -454,10 +479,12 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "The variable whose levels are the rows of panels, named in a strip on the right;\nabsent is one row."
             },
             "scales": {
-              "$ref": "#/$defs/FacetScales"
+              "$ref": "#/$defs/FacetScales",
+              "description": "Whether the panels share their x and y domains (`fixed`, the default) or each has its\nown along x (`free_x`), y (`free_y`) or both (`free`)."
             }
           },
           "required": [
@@ -470,21 +497,25 @@
           "description": "One or two variables' combinations wrapped into `columns` columns.",
           "properties": {
             "columns": {
+              "description": "How many columns the panels are wrapped into; at least one.",
               "format": "uint32",
               "minimum": 0,
               "type": "integer"
             },
             "empty": {
-              "$ref": "#/$defs/EmptyPanels"
+              "$ref": "#/$defs/EmptyPanels",
+              "description": "A panel with no rows: drawn labelled empty (`show`, the default) or left out (`drop`)."
             },
             "kind": {
               "const": "wrap",
               "type": "string"
             },
             "scales": {
-              "$ref": "#/$defs/FacetScales"
+              "$ref": "#/$defs/FacetScales",
+              "description": "Whether the panels share their x and y domains (`fixed`, the default) or each has its\nown along x (`free_x`), y (`free_y`) or both (`free`)."
             },
             "variables": {
+              "description": "The variables whose level combinations are the panels, in order.",
               "items": {
                 "$ref": "#/$defs/FacetVariable"
               },
@@ -514,12 +545,15 @@
       "description": "A facet variable: a category or text column name every faceted table carries, and its level\norder. A table without the column is drawn in every panel (a reference, a shared summary).",
       "properties": {
         "column": {
+          "description": "The category or text column the variable's values are read from.",
           "type": "string"
         },
         "label": {
+          "description": "The variable's name, printed once in the figure's notes (`panels by ...`); a strip\nprints only the level.",
           "type": "string"
         },
         "levels": {
+          "description": "The levels in panel order; every value of the column is one of them.",
           "items": {
             "type": "string"
           },
@@ -548,9 +582,11 @@
       "description": "One frame: a stable id the frame column names, its exact value and an optional label.",
       "properties": {
         "id": {
+          "description": "The frame's id, unique on the axis: what a surface's frame column names for each row.",
           "type": "string"
         },
         "label": {
+          "description": "The words the ticker prints for the frame in place of its value and unit; absent prints\nthe value.",
           "type": [
             "string",
             "null"
@@ -574,6 +610,7 @@
           "$ref": "#/$defs/FrameDomains"
         },
         "frames": {
+          "description": "The frames in drawing order: at least one, ids and values distinct, the values all\nnumbers or all levels.",
           "items": {
             "$ref": "#/$defs/Frame"
           },
@@ -597,6 +634,7 @@
           ]
         },
         "unit": {
+          "description": "The unit the ticker prints after a frame's value; absent prints none.",
           "type": [
             "string",
             "null"
@@ -633,6 +671,7 @@
               "type": "string"
             },
             "value": {
+              "description": "The frame's finite value on the axis, in the axis's unit.",
               "format": "double",
               "type": "number"
             }
@@ -651,6 +690,7 @@
               "type": "string"
             },
             "value": {
+              "description": "The frame's level on the axis.",
               "type": "string"
             }
           },
@@ -698,7 +738,8 @@
           "description": "A step function through (x, y); `hv` holds y until the next x.",
           "properties": {
             "direction": {
-              "$ref": "#/$defs/StepDirection"
+              "$ref": "#/$defs/StepDirection",
+              "description": "Which way each step turns: `hv` holds y until the next x, `vh` moves to the next y\nfirst."
             },
             "kind": {
               "const": "step",
@@ -717,6 +758,7 @@
           "properties": {
             "baseline": {
               "default": 0.0,
+              "description": "The y value every bar starts from, in the y scale's data units; absent is 0.",
               "format": "double",
               "type": "number"
             },
@@ -786,6 +828,7 @@
           "properties": {
             "baseline": {
               "default": 0.0,
+              "description": "The y value the area is filled from, in the y scale's data units; absent is 0.",
               "format": "double",
               "type": "number"
             },
@@ -850,7 +893,8 @@
               "type": "string"
             },
             "line": {
-              "$ref": "#/$defs/ReferenceLine"
+              "$ref": "#/$defs/ReferenceLine",
+              "description": "The line or band drawn, in the scales' data units."
             }
           },
           "required": [
@@ -885,6 +929,7 @@
               "type": "string"
             },
             "strip_height": {
+              "description": "The height of each horizontal strip the field is drawn in, in CSS pixels; positive.",
               "format": "double",
               "type": "number"
             }
@@ -1020,6 +1065,7 @@
           "description": "The surface a vector or point layer is drawn on, in a 3-D scene."
         },
         "id": {
+          "description": "The layer's id, unique in the figure: what another layer's `attached_to` and\n`graph_lift` name.",
           "type": "string"
         },
         "in_legend": {
@@ -1165,6 +1211,7 @@
           ]
         },
         "label": {
+          "description": "The column of the text a `text` layer prints at each (x, y).",
           "type": [
             "string",
             "null"
@@ -1178,6 +1225,7 @@
           ]
         },
         "v": {
+          "description": "A vector's component along y, in the y axis's own coordinates.",
           "type": [
             "string",
             "null"
@@ -1191,6 +1239,7 @@
           ]
         },
         "x": {
+          "description": "The column of each mark's x position, on the x scale.",
           "type": [
             "string",
             "null"
@@ -1204,48 +1253,56 @@
           ]
         },
         "xend": {
+          "description": "The column of the x a segment or a displacement vector ends at.",
           "type": [
             "string",
             "null"
           ]
         },
         "xmax": {
+          "description": "The column of an interval's high end along x (a whisker's or a rectangle's right end).",
           "type": [
             "string",
             "null"
           ]
         },
         "xmin": {
+          "description": "The column of an interval's low end along x (a whisker's or a rectangle's left end).",
           "type": [
             "string",
             "null"
           ]
         },
         "y": {
+          "description": "The column of each mark's y position, on the y scale.",
           "type": [
             "string",
             "null"
           ]
         },
         "y_offset": {
+          "description": "The number column of offsets added to y, read as `x_offset` is along x.",
           "type": [
             "string",
             "null"
           ]
         },
         "yend": {
+          "description": "The column of the y a segment or a displacement vector ends at.",
           "type": [
             "string",
             "null"
           ]
         },
         "ymax": {
+          "description": "The column of an interval's high end along y (a whisker, a ribbon's or a rectangle's\nupper edge).",
           "type": [
             "string",
             "null"
           ]
         },
         "ymin": {
+          "description": "The column of an interval's low end along y (a whisker, a ribbon's or a rectangle's\nlower edge).",
           "type": [
             "string",
             "null"
@@ -1287,6 +1344,7 @@
               "type": "string"
             },
             "point": {
+              "description": "The name of the point the metric was evaluated at.",
               "type": "string"
             }
           },
@@ -1317,6 +1375,7 @@
           ]
         },
         "expectation": {
+          "description": "The expectation the operator is taken under, as its source names it; absent where the\nsource names none.",
           "type": [
             "string",
             "null"
@@ -1327,6 +1386,7 @@
           "type": "string"
         },
         "random_effect_treatment": {
+          "description": "How the operator treats the random effects, as its source names it; absent where the\nsource names none.",
           "type": [
             "string",
             "null"
@@ -1394,6 +1454,7 @@
           "$ref": "#/$defs/PanelKey"
         },
         "text": {
+          "description": "The fact, printed in the panel's strip (with the figure's notes for the unfaceted panel).",
           "type": "string"
         }
       },
@@ -1433,6 +1494,7 @@
         },
         "parameters": {
           "additionalProperties": true,
+          "description": "The adjustment's settings by name (`jitter`: `width` and `seed`); absent is none.",
           "type": "object"
         }
       },
@@ -1463,6 +1525,7 @@
           "description": "From an eye `distance` box units from the box's centre along the camera's direction. The\nwhole box must be in front of the eye: `distance` exceeds the box's half-diagonal.",
           "properties": {
             "distance": {
+              "description": "The eye's distance from the box's centre, in box units; more than the box's\nhalf-diagonal.",
               "format": "double",
               "type": "number"
             },
@@ -1484,6 +1547,7 @@
       "description": "What the data came from, so an exported figure still says what it shows.",
       "properties": {
         "attempt_id": {
+          "description": "The project attempt the data came from, stamped by a plotset rendering where every run\nit read shares one; absent otherwise.",
           "type": [
             "string",
             "null"
@@ -1497,33 +1561,39 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The builder that wrote the figure and its version; absent where none is named."
         },
         "bundle_id": {
+          "description": "The run bundle the data came from; absent where none was read.",
           "type": [
             "string",
             "null"
           ]
         },
         "endpoint": {
+          "description": "The endpoint shown, where the figure is of one endpoint.",
           "type": [
             "string",
             "null"
           ]
         },
         "events_fingerprint": {
+          "description": "The fingerprint of the events the data came from; absent where none were read.",
           "type": [
             "string",
             "null"
           ]
         },
         "model_id": {
+          "description": "The id of the model the data came from; absent where none was read.",
           "type": [
             "string",
             "null"
           ]
         },
         "model_semantic_hash": {
+          "description": "That model's semantic hash, of which the footer prints a 12-character prefix; absent\nwhere none was read.",
           "type": [
             "string",
             "null"
@@ -1537,6 +1607,7 @@
           ]
         },
         "project_revision": {
+          "description": "The project revision the data came from, stamped by a plotset rendering where every run\nit read shares one; absent otherwise.",
           "type": [
             "string",
             "null"
@@ -1550,18 +1621,21 @@
           ]
         },
         "run_id": {
+          "description": "The project run the data came from; absent outside a project.",
           "type": [
             "string",
             "null"
           ]
         },
         "sources": {
+          "description": "Every source artifact read, with the digest of its bytes.",
           "items": {
             "$ref": "#/$defs/SourceRef"
           },
           "type": "array"
         },
         "subject": {
+          "description": "The subject shown, where the figure is of one subject.",
           "type": [
             "string",
             "null"
@@ -1592,6 +1666,7 @@
           "description": "The source produced it but did not qualify it (a ridged metric, failed draws): drawn,\nand labelled with the reason.",
           "properties": {
             "reason": {
+              "description": "Why the source did not qualify it (a ridged metric, failed draws), printed with it.",
               "type": "string"
             },
             "state": {
@@ -1631,6 +1706,7 @@
               "type": "string"
             },
             "y": {
+              "description": "The y value the line is drawn at, across the panel.",
               "format": "double",
               "type": "number"
             }
@@ -1649,6 +1725,7 @@
               "type": "string"
             },
             "x": {
+              "description": "The x value the line is drawn at, up the panel.",
               "format": "double",
               "type": "number"
             }
@@ -1678,6 +1755,7 @@
           "description": "y = intercept + slope x.",
           "properties": {
             "intercept": {
+              "description": "The line's y value at x = 0.",
               "format": "double",
               "type": "number"
             },
@@ -1686,6 +1764,7 @@
               "type": "string"
             },
             "slope": {
+              "description": "The line's change in y per unit of x.",
               "format": "double",
               "type": "number"
             }
@@ -1702,6 +1781,7 @@
           "description": "A declared range of x shaded across the panel (an equivalence band such as 0.80 to 1.25).",
           "properties": {
             "from": {
+              "description": "The band's low x end; less than `to`.",
               "format": "double",
               "type": "number"
             },
@@ -1710,6 +1790,7 @@
               "type": "string"
             },
             "to": {
+              "description": "The band's high x end.",
               "format": "double",
               "type": "number"
             }
@@ -1795,6 +1876,7 @@
               "type": "string"
             },
             "label": {
+              "description": "The axis title, printed with `unit` in parentheses.",
               "type": "string"
             },
             "limits": {
@@ -1815,9 +1897,11 @@
               "type": "boolean"
             },
             "transform": {
-              "$ref": "#/$defs/Transform"
+              "$ref": "#/$defs/Transform",
+              "description": "What values are placed by: `linear`, `log10` or `sqrt`; absent is `linear`. A value\nthe transform does not take (zero or below on `log10`) is counted, not drawn."
             },
             "unit": {
+              "description": "The unit printed after the axis title; absent prints none.",
               "type": [
                 "string",
                 "null"
@@ -1838,9 +1922,11 @@
               "type": "string"
             },
             "label": {
+              "description": "The axis title.",
               "type": "string"
             },
             "levels": {
+              "description": "The levels in drawing order from the origin (left to right on x, top to bottom on\ny); every value mapped to the axis is one of them.",
               "items": {
                 "type": "string"
               },
@@ -2032,6 +2118,7 @@
           ]
         },
         "id": {
+          "description": "The source's own id (a bundle id, a comparison id); absent where it has none.",
           "type": [
             "string",
             "null"
@@ -2052,6 +2139,7 @@
       "description": "The statistic a builder computed for a layer, recorded so the figure says what it shows.\n`identity` is the data as it is.",
       "properties": {
         "algorithm": {
+          "description": "How the statistic was computed, in words or by a versioned rule's name; absent where the\nbuilder states none.",
           "type": [
             "string",
             "null"
@@ -2059,6 +2147,7 @@
         },
         "parameters": {
           "additionalProperties": true,
+          "description": "The statistic's settings by name; absent is none.",
           "type": "object"
         },
         "source_table": {
@@ -2069,6 +2158,7 @@
           ]
         },
         "transform": {
+          "description": "The statistic the builder computed (`vpc`, `kaplan_meier`, `isobands`), or `identity`\nfor the data as it is.",
           "type": "string"
         }
       },
@@ -2130,7 +2220,8 @@
           "description": "The versioned rule shaft and head are built by."
         },
         "head": {
-          "$ref": "#/$defs/VectorHead"
+          "$ref": "#/$defs/VectorHead",
+          "description": "Whether the arrow has a head at its tip: `headless` exactly for an `unsigned` axis."
         },
         "head_px": {
           "description": "The head's length in CSS pixels.",
@@ -2210,6 +2301,7 @@
               "type": "string"
             },
             "scale": {
+              "description": "The factor the components are multiplied by; positive, and 1 for a displacement.",
               "format": "double",
               "type": "number"
             }
@@ -2229,6 +2321,7 @@
               "type": "string"
             },
             "length_px": {
+              "description": "Every arrow's length on the page, in CSS pixels; positive.",
               "format": "double",
               "type": "number"
             }
@@ -2248,6 +2341,7 @@
               "type": "string"
             },
             "length_px": {
+              "description": "Every arrow's length on the page, in CSS pixels; positive.",
               "format": "double",
               "type": "number"
             }
@@ -2296,7 +2390,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The table column holding each row's scalar magnitude and what it is; absent where the\ntable carries none."
         },
         "metric": {
           "anyOf": [
@@ -2306,7 +2401,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The metric the rows were raised with or a norm taken in; required on a\n`raised_direction`, absent where no metric was used."
         },
         "objective": {
           "description": "The objective, law or criterion behind the quantity, by its own name.",
@@ -2379,6 +2475,7 @@
       ]
     },
     "annotations": {
+      "description": "Text placed in data coordinates; absent is none.",
       "items": {
         "$ref": "#/$defs/Annotation"
       },
@@ -2396,6 +2493,7 @@
       "description": "How the panels' sides are proportioned (issue #360); absent sizes x and y each to the\nspace they have."
     },
     "extensions": {
+      "description": "Versioned extensions; a reader refuses a required one it does not know by name.",
       "items": {
         "$ref": "#/$defs/Extension"
       },
@@ -2409,7 +2507,8 @@
         {
           "type": "null"
         }
-      ]
+      ],
+      "description": "How the data is split into panels; absent is one panel."
     },
     "fill": {
       "anyOf": [
@@ -2434,6 +2533,7 @@
       "description": "A fourth coordinate of a scene (issue #361): the frames its surfaces are drawn in."
     },
     "layers": {
+      "description": "The layers, drawn in this order (a later one over an earlier), each clipped to its panel.",
       "items": {
         "$ref": "#/$defs/Layer"
       },
@@ -2447,6 +2547,7 @@
       "type": "array"
     },
     "panel_notes": {
+      "description": "Facts printed in one panel's strip (its counts, its failures); absent is none.",
       "items": {
         "$ref": "#/$defs/PanelNote"
       },
@@ -2471,12 +2572,14 @@
       "const": "mantra.plot-spec/v1alpha2"
     },
     "tables": {
+      "description": "The data the layers draw, each table by a unique id: every value the figure shows.",
       "items": {
         "$ref": "#/$defs/DataTable"
       },
       "type": "array"
     },
     "title": {
+      "description": "The figure's title, printed above the panels and in the footer's `title` field.",
       "type": "string"
     },
     "x": {

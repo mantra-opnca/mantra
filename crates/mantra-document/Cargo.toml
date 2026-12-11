@@ -1,0 +1,20 @@
+[package]
+name = "mantra-document"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# The generic document service (issue #384): the catalog types, the schema graph over a registered
+# Draft 2020-12 schema, layered checks, typed drafts, guided entry and diffs. It depends on no
+# domain crate: the registrations and the adapters that call each document's owner live in
+# mantra-cli, which sees every type.
+[dependencies]
+jsonschema = { version = "0.61", default-features = false }
+regex = "1"
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

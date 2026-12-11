@@ -30,6 +30,7 @@ members = [
   "crates/mantra-sites",
   "crates/mantra-plot",
   "crates/mantra-plot-spec",
+  "crates/mantra-document",
   "crates/mantra-plot-render",
   "crates/mantra-predictive-check",
   "crates/mantra-project",

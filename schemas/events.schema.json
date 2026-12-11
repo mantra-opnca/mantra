@@ -45,6 +45,7 @@
       "description": "A declared time-invariant covariate (issue #60, Stage 1): a per-subject value declared once,\nnever read as \"whatever column happens to sit at an event time\". Exactly one\n[`EventKind::CovariateValue`](crate::EventKind::CovariateValue) record per subject supplies\nit (or an explicit declared missing state, when `missingness` admits one) — never zero,\nnever more than one.\n\n`value` is [`DeclaredValueType::Numeric`] (read by a `covariate` expression leaf as a number)\nor [`DeclaredValueType::Categorical`] (read by a `categorical_select`/`categorical_condition`\nexpression, issue #187 Stage 3, resolved by substitution rather than as a runtime leaf).\n`Marker` is rejected: a time-invariant marker is a contradiction, and meaningful marker\nsemantics reduce to missing-covariate branching, which this project has not built (issue\n#187's Stage 3 comment) — rejected rather than accepted-but-unusable, matching\n[`SummaryStatisticDeclaration`].",
       "properties": {
         "id": {
+          "description": "The covariate's id, nonempty and unique among the document's covariates; a model's\n`covariate` or categorical leaf names it.",
           "type": "string"
         },
         "missingness": {
@@ -83,6 +84,7 @@
           "description": "A value from a declared, finite set of levels.",
           "properties": {
             "levels": {
+              "description": "The admissible levels: nonempty, unique, nonblank labels.",
               "items": {
                 "type": "string"
               },
@@ -104,6 +106,7 @@
           "description": "A finite number in a declared canonical unit, optionally restricted to a closed interval.\nA value outside the declared bounds is an error, never clamped.",
           "properties": {
             "lower": {
+              "description": "The inclusive lower bound, finite and below `upper`. Absent, no lower bound.",
               "format": "double",
               "type": [
                 "number",
@@ -115,9 +118,11 @@
               "type": "string"
             },
             "unit": {
+              "description": "The canonical UCUM unit the values are carried in.",
               "type": "string"
             },
             "upper": {
+              "description": "The inclusive upper bound, finite and above `lower`. Absent, no upper bound.",
               "format": "double",
               "type": [
                 "number",
@@ -146,9 +151,11 @@
       "description": "A declared categorical dose attribute such as a formulation. Every dose record must carry\nevery declared tag, either as a declared level or as an explicit declared missing state.",
       "properties": {
         "id": {
+          "description": "The tag's id, nonempty and unique among the document's dose tags; an occasion rule's\n`tag_change` and a dose clock anchor's `tag` name it.",
           "type": "string"
         },
         "levels": {
+          "description": "The tag's admissible levels: nonempty, unique, nonblank labels.",
           "items": {
             "type": "string"
           },
@@ -584,6 +591,7 @@
       "description": "A declared covariate measured with error (issue #212, Stage 2): a covariate process the model\ndescribes by a trajectory, each of whose\n[`EventKind::CovariateMeasurement`](crate::EventKind::CovariateMeasurement) records is one\nobservation of it (or an explicit declared missing state for a scheduled measurement). It is\nnever read as known data: the same id may not also be a series, a covariate or a summary\nstatistic, and a model that reads it through a `covariate` leaf is refused by name. `value`\nmust be [`DeclaredValueType::Numeric`]: the issue's measurement model is Gaussian on an\nidentity or log scale.",
       "properties": {
         "id": {
+          "description": "The measured covariate's id, nonempty and unique, and never also a series, covariate or\nsummary-statistic id; a model's FREM `trajectories` entry names it.",
           "type": "string"
         },
         "missingness": {
@@ -624,6 +632,7 @@
               "type": "string"
             },
             "states": {
+              "description": "The missing states a record may carry in place of a value: nonempty, unique, nonblank\nlabels.",
               "items": {
                 "type": "string"
               },
@@ -698,6 +707,7 @@
       "description": "A declared event series. This is the event-series substrate for time-varying per-subject\nvalues (issue #52): occasion rules consume series, and — for a genuinely time-invariant value\n— see [`CovariateDeclaration`] instead. A series backing a `covariate` expression read is\nresolved between its own declared occurrences per whatever imputation method the *model*\ndeclares (`mantra_model::ScientificModel::covariates`, issue #60, Stage 2/3) — never a property\nof this declaration: how to interpolate a time-varying value is a modeling assumption, not a\nfact about what was measured, so it lives with the model, not the data (see\n`docs/model-ir.md`'s covariate section).",
       "properties": {
         "id": {
+          "description": "The series' id, nonempty and unique among the document's series; an occasion rule, a\nclock anchor or a model's covariate read names the series by it.",
           "type": "string"
         },
         "missingness": {
@@ -821,12 +831,14 @@
       "description": "The named event that event time zero is (`first_dose`, `randomization`, ...).",
       "properties": {
         "description": {
+          "description": "A free-text account of the origin. Absent, the name alone states it.",
           "type": [
             "string",
             "null"
           ]
         },
         "name": {
+          "description": "The nonempty name of the event that time zero is (`first_dose`, `randomization`).",
           "type": "string"
         }
       },

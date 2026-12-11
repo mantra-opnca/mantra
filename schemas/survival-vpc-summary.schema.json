@@ -5,8 +5,10 @@
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "The subjects whose categorical baseline value is one of `levels`.",
           "properties": {
             "covariate": {
+              "description": "The categorical baseline covariate read; one condition per covariate.",
               "type": "string"
             },
             "kind": {
@@ -14,6 +16,7 @@
               "type": "string"
             },
             "levels": {
+              "description": "The levels kept, one or more; a level no subject has is refused by name.",
               "items": {
                 "type": "string"
               },
@@ -29,11 +32,14 @@
         },
         {
           "additionalProperties": false,
+          "description": "The subjects whose numeric baseline value lies in `[from, to)`.",
           "properties": {
             "covariate": {
+              "description": "The numeric baseline covariate read; one condition per covariate.",
               "type": "string"
             },
             "from": {
+              "description": "The lower bound, included; absent, open below. `from` or `to` is required.",
               "format": "double",
               "type": [
                 "number",
@@ -45,6 +51,7 @@
               "type": "string"
             },
             "to": {
+              "description": "The upper bound, excluded; absent, open above.",
               "format": "double",
               "type": [
                 "number",
@@ -68,6 +75,7 @@
           "description": "Numbers `from` to `to`, both included; `to` left open keeps every later dose.",
           "properties": {
             "from": {
+              "description": "The first dose number kept (0 keeps the records before the first dose).",
               "format": "uint",
               "minimum": 0,
               "type": "integer"
@@ -77,6 +85,7 @@
               "type": "string"
             },
             "to": {
+              "description": "The last dose number kept, included; absent, every later dose is kept.",
               "format": "uint",
               "minimum": 0,
               "type": [
@@ -337,6 +346,7 @@
           ]
         },
         "covariate": {
+          "description": "The baseline covariate a subject's stratum is read from: its level, or with `breaks` the\ninterval its value falls in.",
           "type": "string"
         },
         "levels": {
@@ -485,18 +495,22 @@
           ]
         },
         "design_assumptions": {
+          "description": "What the simulations assume of follow-up and dropout, printed on the figure. Required.",
           "type": "string"
         },
         "endpoint": {
+          "description": "The event-time endpoint checked; required where the model has more than one, absent the\nmodel's only endpoint.",
           "type": [
             "string",
             "null"
           ]
         },
         "failure_policy": {
-          "$ref": "#/$defs/FailurePolicy"
+          "$ref": "#/$defs/FailurePolicy",
+          "description": "What an absent simulated event time does: `keep_in_denominator` counts it, `refuse`\nrefuses the check."
         },
         "interval": {
+          "description": "The level of the interval of the replicates' survival at each time, in (0, 1).",
           "format": "double",
           "type": "number"
         },
@@ -526,7 +540,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Strata by a subject's baseline covariate, reported in the declaration's order; absent,\nevery subject is in one stratum."
         },
         "times": {
           "description": "The times the curves are read at, ascending, in the event times' unit.",
@@ -553,6 +568,7 @@
       "description": "`[from, to]` on the time axis named, both ends included; either end may be left open.",
       "properties": {
         "from": {
+          "description": "The window's start, included; absent, the window is open below. `from` or `to` is\nrequired.",
           "format": "double",
           "type": [
             "number",
@@ -560,9 +576,11 @@
           ]
         },
         "on": {
-          "$ref": "#/$defs/XVariable"
+          "$ref": "#/$defs/XVariable",
+          "description": "The axis the window is on: `time`, or `time_after_dose`, on which a record before every\ndose is left out."
         },
         "to": {
+          "description": "The window's end, included; absent, the window is open above.",
           "format": "double",
           "type": [
             "number",

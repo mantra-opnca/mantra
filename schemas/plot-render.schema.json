@@ -28,9 +28,11 @@
       "description": "The builder that wrote a figure.",
       "properties": {
         "name": {
+          "description": "The program's name (`mantra-plot::vpc`, `mantra-plot-render`).",
           "type": "string"
         },
         "version": {
+          "description": "The program's version.",
           "type": "string"
         }
       },

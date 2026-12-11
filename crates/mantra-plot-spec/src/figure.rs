@@ -31,14 +31,18 @@ pub enum ColumnRole {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ColumnValues {
     Number {
+        /// One number per row; `null` where the record has no finite value (no mark is drawn).
         data: Vec<Option<f64>>,
     },
     Text {
+        /// One text per row; `null` where the record has none.
         data: Vec<Option<String>>,
     },
     /// A categorical variable with its declared level order; `codes` index `levels`.
     Category {
+        /// The categories in their declared order.
         levels: Vec<String>,
+        /// One index into `levels` per row; `null` where the record has no category.
         codes: Vec<Option<u32>>,
     },
 }
@@ -89,9 +93,11 @@ impl ColumnValues {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Column {
+    /// The column's name, unique in its table: what a layer's mapping and a facet name.
     pub name: String,
     #[serde(default, skip_serializing_if = "is_default")]
     pub role: ColumnRole,
+    /// The unit of the column's values; absent where none is stated.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit: Option<String>,
     pub values: ColumnValues,
@@ -155,7 +161,9 @@ impl Column {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DataTable {
+    /// The table's id, unique in the figure: what a layer's `table` names.
     pub id: String,
+    /// The table's columns, each holding one value per row of the table.
     pub columns: Vec<Column>,
 }
 
@@ -192,9 +200,14 @@ pub enum Geom {
     /// A polyline through (x, y) in row order, one per `group`.
     Line,
     /// A step function through (x, y); `hv` holds y until the next x.
-    Step { direction: StepDirection },
+    Step {
+        /// Which way each step turns: `hv` holds y until the next x, `vh` moves to the next y
+        /// first.
+        direction: StepDirection,
+    },
     /// A bar from `baseline` to y at x.
     Bar {
+        /// The y value every bar starts from, in the y scale's data units; absent is 0.
         #[serde(default)]
         baseline: f64,
         /// Width in x units; absent is a fraction of the closest spacing.
@@ -210,6 +223,7 @@ pub enum Geom {
     ErrorBar,
     /// A filled area from `baseline` to y along x (a density).
     Area {
+        /// The y value the area is filled from, in the y scale's data units; absent is 0.
         #[serde(default)]
         baseline: f64,
     },
@@ -220,7 +234,10 @@ pub enum Geom {
     /// The `label` column's text at (x, y).
     Text,
     /// A reference line, drawn across the panel; it reads no table.
-    Reference { line: ReferenceLine },
+    Reference {
+        /// The line or band drawn, in the scales' data units.
+        line: ReferenceLine,
+    },
     /// A closed region through (x, y) in row order, one per `group` (a violin, a ridge).
     Polygon,
     /// A continuous colour field over a complete rectilinear grid (`docs/plotting.md`, "Contour
@@ -231,6 +248,7 @@ pub enum Geom {
     /// evaluated on its centre line and exact along it.
     Field {
         interpolation: FieldInterpolation,
+        /// The height of each horizontal strip the field is drawn in, in CSS pixels; positive.
         strip_height: f64,
     },
     /// A vector per row at (x, y) (issue #363; `docs/plotting.md`, "Vector layers"): a tangent
@@ -323,21 +341,27 @@ pub enum StepDirection {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ReferenceLine {
     Horizontal {
+        /// The y value the line is drawn at, across the panel.
         y: f64,
     },
     Vertical {
+        /// The x value the line is drawn at, up the panel.
         x: f64,
     },
     /// y = x.
     Identity,
     /// y = intercept + slope x.
     Line {
+        /// The line's y value at x = 0.
         intercept: f64,
+        /// The line's change in y per unit of x.
         slope: f64,
     },
     /// A declared range of x shaded across the panel (an equivalence band such as 0.80 to 1.25).
     VerticalBand {
+        /// The band's low x end; less than `to`.
         from: f64,
+        /// The band's high x end.
         to: f64,
     },
 }
@@ -346,31 +370,43 @@ pub enum ReferenceLine {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Mapping {
+    /// The column of each mark's x position, on the x scale.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub x: Option<String>,
+    /// The column of each mark's y position, on the y scale.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub y: Option<String>,
+    /// The column of an interval's low end along x (a whisker's or a rectangle's left end).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub xmin: Option<String>,
+    /// The column of an interval's high end along x (a whisker's or a rectangle's right end).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub xmax: Option<String>,
+    /// The column of an interval's low end along y (a whisker, a ribbon's or a rectangle's
+    /// lower edge).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ymin: Option<String>,
+    /// The column of an interval's high end along y (a whisker, a ribbon's or a rectangle's
+    /// upper edge).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ymax: Option<String>,
+    /// The column of the x a segment or a displacement vector ends at.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub xend: Option<String>,
+    /// The column of the y a segment or a displacement vector ends at.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub yend: Option<String>,
     /// Rows with the same group value form one line, step or ribbon.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
+    /// The column of the text a `text` layer prints at each (x, y).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     /// Offsets added to x and y: a position adjustment (jitter, dodge), in data units on a
     /// continuous scale and in band widths on a discrete one. They move marks, never values.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub x_offset: Option<String>,
+    /// The number column of offsets added to y, read as `x_offset` is along x.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub y_offset: Option<String>,
     /// The column a mark's fill colour is read from, on the figure's `fill` scale.
@@ -385,6 +421,7 @@ pub struct Mapping {
     /// A vector's components along x and y, in the axes' own coordinates.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub u: Option<String>,
+    /// A vector's component along y, in the y axis's own coordinates.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub v: Option<String>,
     /// A lifted vector's change in height along `(u, v)`, on the z scale's units: the
@@ -448,7 +485,10 @@ pub enum Qualification {
     Qualified,
     /// The source produced it but did not qualify it (a ridged metric, failed draws): drawn,
     /// and labelled with the reason.
-    Unqualified { reason: String },
+    Unqualified {
+        /// Why the source did not qualify it (a ridged metric, failed draws), printed with it.
+        reason: String,
+    },
     /// The source states no qualification (a figure migrated from v1alpha1).
     NotStated,
 }
@@ -488,9 +528,14 @@ impl IntervalDefinition {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StatRecord {
+    /// The statistic the builder computed (`vpc`, `kaplan_meier`, `isobands`), or `identity`
+    /// for the data as it is.
     pub transform: String,
+    /// How the statistic was computed, in words or by a versioned rule's name; absent where the
+    /// builder states none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub algorithm: Option<String>,
+    /// The statistic's settings by name; absent is none.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub parameters: BTreeMap<String, serde_json::Value>,
     /// The table the statistic was computed from, where the figure carries it.
@@ -526,6 +571,8 @@ fn stat_is_identity(stat: &StatRecord) -> bool {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Layer {
+    /// The layer's id, unique in the figure: what another layer's `attached_to` and
+    /// `graph_lift` name.
     pub id: String,
     /// The legend's name for the layer.
     pub name: String,
@@ -586,6 +633,7 @@ pub struct Layer {
 pub struct PositionRecord {
     /// `jitter`, `dodge`, `stack`, `beeswarm`.
     pub kind: String,
+    /// The adjustment's settings by name (`jitter`: `width` and `seed`); absent is none.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub parameters: BTreeMap<String, serde_json::Value>,
 }
@@ -613,9 +661,13 @@ pub enum OutOfRange {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ColorScale {
     Continuous {
+        /// The colour bar's title, printed with `unit` in parentheses.
         label: String,
+        /// The unit printed after the colour bar's title; absent prints none.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         unit: Option<String>,
+        /// The theme palette values are coloured through: `sequential`, or `diverging` about
+        /// `midpoint`.
         palette: PaletteKind,
         /// Declared limits; absent is the data's range.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -641,7 +693,10 @@ pub enum ColorScale {
         out_of_range: Option<OutOfRange>,
     },
     Discrete {
+        /// The fill legend's title.
         label: String,
+        /// The categories in legend order, coloured through the theme's qualitative palette from
+        /// its second colour; every mapped value is one of them.
         levels: Vec<String>,
     },
 }
@@ -748,9 +803,13 @@ impl Transform {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Scale {
     Continuous {
+        /// The axis title, printed with `unit` in parentheses.
         label: String,
+        /// The unit printed after the axis title; absent prints none.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         unit: Option<String>,
+        /// What values are placed by: `linear`, `log10` or `sqrt`; absent is `linear`. A value
+        /// the transform does not take (zero or below on `log10`) is counted, not drawn.
         #[serde(default, skip_serializing_if = "is_default")]
         transform: Transform,
         /// Declared limits; absent is the data's range.
@@ -764,7 +823,10 @@ pub enum Scale {
         reverse: bool,
     },
     Discrete {
+        /// The axis title.
         label: String,
+        /// The levels in drawing order from the origin (left to right on x, top to bottom on
+        /// y); every value mapped to the axis is one of them.
         levels: Vec<String>,
     },
 }
@@ -860,8 +922,12 @@ pub enum EmptyPanels {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FacetVariable {
+    /// The category or text column the variable's values are read from.
     pub column: String,
+    /// The variable's name, printed once in the figure's notes (`panels by ...`); a strip
+    /// prints only the level.
     pub label: String,
+    /// The levels in panel order; every value of the column is one of them.
     pub levels: Vec<String>,
 }
 
@@ -870,21 +936,33 @@ pub struct FacetVariable {
 pub enum Facet {
     /// One or two variables on rows and columns.
     Grid {
+        /// The variable whose levels are the rows of panels, named in a strip on the right;
+        /// absent is one row.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rows: Option<FacetVariable>,
+        /// The variable whose levels are the columns of panels, named in a strip above each;
+        /// absent is one column.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         cols: Option<FacetVariable>,
+        /// Whether the panels share their x and y domains (`fixed`, the default) or each has its
+        /// own along x (`free_x`), y (`free_y`) or both (`free`).
         #[serde(default, skip_serializing_if = "is_default")]
         scales: FacetScales,
+        /// A panel with no rows: drawn labelled empty (`show`, the default) or left out (`drop`).
         #[serde(default, skip_serializing_if = "is_default")]
         empty: EmptyPanels,
     },
     /// One or two variables' combinations wrapped into `columns` columns.
     Wrap {
+        /// The variables whose level combinations are the panels, in order.
         variables: Vec<FacetVariable>,
+        /// How many columns the panels are wrapped into; at least one.
         columns: u32,
+        /// Whether the panels share their x and y domains (`fixed`, the default) or each has its
+        /// own along x (`free_x`), y (`free_y`) or both (`free`).
         #[serde(default, skip_serializing_if = "is_default")]
         scales: FacetScales,
+        /// A panel with no rows: drawn labelled empty (`show`, the default) or left out (`drop`).
         #[serde(default, skip_serializing_if = "is_default")]
         empty: EmptyPanels,
     },
@@ -940,6 +1018,7 @@ impl PanelKey {
 #[serde(deny_unknown_fields)]
 pub struct PanelNote {
     pub panel: PanelKey,
+    /// The fact, printed in the panel's strip (with the figure's notes for the unfaceted panel).
     pub text: String,
 }
 
@@ -947,8 +1026,11 @@ pub struct PanelNote {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Annotation {
+    /// The text printed, starting at (x, y).
     pub text: String,
+    /// Where the text starts along x, in the x scale's data units.
     pub x: f64,
+    /// Where the text sits along y, in the y scale's data units.
     pub y: f64,
     /// The panel it belongs to; absent is every panel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -961,6 +1043,7 @@ pub struct Annotation {
 pub struct SourceRef {
     /// `run_bundle`, `simulation_report`, `event_document`, `project_attempt`, ...
     pub kind: String,
+    /// The source's own id (a bundle id, a comparison id); absent where it has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     /// `sha256:<hex>` of the bytes read.
@@ -972,7 +1055,9 @@ pub struct SourceRef {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BuilderId {
+    /// The program's name (`mantra-plot::vpc`, `mantra-plot-render`).
     pub name: String,
+    /// The program's version.
     pub version: String,
 }
 
@@ -980,18 +1065,28 @@ pub struct BuilderId {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Provenance {
+    /// The id of the model the data came from; absent where none was read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_id: Option<String>,
+    /// That model's semantic hash, of which the footer prints a 12-character prefix; absent
+    /// where none was read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_semantic_hash: Option<String>,
+    /// The fingerprint of the events the data came from; absent where none were read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub events_fingerprint: Option<String>,
+    /// The run bundle the data came from; absent where none was read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bundle_id: Option<String>,
+    /// The project run the data came from; absent outside a project.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run_id: Option<String>,
+    /// The project attempt the data came from, stamped by a plotset rendering where every run
+    /// it read shares one; absent otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attempt_id: Option<String>,
+    /// The project revision the data came from, stamped by a plotset rendering where every run
+    /// it read shares one; absent otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project_revision: Option<String>,
     /// The objective or approximation a derived result is of (`LaplaceContinuous`), or the
@@ -1001,12 +1096,16 @@ pub struct Provenance {
     /// `sha256:<hex>` of the analysis request (a VPC request) the figure was built under.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request_digest: Option<String>,
+    /// The builder that wrote the figure and its version; absent where none is named.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub builder: Option<BuilderId>,
+    /// The subject shown, where the figure is of one subject.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subject: Option<String>,
+    /// The endpoint shown, where the figure is of one endpoint.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoint: Option<String>,
+    /// Every source artifact read, with the digest of its bytes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sources: Vec<SourceRef>,
 }
@@ -1017,7 +1116,10 @@ pub struct Provenance {
 pub struct Extension {
     /// `<name>/v<N>`.
     pub capability: String,
+    /// Whether a reader must know the capability: one that does not refuses the figure by name;
+    /// an optional one it may ignore.
     pub required: bool,
+    /// The capability's own data, read only by a drawer that knows it; absent is `null`.
     #[serde(default)]
     pub payload: serde_json::Value,
 }
@@ -1028,26 +1130,33 @@ pub struct Extension {
 pub struct Figure {
     /// Always `mantra.plot-spec/v1alpha2`.
     pub schema_version: String,
+    /// The figure's title, printed above the panels and in the footer's `title` field.
     pub title: String,
     /// The analysis the figure shows (`residuals_vs_time`, `vpc`), for a footer and a manifest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub analysis: Option<String>,
+    /// The data the layers draw, each table by a unique id: every value the figure shows.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tables: Vec<DataTable>,
+    /// The layers, drawn in this order (a later one over an earlier), each clipped to its panel.
     pub layers: Vec<Layer>,
     pub x: Scale,
     pub y: Scale,
+    /// How the data is split into panels; absent is one panel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub facet: Option<Facet>,
+    /// Text placed in data coordinates; absent is none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub annotations: Vec<Annotation>,
     /// Facts printed beside the figure (`3 missing records not drawn`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
+    /// Facts printed in one panel's strip (its counts, its failures); absent is none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub panel_notes: Vec<PanelNote>,
     #[serde(default)]
     pub provenance: Provenance,
+    /// Versioned extensions; a reader refuses a required one it does not know by name.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extensions: Vec<Extension>,
     /// The scale of any layer's `fill` aesthetic.

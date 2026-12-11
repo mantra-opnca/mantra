@@ -5,12 +5,15 @@
       "description": "A plot a plotset names and does not draw, and why.",
       "properties": {
         "builder": {
+          "description": "The `mantra plot` builder the plot would have run.",
           "type": "string"
         },
         "name": {
+          "description": "The plot's name, distinct from every plot's and every other omitted plot's.",
           "type": "string"
         },
         "reason": {
+          "description": "Why the inputs could not supply the plot; never empty.",
           "type": "string"
         }
       },

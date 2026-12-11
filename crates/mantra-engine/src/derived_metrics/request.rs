@@ -99,7 +99,9 @@ pub enum SampleInterpolation {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Window {
+    /// The window's first time, in the events' time unit; finite, and at most `end`.
     pub start: f64,
+    /// The window's last time, in the events' time unit; the window is closed, so it is read.
     pub end: f64,
 }
 
@@ -112,6 +114,7 @@ pub enum TrajectorySpec {
     /// Reduces the underlying residual-free endpoint trajectory using adaptive evaluation between
     /// event boundaries.
     ContinuousPrediction {
+        /// The closed interval of time the metrics reduce over.
         window: Window,
         /// Which side of a coincident boundary the window *start* (and, unless
         /// `end_event_side` is given, the end) reads.
@@ -126,8 +129,15 @@ pub enum TrajectorySpec {
     /// Evaluates only an explicit set of sample times. Extrema are sample extrema; an integral
     /// must name its interpolation rule. Never labeled as the continuous-trajectory metric.
     SampledPrediction {
+        /// The sample times, in the events' time unit: at least two, finite and strictly
+        /// increasing. Nothing between them is evaluated.
         times: Vec<f64>,
+        /// How a metric that needs values between samples (an integral, a crossing, a duration)
+        /// joins them.
         interpolation: SampleInterpolation,
+        /// Which side of a dose, infusion edge, reset or covariate change a sample time on one
+        /// reads (`before` or `after`). Required when a sample time coincides with such a
+        /// boundary; otherwise every sample reads `after`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         event_side: Option<EventSide>,
     },
@@ -137,12 +147,20 @@ pub enum TrajectorySpec {
     /// A distinct estimand from the residual-free `sampled_prediction` of the same schedule. Needs
     /// a `seed`; noise uses its own keyed stream, so enabling it never shifts latent draws.
     ObservedOutcome {
+        /// The sample times, in the events' time unit: at least two, finite and strictly
+        /// increasing. Nothing between them is evaluated.
         times: Vec<f64>,
+        /// How a metric that needs values between samples (an integral, a crossing, a duration)
+        /// joins them.
         interpolation: SampleInterpolation,
+        /// Which side of a dose, infusion edge, reset or covariate change a sample time on one
+        /// reads (`before` or `after`). Required when a sample time coincides with such a
+        /// boundary; otherwise every sample reads `after`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         event_side: Option<EventSide>,
         /// Residual-noise draws per (parameter draw, subject, variability draw).
         noise_draws: usize,
+        /// Reporting limits applied to the drawn values. Absent: no value is censored.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         censoring: Option<ObservationCensoring>,
         /// Required: the stream key of the noise draws.
@@ -157,10 +175,14 @@ pub enum TrajectorySpec {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ObservationCensoring {
+    /// Lower limit of quantification: a drawn value below it is censored. Finite, and below
+    /// `uloq` when both are given; at least one of the two is required.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lloq: Option<f64>,
+    /// Upper limit of quantification: a drawn value above it is censored. Finite.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uloq: Option<f64>,
+    /// What a metric does with a censored sample.
     pub policy: CensoringPolicy,
 }
 
@@ -259,10 +281,15 @@ pub enum IndividualEffectSource {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NumericsPolicy {
+    /// The absolute part of every refinement and tie tolerance, which is
+    /// `max(absolute_tolerance, relative_tolerance * |scale|)`; default `1e-8`.
     #[serde(default = "default_absolute_tolerance")]
     pub absolute_tolerance: f64,
+    /// The relative part of every refinement and tie tolerance; default `1e-6`.
     #[serde(default = "default_relative_tolerance")]
     pub relative_tolerance: f64,
+    /// The most bisections an adaptive refinement takes before its metric is `not_converged`;
+    /// default 20.
     #[serde(default = "default_maximum_refinements")]
     pub maximum_refinements: usize,
     /// How a continuous-trajectory `integral` / `time_weighted_average` is quadratured (issue #64

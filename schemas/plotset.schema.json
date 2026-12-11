@@ -9,6 +9,7 @@
           "type": "string"
         },
         "user": {
+          "description": "The recording user's name, read from the `USER` environment variable; absent where that is\nunset or empty.",
           "type": [
             "string",
             "null"
@@ -33,6 +34,7 @@
       "description": "A check a plot runs first: `mantra vpc` or `mantra nca-check` with these arguments, its\nsummary written where the plot's `{\"summary\": true}` argument reads it.",
       "properties": {
         "arguments": {
+          "description": "The check's command line after its name: literal text and inputs (a source, a document).",
           "items": {
             "$ref": "#/$defs/PlotArgument"
           },
@@ -60,6 +62,7 @@
       "description": "An argument that a rendering replaces with a path: a source's run (`{\"source\": \"fit\"}`, with\n`\"part\": \"model\"` for its model file), one of the plotset's documents written to a file\n(`{\"document\": \"vpc_request\"}`), or the summary the plot's check wrote (`{\"summary\": true}`).\nExactly one of the three.",
       "properties": {
         "document": {
+          "description": "One of the plotset's `documents` by name, written to a file whose path is the argument.",
           "type": [
             "string",
             "null"
@@ -73,15 +76,18 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Which file of the source's run (`bundle`, `model`, `events`); only beside `source`, and\nabsent is `bundle`."
         },
         "source": {
+          "description": "A declared source by name: the path of its run's bundle, or of the file `part` names.",
           "type": [
             "string",
             "null"
           ]
         },
         "summary": {
+          "description": "`true`: the path of the summary the plot's single `check` wrote; only in the plot's own\narguments, and only after a check.",
           "type": [
             "boolean",
             "null"
@@ -102,12 +108,15 @@
       "description": "A plot a plotset names and does not draw, and why.",
       "properties": {
         "builder": {
+          "description": "The `mantra plot` builder the plot would have run.",
           "type": "string"
         },
         "name": {
+          "description": "The plot's name, distinct from every plot's and every other omitted plot's.",
           "type": "string"
         },
         "reason": {
+          "description": "Why the inputs could not supply the plot; never empty.",
           "type": "string"
         }
       },
@@ -134,6 +143,7 @@
       "description": "One plot of a plotset.",
       "properties": {
         "arguments": {
+          "description": "The builder's command line after its name (no `--output`): literal text and inputs.",
           "items": {
             "$ref": "#/$defs/PlotArgument"
           },
@@ -151,7 +161,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "A check run before the plot is drawn, whose summary an argument reads as\n`{\"summary\": true}`; absent runs none."
         },
         "checks": {
           "description": "Several checks run before the plot is drawn, each named (issue #380): the same check of\ntwo models, drawn side by side. A plot has a `check` or `checks`, not both.",
@@ -161,6 +172,7 @@
           "type": "array"
         },
         "formats": {
+          "description": "The plot's own export formats, none twice; absent is the plotset's `formats`.",
           "items": {
             "$ref": "#/$defs/RenderFormat"
           },
@@ -181,7 +193,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The plot's own page; absent is the plotset's `size`."
         },
         "theme_patches": {
           "description": "JSON merge patches applied after the plotset's own.",
@@ -200,14 +213,17 @@
       "description": "A page: CSS pixels (96 per inch) and the PNG's pixels per inch.",
       "properties": {
         "dpi": {
+          "description": "The PNG's pixels per inch; positive.",
           "format": "double",
           "type": "number"
         },
         "height": {
+          "description": "The page's height in CSS pixels; positive.",
           "format": "double",
           "type": "number"
         },
         "width": {
+          "description": "The page's width in CSS pixels; positive.",
           "format": "double",
           "type": "number"
         }
@@ -275,6 +291,7 @@
               "type": "string"
             },
             "run": {
+              "description": "The run's id; it must be in the project when the plotset is recorded.",
               "type": "string"
             }
           },
@@ -289,6 +306,7 @@
           "description": "The run an attempt recorded, by attempt id.",
           "properties": {
             "attempt": {
+              "description": "The attempt's id; it must be in the project, with a run, when the plotset is recorded.",
               "type": "string"
             },
             "kind": {
@@ -311,6 +329,7 @@
               "type": "string"
             },
             "name": {
+              "description": "The ref's name, resolved when the plotset is rendered.",
               "type": "string"
             }
           },
@@ -325,6 +344,7 @@
           "description": "The attempt of an analysis that ended last with a run recorded, when the plotset is\nrendered (`an:` id or a ref name of one).",
           "properties": {
             "analysis": {
+              "description": "The analysis, by `an:` id or a ref name of one.",
               "type": "string"
             },
             "kind": {
@@ -354,7 +374,8 @@
         {
           "type": "null"
         }
-      ]
+      ],
+      "description": "Who recorded the plotset; absent in a document not yet recorded."
     },
     "aliases": {
       "additionalProperties": {
@@ -364,6 +385,7 @@
       "type": "object"
     },
     "description": {
+      "description": "What the plotset is for, in words; absent is none.",
       "type": [
         "string",
         "null"
@@ -386,6 +408,7 @@
         "svg",
         "png"
       ],
+      "description": "The formats each plot is exported in, at least one and none twice; absent is `svg` and\n`png`.",
       "items": {
         "$ref": "#/$defs/RenderFormat"
       },
@@ -403,6 +426,7 @@
       "type": "array"
     },
     "plots": {
+      "description": "The plots in order, at least one, each under a unique name.",
       "items": {
         "$ref": "#/$defs/PlotEntry"
       },
@@ -431,6 +455,7 @@
       "additionalProperties": {
         "$ref": "#/$defs/SourceRule"
       },
+      "description": "The runs the plots read, each a rule under a file-safe name that some plot's input reads.",
       "type": "object"
     },
     "supersedes": {

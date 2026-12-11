@@ -1,0 +1,534 @@
+{
+  "$defs": {
+    "Literal": {
+      "description": "A literal an operation writes. Its kind is the author's, never inferred from text.",
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "string",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A JSON number; written as an integer where the slot is integral and the number whole.",
+          "properties": {
+            "type": {
+              "const": "number",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An exact integer within the signed or unsigned 64-bit range.",
+          "properties": {
+            "type": {
+              "const": "integer",
+              "type": "string"
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "boolean",
+              "type": "string"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "null",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An empty object, with the required constants its schema fixes.",
+          "properties": {
+            "type": {
+              "const": "object",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An empty array.",
+          "properties": {
+            "type": {
+              "const": "array",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Offer": {
+      "additionalProperties": false,
+      "description": "One alternative offered at a choice.",
+      "properties": {
+        "description": {
+          "description": "What the alternative is, from the contract.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "description": "The name the alternative is chosen by.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "type": "object"
+    },
+    "Operation": {
+      "description": "One edit of a draft, at RFC 6901 pointers.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Write a value at a field or an existing element.",
+          "properties": {
+            "op": {
+              "const": "set",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Literal"
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Remove an object's field.",
+          "properties": {
+            "op": {
+              "const": "unset",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Choose an alternative of the union at `path`. `discarded` lists what the choice removed,\neach pointer accepted by the author.",
+          "properties": {
+            "alternative": {
+              "type": "string"
+            },
+            "discarded": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "choose",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "alternative"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Insert an element into an array at an index, or at the end (`-`).",
+          "properties": {
+            "op": {
+              "const": "insert",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Literal"
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Remove an array element or an object's field.",
+          "properties": {
+            "op": {
+              "const": "remove",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Move a value from one pointer to another.",
+          "properties": {
+            "from": {
+              "type": "string"
+            },
+            "op": {
+              "const": "move",
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "from",
+            "to"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Place a JSON value whole: the expert's escape hatch, recorded as such.",
+          "properties": {
+            "json": true,
+            "op": {
+              "const": "import",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "json"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Outcome": {
+      "description": "What an answer did.",
+      "oneOf": [
+        {
+          "const": "applied",
+          "description": "Operations were applied to the draft.",
+          "type": "string"
+        },
+        {
+          "const": "retry",
+          "description": "The answer was refused; the draft is unchanged and the question stands.",
+          "type": "string"
+        },
+        {
+          "const": "skipped",
+          "description": "The question was set aside (`:skip`).",
+          "type": "string"
+        },
+        {
+          "const": "back",
+          "description": "The last operation was taken back (`:back`).",
+          "type": "string"
+        },
+        {
+          "const": "help",
+          "description": "Help was shown (`:help`); nothing changed.",
+          "type": "string"
+        },
+        {
+          "const": "closed",
+          "description": "The array being filled was closed (`:done` inside an array).",
+          "type": "string"
+        },
+        {
+          "const": "included",
+          "description": "A pointer was queued to be asked next (`:include`, `:edit`).",
+          "type": "string"
+        },
+        {
+          "const": "saved",
+          "description": "The author asked to save the draft (`:save`); the driver writes it.",
+          "type": "string"
+        },
+        {
+          "const": "quit",
+          "description": "The author asked to stop (`:quit`); the driver writes nothing.",
+          "type": "string"
+        },
+        {
+          "const": "done",
+          "description": "The author asked to finish (`:done` with nothing asked); the driver exports if it can.",
+          "type": "string"
+        }
+      ]
+    },
+    "PromptState": {
+      "description": "Where guided entry stands.",
+      "oneOf": [
+        {
+          "const": "ask",
+          "description": "A field wants an answer.",
+          "type": "string"
+        },
+        {
+          "const": "review",
+          "description": "Nothing is left to ask, but the document is not complete: a check layer still refuses\nit, or a required field was set aside.",
+          "type": "string"
+        },
+        {
+          "const": "complete",
+          "description": "The document passes every layer that can run; it can be exported.",
+          "type": "string"
+        }
+      ]
+    },
+    "Question": {
+      "additionalProperties": false,
+      "description": "The question at one pointer.",
+      "properties": {
+        "allowed": {
+          "description": "The values the schema allows, where it lists them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "alternatives": {
+          "description": "The alternatives of a choice (of an element, for an `element`).",
+          "items": {
+            "$ref": "#/$defs/Offer"
+          },
+          "type": "array"
+        },
+        "current": {
+          "description": "The value present, when the question edits one."
+        },
+        "default": {
+          "description": "The schema's default: offered, never written unless given as the answer."
+        },
+        "description": {
+          "description": "The field's description, from the contract.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "element": {
+          "description": "For an `element`: what one element is, in the same words.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "elements": {
+          "description": "For an `element`: how many elements the array holds (absent: the array is absent).",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "examples": {
+          "description": "The schema's examples: offered, never written.",
+          "items": true,
+          "type": "array"
+        },
+        "kind": {
+          "description": "What the answer is: `choice`, `object`, `element` (one more element of the array at\n`pointer`), `any`, or the field's scalar type (`string`, `number`, `integer`, `boolean`,\nor several joined by `or`).",
+          "type": "string"
+        },
+        "nullable": {
+          "description": "Whether `:null` is an answer.",
+          "type": "boolean"
+        },
+        "pointer": {
+          "description": "The instance pointer the answer is written at.",
+          "type": "string"
+        },
+        "required": {
+          "description": "Whether the contract requires the field.",
+          "type": "boolean"
+        },
+        "text": {
+          "description": "The question as a person reads it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pointer",
+        "kind",
+        "required",
+        "nullable",
+        "text"
+      ],
+      "type": "object"
+    },
+    "Reply": {
+      "additionalProperties": false,
+      "description": "What the last answer did.",
+      "properties": {
+        "message": {
+          "description": "Why an answer was refused, or what a word did.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "operations": {
+          "description": "The operations the answer applied, as the draft records them.",
+          "items": {
+            "$ref": "#/$defs/Operation"
+          },
+          "type": "array"
+        },
+        "outcome": {
+          "$ref": "#/$defs/Outcome"
+        }
+      },
+      "required": [
+        "outcome"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.document-prompt/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One step of guided entry (`mantra.document-prompt/v1alpha1`).",
+  "properties": {
+    "key": {
+      "description": "The catalog key of the contract being built.",
+      "type": "string"
+    },
+    "problems": {
+      "description": "Under `review`: what still keeps the document from being complete.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "question": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Question"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What is asked now, under `ask`."
+    },
+    "reply": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Reply"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the last answer did, when one was given."
+    },
+    "schema_version": {
+      "const": "mantra.document-prompt/v1alpha1"
+    },
+    "state": {
+      "$ref": "#/$defs/PromptState"
+    },
+    "words": {
+      "description": "The navigation words an answer may be.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "key",
+    "state",
+    "words"
+  ],
+  "title": "MANTRA document guided-entry step",
+  "type": "object"
+}

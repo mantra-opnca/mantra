@@ -7,6 +7,7 @@
           "description": "A declared bandwidth, in x's unit.",
           "properties": {
             "h": {
+              "description": "The bandwidth, positive and finite, in x's unit.",
               "format": "double",
               "type": "number"
             },
@@ -45,7 +46,8 @@
           "description": "At each x, the weighted quantile of the stratum's values, Gaussian kernel weights in x.",
           "properties": {
             "bandwidth": {
-              "$ref": "#/$defs/Bandwidth"
+              "$ref": "#/$defs/Bandwidth",
+              "description": "The Gaussian kernel's bandwidth in x: declared, or Silverman's rule on the stratum's x."
             },
             "kind": {
               "const": "kernel_quantile",
@@ -67,7 +69,8 @@
               "type": "string"
             },
             "lambda": {
-              "$ref": "#/$defs/Lambda"
+              "$ref": "#/$defs/Lambda",
+              "description": "The smoothing parameter: declared, or chosen per percentile by AIC on the observed\nrecords."
             }
           },
           "required": [
@@ -86,9 +89,11 @@
           "description": "Declared edges, ascending; a record outside them is excluded by name.",
           "properties": {
             "closed": {
-              "$ref": "#/$defs/Closed"
+              "$ref": "#/$defs/Closed",
+              "description": "Which end of a bin is closed: `left` is `[a, b)` with the last bin `[a, b]`, `right`\nthe mirror."
             },
             "edges": {
+              "description": "The bin edges on x, at least two and strictly increasing.",
               "items": {
                 "format": "double",
                 "type": "number"
@@ -112,6 +117,7 @@
           "description": "`bins` bins with edges at the type-7 quantiles of the stratum's x values (equal counts up\nto ties), left-closed.",
           "properties": {
             "bins": {
+              "description": "The number of bins in each stratum, at least one; tied edges are merged.",
               "format": "uint",
               "minimum": 0,
               "type": "integer"
@@ -136,6 +142,7 @@
               "type": "string"
             },
             "maximum": {
+              "description": "The most distinct x values a stratum may have; more refuse the check, naming edges or\nequal-count bins instead.",
               "format": "uint",
               "minimum": 0,
               "type": "integer"
@@ -152,6 +159,7 @@
           "description": "No bins: each percentile a smooth function of x, evaluated at `grid_points` evenly spaced\nx values from the stratum's least to its greatest (`docs/vpc.md`, \"Binless checks\").",
           "properties": {
             "grid_points": {
+              "description": "The number of evenly spaced x values the smooth is read at, from the stratum's least x\nto its greatest; at least two.",
               "format": "uint",
               "minimum": 0,
               "type": "integer"
@@ -161,7 +169,8 @@
               "type": "string"
             },
             "method": {
-              "$ref": "#/$defs/BinlessMethod"
+              "$ref": "#/$defs/BinlessMethod",
+              "description": "How each percentile is smoothed over x, the same setting on the observed records and\nin every replicate."
             }
           },
           "required": [
@@ -290,7 +299,8 @@
       "description": "A condition on a series: `value <comparison> threshold`. The comparison is the equality\nconvention (`greater_than_or_equal` admits equality, `greater_than` does not).",
       "properties": {
         "comparison": {
-          "$ref": "#/$defs/Comparison"
+          "$ref": "#/$defs/Comparison",
+          "description": "How the value is compared with `threshold`; the `_or_equal` forms admit equality."
         },
         "series": {
           "description": "A declared series; the endpoint trajectory when absent.",
@@ -300,6 +310,7 @@
           ]
         },
         "threshold": {
+          "description": "The value the series is compared with; finite.",
           "format": "double",
           "type": "number"
         },
@@ -342,6 +353,7 @@
               "type": "string"
             },
             "lower_bound": {
+              "description": "The variable's lower bound `lb`, finite; a record with `PRED - lb <= 0` has no valid\ncorrection and is excluded by name from both sides.",
               "format": "double",
               "type": "number"
             }
@@ -365,6 +377,7 @@
               "type": "string"
             },
             "variability": {
+              "description": "Whether eq. 1 also rescales each record's log-scale spread to the reference\nsimulations' (`--reference-simulation` then required); `false` is eq. 2 alone.",
               "type": "boolean"
             }
           },
@@ -382,8 +395,10 @@
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "The subjects whose categorical baseline value is one of `levels`.",
           "properties": {
             "covariate": {
+              "description": "The categorical baseline covariate read; one condition per covariate.",
               "type": "string"
             },
             "kind": {
@@ -391,6 +406,7 @@
               "type": "string"
             },
             "levels": {
+              "description": "The levels kept, one or more; a level no subject has is refused by name.",
               "items": {
                 "type": "string"
               },
@@ -406,11 +422,14 @@
         },
         {
           "additionalProperties": false,
+          "description": "The subjects whose numeric baseline value lies in `[from, to)`.",
           "properties": {
             "covariate": {
+              "description": "The numeric baseline covariate read; one condition per covariate.",
               "type": "string"
             },
             "from": {
+              "description": "The lower bound, included; absent, open below. `from` or `to` is required.",
               "format": "double",
               "type": [
                 "number",
@@ -422,6 +441,7 @@
               "type": "string"
             },
             "to": {
+              "description": "The upper bound, excluded; absent, open above.",
               "format": "double",
               "type": [
                 "number",
@@ -457,10 +477,12 @@
           "type": "array"
         },
         "design_assumptions": {
+          "description": "What the simulations assume of visits, follow-up and dropout, printed on the figure.\nRequired.",
           "type": "string"
         },
         "failure_policy": {
-          "$ref": "#/$defs/FailurePolicy"
+          "$ref": "#/$defs/FailurePolicy",
+          "description": "What an absent simulated subject-replicate does: `keep_in_denominator` counts it,\n`refuse` refuses the check."
         },
         "follow_up_ends_at": {
           "description": "Time-to-event endpoints whose event ends a subject's follow-up (death, dropout).",
@@ -511,9 +533,11 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Strata by a subject's baseline covariate, reported in the declaration's order; absent,\nevery subject is in one stratum."
         },
         "views": {
+          "description": "The comparisons made, one or more, each named once: a series VPC, a cumulative\nincidence, a proportion of subjects or a distribution over subjects.",
           "items": {
             "$ref": "#/$defs/View"
           },
@@ -598,6 +622,7 @@
           "description": "Numbers `from` to `to`, both included; `to` left open keeps every later dose.",
           "properties": {
             "from": {
+              "description": "The first dose number kept (0 keeps the records before the first dose).",
               "format": "uint",
               "minimum": 0,
               "type": "integer"
@@ -607,6 +632,7 @@
               "type": "string"
             },
             "to": {
+              "description": "The last dose number kept, included; absent, every later dose is kept.",
               "format": "uint",
               "minimum": 0,
               "type": [
@@ -642,6 +668,7 @@
       "description": "The series and metrics derived from one endpoint's visits, in the derived-metric vocabulary.",
       "properties": {
         "endpoint": {
+          "description": "The endpoint whose visits the series and metrics are computed on, each endpoint once;\ncontinuous or discrete, a time-to-event endpoint refused.",
           "type": "string"
         },
         "interpolation": {
@@ -713,7 +740,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The rule that merges an episode beginning soon after the previous counted one into it;\nabsent means no episode is merged."
         }
       },
       "type": "object"
@@ -764,6 +792,7 @@
               "type": "string"
             },
             "metric": {
+              "description": "The id of a declared `first_attainment`, `first_sustained_attainment`,\n`time_to_condition` or `episodes` metric; interval detection is refused.",
               "type": "string"
             }
           },
@@ -778,6 +807,7 @@
           "description": "A time-to-event endpoint of the model, one record per subject: its value is the event\ntime, and a record censored above its limit is right-censored there.",
           "properties": {
             "endpoint": {
+              "description": "The model's time-to-event endpoint, one record per subject.",
               "type": "string"
             },
             "kind": {
@@ -800,6 +830,7 @@
               "type": "string"
             },
             "sources": {
+              "description": "The events composed, at least two.",
               "items": {
                 "$ref": "#/$defs/EventSource"
               },
@@ -1055,6 +1086,7 @@
               "type": "string"
             },
             "lambda": {
+              "description": "The smoothing parameter, finite and nonnegative, used for every percentile and every\nreplicate.",
               "format": "double",
               "type": "number"
             }
@@ -1070,6 +1102,7 @@
           "description": "Per percentile, the candidate with the least AIC on the observed records (quantreg's\n`AIC.rqss`: `-2 n (ln(tau (1 - tau)) - 1 - ln(mean check loss)) + 2 edf`, `edf` the\nrecords the fit interpolates).",
           "properties": {
             "candidates": {
+              "description": "The candidate values, one or more, finite and nonnegative; a tie goes to the first\nlisted, and a candidate whose fit interpolates every record has no AIC.",
               "items": {
                 "format": "double",
                 "type": "number"
@@ -1202,7 +1235,8 @@
               "type": "string"
             },
             "tie": {
-              "$ref": "#/$defs/TiePolicy"
+              "$ref": "#/$defs/TiePolicy",
+              "description": "Which time is reported when the maximum is reached at several: the `first` or the\n`last`."
             }
           },
           "required": [
@@ -1218,7 +1252,8 @@
               "type": "string"
             },
             "tie": {
-              "$ref": "#/$defs/TiePolicy"
+              "$ref": "#/$defs/TiePolicy",
+              "description": "Which time is reported when the minimum is reached at several: the `first` or the\n`last`."
             }
           },
           "required": [
@@ -1237,13 +1272,15 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Which side of a dose, infusion, reset or covariate change at `time` is read\n(`before` or `after`); required when `time` falls on one, and otherwise unused."
             },
             "kind": {
               "const": "value_at_time",
               "type": "string"
             },
             "time": {
+              "description": "The time the trajectory is read at; it must lie in the trajectory window.",
               "format": "double",
               "type": "number"
             }
@@ -1257,13 +1294,15 @@
         {
           "properties": {
             "direction": {
-              "$ref": "#/$defs/CrossingDirection"
+              "$ref": "#/$defs/CrossingDirection",
+              "description": "The crossings that count: `rising`, `falling` or `either`."
             },
             "kind": {
               "const": "first_crossing",
               "type": "string"
             },
             "threshold": {
+              "description": "The value whose first crossing is located.",
               "format": "double",
               "type": "number"
             }
@@ -1278,13 +1317,15 @@
         {
           "properties": {
             "boundary": {
-              "$ref": "#/$defs/BoundaryConvention"
+              "$ref": "#/$defs/BoundaryConvention",
+              "description": "Whether time at exactly `threshold` counts (`non_strict`) or not (`strict`)."
             },
             "kind": {
               "const": "duration_above",
               "type": "string"
             },
             "threshold": {
+              "description": "The value the trajectory is timed above.",
               "format": "double",
               "type": "number"
             }
@@ -1299,13 +1340,15 @@
         {
           "properties": {
             "boundary": {
-              "$ref": "#/$defs/BoundaryConvention"
+              "$ref": "#/$defs/BoundaryConvention",
+              "description": "Whether time at exactly `threshold` counts (`non_strict`) or not (`strict`)."
             },
             "kind": {
               "const": "duration_below",
               "type": "string"
             },
             "threshold": {
+              "description": "The value the trajectory is timed below.",
               "format": "double",
               "type": "number"
             }
@@ -1347,7 +1390,8 @@
           "description": "Whether `condition` holds at one declared assessment: a typed indicator with its margin\n`value - threshold`, never a numeric 0/1.",
           "properties": {
             "condition": {
-              "$ref": "#/$defs/ConditionSpec"
+              "$ref": "#/$defs/ConditionSpec",
+              "description": "The condition assessed."
             },
             "event_side": {
               "anyOf": [
@@ -1357,13 +1401,15 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Which side of a dose, infusion, reset or covariate change at `time` is read\n(`before` or `after`); required when `time` falls on one, and otherwise unused."
             },
             "kind": {
               "const": "condition_at_time",
               "type": "string"
             },
             "time": {
+              "description": "The assessment time.",
               "format": "double",
               "type": "number"
             }
@@ -1379,7 +1425,8 @@
           "description": "Whether `condition` holds at any of the declared assessment times (three-valued: an\nassessment whose state is unknown makes the answer unknown unless another one decides it).",
           "properties": {
             "condition": {
-              "$ref": "#/$defs/ConditionSpec"
+              "$ref": "#/$defs/ConditionSpec",
+              "description": "The condition assessed."
             },
             "event_side": {
               "anyOf": [
@@ -1389,13 +1436,15 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Which side of a dose, infusion, reset or covariate change an assessment time on one\nreads (`before` or `after`); required when any time falls on one."
             },
             "kind": {
               "const": "any_condition",
               "type": "string"
             },
             "times": {
+              "description": "The declared assessment times, each finite.",
               "items": {
                 "format": "double",
                 "type": "number"
@@ -1414,7 +1463,8 @@
           "description": "Whether `condition` holds at every declared assessment time.",
           "properties": {
             "condition": {
-              "$ref": "#/$defs/ConditionSpec"
+              "$ref": "#/$defs/ConditionSpec",
+              "description": "The condition assessed."
             },
             "event_side": {
               "anyOf": [
@@ -1424,13 +1474,15 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Which side of a dose, infusion, reset or covariate change an assessment time on one\nreads (`before` or `after`); required when any time falls on one."
             },
             "kind": {
               "const": "all_condition",
               "type": "string"
             },
             "times": {
+              "description": "The declared assessment times, each finite.",
               "items": {
                 "format": "double",
                 "type": "number"
@@ -1449,7 +1501,8 @@
           "description": "The fraction of the declared assessment times at which `condition` holds; the denominator\n(the number of assessments) is reported with it.",
           "properties": {
             "condition": {
-              "$ref": "#/$defs/ConditionSpec"
+              "$ref": "#/$defs/ConditionSpec",
+              "description": "The condition assessed."
             },
             "event_side": {
               "anyOf": [
@@ -1459,13 +1512,15 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Which side of a dose, infusion, reset or covariate change an assessment time on one\nreads (`before` or `after`); required when any time falls on one."
             },
             "kind": {
               "const": "condition_fraction",
               "type": "string"
             },
             "times": {
+              "description": "The declared assessment times, each finite.",
               "items": {
                 "format": "double",
                 "type": "number"
@@ -1484,7 +1539,8 @@
           "description": "`duration on which condition holds / window length`, over the series' domain.",
           "properties": {
             "condition": {
-              "$ref": "#/$defs/ConditionSpec"
+              "$ref": "#/$defs/ConditionSpec",
+              "description": "The condition whose time held is measured."
             },
             "kind": {
               "const": "condition_duration_fraction",
@@ -1501,7 +1557,8 @@
           "description": "The first time `condition` holds, as an event-time observation from the window start with\nfollow-up ending at the window end (lowered to [`MetricKind::TimeToCondition`]).",
           "properties": {
             "condition": {
-              "$ref": "#/$defs/ConditionSpec"
+              "$ref": "#/$defs/ConditionSpec",
+              "description": "The condition whose first attainment is the event."
             },
             "detection": {
               "anyOf": [
@@ -1511,7 +1568,8 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "How the event is located: absent or `exact` on a continuous trajectory; a sampled\nschedule must declare `visit_time`, `interval` or `linear_interpolation`."
             },
             "kind": {
               "const": "first_attainment",
@@ -1525,7 +1583,8 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "What a condition already holding at the start is; absent means `already_met`."
             }
           },
           "required": [
@@ -1538,7 +1597,8 @@
           "description": "The start of the first stretch on which `condition` holds for at least `sustained_for`\n(lowered to [`MetricKind::TimeToCondition`]).",
           "properties": {
             "condition": {
-              "$ref": "#/$defs/ConditionSpec"
+              "$ref": "#/$defs/ConditionSpec",
+              "description": "The condition whose sustained attainment is the event."
             },
             "detection": {
               "anyOf": [
@@ -1548,7 +1608,8 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "How the event is located: absent or `exact` on a continuous trajectory; a sampled\nschedule must declare `visit_time`, `interval` or `linear_interpolation`."
             },
             "kind": {
               "const": "first_sustained_attainment",
@@ -1562,9 +1623,11 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "What a condition already holding at the start is; absent means `already_met`."
             },
             "sustained_for": {
+              "description": "The least length, positive, of a stretch on which the condition holds for it to count.",
               "format": "double",
               "type": "number"
             }
@@ -1580,7 +1643,8 @@
           "description": "The time from `origin` until `condition` first holds (for `sustained_for`, when declared),\nas a tagged event-time observation: an event never seen by `horizon` is right-censored, not\na failure and not a dropped row. Not a hazard.",
           "properties": {
             "condition": {
-              "$ref": "#/$defs/ConditionSpec"
+              "$ref": "#/$defs/ConditionSpec",
+              "description": "The condition whose attainment is the event."
             },
             "detection": {
               "anyOf": [
@@ -1590,9 +1654,11 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "How the event is located: absent or `exact` on a continuous trajectory; a sampled\nschedule must declare `visit_time`, `interval` or `linear_interpolation`."
             },
             "horizon": {
+              "description": "The end of follow-up, finite and not before `origin`; an event not seen by it is\nright-censored.",
               "format": "double",
               "type": "number"
             },
@@ -1604,13 +1670,15 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Which side of a dose, infusion, reset or covariate change at `horizon` follow-up ends\non (`before` or `after`); required when `horizon` falls on one."
             },
             "kind": {
               "const": "time_to_condition",
               "type": "string"
             },
             "origin": {
+              "description": "The time follow-up starts and the event time is measured from; finite.",
               "format": "double",
               "type": "number"
             },
@@ -1622,7 +1690,8 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Which side of a dose, infusion, reset or covariate change at `origin` follow-up starts\non (`before` or `after`); required when `origin` falls on one."
             },
             "prevalent": {
               "anyOf": [
@@ -1632,9 +1701,11 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "What a condition already holding at `origin` is; absent means `already_met`."
             },
             "sustained_for": {
+              "description": "The least length, positive, of a stretch on which the condition holds for it to count;\nabsent means the first instant it holds is the event.",
               "format": "double",
               "type": [
                 "number",
@@ -1654,7 +1725,8 @@
           "description": "`min(T, horizon) - origin` for the same event time as [`MetricKind::TimeToCondition`]:\nthe scalar companion of the censored event time (a non-event contributes the horizon).",
           "properties": {
             "condition": {
-              "$ref": "#/$defs/ConditionSpec"
+              "$ref": "#/$defs/ConditionSpec",
+              "description": "The condition whose attainment is the event."
             },
             "detection": {
               "anyOf": [
@@ -1664,9 +1736,11 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "How the event is located: absent or `exact` on a continuous trajectory; a sampled\nschedule must declare `visit_time`, `interval` or `linear_interpolation`."
             },
             "horizon": {
+              "description": "The end of follow-up, finite and not before `origin`; an event not seen by it\ncontributes the horizon.",
               "format": "double",
               "type": "number"
             },
@@ -1678,13 +1752,15 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Which side of a dose, infusion, reset or covariate change at `horizon` follow-up ends\non (`before` or `after`); required when `horizon` falls on one."
             },
             "kind": {
               "const": "restricted_event_free_time",
               "type": "string"
             },
             "origin": {
+              "description": "The time follow-up starts and the event time is measured from; finite.",
               "format": "double",
               "type": "number"
             },
@@ -1696,7 +1772,8 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Which side of a dose, infusion, reset or covariate change at `origin` follow-up starts\non (`before` or `after`); required when `origin` falls on one."
             },
             "prevalent": {
               "anyOf": [
@@ -1706,9 +1783,11 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "What a condition already holding at `origin` is; absent means `already_met`."
             },
             "sustained_for": {
+              "description": "The least length, positive, of a stretch on which the condition holds for it to count;\nabsent means the first instant it holds is the event.",
               "format": "double",
               "type": [
                 "number",
@@ -1728,13 +1807,15 @@
           "description": "The number of crossings of `threshold` in `direction`; a tangential touch is not one.",
           "properties": {
             "direction": {
-              "$ref": "#/$defs/CrossingDirection"
+              "$ref": "#/$defs/CrossingDirection",
+              "description": "The crossings that count: `rising`, `falling` or `either`."
             },
             "kind": {
               "const": "crossing_count",
               "type": "string"
             },
             "threshold": {
+              "description": "The value whose crossings are counted.",
               "format": "double",
               "type": "number"
             }
@@ -1750,18 +1831,21 @@
           "description": "The time of the `n`-th crossing (1-based); `no_crossing` when there are fewer.",
           "properties": {
             "direction": {
-              "$ref": "#/$defs/CrossingDirection"
+              "$ref": "#/$defs/CrossingDirection",
+              "description": "The crossings that count: `rising`, `falling` or `either`."
             },
             "kind": {
               "const": "time_of_nth_crossing",
               "type": "string"
             },
             "n": {
+              "description": "Which crossing is reported, counted from 1.",
               "format": "uint",
               "minimum": 0,
               "type": "integer"
             },
             "threshold": {
+              "description": "The value whose crossings are located.",
               "format": "double",
               "type": "number"
             }
@@ -1778,13 +1862,15 @@
           "description": "The time of the last crossing; `no_crossing` when there is none.",
           "properties": {
             "direction": {
-              "$ref": "#/$defs/CrossingDirection"
+              "$ref": "#/$defs/CrossingDirection",
+              "description": "The crossings that count: `rising`, `falling` or `either`."
             },
             "kind": {
               "const": "last_crossing",
               "type": "string"
             },
             "threshold": {
+              "description": "The value whose crossings are located.",
               "format": "double",
               "type": "number"
             }
@@ -1800,7 +1886,8 @@
           "description": "The number of qualifying episodes (entries into `condition`) under `events`.",
           "properties": {
             "condition": {
-              "$ref": "#/$defs/ConditionSpec"
+              "$ref": "#/$defs/ConditionSpec",
+              "description": "The condition whose episodes are counted."
             },
             "detection": {
               "anyOf": [
@@ -1810,7 +1897,8 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "How episodes are located: absent or `exact` on a continuous trajectory; a sampled\nschedule must declare `visit_time`, `interval` or `linear_interpolation`."
             },
             "events": {
               "anyOf": [
@@ -1820,7 +1908,8 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "The rules that delimit episodes; absent means an episode lasts while the condition\nholds, with no minimum dwell and no refractory merge."
             },
             "kind": {
               "const": "episode_count",
@@ -1834,7 +1923,8 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "What an episode already in progress at the start is; absent means `already_met`\n(not counted)."
             }
           },
           "required": [
@@ -1847,7 +1937,8 @@
           "description": "Every episode with its start, end, span and time in condition, plus the count, total and\nlongest; the same episodes [`MetricKind::EpisodeCount`] counts.",
           "properties": {
             "condition": {
-              "$ref": "#/$defs/ConditionSpec"
+              "$ref": "#/$defs/ConditionSpec",
+              "description": "The condition whose episodes are listed."
             },
             "detection": {
               "anyOf": [
@@ -1857,7 +1948,8 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "How episodes are located: absent or `exact` on a continuous trajectory; a sampled\nschedule must declare `visit_time`, `interval` or `linear_interpolation`."
             },
             "events": {
               "anyOf": [
@@ -1867,7 +1959,8 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "The rules that delimit episodes; absent means an episode lasts while the condition\nholds, with no minimum dwell and no refractory merge."
             },
             "kind": {
               "const": "episodes",
@@ -1881,7 +1974,8 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "What an episode already in progress at the start is; absent means `already_met`\n(not counted)."
             }
           },
           "required": [
@@ -1898,6 +1992,7 @@
               "type": "string"
             },
             "threshold": {
+              "description": "The level above which the trajectory's excess is integrated.",
               "format": "double",
               "type": "number"
             }
@@ -1916,6 +2011,7 @@
               "type": "string"
             },
             "threshold": {
+              "description": "The level below which the trajectory's shortfall is integrated.",
               "format": "double",
               "type": "number"
             }
@@ -1930,7 +2026,8 @@
           "description": "`y(time) - r` (`increase`) or `r - y(time)` (`decrease`) for a declared reference `r`.",
           "properties": {
             "direction": {
-              "$ref": "#/$defs/ChangeDirection"
+              "$ref": "#/$defs/ChangeDirection",
+              "description": "Which way the change is counted: `increase` or `decrease`."
             },
             "event_side": {
               "anyOf": [
@@ -1940,16 +2037,19 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Which side of a dose, infusion, reset or covariate change at `time` is read\n(`before` or `after`); required when `time` falls on one, and otherwise unused."
             },
             "kind": {
               "const": "change_from_reference_at_time",
               "type": "string"
             },
             "reference": {
-              "$ref": "#/$defs/ReferenceSpec"
+              "$ref": "#/$defs/ReferenceSpec",
+              "description": "The reference value `r` the change is taken from."
             },
             "time": {
+              "description": "The time the trajectory is read at.",
               "format": "double",
               "type": "number"
             }
@@ -1966,7 +2066,8 @@
           "description": "`100 (y(time) - r) / r` (`increase`) or `100 (r - y(time)) / r` (`decrease`).",
           "properties": {
             "direction": {
-              "$ref": "#/$defs/ChangeDirection"
+              "$ref": "#/$defs/ChangeDirection",
+              "description": "Which way the change is counted: `increase` or `decrease`."
             },
             "event_side": {
               "anyOf": [
@@ -1976,16 +2077,19 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Which side of a dose, infusion, reset or covariate change at `time` is read\n(`before` or `after`); required when `time` falls on one, and otherwise unused."
             },
             "kind": {
               "const": "percent_change_from_reference_at_time",
               "type": "string"
             },
             "reference": {
-              "$ref": "#/$defs/ReferenceSpec"
+              "$ref": "#/$defs/ReferenceSpec",
+              "description": "The reference value `r` the change is taken from."
             },
             "time": {
+              "description": "The time the trajectory is read at.",
               "format": "double",
               "type": "number"
             }
@@ -2006,9 +2110,11 @@
               "type": "string"
             },
             "side": {
-              "$ref": "#/$defs/EventSide"
+              "$ref": "#/$defs/EventSide",
+              "description": "`before` for the left derivative, `after` for the right one."
             },
             "time": {
+              "description": "The time the derivative is taken at.",
               "format": "double",
               "type": "number"
             }
@@ -2057,13 +2163,15 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Which side of a dose, infusion, reset or covariate change a time on one reads\n(`before` or `after`); required when any time falls on one."
             },
             "kind": {
               "const": "series_values",
               "type": "string"
             },
             "times": {
+              "description": "The times the series is read at, each finite.",
               "items": {
                 "format": "double",
                 "type": "number"
@@ -2081,7 +2189,8 @@
           "description": "`P[Y(time) satisfies condition | prediction]` from the target endpoint's own compiled\nobservation distribution (its CDF or PMF), not a Monte Carlo frequency. The condition is\non the observation scale: it names no derived series.",
           "properties": {
             "condition": {
-              "$ref": "#/$defs/ConditionSpec"
+              "$ref": "#/$defs/ConditionSpec",
+              "description": "The condition on the observation; it names no series."
             },
             "event_side": {
               "anyOf": [
@@ -2091,13 +2200,15 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Which side of a dose, infusion, reset or covariate change at `time` is read\n(`before` or `after`); required when `time` falls on one, and otherwise unused."
             },
             "kind": {
               "const": "probability_of_condition",
               "type": "string"
             },
             "time": {
+              "description": "The time of the prediction the observation law is taken at.",
               "format": "double",
               "type": "number"
             }
@@ -2160,6 +2271,7 @@
       "description": "An event and the name its incidence is reported under.",
       "properties": {
         "name": {
+          "description": "The name the cause's incidence is reported under, unique within its view.",
           "type": "string"
         },
         "source": {
@@ -2177,6 +2289,7 @@
       "properties": {
         "absolute_tolerance": {
           "default": 1e-8,
+          "description": "The absolute part of every refinement and tie tolerance, which is\n`max(absolute_tolerance, relative_tolerance * |scale|)`; default `1e-8`.",
           "format": "double",
           "type": "number"
         },
@@ -2186,12 +2299,14 @@
         },
         "maximum_refinements": {
           "default": 20,
+          "description": "The most bisections an adaptive refinement takes before its metric is `not_converged`;\ndefault 20.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
         },
         "relative_tolerance": {
           "default": 1e-6,
+          "description": "The relative part of every refinement and tie tolerance; default `1e-6`.",
           "format": "double",
           "type": "number"
         }
@@ -2530,13 +2645,15 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Which side of a discontinuity of the source at `time` is read (`before` or `after`);\nrequired when `time` falls on one, and otherwise unused."
             },
             "kind": {
               "const": "trajectory_value",
               "type": "string"
             },
             "time": {
+              "description": "The time the source series is read at.",
               "format": "double",
               "type": "number"
             }
@@ -2556,6 +2673,7 @@
               "type": "string"
             },
             "time": {
+              "description": "The schedule time whose drawn observation is the reference.",
               "format": "double",
               "type": "number"
             }
@@ -2571,6 +2689,7 @@
           "description": "A numeric covariate declared in the event document and resolved once per subject. Its\nunit must be the source's unit; nothing is converted.",
           "properties": {
             "id": {
+              "description": "The id of the covariate the event document declares.",
               "type": "string"
             },
             "kind": {
@@ -2589,6 +2708,7 @@
           "description": "A numeric event series declared in the event document: a step function of time (the most\nrecent record at or before `t`), so the reference may change over the window.",
           "properties": {
             "id": {
+              "description": "The id of the event series the event document declares.",
               "type": "string"
             },
             "kind": {
@@ -2609,11 +2729,13 @@
       "description": "An episode that begins less than `duration` after the previous counted episode's entry (or\nexit) is merged into it: it is not a new event.",
       "properties": {
         "duration": {
+          "description": "The refractory length, positive: an episode beginning less than this after the anchor\nis merged.",
           "format": "double",
           "type": "number"
         },
         "from": {
-          "$ref": "#/$defs/RefractoryAnchor"
+          "$ref": "#/$defs/RefractoryAnchor",
+          "description": "Whether the refractory length runs from the previous counted episode's `entry` or `exit`."
         }
       },
       "required": [
@@ -2690,6 +2812,7 @@
       "description": "A named, closed transform of the endpoint trajectory or of an earlier series. Not an\nexpression language: the transforms are the enum below, unit-checked and lowered to the\ntrajectory evaluator and the existing primitive algorithms.",
       "properties": {
         "id": {
+          "description": "The id metrics, conditions and later series name the series by.",
           "type": "string"
         },
         "source": {
@@ -2700,7 +2823,8 @@
           ]
         },
         "transform": {
-          "$ref": "#/$defs/SeriesTransform"
+          "$ref": "#/$defs/SeriesTransform",
+          "description": "The closed transform applied to the source."
         }
       },
       "required": [
@@ -2786,6 +2910,7 @@
               "type": "string"
             },
             "origin": {
+              "description": "The time the average runs from: the series' domain start, inside the source's domain.",
               "format": "double",
               "type": "number"
             }
@@ -2811,6 +2936,7 @@
               "type": "string"
             },
             "width": {
+              "description": "The window's length, positive: the average at `t` is over `[t - width, t]`.",
               "format": "double",
               "type": "number"
             }
@@ -2953,6 +3079,7 @@
           ]
         },
         "covariate": {
+          "description": "The baseline covariate a subject's stratum is read from: its level, or with `breaks` the\ninterval its value falls in.",
           "type": "string"
         },
         "levels": {
@@ -2987,6 +3114,7 @@
       "description": "`[from, to]` on the time axis named, both ends included; either end may be left open.",
       "properties": {
         "from": {
+          "description": "The window's start, included; absent, the window is open below. `from` or `to` is\nrequired.",
           "format": "double",
           "type": [
             "number",
@@ -2994,9 +3122,11 @@
           ]
         },
         "on": {
-          "$ref": "#/$defs/XVariable"
+          "$ref": "#/$defs/XVariable",
+          "description": "The axis the window is on: `time`, or `time_after_dose`, on which a record before every\ndose is left out."
         },
         "to": {
+          "description": "The window's end, included; absent, the window is open above.",
           "format": "double",
           "type": [
             "number",
@@ -3020,6 +3150,7 @@
               "$ref": "#/$defs/Binning"
             },
             "endpoint": {
+              "description": "One of the `derived` endpoints.",
               "type": "string"
             },
             "kind": {
@@ -3027,14 +3158,17 @@
               "type": "string"
             },
             "minimum_records": {
+              "description": "Fewer records in a bin leave its percentiles undefined; at least one.",
               "format": "uint",
               "minimum": 0,
               "type": "integer"
             },
             "name": {
+              "description": "The view's name, unique over the request: the summary's `endpoint`, and what\n`plot vpc --view` selects.",
               "type": "string"
             },
             "quantiles": {
+              "description": "The percentiles compared, in (0, 1).",
               "items": {
                 "format": "double",
                 "type": "number"
@@ -3042,13 +3176,15 @@
               "type": "array"
             },
             "series": {
+              "description": "A series declared for `endpoint`; absent, the endpoint's own values, which keep their\ncensoring at the endpoint group's `simulated_lloq`.",
               "type": [
                 "string",
                 "null"
               ]
             },
             "x": {
-              "$ref": "#/$defs/XVariable"
+              "$ref": "#/$defs/XVariable",
+              "description": "The x axis: `time`, or `time_after_dose` (a record with no dose at or before it is\nexcluded by name)."
             }
           },
           "required": [
@@ -3075,6 +3211,7 @@
               ]
             },
             "competing": {
+              "description": "Competing events, each its own cause by Aalen-Johansen, never `1 - KM` with the others\ncensored; absent, the event's incidence is Kaplan-Meier, `1 - S`.",
               "items": {
                 "$ref": "#/$defs/NamedEvent"
               },
@@ -3088,9 +3225,11 @@
               "type": "string"
             },
             "name": {
+              "description": "The view's name, unique over the request; what `plot vpc --view` selects.",
               "type": "string"
             },
             "times": {
+              "description": "The times the incidence is read at, one or more, finite and strictly increasing.",
               "items": {
                 "format": "double",
                 "type": "number"
@@ -3115,9 +3254,11 @@
               "type": "string"
             },
             "metric": {
+              "description": "The id of a declared indicator metric (`condition_at_time`, `any_condition`,\n`all_condition`); undecided and failed subjects are counted.",
               "type": "string"
             },
             "name": {
+              "description": "The view's name, unique over the request; what `plot vpc --view` selects.",
               "type": "string"
             }
           },
@@ -3137,12 +3278,15 @@
               "type": "string"
             },
             "metric": {
+              "description": "The id of a declared scalar, time, fraction or count metric; subjects without a\nvalue are counted.",
               "type": "string"
             },
             "name": {
+              "description": "The view's name, unique over the request; what `plot vpc --view` selects.",
               "type": "string"
             },
             "quantiles": {
+              "description": "The quantiles over subjects compared, in (0, 1).",
               "items": {
                 "format": "double",
                 "type": "number"
@@ -3449,7 +3593,8 @@
           "$ref": "#/$defs/Binning"
         },
         "correction": {
-          "$ref": "#/$defs/Correction"
+          "$ref": "#/$defs/Correction",
+          "description": "`none`, prediction correction or reference correction. A correction reads population\npredictions, so it is refused on occasion, group, mixture and model-events plans."
         },
         "design_assumptions": {
           "description": "What the simulations assume of dosing, sampling and dropout, printed on the figure\n(Hughes, Bergstrand & Keizer 2026: an adaptive design can make a correct model look wrong).",
@@ -3463,7 +3608,8 @@
           ]
         },
         "failure_policy": {
-          "$ref": "#/$defs/FailurePolicy"
+          "$ref": "#/$defs/FailurePolicy",
+          "description": "What an absent simulated value does: `keep_in_denominator` counts it and forms each\nreplicate's statistics from the values it has, `refuse` refuses the check."
         },
         "interval": {
           "description": "The level of the interval of each simulated percentile across replicates (`0.9`).",
@@ -3519,10 +3665,12 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Strata by a subject's baseline covariate, reported in the declaration's order; absent,\nevery record is in one stratum."
         },
         "x": {
-          "$ref": "#/$defs/XVariable"
+          "$ref": "#/$defs/XVariable",
+          "description": "The x axis: `time`, or `time_after_dose` (a record with no dose at or before it is\nexcluded by name)."
         }
       },
       "required": [

@@ -54,9 +54,13 @@ pub struct MieBeRequest {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CrossoverDesign {
+    /// The design: `two_by_two_crossover`, the only one defined; any other is refused.
     pub kind: DesignKind,
+    /// The formulation role: the series whose level says which formulation each dose is.
     pub formulation: FormulationRole,
+    /// The period role: the series whose level says which period each dose is in.
     pub period: PeriodRole,
+    /// The sequence role: the covariate whose level says each subject's order of formulations.
     pub sequence: SequenceRole,
 }
 
@@ -71,8 +75,14 @@ pub enum DesignKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FormulationRole {
+    /// The numeric event series of the formulation, which the model must read as a
+    /// series-backed covariate. It must differ from the period and sequence covariates.
     pub covariate: String,
+    /// The series level of the test formulation; the test counterfactual sets every record of
+    /// the series to it. It must differ from `reference`.
     pub test: f64,
+    /// The series level of the reference formulation; the reference counterfactual sets every
+    /// record of the series to it.
     pub reference: f64,
 }
 
@@ -81,8 +91,14 @@ pub struct FormulationRole {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PeriodRole {
+    /// The numeric event series of the period, which the model must read as a series-backed
+    /// covariate.
     pub covariate: String,
+    /// The series level of the first and second period, in time order; they must differ, and a
+    /// subject's two doses must be in them in this order.
     pub levels: [f64; 2],
+    /// The period level both counterfactuals set every record of the series to; it must be one
+    /// of `levels`.
     pub reference: f64,
 }
 
@@ -91,14 +107,20 @@ pub struct PeriodRole {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SequenceRole {
+    /// The time-invariant numeric covariate of the sequence the events declare.
     pub covariate: String,
+    /// The two sequences, each a covariate value with its order of formulations; the values and
+    /// the orders must differ, and every declared sequence must hold a subject.
     pub levels: Vec<SequenceLevel>,
+    /// The sequence value both counterfactuals set the covariate to; it must be one of the
+    /// `levels`' values.
     pub reference: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SequenceLevel {
+    /// The sequence covariate's value of the subjects in this sequence.
     pub value: f64,
     /// The formulation of the first and second period.
     pub order: [Formulation; 2],
@@ -126,9 +148,17 @@ impl Formulation {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EffectRoles {
+    /// The model parameters of the treatment effect; at least one, each reaching a parameter
+    /// the model reads.
     pub treatment: Vec<String>,
+    /// The model parameters of the period effect, each reaching a parameter the model reads;
+    /// may be empty.
     pub period: Vec<String>,
+    /// The model parameters of the sequence effect, each reaching a parameter the model reads;
+    /// may be empty.
     pub sequence: Vec<String>,
+    /// The individual parameters the effects and role covariates may reach; at least one, each
+    /// read only by a dose's bioavailability, lag, rate or duration, or an absorption rate.
     pub absorption_parameters: Vec<String>,
 }
 
@@ -154,7 +184,11 @@ pub enum SimulationTarget {
     Typical,
     /// `virtual_subjects` virtual subjects per parameter draw, their effects drawn from the
     /// draw's own covariance tiers.
-    Population { virtual_subjects: usize },
+    Population {
+        /// The number of virtual subjects per draw, at least one; the `j`-th reads template
+        /// subject `j` modulo the number of template subjects.
+        virtual_subjects: usize,
+    },
 }
 
 /// How occasion-level (and period-level) effects enter the paired counterfactuals.
@@ -193,7 +227,9 @@ pub struct IntervalPolicy {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EquivalenceLimits {
+    /// The lower limit on the GMR, in (0, 1); normally 0.80.
     pub lower: f64,
+    /// The upper limit on the GMR, finite and above 1; normally 1.25.
     pub upper: f64,
     pub boundary: BoundaryRule,
 }
@@ -220,6 +256,8 @@ pub enum MetricCombination {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MonteCarloPolicy {
+    /// Whether an endpoint's Monte Carlo interval that leaves its side of a limit undecided
+    /// makes the metric indeterminate (`required`) or is only reported (`report_only`).
     pub resolution: MonteCarloResolution,
     /// The level of each endpoint's distribution-free order-statistic interval.
     pub level: f64,
@@ -248,6 +286,8 @@ pub struct FailurePolicy {
 pub struct Prespecification {
     /// The caller declares the analysis was fixed before the result was seen.
     pub declared: bool,
+    /// The caller's free-text account of the prespecification, recorded with the request and
+    /// never read; absent when the caller gives none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub statement: Option<String>,
 }

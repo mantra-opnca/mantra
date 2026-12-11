@@ -1,0 +1,270 @@
+{
+  "$defs": {
+    "Authoring": {
+      "description": "How an entry is built, as the service finds it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`mantra document new|set|...|export`.",
+          "properties": {
+            "kind": {
+              "const": "generic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Built by `command`; `document show` and `check` still read it.",
+          "properties": {
+            "command": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "specialized",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "command"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Shown and checked only, with the reason.",
+          "properties": {
+            "kind": {
+              "const": "read_only",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Registered for building, but its schema uses what the service cannot guide: refused by\nname until the vocabulary is supported.",
+          "properties": {
+            "kind": {
+              "const": "refused",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Consumer": {
+      "additionalProperties": false,
+      "description": "A command argument that reads the contract.",
+      "properties": {
+        "argument": {
+          "description": "The argument id as the spec names it (`request`, `spec`).",
+          "type": "string"
+        },
+        "command": {
+          "description": "The command as the spec names it (`vpc`, `plot render`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command",
+        "argument"
+      ],
+      "type": "object"
+    },
+    "ContextRole": {
+      "additionalProperties": false,
+      "description": "An artifact an owner can check a document against, supplied as `--context NAME=PATH`.",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "description"
+      ],
+      "type": "object"
+    },
+    "Listing": {
+      "additionalProperties": false,
+      "description": "One entry, listed.",
+      "properties": {
+        "authoring": {
+          "$ref": "#/$defs/Authoring"
+        },
+        "consumers": {
+          "items": {
+            "$ref": "#/$defs/Consumer"
+          },
+          "type": "array"
+        },
+        "context": {
+          "items": {
+            "$ref": "#/$defs/ContextRole"
+          },
+          "type": "array"
+        },
+        "key": {
+          "type": "string"
+        },
+        "layers": {
+          "$ref": "#/$defs/OwnerLayers"
+        },
+        "legacy_versions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "owner_type": {
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        },
+        "schema_id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "schema_id",
+        "title",
+        "role",
+        "authoring",
+        "owner_type",
+        "layers"
+      ],
+      "type": "object"
+    },
+    "OwnerLayers": {
+      "additionalProperties": false,
+      "description": "What an entry's owner contributes beyond its schema.",
+      "properties": {
+        "context": {
+          "type": "boolean"
+        },
+        "migrate": {
+          "type": "boolean"
+        },
+        "owner_reader": {
+          "description": "The owner's own reader, beyond the type's deserializer.",
+          "type": "boolean"
+        },
+        "standalone": {
+          "type": "boolean"
+        },
+        "typed": {
+          "description": "A typed reader (the type's deserializer or the owner's own).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "typed",
+        "owner_reader",
+        "standalone",
+        "context",
+        "migrate"
+      ],
+      "type": "object"
+    },
+    "Role": {
+      "description": "What a contract is for.",
+      "oneOf": [
+        {
+          "const": "input",
+          "description": "Written by a person (or this service) and read by a command.",
+          "type": "string"
+        },
+        {
+          "const": "output",
+          "description": "Written by a command; read back by commands too, never authored here.",
+          "type": "string"
+        },
+        {
+          "const": "both",
+          "description": "Read and written by commands alike (a plot specification, a theme, a model package).",
+          "type": "string"
+        },
+        {
+          "const": "record",
+          "description": "A record a command keeps (a project manifest, a job record); read-only here.",
+          "type": "string"
+        },
+        {
+          "const": "stream_row",
+          "description": "One line of an NDJSON stream.",
+          "type": "string"
+        },
+        {
+          "const": "stream_header",
+          "description": "The first line of an NDJSON stream.",
+          "type": "string"
+        },
+        {
+          "const": "legacy",
+          "description": "A version kept only so older documents still read.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.document-catalog/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra.document-catalog/v1alpha1`: the registered contracts, filtered.",
+  "properties": {
+    "entries": {
+      "items": {
+        "$ref": "#/$defs/Listing"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.document-catalog/v1alpha1"
+    },
+    "shared_versions": {
+      "additionalProperties": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "description": "Versions held by more than one entry, with the keys holding each: identified only by an\nexplicit key.",
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "entries"
+  ],
+  "title": "MANTRA document catalog",
+  "type": "object"
+}

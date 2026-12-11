@@ -1,0 +1,771 @@
+{
+  "$defs": {
+    "AlternativeView": {
+      "additionalProperties": false,
+      "description": "One alternative of a union.",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "node": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Node"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "type": "object"
+    },
+    "Alternatives": {
+      "additionalProperties": false,
+      "description": "A union: `oneOf` (exactly one alternative holds) or `anyOf` (one or more).",
+      "properties": {
+        "combinator": {
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/AlternativeView"
+          },
+          "type": "array"
+        },
+        "selected": {
+          "description": "The alternative a document selects (file views), and how that was decided.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "selected_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChoiceSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tag": {
+          "description": "The field whose constant names each alternative, where every alternative has one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unresolved": {
+          "description": "Set where a document's value fits several alternatives or none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "combinator",
+        "options"
+      ],
+      "type": "object"
+    },
+    "Annotation": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/AnnotationSource"
+        },
+        "value": true
+      },
+      "required": [
+        "source",
+        "value"
+      ],
+      "type": "object"
+    },
+    "AnnotationSource": {
+      "description": "Where an annotation comes from: never confused with a value the document holds.",
+      "oneOf": [
+        {
+          "const": "schema_default",
+          "description": "The schema's `default`: generated from the owning type, it is the value the type's reader\ntakes when the field is absent. Offered, never inserted.",
+          "type": "string"
+        },
+        {
+          "const": "example",
+          "description": "One of the schema's `examples`: an illustration, never a recommendation.",
+          "type": "string"
+        }
+      ]
+    },
+    "Authoring": {
+      "description": "How an entry is built, as the service finds it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`mantra document new|set|...|export`.",
+          "properties": {
+            "kind": {
+              "const": "generic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Built by `command`; `document show` and `check` still read it.",
+          "properties": {
+            "command": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "specialized",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "command"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Shown and checked only, with the reason.",
+          "properties": {
+            "kind": {
+              "const": "read_only",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Registered for building, but its schema uses what the service cannot guide: refused by\nname until the vocabulary is supported.",
+          "properties": {
+            "kind": {
+              "const": "refused",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CheckReport": {
+      "additionalProperties": false,
+      "description": "`mantra.document-check/v1alpha1`: every layer of one document.",
+      "properties": {
+        "document_version": {
+          "description": "The version the document states, where it states one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "identified_by": {
+          "$ref": "#/$defs/IdentifiedBy"
+        },
+        "key": {
+          "description": "The catalog key the document was checked as.",
+          "type": "string"
+        },
+        "layers": {
+          "items": {
+            "$ref": "#/$defs/LayerReport"
+          },
+          "type": "array"
+        },
+        "legacy": {
+          "description": "The document states an older version its owner still reads.",
+          "type": "boolean"
+        },
+        "notices": {
+          "description": "Findings that refuse nothing (a number the text states more exactly than a double holds,\na migration the owner's reader performed in memory).",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": "array"
+        },
+        "passed": {
+          "description": "No layer that ran failed, and the three layers the export gate needs ran.",
+          "type": "boolean"
+        },
+        "schema_id": {
+          "type": "string"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "sha256": {
+          "description": "The SHA-256 of the bytes checked.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "key",
+        "schema_id",
+        "identified_by",
+        "legacy",
+        "sha256",
+        "layers",
+        "passed"
+      ],
+      "type": "object"
+    },
+    "ChoiceSource": {
+      "description": "How a union on a navigation was resolved.",
+      "oneOf": [
+        {
+          "const": "declared",
+          "description": "The author chose it (`mantra document choose`).",
+          "type": "string"
+        },
+        {
+          "const": "value",
+          "description": "Exactly one alternative is compatible with the value present.",
+          "type": "string"
+        },
+        {
+          "const": "path",
+          "description": "Exactly one alternative admits the field or element addressed.",
+          "type": "string"
+        }
+      ]
+    },
+    "Consumer": {
+      "additionalProperties": false,
+      "description": "A command argument that reads the contract.",
+      "properties": {
+        "argument": {
+          "description": "The argument id as the spec names it (`request`, `spec`).",
+          "type": "string"
+        },
+        "command": {
+          "description": "The command as the spec names it (`vpc`, `plot render`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command",
+        "argument"
+      ],
+      "type": "object"
+    },
+    "ContextRole": {
+      "additionalProperties": false,
+      "description": "An artifact an owner can check a document against, supplied as `--context NAME=PATH`.",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "description"
+      ],
+      "type": "object"
+    },
+    "Diagnostic": {
+      "additionalProperties": false,
+      "description": "One finding, placed at an instance pointer.",
+      "properties": {
+        "code": {
+          "description": "A stable code (`schema_required`, `duplicate_key`, `owner_problem`, ...).",
+          "type": "string"
+        },
+        "instance_pointer": {
+          "description": "The RFC 6901 pointer into the document, `\"\"` for the whole document.",
+          "type": "string"
+        },
+        "layer": {
+          "$ref": "#/$defs/Layer"
+        },
+        "message": {
+          "type": "string"
+        },
+        "pointers": {
+          "description": "The pointers a refusal names beyond its own (the values a choice would drop).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "repair": {
+          "description": "What to do about it, as a command or a sentence.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "schema_pointer": {
+          "description": "The pointer into the registered schema whose keyword failed, where one did.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        }
+      },
+      "required": [
+        "code",
+        "layer",
+        "severity",
+        "instance_pointer",
+        "message"
+      ],
+      "type": "object"
+    },
+    "IdentifiedBy": {
+      "description": "How a document was identified.",
+      "oneOf": [
+        {
+          "const": "requested",
+          "description": "`--schema KEY`.",
+          "type": "string"
+        },
+        {
+          "const": "version",
+          "description": "Its version field names exactly one entry.",
+          "type": "string"
+        },
+        {
+          "const": "legacy_version",
+          "description": "Its version field names an older version exactly one entry still reads.",
+          "type": "string"
+        }
+      ]
+    },
+    "Layer": {
+      "description": "The check layer a diagnostic belongs to.",
+      "oneOf": [
+        {
+          "const": "parse_schema",
+          "description": "Strict JSON and the declared dialect's constraints over the registered schema.",
+          "type": "string"
+        },
+        {
+          "const": "typed_version",
+          "description": "The owning type's typed reader and its supported contract versions.",
+          "type": "string"
+        },
+        {
+          "const": "standalone",
+          "description": "The owning type's own validation of the document alone.",
+          "type": "string"
+        },
+        {
+          "const": "context",
+          "description": "The owner's checks against explicitly supplied artifacts.",
+          "type": "string"
+        },
+        {
+          "const": "operation",
+          "description": "A typed operation on a draft, or a request to the service itself.",
+          "type": "string"
+        }
+      ]
+    },
+    "LayerName": {
+      "description": "The name of a reported layer.",
+      "enum": [
+        "parse_schema",
+        "typed_version",
+        "standalone",
+        "context",
+        "execution"
+      ],
+      "type": "string"
+    },
+    "LayerReport": {
+      "additionalProperties": false,
+      "description": "One layer's outcome and findings.",
+      "properties": {
+        "diagnostics": {
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": "array"
+        },
+        "layer": {
+          "$ref": "#/$defs/LayerName"
+        },
+        "reason": {
+          "description": "Why the layer did not run.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/LayerState"
+        }
+      },
+      "required": [
+        "layer",
+        "state"
+      ],
+      "type": "object"
+    },
+    "LayerState": {
+      "description": "The state of one layer.",
+      "oneOf": [
+        {
+          "enum": [
+            "passed",
+            "failed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "not_run",
+          "description": "Not run, for the report's `reason`.",
+          "type": "string"
+        }
+      ]
+    },
+    "Node": {
+      "additionalProperties": false,
+      "description": "One node of the tree.",
+      "properties": {
+        "allowed": {
+          "description": "The values an enumeration allows.",
+          "items": true,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "alternatives": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Alternatives"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "annotations": {
+          "items": {
+            "$ref": "#/$defs/Annotation"
+          },
+          "type": "array"
+        },
+        "constant": true,
+        "constraints": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "element": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Node"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Schema views: what each element or map value is."
+        },
+        "entries": {
+          "description": "File views: the elements of an array or the entries of a map.",
+          "items": {
+            "$ref": "#/$defs/Node"
+          },
+          "type": "array"
+        },
+        "explanation": {
+          "description": "The hint's explanation, kept apart from the schema's description.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/Node"
+          },
+          "type": "array"
+        },
+        "group": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "missing_required": {
+          "description": "File views: required fields the document lacks here.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nullable": {
+          "type": "boolean"
+        },
+        "pointer": {
+          "description": "The instance pointer (`*` for any element or map key in a schema view).",
+          "type": "string"
+        },
+        "presence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Presence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "File views: what the document holds here."
+        },
+        "required": {
+          "description": "As a field of its parent object: whether the parent requires it.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "schema_pointer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "truncated": {
+          "description": "Why children are not shown: the depth limit, or a definition already being shown above.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "type": {
+          "type": "string"
+        },
+        "value": {
+          "description": "File views: the value, for a scalar."
+        }
+      },
+      "required": [
+        "pointer",
+        "type"
+      ],
+      "type": "object"
+    },
+    "Presence": {
+      "description": "What a field holds in a document.",
+      "oneOf": [
+        {
+          "const": "present",
+          "description": "The document holds a value (which may be `false`, `0`, `\"\"`, `[]` or `{}`).",
+          "type": "string"
+        },
+        {
+          "const": "null",
+          "description": "The document holds an explicit `null`.",
+          "type": "string"
+        },
+        {
+          "const": "absent",
+          "description": "The document leaves the field out.",
+          "type": "string"
+        }
+      ]
+    },
+    "Role": {
+      "description": "What a contract is for.",
+      "oneOf": [
+        {
+          "const": "input",
+          "description": "Written by a person (or this service) and read by a command.",
+          "type": "string"
+        },
+        {
+          "const": "output",
+          "description": "Written by a command; read back by commands too, never authored here.",
+          "type": "string"
+        },
+        {
+          "const": "both",
+          "description": "Read and written by commands alike (a plot specification, a theme, a model package).",
+          "type": "string"
+        },
+        {
+          "const": "record",
+          "description": "A record a command keeps (a project manifest, a job record); read-only here.",
+          "type": "string"
+        },
+        {
+          "const": "stream_row",
+          "description": "One line of an NDJSON stream.",
+          "type": "string"
+        },
+        {
+          "const": "stream_header",
+          "description": "The first line of an NDJSON stream.",
+          "type": "string"
+        },
+        {
+          "const": "legacy",
+          "description": "A version kept only so older documents still read.",
+          "type": "string"
+        }
+      ]
+    },
+    "Severity": {
+      "description": "How much a diagnostic weighs.",
+      "oneOf": [
+        {
+          "const": "error",
+          "description": "The document or operation is refused.",
+          "type": "string"
+        },
+        {
+          "const": "notice",
+          "description": "Something a reader should know that refuses nothing (a number that is not exact).",
+          "type": "string"
+        }
+      ]
+    },
+    "ViewMode": {
+      "description": "Whether the view explains a contract or shows a document.",
+      "enum": [
+        "schema",
+        "file"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.document-view/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra.document-view/v1alpha1`.",
+  "properties": {
+    "at": {
+      "type": "string"
+    },
+    "authoring": {
+      "$ref": "#/$defs/Authoring"
+    },
+    "check": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CheckReport"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "File views: the document's layers, with no context."
+    },
+    "consumers": {
+      "items": {
+        "$ref": "#/$defs/Consumer"
+      },
+      "type": "array"
+    },
+    "context": {
+      "items": {
+        "$ref": "#/$defs/ContextRole"
+      },
+      "type": "array"
+    },
+    "key": {
+      "type": "string"
+    },
+    "mode": {
+      "$ref": "#/$defs/ViewMode"
+    },
+    "node": {
+      "$ref": "#/$defs/Node"
+    },
+    "role": {
+      "$ref": "#/$defs/Role"
+    },
+    "schema_id": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.document-view/v1alpha1"
+    },
+    "sha256": {
+      "description": "File views: the SHA-256 of the bytes shown.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "title": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "mode",
+    "key",
+    "schema_id",
+    "title",
+    "role",
+    "authoring",
+    "at",
+    "node"
+  ],
+  "title": "MANTRA document view",
+  "type": "object"
+}

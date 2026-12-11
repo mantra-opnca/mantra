@@ -1,0 +1,242 @@
+{
+  "$defs": {
+    "Diagnostic": {
+      "additionalProperties": false,
+      "description": "One finding, placed at an instance pointer.",
+      "properties": {
+        "code": {
+          "description": "A stable code (`schema_required`, `duplicate_key`, `owner_problem`, ...).",
+          "type": "string"
+        },
+        "instance_pointer": {
+          "description": "The RFC 6901 pointer into the document, `\"\"` for the whole document.",
+          "type": "string"
+        },
+        "layer": {
+          "$ref": "#/$defs/Layer"
+        },
+        "message": {
+          "type": "string"
+        },
+        "pointers": {
+          "description": "The pointers a refusal names beyond its own (the values a choice would drop).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "repair": {
+          "description": "What to do about it, as a command or a sentence.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "schema_pointer": {
+          "description": "The pointer into the registered schema whose keyword failed, where one did.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        }
+      },
+      "required": [
+        "code",
+        "layer",
+        "severity",
+        "instance_pointer",
+        "message"
+      ],
+      "type": "object"
+    },
+    "IdentifiedBy": {
+      "description": "How a document was identified.",
+      "oneOf": [
+        {
+          "const": "requested",
+          "description": "`--schema KEY`.",
+          "type": "string"
+        },
+        {
+          "const": "version",
+          "description": "Its version field names exactly one entry.",
+          "type": "string"
+        },
+        {
+          "const": "legacy_version",
+          "description": "Its version field names an older version exactly one entry still reads.",
+          "type": "string"
+        }
+      ]
+    },
+    "Layer": {
+      "description": "The check layer a diagnostic belongs to.",
+      "oneOf": [
+        {
+          "const": "parse_schema",
+          "description": "Strict JSON and the declared dialect's constraints over the registered schema.",
+          "type": "string"
+        },
+        {
+          "const": "typed_version",
+          "description": "The owning type's typed reader and its supported contract versions.",
+          "type": "string"
+        },
+        {
+          "const": "standalone",
+          "description": "The owning type's own validation of the document alone.",
+          "type": "string"
+        },
+        {
+          "const": "context",
+          "description": "The owner's checks against explicitly supplied artifacts.",
+          "type": "string"
+        },
+        {
+          "const": "operation",
+          "description": "A typed operation on a draft, or a request to the service itself.",
+          "type": "string"
+        }
+      ]
+    },
+    "LayerName": {
+      "description": "The name of a reported layer.",
+      "enum": [
+        "parse_schema",
+        "typed_version",
+        "standalone",
+        "context",
+        "execution"
+      ],
+      "type": "string"
+    },
+    "LayerReport": {
+      "additionalProperties": false,
+      "description": "One layer's outcome and findings.",
+      "properties": {
+        "diagnostics": {
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": "array"
+        },
+        "layer": {
+          "$ref": "#/$defs/LayerName"
+        },
+        "reason": {
+          "description": "Why the layer did not run.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/LayerState"
+        }
+      },
+      "required": [
+        "layer",
+        "state"
+      ],
+      "type": "object"
+    },
+    "LayerState": {
+      "description": "The state of one layer.",
+      "oneOf": [
+        {
+          "enum": [
+            "passed",
+            "failed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "not_run",
+          "description": "Not run, for the report's `reason`.",
+          "type": "string"
+        }
+      ]
+    },
+    "Severity": {
+      "description": "How much a diagnostic weighs.",
+      "oneOf": [
+        {
+          "const": "error",
+          "description": "The document or operation is refused.",
+          "type": "string"
+        },
+        {
+          "const": "notice",
+          "description": "Something a reader should know that refuses nothing (a number that is not exact).",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.document-check/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra.document-check/v1alpha1`: every layer of one document.",
+  "properties": {
+    "document_version": {
+      "description": "The version the document states, where it states one.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "identified_by": {
+      "$ref": "#/$defs/IdentifiedBy"
+    },
+    "key": {
+      "description": "The catalog key the document was checked as.",
+      "type": "string"
+    },
+    "layers": {
+      "items": {
+        "$ref": "#/$defs/LayerReport"
+      },
+      "type": "array"
+    },
+    "legacy": {
+      "description": "The document states an older version its owner still reads.",
+      "type": "boolean"
+    },
+    "notices": {
+      "description": "Findings that refuse nothing (a number the text states more exactly than a double holds,\na migration the owner's reader performed in memory).",
+      "items": {
+        "$ref": "#/$defs/Diagnostic"
+      },
+      "type": "array"
+    },
+    "passed": {
+      "description": "No layer that ran failed, and the three layers the export gate needs ran.",
+      "type": "boolean"
+    },
+    "schema_id": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.document-check/v1alpha1"
+    },
+    "sha256": {
+      "description": "The SHA-256 of the bytes checked.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "key",
+    "schema_id",
+    "identified_by",
+    "legacy",
+    "sha256",
+    "layers",
+    "passed"
+  ],
+  "title": "MANTRA document check",
+  "type": "object"
+}

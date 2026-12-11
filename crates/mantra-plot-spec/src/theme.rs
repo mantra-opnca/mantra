@@ -20,11 +20,18 @@ pub struct Typography {
     pub fallback: Vec<String>,
     /// Sizes in CSS pixels.
     pub title: f64,
+    /// The axis titles' size, in CSS pixels.
     pub axis_title: f64,
+    /// The tick labels' size (on the axes and the colour bar), in CSS pixels.
     pub tick: f64,
+    /// The legend's size (its titles and entries), in CSS pixels.
     pub legend: f64,
+    /// The facet strips' size, in CSS pixels.
     pub strip: f64,
+    /// The size of the notes under the panels, the annotations and an empty panel's message, in
+    /// CSS pixels.
     pub note: f64,
+    /// The footer caption's size, in CSS pixels.
     pub footer: f64,
 }
 
@@ -32,15 +39,26 @@ pub struct Typography {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Colors {
+    /// The canvas behind the panels, legend, notes and footer.
     pub background: String,
+    /// The panels' fill, which an occluding region is also painted with.
     pub panel: String,
+    /// The ink of titles, tick labels, the legend and annotations.
     pub text: String,
+    /// Secondary ink: the notes under the panels, an empty panel's message, a colour bar's
+    /// leader lines.
     pub muted: String,
+    /// The axis lines and ticks, and the casing under a stroke coloured by value.
     pub axis: String,
+    /// The major grid lines.
     pub grid: String,
+    /// The facet strips' fill.
     pub strip_background: String,
+    /// The facet strips' text.
     pub strip_text: String,
+    /// The footer caption's text.
     pub footer: String,
+    /// The watermark's text.
     pub watermark: String,
 }
 
@@ -58,10 +76,15 @@ pub struct Palettes {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Lines {
+    /// The axis lines' width, in CSS pixels.
     pub axis: f64,
+    /// The major grid lines' width, in CSS pixels.
     pub grid: f64,
+    /// The width of data strokes (lines, steps, ticks, vector shafts), in CSS pixels.
     pub data: f64,
+    /// The reference lines' width, in CSS pixels.
     pub reference: f64,
+    /// The width of interval strokes (whiskers, error bars), in CSS pixels.
     pub interval: f64,
 }
 
@@ -116,7 +139,9 @@ pub struct RoleStyle {
     pub role: SeriesRole,
     /// An index into the qualitative palette.
     pub color: usize,
+    /// The marker the role's points are drawn with; `none` draws the role as a line only.
     pub shape: MarkerShape,
+    /// The dash the role's lines are drawn with.
     pub dash: Dash,
     /// In (0, 1].
     pub opacity: f64,
@@ -127,8 +152,11 @@ pub struct RoleStyle {
 pub struct Spacing {
     /// Around the whole figure, in CSS pixels.
     pub margin: f64,
+    /// The gap between neighbouring panels, in CSS pixels.
     pub panel_gap: f64,
+    /// The gap between the panels and a legend on the right, in CSS pixels.
     pub legend_gap: f64,
+    /// A marker's width, in CSS pixels.
     pub marker_size: f64,
 }
 
@@ -169,7 +197,9 @@ pub enum FooterField {
 pub struct Footer {
     /// Hiding the caption never removes the machine-readable provenance.
     pub visible: bool,
+    /// The caption's fields in the order printed; a field with no value is left out.
     pub fields: Vec<FooterField>,
+    /// The text printed between two fields.
     pub separator: String,
 }
 
@@ -194,11 +224,13 @@ pub struct Watermark {
     /// The text, where one is drawn; a lifecycle state supplies it otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// Whether a watermark is drawn at all.
     pub visible: bool,
     /// In [0, 1].
     pub opacity: f64,
     /// Degrees, counter-clockwise.
     pub angle: f64,
+    /// The text's size, in CSS pixels.
     pub size: f64,
     /// The text each lifecycle state draws where neither the rendering nor `text` gives one.
     /// Absent in a theme file is the default (`DRAFT`, `REVIEWED`, none when final), and the
@@ -213,8 +245,11 @@ pub struct Watermark {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct LifecycleMarks {
+    /// A draft figure's mark; absent is `DRAFT`.
     pub draft: String,
+    /// A reviewed figure's mark; absent is `REVIEWED`.
     pub reviewed: String,
+    /// A final figure's mark; absent is empty, so none is drawn.
     #[serde(rename = "final")]
     pub final_: String,
 }
@@ -252,21 +287,32 @@ impl LifecycleMarks {
 pub struct Theme {
     /// Always `mantra.plot-theme/v1alpha1`.
     pub schema_version: String,
+    /// The theme's name (`light`, `dark`, `print`, a project's own), recorded with each
+    /// rendering beside the resolved theme's digest.
     pub name: String,
+    /// The font family and the text sizes.
     pub typography: Typography,
     pub colors: Colors,
+    /// The qualitative, sequential and diverging palettes, each colour `#rrggbb`.
     pub palette: Palettes,
+    /// Stroke widths.
     pub lines: Lines,
+    /// The figure's margin, the gaps between its parts and the marker size.
     pub spacing: Spacing,
+    /// Whether each panel draws grid lines at its major ticks.
     pub major_grid: bool,
     /// The ribbon fill's opacity.
     pub interval_opacity: f64,
+    /// Where the legend is drawn: `right`, `bottom` or `hidden`.
     pub legend: LegendPosition,
+    /// One style for every record role, each role styled exactly once.
     pub roles: Vec<RoleStyle>,
+    /// The caption printed inside the canvas under the notes.
     pub footer: Footer,
     /// Absent in a theme file is `full`.
     #[serde(default)]
     pub notes: NotesDisplay,
+    /// A presentation mark drawn over the panels, never evidence of qualification.
     pub watermark: Watermark,
     /// How ids are written on the figure (`crate::labels`); absent substitutes nothing.
     #[serde(
