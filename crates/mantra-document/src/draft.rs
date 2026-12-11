@@ -632,11 +632,11 @@ fn apply_to(
             let chosen_facets = graph.facets(&chosen.pointer).map_err(locate_error)?;
             let current = at(instance, &path).cloned();
             let mut dropped = Vec::new();
+            let mut retagged = Vec::new();
             let replacement = match &current {
                 Some(value) if graph.compatible(&chosen.pointer, value) => None,
                 Some(value) => {
-                    dropped =
-                        incompatible_parts(graph, &chosen.pointer, &chosen_facets, value, &path);
+                    (dropped, retagged) = incompatible_parts(graph, &chosen_facets, value, &path);
                     Some(())
                 }
                 None => None,
@@ -672,7 +672,9 @@ fn apply_to(
                     &mut fresh,
                 ),
                 Some(value) => {
-                    let kept = without(value, &path, &dropped);
+                    // A rewritten tag is removed here and written again as this alternative's.
+                    let removed: Vec<String> = dropped.iter().chain(&retagged).cloned().collect();
+                    let kept = without(value, &path, &removed);
                     match kept {
                         Some(kept) if graph.compatible(&chosen.pointer, &kept) => with_constants(
                             graph,
@@ -1245,41 +1247,43 @@ fn with_constants(
 
 /// The pointers of `value` an alternative does not admit: the whole value where its type or
 /// constant differs, else each field it forbids or whose value it cannot take.
+/// What choosing the alternative at `schema_pointer` does to the value there: the parts it drops
+/// (values it does not admit), and the fixed fields it rewrites (another alternative's tag, replaced
+/// by this one's; never a loss). With nothing dropped and nothing rewritten, the value as a whole
+/// does not fit and is dropped.
 fn incompatible_parts(
     graph: &SchemaGraph,
-    schema_pointer: &str,
     facets: &Facets,
     value: &Value,
     at: &str,
-) -> Vec<String> {
+) -> (Vec<String>, Vec<String>) {
     let Value::Object(map) = value else {
-        return vec![at.to_string()];
+        return (vec![at.to_string()], Vec::new());
     };
     if !facets.admits("object") {
-        return vec![at.to_string()];
+        return (vec![at.to_string()], Vec::new());
     }
-    let mut out = Vec::new();
+    let mut dropped = Vec::new();
+    let mut retagged = Vec::new();
     for (key, child) in map {
         let here = pointer::child(at, key);
         match graph.child_schema(facets, key) {
-            None => out.push(here),
+            None => dropped.push(here),
             Some(ChildSchema::Any) => {}
             Some(ChildSchema::Declared(p)) => {
                 let fixed = graph.facets(&p).ok().and_then(|f| f.constant);
                 match fixed {
-                    // A tag of another alternative is replaced by this one's.
-                    Some(constant) if &constant != child => out.push(here),
-                    _ if !graph.compatible(&p, child) => out.push(here),
+                    Some(constant) if &constant != child => retagged.push(here),
+                    _ if !graph.compatible(&p, child) => dropped.push(here),
                     _ => {}
                 }
             }
         }
     }
-    let _ = schema_pointer;
-    if out.is_empty() {
-        out.push(at.to_string());
+    if dropped.is_empty() && retagged.is_empty() {
+        dropped.push(at.to_string());
     }
-    out
+    (dropped, retagged)
 }
 
 /// `value` (at `at`) with the fields `dropped` names removed; `None` where the whole goes.
@@ -1520,6 +1524,12 @@ mod tests {
             .unwrap_err();
         assert_eq!(refused[0].code, "choice_discards");
         assert!(refused[0].message.contains("/binning/bins"));
+        // The tag is rewritten, never a value the switch drops.
+        assert!(
+            !refused[0].message.contains("/binning/kind"),
+            "{}",
+            refused[0].message
+        );
         assert_eq!(
             d.instance["binning"],
             json!({"kind": "equal_count", "bins": 4}),
@@ -1530,11 +1540,24 @@ mod tests {
             Operation::Choose {
                 path: "/binning".into(),
                 alternative: "edges".into(),
-                discarded: vec!["/binning/bins".into(), "/binning/kind".into()],
+                discarded: vec!["/binning/bins".into()],
             },
         )
         .unwrap();
         assert_eq!(d.instance["binning"], json!({"kind": "edges"}));
+        // A switch that changes only the tag drops nothing and needs no discard.
+        let applied = d
+            .apply(
+                &g,
+                Operation::Choose {
+                    path: "/binning".into(),
+                    alternative: "equal_count".into(),
+                    discarded: vec![],
+                },
+            )
+            .unwrap();
+        assert!(applied.discarded.is_empty());
+        assert_eq!(d.instance["binning"], json!({"kind": "equal_count"}));
     }
 
     #[test]

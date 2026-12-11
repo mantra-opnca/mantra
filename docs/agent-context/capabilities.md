@@ -347,5 +347,14 @@ on a branch switch without `--discard`; `export` writes only through the parse/t
 (and any context given), atomically, the source's own bytes for an unchanged open. Guided entry
 (`guided.rs`, `document prompt`, `build --interactive`) turns plain answers into the same operations
 and is refused off a terminal. A path argument of every command is a catalog consumer or named
-`not_a_document` (a test holds both directions). No moderated usability study was run, by owner
-decision; the scripted transcripts under `validation/document_authoring/` are the evidence.
+`not_a_document` (a test holds both directions). R (`bindings/r/R/document.R`) writes R values as
+typed operations (`mantra_document_fill`, `mantra_null`, `mantra_integer`, `mantra_array`,
+`mantra_choice`; `NA` and an inexact whole double refused by name), applied through `document
+apply`; a `mantra_document` passed where a command reads a document is exported through the gate
+first. A field that holds a double gets a whole number as a double (`720.0`), as its owner writes it,
+so R and the CLI write the same bytes. `validation/document_authoring/` rebuilds ten committed
+documents (a binding, the four VPC families, a figure, a theme, a plotset, an MIE-BE request) by a
+walk that reads only `document show`, holds each export to its target and its consumer, and the R
+build to the CLI's bytes, and holds the coverage matrix; `crates/mantra-document/tests/
+registered_type.rs` registers a type the builder has never seen. No moderated usability study was
+run, by owner decision; the scripted transcripts are the evidence.

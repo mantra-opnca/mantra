@@ -24,7 +24,7 @@ def summary_block(report):
     cases = report["cases"]
     passed = sum(1 for case in cases if case["passed"])
     bundles = [case for case in cases if case.get("bundle")]
-    masked = [case["id"] for case in cases if case["volatile_keys_removed"]]
+    masked = [case["id"] for case in cases if case.get("volatile_keys_removed")]
     rows = [
         ["Cases identical", f"{passed} / {len(cases)}"],
         ["CLI subcommands covered (all but `schema`)",
