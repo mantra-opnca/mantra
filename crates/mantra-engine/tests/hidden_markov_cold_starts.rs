@@ -1,6 +1,7 @@
 //! Issue #386: a cold conditional-mode search of a subject in a plan with a hidden chain starts
 //! from the prior mean and from one prior standard deviation either way along each whitened axis,
-//! and keeps the lowest joint objective.
+//! and keeps the lowest joint objective. Issue #404 added starts at two and three SDs
+//! (`crates/mantra-fit/tests/hidden_markov_wide_cold_starts.rs`).
 //!
 //! The fixture is the bivariate FEV1 and PRO model of Brekkan et al. (2019) with its data, frozen
 //! from the `hmm-fev1-pro-bivariate` example. A subject whose records look like the exacerbation

@@ -150,10 +150,13 @@ once and handed to `finalize_result`. A fit with no budget or resumption left, a
 `converged = false` with a line naming the subjects. Both starts can miss a mode: a subject of a hidden chain whose
 records look like the other state from the population's level has a second mode that reads every visit in that
 state, and a local search from the prior mean can stop there. So a cold search of a subject in a plan with a hidden
-chain also starts one prior standard deviation either way along each whitened axis and keeps the converged search
-with the resolvably lowest joint objective (issue #386, `mantra-engine`'s `evaluate_subject_detailed_inner`;
-`crates/mantra-engine/tests/hidden_markov_cold_starts.rs`). On the bivariate FEV1 and PRO model the prior-mean start
-alone stopped at that mode for 14 of 40 subjects and biased a fit's exacerbation-to-remission logit by one unit. A converged search is never replaced by one that did
+chain also starts one, two and three prior standard deviations either way along each whitened axis
+(`HIDDEN_CHAIN_START_RADII`) and keeps the converged search with the resolvably lowest joint objective (issues #386,
+#404, `mantra-engine`'s `evaluate_subject_detailed_inner`; `crates/mantra-engine/tests/hidden_markov_cold_starts.rs`,
+`crates/mantra-fit/tests/hidden_markov_wide_cold_starts.rs`). On the bivariate FEV1 and PRO model the prior-mean start
+alone stopped at that mode for 14 of 40 subjects and biased a fit's exacerbation-to-remission logit by one unit. Where
+the shared-chain study's fits stalled, three subjects' lower modes lay two to three SDs out, beyond the one-SD starts,
+and their Laplace terms were 3 to 11 nats too high (`validation/multimodal_conditionals`). A converged search is never replaced by one that did
 not converge. The rule holds for every block a fitter searches (issue #400): a population mixture compares each class
 of each subject apart and names it with its `class`, re-seeding each class's own warm start (issue #175) at the kept
 mode; the occasion fitter compares each subject, the group, group-chain and group-occasion fitters each group or

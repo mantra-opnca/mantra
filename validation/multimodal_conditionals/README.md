@@ -281,6 +281,7 @@ conditionals are narrow. Every #386 claim above is larger than that.
 
 **Decision (2026-12-11).** The owner chose to widen a hidden chain's cold search to start at two
 and three prior SDs as well as one (Stage B), and then to rerun the stalled seeds (Stage C).
-Neither candidate objective is built.
+Neither candidate objective is built. The report was recorded before that change and stays as it was
+recorded: a rerun would measure the widened search, not the one the stalled fits met.
 
 <!-- evidence-tier: full -->

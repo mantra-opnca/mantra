@@ -9505,12 +9505,15 @@ pub fn joint_objective_gap(reference: f64) -> f64 {
 }
 
 /// A subject's conditional-mode search, from `seed` or cold. A cold search of a subject in a plan
-/// with a hidden chain starts from the prior mean and from one prior standard deviation either
-/// way along each whitened axis, and keeps the converged search with the lowest joint objective
-/// (issue #386): such a subject's conditional has a mode for each reading of its records by the
-/// chain's states, and from the prior mean records that look like the other state lead a local
-/// search to the mode that reads them so (a subject whose level sits one shift away from the
-/// population's, read as in that state throughout). A start whose search is not resolvably lower
+/// with a hidden chain starts from the prior mean and from one, two and three prior standard
+/// deviations either way along each whitened axis ([`HIDDEN_CHAIN_START_RADII`]), and keeps the
+/// converged search with the lowest joint objective (issue #386): such a subject's conditional has
+/// a mode for each reading of its records by the chain's states, and from the prior mean records
+/// that look like the other state lead a local search to the mode that reads them so (a subject
+/// whose level sits one shift away from the population's, read as in that state throughout). At
+/// the shared-chain study's stalled fits the lower mode of three subjects lay two to three prior
+/// SDs out, where no search from one SD reached it, and their Laplace terms were 3 to 11 nats too
+/// high (issue #404, `validation/multimodal_conditionals`). A start whose search is not resolvably lower
 /// than the prior mean's leaves the prior mean's, so a subject whose starts agree is unchanged,
 /// and a prior-mean search that failed or did not converge is reported as it was. Each search is
 /// keyed only by the subject, so the choice is the same on any number of threads.
@@ -9549,9 +9552,14 @@ fn evaluate_subject_detailed_inner(
     Ok(best)
 }
 
-/// The etas one prior standard deviation either way of the prior mean along each whitened axis of
-/// the free random effects: `L (+-e_k)`, `L L^T` the free block of Omega. Empty where the basis
-/// cannot be formed; the prior-mean search then reports why.
+/// The distances, in prior standard deviations along a whitened axis, at which a hidden chain's
+/// cold search starts besides the prior mean (issues #386, #404), nearest first.
+pub const HIDDEN_CHAIN_START_RADII: [f64; 3] = [1.0, 2.0, 3.0];
+
+/// The etas [`HIDDEN_CHAIN_START_RADII`] prior standard deviations either way of the prior mean
+/// along each whitened axis of the free random effects: `L (+-r e_k)`, `L L^T` the free block of
+/// Omega, nearest first. Empty where the basis cannot be formed; the prior-mean search then
+/// reports why.
 fn hidden_chain_cold_starts(model: &ExecutableModelPlan) -> Vec<Vec<f64>> {
     let q = model.eta_dimension();
     let held_zero = model.held_zero_omega_indices();
@@ -9562,12 +9570,14 @@ fn hidden_chain_cold_starts(model: &ExecutableModelPlan) -> Vec<Vec<f64>> {
     };
     let basis = basis.for_search();
     let dimension = basis.dimension();
-    let mut starts = Vec::with_capacity(2 * dimension);
-    for axis in 0..dimension {
-        for sign in [1.0, -1.0] {
-            let mut w = vec![0.0; dimension];
-            w[axis] = sign;
-            starts.push(basis.eta(&w));
+    let mut starts = Vec::with_capacity(2 * dimension * HIDDEN_CHAIN_START_RADII.len());
+    for radius in HIDDEN_CHAIN_START_RADII {
+        for axis in 0..dimension {
+            for sign in [1.0, -1.0] {
+                let mut w = vec![0.0; dimension];
+                w[axis] = sign * radius;
+                starts.push(basis.eta(&w));
+            }
         }
     }
     starts

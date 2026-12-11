@@ -49,7 +49,7 @@ use mantra_engine::{
 };
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_model::{ExecutableModelPlan, GridAnchor, MarginalApproximation, RuntimePolicy};
-use mantra_types::math::log_sum_exp;
+use mantra_types::math::{exp, ln, log_sum_exp};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
@@ -297,8 +297,8 @@ impl Grid {
             })
             .map(|k| terms[k])
             .collect();
-        let value = -(total + 2.0 * self.step.ln() - LN_2PI);
-        (value, (log_sum_exp(&edge) - total).exp())
+        let value = -(total + 2.0 * ln(self.step) - LN_2PI);
+        (value, exp(log_sum_exp(&edge) - total))
     }
 
     /// The grid's strict local minima within `MODE_DEPTH` of its lowest point.
@@ -423,7 +423,7 @@ fn modes(subject: &Subject, grid: &Grid) -> Vec<Mode> {
             at,
             joint,
             scale,
-            log_det: -0.5 * (floored[0].ln() + floored[1].ln()),
+            log_det: -0.5 * (ln(floored[0]) + ln(floored[1])),
             inverse,
         });
     }
@@ -436,7 +436,7 @@ fn tensor_rule(order: usize) -> Vec<([f64; 2], f64)> {
     let mut rule = Vec::with_capacity(order * order);
     for i in 0..order {
         for j in 0..order {
-            rule.push(([nodes[i], nodes[j]], weights[i].ln() + weights[j].ln()));
+            rule.push(([nodes[i], nodes[j]], ln(weights[i]) + ln(weights[j])));
         }
     }
     rule
@@ -577,13 +577,15 @@ impl Chart {
         let lower = mantra_model::cholesky(&plan.omega).unwrap();
         let mut c = plan.free_fixed_coordinates();
         c.extend(plan.free_residual_log_coordinates());
-        c.extend(self.cells.iter().map(|&(i, j)| {
-            if i == j {
-                lower[i][i].ln()
-            } else {
-                lower[i][j]
-            }
-        }));
+        c.extend(self.cells.iter().map(
+            |&(i, j)| {
+                if i == j {
+                    ln(lower[i][i])
+                } else {
+                    lower[i][j]
+                }
+            },
+        ));
         c
     }
 
@@ -592,7 +594,7 @@ impl Chart {
         let (residual, cells) = rest.split_at(self.residual);
         let mut lower = vec![vec![0.0; base.omega.len()]; base.omega.len()];
         for (&(i, j), value) in self.cells.iter().zip(cells) {
-            lower[i][j] = if i == j { value.exp() } else { *value };
+            lower[i][j] = if i == j { exp(*value) } else { *value };
         }
         base.with_free_population_values(fixed, residual, Some(&lower))
             .unwrap()
@@ -608,7 +610,7 @@ fn declared(
         plan,
         &case.population,
         &case.policy,
-        case.declared.clone(),
+        case.declared,
         seeds,
         None,
     )
@@ -664,7 +666,7 @@ fn stall(
         &case.policy,
         &FitConfig {
             max_iterations: 120,
-            marginal_approximation: case.declared.clone(),
+            marginal_approximation: case.declared,
             ..FitConfig::default()
         },
     )

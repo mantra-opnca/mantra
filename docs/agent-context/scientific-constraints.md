@@ -32,10 +32,12 @@ joint objective; a subject whose two searches end apart is named in the audit's
 objective, an episode fitter adopts them and resumes with the budget left, at most three times,
 named in a `lower_mode_resume` line (#385, `episode::resume_from_lower_modes`); with none left,
 and in every other fitter, the fit is `converged = false` with the subjects named. A cold search
-of a subject in a plan with a hidden chain also starts one prior SD either way along each
-whitened axis and keeps the resolvably lowest converged joint objective (#386, `mantra-engine`'s
-`evaluate_subject_detailed_inner`): a chain reads a subject's records in either state, and from
-the prior mean a local search can stop at the reading one shift away. Searches within `1e-6 * max(1,
+of a subject in a plan with a hidden chain also starts one, two and three prior SDs either way
+along each whitened axis and keeps the resolvably lowest converged joint objective (#386, #404,
+`mantra-engine`'s `evaluate_subject_detailed_inner`, `HIDDEN_CHAIN_START_RADII`): a chain reads a
+subject's records in either state, and from the prior mean a local search can stop at the reading
+one shift away; at the shared-chain study's stalls the lower mode lay two to three SDs out
+(`validation/multimodal_conditionals`). Searches within `1e-6 * max(1,
 |value|)` of each other are one mode and keep the warm search (byte-identical); `rtr`'s fresh
 re-evaluation (#34) takes the fresh search instead, except where the warm mode is resolvably
 lower, and measures the resolution from the fresh evaluation. Every fitter compares its blocks
