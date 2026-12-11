@@ -34,271 +34,228 @@
       {
         "audit": {
           "boundary_diagnostics": [
-            "lower_mode_resume: the closing evaluation's searches from the prior mean found lower conditional modes than the warm searches the optimizer had stopped on, and the fit adopted them and resumed 1 time(s): at iteration 11, subject s007, subject s050, subject s061, subject s063, subject s078, 1 more (objective -1566.9180130732118 to -1585.7578678804973) (issues #392, #385); the reported point is the last episode's"
+            "lower_mode_resume: the closing evaluation's searches from the prior mean found lower conditional modes than the warm searches the optimizer had stopped on, and the fit adopted them and resumed 1 time(s): at iteration 12, subject s078, subject s103 (objective -1595.9115720768086 to -1599.565062983631) (issues #392, #385); the reported point is the last episode's"
           ],
           "flagged": [],
           "start_dependent_modes": []
         },
         "control": {
           "converged": true,
-          "objective": -1449.5165784713797
+          "objective": -1464.702375592486
         },
         "converged": true,
         "estimates": {
-          "FEV1R": 1.9962367769035454,
-          "PI_E": -2.4372261005603506,
-          "PROR": 2.4834922572071707,
-          "RHO_E": -0.33528248183929854,
-          "RHO_R": -0.31382707523856745,
-          "SHIFT_F": -0.2473588174937807,
-          "SHIFT_P": 0.5074194791775823,
-          "SIG_F": 0.12210645255649893,
-          "SIG_P": 0.22301875836033094,
-          "SLP": 0.7875537162103728,
-          "TRE": -3.028137229950195,
-          "T_ER": -2.074511102372522
+          "FEV1R": 1.990589240247701,
+          "PI_E": -2.750688939284953,
+          "PROR": 2.4950558949513084,
+          "RHO_E": -0.2993301626496111,
+          "RHO_R": -0.31331540856064766,
+          "SHIFT_F": -0.2504232220417321,
+          "SHIFT_P": 0.5056923530658105,
+          "SIG_F": 0.12126682322665917,
+          "SIG_P": 0.22269869451797106,
+          "SLP": 0.7758467175135454,
+          "TRE": -3.0242479264049917,
+          "T_ER": -1.859557510630748
         },
         "exacerbation_visits": 527,
         "iterations": 16,
         "last_rejection": null,
         "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
-        "objective": -1591.5230170221894,
-        "objective_at_truth": -1586.894775454751,
-        "seconds": 80.78962325,
+        "objective": -1600.5561487276789,
+        "objective_at_truth": -1591.2680902433292,
+        "seconds": 190.646477458,
         "seed": 1
       },
       {
         "audit": {
           "boundary_diagnostics": [
-            "1 of 120 subjects has a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: s104 (smallest prior-whitened eigenvalue 0.0458: the approximating Gaussian has 21.8 times the prior's variance along its widest direction); LaplaceContinuous adds half the log-determinant of that Hessian to the objective, a term that falls without bound as the Hessian goes singular while the marginal likelihood it approximates does not, so the objective and the estimates at this point are unreliable for that block and a fit may have followed it here; refit with `--agq-nodes N` (AdaptiveGaussHermiteContinuous, docs/agq.md) and compare; `mantra laplace-adequacy --agq-nodes N` measures what the grid changes for each subject; 7 of 120 subjects have more than one conditional mode: the searches from the warm start and from the prior mean end at different joint objectives, and the reported point keeps the lower (s009: -26.3 from the warm start, -27.5 from the prior mean, kept the prior mean's, s013: -8.11 from the warm start, -8.45 from the prior mean, kept the prior mean's, s030: -12.8 from the warm start, -22.2 from the prior mean, kept the prior mean's, s047: -18.2 from the warm start, -19.3 from the prior mean, kept the prior mean's, s056: -15.2 from the warm start, -7.51 from the prior mean, kept the warm start's, 2 more), so each one's Laplace term depends on which mode a search reaches (issue #392)",
-            "not converged: at the fitted point the conditional-mode searches started from the prior mean found lower modes than the warm starts the optimizer stopped on, for subject s009, subject s013, subject s030, subject s047, subject s071, and the objective at those modes is -1491.9461993739865 where it stopped at -1471.95598822674; its stopping test was passed on the warm modes' objective, not this one (issue #392)"
+            "1 of 120 subjects has a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: s104 (smallest prior-whitened eigenvalue 0.0415: the approximating Gaussian has 24.1 times the prior's variance along its widest direction); LaplaceContinuous adds half the log-determinant of that Hessian to the objective, a term that falls without bound as the Hessian goes singular while the marginal likelihood it approximates does not, so the objective and the estimates at this point are unreliable for that block and a fit may have followed it here; refit with `--agq-nodes N` (AdaptiveGaussHermiteContinuous, docs/agq.md) and compare; `mantra laplace-adequacy --agq-nodes N` measures what the grid changes for each subject; 2 of 120 subjects have more than one conditional mode: the searches from the warm start and from the prior mean end at different joint objectives, and the reported point keeps the lower (s021: -18.2 from the warm start, -20.4 from the prior mean, kept the prior mean's, s072: -12.2 from the warm start, -15.5 from the prior mean, kept the prior mean's), so each one's Laplace term depends on which mode a search reaches (issue #392)",
+            "not converged: at the fitted point the conditional-mode searches started from the prior mean found lower modes than the warm starts the optimizer stopped on, for subject s021, subject s072, and the objective at those modes is -1503.5981679048655 where it stopped at -1497.995900514325; its stopping test was passed on the warm modes' objective, not this one (issue #392)"
           ],
           "flagged": [
             "s104"
           ],
           "start_dependent_modes": [
             {
-              "block": "s009",
+              "block": "s021",
               "kept": "prior_mean",
-              "prior_mean_start_joint_objective": -27.545383007837152,
-              "prior_mean_start_term": -21.77260332920341,
-              "warm_start_joint_objective": -26.2580569626579,
-              "warm_start_term": -20.401325602631136
+              "prior_mean_start_joint_objective": -20.39597904129708,
+              "prior_mean_start_term": -14.615288023879565,
+              "warm_start_joint_objective": -18.21505809300213,
+              "warm_start_term": -12.304725431827947
             },
             {
-              "block": "s013",
+              "block": "s072",
               "kept": "prior_mean",
-              "prior_mean_start_joint_objective": -8.447331084591791,
-              "prior_mean_start_term": -3.279287343162445,
-              "warm_start_joint_objective": -8.112733591953116,
-              "warm_start_term": -3.318442674165529
-            },
-            {
-              "block": "s030",
-              "kept": "prior_mean",
-              "prior_mean_start_joint_objective": -22.150598468600737,
-              "prior_mean_start_term": -16.38856884142186,
-              "warm_start_joint_objective": -12.767110034371823,
-              "warm_start_term": -6.874111685327175
-            },
-            {
-              "block": "s047",
-              "kept": "prior_mean",
-              "prior_mean_start_joint_objective": -19.31125094492819,
-              "prior_mean_start_term": -13.567991860174558,
-              "warm_start_joint_objective": -18.20628200776365,
-              "warm_start_term": -12.383349081197139
-            },
-            {
-              "block": "s056",
-              "kept": "warm_start",
-              "prior_mean_start_joint_objective": -7.505857977327416,
-              "prior_mean_start_term": -1.9012238900780174,
-              "warm_start_joint_objective": -15.224316580665258,
-              "warm_start_term": -9.79126911269692
-            },
-            {
-              "block": "s071",
-              "kept": "prior_mean",
-              "prior_mean_start_joint_objective": -13.102094780233504,
-              "prior_mean_start_term": -7.329084054399579,
-              "warm_start_joint_objective": -5.100506305752053,
-              "warm_start_term": 0.6299047622057952
-            },
-            {
-              "block": "s096",
-              "kept": "warm_start",
-              "prior_mean_start_joint_objective": -0.6372854951053697,
-              "prior_mean_start_term": 4.578163337362911,
-              "warm_start_joint_objective": -11.795475987830864,
-              "warm_start_term": -6.525678816191291
+              "prior_mean_start_joint_objective": -15.452159809813695,
+              "prior_mean_start_term": -9.853877907441511,
+              "warm_start_joint_objective": -12.150676150548744,
+              "warm_start_term": -6.562173108952911
             }
           ]
         },
         "control": {
           "converged": false,
-          "objective": -1376.5650802850428
+          "objective": -1377.5202987804216
         },
         "converged": false,
         "estimates": {
-          "FEV1R": 2.0043999754379316,
-          "PI_E": -1.8914907154881422,
-          "PROR": 2.471022046061356,
-          "RHO_E": -0.33714572226903416,
-          "RHO_R": -0.2944158206538954,
-          "SHIFT_F": -0.24378922384179433,
-          "SHIFT_P": 0.48795136862538185,
-          "SIG_F": 0.12256277296794667,
-          "SIG_P": 0.22105802977042976,
-          "SLP": 0.3908474849590799,
-          "TRE": -2.9071355506608922,
-          "T_ER": -1.9780474591580126
+          "FEV1R": 1.9966454383802055,
+          "PI_E": -2.329377737769482,
+          "PROR": 2.487864505888573,
+          "RHO_E": -0.3360468955541017,
+          "RHO_R": -0.2892423638378768,
+          "SHIFT_F": -0.244312407560574,
+          "SHIFT_P": 0.4949527629055842,
+          "SIG_F": 0.12257026662279459,
+          "SIG_P": 0.219194104635769,
+          "SLP": 0.3865057009572572,
+          "TRE": -2.943151275429212,
+          "T_ER": -1.7684345305394573
         },
         "exacerbation_visits": 533,
         "iterations": 120,
         "last_rejection": "poor-model-agreement",
         "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
-        "objective": -1491.9461993739865,
-        "objective_at_truth": -1466.900495472843,
-        "seconds": 545.165993208,
+        "objective": -1503.5981679048655,
+        "objective_at_truth": -1498.9350334675555,
+        "seconds": 1281.526538959,
         "seed": 2
       },
       {
         "audit": {
           "boundary_diagnostics": [
-            "2 of 120 subjects have more than one conditional mode: the searches from the warm start and from the prior mean end at different joint objectives, and the reported point keeps the lower (s012: -20.7 from the warm start, -19.6 from the prior mean, kept the warm start's, s051: -20.4 from the warm start, -18.7 from the prior mean, kept the warm start's), so each one's Laplace term depends on which mode a search reaches (issue #392)",
-            "lower_mode_resume: the closing evaluation's searches from the prior mean found lower conditional modes than the warm searches the optimizer had stopped on, and the fit adopted them and resumed 1 time(s): at iteration 13, subject s003, subject s011, subject s046, subject s106 (objective -1530.9580989550057 to -1539.3210740342454) (issues #392, #385); the reported point is the last episode's"
-          ],
-          "flagged": [],
-          "start_dependent_modes": [
-            {
-              "block": "s012",
-              "kept": "warm_start",
-              "prior_mean_start_joint_objective": -19.587030827617212,
-              "prior_mean_start_term": -13.993267881103968,
-              "warm_start_joint_objective": -20.7061777677904,
-              "warm_start_term": -15.200884897139304
-            },
-            {
-              "block": "s051",
-              "kept": "warm_start",
-              "prior_mean_start_joint_objective": -18.736482191572872,
-              "prior_mean_start_term": -13.224023928951329,
-              "warm_start_joint_objective": -20.37552100209579,
-              "warm_start_term": -15.02467234767985
-            }
-          ]
-        },
-        "control": {
-          "converged": false,
-          "objective": -1382.3715892430205
-        },
-        "converged": true,
-        "estimates": {
-          "FEV1R": 2.011483696943404,
-          "PI_E": -1.9828166065676407,
-          "PROR": 2.4725649226626656,
-          "RHO_E": -0.36134609164470943,
-          "RHO_R": -0.33538352941057126,
-          "SHIFT_F": -0.25085869483550255,
-          "SHIFT_P": 0.4987773245327085,
-          "SIG_F": 0.12159657812661397,
-          "SIG_P": 0.2255929379008436,
-          "SLP": 0.623184291099359,
-          "TRE": -3.0515068946141333,
-          "T_ER": -2.1211937321795378
-        },
-        "exacerbation_visits": 564,
-        "iterations": 17,
-        "last_rejection": "poor-model-agreement",
-        "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
-        "objective": -1540.046078895432,
-        "objective_at_truth": -1526.4870016499442,
-        "seconds": 85.066960792,
-        "seed": 3
-      },
-      {
-        "audit": {
-          "boundary_diagnostics": [
-            "1 of 120 subjects has a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: s030 (smallest prior-whitened eigenvalue 0.00364: the approximating Gaussian has 274 times the prior's variance along its widest direction); LaplaceContinuous adds half the log-determinant of that Hessian to the objective, a term that falls without bound as the Hessian goes singular while the marginal likelihood it approximates does not, so the objective and the estimates at this point are unreliable for that block and a fit may have followed it here; refit with `--agq-nodes N` (AdaptiveGaussHermiteContinuous, docs/agq.md) and compare; `mantra laplace-adequacy --agq-nodes N` measures what the grid changes for each subject; 1 of 120 subjects has more than one conditional mode: the searches from the warm start and from the prior mean end at different joint objectives, and the reported point keeps the lower (s030: -8.66 from the warm start, -6.20 from the prior mean, kept the warm start's), so its Laplace term depends on which mode a search reaches (issue #392)",
-            "lower_mode_resume: the closing evaluation's searches from the prior mean found lower conditional modes than the warm searches the optimizer had stopped on, and the fit adopted them and resumed 1 time(s): at iteration 76, subject s008, subject s034, subject s074, subject s080, subject s081 (objective -1410.0430403357814 to -1427.830388211995) (issues #392, #385); the reported point is the last episode's"
-          ],
-          "flagged": [
-            "s030"
-          ],
-          "start_dependent_modes": [
-            {
-              "block": "s030",
-              "kept": "warm_start",
-              "prior_mean_start_joint_objective": -6.197330466755433,
-              "prior_mean_start_term": -0.7612366116223193,
-              "warm_start_joint_objective": -8.658975573195004,
-              "warm_start_term": -7.927727816864743
-            }
-          ]
-        },
-        "control": {
-          "converged": true,
-          "objective": -1280.6167306215198
-        },
-        "converged": false,
-        "estimates": {
-          "FEV1R": 1.9929531448272213,
-          "PI_E": -1.6808324662036669,
-          "PROR": 2.476636094785537,
-          "RHO_E": -0.3673836604498013,
-          "RHO_R": -0.344796982117489,
-          "SHIFT_F": -0.2497008735545922,
-          "SHIFT_P": 0.4956538306099451,
-          "SIG_F": 0.12550201685045592,
-          "SIG_P": 0.23005216866909584,
-          "SLP": 0.7495555278408109,
-          "TRE": -2.88871949076959,
-          "T_ER": -2.3197139485207385
-        },
-        "exacerbation_visits": 616,
-        "iterations": 120,
-        "last_rejection": "poor-model-agreement",
-        "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
-        "objective": -1427.8303882122457,
-        "objective_at_truth": -1416.8284582907083,
-        "seconds": 109.250421458,
-        "seed": 4
-      },
-      {
-        "audit": {
-          "boundary_diagnostics": [
-            "lower_mode_resume: the closing evaluation's searches from the prior mean found lower conditional modes than the warm searches the optimizer had stopped on, and the fit adopted them and resumed 2 time(s): at iteration 11, subject s020, subject s065, subject s085, subject s087 (objective -1442.6644979726973 to -1451.034390588607); at iteration 15, subject s008 (objective -1452.0735683896585 to -1455.4577094083247) (issues #392, #385); the reported point is the last episode's"
+            "lower_mode_resume: the closing evaluation's searches from the prior mean found lower conditional modes than the warm searches the optimizer had stopped on, and the fit adopted them and resumed 1 time(s): at iteration 11, subject s038, subject s046, subject s103 (objective -1537.2731106533465 to -1542.6983373905305) (issues #392, #385); the reported point is the last episode's"
           ],
           "flagged": [],
           "start_dependent_modes": []
         },
         "control": {
-          "converged": true,
-          "objective": -1287.4201057602334
+          "converged": false,
+          "objective": -1381.0736685639333
         },
         "converged": true,
         "estimates": {
-          "FEV1R": 2.038194319446003,
-          "PI_E": -1.8468713450244776,
-          "PROR": 2.5065418230898695,
-          "RHO_E": -0.36436553593789867,
-          "RHO_R": -0.35850735051153404,
-          "SHIFT_F": -0.24766289021783827,
-          "SHIFT_P": 0.5276129837913295,
-          "SIG_F": 0.12586923137546735,
-          "SIG_P": 0.22598753459835344,
-          "SLP": 0.05085019580949212,
-          "TRE": -3.3385831618428954,
-          "T_ER": -2.0894835856022396
+          "FEV1R": 2.0037271793582287,
+          "PI_E": -2.1493741594495592,
+          "PROR": 2.4848856738337957,
+          "RHO_E": -0.36432525331759047,
+          "RHO_R": -0.3354488011883312,
+          "SHIFT_F": -0.25136400915789614,
+          "SHIFT_P": 0.49928942204726195,
+          "SIG_F": 0.12153506668600052,
+          "SIG_P": 0.22569951999039603,
+          "SLP": 0.6612057869728508,
+          "TRE": -3.06292581637131,
+          "T_ER": -1.958929036279721
         },
-        "exacerbation_visits": 532,
-        "iterations": 18,
+        "exacerbation_visits": 564,
+        "iterations": 15,
         "last_rejection": null,
         "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
-        "objective": -1455.7198144823715,
-        "objective_at_truth": -1454.039101126347,
-        "seconds": 93.004289375,
+        "objective": -1543.4078081337784,
+        "objective_at_truth": -1541.0205432769412,
+        "seconds": 183.605043167,
+        "seed": 3
+      },
+      {
+        "audit": {
+          "boundary_diagnostics": [
+            "2 of 120 subjects have more than one conditional mode: the searches from the warm start and from the prior mean end at different joint objectives, and the reported point keeps the lower (s005: -18.8 from the warm start, -19.9 from the prior mean, kept the prior mean's, s076: -15.4 from the warm start, -15.5 from the prior mean, kept the prior mean's), so each one's Laplace term depends on which mode a search reaches (issue #392)"
+          ],
+          "flagged": [],
+          "start_dependent_modes": [
+            {
+              "block": "s005",
+              "kept": "prior_mean",
+              "prior_mean_start_joint_objective": -19.937864637438544,
+              "prior_mean_start_term": -14.425834338988476,
+              "warm_start_joint_objective": -18.828551469588227,
+              "warm_start_term": -13.179334164305281
+            },
+            {
+              "block": "s076",
+              "kept": "prior_mean",
+              "prior_mean_start_joint_objective": -15.457813389448877,
+              "prior_mean_start_term": -10.666014954294972,
+              "warm_start_joint_objective": -15.428109024877198,
+              "warm_start_term": -13.764174997959067
+            }
+          ]
+        },
+        "control": {
+          "converged": true,
+          "objective": -1303.298914962855
+        },
+        "converged": false,
+        "estimates": {
+          "FEV1R": 1.9810553812129885,
+          "PI_E": -2.1169809958105175,
+          "PROR": 2.5006101228608215,
+          "RHO_E": -0.3528560418522927,
+          "RHO_R": -0.3181197896523452,
+          "SHIFT_F": -0.24690310679123423,
+          "SHIFT_P": 0.48828630166071735,
+          "SIG_F": 0.12325663605052983,
+          "SIG_P": 0.2252676339849093,
+          "SLP": 0.5918558210591354,
+          "TRE": -2.807414246150571,
+          "T_ER": -1.8638299724417098
+        },
+        "exacerbation_visits": 616,
+        "iterations": 120,
+        "last_rejection": "poor-model-agreement",
+        "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
+        "objective": -1443.664878049715,
+        "objective_at_truth": -1432.6017406107617,
+        "seconds": 1192.081264958,
+        "seed": 4
+      },
+      {
+        "audit": {
+          "boundary_diagnostics": [
+            "1 of 120 subjects has more than one conditional mode: the searches from the warm start and from the prior mean end at different joint objectives, and the reported point keeps the lower (s044: -26.2 from the warm start, -22.9 from the prior mean, kept the warm start's), so its Laplace term depends on which mode a search reaches (issue #392)",
+            "lower_mode_resume: the closing evaluation's searches from the prior mean found lower conditional modes than the warm searches the optimizer had stopped on, and the fit adopted them and resumed 1 time(s): at iteration 13, subject s032, subject s043, subject s120 (objective -1469.4619152498067 to -1474.0098089823477) (issues #392, #385); the reported point is the last episode's"
+          ],
+          "flagged": [],
+          "start_dependent_modes": [
+            {
+              "block": "s044",
+              "kept": "warm_start",
+              "prior_mean_start_joint_objective": -22.889451449544783,
+              "prior_mean_start_term": -17.298960714277598,
+              "warm_start_joint_objective": -26.186348703612893,
+              "warm_start_term": -20.73507840764582
+            }
+          ]
+        },
+        "control": {
+          "converged": true,
+          "objective": -1296.6329297006369
+        },
+        "converged": true,
+        "estimates": {
+          "FEV1R": 2.0201710931030923,
+          "PI_E": -2.2782628965505087,
+          "PROR": 2.540744488363741,
+          "RHO_E": -0.3517614883412603,
+          "RHO_R": -0.3555505451279434,
+          "SHIFT_F": -0.24596499404843195,
+          "SHIFT_P": 0.5275261469960186,
+          "SIG_F": 0.1256321454312717,
+          "SIG_P": 0.22445889371145988,
+          "SLP": 0.1732529440639656,
+          "TRE": -3.2910898677566536,
+          "T_ER": -1.539652545359215
+        },
+        "exacerbation_visits": 532,
+        "iterations": 17,
+        "last_rejection": "poor-model-agreement",
+        "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
+        "objective": -1475.330837550018,
+        "objective_at_truth": -1466.115649131377,
+        "seconds": 195.300518667,
         "seed": 5
       }
     ],

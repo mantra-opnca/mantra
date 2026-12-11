@@ -237,7 +237,9 @@ conditionals have more than one mode, and the warm searches an optimizer carries
 evaluation finds lower modes, the fit resumes from them (#385), and on some data sets the budget runs out first, or a
 subject sits at a fold. The `prior_floored` anchor (#403) at one node did not change that on the two data sets it
 was tried on, so the study keeps the default objective. Mode-anchored objectives are not smooth where a subject's
-kept mode changes (issue #404). The study requires at least three of the five fits to converge; a fit that does not
+kept mode changes (issue #404). Since #404 a cold search also starts two and three prior SDs out, where the
+lower modes of subjects at these stalls lay (`validation/multimodal_conditionals`): every fit's objective fell, by
+3.4 to 19.6 nats, and the same two data sets still stall. The study requires at least three of the five fits to converge; a fit that does not
 stays in the table and names the subjects it stalled beside, and the estimates' summary is over the converged fits.
 
 <!-- shared_chain:start -->
@@ -256,26 +258,26 @@ FEV1 and a patient-reported outcome (PRO) are members of one chain `copd`, so ea
 
 | parameter | truth | start | median estimate (converged fits) | range | criterion |
 |---|--:|--:|--:|---|--:|
-| `SLP` | 0.5 | 0 | 0.623 | 0.0509 to 0.788 | ±0.5 |
-| `TRE` | -2.94 | -2.2 | -3.05 | -3.34 to -3.03 | — |
-| `SHIFT_F` | -0.25 | -0.05 | -0.248 | -0.251 to -0.247 | ±0.05 |
-| `SHIFT_P` | 0.5 | 0.7 | 0.507 | 0.499 to 0.528 | ±0.1 |
-| `RHO_R` | -0.33 | 0 | -0.335 | -0.359 to -0.314 | ±0.1 |
-| `RHO_E` | -0.33 | 0 | -0.361 | -0.364 to -0.335 | ±0.15 |
-| `SIG_F` | 0.122 | 0.15 | 0.122 | 0.122 to 0.126 | — |
-| `SIG_P` | 0.224 | 0.273 | 0.226 | 0.223 to 0.226 | — |
-| `PI_E` | -2.2 | -2 | -1.98 | -2.44 to -1.85 | — |
-| `T_ER` | -1.73 | -1.53 | -2.09 | -2.12 to -2.07 | — |
-| `FEV1R` | 2 | 2.21 | 2.01 | 2 to 2.04 | — |
-| `PROR` | 2.5 | 2.26 | 2.48 | 2.47 to 2.51 | — |
+| `SLP` | 0.5 | 0 | 0.661 | 0.173 to 0.776 | ±0.5 |
+| `TRE` | -2.94 | -2.2 | -3.06 | -3.29 to -3.02 | — |
+| `SHIFT_F` | -0.25 | -0.05 | -0.25 | -0.251 to -0.246 | ±0.05 |
+| `SHIFT_P` | 0.5 | 0.7 | 0.506 | 0.499 to 0.528 | ±0.1 |
+| `RHO_R` | -0.33 | 0 | -0.335 | -0.356 to -0.313 | ±0.1 |
+| `RHO_E` | -0.33 | 0 | -0.352 | -0.364 to -0.299 | ±0.15 |
+| `SIG_F` | 0.122 | 0.15 | 0.122 | 0.121 to 0.126 | — |
+| `SIG_P` | 0.224 | 0.273 | 0.224 | 0.223 to 0.226 | — |
+| `PI_E` | -2.2 | -2 | -2.28 | -2.75 to -2.15 | — |
+| `T_ER` | -1.73 | -1.53 | -1.86 | -1.96 to -1.54 | — |
+| `FEV1R` | 2 | 2.21 | 2 | 1.99 to 2.02 | — |
+| `PROR` | 2.5 | 2.26 | 2.5 | 2.48 to 2.54 | — |
 
 | seed | visits in `exacerbation` | converged | iterations | objective minus objective at the truth | independent emissions minus fit (nats) | subjects the audit flags |
 |--:|--:|:-:|--:|--:|--:|--:|
-| 1 | 527 | yes | 16 | -4.63 | 142.0 | 0 |
-| 2 | 533 | no | 120 | -25.05 | 115.4 | 1 |
-| 3 | 564 | yes | 17 | -13.56 | 157.7 | 0 |
-| 4 | 616 | no | 120 | -11.00 | 147.2 | 1 |
-| 5 | 532 | yes | 18 | -1.68 | 168.3 | 0 |
+| 1 | 527 | yes | 16 | -9.29 | 135.9 | 0 |
+| 2 | 533 | no | 120 | -4.66 | 126.1 | 1 |
+| 3 | 564 | yes | 15 | -2.39 | 162.3 | 0 |
+| 4 | 616 | no | 120 | -11.06 | 140.4 | 0 |
+| 5 | 532 | yes | 17 | -9.22 | 178.7 | 0 |
 
 ![Recovery of the shared chain's coordinates](assets/hidden-markov-shared-chain.png)
 <!-- shared_chain:end -->
