@@ -54,7 +54,10 @@ document's values beside the same explanation; it never writes, normalizes or fi
 pages long arrays with visible truncation (`--offset`, `--limit`). A union along the way is
 resolved by the value present, by the field addressed, or by `--choose POINTER=ALTERNATIVE`; an
 unresolved one is named with its candidates. `--format json` is
-`mantra.document-view/v1alpha1`.
+`mantra.document-view/v1alpha1`. A schema view expands at most 2000 fields
+(`SCHEMA_VIEW_NODES`): a recursive grammar such as the model package's expressions doubles at each
+level, so past the budget a node is cut off like a depth limit, with the line "size: the view
+holds 2000 fields; show this part with --at".
 
 `mantra document check --file PATH [--schema KEY] [--context ROLE=PATH]...` reports five layers
 (`mantra.document-check/v1alpha1`), each `passed`, `failed` or `not_run` with its reason:
@@ -68,7 +71,10 @@ unresolved one is named with its candidates. `--format json` is
 | `execution` | always `not_run`: only the consuming command runs; a passed check is not a run |
 
 Independent problems are reported together; a later layer runs wherever the typed read succeeded.
-`check` exits 1 when a layer failed. A numeric `format` (`uint8`, `int32`, ...) is enforced by the
+`check` exits 1 unless the document passes the export gate: `parse_schema` and `typed_version`
+passed, and `standalone` and `context` passed or not run. A legacy document therefore exits 1 even
+when its owner reads it, because its schema layer is `not_run` (there is no schema of the old
+version); `migrate` writes the current version. A numeric `format` (`uint8`, `int32`, ...) is enforced by the
 service, because the JSON Schema validator does not assert formats.
 
 ## Building: a draft and typed operations

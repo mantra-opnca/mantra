@@ -219,6 +219,7 @@ pub fn schema_view(entry: &Entry, options: &ViewOptions) -> Result<View, LocateE
         graph,
         hints: &entry.hints,
         stack: Vec::new(),
+        nodes: 0,
     };
     let node = match &facets {
         Some(facets) => builder.schema_node(facets, options.at, None, options.depth),
@@ -246,6 +247,7 @@ pub fn file_view(
         graph,
         hints: &entry.hints,
         stack: Vec::new(),
+        nodes: 0,
     };
     let node = match graph.locate(document, options.at, options.choices) {
         Ok(located) => match &located.facets {
@@ -267,13 +269,19 @@ pub fn file_view(
         Err(LocateError::Unresolved {
             instance_pointer,
             candidates,
-            ..
+            schema_pointer,
         }) if instance_pointer == options.at => {
             let mut node = free_node(options.at);
             node.kind = "choice".into();
+            // A declared union, not a free region: its own description, if any, is the schema's.
+            node.description = graph
+                .facets(&schema_pointer)
+                .ok()
+                .and_then(|f| f.description.clone());
+            node.schema_pointer = Some(schema_pointer.clone());
             fill_value(&mut node, value);
             node.alternatives = Some(Alternatives {
-                combinator: "oneOf".into(),
+                combinator: union_keyword(graph, &schema_pointer),
                 tag: None,
                 selected: None,
                 selected_by: None,
@@ -295,6 +303,18 @@ pub fn file_view(
     view.sha256 = Some(sha256);
     view.check = Some(check);
     Ok(view)
+}
+
+/// The keyword of the union at `schema_pointer`: `oneOf` (exactly one) or `anyOf` (one or more).
+fn union_keyword(graph: &SchemaGraph, schema_pointer: &str) -> String {
+    graph
+        .facets(schema_pointer)
+        .ok()
+        .and_then(|f| {
+            f.union
+                .map(|(combinator, _)| combinator.keyword().to_string())
+        })
+        .unwrap_or_else(|| "oneOf".into())
 }
 
 fn free_node(pointer: &str) -> Node {
@@ -386,10 +406,17 @@ pub fn constraints(facets: &Facets) -> Vec<String> {
     out
 }
 
+/// The most fields one schema view expands. A recursive grammar (an expression tree) doubles at
+/// each level, so a deep `--depth` would otherwise write gigabytes; past this, a node is cut off
+/// as a depth limit is, with a line saying why.
+pub const SCHEMA_VIEW_NODES: usize = 2_000;
+
 struct Builder<'a> {
     graph: &'a SchemaGraph,
     hints: &'a Hints,
     stack: Vec<String>,
+    /// Schema nodes built so far, against `SCHEMA_VIEW_NODES`.
+    nodes: usize,
 }
 
 impl Builder<'_> {
@@ -495,9 +522,17 @@ impl Builder<'_> {
             || !facets.properties.is_empty()
             || facets.items.is_some()
             || matches!(facets.additional, Some(Additional::Schema(_)));
-        if depth == 0 {
+        self.nodes += 1;
+        let over_budget = self.nodes > SCHEMA_VIEW_NODES;
+        if depth == 0 || over_budget {
             if has_children {
-                node.truncated = Some("depth: show it with --at or a larger --depth".into());
+                node.truncated = Some(if over_budget {
+                    format!(
+                        "size: the view holds {SCHEMA_VIEW_NODES} fields; show this part with --at"
+                    )
+                } else {
+                    "depth: show it with --at or a larger --depth".into()
+                });
             }
             if let Some((combinator, union)) = &facets.union {
                 node.alternatives = Some(self.alternatives_shallow(*combinator, union));
@@ -718,9 +753,11 @@ impl Builder<'_> {
                         ..
                     } => {
                         node.kind = "choice".into();
+                        node.description = None;
+                        let combinator = union_keyword(self.graph, &schema_pointer);
                         node.schema_pointer = Some(schema_pointer);
                         node.alternatives = Some(Alternatives {
-                            combinator: "oneOf/anyOf".into(),
+                            combinator,
                             tag: None,
                             selected: None,
                             selected_by: None,

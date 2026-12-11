@@ -1258,6 +1258,18 @@ fn schemas(
         },
         None => (None, None),
     };
+    if let Some(command) = &command {
+        // A consumer read by every command (`*`) would match any word: the word must name a
+        // `mantra` command first.
+        use clap::CommandFactory;
+        let mut found = crate::Cli::command();
+        for word in command.split_whitespace() {
+            match found.find_subcommand(word) {
+                Some(sub) => found = sub.clone(),
+                None => bail!("`{command}` is not a mantra command"),
+            }
+        }
+    }
     let listing = catalog.listing(|entry| {
         let role_ok = match role {
             None => true,

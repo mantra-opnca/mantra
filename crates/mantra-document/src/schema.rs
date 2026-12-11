@@ -653,22 +653,21 @@ impl SchemaGraph {
         }
         match value {
             Value::Object(map) => map.iter().all(|(key, child)| {
+                // Every field must fit where it goes, at any depth; a value may still be
+                // incomplete (a required field missing), which a check reports, not this.
                 match self.child_schema(&facets, key) {
-                    Some(ChildSchema::Declared(pointer)) => {
-                        // A fixed property (a tag) must agree; others may still be incomplete.
-                        match self.facets(&pointer) {
-                            Ok(f) if f.constant.is_some() => f.constant.as_ref() == Some(child),
-                            Ok(f) if f.union.is_none() && !f.is_object() && !f.is_array() => {
-                                self.compatible(&pointer, child)
-                            }
-                            _ => true,
-                        }
-                    }
+                    Some(ChildSchema::Declared(pointer)) => self.compatible(&pointer, child),
                     Some(ChildSchema::Any) => true,
                     None => false,
                 }
             }),
-            Value::Array(_) => true,
+            Value::Array(items) => items.iter().enumerate().all(|(index, item)| {
+                match self.item_schema(&facets, index) {
+                    Some(ChildSchema::Declared(pointer)) => self.compatible(&pointer, item),
+                    Some(ChildSchema::Any) => true,
+                    None => false,
+                }
+            }),
             _ => self.valid_at(schema_pointer, value),
         }
     }
@@ -1523,5 +1522,764 @@ mod tests {
         let odd = SchemaGraph::new(json!({"not": {"type": "string"}, "format": "uuid"}));
         let names: Vec<String> = odd.unsupported().into_iter().map(|u| u.keyword).collect();
         assert_eq!(names, vec!["format:uuid", "not"]);
+    }
+
+    fn kinds_schema() -> SchemaGraph {
+        SchemaGraph::new(json!({
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["req"],
+            "properties": {
+                "req": {},
+                "tuple": {"type": "array", "prefixItems": [{}], "items": false},
+                "any": {"anyOf": [{"type": "string"}, {"type": "integer"}]},
+                "c": {"const": 1},
+                "e": {"enum": [1]},
+                "max": {"maximum": 1},
+                "xmax": {"exclusiveMaximum": 1},
+                "min": {"minimum": 1},
+                "xmin": {"exclusiveMinimum": 1},
+                "f": false,
+                "maxi": {"maxItems": 1},
+                "mini": {"minItems": 2},
+                "maxl": {"maxLength": 1},
+                "minl": {"minLength": 2},
+                "mult": {"multipleOf": 2},
+                "one2": {"oneOf": [{"type": "integer"}, {"type": "number"}]},
+                "one0": {"oneOf": [{"type": "string"}, {"type": "boolean"}]},
+                "pat": {"pattern": "^a"},
+                "t": {"type": "string"},
+                "u": {"uniqueItems": true},
+                "uneval": {"type": "object", "unevaluatedProperties": false},
+                "nott": {"not": {}}
+            }
+        }))
+    }
+
+    #[test]
+    fn each_validation_error_carries_the_code_of_its_kind() {
+        let g = kinds_schema();
+        let doc = json!({"extra": 1, "tuple": [1, 2], "any": true, "c": 2, "e": 2, "max": 2,
+            "xmax": 1, "min": 0, "xmin": 1, "f": 1, "maxi": [1, 2], "mini": [1], "maxl": "ab",
+            "minl": "a", "mult": 3, "one2": 1, "one0": 1, "pat": "b", "t": 1, "u": [1, 1],
+            "uneval": {"z": 1}, "nott": 1});
+        let found: BTreeSet<(String, &str)> = g
+            .errors(&doc)
+            .unwrap()
+            .into_iter()
+            .map(|f| (f.instance_pointer, f.code))
+            .collect();
+        let expected: BTreeSet<(String, &str)> = [
+            ("", "schema_required"),
+            ("", "schema_unknown_field"),
+            ("/tuple/1", "schema_false"),
+            ("/any", "schema_any_of"),
+            ("/c", "schema_const"),
+            ("/e", "schema_enum"),
+            ("/max", "schema_maximum"),
+            ("/xmax", "schema_maximum"),
+            ("/min", "schema_minimum"),
+            ("/xmin", "schema_minimum"),
+            ("/f", "schema_false"),
+            ("/maxi", "schema_max_items"),
+            ("/mini", "schema_min_items"),
+            ("/maxl", "schema_max_length"),
+            ("/minl", "schema_min_length"),
+            ("/mult", "schema_multiple_of"),
+            ("/one2", "schema_one_of_ambiguous"),
+            ("/one0", "schema_one_of"),
+            ("/pat", "schema_pattern"),
+            ("/t", "schema_type"),
+            ("/u", "schema_unique_items"),
+            ("/uneval", "schema_unknown_field"),
+            ("/nott", "schema_constraint"),
+        ]
+        .into_iter()
+        .map(|(p, c)| (p.to_string(), c))
+        .collect();
+        assert_eq!(found, expected);
+        // The whole document's errors are the root pointer's.
+        assert_eq!(g.errors_at("", &doc).unwrap(), g.errors(&doc).unwrap());
+    }
+
+    #[test]
+    fn a_boolean_node_validates_as_itself_and_a_missing_node_is_named() {
+        let g = SchemaGraph::new(json!({
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {"no": false, "yes": true}
+        }));
+        for _ in 0..2 {
+            // The second call reads the cached subvalidator and agrees.
+            let errors = g.errors_at("/properties/no", &json!(1)).unwrap();
+            assert_eq!(errors.len(), 1);
+            assert_eq!(errors[0].code, "schema_false");
+        }
+        assert!(g.valid_at("/properties/yes", &json!({"any": [1]})));
+        assert_eq!(
+            g.errors_at("/properties/gone", &json!(1)).unwrap_err(),
+            "no schema node at /properties/gone"
+        );
+        assert!(!g.valid_at("/properties/gone", &json!(1)));
+    }
+
+    #[test]
+    fn type_names_and_admission_follow_the_declared_keywords() {
+        let g = SchemaGraph::new(json!({"$defs": {
+            "obj": {"properties": {"a": {}}},
+            "arr": {"items": {}},
+            "free": {},
+            "two": {"type": ["string", "null"]},
+            "num": {"type": "number"},
+            "never": false,
+            "odd_type": {"type": 7}
+        }}));
+        let f = |name: &str| g.facets(&format!("/$defs/{name}")).unwrap();
+        assert_eq!(f("obj").type_name(), "object");
+        assert!(f("obj").is_object() && !f("obj").is_array());
+        assert_eq!(f("arr").type_name(), "array");
+        assert!(f("arr").is_array() && !f("arr").is_object());
+        assert_eq!(f("free").type_name(), "any");
+        assert!(f("free").admits("string") && f("free").admits("object"));
+        assert_eq!(f("two").type_name(), "null or string");
+        assert!(f("two").nullable() && !f("two").admits("integer"));
+        assert!(f("num").admits("integer") && !f("num").admits("string"));
+        // `false` and a `type` that names nothing admit no kind.
+        for name in ["never", "odd_type"] {
+            for kind in ["null", "string", "object", "integer"] {
+                assert!(!f(name).admits(kind), "{name} admits {kind}");
+            }
+        }
+        assert_eq!(f("never").type_name(), "");
+        assert_eq!(Facets::default().pointer(), "");
+        assert_eq!(f("free").pointer(), "/$defs/free");
+    }
+
+    #[test]
+    fn all_of_members_merge_types_properties_and_requirements() {
+        let g = SchemaGraph::new(json!({"$defs": {"m": {
+            "allOf": [
+                {"type": ["object", "null"], "properties": {"a": {"type": "string"}}},
+                {"type": "object", "properties": {"a": {"type": "string"}, "b": {}},
+                 "required": ["a"]}
+            ],
+            "examples": [{"a": "x"}],
+            "required": ["b"]
+        }}}));
+        let facets = g.facets("/$defs/m").unwrap();
+        assert_eq!(
+            facets.pointers,
+            ["/$defs/m", "/$defs/m/allOf/0", "/$defs/m/allOf/1"]
+        );
+        // The types are intersected: `null` is not admitted though one member allows it.
+        assert_eq!(facets.types, Some(BTreeSet::from(["object".to_string()])));
+        assert!(!facets.nullable());
+        // `a` appears once, required by the second member; `b` is required by the node itself.
+        let names: Vec<(&str, bool)> = facets
+            .properties
+            .iter()
+            .map(|p| (p.name.as_str(), p.required))
+            .collect();
+        assert_eq!(names, [("a", true), ("b", true)]);
+        assert_eq!(
+            facets.property("a").unwrap().pointer,
+            "/$defs/m/allOf/0/properties/a"
+        );
+        assert_eq!(facets.examples, [json!({"a": "x"})]);
+    }
+
+    #[test]
+    fn references_that_do_not_resolve_are_named() {
+        let g = SchemaGraph::new(json!({
+            "properties": {
+                "ext": {"$ref": "other.json#/Foo"},
+                "gone": {"$ref": "#/$defs/Missing"},
+                "pct": {"$ref": "#/$defs/a%25b"}
+            },
+            "$defs": {"a%b": {"type": "string"}}
+        }));
+        assert_eq!(
+            g.facets("/properties/ext").unwrap_err(),
+            LocateError::Reference {
+                schema_pointer: "/properties/ext".into(),
+                target: "other.json#/Foo".into()
+            }
+        );
+        assert_eq!(
+            g.facets("/properties/gone").unwrap_err(),
+            LocateError::Reference {
+                schema_pointer: "/properties/gone".into(),
+                target: "#/$defs/Missing".into()
+            }
+        );
+        // A percent-encoded fragment is decoded before it is followed.
+        let pct = g.facets("/properties/pct").unwrap();
+        assert_eq!(pct.pointers, ["/properties/pct", "/$defs/a%b"]);
+        assert!(pct.admits("string") && !pct.admits("integer"));
+        // A node that is not there is named as its own target.
+        assert_eq!(
+            g.facets("/nowhere").unwrap_err(),
+            LocateError::Reference {
+                schema_pointer: "/nowhere".into(),
+                target: "/nowhere".into()
+            }
+        );
+        let found: Vec<(String, String)> = g
+            .unsupported()
+            .into_iter()
+            .map(|u| (u.keyword, u.pointer))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (
+                    "$ref:#/$defs/Missing".to_string(),
+                    "/properties/gone".to_string()
+                ),
+                (
+                    "$ref:other.json#/Foo".to_string(),
+                    "/properties/ext".to_string()
+                ),
+            ]
+        );
+        // A property behind an unresolved reference is listed, undescribed, and not entered.
+        let described = g.described_properties();
+        assert!(described.contains(&("/gone".to_string(), false)));
+        assert!(described.contains(&("/ext".to_string(), false)));
+        assert!(!g.compatible("/properties/gone", &json!("x")));
+    }
+
+    #[test]
+    fn percent_decoding_keeps_what_is_not_an_escape() {
+        assert_eq!(percent_decode("a%25b"), "a%b");
+        assert_eq!(percent_decode("%41%42"), "AB");
+        assert_eq!(percent_decode("a%zzb"), "a%zzb");
+        assert_eq!(percent_decode("tail%4"), "tail%4");
+        assert_eq!(percent_decode("%"), "%");
+        // A sequence that does not decode to UTF-8 leaves the text as written.
+        assert_eq!(percent_decode("%ff"), "%ff");
+    }
+
+    #[test]
+    fn a_reference_cycle_with_no_keyword_between_ends() {
+        let g = SchemaGraph::new(json!({"$defs": {
+            "A": {"$ref": "#/$defs/B"},
+            "B": {"$ref": "#/$defs/A", "description": "b"}
+        }}));
+        let facets = g.facets("/$defs/A").unwrap();
+        assert_eq!(facets.pointers, ["/$defs/A", "/$defs/B"]);
+        assert_eq!(facets.description.as_deref(), Some("b"));
+        assert!(facets.types.is_none());
+    }
+
+    #[test]
+    fn locate_errors_become_diagnostics_by_name() {
+        let unresolved = LocateError::Unresolved {
+            instance_pointer: "/x".into(),
+            schema_pointer: "/properties/x".into(),
+            candidates: vec!["a".into(), "b".into()],
+        }
+        .diagnostic(Layer::Operation);
+        assert_eq!(unresolved.code, "choice_unresolved");
+        assert_eq!(unresolved.instance_pointer, "/x");
+        assert_eq!(unresolved.schema_pointer.as_deref(), Some("/properties/x"));
+        assert_eq!(unresolved.message, "a choice is needed here, one of: a, b");
+        assert_eq!(
+            unresolved.repair.as_deref(),
+            Some("mantra document choose DRAFT '/x' ALTERNATIVE")
+        );
+        let not_allowed = LocateError::NotAllowed {
+            instance_pointer: "/y".into(),
+            schema_pointer: "/properties/y".into(),
+            message: "no".into(),
+        }
+        .diagnostic(Layer::ParseSchema);
+        assert_eq!(not_allowed.code, "not_allowed");
+        assert_eq!(not_allowed.layer, Layer::ParseSchema);
+        assert_eq!(not_allowed.instance_pointer, "/y");
+        assert_eq!(not_allowed.schema_pointer.as_deref(), Some("/properties/y"));
+        assert_eq!(not_allowed.message, "no");
+        assert!(not_allowed.repair.is_none());
+        let reference = LocateError::Reference {
+            schema_pointer: "/properties/z".into(),
+            target: "#/$defs/Z".into(),
+        }
+        .diagnostic(Layer::Operation);
+        assert_eq!(reference.code, "unresolved_reference");
+        assert_eq!(reference.instance_pointer, "");
+        assert_eq!(reference.schema_pointer.as_deref(), Some("/properties/z"));
+        assert_eq!(
+            reference.message,
+            "the reference \"#/$defs/Z\" does not resolve within the schema"
+        );
+    }
+
+    #[test]
+    fn the_graph_shows_its_root_and_id() {
+        let schema = json!({"$id": "https://example.org/t.json", "type": "object"});
+        let g = SchemaGraph::new(schema.clone());
+        assert_eq!(g.root(), &schema);
+        let shown = format!("{g:?}");
+        assert!(shown.starts_with("SchemaGraph"), "{shown}");
+        assert!(shown.contains("https://example.org/t.json"), "{shown}");
+    }
+
+    #[test]
+    fn alternatives_are_named_by_external_tag_constant_null_reference_title_or_type() {
+        let g = SchemaGraph::new(json!({"$defs": {
+            "Named": {"type": "object"},
+            "u": {"oneOf": [
+                {"type": "object", "properties": {"only": {"type": "integer"}},
+                 "required": ["only"], "additionalProperties": false},
+                {"const": 3},
+                {"type": "null"},
+                {"$ref": "#/$defs/Named"},
+                {"title": "Titled", "type": "string"},
+                {"type": ["integer", "boolean"]},
+                {}
+            ]},
+            "dup": {"anyOf": [{"type": "string"}, {"type": "string"}, {"type": "null"}]}
+        }}));
+        let (_, union) = g.facets("/$defs/u").unwrap().union.unwrap();
+        let alternatives = g.alternatives(&union);
+        let labels: Vec<&str> = alternatives.iter().map(|a| a.label.as_str()).collect();
+        assert_eq!(
+            labels,
+            [
+                "only",
+                "3",
+                "null",
+                "Named",
+                "Titled",
+                "boolean_or_integer",
+                "alternative 7"
+            ]
+        );
+        // A title stands in for a missing description.
+        assert_eq!(alternatives[4].description.as_deref(), Some("Titled"));
+        assert_eq!(alternatives[4].pointer, "/$defs/u/oneOf/4");
+        assert_eq!(g.tag_of(&union), None);
+        let (combinator, union) = g.facets("/$defs/dup").unwrap().union.unwrap();
+        assert_eq!(combinator.keyword(), "anyOf");
+        let labels: Vec<String> = g
+            .alternatives(&union)
+            .into_iter()
+            .map(|a| a.label)
+            .collect();
+        assert_eq!(labels, ["string#1", "string#2", "null"]);
+    }
+
+    #[test]
+    fn a_lone_object_alternative_is_tagged_by_a_constant_kind() {
+        let g = SchemaGraph::new(json!({"oneOf": [
+            {"type": "object", "properties": {"kind": {"const": "solo"}, "x": {}},
+             "required": ["kind"]},
+            {"type": "string"}
+        ]}));
+        let (_, union) = g.facets("").unwrap().union.unwrap();
+        assert_eq!(g.tag_of(&union).as_deref(), Some("kind"));
+        let labels: Vec<String> = g
+            .alternatives(&union)
+            .into_iter()
+            .map(|a| a.label)
+            .collect();
+        assert_eq!(labels, ["solo", "string"]);
+        // A `kind` that is not fixed is no tag.
+        let g = SchemaGraph::new(json!({"oneOf": [
+            {"type": "object", "properties": {"kind": {"type": "string"}}, "required": ["kind"]},
+            {"type": "string"}
+        ]}));
+        let (_, union) = g.facets("").unwrap().union.unwrap();
+        assert_eq!(g.tag_of(&union), None);
+    }
+
+    fn nested_union() -> SchemaGraph {
+        SchemaGraph::new(json!({"type": "object", "properties": {"x": {"anyOf": [
+            {"oneOf": [
+                {"type": "object", "properties": {"kind": {"const": "p"}}, "required": ["kind"],
+                 "additionalProperties": false},
+                {"type": "object", "properties": {"kind": {"const": "q"}}, "required": ["kind"],
+                 "additionalProperties": false}
+            ]},
+            {"type": "null"}
+        ]}}}))
+    }
+
+    #[test]
+    fn a_nested_union_offers_its_own_alternatives_and_a_choice_selects_through_it() {
+        let g = nested_union();
+        let (_, union) = g.facets("/properties/x").unwrap().union.unwrap();
+        let direct: Vec<String> = g
+            .alternatives(&union)
+            .into_iter()
+            .map(|a| a.label)
+            .collect();
+        assert_eq!(direct, ["alternative 1", "null"]);
+        let leaves: Vec<String> = g
+            .leaf_alternatives(&union)
+            .into_iter()
+            .map(|a| a.label)
+            .collect();
+        assert_eq!(leaves, ["p", "q", "null"]);
+        // An inner label selects the outer alternative that holds it, then itself.
+        let choices = BTreeMap::from([("/x".to_string(), "q".to_string())]);
+        let located = g.locate(&json!({}), "/x", &choices).unwrap();
+        let through: Vec<(&str, ChoiceSource)> = located
+            .through
+            .iter()
+            .map(|c| (c.label.as_str(), c.source))
+            .collect();
+        assert_eq!(
+            through,
+            [
+                ("alternative 1", ChoiceSource::Declared),
+                ("q", ChoiceSource::Declared)
+            ]
+        );
+        assert_eq!(located.through[0].combinator, Combinator::AnyOf);
+        assert_eq!(located.through[1].combinator, Combinator::OneOf);
+        assert!(located.facets.unwrap().property("kind").is_some());
+    }
+
+    #[test]
+    fn a_recorded_label_no_alternative_has_falls_back_to_the_value() {
+        let g = nested_union();
+        let choices = BTreeMap::from([("/x".to_string(), "zzz".to_string())]);
+        // The value decides each union on the way.
+        let located = g
+            .locate(&json!({"x": {"kind": "p"}}), "/x", &choices)
+            .unwrap();
+        let through: Vec<(&str, ChoiceSource)> = located
+            .through
+            .iter()
+            .map(|c| (c.label.as_str(), c.source))
+            .collect();
+        assert_eq!(
+            through,
+            [
+                ("alternative 1", ChoiceSource::Value),
+                ("p", ChoiceSource::Value)
+            ]
+        );
+        // With no value it is unresolved, naming every leaf alternative.
+        assert_eq!(
+            g.locate(&json!({}), "/x", &choices).unwrap_err(),
+            LocateError::Unresolved {
+                instance_pointer: "/x".into(),
+                schema_pointer: "/properties/x".into(),
+                candidates: vec!["p".into(), "q".into(), "null".into()]
+            }
+        );
+    }
+
+    #[test]
+    fn a_unions_own_type_and_properties_carry_into_the_chosen_alternative() {
+        let g = SchemaGraph::new(json!({"properties": {"u": {
+            "type": "object",
+            "description": "shared",
+            "properties": {"shared": {"type": "string"}},
+            "oneOf": [
+                {"properties": {"kind": {"const": "a"}}, "required": ["kind"]},
+                {"properties": {"kind": {"const": "b"}}, "required": ["kind"]}
+            ]
+        }}}));
+        let located = g
+            .locate(&json!({"u": {"kind": "a"}}), "/u", &BTreeMap::new())
+            .unwrap();
+        assert_eq!(located.through[0].label, "a");
+        let facets = located.facets.unwrap();
+        assert_eq!(facets.types, Some(BTreeSet::from(["object".to_string()])));
+        assert!(facets.property("shared").is_some());
+        assert!(facets.property("kind").is_some());
+        assert_eq!(facets.description.as_deref(), Some("shared"));
+        assert_eq!(facets.pointers, ["/properties/u", "/properties/u/oneOf/0"]);
+    }
+
+    #[test]
+    fn several_compatible_alternatives_are_decided_by_the_next_step_or_not_at_all() {
+        let g = SchemaGraph::new(json!({"properties": {"v": {"oneOf": [
+            {"type": "object", "properties": {"a": {"type": "integer"}},
+             "additionalProperties": false},
+            {"type": "object", "properties": {"b": {"type": "integer"}},
+             "additionalProperties": false}
+        ]}}}));
+        let doc = json!({"v": {}});
+        let located = g.locate(&doc, "/v/b", &BTreeMap::new()).unwrap();
+        assert_eq!(
+            (located.through[0].label.as_str(), located.through[0].source),
+            ("object#2", ChoiceSource::Path)
+        );
+        assert!(located.facets.unwrap().admits("integer"));
+        for (pointer, value) in [
+            ("/v", doc.clone()),
+            ("/v/c", doc.clone()),
+            ("/v", json!({"v": "text"})),
+        ] {
+            let err = g.locate(&value, pointer, &BTreeMap::new()).unwrap_err();
+            assert_eq!(
+                err,
+                LocateError::Unresolved {
+                    instance_pointer: "/v".into(),
+                    schema_pointer: "/properties/v".into(),
+                    candidates: vec!["object#1".into(), "object#2".into()]
+                },
+                "{pointer} in {value}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_path_alone_decides_through_arrays_nested_unions_and_broken_references() {
+        let g = SchemaGraph::new(json!({"properties": {
+            "w": {"oneOf": [
+                {"$ref": "#/$defs/Missing"},
+                {"type": "array", "items": {"type": "string"}}
+            ]},
+            "n": {"oneOf": [
+                {"oneOf": [{"type": "object", "properties": {"deep": {"type": "boolean"}}}]},
+                {"type": "string"}
+            ]}
+        }}));
+        let located = g.locate_schema("/w/0", &BTreeMap::new()).unwrap();
+        assert_eq!(
+            (located.through[0].label.as_str(), located.through[0].source),
+            ("array", ChoiceSource::Path)
+        );
+        let item = located.facets.unwrap();
+        assert!(item.admits("string") && !item.admits("integer"));
+        let located = g.locate_schema("/n/deep", &BTreeMap::new()).unwrap();
+        assert_eq!(located.through[0].source, ChoiceSource::Path);
+        assert!(located.facets.unwrap().admits("boolean"));
+    }
+
+    #[test]
+    fn compatibility_checks_unions_enumerations_and_fields() {
+        let g = SchemaGraph::new(json!({"$defs": {
+            "either": {"oneOf": [{"type": "string"}, {"type": "integer"}]},
+            "listed": {"enum": ["a", "b"]},
+            "open": {"type": "object"},
+            "closed": {"type": "object", "properties": {"k": {"type": "integer"}},
+                       "additionalProperties": false},
+            "list": {"type": "array", "items": {"type": "integer"}}
+        }}));
+        let c = |name: &str, value: Value| g.compatible(&format!("/$defs/{name}"), &value);
+        assert!(c("either", json!("s")) && c("either", json!(3)));
+        assert!(!c("either", json!(true)));
+        assert!(c("listed", json!("a")) && !c("listed", json!("c")));
+        assert!(c("open", json!({"anything": [1]})));
+        assert!(c("closed", json!({"k": 1})));
+        assert!(!c("closed", json!({"k": "one"})));
+        assert!(!c("closed", json!({"other": 1})));
+        // An array's elements are checked against its items, as an object's fields are.
+        assert!(!c("list", json!(["x", true])));
+        assert!(c("list", json!([1, 2])) && c("list", json!([])));
+        assert!(!c("list", json!("x")));
+        assert!(!g.compatible("/$defs/absent", &json!(1)));
+    }
+
+    fn placement_schema() -> SchemaGraph {
+        SchemaGraph::new(
+            json!({"type": "object", "additionalProperties": false, "properties": {
+                "pat": {"type": "object", "patternProperties": {"^x_": {"type": "integer"}},
+                        "additionalProperties": false},
+                "add": {"type": "object", "additionalProperties": {"type": "string"}},
+                "tuple": {"type": "array", "prefixItems": [{"type": "string"}, {"type": "integer"}],
+                          "items": false},
+                "rest": {"type": "array", "prefixItems": [{"type": "string"}],
+                         "items": {"type": "boolean"}},
+                "free": {"type": "object"}
+            }}),
+        )
+    }
+
+    #[test]
+    fn children_are_placed_by_pattern_additional_schema_and_prefix_items() {
+        let g = placement_schema();
+        let at = |pointer: &str| {
+            g.locate(&json!({}), pointer, &BTreeMap::new())
+                .unwrap()
+                .facets
+                .unwrap()
+        };
+        let pattern = at("/pat/x_1");
+        assert_eq!(pattern.pointer(), "/properties/pat/patternProperties/^x_");
+        assert!(pattern.admits("integer") && !pattern.admits("string"));
+        assert_eq!(
+            at("/add/k").pointer(),
+            "/properties/add/additionalProperties"
+        );
+        assert_eq!(at("/tuple/0").pointer(), "/properties/tuple/prefixItems/0");
+        assert_eq!(at("/tuple/1").pointer(), "/properties/tuple/prefixItems/1");
+        assert_eq!(at("/rest/0").pointer(), "/properties/rest/prefixItems/0");
+        assert_eq!(at("/rest/5").pointer(), "/properties/rest/items");
+        assert_eq!(
+            g.facets("/properties/tuple").unwrap().items,
+            Some(Additional::Forbidden)
+        );
+        // With the array present, the element is found through it.
+        let located = g
+            .locate(&json!({"tuple": ["a", 2]}), "/tuple/1", &BTreeMap::new())
+            .unwrap();
+        assert!(located.facets.unwrap().admits("integer"));
+        // Below an object that declares nothing, the schema says nothing.
+        let free = g.locate(&json!({}), "/free/a/b", &BTreeMap::new()).unwrap();
+        assert!(free.facets.is_none());
+        assert_eq!(free.free_from.as_deref(), Some("/free/a"));
+    }
+
+    #[test]
+    fn a_child_the_schema_does_not_allow_is_named() {
+        let g = placement_schema();
+        let err = |pointer: &str| g.locate(&json!({}), pointer, &BTreeMap::new()).unwrap_err();
+        assert_eq!(
+            err("/pat/y"),
+            LocateError::NotAllowed {
+                instance_pointer: "/pat/y".into(),
+                schema_pointer: "/properties/pat".into(),
+                message: "\"y\" is not a field here; the fields are: (none)".into()
+            }
+        );
+        assert_eq!(
+            err("/tuple/2"),
+            LocateError::NotAllowed {
+                instance_pointer: "/tuple/2".into(),
+                schema_pointer: "/properties/tuple".into(),
+                message: "the array allows no element here".into()
+            }
+        );
+        match err("/tuple/x") {
+            LocateError::NotAllowed {
+                instance_pointer,
+                schema_pointer,
+                ..
+            } => assert_eq!(
+                (instance_pointer.as_str(), schema_pointer.as_str()),
+                ("/tuple", "/properties/tuple")
+            ),
+            other => panic!("{other:?}"),
+        }
+        match err("no-slash") {
+            LocateError::NotAllowed {
+                instance_pointer,
+                schema_pointer,
+                ..
+            } => assert_eq!(
+                (instance_pointer.as_str(), schema_pointer.as_str()),
+                ("no-slash", "")
+            ),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_union_that_leads_only_to_itself_stops_after_a_bounded_number_of_steps() {
+        let g = SchemaGraph::new(json!({
+            "$defs": {"A": {"oneOf": [{"$ref": "#/$defs/A"}]}},
+            "properties": {"a": {"$ref": "#/$defs/A"}}
+        }));
+        let choices = BTreeMap::from([("/a".to_string(), "A".to_string())]);
+        let located = g.locate_schema("/a", &choices).unwrap();
+        assert_eq!(located.through.len(), 64);
+        assert!(located.through.iter().all(|c| c.label == "A"));
+        assert!(located.facets.unwrap().union.is_some());
+    }
+
+    #[test]
+    fn the_inventory_names_unsupported_keywords_formats_and_references() {
+        let g = SchemaGraph::new(json!({
+            "$defs": {"A": {"type": "string", "format": "date-time"}},
+            "dependentSchemas": {"x": {"if": {"type": "string"}, "then": {"minLength": 1}}},
+            "properties": {
+                "p": {"$ref": "#/$defs/A"},
+                "q": {"$ref": "#/$defs/Nope"},
+                "r": {"type": "integer", "format": "int32"}
+            },
+            "prefixItems": [{"contains": {"type": "string"}}]
+        }));
+        let found: Vec<(String, String)> = g
+            .unsupported()
+            .into_iter()
+            .map(|u| (u.keyword, u.pointer))
+            .collect();
+        let expected: Vec<(String, String)> = [
+            ("$ref:#/$defs/Nope", "/properties/q"),
+            ("contains", "/prefixItems/0"),
+            ("dependentSchemas", ""),
+            ("format:date-time", "/$defs/A"),
+            ("if", "/dependentSchemas/x"),
+            ("then", "/dependentSchemas/x"),
+        ]
+        .into_iter()
+        .map(|(k, p)| (k.to_string(), p.to_string()))
+        .collect();
+        assert_eq!(found, expected);
+        let counts = g.keyword_counts();
+        for (keyword, n) in [
+            ("$ref", 2),
+            ("format", 2),
+            ("format:int32", 1),
+            ("format:date-time", 1),
+            ("type", 4),
+            ("minLength", 1),
+            ("contains", 1),
+            ("properties", 1),
+        ] {
+            assert_eq!(counts.get(keyword), Some(&n), "{keyword}");
+        }
+    }
+
+    #[test]
+    fn described_properties_walk_items_additional_prefix_items_and_unions() {
+        let g = SchemaGraph::new(json!({
+            "type": "object",
+            "properties": {
+                "a": {"type": "string", "description": "A."},
+                "b": {"type": "array", "items": {"type": "object",
+                      "properties": {"c": {"type": "integer"}}}},
+                "d": {"type": "object", "additionalProperties": {"type": "object",
+                      "properties": {"e": {"const": 1}}}},
+                "f": {"type": "array", "prefixItems": [{"type": "object",
+                      "properties": {"g": {"$ref": "#/$defs/G"}}}]},
+                "h": {"oneOf": [{"type": "object", "properties": {"i": {"type": "string"}}}]}
+            },
+            "$defs": {"G": {"type": "integer", "description": "G."}}
+        }));
+        let mut found = g.described_properties();
+        found.sort();
+        let mut expected: Vec<(String, bool)> = [
+            ("/a", true),
+            ("/b", false),
+            ("/b/*/c", false),
+            ("/d", false),
+            ("/d/*/e", true),
+            ("/f", false),
+            ("/f/0/g", true),
+            ("/h", false),
+            ("/h/i", false),
+        ]
+        .into_iter()
+        .map(|(p, d)| (p.to_string(), d))
+        .collect();
+        expected.sort();
+        assert_eq!(found, expected);
+    }
+
+    #[test]
+    fn json_types_and_scalar_text_name_every_kind() {
+        for (value, kind) in [
+            (json!(null), "null"),
+            (json!(true), "boolean"),
+            (json!(-3), "integer"),
+            (json!(u64::MAX), "integer"),
+            (json!(1.5), "number"),
+            (json!("s"), "string"),
+            (json!([]), "array"),
+            (json!({}), "object"),
+        ] {
+            assert_eq!(json_type(&value), kind, "{value}");
+        }
+        assert_eq!(scalar_text(&json!("plain")), "plain");
+        assert_eq!(scalar_text(&json!(2.5)), "2.5");
+        assert_eq!(scalar_text(&json!(null)), "null");
     }
 }

@@ -228,8 +228,14 @@ fn words(question: Option<&Question>, draft: &Draft) -> Vec<String> {
 
 fn next_question(graph: &SchemaGraph, draft: &Draft, found: &status::Status) -> Option<Question> {
     let required = |pointer: &str| found.missing.iter().any(|m| m.pointer == pointer);
-    if let Some(pointer) = draft.pending.first() {
-        return question_at(graph, draft, pointer, required(pointer));
+    // A queued pointer that is no longer a question (its enclosing choice went another way) is
+    // passed over, never left to stall the session.
+    if let Some(question) = draft
+        .pending
+        .iter()
+        .find_map(|pointer| question_at(graph, draft, pointer, required(pointer)))
+    {
+        return Some(question);
     }
     let open = |pointer: &str, scope: Option<&str>| {
         !draft.visited.iter().any(|v| v == pointer)
@@ -561,18 +567,52 @@ pub fn answer(entry: &Entry, draft: &mut Draft, context: &Context, text: &str) -
                     )),
                 );
             }
-            if graph
-                .locate(&draft.instance, rest, &draft.choices)
-                .is_err_and(|e| !matches!(e, LocateError::Unresolved { .. }))
-            {
+            // Nothing lies below a value the schema types as a scalar (a string, a number).
+            let parent = &rest[..rest.rfind('/').unwrap_or(0)];
+            let under_scalar = !rest.is_empty()
+                && graph
+                    .locate(&draft.instance, parent, &draft.choices)
+                    .ok()
+                    .and_then(|located| located.facets)
+                    .is_some_and(|f| {
+                        f.union.is_none()
+                            && f.types
+                                .as_ref()
+                                .is_some_and(|t| !t.contains("object") && !t.contains("array"))
+                    });
+            if under_scalar {
                 return reply(
                     Outcome::Retry,
                     Some(format!("{rest} is not a field of {}", entry.key)),
                 );
             }
+            // A field below a choice not yet made is asked after that choice.
+            let choice_first = match graph.locate(&draft.instance, rest, &draft.choices) {
+                Err(LocateError::Unresolved {
+                    instance_pointer, ..
+                }) if instance_pointer != rest => Some(instance_pointer),
+                Err(LocateError::Unresolved { .. }) | Ok(_) => None,
+                Err(_) => {
+                    return reply(
+                        Outcome::Retry,
+                        Some(format!("{rest} is not a field of {}", entry.key)),
+                    );
+                }
+            };
             draft.pending.retain(|p| p != rest);
             draft.pending.insert(0, rest.to_string());
             draft.visited.retain(|p| p != rest);
+            if let Some(choice) = choice_first {
+                draft.pending.retain(|p| *p != choice);
+                draft.pending.insert(0, choice.clone());
+                draft.visited.retain(|p| *p != choice);
+                return reply(
+                    Outcome::Included,
+                    Some(format!(
+                        "{rest} lies under the choice at {choice}: that is asked first, then {rest}"
+                    )),
+                );
+            }
             return reply(Outcome::Included, Some(format!("{rest} is asked next")));
         }
         _ => {}
@@ -1112,5 +1152,686 @@ mod tests {
         let prompt = next(&entry, &draft, &Context::default());
         assert_eq!(prompt.state, PromptState::Review);
         assert!(prompt.problems.iter().any(|p| p.contains("/name")));
+    }
+
+    /// A contract with a list of objects, a nested object, fields the schema leaves free, a
+    /// null-only field and a described choice.
+    fn rich_schema() -> Value {
+        json!({
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+                "schema_version": {"const": "r/v1"},
+                "items": {"type": "array", "description": "The items.", "items": {
+                    "type": "object",
+                    "properties": {"id": {"type": "string"}, "weight": {"type": "number"}},
+                    "required": ["id"], "additionalProperties": false}},
+                "opts": {"type": "object", "properties": {"depth": {"type": "integer"}},
+                         "required": ["depth"], "additionalProperties": false},
+                "free": {"type": "object"},
+                "anything": {"type": "array"},
+                "nothing": {"type": "null"},
+                "big": {"type": "integer", "examples": [5, 6]},
+                "note": {"type": ["string", "null"]},
+                "on": {"type": "boolean"},
+                "mode": {"description": "How it runs.", "oneOf": [
+                    {"description": "Fast mode. Skips checks.", "type": "object",
+                     "properties": {"kind": {"const": "fast"}}, "required": ["kind"],
+                     "additionalProperties": false},
+                    {"description": "Slow mode", "type": "object",
+                     "properties": {"kind": {"const": "slow"}}, "required": ["kind"],
+                     "additionalProperties": false}
+                ]}
+            },
+            "required": ["schema_version", "items", "opts"],
+            "additionalProperties": false
+        })
+    }
+
+    fn ask(entry: &Entry, draft: &Draft) -> Question {
+        next(entry, draft, &Context::default())
+            .question
+            .expect("a question is asked")
+    }
+
+    fn say(entry: &Entry, draft: &mut Draft, text: &str) -> Reply {
+        answer(entry, draft, &Context::default(), text)
+    }
+
+    /// Asserts `text` is refused at the current question, with a message holding `says`, and
+    /// that the draft is unchanged.
+    fn refused(entry: &Entry, draft: &mut Draft, text: &str, says: &str) {
+        let before = draft.clone();
+        let r = say(entry, draft, text);
+        assert_eq!(r.outcome, Outcome::Retry, "{text:?}: {r:?}");
+        let message = r.message.unwrap_or_default();
+        assert!(message.contains(says), "{text:?}: {message}");
+        assert_eq!(*draft, before, "{text:?} changed the draft");
+    }
+
+    #[test]
+    fn help_repeats_the_question_with_its_words_and_changes_nothing() {
+        let entry = entry(schema());
+        let (mut draft, _) = Draft::new("t", "t/v1", entry.graph());
+        let before = draft.clone();
+        let r = say(&entry, &mut draft, ":help");
+        assert_eq!(r.outcome, Outcome::Help);
+        let message = r.message.unwrap();
+        assert!(message.starts_with("/name (string, required)"), "{message}");
+        assert!(message.contains("  A name."), "{message}");
+        assert!(message.contains("words: :help  :skip  :empty"), "{message}");
+        assert_eq!(draft, before);
+        // With nothing left to ask, help says so and offers :done.
+        session(&entry, &mut draft, SQUARE);
+        let r = say(&entry, &mut draft, ":help");
+        assert_eq!(r.outcome, Outcome::Help);
+        let message = r.message.unwrap();
+        assert!(message.starts_with("nothing is asked now"), "{message}");
+        assert!(message.contains("words: :done  :back"), "{message}");
+    }
+
+    #[test]
+    fn the_words_offered_follow_the_question() {
+        let entry = entry(rich_schema());
+        let (mut draft, _) = Draft::new("t", "r/v1", entry.graph());
+        // A list of objects: the element words and :add, no :null or :empty.
+        let prompt = next(&entry, &draft, &Context::default());
+        let question = prompt.question.as_ref().unwrap();
+        assert_eq!(
+            (question.pointer.as_str(), question.kind.as_str()),
+            ("/items", "element")
+        );
+        assert_eq!(question.element.as_deref(), Some("object"));
+        for word in [":add", ":done", ":remove N", ":move N M"] {
+            assert!(prompt.words.iter().any(|w| w == word), "{word}");
+        }
+        assert!(!prompt.words.iter().any(|w| w == ":null" || w == ":empty"));
+        assert!(question.text.contains("answer :add (or yes) to start it"));
+        assert!(question
+            .text
+            .starts_with("/items: a list of object, absent and required."));
+        // A nullable text field: :null and :empty, and no list words.
+        say(&entry, &mut draft, ":include /note");
+        let prompt = next(&entry, &draft, &Context::default());
+        assert_eq!(prompt.question.as_ref().unwrap().kind, "string");
+        assert!(prompt.question.as_ref().unwrap().nullable);
+        for word in [":null", ":empty"] {
+            assert!(prompt.words.iter().any(|w| w == word), "{word}");
+        }
+        assert!(!prompt.words.iter().any(|w| w == ":done" || w == ":add"));
+        // A choice: :discard.
+        say(&entry, &mut draft, ":include /mode");
+        let prompt = next(&entry, &draft, &Context::default());
+        assert_eq!(prompt.question.as_ref().unwrap().kind, "choice");
+        assert!(prompt.words.iter().any(|w| w == ":discard ALTERNATIVE"));
+    }
+
+    #[test]
+    fn a_choice_offers_each_alternative_by_the_first_sentence_of_its_description() {
+        let entry = entry(rich_schema());
+        let (mut draft, _) = Draft::new("t", "r/v1", entry.graph());
+        // An unsettled choice offers the alternatives by name alone.
+        say(&entry, &mut draft, ":include /mode");
+        let question = ask(&entry, &draft);
+        assert!(question.text.contains("    1. fast\n"), "{}", question.text);
+        assert_eq!(say(&entry, &mut draft, "fast").outcome, Outcome::Applied);
+        // Asked again as the choice it is, each alternative carries its description's first
+        // sentence.
+        say(&entry, &mut draft, ":edit /mode");
+        let question = ask(&entry, &draft);
+        assert_eq!(question.kind, "choice");
+        assert_eq!(question.current, Some(json!({"kind": "fast"})));
+        assert_eq!(question.description.as_deref(), Some("How it runs."));
+        let labels: Vec<&str> = question
+            .alternatives
+            .iter()
+            .map(|a| a.label.as_str())
+            .collect();
+        assert_eq!(labels, ["fast", "slow"]);
+        assert!(
+            question.text.contains("    1. fast: Fast mode.\n"),
+            "{}",
+            question.text
+        );
+        assert!(!question.text.contains("Skips checks"));
+        assert!(question.text.contains("    2. slow: Slow mode"));
+    }
+
+    #[test]
+    fn a_choice_by_an_unknown_name_or_number_lists_the_alternatives() {
+        let entry = entry(schema());
+        let (mut draft, _) = Draft::new("t", "t/v1", entry.graph());
+        answer(&entry, &mut draft, &Context::default(), ":include /shape");
+        assert_eq!(ask(&entry, &draft).kind, "choice");
+        for bad in ["hexagon", "0", "3"] {
+            refused(
+                &entry,
+                &mut draft,
+                bad,
+                &format!("{bad:?} is not one of: circle, square"),
+            );
+        }
+        let r = say(&entry, &mut draft, "1");
+        assert_eq!(r.outcome, Outcome::Applied);
+        assert_eq!(draft.instance["shape"], json!({"kind": "circle"}));
+    }
+
+    #[test]
+    fn a_list_of_objects_asks_each_elements_fields_then_closes() {
+        let entry = entry(rich_schema());
+        let (mut draft, _) = Draft::new("t", "r/v1", entry.graph());
+        // An object element is started by :add, recorded as an insert at the list's end.
+        let r = say(&entry, &mut draft, ":add");
+        assert_eq!(r.outcome, Outcome::Applied, "{r:?}");
+        assert_eq!(
+            r.operations,
+            vec![Operation::Insert {
+                path: "/items/-".into(),
+                value: Literal::Object
+            }]
+        );
+        assert_eq!(draft.cursor, vec!["/items".to_string()]);
+        // The element's own required field is asked next, as required.
+        let question = ask(&entry, &draft);
+        assert_eq!(
+            (question.pointer.as_str(), question.required),
+            ("/items/0/id", true)
+        );
+        assert_eq!(say(&entry, &mut draft, "a1").outcome, Outcome::Applied);
+        // Then the list again, with its count.
+        let question = ask(&entry, &draft);
+        assert_eq!(
+            (question.pointer.as_str(), question.elements),
+            ("/items", Some(1))
+        );
+        assert!(question
+            .text
+            .starts_with("/items: 1 element(s) so far. Give another object"));
+        assert_eq!(say(&entry, &mut draft, "yes").outcome, Outcome::Applied);
+        assert_eq!(ask(&entry, &draft).pointer, "/items/1/id");
+        assert_eq!(say(&entry, &mut draft, "a2").outcome, Outcome::Applied);
+        let r = say(&entry, &mut draft, ":done");
+        assert_eq!(r.outcome, Outcome::Closed);
+        assert_eq!(r.message.as_deref(), Some("/items closed"));
+        assert!(draft.cursor.is_empty());
+        // A plain object is started by yes, never by another word.
+        let question = ask(&entry, &draft);
+        assert_eq!(
+            (question.pointer.as_str(), question.kind.as_str()),
+            ("/opts", "object")
+        );
+        assert!(next(&entry, &draft, &Context::default())
+            .words
+            .iter()
+            .any(|w| w == ":add"));
+        refused(&entry, &mut draft, "no", "answer :add (or yes)");
+        let r = say(&entry, &mut draft, "Y");
+        assert_eq!(r.outcome, Outcome::Applied);
+        assert_eq!(ask(&entry, &draft).pointer, "/opts/depth");
+        assert_eq!(say(&entry, &mut draft, "4").outcome, Outcome::Applied);
+        assert_eq!(
+            draft.instance,
+            json!({"schema_version": "r/v1", "items": [{"id": "a1"}, {"id": "a2"}],
+                   "opts": {"depth": 4}})
+        );
+        assert_eq!(
+            next(&entry, &draft, &Context::default()).state,
+            PromptState::Complete
+        );
+    }
+
+    #[test]
+    fn done_at_an_elements_field_closes_the_enclosing_list() {
+        let entry = entry(rich_schema());
+        let (mut draft, _) = Draft::new("t", "r/v1", entry.graph());
+        say(&entry, &mut draft, ":add");
+        assert_eq!(ask(&entry, &draft).pointer, "/items/0/id");
+        let r = say(&entry, &mut draft, ":done");
+        assert_eq!(r.outcome, Outcome::Closed);
+        assert_eq!(r.message.as_deref(), Some("/items closed"));
+        assert!(draft.cursor.is_empty());
+        assert!(draft.visited.iter().any(|v| v == "/items"));
+        assert_eq!(draft.instance["items"], json!([{}]));
+    }
+
+    #[test]
+    fn remove_at_an_elements_field_edits_the_enclosing_list() {
+        let entry = entry(rich_schema());
+        let (mut draft, _) = Draft::new("t", "r/v1", entry.graph());
+        say(&entry, &mut draft, ":add");
+        assert_eq!(ask(&entry, &draft).pointer, "/items/0/id");
+        let r = say(&entry, &mut draft, ":remove 0");
+        assert_eq!(r.outcome, Outcome::Applied, "{r:?}");
+        assert_eq!(
+            r.operations,
+            vec![Operation::Remove {
+                path: "/items/0".into()
+            }]
+        );
+        assert_eq!(draft.instance["items"], json!([]));
+        let question = ask(&entry, &draft);
+        assert_eq!(
+            (question.pointer.as_str(), question.elements),
+            ("/items", Some(0))
+        );
+    }
+
+    #[test]
+    fn done_on_a_plain_field_is_refused() {
+        let entry = entry(schema());
+        let (mut draft, _) = Draft::new("t", "t/v1", entry.graph());
+        refused(
+            &entry,
+            &mut draft,
+            ":done",
+            "/name is still asked: answer it, or :skip it",
+        );
+    }
+
+    #[test]
+    fn done_on_an_absent_list_writes_it_empty() {
+        let entry = entry(schema());
+        let (mut draft, _) = Draft::new("t", "t/v1", entry.graph());
+        session(
+            &entry,
+            &mut draft,
+            &[("/name", "n"), ("/count", "1"), ("/kind", "a")],
+        );
+        let question = ask(&entry, &draft);
+        assert_eq!(
+            (question.pointer.as_str(), question.elements),
+            ("/tags", None)
+        );
+        assert!(question.text.contains("or :done for an empty list"));
+        let r = say(&entry, &mut draft, ":done");
+        assert_eq!(r.outcome, Outcome::Applied, "{r:?}");
+        assert_eq!(
+            r.operations,
+            vec![Operation::Set {
+                path: "/tags".into(),
+                value: Literal::Array
+            }]
+        );
+        assert_eq!(draft.instance["tags"], json!([]));
+        // The list written empty is closed as given: the next field is asked.
+        assert!(draft.cursor.is_empty());
+        assert_eq!(ask(&entry, &draft).pointer, "/shape");
+    }
+
+    #[test]
+    fn remove_and_move_edit_the_list_being_filled() {
+        let entry = entry(schema());
+        let (mut draft, _) = Draft::new("t", "t/v1", entry.graph());
+        // With no list being filled, the list words are refused.
+        refused(&entry, &mut draft, ":remove 0", "no list is being filled");
+        session(
+            &entry,
+            &mut draft,
+            &[
+                ("/name", "n"),
+                ("/count", "1"),
+                ("/kind", "a"),
+                ("/tags/*", "x"),
+                ("/tags/*", "y"),
+                ("/tags/*", "z"),
+            ],
+        );
+        assert_eq!(ask(&entry, &draft).pointer, "/tags");
+        let r = say(&entry, &mut draft, ":move 0 2");
+        assert_eq!(r.outcome, Outcome::Applied, "{r:?}");
+        assert_eq!(
+            r.operations,
+            vec![Operation::Move {
+                from: "/tags/0".into(),
+                to: "/tags/2".into()
+            }]
+        );
+        assert_eq!(draft.instance["tags"], json!(["y", "z", "x"]));
+        let r = say(&entry, &mut draft, ":remove 1");
+        assert_eq!(r.outcome, Outcome::Applied, "{r:?}");
+        assert_eq!(draft.instance["tags"], json!(["y", "x"]));
+        for bad in [":remove", ":remove 0 1", ":move 1", ":move"] {
+            refused(&entry, &mut draft, bad, "give element numbers");
+        }
+        // An element that is not there: the draft's refusal, unchanged.
+        let before = draft.clone();
+        let r = say(&entry, &mut draft, ":remove 7");
+        assert_eq!(r.outcome, Outcome::Retry, "{r:?}");
+        assert_eq!(draft, before);
+        // The list is still the one being filled.
+        assert_eq!(ask(&entry, &draft).pointer, "/tags");
+    }
+
+    #[test]
+    fn back_names_what_it_took_back() {
+        let entry = entry(schema());
+        let (mut draft, _) = Draft::new("t", "t/v1", entry.graph());
+        refused(&entry, &mut draft, ":back", "there is nothing to take back");
+        session(
+            &entry,
+            &mut draft,
+            &[
+                ("/name", "n"),
+                ("/count", "1"),
+                ("/kind", "a"),
+                ("/tags/*", "x"),
+                ("/tags/*", "y"),
+            ],
+        );
+        say(&entry, &mut draft, ":move 0 1");
+        let r = say(&entry, &mut draft, ":back");
+        assert_eq!(r.outcome, Outcome::Back);
+        assert_eq!(
+            r.message.as_deref(),
+            Some("took back move /tags/0 to /tags/1")
+        );
+        assert_eq!(draft.instance["tags"], json!(["x", "y"]));
+        let r = say(&entry, &mut draft, ":back");
+        assert_eq!(r.message.as_deref(), Some("took back insert at /tags/-"));
+        assert_eq!(draft.instance["tags"], json!(["x"]));
+        say(&entry, &mut draft, ":done");
+        assert_eq!(ask(&entry, &draft).pointer, "/shape");
+        say(&entry, &mut draft, "square");
+        assert_eq!(draft.instance["shape"], json!({"kind": "square"}));
+        let r = say(&entry, &mut draft, ":back");
+        assert_eq!(
+            r.message.as_deref(),
+            Some("took back choose square at /shape")
+        );
+        assert!(draft.instance.get("shape").is_none());
+        assert!(draft.choices.is_empty());
+    }
+
+    #[test]
+    fn back_is_refused_when_the_earlier_operations_no_longer_replay() {
+        let entry = entry(schema());
+        let (mut draft, _) = Draft::new("t", "t/v1", entry.graph());
+        session(&entry, &mut draft, &[("/name", "n")]);
+        // An earlier operation the contract refuses (300 is past uint8), then one more.
+        draft.operations.insert(
+            0,
+            Operation::Set {
+                path: "/count".into(),
+                value: Literal::Integer(300.into()),
+            },
+        );
+        let before = draft.clone();
+        let r = say(&entry, &mut draft, ":back");
+        assert_eq!(r.outcome, Outcome::Retry, "{r:?}");
+        let message = r.message.unwrap();
+        assert!(
+            message.starts_with("the earlier operations no longer replay: "),
+            "{message}"
+        );
+        assert!(message.contains("/count"), "{message}");
+        assert_eq!(draft, before);
+    }
+
+    #[test]
+    fn include_and_edit_refuse_what_is_not_a_field() {
+        let entry = entry(schema());
+        let (mut draft, _) = Draft::new("t", "t/v1", entry.graph());
+        for bad in [":include", ":include name", ":edit", ":edit ~"] {
+            let name = if bad.starts_with(":include") {
+                "include"
+            } else {
+                "edit"
+            };
+            refused(
+                &entry,
+                &mut draft,
+                bad,
+                &format!("give a pointer: :{name} /field"),
+            );
+        }
+        refused(
+            &entry,
+            &mut draft,
+            ":include /nope",
+            "/nope is not a field of t",
+        );
+        refused(&entry, &mut draft, ":edit /tags/x", "is not a field of t");
+        let r = say(&entry, &mut draft, ":edit /count");
+        assert_eq!(r.outcome, Outcome::Included);
+        assert_eq!(r.message.as_deref(), Some("/count is asked next"));
+        assert_eq!(draft.pending, vec!["/count".to_string()]);
+        assert_eq!(ask(&entry, &draft).pointer, "/count");
+    }
+
+    #[test]
+    fn with_nothing_asked_only_done_save_and_quit_are_answers() {
+        let entry = entry(schema());
+        let (mut draft, _) = Draft::new("t", "t/v1", entry.graph());
+        session(&entry, &mut draft, SQUARE);
+        assert!(next(&entry, &draft, &Context::default()).question.is_none());
+        refused(
+            &entry,
+            &mut draft,
+            "anything",
+            "nothing is asked now: :done to finish",
+        );
+        refused(&entry, &mut draft, ":skip", "nothing is asked now");
+        let before = draft.clone();
+        for (word, outcome) in [
+            (":done", Outcome::Done),
+            (":save", Outcome::Saved),
+            (":quit", Outcome::Quit),
+        ] {
+            let r = say(&entry, &mut draft, word);
+            assert_eq!(r.outcome, outcome, "{word}");
+            assert!(r.operations.is_empty());
+            assert_eq!(draft, before, "{word}");
+        }
+    }
+
+    #[test]
+    fn a_field_the_schema_leaves_free_takes_only_a_named_kind() {
+        let entry = entry(rich_schema());
+        let (mut draft, _) = Draft::new("t", "r/v1", entry.graph());
+        say(&entry, &mut draft, ":include /free");
+        assert_eq!(ask(&entry, &draft).kind, "object");
+        assert_eq!(say(&entry, &mut draft, "yes").outcome, Outcome::Applied);
+        say(&entry, &mut draft, ":include /free/x");
+        let question = ask(&entry, &draft);
+        assert_eq!(
+            (question.pointer.as_str(), question.kind.as_str()),
+            ("/free/x", "any")
+        );
+        assert!(question.nullable);
+        refused(
+            &entry,
+            &mut draft,
+            "hello",
+            "the schema declares nothing here",
+        );
+        refused(
+            &entry,
+            &mut draft,
+            ":discard x",
+            "`:discard` is not a word here",
+        );
+        let r = say(&entry, &mut draft, ":string hello");
+        assert_eq!(r.outcome, Outcome::Applied, "{r:?}");
+        assert_eq!(draft.instance["free"], json!({"x": "hello"}));
+    }
+
+    #[test]
+    fn an_untyped_list_takes_elements_of_any_named_kind() {
+        let entry = entry(rich_schema());
+        let (mut draft, _) = Draft::new("t", "r/v1", entry.graph());
+        say(&entry, &mut draft, ":include /anything");
+        let question = ask(&entry, &draft);
+        assert_eq!(
+            (question.kind.as_str(), question.element.as_deref()),
+            ("element", Some("any"))
+        );
+        assert!(question.nullable);
+        assert!(question
+            .text
+            .starts_with("/anything: a list of any, absent."));
+        refused(&entry, &mut draft, "3", "the schema declares nothing here");
+        for word in [":integer 3", ":null", ":boolean yes", ":number 0.5"] {
+            let r = say(&entry, &mut draft, word);
+            assert_eq!(r.outcome, Outcome::Applied, "{word}: {r:?}");
+        }
+        assert_eq!(draft.instance["anything"], json!([3, null, true, 0.5]));
+    }
+
+    #[test]
+    fn a_null_only_field_is_asked_as_null() {
+        let entry = entry(rich_schema());
+        let (mut draft, _) = Draft::new("t", "r/v1", entry.graph());
+        say(&entry, &mut draft, ":include /nothing");
+        let question = ask(&entry, &draft);
+        assert_eq!(question.kind, "null");
+        assert!(question.nullable);
+        refused(&entry, &mut draft, "x", "\"x\" is not a null");
+        let r = say(&entry, &mut draft, ":null");
+        assert_eq!(r.outcome, Outcome::Applied, "{r:?}");
+        assert_eq!(draft.instance["nothing"], Value::Null);
+    }
+
+    #[test]
+    fn kind_words_read_their_text_strictly() {
+        let entry = entry(rich_schema());
+        let (mut draft, _) = Draft::new("t", "r/v1", entry.graph());
+        say(&entry, &mut draft, ":include /big");
+        let question = ask(&entry, &draft);
+        assert!(
+            question.text.contains("example (not written): 5, 6"),
+            "{}",
+            question.text
+        );
+        refused(
+            &entry,
+            &mut draft,
+            ":number abc",
+            "is not a number as JSON writes one",
+        );
+        refused(
+            &entry,
+            &mut draft,
+            ":number 007",
+            "is not a number as JSON writes one",
+        );
+        refused(
+            &entry,
+            &mut draft,
+            ":number 99999999999999999999",
+            "outside the 64-bit range",
+        );
+        refused(
+            &entry,
+            &mut draft,
+            ":integer 1.5",
+            "is not a whole number within 64 bits",
+        );
+        // A whole :number is written as an integer, exactly.
+        let r = say(&entry, &mut draft, ":number 7");
+        assert_eq!(r.outcome, Outcome::Applied, "{r:?}");
+        assert_eq!(draft.instance["big"], json!(7));
+        // :integer takes the whole unsigned 64-bit range.
+        say(&entry, &mut draft, ":edit /big");
+        let r = say(&entry, &mut draft, ":integer 18446744073709551615");
+        assert_eq!(r.outcome, Outcome::Applied, "{r:?}");
+        assert_eq!(draft.instance["big"], json!(u64::MAX));
+        assert!(ask_now(&entry, &draft).is_some_and(|q| q.pointer == "/items"));
+        // Booleans by their words.
+        say(&entry, &mut draft, ":include /on");
+        refused(&entry, &mut draft, "maybe", "is not a boolean");
+        refused(
+            &entry,
+            &mut draft,
+            ":boolean maybe",
+            "\"maybe\" is not true or false",
+        );
+        let r = say(&entry, &mut draft, "n");
+        assert_eq!(r.outcome, Outcome::Applied, "{r:?}");
+        assert_eq!(draft.instance["on"], json!(false));
+        // The empty string, only by its word.
+        say(&entry, &mut draft, ":include /note");
+        refused(&entry, &mut draft, "", ":empty for the empty string");
+        let r = say(&entry, &mut draft, ":empty");
+        assert_eq!(r.outcome, Outcome::Applied, "{r:?}");
+        assert_eq!(draft.instance["note"], json!(""));
+    }
+
+    fn ask_now(entry: &Entry, draft: &Draft) -> Option<Question> {
+        next(entry, draft, &Context::default()).question
+    }
+
+    #[test]
+    fn a_listed_value_is_taken_by_its_number_in_the_list() {
+        let entry = entry(schema());
+        let (mut draft, _) = Draft::new("t", "t/v1", entry.graph());
+        session(&entry, &mut draft, &[("/name", "n"), ("/count", "1")]);
+        let question = ask(&entry, &draft);
+        assert_eq!(question.allowed, ["a", "b"]);
+        assert!(question.text.contains("  one of: a, b"));
+        // Past the list's end the text is a string the enumeration refuses.
+        let before = draft.clone();
+        let r = say(&entry, &mut draft, "3");
+        assert_eq!(r.outcome, Outcome::Retry, "{r:?}");
+        assert_eq!(draft, before);
+        let r = say(&entry, &mut draft, "2");
+        assert_eq!(r.outcome, Outcome::Applied, "{r:?}");
+        assert_eq!(draft.instance["kind"], json!("b"));
+    }
+
+    #[test]
+    fn a_question_at_the_document_itself_names_it() {
+        let question = finish(blank("", "object", true, Some(json!({"a": 1}))));
+        assert!(
+            question.text.starts_with("(document) (object, required)"),
+            "{}",
+            question.text
+        );
+        assert!(question.text.contains("now: {\"a\":1}"));
+        let element = finish(Question {
+            elements: Some(2),
+            element: Some("string".into()),
+            ..blank("", "element", false, None)
+        });
+        assert!(element
+            .text
+            .starts_with("(document): 2 element(s) so far. Give another string"));
+    }
+
+    #[test]
+    fn a_field_below_an_unmade_choice_is_asked_after_the_choice() {
+        let entry = entry(schema());
+        // `kind` is a field of both shapes, so its pointer does not decide the choice.
+        let (mut draft, _) = Draft::new("t", "t/v1", entry.graph());
+        let r = say(&entry, &mut draft, ":include /shape/kind");
+        assert_eq!(r.outcome, Outcome::Included);
+        assert!(r.message.unwrap_or_default().contains("choice at /shape"));
+        let question = ask(&entry, &draft);
+        assert_eq!(
+            (question.pointer.as_str(), question.kind.as_str()),
+            ("/shape", "choice")
+        );
+        say(&entry, &mut draft, "square");
+        assert_eq!(draft.instance["shape"], json!({"kind": "square"}));
+        // The queued field holds its tag now; the session goes on rather than stalling on it.
+        assert!(next(&entry, &draft, &Context::default()).question.is_some());
+        // `side` belongs to one shape only: its pointer decides the choice, so it is asked now.
+        let (mut other, _) = Draft::new("t", "t/v1", entry.graph());
+        let r = say(&entry, &mut other, ":include /shape/side");
+        assert_eq!(r.message.as_deref(), Some("/shape/side is asked next"));
+        assert_eq!(ask(&entry, &other).pointer, "/shape/side");
+    }
+
+    #[test]
+    fn nothing_below_a_scalar_field_can_be_included() {
+        let entry = entry(schema());
+        let (mut draft, _) = Draft::new("t", "t/v1", entry.graph());
+        for word in [":include", ":edit"] {
+            refused(
+                &entry,
+                &mut draft,
+                &format!("{word} /name/deeper"),
+                "/name/deeper is not a field of t",
+            );
+        }
     }
 }

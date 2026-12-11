@@ -407,6 +407,8 @@ pub fn check_value(
             ),
         ));
         context_layer.state = LayerState::Failed;
+        // A failed layer ran (it refused what was supplied): it carries no reason for not running.
+        context_layer.reason = None;
     }
     let layers = vec![
         schema_layer,
