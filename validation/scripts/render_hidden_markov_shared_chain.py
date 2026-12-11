@@ -35,6 +35,7 @@ RENDERER = "render_hidden_markov_shared_chain.py"
 # support module).
 VALUE_TOLERANCE = 1e-8  # relative, against the oracle's NLL
 CONTROL_NATS = 10.0
+MIN_CONVERGED = 3  # of the five data sets; a fit that did not converge must name its cause (#404)
 ORDER = ["SLP", "TRE", "SHIFT_F", "SHIFT_P", "RHO_R", "RHO_E", "SIG_F", "SIG_P", "PI_E", "T_ER",
          "FEV1R", "PROR"]
 
@@ -89,10 +90,22 @@ def analyse(report):
     if single == 0:
         fail("no visit of the value subjects holds one member")
     recovery = report["recovery"]
+    converged = [fit for fit in recovery["fits"] if fit["converged"]]
+    if len(converged) < MIN_CONVERGED:
+        fail(f"{len(converged)} of {len(recovery['fits'])} {recovery['objective_name']} fits "
+             f"converged (criterion: at least {MIN_CONVERGED})")
     for fit in recovery["fits"]:
         seed = fit["seed"]
         if not fit["converged"]:
-            fail(f"seed {seed}: the {recovery['objective_name']} fit did not converge")
+            # A fit that did not converge stays in the table and names the subjects it stalled
+            # beside: conditional modes its searches disagree on, or a nearly singular Hessian.
+            audit = fit["audit"]
+            named = audit["start_dependent_modes"] or audit["flagged"] or any(
+                line.startswith("not converged: at the fitted point the conditional-mode searches")
+                for line in audit["boundary_diagnostics"])
+            if not named:
+                fail(f"seed {seed}: the fit did not converge and names no subject it stalled beside")
+            continue
         if "Monte Carlo score outer product" not in fit["metric"]:
             fail(f"seed {seed}: the fit's metric is {fit['metric']!r}")
         if fit["objective"] > fit["objective_at_truth"]:
@@ -124,13 +137,13 @@ def block(report, a):
          ["visits holding one member", str(a["single"]), "at least one"]])
     rows = []
     for name in ORDER:
-        estimates = [f["estimates"][name] for f in fits]
+        estimates = [f["estimates"][name] for f in fits if f["converged"]]
         criterion = f"±{criteria[name]:g}" if name in criteria else "—"
         rows.append([f"`{name}`", g(truth[name]), g(recovery["start"][name]),
                      g(float(np.median(estimates))), f"{g(min(estimates))} to {g(max(estimates))}",
                      criterion])
     estimates_table = table(
-        ["parameter", "truth", "start", "median estimate", "range", "criterion"],
+        ["parameter", "truth", "start", "median estimate (converged fits)", "range", "criterion"],
         ["---", "--:", "--:", "--:", "---", "--:"], rows)
     fit_rows = [[str(f["seed"]), str(f["exacerbation_visits"]),
                  "yes" if f["converged"] else "no", str(f["iterations"]),

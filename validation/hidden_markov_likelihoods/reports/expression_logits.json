@@ -1,0 +1,719 @@
+{
+  "issue": 385,
+  "model": {
+    "baseline": "Rate(t) = RINF + (R0 exp(ETA_R0) - RINF) exp(-K t)",
+    "logit": "logit P(calm -> cluster) = TCB + BETA TRT + ETA_T",
+    "omega_r0": 0.09,
+    "omega_t": 0.5,
+    "pi": -0.7,
+    "truth": {
+      "BETA": -1.0,
+      "BURST": 6.0,
+      "K": 0.15,
+      "R0": 6.0,
+      "RINF": 2.5,
+      "TCB": -1.4,
+      "T_BC": -0.6
+    },
+    "weeks": 26
+  },
+  "recovery": {
+    "anchor": "prior_floored",
+    "eta_tolerance": 1e-9,
+    "fits": [
+      {
+        "audit": {
+          "boundary_diagnostics": [
+            "1 of 200 subjects has more than one conditional mode: the searches from the warm start and from the prior mean end at different joint objectives, and the reported point keeps the lower (s102: 67.9 from the warm start, 68.1 from the prior mean, kept the warm start's), so its Laplace term depends on which mode a search reaches (issue #392)",
+            "the trust region found no step the objective could resolve, with the current point evaluated again from fresh conditional-mode searches (generic_ode solver tolerance, or the conditional-mode tolerance that biases the objective along a step by more than the decrease the gradient predicts): it stopped under the same plateau gradient bound an accepted step is held to, so the fit is reported as converged although the gradient norm is above gradient_tolerance"
+          ],
+          "flagged": [],
+          "start_dependent_modes": [
+            {
+              "block": "s102",
+              "kept": "warm_start",
+              "prior_mean_start_joint_objective": 68.14455337122887,
+              "prior_mean_start_term": 67.73914830386745,
+              "warm_start_joint_objective": 67.86996201912868,
+              "warm_start_term": 68.02286020602644
+            }
+          ]
+        },
+        "cluster_records": 1477,
+        "control": {
+          "converged": false,
+          "objective": 12771.78410327567
+        },
+        "converged": true,
+        "estimates": {
+          "BETA": -1.0335051964444546,
+          "BURST": 5.944239239118563,
+          "K": 0.12973906450373313,
+          "R0": 5.510478403492752,
+          "RINF": 2.4953272899316383,
+          "TCB": -1.433441091666337,
+          "T_BC": -0.6152840950595166
+        },
+        "final_gradient_norm": 0.0008209230287393608,
+        "iterations": 14,
+        "last_rejection": "poor-model-agreement",
+        "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
+        "objective": 12752.198810798787,
+        "objective_at_truth": 12755.139774837558,
+        "omega_t": 0.3903937703944321,
+        "seed": 1
+      },
+      {
+        "audit": {
+          "boundary_diagnostics": [
+            "1 of 200 subjects has more than one conditional mode: the searches from the warm start and from the prior mean end at different joint objectives, and the reported point keeps the lower (s137: 62.7 from the warm start, 62.6 from the prior mean, kept the prior mean's), so its Laplace term depends on which mode a search reaches (issue #392)"
+          ],
+          "flagged": [],
+          "start_dependent_modes": [
+            {
+              "block": "s137",
+              "kept": "prior_mean",
+              "prior_mean_start_joint_objective": 62.59804421030495,
+              "prior_mean_start_term": 62.36603170586728,
+              "warm_start_joint_objective": 62.68333275880642,
+              "warm_start_term": 62.355801311439684
+            }
+          ]
+        },
+        "cluster_records": 1606,
+        "control": {
+          "converged": true,
+          "objective": 12855.152868796838
+        },
+        "converged": false,
+        "estimates": {
+          "BETA": -1.0124270723923487,
+          "BURST": 6.0019546120403975,
+          "K": 0.19423681675759144,
+          "R0": 6.15153885925835,
+          "RINF": 2.6170032047418927,
+          "TCB": -1.2709063348814063,
+          "T_BC": -0.6312068630127358
+        },
+        "final_gradient_norm": 0.025597029011125916,
+        "iterations": 61,
+        "last_rejection": "trust-region-collapsed",
+        "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
+        "objective": 12832.765420590718,
+        "objective_at_truth": 12838.784728995433,
+        "omega_t": 0.30929246396222954,
+        "seed": 2
+      },
+      {
+        "audit": {
+          "boundary_diagnostics": [
+            "2 of 200 subjects have more than one conditional mode: the searches from the warm start and from the prior mean end at different joint objectives, and the reported point keeps the lower (s179: 61.1 from the warm start, 60.6 from the prior mean, kept the prior mean's, s185: 63.3 from the warm start, 63.2 from the prior mean, kept the prior mean's), so each one's Laplace term depends on which mode a search reaches (issue #392)"
+          ],
+          "flagged": [],
+          "start_dependent_modes": [
+            {
+              "block": "s179",
+              "kept": "prior_mean",
+              "prior_mean_start_joint_objective": 60.55715531263593,
+              "prior_mean_start_term": 60.64219182789986,
+              "warm_start_joint_objective": 61.10135802492047,
+              "warm_start_term": 60.33174604267336
+            },
+            {
+              "block": "s185",
+              "kept": "prior_mean",
+              "prior_mean_start_joint_objective": 63.171010050539635,
+              "prior_mean_start_term": 63.11954808081153,
+              "warm_start_joint_objective": 63.31223688519554,
+              "warm_start_term": 62.761037491616975
+            }
+          ]
+        },
+        "cluster_records": 1554,
+        "control": {
+          "converged": true,
+          "objective": 12805.866752221553
+        },
+        "converged": true,
+        "estimates": {
+          "BETA": -1.072915085267943,
+          "BURST": 6.0142887386493715,
+          "K": 0.1593502511823563,
+          "R0": 6.408699249247851,
+          "RINF": 2.416091574862244,
+          "TCB": -1.3392113332081907,
+          "T_BC": -0.6739518542533512
+        },
+        "final_gradient_norm": 1.0140618816505961e-6,
+        "iterations": 17,
+        "last_rejection": "poor-model-agreement",
+        "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
+        "objective": 12785.39022236543,
+        "objective_at_truth": 12790.175900220822,
+        "omega_t": 0.5166657657845061,
+        "seed": 3
+      },
+      {
+        "audit": {
+          "boundary_diagnostics": [],
+          "flagged": [],
+          "start_dependent_modes": []
+        },
+        "cluster_records": 1537,
+        "control": {
+          "converged": false,
+          "objective": 12662.771833639783
+        },
+        "converged": true,
+        "estimates": {
+          "BETA": -1.1916702764626637,
+          "BURST": 5.845745827774541,
+          "K": 0.16554793461867467,
+          "R0": 5.992598552569542,
+          "RINF": 2.5286936205801083,
+          "TCB": -1.3535454985769853,
+          "T_BC": -0.7277898759872218
+        },
+        "final_gradient_norm": 2.461682953884679e-6,
+        "iterations": 11,
+        "last_rejection": null,
+        "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
+        "objective": 12639.580644778123,
+        "objective_at_truth": 12644.014385554432,
+        "omega_t": 0.5168872717907049,
+        "seed": 4
+      },
+      {
+        "audit": {
+          "boundary_diagnostics": [],
+          "flagged": [],
+          "start_dependent_modes": []
+        },
+        "cluster_records": 1638,
+        "control": {
+          "converged": false,
+          "objective": 12940.6239019439
+        },
+        "converged": true,
+        "estimates": {
+          "BETA": -1.0435194896574558,
+          "BURST": 6.002455709089002,
+          "K": 0.18437098269065483,
+          "R0": 6.4200284498129445,
+          "RINF": 2.582170378788523,
+          "TCB": -1.1824246570075,
+          "T_BC": -0.6445686004653972
+        },
+        "final_gradient_norm": 8.3855205286056e-6,
+        "iterations": 13,
+        "last_rejection": "poor-model-agreement",
+        "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
+        "objective": 12919.32187808441,
+        "objective_at_truth": 12926.712255852752,
+        "omega_t": 0.4849936276846424,
+        "seed": 5
+      }
+    ],
+    "laplace": {
+      "audit": {
+        "boundary_diagnostics": [
+          "1 of 200 subjects has a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: s198 (smallest prior-whitened eigenvalue 0.000993: the approximating Gaussian has 1007 times the prior's variance along its widest direction); LaplaceContinuous adds half the log-determinant of that Hessian to the objective, a term that falls without bound as the Hessian goes singular while the marginal likelihood it approximates does not, so the objective and the estimates at this point are unreliable for that block and a fit may have followed it here; refit with `--agq-nodes N` (AdaptiveGaussHermiteContinuous, docs/agq.md) and compare; `mantra laplace-adequacy --agq-nodes N` measures what the grid changes for each subject"
+        ],
+        "flagged": [
+          "s198"
+        ],
+        "start_dependent_modes": []
+      },
+      "converged": false,
+      "estimates": {
+        "BETA": -1.0440320919808275,
+        "BURST": 5.902632498193327,
+        "K": 0.11328033912332794,
+        "R0": 5.161763407846653,
+        "RINF": 2.45254197370083,
+        "TCB": -1.4171900089199858,
+        "T_BC": -0.6448635208816008
+      },
+      "final_gradient_norm": 232.42198970269493,
+      "iterations": 120,
+      "last_rejection": "poor-model-agreement",
+      "objective": 12751.703978728594,
+      "objective_at_truth": 12759.39629464603,
+      "objective_name": "LaplaceContinuous",
+      "omega_t": 0.3615290981720446,
+      "seed": 1
+    },
+    "nodes_per_dimension": 5,
+    "objective_name": "AdaptiveGaussHermiteContinuous",
+    "start": {
+      "BETA": 0.0,
+      "BURST": 8.099152845456016,
+      "K": 0.12910619646375868,
+      "R0": 7.328416548961019,
+      "RINF": 3.0535068954004245,
+      "TCB": -2.5,
+      "T_BC": -0.3
+    },
+    "subjects": 200,
+    "truth": {
+      "BETA": -1.0,
+      "BURST": 6.0,
+      "K": 0.15,
+      "R0": 6.0,
+      "RINF": 2.5,
+      "TCB": -1.4,
+      "T_BC": -0.6
+    },
+    "weeks": 26
+  },
+  "schema": "mantra.validation.hidden-markov-expression-logits/v1",
+  "values": {
+    "seed": 20261211,
+    "subjects": [
+      {
+        "counts": [
+          8.0,
+          7.0,
+          4.0,
+          4.0,
+          2.0,
+          2.0,
+          6.0,
+          3.0,
+          5.0,
+          5.0,
+          4.0,
+          13.0,
+          13.0,
+          9.0,
+          3.0,
+          5.0,
+          8.0,
+          3.0,
+          11.0,
+          8.0,
+          4.0,
+          2.0,
+          6.0,
+          11.0,
+          7.0,
+          1.0
+        ],
+        "eta": [
+          0.0,
+          0.4322418446945118
+        ],
+        "nll": 66.37582097195069,
+        "subject": "s001",
+        "trt": 0.0
+      },
+      {
+        "counts": [
+          7.0,
+          2.0,
+          5.0,
+          6.0,
+          6.0,
+          6.0,
+          2.0,
+          3.0,
+          3.0,
+          4.0,
+          3.0,
+          3.0,
+          2.0,
+          0.0,
+          5.0,
+          0.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          3.0,
+          2.0,
+          15.0,
+          1.0,
+          1.0,
+          3.0
+        ],
+        "eta": [
+          0.25244129544236893,
+          -0.3329174692377139
+        ],
+        "nll": 58.96972208630966,
+        "subject": "s002",
+        "trt": 0.0
+      },
+      {
+        "counts": [
+          5.0,
+          13.0,
+          10.0,
+          12.0,
+          6.0,
+          3.0,
+          4.0,
+          3.0,
+          4.0,
+          3.0,
+          2.0,
+          1.0,
+          1.0,
+          4.0,
+          1.0,
+          2.0,
+          8.0,
+          11.0,
+          0.0,
+          2.0,
+          4.0,
+          3.0,
+          0.0,
+          5.0,
+          3.0,
+          1.0
+        ],
+        "eta": [
+          0.2727892280477045,
+          -0.7919939972803564
+        ],
+        "nll": 60.058943630326894,
+        "subject": "s003",
+        "trt": 0.0
+      },
+      {
+        "counts": [
+          9.0,
+          7.0,
+          11.0,
+          10.0,
+          14.0,
+          11.0,
+          3.0,
+          0.0,
+          4.0,
+          7.0,
+          12.0,
+          8.0,
+          2.0,
+          2.0,
+          3.0,
+          4.0,
+          1.0,
+          3.0,
+          0.0,
+          4.0,
+          2.0,
+          7.0,
+          11.0,
+          0.0,
+          1.0,
+          2.0
+        ],
+        "eta": [
+          0.042336002417960164,
+          -0.5229148966908895
+        ],
+        "nll": 65.78419082076462,
+        "subject": "s004",
+        "trt": 0.0
+      },
+      {
+        "counts": [
+          9.0,
+          5.0,
+          1.0,
+          5.0,
+          5.0,
+          4.0,
+          2.0,
+          5.0,
+          1.0,
+          1.0,
+          2.0,
+          12.0,
+          6.0,
+          6.0,
+          4.0,
+          3.0,
+          4.0,
+          3.0,
+          1.0,
+          4.0,
+          3.0,
+          4.0,
+          3.0,
+          2.0,
+          1.0,
+          2.0
+        ],
+        "eta": [
+          -0.22704074859237844,
+          0.226929748370581
+        ],
+        "nll": 57.42657159862229,
+        "subject": "s005",
+        "trt": 0.0
+      },
+      {
+        "counts": [
+          7.0,
+          13.0,
+          15.0,
+          3.0,
+          3.0,
+          4.0,
+          5.0,
+          2.0,
+          13.0,
+          10.0,
+          6.0,
+          1.0,
+          2.0,
+          4.0,
+          5.0,
+          1.0,
+          11.0,
+          8.0,
+          5.0,
+          2.0,
+          10.0,
+          4.0,
+          5.0,
+          7.0,
+          3.0,
+          3.0
+        ],
+        "eta": [
+          -0.2876772823989415,
+          0.7681362293202928
+        ],
+        "nll": 67.63131069233768,
+        "subject": "s006",
+        "trt": 0.0
+      },
+      {
+        "counts": [
+          17.0,
+          11.0,
+          14.0,
+          12.0,
+          17.0,
+          4.0,
+          5.0,
+          6.0,
+          8.0,
+          1.0,
+          2.0,
+          3.0,
+          6.0,
+          2.0,
+          3.0,
+          3.0,
+          4.0,
+          9.0,
+          4.0,
+          9.0,
+          2.0,
+          0.0,
+          2.0,
+          5.0,
+          4.0,
+          3.0
+        ],
+        "eta": [
+          -0.08382464945967776,
+          0.6031218034746437
+        ],
+        "nll": 67.40410801053109,
+        "subject": "s007",
+        "trt": 1.0
+      },
+      {
+        "counts": [
+          7.0,
+          15.0,
+          14.0,
+          13.0,
+          2.0,
+          6.0,
+          1.0,
+          7.0,
+          6.0,
+          9.0,
+          11.0,
+          2.0,
+          1.0,
+          8.0,
+          8.0,
+          1.0,
+          1.0,
+          11.0,
+          4.0,
+          9.0,
+          1.0,
+          3.0,
+          4.0,
+          5.0,
+          2.0,
+          7.0
+        ],
+        "eta": [
+          0.1970959796156367,
+          -0.11640002704689084
+        ],
+        "nll": 74.13326124154786,
+        "subject": "s008",
+        "trt": 1.0
+      },
+      {
+        "counts": [
+          3.0,
+          2.0,
+          5.0,
+          4.0,
+          8.0,
+          12.0,
+          9.0,
+          3.0,
+          9.0,
+          5.0,
+          1.0,
+          7.0,
+          6.0,
+          3.0,
+          10.0,
+          4.0,
+          2.0,
+          2.0,
+          1.0,
+          4.0,
+          9.0,
+          11.0,
+          1.0,
+          7.0,
+          8.0,
+          13.0
+        ],
+        "eta": [
+          0.2968074739870145,
+          -0.7289042095077416
+        ],
+        "nll": 75.1454118148695,
+        "subject": "s009",
+        "trt": 1.0
+      },
+      {
+        "counts": [
+          6.0,
+          5.0,
+          8.0,
+          3.0,
+          5.0,
+          5.0,
+          7.0,
+          3.0,
+          5.0,
+          9.0,
+          3.0,
+          4.0,
+          5.0,
+          1.0,
+          5.0,
+          3.0,
+          1.0,
+          5.0,
+          4.0,
+          2.0,
+          2.0,
+          1.0,
+          4.0,
+          1.0,
+          4.0,
+          0.0
+        ],
+        "eta": [
+          0.12363554557252697,
+          -0.671257223261162
+        ],
+        "nll": 54.1171852286537,
+        "subject": "s010",
+        "trt": 1.0
+      },
+      {
+        "counts": [
+          14.0,
+          11.0,
+          13.0,
+          10.0,
+          6.0,
+          3.0,
+          8.0,
+          5.0,
+          2.0,
+          4.0,
+          4.0,
+          5.0,
+          4.0,
+          5.0,
+          4.0,
+          2.0,
+          3.0,
+          6.0,
+          11.0,
+          3.0,
+          5.0,
+          7.0,
+          0.0,
+          3.0,
+          2.0,
+          3.0
+        ],
+        "eta": [
+          -0.16320633326681092,
+          0.0035405583904406287
+        ],
+        "nll": 63.338379775655355,
+        "subject": "s011",
+        "trt": 1.0
+      },
+      {
+        "counts": [
+          5.0,
+          6.0,
+          4.0,
+          8.0,
+          4.0,
+          5.0,
+          1.0,
+          8.0,
+          8.0,
+          4.0,
+          2.0,
+          3.0,
+          3.0,
+          5.0,
+          3.0,
+          2.0,
+          1.0,
+          1.0,
+          4.0,
+          2.0,
+          2.0,
+          3.0,
+          3.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "eta": [
+          -0.29999706196521103,
+          0.6750831669859938
+        ],
+        "nll": 53.47501604404103,
+        "subject": "s012",
+        "trt": 1.0
+      }
+    ]
+  }
+}

@@ -1043,6 +1043,13 @@
    ],
    "seconds": 467.8
   },
+  "hidden-markov-logit-evidence": {
+   "head": "1d549d987638743f6e1ccb560ad427d2d08b81de",
+   "reports": [
+    "validation/hidden_markov_likelihoods/reports/expression_logits.json"
+   ],
+   "seconds": 2387.5
+  },
   "higher-order-dual-scaling": {
    "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
    "reports": [

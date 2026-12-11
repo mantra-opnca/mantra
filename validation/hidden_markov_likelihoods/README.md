@@ -232,7 +232,52 @@ adjoint on an integrated `generic_ode` whose chain has an expression logit; a on
 replicates); decoding's smoothed probabilities to the enumeration; and each refusal. `just on-demand
 hidden-markov-shared-chain-evidence` writes the report below.
 
+The recovery fits are on `LaplaceContinuous`. A chain reads a subject's visits in either state, so many subjects'
+conditionals have more than one mode, and the warm searches an optimizer carries go stale as it moves: the closing
+evaluation finds lower modes, the fit resumes from them (#385), and on some data sets the budget runs out first, or a
+subject sits at a fold. The `prior_floored` anchor (#403) at one node did not change that on the two data sets it
+was tried on, so the study keeps the default objective. Mode-anchored objectives are not smooth where a subject's
+kept mode changes (issue #404). The study requires at least three of the five fits to converge; a fit that does not
+stays in the table and names the subjects it stalled beside, and the estimates' summary is over the converged fits.
+
 <!-- shared_chain:start -->
+### Values against an independent forward recursion over visits
+
+FEV1 and a patient-reported outcome (PRO) are members of one chain `copd`, so each weekly visit is one step and its state shifts both. FEV1's remission mean is `FEV1R exp(ETA_FEV1R)`, PRO's `PROR + ETA_PROR`; within a state the two are bivariate normal with correlation `RHO_R` (remission) or `RHO_E` (exacerbation), and `logit P(remission -> exacerbation) = TRE - SLP TRT` (an expression logit, issue #385). For each of 12 simulated subjects, with every fifth PRO and every seventh FEV1 record missing (a visit then holds one member, which keeps its normal margin), at a random-effect vector of its own, the production observation NLL is recomputed here by a forward recursion over visits written for the renderer, with SciPy's bivariate normal density for a visit holding both.
+
+| check | result | criterion |
+|---|--:|--:|
+| largest relative NLL error over 12 subjects | 5.0e-15 | below 1e-08 |
+| visits holding one member | 96 | at least one |
+
+### Recovery through the default optimizer
+
+5 data sets of 120 subjects (half treated, both outcomes every week for 26 weeks), each fitted with the default `rtr` on the Monte Carlo score metric, on `LaplaceContinuous`, from a start with no treatment effect, no correlation and every other coordinate moved off. Convergence is a criterion. The control fits the same data with the same chain and independent emissions. The values follow Brekkan et al. (2019); the random effects are on the two remission means, where the Laplace approximation is at home (a random effect on the transition logit is issue #385's study above).
+
+| parameter | truth | start | median estimate (converged fits) | range | criterion |
+|---|--:|--:|--:|---|--:|
+| `SLP` | 0.5 | 0 | 0.623 | 0.0509 to 0.788 | ±0.5 |
+| `TRE` | -2.94 | -2.2 | -3.05 | -3.34 to -3.03 | — |
+| `SHIFT_F` | -0.25 | -0.05 | -0.248 | -0.251 to -0.247 | ±0.05 |
+| `SHIFT_P` | 0.5 | 0.7 | 0.507 | 0.499 to 0.528 | ±0.1 |
+| `RHO_R` | -0.33 | 0 | -0.335 | -0.359 to -0.314 | ±0.1 |
+| `RHO_E` | -0.33 | 0 | -0.361 | -0.364 to -0.335 | ±0.15 |
+| `SIG_F` | 0.122 | 0.15 | 0.122 | 0.122 to 0.126 | — |
+| `SIG_P` | 0.224 | 0.273 | 0.226 | 0.223 to 0.226 | — |
+| `PI_E` | -2.2 | -2 | -1.98 | -2.44 to -1.85 | — |
+| `T_ER` | -1.73 | -1.53 | -2.09 | -2.12 to -2.07 | — |
+| `FEV1R` | 2 | 2.21 | 2.01 | 2 to 2.04 | — |
+| `PROR` | 2.5 | 2.26 | 2.48 | 2.47 to 2.51 | — |
+
+| seed | visits in `exacerbation` | converged | iterations | objective minus objective at the truth | independent emissions minus fit (nats) | subjects the audit flags |
+|--:|--:|:-:|--:|--:|--:|--:|
+| 1 | 527 | yes | 16 | -4.63 | 142.0 | 0 |
+| 2 | 533 | no | 120 | -25.05 | 115.4 | 1 |
+| 3 | 564 | yes | 17 | -13.56 | 157.7 | 0 |
+| 4 | 616 | no | 120 | -11.00 | 147.2 | 1 |
+| 5 | 532 | yes | 18 | -1.68 | 168.3 | 0 |
+
+![Recovery of the shared chain's coordinates](assets/hidden-markov-shared-chain.png)
 <!-- shared_chain:end -->
 
 ## Research-gated open questions

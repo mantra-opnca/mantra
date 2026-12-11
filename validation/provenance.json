@@ -1326,6 +1326,12 @@
    "recipe": "hidden-markov-evidence-full",
    "working_tree_dirty": false
   },
+  "validation/hidden_markov_likelihoods/reports/expression_logits.json": {
+   "finished": "2026-12-10T23:44:30Z",
+   "head": "1d549d987638743f6e1ccb560ad427d2d08b81de",
+   "recipe": "hidden-markov-logit-evidence",
+   "working_tree_dirty": false
+  },
   "validation/hidden_markov_likelihoods/reports/seizure_chain_states.json": {
    "finished": "2026-10-17T15:44:15Z",
    "head": "79b4b8ae5c3fe0bd23c09af1394e77424aa6f307",
