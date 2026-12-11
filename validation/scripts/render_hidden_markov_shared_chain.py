@@ -205,9 +205,13 @@ def figure(root, report):
         tolerance = recovery["criteria"][name]
         ax.plot([-1, 1], [i, i], color=ds.TEXT_MUTED, linewidth=6, alpha=0.3,
                 solid_capstyle="butt", label="criterion" if i == 0 else None)
-        scaled = [(f["estimates"][name] - truth[name]) / tolerance for f in recovery["fits"]]
-        ax.scatter(scaled, [i] * len(scaled), color=ds.ORANGE, zorder=3,
-                   label="estimate per data set" if i == 0 else None)
+        for converged, style in ((True, {"color": ds.ORANGE}),
+                                 (False, {"facecolors": "none", "edgecolors": ds.ORANGE})):
+            scaled = [(f["estimates"][name] - truth[name]) / tolerance
+                      for f in recovery["fits"] if f["converged"] == converged]
+            label = "estimate, converged fit" if converged else "estimate, fit not converged"
+            ax.scatter(scaled, [i] * len(scaled), zorder=3, linewidths=1.5, **style,
+                       label=label if i == 0 and scaled else None)
     ax.axvline(0.0, color=ds.TEAL, linewidth=1.5, label="truth")
     ax.set_yticks(range(len(names)),
                   [f"{n} (±{recovery['criteria'][n]:g})" for n in names])

@@ -1338,6 +1338,12 @@
    "recipe": "hidden-markov-evidence-full",
    "working_tree_dirty": false
   },
+  "validation/hidden_markov_likelihoods/reports/shared_chain.json": {
+   "finished": "2026-12-11T01:05:06Z",
+   "head": "7a78bc874935fa82bedf5d96730613450f8b841d",
+   "recipe": "hidden-markov-shared-chain-evidence",
+   "working_tree_dirty": false
+  },
   "validation/iov/reports/fit_occasion_spike.json": {
    "finished": "2026-10-17T15:26:51Z",
    "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",

@@ -1,0 +1,3115 @@
+{
+  "issue": 386,
+  "model": {
+    "fev1": "FEV1R exp(ETA_FEV1R), plus SHIFT_F in exacerbation, sd SIG_F",
+    "logit": "logit P(remission -> exacerbation) = TRE - SLP TRT",
+    "omega_fev1r": 0.03,
+    "omega_pror": 0.09,
+    "pro": "PROR + ETA_PROR, plus SHIFT_P in exacerbation, sd SIG_P",
+    "truth": {
+      "FEV1R": 2.0,
+      "PI_E": -2.197225,
+      "PROR": 2.5,
+      "RHO_E": -0.33,
+      "RHO_R": -0.33,
+      "SHIFT_F": -0.25,
+      "SHIFT_P": 0.5,
+      "SIG_F": 0.122474,
+      "SIG_P": 0.223607,
+      "SLP": 0.5,
+      "TRE": -2.944439,
+      "T_ER": -1.734601
+    },
+    "weeks": 26
+  },
+  "recovery": {
+    "criteria": {
+      "RHO_E": 0.15,
+      "RHO_R": 0.1,
+      "SHIFT_F": 0.05,
+      "SHIFT_P": 0.1,
+      "SLP": 0.5
+    },
+    "fits": [
+      {
+        "audit": {
+          "boundary_diagnostics": [
+            "lower_mode_resume: the closing evaluation's searches from the prior mean found lower conditional modes than the warm searches the optimizer had stopped on, and the fit adopted them and resumed 1 time(s): at iteration 11, subject s007, subject s050, subject s061, subject s063, subject s078, 1 more (objective -1566.9180130732118 to -1585.7578678804973) (issues #392, #385); the reported point is the last episode's"
+          ],
+          "flagged": [],
+          "start_dependent_modes": []
+        },
+        "control": {
+          "converged": true,
+          "objective": -1449.5165784713797
+        },
+        "converged": true,
+        "estimates": {
+          "FEV1R": 1.9962367769035454,
+          "PI_E": -2.4372261005603506,
+          "PROR": 2.4834922572071707,
+          "RHO_E": -0.33528248183929854,
+          "RHO_R": -0.31382707523856745,
+          "SHIFT_F": -0.2473588174937807,
+          "SHIFT_P": 0.5074194791775823,
+          "SIG_F": 0.12210645255649893,
+          "SIG_P": 0.22301875836033094,
+          "SLP": 0.7875537162103728,
+          "TRE": -3.028137229950195,
+          "T_ER": -2.074511102372522
+        },
+        "exacerbation_visits": 527,
+        "iterations": 16,
+        "last_rejection": null,
+        "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
+        "objective": -1591.5230170221894,
+        "objective_at_truth": -1586.894775454751,
+        "seconds": 80.78962325,
+        "seed": 1
+      },
+      {
+        "audit": {
+          "boundary_diagnostics": [
+            "1 of 120 subjects has a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: s104 (smallest prior-whitened eigenvalue 0.0458: the approximating Gaussian has 21.8 times the prior's variance along its widest direction); LaplaceContinuous adds half the log-determinant of that Hessian to the objective, a term that falls without bound as the Hessian goes singular while the marginal likelihood it approximates does not, so the objective and the estimates at this point are unreliable for that block and a fit may have followed it here; refit with `--agq-nodes N` (AdaptiveGaussHermiteContinuous, docs/agq.md) and compare; `mantra laplace-adequacy --agq-nodes N` measures what the grid changes for each subject; 7 of 120 subjects have more than one conditional mode: the searches from the warm start and from the prior mean end at different joint objectives, and the reported point keeps the lower (s009: -26.3 from the warm start, -27.5 from the prior mean, kept the prior mean's, s013: -8.11 from the warm start, -8.45 from the prior mean, kept the prior mean's, s030: -12.8 from the warm start, -22.2 from the prior mean, kept the prior mean's, s047: -18.2 from the warm start, -19.3 from the prior mean, kept the prior mean's, s056: -15.2 from the warm start, -7.51 from the prior mean, kept the warm start's, 2 more), so each one's Laplace term depends on which mode a search reaches (issue #392)",
+            "not converged: at the fitted point the conditional-mode searches started from the prior mean found lower modes than the warm starts the optimizer stopped on, for subject s009, subject s013, subject s030, subject s047, subject s071, and the objective at those modes is -1491.9461993739865 where it stopped at -1471.95598822674; its stopping test was passed on the warm modes' objective, not this one (issue #392)"
+          ],
+          "flagged": [
+            "s104"
+          ],
+          "start_dependent_modes": [
+            {
+              "block": "s009",
+              "kept": "prior_mean",
+              "prior_mean_start_joint_objective": -27.545383007837152,
+              "prior_mean_start_term": -21.77260332920341,
+              "warm_start_joint_objective": -26.2580569626579,
+              "warm_start_term": -20.401325602631136
+            },
+            {
+              "block": "s013",
+              "kept": "prior_mean",
+              "prior_mean_start_joint_objective": -8.447331084591791,
+              "prior_mean_start_term": -3.279287343162445,
+              "warm_start_joint_objective": -8.112733591953116,
+              "warm_start_term": -3.318442674165529
+            },
+            {
+              "block": "s030",
+              "kept": "prior_mean",
+              "prior_mean_start_joint_objective": -22.150598468600737,
+              "prior_mean_start_term": -16.38856884142186,
+              "warm_start_joint_objective": -12.767110034371823,
+              "warm_start_term": -6.874111685327175
+            },
+            {
+              "block": "s047",
+              "kept": "prior_mean",
+              "prior_mean_start_joint_objective": -19.31125094492819,
+              "prior_mean_start_term": -13.567991860174558,
+              "warm_start_joint_objective": -18.20628200776365,
+              "warm_start_term": -12.383349081197139
+            },
+            {
+              "block": "s056",
+              "kept": "warm_start",
+              "prior_mean_start_joint_objective": -7.505857977327416,
+              "prior_mean_start_term": -1.9012238900780174,
+              "warm_start_joint_objective": -15.224316580665258,
+              "warm_start_term": -9.79126911269692
+            },
+            {
+              "block": "s071",
+              "kept": "prior_mean",
+              "prior_mean_start_joint_objective": -13.102094780233504,
+              "prior_mean_start_term": -7.329084054399579,
+              "warm_start_joint_objective": -5.100506305752053,
+              "warm_start_term": 0.6299047622057952
+            },
+            {
+              "block": "s096",
+              "kept": "warm_start",
+              "prior_mean_start_joint_objective": -0.6372854951053697,
+              "prior_mean_start_term": 4.578163337362911,
+              "warm_start_joint_objective": -11.795475987830864,
+              "warm_start_term": -6.525678816191291
+            }
+          ]
+        },
+        "control": {
+          "converged": false,
+          "objective": -1376.5650802850428
+        },
+        "converged": false,
+        "estimates": {
+          "FEV1R": 2.0043999754379316,
+          "PI_E": -1.8914907154881422,
+          "PROR": 2.471022046061356,
+          "RHO_E": -0.33714572226903416,
+          "RHO_R": -0.2944158206538954,
+          "SHIFT_F": -0.24378922384179433,
+          "SHIFT_P": 0.48795136862538185,
+          "SIG_F": 0.12256277296794667,
+          "SIG_P": 0.22105802977042976,
+          "SLP": 0.3908474849590799,
+          "TRE": -2.9071355506608922,
+          "T_ER": -1.9780474591580126
+        },
+        "exacerbation_visits": 533,
+        "iterations": 120,
+        "last_rejection": "poor-model-agreement",
+        "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
+        "objective": -1491.9461993739865,
+        "objective_at_truth": -1466.900495472843,
+        "seconds": 545.165993208,
+        "seed": 2
+      },
+      {
+        "audit": {
+          "boundary_diagnostics": [
+            "2 of 120 subjects have more than one conditional mode: the searches from the warm start and from the prior mean end at different joint objectives, and the reported point keeps the lower (s012: -20.7 from the warm start, -19.6 from the prior mean, kept the warm start's, s051: -20.4 from the warm start, -18.7 from the prior mean, kept the warm start's), so each one's Laplace term depends on which mode a search reaches (issue #392)",
+            "lower_mode_resume: the closing evaluation's searches from the prior mean found lower conditional modes than the warm searches the optimizer had stopped on, and the fit adopted them and resumed 1 time(s): at iteration 13, subject s003, subject s011, subject s046, subject s106 (objective -1530.9580989550057 to -1539.3210740342454) (issues #392, #385); the reported point is the last episode's"
+          ],
+          "flagged": [],
+          "start_dependent_modes": [
+            {
+              "block": "s012",
+              "kept": "warm_start",
+              "prior_mean_start_joint_objective": -19.587030827617212,
+              "prior_mean_start_term": -13.993267881103968,
+              "warm_start_joint_objective": -20.7061777677904,
+              "warm_start_term": -15.200884897139304
+            },
+            {
+              "block": "s051",
+              "kept": "warm_start",
+              "prior_mean_start_joint_objective": -18.736482191572872,
+              "prior_mean_start_term": -13.224023928951329,
+              "warm_start_joint_objective": -20.37552100209579,
+              "warm_start_term": -15.02467234767985
+            }
+          ]
+        },
+        "control": {
+          "converged": false,
+          "objective": -1382.3715892430205
+        },
+        "converged": true,
+        "estimates": {
+          "FEV1R": 2.011483696943404,
+          "PI_E": -1.9828166065676407,
+          "PROR": 2.4725649226626656,
+          "RHO_E": -0.36134609164470943,
+          "RHO_R": -0.33538352941057126,
+          "SHIFT_F": -0.25085869483550255,
+          "SHIFT_P": 0.4987773245327085,
+          "SIG_F": 0.12159657812661397,
+          "SIG_P": 0.2255929379008436,
+          "SLP": 0.623184291099359,
+          "TRE": -3.0515068946141333,
+          "T_ER": -2.1211937321795378
+        },
+        "exacerbation_visits": 564,
+        "iterations": 17,
+        "last_rejection": "poor-model-agreement",
+        "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
+        "objective": -1540.046078895432,
+        "objective_at_truth": -1526.4870016499442,
+        "seconds": 85.066960792,
+        "seed": 3
+      },
+      {
+        "audit": {
+          "boundary_diagnostics": [
+            "1 of 120 subjects has a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: s030 (smallest prior-whitened eigenvalue 0.00364: the approximating Gaussian has 274 times the prior's variance along its widest direction); LaplaceContinuous adds half the log-determinant of that Hessian to the objective, a term that falls without bound as the Hessian goes singular while the marginal likelihood it approximates does not, so the objective and the estimates at this point are unreliable for that block and a fit may have followed it here; refit with `--agq-nodes N` (AdaptiveGaussHermiteContinuous, docs/agq.md) and compare; `mantra laplace-adequacy --agq-nodes N` measures what the grid changes for each subject; 1 of 120 subjects has more than one conditional mode: the searches from the warm start and from the prior mean end at different joint objectives, and the reported point keeps the lower (s030: -8.66 from the warm start, -6.20 from the prior mean, kept the warm start's), so its Laplace term depends on which mode a search reaches (issue #392)",
+            "lower_mode_resume: the closing evaluation's searches from the prior mean found lower conditional modes than the warm searches the optimizer had stopped on, and the fit adopted them and resumed 1 time(s): at iteration 76, subject s008, subject s034, subject s074, subject s080, subject s081 (objective -1410.0430403357814 to -1427.830388211995) (issues #392, #385); the reported point is the last episode's"
+          ],
+          "flagged": [
+            "s030"
+          ],
+          "start_dependent_modes": [
+            {
+              "block": "s030",
+              "kept": "warm_start",
+              "prior_mean_start_joint_objective": -6.197330466755433,
+              "prior_mean_start_term": -0.7612366116223193,
+              "warm_start_joint_objective": -8.658975573195004,
+              "warm_start_term": -7.927727816864743
+            }
+          ]
+        },
+        "control": {
+          "converged": true,
+          "objective": -1280.6167306215198
+        },
+        "converged": false,
+        "estimates": {
+          "FEV1R": 1.9929531448272213,
+          "PI_E": -1.6808324662036669,
+          "PROR": 2.476636094785537,
+          "RHO_E": -0.3673836604498013,
+          "RHO_R": -0.344796982117489,
+          "SHIFT_F": -0.2497008735545922,
+          "SHIFT_P": 0.4956538306099451,
+          "SIG_F": 0.12550201685045592,
+          "SIG_P": 0.23005216866909584,
+          "SLP": 0.7495555278408109,
+          "TRE": -2.88871949076959,
+          "T_ER": -2.3197139485207385
+        },
+        "exacerbation_visits": 616,
+        "iterations": 120,
+        "last_rejection": "poor-model-agreement",
+        "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
+        "objective": -1427.8303882122457,
+        "objective_at_truth": -1416.8284582907083,
+        "seconds": 109.250421458,
+        "seed": 4
+      },
+      {
+        "audit": {
+          "boundary_diagnostics": [
+            "lower_mode_resume: the closing evaluation's searches from the prior mean found lower conditional modes than the warm searches the optimizer had stopped on, and the fit adopted them and resumed 2 time(s): at iteration 11, subject s020, subject s065, subject s085, subject s087 (objective -1442.6644979726973 to -1451.034390588607); at iteration 15, subject s008 (objective -1452.0735683896585 to -1455.4577094083247) (issues #392, #385); the reported point is the last episode's"
+          ],
+          "flagged": [],
+          "start_dependent_modes": []
+        },
+        "control": {
+          "converged": true,
+          "objective": -1287.4201057602334
+        },
+        "converged": true,
+        "estimates": {
+          "FEV1R": 2.038194319446003,
+          "PI_E": -1.8468713450244776,
+          "PROR": 2.5065418230898695,
+          "RHO_E": -0.36436553593789867,
+          "RHO_R": -0.35850735051153404,
+          "SHIFT_F": -0.24766289021783827,
+          "SHIFT_P": 0.5276129837913295,
+          "SIG_F": 0.12586923137546735,
+          "SIG_P": 0.22598753459835344,
+          "SLP": 0.05085019580949212,
+          "TRE": -3.3385831618428954,
+          "T_ER": -2.0894835856022396
+        },
+        "exacerbation_visits": 532,
+        "iterations": 18,
+        "last_rejection": null,
+        "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
+        "objective": -1455.7198144823715,
+        "objective_at_truth": -1454.039101126347,
+        "seconds": 93.004289375,
+        "seed": 5
+      }
+    ],
+    "objective_name": "LaplaceContinuous",
+    "start": {
+      "FEV1R": 2.210341836151295,
+      "PI_E": -1.997225,
+      "PROR": 2.262093545089899,
+      "RHO_E": 0.0,
+      "RHO_R": 0.0,
+      "SHIFT_F": -0.04999999999999999,
+      "SHIFT_P": 0.7,
+      "SIG_F": 0.14959008140290864,
+      "SIG_P": 0.27311420654392105,
+      "SLP": 0.0,
+      "TRE": -2.2,
+      "T_ER": -1.534601
+    },
+    "subjects": 120,
+    "truth": {
+      "FEV1R": 2.0,
+      "PI_E": -2.197225,
+      "PROR": 2.5,
+      "RHO_E": -0.33,
+      "RHO_R": -0.33,
+      "SHIFT_F": -0.25,
+      "SHIFT_P": 0.5,
+      "SIG_F": 0.122474,
+      "SIG_P": 0.223607,
+      "SLP": 0.5,
+      "TRE": -2.944439,
+      "T_ER": -1.734601
+    },
+    "weeks": 26
+  },
+  "schema": "mantra.validation.hidden-markov-shared-chain/v1",
+  "values": {
+    "seed": 20261210,
+    "subjects": [
+      {
+        "eta": [
+          0.0,
+          0.1620906917604419
+        ],
+        "nll": 44.69598821552545,
+        "records": [
+          [
+            1.0,
+            "FEV1",
+            2.2911520704025854
+          ],
+          [
+            1.0,
+            "PRO",
+            2.3584848340762683
+          ],
+          [
+            2.0,
+            "FEV1",
+            2.335802631349826
+          ],
+          [
+            2.0,
+            "PRO",
+            1.7141653950267006
+          ],
+          [
+            3.0,
+            "FEV1",
+            2.0775453841337557
+          ],
+          [
+            3.0,
+            "PRO",
+            1.9718416120606153
+          ],
+          [
+            4.0,
+            "FEV1",
+            2.0804533550625757
+          ],
+          [
+            4.0,
+            "PRO",
+            2.309473028352563
+          ],
+          [
+            5.0,
+            "FEV1",
+            2.2074758536340386
+          ],
+          [
+            6.0,
+            "FEV1",
+            2.18416140363884
+          ],
+          [
+            6.0,
+            "PRO",
+            2.3529133892652214
+          ],
+          [
+            7.0,
+            "PRO",
+            1.8945093339106052
+          ],
+          [
+            8.0,
+            "FEV1",
+            2.161660563117581
+          ],
+          [
+            8.0,
+            "PRO",
+            2.5951475392412995
+          ],
+          [
+            9.0,
+            "FEV1",
+            2.0708071959449676
+          ],
+          [
+            9.0,
+            "PRO",
+            2.2043433971646036
+          ],
+          [
+            10.0,
+            "FEV1",
+            2.2460355877869524
+          ],
+          [
+            11.0,
+            "FEV1",
+            2.294644853073956
+          ],
+          [
+            11.0,
+            "PRO",
+            2.241853918698981
+          ],
+          [
+            12.0,
+            "FEV1",
+            2.218348733855183
+          ],
+          [
+            12.0,
+            "PRO",
+            2.386724987193723
+          ],
+          [
+            13.0,
+            "FEV1",
+            2.1453935965513176
+          ],
+          [
+            13.0,
+            "PRO",
+            2.078118952745928
+          ],
+          [
+            14.0,
+            "PRO",
+            2.655835535161449
+          ],
+          [
+            15.0,
+            "FEV1",
+            2.160660359820657
+          ],
+          [
+            16.0,
+            "FEV1",
+            2.2790204434160755
+          ],
+          [
+            16.0,
+            "PRO",
+            2.0157154964963713
+          ],
+          [
+            17.0,
+            "FEV1",
+            1.9776496679776912
+          ],
+          [
+            17.0,
+            "PRO",
+            2.1840284340795053
+          ],
+          [
+            18.0,
+            "FEV1",
+            2.2040682473909867
+          ],
+          [
+            18.0,
+            "PRO",
+            2.3761602619814335
+          ],
+          [
+            19.0,
+            "FEV1",
+            2.172643214505304
+          ],
+          [
+            19.0,
+            "PRO",
+            2.2178146005694566
+          ],
+          [
+            20.0,
+            "FEV1",
+            2.149884780416885
+          ],
+          [
+            21.0,
+            "PRO",
+            2.360407903493966
+          ],
+          [
+            22.0,
+            "FEV1",
+            2.482748830034498
+          ],
+          [
+            22.0,
+            "PRO",
+            1.8888604723922948
+          ],
+          [
+            23.0,
+            "FEV1",
+            2.037658357741671
+          ],
+          [
+            23.0,
+            "PRO",
+            2.0456586627946485
+          ],
+          [
+            24.0,
+            "FEV1",
+            2.25059230643376
+          ],
+          [
+            24.0,
+            "PRO",
+            2.158232087222844
+          ],
+          [
+            25.0,
+            "FEV1",
+            2.3176028633637427
+          ],
+          [
+            26.0,
+            "FEV1",
+            2.3716889806608283
+          ],
+          [
+            26.0,
+            "PRO",
+            2.062622590716644
+          ]
+        ],
+        "subject": "s001",
+        "trt": 0.0
+      },
+      {
+        "eta": [
+          0.12622064772118446,
+          -0.12484405096414272
+        ],
+        "nll": 22.56962257328913,
+        "records": [
+          [
+            1.0,
+            "FEV1",
+            2.3125713155985053
+          ],
+          [
+            1.0,
+            "PRO",
+            2.875090346255957
+          ],
+          [
+            2.0,
+            "FEV1",
+            2.313981717673285
+          ],
+          [
+            2.0,
+            "PRO",
+            2.9707107490859284
+          ],
+          [
+            3.0,
+            "FEV1",
+            2.4385007915221553
+          ],
+          [
+            3.0,
+            "PRO",
+            2.653250024219452
+          ],
+          [
+            4.0,
+            "FEV1",
+            2.340021798098209
+          ],
+          [
+            4.0,
+            "PRO",
+            2.5430166796720393
+          ],
+          [
+            5.0,
+            "FEV1",
+            2.5503323098073007
+          ],
+          [
+            6.0,
+            "FEV1",
+            2.3785596251857584
+          ],
+          [
+            6.0,
+            "PRO",
+            2.427207609907924
+          ],
+          [
+            7.0,
+            "PRO",
+            2.563921252700609
+          ],
+          [
+            8.0,
+            "FEV1",
+            2.3101350115538564
+          ],
+          [
+            8.0,
+            "PRO",
+            2.9542192809731938
+          ],
+          [
+            9.0,
+            "FEV1",
+            2.3626712662218052
+          ],
+          [
+            9.0,
+            "PRO",
+            1.9547519418377273
+          ],
+          [
+            10.0,
+            "FEV1",
+            2.0094311708315358
+          ],
+          [
+            11.0,
+            "FEV1",
+            2.0521782098668067
+          ],
+          [
+            11.0,
+            "PRO",
+            2.7758985654579442
+          ],
+          [
+            12.0,
+            "FEV1",
+            2.4513679299296967
+          ],
+          [
+            12.0,
+            "PRO",
+            2.253671308551664
+          ],
+          [
+            13.0,
+            "FEV1",
+            2.3951293308268777
+          ],
+          [
+            13.0,
+            "PRO",
+            3.0083223616258365
+          ],
+          [
+            14.0,
+            "PRO",
+            2.6831028878492877
+          ],
+          [
+            15.0,
+            "FEV1",
+            2.495477816900524
+          ],
+          [
+            16.0,
+            "FEV1",
+            2.303605508377512
+          ],
+          [
+            16.0,
+            "PRO",
+            2.5367901005524285
+          ],
+          [
+            17.0,
+            "FEV1",
+            2.5070441311041294
+          ],
+          [
+            17.0,
+            "PRO",
+            2.3767012204723006
+          ],
+          [
+            18.0,
+            "FEV1",
+            2.6951992663760485
+          ],
+          [
+            18.0,
+            "PRO",
+            2.298466735467323
+          ],
+          [
+            19.0,
+            "FEV1",
+            2.4112477541344637
+          ],
+          [
+            19.0,
+            "PRO",
+            2.532360161590965
+          ],
+          [
+            20.0,
+            "FEV1",
+            2.5434315877723663
+          ],
+          [
+            21.0,
+            "PRO",
+            2.668622885680649
+          ],
+          [
+            22.0,
+            "FEV1",
+            2.235917497690674
+          ],
+          [
+            22.0,
+            "PRO",
+            2.6603892674071523
+          ],
+          [
+            23.0,
+            "FEV1",
+            2.3281859768619637
+          ],
+          [
+            23.0,
+            "PRO",
+            2.7711467584220957
+          ],
+          [
+            24.0,
+            "FEV1",
+            2.4835965752835754
+          ],
+          [
+            24.0,
+            "PRO",
+            2.7674290901974343
+          ],
+          [
+            25.0,
+            "FEV1",
+            2.620448423817707
+          ],
+          [
+            26.0,
+            "FEV1",
+            2.3379490726774796
+          ],
+          [
+            26.0,
+            "PRO",
+            2.7435672049358244
+          ]
+        ],
+        "subject": "s002",
+        "trt": 0.0
+      },
+      {
+        "eta": [
+          0.13639461402385225,
+          -0.2969977489801336
+        ],
+        "nll": 30.00831398212008,
+        "records": [
+          [
+            1.0,
+            "FEV1",
+            1.7035844677667602
+          ],
+          [
+            1.0,
+            "PRO",
+            2.913346252898344
+          ],
+          [
+            2.0,
+            "FEV1",
+            1.9370857138803101
+          ],
+          [
+            2.0,
+            "PRO",
+            2.9358008705806293
+          ],
+          [
+            3.0,
+            "FEV1",
+            1.920028967751257
+          ],
+          [
+            3.0,
+            "PRO",
+            2.542291392139592
+          ],
+          [
+            4.0,
+            "FEV1",
+            1.722554671317562
+          ],
+          [
+            4.0,
+            "PRO",
+            2.5018783349583384
+          ],
+          [
+            5.0,
+            "FEV1",
+            1.8356465386844396
+          ],
+          [
+            6.0,
+            "FEV1",
+            1.9126028829648187
+          ],
+          [
+            6.0,
+            "PRO",
+            2.4709734788331237
+          ],
+          [
+            7.0,
+            "PRO",
+            2.864138992298248
+          ],
+          [
+            8.0,
+            "FEV1",
+            1.6639427522406736
+          ],
+          [
+            8.0,
+            "PRO",
+            3.0231319604763
+          ],
+          [
+            9.0,
+            "FEV1",
+            1.7752731617594106
+          ],
+          [
+            9.0,
+            "PRO",
+            2.5150933817257677
+          ],
+          [
+            10.0,
+            "FEV1",
+            1.9586835953090158
+          ],
+          [
+            11.0,
+            "FEV1",
+            1.8266618919698447
+          ],
+          [
+            11.0,
+            "PRO",
+            2.40867953225009
+          ],
+          [
+            12.0,
+            "FEV1",
+            1.7667614424337414
+          ],
+          [
+            12.0,
+            "PRO",
+            2.705295591316117
+          ],
+          [
+            13.0,
+            "FEV1",
+            1.7209937727884979
+          ],
+          [
+            13.0,
+            "PRO",
+            2.3100147414495855
+          ],
+          [
+            14.0,
+            "PRO",
+            2.564259827827194
+          ],
+          [
+            15.0,
+            "FEV1",
+            1.939264408677578
+          ],
+          [
+            16.0,
+            "FEV1",
+            1.6835134373290699
+          ],
+          [
+            16.0,
+            "PRO",
+            2.9809066490494276
+          ],
+          [
+            17.0,
+            "FEV1",
+            1.9310345596867684
+          ],
+          [
+            17.0,
+            "PRO",
+            2.845671968844312
+          ],
+          [
+            18.0,
+            "FEV1",
+            1.7208222246883387
+          ],
+          [
+            18.0,
+            "PRO",
+            2.8493386965622745
+          ],
+          [
+            19.0,
+            "FEV1",
+            1.822154435178133
+          ],
+          [
+            19.0,
+            "PRO",
+            2.6529379953343906
+          ],
+          [
+            20.0,
+            "FEV1",
+            1.895802899882215
+          ],
+          [
+            21.0,
+            "PRO",
+            1.9054847425179018
+          ],
+          [
+            22.0,
+            "FEV1",
+            2.009486800541412
+          ],
+          [
+            22.0,
+            "PRO",
+            2.17555601300706
+          ],
+          [
+            23.0,
+            "FEV1",
+            1.7282638415200542
+          ],
+          [
+            23.0,
+            "PRO",
+            2.6189917092360586
+          ],
+          [
+            24.0,
+            "FEV1",
+            1.874772511809929
+          ],
+          [
+            24.0,
+            "PRO",
+            2.414013340497874
+          ],
+          [
+            25.0,
+            "FEV1",
+            2.077340839428694
+          ],
+          [
+            26.0,
+            "FEV1",
+            1.9055778815240403
+          ],
+          [
+            26.0,
+            "PRO",
+            2.546453015427605
+          ]
+        ],
+        "subject": "s003",
+        "trt": 0.0
+      },
+      {
+        "eta": [
+          0.021168001208980082,
+          -0.1960930862590836
+        ],
+        "nll": 796.7492739706871,
+        "records": [
+          [
+            1.0,
+            "FEV1",
+            3.0241233128788094
+          ],
+          [
+            1.0,
+            "PRO",
+            2.249940285851687
+          ],
+          [
+            2.0,
+            "FEV1",
+            3.016273460088322
+          ],
+          [
+            2.0,
+            "PRO",
+            2.443985627653454
+          ],
+          [
+            3.0,
+            "FEV1",
+            2.912645799137327
+          ],
+          [
+            3.0,
+            "PRO",
+            2.275470897096789
+          ],
+          [
+            4.0,
+            "FEV1",
+            2.820412604535559
+          ],
+          [
+            4.0,
+            "PRO",
+            2.7251345984113233
+          ],
+          [
+            5.0,
+            "FEV1",
+            2.952788420617348
+          ],
+          [
+            6.0,
+            "FEV1",
+            2.8278355665743353
+          ],
+          [
+            6.0,
+            "PRO",
+            2.8761666791312273
+          ],
+          [
+            7.0,
+            "PRO",
+            3.1638619712574343
+          ],
+          [
+            8.0,
+            "FEV1",
+            2.8405663767772706
+          ],
+          [
+            8.0,
+            "PRO",
+            2.5969534684256708
+          ],
+          [
+            9.0,
+            "FEV1",
+            3.0518628360038647
+          ],
+          [
+            9.0,
+            "PRO",
+            2.4217878635911334
+          ],
+          [
+            10.0,
+            "FEV1",
+            2.940816696705272
+          ],
+          [
+            11.0,
+            "FEV1",
+            2.8752910110243306
+          ],
+          [
+            11.0,
+            "PRO",
+            2.70134724423698
+          ],
+          [
+            12.0,
+            "FEV1",
+            2.8551957822971104
+          ],
+          [
+            12.0,
+            "PRO",
+            3.1081597811914077
+          ],
+          [
+            13.0,
+            "FEV1",
+            3.022446624735163
+          ],
+          [
+            13.0,
+            "PRO",
+            2.7532386912612434
+          ],
+          [
+            14.0,
+            "PRO",
+            2.9503851802926806
+          ],
+          [
+            15.0,
+            "FEV1",
+            3.1199891888264992
+          ],
+          [
+            16.0,
+            "FEV1",
+            2.9962899427079854
+          ],
+          [
+            16.0,
+            "PRO",
+            2.6815519378063777
+          ],
+          [
+            17.0,
+            "FEV1",
+            3.0452002899199826
+          ],
+          [
+            17.0,
+            "PRO",
+            2.835442922694058
+          ],
+          [
+            18.0,
+            "FEV1",
+            2.9391973639392854
+          ],
+          [
+            18.0,
+            "PRO",
+            2.6426140809440994
+          ],
+          [
+            19.0,
+            "FEV1",
+            2.7276258050610367
+          ],
+          [
+            19.0,
+            "PRO",
+            2.987931971973169
+          ],
+          [
+            20.0,
+            "FEV1",
+            2.795413141442931
+          ],
+          [
+            21.0,
+            "PRO",
+            2.5443211248654705
+          ],
+          [
+            22.0,
+            "FEV1",
+            3.0794622560855367
+          ],
+          [
+            22.0,
+            "PRO",
+            2.587568578525269
+          ],
+          [
+            23.0,
+            "FEV1",
+            2.9815090568312255
+          ],
+          [
+            23.0,
+            "PRO",
+            2.3079013380396076
+          ],
+          [
+            24.0,
+            "FEV1",
+            3.0885920441061705
+          ],
+          [
+            24.0,
+            "PRO",
+            2.588893717152875
+          ],
+          [
+            25.0,
+            "FEV1",
+            3.092025315057812
+          ],
+          [
+            26.0,
+            "FEV1",
+            3.1876909508455276
+          ],
+          [
+            26.0,
+            "PRO",
+            2.48615775576302
+          ]
+        ],
+        "subject": "s004",
+        "trt": 0.0
+      },
+      {
+        "eta": [
+          -0.11352037429618922,
+          0.08509865563896787
+        ],
+        "nll": 638.639068865104,
+        "records": [
+          [
+            1.0,
+            "FEV1",
+            2.8392137119461553
+          ],
+          [
+            1.0,
+            "PRO",
+            2.161017314987813
+          ],
+          [
+            2.0,
+            "FEV1",
+            2.5478835571434115
+          ],
+          [
+            2.0,
+            "PRO",
+            2.8683849650717854
+          ],
+          [
+            3.0,
+            "FEV1",
+            2.395606132584323
+          ],
+          [
+            3.0,
+            "PRO",
+            3.1271287082524957
+          ],
+          [
+            4.0,
+            "FEV1",
+            2.509190321958647
+          ],
+          [
+            4.0,
+            "PRO",
+            2.8013241312929837
+          ],
+          [
+            5.0,
+            "FEV1",
+            2.656358143990203
+          ],
+          [
+            6.0,
+            "FEV1",
+            2.503452891442598
+          ],
+          [
+            6.0,
+            "PRO",
+            2.9204544714947396
+          ],
+          [
+            7.0,
+            "PRO",
+            2.9533436976140384
+          ],
+          [
+            8.0,
+            "FEV1",
+            2.3005859769296912
+          ],
+          [
+            8.0,
+            "PRO",
+            3.146279291264823
+          ],
+          [
+            9.0,
+            "FEV1",
+            2.5502133641953346
+          ],
+          [
+            9.0,
+            "PRO",
+            2.891165944909087
+          ],
+          [
+            10.0,
+            "FEV1",
+            2.552851696330369
+          ],
+          [
+            11.0,
+            "FEV1",
+            2.7690030697505725
+          ],
+          [
+            11.0,
+            "PRO",
+            2.638549389140356
+          ],
+          [
+            12.0,
+            "FEV1",
+            2.4847868672700053
+          ],
+          [
+            12.0,
+            "PRO",
+            3.1871513333796173
+          ],
+          [
+            13.0,
+            "FEV1",
+            2.5744524705818854
+          ],
+          [
+            13.0,
+            "PRO",
+            3.0259371473882086
+          ],
+          [
+            14.0,
+            "PRO",
+            2.761585927587749
+          ],
+          [
+            15.0,
+            "FEV1",
+            2.739732099426515
+          ],
+          [
+            16.0,
+            "FEV1",
+            2.66184973028207
+          ],
+          [
+            16.0,
+            "PRO",
+            2.5217874681254053
+          ],
+          [
+            17.0,
+            "FEV1",
+            2.942026745951281
+          ],
+          [
+            17.0,
+            "PRO",
+            2.1754482907376267
+          ],
+          [
+            18.0,
+            "FEV1",
+            2.7444508701133703
+          ],
+          [
+            18.0,
+            "PRO",
+            2.1497855039306404
+          ],
+          [
+            19.0,
+            "FEV1",
+            2.6095264212961786
+          ],
+          [
+            19.0,
+            "PRO",
+            2.0371212114217867
+          ],
+          [
+            20.0,
+            "FEV1",
+            2.948255741469168
+          ],
+          [
+            21.0,
+            "PRO",
+            2.4212356641838015
+          ],
+          [
+            22.0,
+            "FEV1",
+            2.6239603854999602
+          ],
+          [
+            22.0,
+            "PRO",
+            2.852402063213124
+          ],
+          [
+            23.0,
+            "FEV1",
+            2.553178721510278
+          ],
+          [
+            23.0,
+            "PRO",
+            2.5864908469409356
+          ],
+          [
+            24.0,
+            "FEV1",
+            2.8995112125765905
+          ],
+          [
+            24.0,
+            "PRO",
+            2.612543495261869
+          ],
+          [
+            25.0,
+            "FEV1",
+            2.6194955795650015
+          ],
+          [
+            26.0,
+            "FEV1",
+            2.7797171074090663
+          ],
+          [
+            26.0,
+            "PRO",
+            2.5474972720466895
+          ]
+        ],
+        "subject": "s005",
+        "trt": 0.0
+      },
+      {
+        "eta": [
+          -0.14383864119947076,
+          0.28805108599510976
+        ],
+        "nll": 94.10173663246772,
+        "records": [
+          [
+            1.0,
+            "FEV1",
+            2.2698318619220963
+          ],
+          [
+            1.0,
+            "PRO",
+            2.3155249406231837
+          ],
+          [
+            2.0,
+            "FEV1",
+            2.023276655244657
+          ],
+          [
+            2.0,
+            "PRO",
+            3.506286714727004
+          ],
+          [
+            3.0,
+            "FEV1",
+            1.8410616929807846
+          ],
+          [
+            3.0,
+            "PRO",
+            2.9356201004059987
+          ],
+          [
+            4.0,
+            "FEV1",
+            2.125938030759946
+          ],
+          [
+            4.0,
+            "PRO",
+            2.5708879493899577
+          ],
+          [
+            5.0,
+            "FEV1",
+            1.971025388708175
+          ],
+          [
+            6.0,
+            "FEV1",
+            2.0011554310036135
+          ],
+          [
+            6.0,
+            "PRO",
+            2.565855032789391
+          ],
+          [
+            7.0,
+            "PRO",
+            2.670758806354845
+          ],
+          [
+            8.0,
+            "FEV1",
+            2.159951997408102
+          ],
+          [
+            8.0,
+            "PRO",
+            2.502534128044066
+          ],
+          [
+            9.0,
+            "FEV1",
+            2.044639308569511
+          ],
+          [
+            9.0,
+            "PRO",
+            2.5554971936995186
+          ],
+          [
+            10.0,
+            "FEV1",
+            2.006931564237207
+          ],
+          [
+            11.0,
+            "FEV1",
+            2.1782948716113517
+          ],
+          [
+            11.0,
+            "PRO",
+            2.2047524085369177
+          ],
+          [
+            12.0,
+            "FEV1",
+            2.2707411092847125
+          ],
+          [
+            12.0,
+            "PRO",
+            2.411240558499693
+          ],
+          [
+            13.0,
+            "FEV1",
+            2.0742433306899355
+          ],
+          [
+            13.0,
+            "PRO",
+            2.52307463961704
+          ],
+          [
+            14.0,
+            "PRO",
+            2.6162854196946386
+          ],
+          [
+            15.0,
+            "FEV1",
+            2.224452884445912
+          ],
+          [
+            16.0,
+            "FEV1",
+            2.095637108978878
+          ],
+          [
+            16.0,
+            "PRO",
+            2.8015913946809645
+          ],
+          [
+            17.0,
+            "FEV1",
+            2.11300440495249
+          ],
+          [
+            17.0,
+            "PRO",
+            2.58186897397844
+          ],
+          [
+            18.0,
+            "FEV1",
+            1.9648378259895605
+          ],
+          [
+            18.0,
+            "PRO",
+            2.711019169195477
+          ],
+          [
+            19.0,
+            "FEV1",
+            2.238090972443388
+          ],
+          [
+            19.0,
+            "PRO",
+            2.823177205980716
+          ],
+          [
+            20.0,
+            "FEV1",
+            1.9871897771486873
+          ],
+          [
+            21.0,
+            "PRO",
+            2.2461178528775116
+          ],
+          [
+            22.0,
+            "FEV1",
+            2.2227384555367076
+          ],
+          [
+            22.0,
+            "PRO",
+            2.5807437241503175
+          ],
+          [
+            23.0,
+            "FEV1",
+            2.2183761410490566
+          ],
+          [
+            23.0,
+            "PRO",
+            2.921924813022214
+          ],
+          [
+            24.0,
+            "FEV1",
+            2.1351472694889218
+          ],
+          [
+            24.0,
+            "PRO",
+            3.10960120643005
+          ],
+          [
+            25.0,
+            "FEV1",
+            2.061474220048718
+          ],
+          [
+            26.0,
+            "FEV1",
+            1.9257931744401118
+          ],
+          [
+            26.0,
+            "PRO",
+            2.9004936135974826
+          ]
+        ],
+        "subject": "s006",
+        "trt": 0.0
+      },
+      {
+        "eta": [
+          -0.04191232472983888,
+          0.22617067630299137
+        ],
+        "nll": 59.93969896965991,
+        "records": [
+          [
+            1.0,
+            "FEV1",
+            2.1384227822223223
+          ],
+          [
+            1.0,
+            "PRO",
+            1.9622733618505457
+          ],
+          [
+            2.0,
+            "FEV1",
+            1.7200364316144463
+          ],
+          [
+            2.0,
+            "PRO",
+            2.41786392918379
+          ],
+          [
+            3.0,
+            "FEV1",
+            1.9806773510943805
+          ],
+          [
+            3.0,
+            "PRO",
+            2.261956580403617
+          ],
+          [
+            4.0,
+            "FEV1",
+            1.9528153620990796
+          ],
+          [
+            4.0,
+            "PRO",
+            2.19050212179255
+          ],
+          [
+            5.0,
+            "FEV1",
+            2.116617847165903
+          ],
+          [
+            6.0,
+            "FEV1",
+            2.1089107961316564
+          ],
+          [
+            6.0,
+            "PRO",
+            2.0475149615468444
+          ],
+          [
+            7.0,
+            "PRO",
+            2.100239249885061
+          ],
+          [
+            8.0,
+            "FEV1",
+            1.968599963437325
+          ],
+          [
+            8.0,
+            "PRO",
+            2.2689868578743746
+          ],
+          [
+            9.0,
+            "FEV1",
+            1.9243225002733673
+          ],
+          [
+            9.0,
+            "PRO",
+            2.132618397344856
+          ],
+          [
+            10.0,
+            "FEV1",
+            2.0174029047837045
+          ],
+          [
+            11.0,
+            "FEV1",
+            2.0446844904715964
+          ],
+          [
+            11.0,
+            "PRO",
+            2.016495534660041
+          ],
+          [
+            12.0,
+            "FEV1",
+            2.240091424382103
+          ],
+          [
+            12.0,
+            "PRO",
+            2.108594017502829
+          ],
+          [
+            13.0,
+            "FEV1",
+            2.1598230820213793
+          ],
+          [
+            13.0,
+            "PRO",
+            1.7289907282442736
+          ],
+          [
+            14.0,
+            "PRO",
+            2.3816112733595745
+          ],
+          [
+            15.0,
+            "FEV1",
+            1.8640816819554835
+          ],
+          [
+            16.0,
+            "FEV1",
+            1.8281070911706756
+          ],
+          [
+            16.0,
+            "PRO",
+            2.3144546592160617
+          ],
+          [
+            17.0,
+            "FEV1",
+            1.8579625869656298
+          ],
+          [
+            17.0,
+            "PRO",
+            1.970103176335908
+          ],
+          [
+            18.0,
+            "FEV1",
+            2.1468276896784193
+          ],
+          [
+            18.0,
+            "PRO",
+            2.2324580299184027
+          ],
+          [
+            19.0,
+            "FEV1",
+            1.9339261173129445
+          ],
+          [
+            19.0,
+            "PRO",
+            2.2768002970098182
+          ],
+          [
+            20.0,
+            "FEV1",
+            1.9153129263757378
+          ],
+          [
+            21.0,
+            "PRO",
+            1.7144271652464487
+          ],
+          [
+            22.0,
+            "FEV1",
+            1.9069083842816517
+          ],
+          [
+            22.0,
+            "PRO",
+            2.2882506380806387
+          ],
+          [
+            23.0,
+            "FEV1",
+            1.9814557212230688
+          ],
+          [
+            23.0,
+            "PRO",
+            1.7724777767382573
+          ],
+          [
+            24.0,
+            "FEV1",
+            1.8861866713161832
+          ],
+          [
+            24.0,
+            "PRO",
+            2.18104888723875
+          ],
+          [
+            25.0,
+            "FEV1",
+            1.9394144241605642
+          ],
+          [
+            26.0,
+            "FEV1",
+            2.0603556072316467
+          ],
+          [
+            26.0,
+            "PRO",
+            1.9717779812285152
+          ]
+        ],
+        "subject": "s007",
+        "trt": 1.0
+      },
+      {
+        "eta": [
+          0.09854798980781836,
+          -0.04365001014258406
+        ],
+        "nll": 340.65602441452063,
+        "records": [
+          [
+            1.0,
+            "FEV1",
+            1.4770661991287901
+          ],
+          [
+            1.0,
+            "PRO",
+            2.3077831364703574
+          ],
+          [
+            2.0,
+            "FEV1",
+            1.3063778001888309
+          ],
+          [
+            2.0,
+            "PRO",
+            2.778985148669367
+          ],
+          [
+            3.0,
+            "FEV1",
+            1.72722126464862
+          ],
+          [
+            3.0,
+            "PRO",
+            2.6319139472763387
+          ],
+          [
+            4.0,
+            "FEV1",
+            1.4007773939734893
+          ],
+          [
+            4.0,
+            "PRO",
+            2.5523975415492615
+          ],
+          [
+            5.0,
+            "FEV1",
+            1.3495925197074623
+          ],
+          [
+            6.0,
+            "FEV1",
+            1.6422033674144505
+          ],
+          [
+            6.0,
+            "PRO",
+            2.316361495180309
+          ],
+          [
+            7.0,
+            "PRO",
+            2.4708304299886974
+          ],
+          [
+            8.0,
+            "FEV1",
+            1.3364735968659722
+          ],
+          [
+            8.0,
+            "PRO",
+            2.6330056879029513
+          ],
+          [
+            9.0,
+            "FEV1",
+            1.4451298774242658
+          ],
+          [
+            9.0,
+            "PRO",
+            2.50098692373583
+          ],
+          [
+            10.0,
+            "FEV1",
+            1.7567460051956258
+          ],
+          [
+            11.0,
+            "FEV1",
+            1.2427123978067927
+          ],
+          [
+            11.0,
+            "PRO",
+            2.7659447925263883
+          ],
+          [
+            12.0,
+            "FEV1",
+            1.208137340207883
+          ],
+          [
+            12.0,
+            "PRO",
+            2.873209381171343
+          ],
+          [
+            13.0,
+            "FEV1",
+            1.2545434035363774
+          ],
+          [
+            13.0,
+            "PRO",
+            3.153655630448192
+          ],
+          [
+            14.0,
+            "PRO",
+            3.0055421430843974
+          ],
+          [
+            15.0,
+            "FEV1",
+            1.4178003994077182
+          ],
+          [
+            16.0,
+            "FEV1",
+            1.2571303949153156
+          ],
+          [
+            16.0,
+            "PRO",
+            3.158036283352868
+          ],
+          [
+            17.0,
+            "FEV1",
+            1.4098233321139575
+          ],
+          [
+            17.0,
+            "PRO",
+            3.357893949069224
+          ],
+          [
+            18.0,
+            "FEV1",
+            1.2709022610459957
+          ],
+          [
+            18.0,
+            "PRO",
+            3.2028123198740226
+          ],
+          [
+            19.0,
+            "FEV1",
+            1.2670569393867512
+          ],
+          [
+            19.0,
+            "PRO",
+            2.759428635722436
+          ],
+          [
+            20.0,
+            "FEV1",
+            1.295648969976708
+          ],
+          [
+            21.0,
+            "PRO",
+            3.3563660893512366
+          ],
+          [
+            22.0,
+            "FEV1",
+            1.3190494349765016
+          ],
+          [
+            22.0,
+            "PRO",
+            3.175787724114715
+          ],
+          [
+            23.0,
+            "FEV1",
+            0.9333880389587963
+          ],
+          [
+            23.0,
+            "PRO",
+            3.31283521583189
+          ],
+          [
+            24.0,
+            "FEV1",
+            1.153879971241414
+          ],
+          [
+            24.0,
+            "PRO",
+            2.7185320502663055
+          ],
+          [
+            25.0,
+            "FEV1",
+            1.3182699757564427
+          ],
+          [
+            26.0,
+            "FEV1",
+            1.216439367935718
+          ],
+          [
+            26.0,
+            "PRO",
+            3.277921153442548
+          ]
+        ],
+        "subject": "s008",
+        "trt": 1.0
+      },
+      {
+        "eta": [
+          0.14840373699350726,
+          -0.27333907856540307
+        ],
+        "nll": 102.28559685949409,
+        "records": [
+          [
+            1.0,
+            "FEV1",
+            1.553967512637948
+          ],
+          [
+            1.0,
+            "PRO",
+            2.5269040340548323
+          ],
+          [
+            2.0,
+            "FEV1",
+            1.9174153076466691
+          ],
+          [
+            2.0,
+            "PRO",
+            2.3566386679707265
+          ],
+          [
+            3.0,
+            "FEV1",
+            1.5897950578315816
+          ],
+          [
+            3.0,
+            "PRO",
+            2.561843759104755
+          ],
+          [
+            4.0,
+            "FEV1",
+            1.8044093536775867
+          ],
+          [
+            4.0,
+            "PRO",
+            2.7260029136629296
+          ],
+          [
+            5.0,
+            "FEV1",
+            1.5376625190617448
+          ],
+          [
+            6.0,
+            "FEV1",
+            1.7326669983802832
+          ],
+          [
+            6.0,
+            "PRO",
+            2.3321092051905534
+          ],
+          [
+            7.0,
+            "PRO",
+            3.063107455092294
+          ],
+          [
+            8.0,
+            "FEV1",
+            1.8339484629769531
+          ],
+          [
+            8.0,
+            "PRO",
+            2.7173485045318704
+          ],
+          [
+            9.0,
+            "FEV1",
+            1.7290442157334855
+          ],
+          [
+            9.0,
+            "PRO",
+            2.641804909278373
+          ],
+          [
+            10.0,
+            "FEV1",
+            1.8591720032629433
+          ],
+          [
+            11.0,
+            "FEV1",
+            1.839900914830714
+          ],
+          [
+            11.0,
+            "PRO",
+            2.590577279811321
+          ],
+          [
+            12.0,
+            "FEV1",
+            1.8085800128387919
+          ],
+          [
+            12.0,
+            "PRO",
+            2.576291586131303
+          ],
+          [
+            13.0,
+            "FEV1",
+            1.6814476738356892
+          ],
+          [
+            13.0,
+            "PRO",
+            2.4536263752168352
+          ],
+          [
+            14.0,
+            "PRO",
+            2.2689687606472173
+          ],
+          [
+            15.0,
+            "FEV1",
+            1.7926412826102092
+          ],
+          [
+            16.0,
+            "FEV1",
+            1.6153993488326195
+          ],
+          [
+            16.0,
+            "PRO",
+            2.750996740935296
+          ],
+          [
+            17.0,
+            "FEV1",
+            1.7863517460039489
+          ],
+          [
+            17.0,
+            "PRO",
+            2.3427733544135214
+          ],
+          [
+            18.0,
+            "FEV1",
+            1.5145453347076554
+          ],
+          [
+            18.0,
+            "PRO",
+            2.7354598986536773
+          ],
+          [
+            19.0,
+            "FEV1",
+            1.7991775565661052
+          ],
+          [
+            19.0,
+            "PRO",
+            2.6022345217168437
+          ],
+          [
+            20.0,
+            "FEV1",
+            1.8316912076480456
+          ],
+          [
+            21.0,
+            "PRO",
+            2.6247075983579253
+          ],
+          [
+            22.0,
+            "FEV1",
+            1.7226268425366933
+          ],
+          [
+            22.0,
+            "PRO",
+            2.4132970456985903
+          ],
+          [
+            23.0,
+            "FEV1",
+            1.623357738074655
+          ],
+          [
+            23.0,
+            "PRO",
+            2.7535594318554897
+          ],
+          [
+            24.0,
+            "FEV1",
+            1.6651930637145982
+          ],
+          [
+            24.0,
+            "PRO",
+            2.7650385245443747
+          ],
+          [
+            25.0,
+            "FEV1",
+            1.6557270261807044
+          ],
+          [
+            26.0,
+            "FEV1",
+            1.6350951944381438
+          ],
+          [
+            26.0,
+            "PRO",
+            2.7820273705637484
+          ]
+        ],
+        "subject": "s009",
+        "trt": 1.0
+      },
+      {
+        "eta": [
+          0.061817772786263485,
+          -0.2517214587229357
+        ],
+        "nll": -0.3532047826061116,
+        "records": [
+          [
+            1.0,
+            "FEV1",
+            2.1090401481841856
+          ],
+          [
+            1.0,
+            "PRO",
+            2.447875359177717
+          ],
+          [
+            2.0,
+            "FEV1",
+            2.0607918838904467
+          ],
+          [
+            2.0,
+            "PRO",
+            2.0034974801121197
+          ],
+          [
+            3.0,
+            "FEV1",
+            2.07971633385145
+          ],
+          [
+            3.0,
+            "PRO",
+            2.0140704745866964
+          ],
+          [
+            4.0,
+            "FEV1",
+            2.10796958966023
+          ],
+          [
+            4.0,
+            "PRO",
+            2.107590678057853
+          ],
+          [
+            5.0,
+            "FEV1",
+            2.2129247652169437
+          ],
+          [
+            6.0,
+            "FEV1",
+            2.258450995579666
+          ],
+          [
+            6.0,
+            "PRO",
+            1.947827505258335
+          ],
+          [
+            7.0,
+            "PRO",
+            2.183689849799745
+          ],
+          [
+            8.0,
+            "FEV1",
+            2.314200727468267
+          ],
+          [
+            8.0,
+            "PRO",
+            1.8086473221497434
+          ],
+          [
+            9.0,
+            "FEV1",
+            2.2940399548671513
+          ],
+          [
+            9.0,
+            "PRO",
+            1.450886621681865
+          ],
+          [
+            10.0,
+            "FEV1",
+            1.997053665569116
+          ],
+          [
+            11.0,
+            "FEV1",
+            1.9846262437184146
+          ],
+          [
+            11.0,
+            "PRO",
+            1.9543514659649774
+          ],
+          [
+            12.0,
+            "FEV1",
+            2.13087093417551
+          ],
+          [
+            12.0,
+            "PRO",
+            1.960693234959368
+          ],
+          [
+            13.0,
+            "FEV1",
+            1.9819546788799087
+          ],
+          [
+            13.0,
+            "PRO",
+            2.0392978919848748
+          ],
+          [
+            14.0,
+            "PRO",
+            2.086222528185328
+          ],
+          [
+            15.0,
+            "FEV1",
+            1.9974195677915294
+          ],
+          [
+            16.0,
+            "FEV1",
+            2.037414625107503
+          ],
+          [
+            16.0,
+            "PRO",
+            1.8664465197109787
+          ],
+          [
+            17.0,
+            "FEV1",
+            2.156006234095709
+          ],
+          [
+            17.0,
+            "PRO",
+            2.122481821291204
+          ],
+          [
+            18.0,
+            "FEV1",
+            2.1527702473704022
+          ],
+          [
+            18.0,
+            "PRO",
+            1.7984278243723157
+          ],
+          [
+            19.0,
+            "FEV1",
+            1.9958298139506678
+          ],
+          [
+            19.0,
+            "PRO",
+            1.9392861115034783
+          ],
+          [
+            20.0,
+            "FEV1",
+            2.288854336897762
+          ],
+          [
+            21.0,
+            "PRO",
+            1.39524181683398
+          ],
+          [
+            22.0,
+            "FEV1",
+            2.1395324576849615
+          ],
+          [
+            22.0,
+            "PRO",
+            2.012050881484549
+          ],
+          [
+            23.0,
+            "FEV1",
+            2.113952503389218
+          ],
+          [
+            23.0,
+            "PRO",
+            2.2025884442643826
+          ],
+          [
+            24.0,
+            "FEV1",
+            1.9426679753034777
+          ],
+          [
+            24.0,
+            "PRO",
+            1.8915584383768547
+          ],
+          [
+            25.0,
+            "FEV1",
+            2.177235241385824
+          ],
+          [
+            26.0,
+            "FEV1",
+            2.151328385501596
+          ],
+          [
+            26.0,
+            "PRO",
+            1.9975814428530403
+          ]
+        ],
+        "subject": "s010",
+        "trt": 1.0
+      },
+      {
+        "eta": [
+          -0.08160316663340546,
+          0.0013277093964152355
+        ],
+        "nll": 87.77239611129876,
+        "records": [
+          [
+            1.0,
+            "FEV1",
+            1.2802008172908803
+          ],
+          [
+            1.0,
+            "PRO",
+            2.7790517398963277
+          ],
+          [
+            2.0,
+            "FEV1",
+            1.5369274035819047
+          ],
+          [
+            2.0,
+            "PRO",
+            2.219924504874472
+          ],
+          [
+            3.0,
+            "FEV1",
+            1.3906613485418922
+          ],
+          [
+            3.0,
+            "PRO",
+            2.8720532991571552
+          ],
+          [
+            4.0,
+            "FEV1",
+            1.029335110553643
+          ],
+          [
+            4.0,
+            "PRO",
+            3.0695418834800114
+          ],
+          [
+            5.0,
+            "FEV1",
+            1.4098760735662046
+          ],
+          [
+            6.0,
+            "FEV1",
+            1.392513492268049
+          ],
+          [
+            6.0,
+            "PRO",
+            2.3326957472326737
+          ],
+          [
+            7.0,
+            "PRO",
+            3.1363902532043997
+          ],
+          [
+            8.0,
+            "FEV1",
+            1.2327759003294871
+          ],
+          [
+            8.0,
+            "PRO",
+            2.6454992247653313
+          ],
+          [
+            9.0,
+            "FEV1",
+            0.9715956794074209
+          ],
+          [
+            9.0,
+            "PRO",
+            3.6932216241385194
+          ],
+          [
+            10.0,
+            "FEV1",
+            1.5259924110606562
+          ],
+          [
+            11.0,
+            "FEV1",
+            1.4457120274035589
+          ],
+          [
+            11.0,
+            "PRO",
+            2.754411272154547
+          ],
+          [
+            12.0,
+            "FEV1",
+            1.162540127146602
+          ],
+          [
+            12.0,
+            "PRO",
+            2.8284624585333553
+          ],
+          [
+            13.0,
+            "FEV1",
+            1.3967797772842396
+          ],
+          [
+            13.0,
+            "PRO",
+            2.4738686498916453
+          ],
+          [
+            14.0,
+            "PRO",
+            2.5706248104544263
+          ],
+          [
+            15.0,
+            "FEV1",
+            1.4444528995639283
+          ],
+          [
+            16.0,
+            "FEV1",
+            1.4053157011308364
+          ],
+          [
+            16.0,
+            "PRO",
+            2.878708386784657
+          ],
+          [
+            17.0,
+            "FEV1",
+            1.4173620582339126
+          ],
+          [
+            17.0,
+            "PRO",
+            2.7807112363185524
+          ],
+          [
+            18.0,
+            "FEV1",
+            1.4364157162653204
+          ],
+          [
+            18.0,
+            "PRO",
+            2.59167990518826
+          ],
+          [
+            19.0,
+            "FEV1",
+            1.2241641200725903
+          ],
+          [
+            19.0,
+            "PRO",
+            2.6011956078225706
+          ],
+          [
+            20.0,
+            "FEV1",
+            1.3331147251714015
+          ],
+          [
+            21.0,
+            "PRO",
+            2.8736069623835863
+          ],
+          [
+            22.0,
+            "FEV1",
+            1.2325683325281807
+          ],
+          [
+            22.0,
+            "PRO",
+            2.8479379177767257
+          ],
+          [
+            23.0,
+            "FEV1",
+            1.2811630280900794
+          ],
+          [
+            23.0,
+            "PRO",
+            2.6791949804711424
+          ],
+          [
+            24.0,
+            "FEV1",
+            1.137873807791103
+          ],
+          [
+            24.0,
+            "PRO",
+            2.969123573762249
+          ],
+          [
+            25.0,
+            "FEV1",
+            1.3691242617924515
+          ],
+          [
+            26.0,
+            "FEV1",
+            1.3273256378814258
+          ],
+          [
+            26.0,
+            "PRO",
+            2.7472946643710543
+          ]
+        ],
+        "subject": "s011",
+        "trt": 1.0
+      },
+      {
+        "eta": [
+          -0.14999853098260552,
+          0.2531561876197476
+        ],
+        "nll": 331.2639326144298,
+        "records": [
+          [
+            1.0,
+            "FEV1",
+            2.6155263133585747
+          ],
+          [
+            1.0,
+            "PRO",
+            2.2413476055600667
+          ],
+          [
+            2.0,
+            "FEV1",
+            2.149225307116883
+          ],
+          [
+            2.0,
+            "PRO",
+            2.2870429536408885
+          ],
+          [
+            3.0,
+            "FEV1",
+            2.3089690103600353
+          ],
+          [
+            3.0,
+            "PRO",
+            2.2322792943341083
+          ],
+          [
+            4.0,
+            "FEV1",
+            2.499046721360085
+          ],
+          [
+            4.0,
+            "PRO",
+            2.2085839898069293
+          ],
+          [
+            5.0,
+            "FEV1",
+            2.3722807586667773
+          ],
+          [
+            6.0,
+            "FEV1",
+            2.2080733309514162
+          ],
+          [
+            6.0,
+            "PRO",
+            2.5282979921304074
+          ],
+          [
+            7.0,
+            "PRO",
+            2.5081917877921653
+          ],
+          [
+            8.0,
+            "FEV1",
+            2.4719946461660802
+          ],
+          [
+            8.0,
+            "PRO",
+            2.2735894569302033
+          ],
+          [
+            9.0,
+            "FEV1",
+            2.500480009469254
+          ],
+          [
+            9.0,
+            "PRO",
+            1.8499868942753044
+          ],
+          [
+            10.0,
+            "FEV1",
+            2.502393742287318
+          ],
+          [
+            11.0,
+            "FEV1",
+            2.4421736885520966
+          ],
+          [
+            11.0,
+            "PRO",
+            2.491844553882164
+          ],
+          [
+            12.0,
+            "FEV1",
+            2.349560175863543
+          ],
+          [
+            12.0,
+            "PRO",
+            2.1769155077689133
+          ],
+          [
+            13.0,
+            "FEV1",
+            2.4814783566815435
+          ],
+          [
+            13.0,
+            "PRO",
+            2.1454223036263964
+          ],
+          [
+            14.0,
+            "PRO",
+            1.9457389181942155
+          ],
+          [
+            15.0,
+            "FEV1",
+            2.4074942889126953
+          ],
+          [
+            16.0,
+            "FEV1",
+            2.3641918612385604
+          ],
+          [
+            16.0,
+            "PRO",
+            2.3435696058011866
+          ],
+          [
+            17.0,
+            "FEV1",
+            2.577289177943956
+          ],
+          [
+            17.0,
+            "PRO",
+            2.4347732647343974
+          ],
+          [
+            18.0,
+            "FEV1",
+            2.4267423908249417
+          ],
+          [
+            18.0,
+            "PRO",
+            2.269725709759465
+          ],
+          [
+            19.0,
+            "FEV1",
+            2.5651867213675787
+          ],
+          [
+            19.0,
+            "PRO",
+            2.5164668625791133
+          ],
+          [
+            20.0,
+            "FEV1",
+            2.3773001172798858
+          ],
+          [
+            21.0,
+            "PRO",
+            2.573674396720919
+          ],
+          [
+            22.0,
+            "FEV1",
+            2.039779567908538
+          ],
+          [
+            22.0,
+            "PRO",
+            2.6755879223986776
+          ],
+          [
+            23.0,
+            "FEV1",
+            2.173557493418424
+          ],
+          [
+            23.0,
+            "PRO",
+            2.708538583716684
+          ],
+          [
+            24.0,
+            "FEV1",
+            2.4704173556528537
+          ],
+          [
+            24.0,
+            "PRO",
+            2.02031817149105
+          ],
+          [
+            25.0,
+            "FEV1",
+            2.215223433963095
+          ],
+          [
+            26.0,
+            "FEV1",
+            2.354894335834111
+          ],
+          [
+            26.0,
+            "PRO",
+            2.7789434914959648
+          ]
+        ],
+        "subject": "s012",
+        "trt": 1.0
+      }
+    ]
+  }
+}
