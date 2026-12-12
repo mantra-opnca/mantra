@@ -172,10 +172,19 @@ its density. So the stage takes:
 `validation/saem/README.md` section 7 is the evidence. Every other record family is refused, and
 the refusal says what is missing. A censored record on any other likelihood (its own censored slot)
 and a censored aggregate record are refused. So are negative binomial, Bernoulli, exponential TTE,
-the discrete library families, mixed, observed-lag and hidden-Markov likelihoods: the surrogate can
-score their records, but the stage's recovery on them is not shown. A hidden-Markov likelihood is
-also a subject-level forward-algorithm marginal, not a sum of record terms. Continuous library
-families and user-defined likelihoods are taken, as they were.
+the discrete library families, mixed and observed-lag likelihoods: the surrogate can score their
+records, but the stage's recovery on them is not shown. Continuous library families and
+user-defined likelihoods are taken, as they were.
+
+Hidden-Markov likelihoods are taken too (issue #404). A chain's forward-algorithm marginal is a
+subject-level term, not a sum of record terms, and every reader here takes a subject's whole
+observation term: the sampler's target, the importance weights and the surrogate's joint pass.
+`crates/mantra-fit/tests/hidden_markov_em.rs` holds the importance-sampling evaluation to an
+independent quadrature of a chain's exact marginal. The stages' recovery on a chain is not yet
+shown; it is part of issue #308. Probed on the hidden-chain studies' stalled data sets, SAEM
+completed its schedule without passing its stationarity test
+(`validation/multimodal_conditionals`, "Other methods at the stalls"). The iterative two-stage
+stage keeps its refusal: its spread term is not derived for a chain.
 
 On counts, a walk can reach a clearance where the rate underflows to zero in `f64`, though the true
 rate (about `1e-400`) is positive and the record's negative log-likelihood finite. That evaluation

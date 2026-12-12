@@ -109,7 +109,10 @@ quadrature of the exact marginal (`validation/saem/README.md` section 7), by SAE
 importance-sampling EM alike (issue #356 lifted the latter's `poisson` refusal: a custom likelihood's
 record derivatives are taken in `prediction / s` for `s` a power of two, and every jet's logarithm in
 its value's binary units, `mantra_model::binary_scale`, so `y / lambda^2` no longer overflows at a
-far-tail draw); every other censored or discrete family is refused naming what is not shown. The
+far-tail draw); hidden chains are taken by both (issue #404: every reader takes a subject's whole
+forward marginal, and the importance evaluation is held to an independent quadrature in
+`tests/hidden_markov_em.rs`; recovery on a chain is part of issue #308); every other censored or
+discrete family is refused naming what is not shown. The
 **Louis information**
 (`InformationKind::CompleteDataLouis`, `mantra-information`'s `louis.rs`; `mantra information
 --kind complete_data_louis --louis-request`) is the exact marginal likelihood's observed

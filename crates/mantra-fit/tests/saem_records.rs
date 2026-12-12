@@ -464,21 +464,12 @@ fn the_draw_m_step_takes_censored_and_count_records_and_refuses_the_rest_by_name
         load("validation/custom_likelihood/fixtures/one_compartment_negative_binomial.model.json");
     let counts =
         events("validation/custom_likelihood/fixtures/one_compartment_poisson.events.json");
-    let hidden_markov =
-        load("validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json");
-    let chain_events =
-        events("validation/hidden_markov_likelihoods/fixtures/seizure_chain.events.json");
     let (censored_count_plan, censored_counts) = with_a_censored_count();
     for (plan, population, needles) in [
         (
             &negative_binomial,
             &counts,
             &["negative_binomial likelihood", "is not shown"][..],
-        ),
-        (
-            &hidden_markov,
-            &chain_events,
-            &["forward-algorithm", "is not shown"][..],
         ),
         (
             &censored_count_plan,

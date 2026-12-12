@@ -40,8 +40,8 @@ pub(crate) enum Consumer {
     /// term's value and its second-order joint pass at each draw (`covariance: None`). The
     /// closed form reads the draws' moments alone. Censored records on a built-in normal
     /// residual error and `poisson` likelihoods are taken from chains and from importance draws
-    /// (issues #355 and #356, `validation/saem/README.md` section 7); every other record family
-    /// is refused, naming what is not shown.
+    /// (issues #355 and #356, `validation/saem/README.md` section 7), and so are hidden chains
+    /// (issue #404); every other record family is refused, naming what is not shown.
     DrawMStep,
     PosteriorSampling,
     Nonparametric,
@@ -100,10 +100,12 @@ fn draw_m_step_family_refusal(family: LikelihoodFamily) -> Option<&'static str> 
             "an observed-lag likelihood conditions each record on the previous observed record, \
              and the stage's recovery on one is not shown (issue #355)",
         ),
-        LikelihoodFamily::HiddenMarkovLikelihood | LikelihoodFamily::HiddenMarkovMember => Some(
-            "a hidden-Markov likelihood is a subject-level forward-algorithm marginal, not a sum \
-             of record terms, and the stage's recovery on one is not shown (issue #355)",
-        ),
+        // A chain's forward-algorithm marginal is a subject-level term, and every reader here takes
+        // the subject's whole observation term (the sampler's target, the importance weights and
+        // the surrogate's joint pass), never a record's alone. Issue #404 holds the importance
+        // evaluation to an independent quadrature (`tests/hidden_markov_em.rs`); recovery on a
+        // chain is part of issue #308.
+        LikelihoodFamily::HiddenMarkovLikelihood | LikelihoodFamily::HiddenMarkovMember => None,
         LikelihoodFamily::TimeToEvent => Some(
             "a time_to_event record reads its cumulative hazard from the subject's solve, and the \
              stage's recovery on one is not shown (issues #355, #387)",
