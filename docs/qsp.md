@@ -288,7 +288,11 @@ another is refused by name. Its norm is $J^\top W J$ under the fitters' own ridg
 log coordinate, `FitConfig`'s default `1e-6`), so a step of radius one is at most `1e3` chart
 units. Along a direction the data do not see, $J^\top W J$ vanishes and a step of one unit of it
 alone is unbounded: from a Fujita multistart's best start, every trial lay up to `1e14` log
-units out and none was accepted in 60 iterations. The sensitivity-augmented solve takes its own adaptive steps, so its
+units out and none was accepted in 60 iterations. A trial is decided on a value-only solve
+(`rtr_core`'s `trial_value`), its decrease measured against the current point's value from the
+same solve, never against the sensitivity solve's; only an accepted trial is solved again with
+sensitivities, for the gradient and $J^\top W J$ the next step reads, and one whose sensitivity
+solve fails is refused by name in the trace. The sensitivity-augmented solve takes its own adaptive steps, so its
 predictions agree with the plain solve's to the solver's tolerance, not bit for bit: a test holds
 the identity with the Gaussian likelihood at tight tolerances. The covariance is read from
 $J^\top W J$ at the estimate with no ridge: a matrix short of full numerical rank gives no

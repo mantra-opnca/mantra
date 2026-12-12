@@ -353,6 +353,20 @@ impl<'a> WeightedResidualCost<'a> {
         Ok(cost)
     }
 
+    /// The population's cost alone at `z`, from the value-only solve ([`Self::subject_values`]),
+    /// summed as [`Self::evaluate`] sums it; the first failure in subject order fails it.
+    pub fn value(&self, z: &[f64]) -> Result<f64> {
+        let values = self
+            .subject_values(z)?
+            .into_iter()
+            .collect::<Result<Vec<_>>>()?;
+        let mut total = Accumulator::scalar(self.policy.execution.reduction());
+        for value in &values {
+            total.add(value);
+        }
+        Ok(total.finish())
+    }
+
     /// The population's cost at `z`, summed in subject order through the policy's reducer; the
     /// first failure in subject order fails it, so a sum over fewer experiments is never formed.
     pub fn evaluate(&self, z: &[f64]) -> Result<PopulationCost> {
@@ -420,6 +434,12 @@ impl ManifoldObjective for Objective<'_, '_> {
                 note: Some(error.to_string()),
             },
         })
+    }
+
+    /// A trial is decided on the value-only solve; only an accepted one is solved again with
+    /// sensitivities, for the gradient and `J'WJ` the next step reads.
+    fn trial_value(&mut self, natural: &[f64]) -> Option<Result<f64>> {
+        Some(self.cost.value(natural))
     }
 }
 

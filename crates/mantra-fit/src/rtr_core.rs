@@ -65,6 +65,14 @@ pub trait ManifoldObjective {
     /// Evaluates at natural coordinates `x` (the concatenation of the factors' natural values).
     fn evaluate(&mut self, natural: &[f64]) -> Result<ObjectiveEvaluation>;
 
+    /// The value alone at a trial point, for an objective whose value costs less than
+    /// [`Self::evaluate`] (a solve without sensitivities). The trial is accepted or refused on
+    /// it, and only an accepted trial is evaluated in full; an `Err` refuses the trial as a failed
+    /// full evaluation does. `None` (the default) evaluates every trial in full.
+    fn trial_value(&mut self, _natural: &[f64]) -> Option<Result<f64>> {
+        None
+    }
+
     /// A Hessian model of the objective in the chart coordinates at `point` (the chart's curvature
     /// included), used in place of the pulled-back natural Hessian of [`Self::evaluate`]. Asked
     /// once per iteration, at the accepted point only. `None` (the default) keeps the pull-back.
@@ -536,6 +544,8 @@ pub fn minimize_on_manifold(
     let mut natural = natural_of(manifold, &point)?;
     let mut evaluations = 1;
     let mut evaluation = objective.evaluate(&natural)?;
+    // The current point's value from `trial_value`, once asked for (a screened search only).
+    let mut current_screen: Option<f64> = None;
     if evaluation.value.is_none() || !evaluation.feasible {
         return Ok(RtrCoreResult {
             value: evaluation.value.unwrap_or(f64::NAN),
@@ -623,6 +633,8 @@ pub fn minimize_on_manifold(
         let mut accepted = false;
         let mut note = None;
         let mut trial_state: Option<(ProductPoint, Vec<f64>, ObjectiveEvaluation)> = None;
+        let mut accepted_reduction = 0.0;
+        let mut next_screen = None;
         // A step the chart cannot carry (a retraction or its natural values refused) is a refused
         // trial, as an objective that fails at the trial is: the radius shrinks, the search goes on.
         let formed = point
@@ -633,10 +645,45 @@ pub fn minimize_on_manifold(
             Err(error) => note = Some(format!("trial point not formed: {error}")),
             Ok((trial_point, trial_natural)) => {
                 evaluations += 1;
-                match objective.evaluate(&trial_natural) {
+                // A trial with a cheaper value (`trial_value`) is decided on it; only an accepted
+                // one is evaluated in full, for the derivatives the next iteration reads.
+                // The decrease is measured between two values of the same kind: a screened
+                // trial against the current point's screened value (solved once per point), never
+                // against its full value, which differs by the solver's tolerance.
+                let (trial, reference, screened_only) = match objective.trial_value(&trial_natural)
+                {
+                    Some(Ok(value)) => {
+                        if current_screen.is_none() {
+                            evaluations += 1;
+                            current_screen = match objective.trial_value(&natural) {
+                                Some(Ok(v)) if v.is_finite() => Some(v),
+                                _ => None,
+                            };
+                        }
+                        match current_screen {
+                            Some(reference) => (
+                                Ok(ObjectiveEvaluation {
+                                    value: Some(value),
+                                    feasible: true,
+                                    gradient: Vec::new(),
+                                    hessian: None,
+                                    metric: None,
+                                    note: None,
+                                }),
+                                reference,
+                                true,
+                            ),
+                            // The current point has no screened value: decide this trial in full.
+                            None => (objective.evaluate(&trial_natural), pulled.value, false),
+                        }
+                    }
+                    Some(Err(error)) => (Err(error), pulled.value, true),
+                    None => (objective.evaluate(&trial_natural), pulled.value, false),
+                };
+                match trial {
                     Ok(trial) => match (trial.value, trial.feasible) {
                         (Some(value), true) if value.is_finite() => {
-                            let actual = pulled.value - value;
+                            let actual = reference - value;
                             rho = Some(if predicted > 0.0 {
                                 actual / predicted
                             } else if actual > 0.0 {
@@ -646,8 +693,36 @@ pub fn minimize_on_manifold(
                             });
                             accepted = rho.is_some_and(|r| r > crate::DEFAULT_ACCEPTANCE_RATIO)
                                 && actual > 0.0;
-                            if accepted {
+                            if accepted && screened_only {
+                                evaluations += 1;
+                                match objective.evaluate(&trial_natural) {
+                                    Ok(full)
+                                        if full.feasible
+                                            && full.value.is_some_and(f64::is_finite) =>
+                                    {
+                                        trial_state = Some((trial_point, trial_natural, full));
+                                        accepted_reduction = actual;
+                                        next_screen = Some(value);
+                                    }
+                                    Ok(full) => {
+                                        accepted = false;
+                                        note = Some(format!(
+                                            "trial accepted on its value, its full evaluation \
+                                             not evaluable: {}",
+                                            full.note.unwrap_or_else(|| "no value".into())
+                                        ));
+                                    }
+                                    Err(error) => {
+                                        accepted = false;
+                                        note = Some(format!(
+                                            "trial accepted on its value, its full evaluation \
+                                             failed: {error}"
+                                        ));
+                                    }
+                                }
+                            } else if accepted {
                                 trial_state = Some((trial_point, trial_natural, trial));
+                                accepted_reduction = actual;
                             }
                         }
                         (_, false) => {
@@ -661,10 +736,11 @@ pub fn minimize_on_manifold(
                 }
             }
         }
-        let actual_reduction = trial_state
-            .as_ref()
-            .and_then(|(_, _, t)| t.value)
-            .map_or(0.0, |v| pulled.value - v);
+        let actual_reduction = if trial_state.is_some() {
+            accepted_reduction
+        } else {
+            0.0
+        };
         let entry = RtrCoreIteration {
             iteration,
             value: pulled.value,
@@ -720,6 +796,7 @@ pub fn minimize_on_manifold(
             point = next_point;
             natural = next_natural;
             evaluation = next_evaluation;
+            current_screen = next_screen;
         }
         if plateau {
             reason = RtrCoreReason::ObjectivePlateau;
@@ -882,6 +959,139 @@ mod tests {
         assert!(result.iterations[1].radius < first.radius);
         assert!(result.iterations.iter().any(|i| i.accepted));
         assert!(result.value < -(0.0 + 1.0 + 2.0) - 1.0, "{}", result.value);
+    }
+
+    /// Rosenbrock's function on the identity chart, with its exact Hessian: from `(-1.2, 1)` the
+    /// trust region refuses trials along the way, which the screened search must refuse alike.
+    /// `screen` answers `trial_value`; `full` counts full evaluations and fails the one numbered
+    /// `fail_full` (zero-based), if any.
+    struct Rosenbrock {
+        screen: bool,
+        offset: f64,
+        full: usize,
+        fail_full: Option<usize>,
+    }
+
+    impl Rosenbrock {
+        fn value(x: &[f64]) -> f64 {
+            (1.0 - x[0]).powi(2) + 100.0 * (x[1] - x[0] * x[0]).powi(2)
+        }
+    }
+
+    impl ManifoldObjective for Rosenbrock {
+        fn evaluate(&mut self, x: &[f64]) -> Result<ObjectiveEvaluation> {
+            let call = self.full;
+            self.full += 1;
+            if self.fail_full == Some(call) {
+                return Err(mantra_types::MantraError::Numerical(
+                    "solver gave up".into(),
+                ));
+            }
+            let (a, b) = (x[0], x[1]);
+            Ok(ObjectiveEvaluation {
+                value: Some(Self::value(x)),
+                feasible: true,
+                gradient: vec![
+                    -2.0 * (1.0 - a) - 400.0 * a * (b - a * a),
+                    200.0 * (b - a * a),
+                ],
+                hessian: Some(vec![
+                    vec![2.0 - 400.0 * (b - a * a) + 800.0 * a * a, -400.0 * a],
+                    vec![-400.0 * a, 200.0],
+                ]),
+                metric: None,
+                note: None,
+            })
+        }
+
+        fn trial_value(&mut self, x: &[f64]) -> Option<Result<f64>> {
+            self.screen.then(|| Ok(Self::value(x) + self.offset))
+        }
+    }
+
+    /// A trial decided on its value alone takes the same steps as one evaluated in full, and only
+    /// an accepted trial pays for its derivatives.
+    #[test]
+    fn a_trial_decided_on_its_value_alone_takes_the_same_steps() {
+        let m = ProductManifold::new(vec![ManifoldFactor::Real { dimension: 2 }]);
+        let start = ProductPoint::from_coordinates(&m, &[-1.2, 1.0]).unwrap();
+        let run = |screen: bool| {
+            let mut objective = Rosenbrock {
+                screen,
+                offset: 0.0,
+                full: 0,
+                fail_full: None,
+            };
+            let result =
+                minimize_on_manifold(&m, &mut objective, &start, &RtrCoreConfig::default())
+                    .unwrap();
+            (result, objective.full)
+        };
+        let (plain, plain_full) = run(false);
+        let (screened, screened_full) = run(true);
+        assert!(plain.converged, "{:?}", plain.reason);
+        assert_eq!(screened.iterations, plain.iterations);
+        assert_eq!(screened.natural, plain.natural);
+        let accepted = plain.iterations.iter().filter(|i| i.accepted).count();
+        let refused = plain.iterations.len() - accepted;
+        assert!(refused > 0, "the case must refuse a trial to test anything");
+        assert_eq!(plain_full, 1 + plain.iterations.len());
+        assert_eq!(screened_full, 1 + accepted);
+    }
+
+    /// A trial accepted on its value whose full evaluation then fails is a refused trial, named
+    /// in the trace, and the search goes on from where it was.
+    #[test]
+    fn a_screened_trial_whose_full_evaluation_fails_is_refused() {
+        let m = ProductManifold::new(vec![ManifoldFactor::Real { dimension: 2 }]);
+        let start = ProductPoint::from_coordinates(&m, &[-1.2, 1.0]).unwrap();
+        let mut objective = Rosenbrock {
+            screen: true,
+            offset: 0.0,
+            full: 0,
+            fail_full: Some(1),
+        };
+        let result =
+            minimize_on_manifold(&m, &mut objective, &start, &RtrCoreConfig::default()).unwrap();
+        let first_accepted = result
+            .iterations
+            .iter()
+            .position(|i| i.rho.is_some_and(|r| r > crate::DEFAULT_ACCEPTANCE_RATIO))
+            .unwrap();
+        let refused = &result.iterations[first_accepted];
+        assert!(!refused.accepted);
+        assert!(
+            refused.note.as_deref().is_some_and(
+                |n| n.contains("full evaluation failed: ") && n.contains("solver gave up")
+            ),
+            "{:?}",
+            refused.note
+        );
+        assert_eq!(result.iterations[first_accepted + 1].value, refused.value);
+        assert!(result.converged, "{:?}", result.reason);
+    }
+
+    /// A screened value that differs from the full one (a solve without sensitivities agrees with
+    /// one that carries them only to its tolerance; here by a whole unit) is compared only with the
+    /// current point's screened value, so the difference cancels and the search still descends.
+    #[test]
+    fn a_screened_trial_is_compared_with_a_screened_value() {
+        let m = ProductManifold::new(vec![ManifoldFactor::Real { dimension: 2 }]);
+        let start = ProductPoint::from_coordinates(&m, &[-1.2, 1.0]).unwrap();
+        let mut objective = Rosenbrock {
+            screen: true,
+            offset: 1.0,
+            full: 0,
+            fail_full: None,
+        };
+        let result =
+            minimize_on_manifold(&m, &mut objective, &start, &RtrCoreConfig::default()).unwrap();
+        assert!(result.converged, "{:?}", result.reason);
+        assert!(
+            (result.natural[0] - 1.0).abs() < 1e-6 && (result.natural[1] - 1.0).abs() < 1e-6,
+            "{:?}",
+            result.natural
+        );
     }
 
     #[test]
