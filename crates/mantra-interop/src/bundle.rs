@@ -26,9 +26,22 @@ pub const RUN_BUNDLE_SCHEMA: &str = "mantra.run-bundle/v1alpha1";
 pub const FIT_ESTIMATES_KIND: &str = "fit_estimates";
 /// The artifact kind a stage result is written under (issue #305).
 pub const FIT_STAGE_RESULT_KIND: &str = "fit_stage_result";
+/// The artifact kind a deterministic mechanistic calibration's result is written under (issue
+/// #329). It is a run's one fit result, so a reader finds it and refuses it by its objective's
+/// name (`mantra_fit::stage::FitDocument`), never misses it or reads another artifact instead.
+pub const QSP_FIT_RESULT_KIND: &str = "qsp_fit_result";
+
+/// Whether an artifact of `kind` holds a run's fit result: a fit's estimates, a stage result or a
+/// QSP calibration result.
+pub fn is_fit_result_kind(kind: &str) -> bool {
+    matches!(
+        kind,
+        FIT_ESTIMATES_KIND | FIT_STAGE_RESULT_KIND | QSP_FIT_RESULT_KIND
+    )
+}
 
 /// The one artifact of `artifacts` that holds a fit's result, by its kind (issue #339): a
-/// `fit_estimates` or a `fit_stage_result`. A run with none has no fit to read, and a run with
+/// `fit_estimates`, a `fit_stage_result` or a `qsp_fit_result` (issue #329). A run with none has no fit to read, and a run with
 /// more than one (a pipeline's stages) names no single fit: each is refused by name, so a reader
 /// never picks one. `kind` and `path` read an entry (a bundle manifest's or a project run's).
 pub fn the_fit_artifact<A>(
@@ -38,13 +51,13 @@ pub fn the_fit_artifact<A>(
 ) -> std::result::Result<&A, String> {
     let found: Vec<&A> = artifacts
         .iter()
-        .filter(|a| matches!(kind(a), FIT_ESTIMATES_KIND | FIT_STAGE_RESULT_KIND))
+        .filter(|a| is_fit_result_kind(kind(a)))
         .collect();
     match found.as_slice() {
         [one] => Ok(one),
         [] => Err(format!(
-            "no fit result (an artifact of kind `{FIT_ESTIMATES_KIND}` or \
-             `{FIT_STAGE_RESULT_KIND}`)"
+            "no fit result (an artifact of kind `{FIT_ESTIMATES_KIND}`, \
+             `{FIT_STAGE_RESULT_KIND}` or `{QSP_FIT_RESULT_KIND}`)"
         )),
         many => Err(format!(
             "{} fit results ({}), so no single fit; read one stage's result instead",

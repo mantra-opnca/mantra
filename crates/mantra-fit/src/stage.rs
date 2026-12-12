@@ -17,6 +17,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::any_fit::{AnyFitResult, LatentStructureSettings};
+use crate::deterministic_calibration::{QSP_FIT_RESULT_SCHEMA, QSP_OBJECTIVE_NAMES};
 use crate::{
     FirstOrderFitResult, FitConfig, FitResult, IterativeTwoStageFitResult, ObjectiveSupport,
     OptimizerKind, PopulationObjective,
@@ -199,15 +200,35 @@ impl StagePayload {
 /// the score screen's, the run table's, a comparison's, the TUI's) refuses it in these words.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NotAMarginalFit {
-    pub kind: StageKind,
+    pub kind: RefusedDocument,
     pub objective_name: String,
+}
+
+/// What a document refused as a marginal fit is: a stage result of a kind, or a deterministic
+/// mechanistic calibration's result (issue #329), which no stage kind is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RefusedDocument {
+    Stage(StageKind),
+    DeterministicCalibration,
 }
 
 impl NotAMarginalFit {
     /// The refusal, for the document `subject` names (a path, `attempt <id>`).
     pub fn describe(&self, subject: &str) -> String {
         let objective = &self.objective_name;
-        match self.kind {
+        let kind = match self.kind {
+            RefusedDocument::Stage(kind) => kind,
+            RefusedDocument::DeterministicCalibration => {
+                return format!(
+                    "{subject} is a {objective} calibration result: a deterministic mechanistic \
+                     model fitted to a protocol's experiments with no random effect, never a \
+                     marginal population fit, so a reader of a marginal fit (its uncertainty, \
+                     simulation, a transfer, a prior) has nothing it is built for; use `mantra \
+                     qsp` on it (issue #329, docs/qsp.md)"
+                );
+            }
+        };
+        match kind {
             StageKind::MarginalFit | StageKind::StructuredFit => {
                 format!("{subject} is a {objective} fit of the marginal integral")
             }
@@ -262,6 +283,11 @@ impl NotAMarginalFit {
 pub enum FitDocument {
     Fit(Box<AnyFitResult>),
     Stage(Box<StageResult>),
+    /// A deterministic mechanistic calibration's result (issue #329), known here by its schema
+    /// and its objective's name only: no reader of a fit reads one.
+    DeterministicCalibration {
+        objective_name: String,
+    },
 }
 
 impl FitDocument {
@@ -280,6 +306,13 @@ impl FitDocument {
             })?;
             return Ok(Self::Stage(Box::new(stage.verified()?)));
         }
+        if value
+            .get("schema_version")
+            .and_then(serde_json::Value::as_str)
+            == Some(QSP_FIT_RESULT_SCHEMA)
+        {
+            return deterministic_calibration_document(&value);
+        }
         Ok(Self::Fit(Box::new(AnyFitResult::from_json(bytes)?)))
     }
 
@@ -288,12 +321,13 @@ impl FitDocument {
         match self {
             Self::Fit(fit) => fit.objective_name(),
             Self::Stage(stage) => stage.header.objective_name.clone(),
+            Self::DeterministicCalibration { objective_name } => objective_name.clone(),
         }
     }
 
     pub fn stage(&self) -> Option<&StageResult> {
         match self {
-            Self::Fit(_) => None,
+            Self::Fit(_) | Self::DeterministicCalibration { .. } => None,
             Self::Stage(stage) => Some(stage),
         }
     }
@@ -303,8 +337,35 @@ impl FitDocument {
         match self {
             Self::Fit(fit) => Ok(*fit),
             Self::Stage(stage) => stage.into_marginal_fit(),
+            Self::DeterministicCalibration { objective_name } => Err(NotAMarginalFit {
+                kind: RefusedDocument::DeterministicCalibration,
+                objective_name,
+            }),
         }
     }
+}
+
+/// A QSP calibration result read for its objective's name alone (issue #329). The name must be
+/// one of the two a calibration declares, so a document that only borrows the schema is refused.
+fn deterministic_calibration_document(value: &serde_json::Value) -> Result<FitDocument> {
+    let objective_name = value
+        .get("header")
+        .and_then(|header| header.get("objective_name"))
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| {
+            MantraError::Validation(format!(
+                "a {QSP_FIT_RESULT_SCHEMA} document names its objective in `header.objective_name`"
+            ))
+        })?;
+    if !QSP_OBJECTIVE_NAMES.contains(&objective_name) {
+        return Err(MantraError::Validation(format!(
+            "a {QSP_FIT_RESULT_SCHEMA} document's objective is one of {}, not `{objective_name}`",
+            QSP_OBJECTIVE_NAMES.join(", ")
+        )));
+    }
+    Ok(FitDocument::DeterministicCalibration {
+        objective_name: objective_name.to_owned(),
+    })
 }
 
 /// One stage's result: its header and its payload.
@@ -420,7 +481,7 @@ impl StageResult {
     /// the objective its payload estimates (issue #339).
     pub fn into_marginal_fit(self) -> std::result::Result<AnyFitResult, NotAMarginalFit> {
         let refused = |kind: StageKind, objective_name: &str| NotAMarginalFit {
-            kind,
+            kind: RefusedDocument::Stage(kind),
             objective_name: objective_name.to_string(),
         };
         match self.payload {
@@ -1151,7 +1212,7 @@ mod stage_kind_tests {
         let mut texts = std::collections::BTreeSet::new();
         for kind in StageKind::ALL {
             let refused = NotAMarginalFit {
-                kind,
+                kind: RefusedDocument::Stage(kind),
                 objective_name: "SomeObjective".into(),
             };
             let text = refused.describe("attempt A");
@@ -1187,5 +1248,57 @@ mod stage_kind_tests {
         assert!(error.contains(STAGE_RESULT_SCHEMA), "{error}");
         let not_a_fit = FitDocument::from_json(b"{\"latent_structure\": \"unknown\"}");
         assert!(not_a_fit.is_err());
+    }
+
+    /// A QSP calibration result (issue #329) is recognized by its schema and refused as a
+    /// marginal fit under its own objective's name, never parsed as a fit's estimates; a document
+    /// that borrows the schema with another objective, or none, is refused outright.
+    #[test]
+    fn a_qsp_calibration_result_is_refused_by_its_objective_name() {
+        use crate::deterministic_calibration::{
+            DETERMINISTIC_MECHANISTIC_LIKELIHOOD_NAME, WEIGHTED_RESIDUAL_COST_NAME,
+        };
+        let mut texts = std::collections::BTreeSet::new();
+        for name in [
+            DETERMINISTIC_MECHANISTIC_LIKELIHOOD_NAME,
+            WEIGHTED_RESIDUAL_COST_NAME,
+        ] {
+            let bytes = serde_json::to_vec(&serde_json::json!({
+                "schema_version": QSP_FIT_RESULT_SCHEMA,
+                "header": {"objective_name": name},
+                "estimates": {}
+            }))
+            .unwrap();
+            let document = FitDocument::from_json(&bytes).unwrap();
+            assert_eq!(document.objective_name(), name);
+            assert!(document.stage().is_none());
+            let refused = document.into_marginal_fit().unwrap_err();
+            assert_eq!(refused.kind, RefusedDocument::DeterministicCalibration);
+            let text = refused.describe("fit.json");
+            assert!(text.starts_with("fit.json is a "), "{text}");
+            assert!(text.contains(name), "{text}");
+            assert!(text.contains("#329"), "{text}");
+            assert!(texts.insert(text));
+        }
+        // The wording differs from every stage kind's.
+        for kind in StageKind::ALL {
+            let stage = NotAMarginalFit {
+                kind: RefusedDocument::Stage(kind),
+                objective_name: DETERMINISTIC_MECHANISTIC_LIKELIHOOD_NAME.into(),
+            };
+            assert!(!texts.contains(&stage.describe("fit.json")));
+        }
+        for header in [
+            serde_json::json!({"objective_name": "LaplaceContinuous"}),
+            serde_json::json!({}),
+        ] {
+            let bytes = serde_json::to_vec(&serde_json::json!({
+                "schema_version": QSP_FIT_RESULT_SCHEMA,
+                "header": header,
+            }))
+            .unwrap();
+            let error = FitDocument::from_json(&bytes).unwrap_err().to_string();
+            assert!(error.contains(QSP_FIT_RESULT_SCHEMA), "{error}");
+        }
     }
 }

@@ -7,7 +7,7 @@ use mantra_api::data::CanonicalEventDocument;
 use mantra_api::engine::diagnostics::{PopulationDiagnostics, DIAGNOSTICS_REPORT_SCHEMA};
 use mantra_api::engine::output_trace::OutputTraceReport;
 use mantra_api::engine::{SimulationReport, SIMULATION_REPORT_SCHEMA};
-use mantra_api::fit::stage::FitDocument;
+use mantra_api::fit::stage::{FitDocument, RefusedDocument};
 use mantra_api::jobs::{job_state, JobFiles, JobState, ProgressTail};
 use mantra_api::model::ModelPackage;
 use mantra_api::project::{self as project, PayloadState, Store};
@@ -1135,7 +1135,7 @@ fn open_bundle_from(
     let fit_artifacts = manifest
         .artifacts
         .iter()
-        .filter(|a| a.kind == bundle::FIT_ESTIMATES_KIND || a.kind == bundle::FIT_STAGE_RESULT_KIND)
+        .filter(|a| bundle::is_fit_result_kind(&a.kind))
         .count();
     let fit = match bundle::the_fit_artifact(&manifest.artifacts, |a| &a.kind, |a| &a.path) {
         Ok(entry) if entry.kind == bundle::FIT_ESTIMATES_KIND => {
@@ -1161,14 +1161,19 @@ fn open_bundle_from(
                             .map_err(|e| problems.push(format!("{}: {e}", entry.path)))
                             .ok(),
                         Err(refused) => {
-                            if let Some(header) = header {
-                                stage = Some(StageNote {
-                                    objective_name: header.objective_name,
-                                    kind: refused.kind,
-                                    converged: header.converged,
-                                    terminal_reason: header.terminal_reason,
-                                    reading: refused.describe(&entry.path),
-                                });
+                            match (header, refused.kind) {
+                                (Some(header), RefusedDocument::Stage(kind)) => {
+                                    stage = Some(StageNote {
+                                        objective_name: header.objective_name,
+                                        kind,
+                                        converged: header.converged,
+                                        terminal_reason: header.terminal_reason,
+                                        reading: refused.describe(&entry.path),
+                                    });
+                                }
+                                // A QSP calibration result (issue #329) has no stage header: its
+                                // refusal is shown as what it is, never dropped.
+                                _ => problems.push(refused.describe(&entry.path)),
                             }
                             None
                         }

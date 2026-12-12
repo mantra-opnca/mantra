@@ -18,6 +18,7 @@ mod config;
 mod coordinates;
 mod derivatives;
 mod descent;
+pub mod deterministic_calibration;
 mod dispatch;
 mod episode;
 pub mod expectation_maximization;

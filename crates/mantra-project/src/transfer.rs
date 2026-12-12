@@ -203,12 +203,17 @@ fn source_fit(
             estimates.digest.hex.clone(),
         ));
     }
-    let result = AnyFitResult::from_json(&bytes).map_err(|e| {
-        invalid(format!(
-            "{} does not parse as a fit result: {e}",
-            estimates.path
-        ))
-    })?;
+    // Through the one reader of fit documents (issue #339), so a QSP calibration result
+    // (issue #329) is refused under its objective's name rather than failing to parse.
+    let result = mantra_fit::stage::FitDocument::from_json(&bytes)
+        .map_err(|e| {
+            invalid(format!(
+                "{} does not parse as a fit result: {e}",
+                estimates.path
+            ))
+        })?
+        .into_marginal_fit()
+        .map_err(|refused| invalid(refused.describe(&estimates.path)))?;
     let status = TransferSourceStatus {
         execution,
         scientific_status,
