@@ -1,0 +1,517 @@
+{
+  "$defs": {
+    "Action": {
+      "description": "The state actions an intervention may be: exactly the event document's.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A dose, with its route; the model's route table decides whether it accepts it.",
+          "properties": {
+            "administration": {
+              "$ref": "#/$defs/DoseAdministration"
+            },
+            "amount": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "bioavailability": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "duration": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "dose",
+              "type": "string"
+            },
+            "lag": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "rate": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "administration"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Named compartments (empty: every one) back to their declared initial amounts.",
+          "properties": {
+            "compartments": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "reset",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Where the experiment's state begins. At most one, at or before every other record.",
+          "properties": {
+            "kind": {
+              "const": "state_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CanonicalEventUnits": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "type": "string"
+        },
+        "concentration": {
+          "type": "string"
+        },
+        "time": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "time",
+        "amount",
+        "concentration"
+      ],
+      "type": "object"
+    },
+    "Condition": {
+      "additionalProperties": false,
+      "description": "A named condition: a value for every declared covariate.",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "values": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SeriesValue"
+          },
+          "description": "The value of each declared covariate under this condition, by covariate id: a number in\nthe covariate's declared unit, or one of its declared levels.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "values"
+      ],
+      "type": "object"
+    },
+    "ContextOfUse": {
+      "additionalProperties": false,
+      "description": "What the protocol is for. It is provenance: it records a question and the outputs meant to\nanswer it, never an assertion of model credibility or a regulatory qualification.",
+      "properties": {
+        "decision": {
+          "description": "The decision the answer informs, when there is one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "intended_outputs": {
+          "description": "The outputs meant to answer it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "question": {
+          "description": "The question the protocol serves.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "intended_outputs"
+      ],
+      "type": "object"
+    },
+    "CovariateDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared time-invariant covariate (issue #60, Stage 1): a per-subject value declared once,\nnever read as \"whatever column happens to sit at an event time\". Exactly one\n[`EventKind::CovariateValue`](crate::EventKind::CovariateValue) record per subject supplies\nit (or an explicit declared missing state, when `missingness` admits one) — never zero,\nnever more than one.\n\n`value` is [`DeclaredValueType::Numeric`] (read by a `covariate` expression leaf as a number)\nor [`DeclaredValueType::Categorical`] (read by a `categorical_select`/`categorical_condition`\nexpression, issue #187 Stage 3, resolved by substitution rather than as a runtime leaf).\n`Marker` is rejected: a time-invariant marker is a contradiction, and meaningful marker\nsemantics reduce to missing-covariate branching, which this project has not built (issue\n#187's Stage 3 comment) — rejected rather than accepted-but-unusable, matching\n[`SummaryStatisticDeclaration`].",
+      "properties": {
+        "id": {
+          "description": "The covariate's id, nonempty and unique among the document's covariates; a model's\n`covariate` or categorical leaf names it.",
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
+      ],
+      "type": "object"
+    },
+    "DeclaredValueType": {
+      "description": "The value carried by each record of a declared event series.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The record's occurrence is the information; it carries no value.",
+          "properties": {
+            "type": {
+              "const": "marker",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value from a declared, finite set of levels.",
+          "properties": {
+            "levels": {
+              "description": "The admissible levels: nonempty, unique, nonblank labels.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": {
+              "const": "categorical",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "levels"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A finite number in a declared canonical unit, optionally restricted to a closed interval.\nA value outside the declared bounds is an error, never clamped.",
+          "properties": {
+            "lower": {
+              "description": "The inclusive lower bound, finite and below `upper`. Absent, no lower bound.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": {
+              "const": "numeric",
+              "type": "string"
+            },
+            "unit": {
+              "description": "The canonical UCUM unit the values are carried in.",
+              "type": "string"
+            },
+            "upper": {
+              "description": "The inclusive upper bound, finite and above `lower`. Absent, no upper bound.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "unit"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DoseAdministration": {
+      "description": "The scientific administration route of a canonical dose. Whether an IV dose is\ninstantaneous or finite-duration is determined by its common amount/rate/duration\nfields, not by a different event kind.",
+      "enum": [
+        "iv",
+        "extravascular"
+      ],
+      "type": "string"
+    },
+    "Experiment": {
+      "additionalProperties": false,
+      "description": "One experiment.",
+      "properties": {
+        "condition": {
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Unique among the protocol's experiments; never contains `#`, which joins an experiment\nand a replicate into a subject id.",
+          "type": "string"
+        },
+        "initial_state": {
+          "$ref": "#/$defs/InitialStatePolicy"
+        },
+        "interventions": {
+          "description": "What is done to the system, in time order or with an explicit `order` at a shared time.",
+          "items": {
+            "$ref": "#/$defs/Intervention"
+          },
+          "type": "array"
+        },
+        "outputs": {
+          "description": "The outputs the protocol intends to report for this experiment: what `mantra qsp simulate`\nwrites. Measurements may be at other times.",
+          "items": {
+            "$ref": "#/$defs/OutputRequest"
+          },
+          "type": "array"
+        },
+        "split": {
+          "$ref": "#/$defs/Split"
+        }
+      },
+      "required": [
+        "id",
+        "condition",
+        "split",
+        "initial_state"
+      ],
+      "type": "object"
+    },
+    "InitialStatePolicy": {
+      "description": "Where an experiment's state begins.",
+      "oneOf": [
+        {
+          "description": "The model's declared `initial_state`, evaluated at the experiment's state start under its\ncondition.",
+          "properties": {
+            "policy": {
+              "const": "declared",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A solved steady state before the experiment starts. Not provided yet (issue #329, slice\n3): refused by name.",
+          "properties": {
+            "policy": {
+              "const": "equilibrated",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Intervention": {
+      "additionalProperties": false,
+      "description": "One intervention: an action at a time.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/Action"
+        },
+        "order": {
+          "description": "Required where two state actions share a time: reset-then-dose and dose-then-reset are\ndifferent states, and the event compiler refuses an ambiguous pair by name.",
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time",
+        "action"
+      ],
+      "type": "object"
+    },
+    "MissingnessDeclaration": {
+      "description": "How a missing value is represented. There is no default: a declaration must say whether\nmissingness is impossible or which explicit missing states records may carry.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "policy": {
+              "const": "forbidden",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "policy": {
+              "const": "explicit_states",
+              "type": "string"
+            },
+            "states": {
+              "description": "The missing states a record may carry in place of a value: nonempty, unique, nonblank\nlabels.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "policy",
+            "states"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OutputRequest": {
+      "additionalProperties": false,
+      "description": "The outputs to report for an experiment: an endpoint at declared times.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "endpoint",
+        "times"
+      ],
+      "type": "object"
+    },
+    "SeriesValue": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "A series record's value as written on the wire: a level (string) or a number."
+    },
+    "Split": {
+      "description": "Which records of an experiment enter an objective.",
+      "oneOf": [
+        {
+          "const": "calibration",
+          "description": "Its records enter the calibration objective.",
+          "type": "string"
+        },
+        {
+          "const": "validation",
+          "description": "Its records never enter an objective: it is simulated and reported as held-out protocol\nprediction.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.qsp-protocol/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A set of experiments: each one experimental system under a named condition, perturbed by\ndeclared interventions. Independent of any model package, so one model can be tested against\nseveral protocols.",
+  "properties": {
+    "conditions": {
+      "items": {
+        "$ref": "#/$defs/Condition"
+      },
+      "type": "array"
+    },
+    "context_of_use": {
+      "$ref": "#/$defs/ContextOfUse"
+    },
+    "covariates": {
+      "description": "The covariates a condition sets: each a declared time-invariant value the model reads\nthrough its expressions. A condition is nothing else.",
+      "items": {
+        "$ref": "#/$defs/CovariateDeclaration"
+      },
+      "type": "array"
+    },
+    "experiments": {
+      "items": {
+        "$ref": "#/$defs/Experiment"
+      },
+      "type": "array"
+    },
+    "id": {
+      "description": "The protocol's own id.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.qsp-protocol/v1alpha1"
+    },
+    "units": {
+      "$ref": "#/$defs/CanonicalEventUnits",
+      "description": "The units every time, dose amount and concentration of the protocol and its\nmeasurements is in. They are checked against the model's own (UCUM, by dimension and\nscale), never converted."
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "context_of_use",
+    "units",
+    "conditions",
+    "experiments"
+  ],
+  "title": "MANTRA QSP protocol",
+  "type": "object"
+}

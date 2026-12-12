@@ -22,6 +22,7 @@ members = [
   "crates/mantra-discrimination",
   "crates/mantra-effect-discovery",
   "crates/mantra-aggregation",
+  "crates/mantra-qsp",
   "crates/mantra-api",
   "crates/mantra-cli",
   "crates/mantra-reference",

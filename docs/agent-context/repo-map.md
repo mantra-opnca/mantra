@@ -344,6 +344,15 @@ crates/
                        the accelerators (`mapped.rs`, `parametric.rs`) and the diagnostics
                        (`geometry.rs`), `mantra discriminate mapped|parametric|geometry`;
                        `mantra-reference`'s `discrimination.rs` is the closed-form oracle
+  mantra-qsp           deterministic mechanistic calibration across a protocol's experiments (#329,
+                       docs/qsp.md, `mantra qsp`): the protocol, measurement and calibration-request
+                       contracts (`protocol.rs`, `measurements.rs`, `request.rs`), and the compile path
+                       (`compile.rs`): one ordinary event document, one subject per experiment and replicate,
+                       conditions as declared covariates, loaded through the ordinary event loader, with a
+                       report of every record's origin and the digests. The objective names
+                       (`DeterministicMechanisticLikelihood`, `WeightedResidualCost`) and the result schema
+                       are `mantra-fit`'s `deterministic_calibration.rs`; every marginal-fit reader refuses
+                       the result by name
   mantra-benchmark     `mantra benchmark-fit` (#86, docs/benchmark-fit.md): a short strong-scaling probe of a
                        declared fit. It times each attempted outer iteration of the production fit driver
                        (`mantra_exec::progress::Observer::attempt_started` and the finalized-iteration report;

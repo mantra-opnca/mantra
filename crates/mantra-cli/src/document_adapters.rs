@@ -222,6 +222,9 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
             ("aggregate simulate", "request"),
         ],
     ),
+    ("qsp-protocol", &[("qsp compile", "protocol")]),
+    ("qsp-measurements", &[("qsp compile", "measurements")]),
+    ("qsp-calibration-request", &[("qsp compile", "request")]),
     (
         "model-discrimination-request",
         &[

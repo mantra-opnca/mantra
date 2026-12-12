@@ -29,6 +29,7 @@ parity_cases <- function() {
   effect <- "validation/sindy_effect_functions/fixtures"
   composition <- "validation/model_composition/fixtures"
   parity <- "validation/r_cli_parity/fixtures"
+  qsp <- "examples/models/qsp-ligand-receptor-signal"
   store <- "validation/project/fixtures/store"
   plot_bundle <- "validation/plotting/fixtures/golden_bundle"
   plot_figure <- "validation/plotting/fixtures/timeline.figure.json"
@@ -838,6 +839,16 @@ parity_cases <- function() {
         population = "validation/aggregate_integration/fixtures/emax_mixed.population-description.json", request = "validation/aggregate_integration/fixtures/emax.aggregation-request.json", replicate = 3),
       function(out) c("aggregate", "simulate", "validation/aggregate_integration/fixtures/emax.model.json", "validation/aggregate_integration/fixtures/emax_mixed.events.json",
         "--population", "validation/aggregate_integration/fixtures/emax_mixed.population-description.json", "--request", "validation/aggregate_integration/fixtures/emax.aggregation-request.json", "--replicate", "3")),
+    # `mantra qsp` (issue #329): the ligand-receptor-signal demonstrator compiled with its
+    # measurements and likelihood request; both written files are compared.
+    case("qsp-compile", "qsp compile",
+      function(out) mantra::mantra_qsp_compile(file.path(qsp, "model.json"), file.path(qsp, "protocol.json"),
+        measurements = file.path(qsp, "measurements.json"), request = file.path(qsp, "request.json"),
+        out_dir = file.path(out, "compiled")),
+      function(out) c("qsp", "compile", file.path(qsp, "model.json"), file.path(qsp, "protocol.json"),
+        "--measurements", file.path(qsp, "measurements.json"), "--request", file.path(qsp, "request.json"),
+        "--out-dir", file.path(out, "compiled")),
+      report = "compiled/compilation.json", files = "compiled/events.json"),
     case("postre-refit", "postre refit",
       function(out) mantra::mantra_postre_refit("validation/basic/fixtures/simple_initial.model.json", "fixtures/postre/simple_covariates.events.json",
         fit_result = "fixtures/postre/simple.fit.json", bank = "fixtures/postre/simple.bank.json", request = "fixtures/postre/simple.request.json", selection = "fixtures/postre/simple.selection.json"),

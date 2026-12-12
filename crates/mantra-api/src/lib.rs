@@ -28,6 +28,7 @@ pub use mantra_plot_render as plot_render;
 pub use mantra_postre as postre;
 pub use mantra_predictive_check as predictive_check;
 pub use mantra_project as project;
+pub use mantra_qsp as qsp;
 pub use mantra_screening as screening;
 pub use mantra_tuning as tuning;
 pub use mantra_types as types;

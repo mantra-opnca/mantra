@@ -1,7 +1,7 @@
 # `mantra qsp`: deterministic mechanistic calibration across experiments (issue #329)
 
 ```sh
-mantra qsp compile  MODEL PROTOCOL [--measurements M] [--request R] --output DIR
+mantra qsp compile  MODEL PROTOCOL [--measurements M] [--request R] --out-dir DIR
 mantra qsp simulate MODEL PROTOCOL [--fit QSP_FIT] --output TRAJECTORIES
 mantra qsp fit      MODEL PROTOCOL MEASUREMENTS REQUEST --output QSP_FIT
 mantra qsp profile  MODEL PROTOCOL MEASUREMENTS REQUEST --fit QSP_FIT --output PROFILES
@@ -123,6 +123,11 @@ machinery consumes:
    - its measurements, as `observation`, `censored_observation`, `missing_observation` and
      `excluded_observation` records with their endpoints.
 
+   They are written in that order and numbered by `source_row` in it. A condition's values are
+   set at the experiment's state start. A measurement at an intervention's time, like two state
+   actions at one time, needs an explicit `order` on each: the event loader refuses an unordered
+   pair by name ("ambiguous action/observation ordering"), and the compile path never invents one.
+
    The result is a `mantra.events/v1alpha5` document. It is loaded through the ordinary event
    loader, so every event refusal (simultaneous actions, endpoints, record states, units, timeline)
    applies unchanged.
@@ -151,6 +156,21 @@ Refused by name, before any evaluation:
 - a failure policy other than `refuse_trial`;
 - a dependence other than `independent_records`;
 - a censored record under `WeightedResidualCost`.
+
+## Trajectories
+
+`mantra qsp simulate` writes `mantra.qsp-trajectories/v1alpha1`: each experiment's requested
+endpoints at its declared output times, plus `--grid N` evenly spaced times from the experiment's
+state start to its last declared output time. The times are compiled through the same path as
+measurements, as `missing_observation` records of one replicate per experiment (`output`), and
+simulated by the engine's residual-free prediction. Nothing is drawn and no record is scored.
+
+An output at an intervention's time reads the state **before** the intervention. It takes an
+`order` below the intervention's, so the intervention must declare one; otherwise the output is
+refused by name. An experiment that cannot be simulated keeps its place in the report with its
+`failure` and no values. Both splits are simulated, each labelled with its split. With `--fit`
+the values are the fitted ones (slice 2's residual and trajectory views). Without it they are the
+package's own values.
 
 ## The two objectives
 

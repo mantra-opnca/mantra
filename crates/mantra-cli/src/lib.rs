@@ -35,6 +35,7 @@ pub mod preview;
 pub mod prior_cli;
 pub mod progress;
 pub mod project_cli;
+pub mod qsp_cli;
 mod tuning_cli;
 mod vpc_cli;
 
@@ -219,6 +220,7 @@ impl Command {
             Command::Postre { action } => (action.name(), true),
             Command::ProposeEffect { action } => (action.name(), true),
             Command::Aggregate { action } => (action.name(), true),
+            Command::Qsp { action } => (action.name(), true),
             Command::Discriminate { action } => (action.name(), true),
             Command::Prior { action } => (action.name(), true),
             Command::Document { action } => (action.name(), action.result_on_stdout()),
@@ -2268,6 +2270,16 @@ enum Command {
         #[command(subcommand)]
         action: aggregate_cli::AggregateCommand,
     },
+    /// Deterministic mechanistic calibration across a protocol's experiments (issue #329,
+    /// `docs/qsp.md`): a model package with no random effect, a `mantra.qsp-protocol/v1alpha1`
+    /// of experiments under named conditions, its measurements and a calibration request, each
+    /// a separate artifact. Conditions are declared covariates, and each experiment's replicate
+    /// is one subject. The objective is `DeterministicMechanisticLikelihood` or
+    /// `WeightedResidualCost`, never a marginal population likelihood.
+    Qsp {
+        #[command(subcommand)]
+        action: qsp_cli::QspCommand,
+    },
     /// Calibrated discrimination of one prespecified pair of rival models (issue #238,
     /// `docs/model-discrimination.md`; research): a declared statistic of the two models' fits, a
     /// rule returning `prefer_a`, `prefer_b` or `indeterminate`, and the rule's operating
@@ -3116,7 +3128,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 126] = [
+        let cases: [(&str, &[&str]); 129] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3382,6 +3394,21 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "aggregation-request.schema.json",
                 &["validation/aggregate_integration/fixtures/emax.aggregation-request.json"],
+            ),
+            (
+                "qsp-protocol.schema.json",
+                &["examples/models/qsp-ligand-receptor-signal/protocol.json"],
+            ),
+            (
+                "qsp-measurements.schema.json",
+                &["examples/models/qsp-ligand-receptor-signal/measurements.json"],
+            ),
+            (
+                "qsp-calibration-request.schema.json",
+                &[
+                    "examples/models/qsp-ligand-receptor-signal/request.json",
+                    "examples/models/qsp-ligand-receptor-signal/request-wrc.json",
+                ],
             ),
             (
                 "screening-request.schema.json",
@@ -7313,6 +7340,9 @@ fn run(
         }
         Command::Aggregate { action } => {
             return aggregate_cli::run(ctx, action, generic_ode_solver);
+        }
+        Command::Qsp { action } => {
+            return qsp_cli::run(ctx, action);
         }
         Command::Discriminate { action } => {
             return discriminate_cli::run(ctx, action, generic_ode_solver);

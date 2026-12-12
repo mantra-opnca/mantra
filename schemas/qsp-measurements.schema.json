@@ -1,0 +1,191 @@
+{
+  "$defs": {
+    "CensoringDirection": {
+      "description": "Which side of the observed value a censored record bounds (issue #82).",
+      "oneOf": [
+        {
+          "const": "left",
+          "description": "`y < lloq` (below the limit of quantification).",
+          "type": "string"
+        },
+        {
+          "const": "right",
+          "description": "`y > uloq` (the event has not happened by `uloq`).",
+          "type": "string"
+        },
+        {
+          "const": "interval",
+          "description": "`lloq < y < uloq`.",
+          "type": "string"
+        }
+      ]
+    },
+    "MeasuredRecord": {
+      "description": "A measured record's state. Observed, censored, missing and excluded are distinct and stay so.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "observation",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Known only to lie beyond a limit.",
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/CensoringDirection"
+            },
+            "kind": {
+              "const": "censored_observation",
+              "type": "string"
+            },
+            "lloq": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "uloq": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Scheduled and not taken: carried, never scored.",
+          "properties": {
+            "kind": {
+              "const": "missing_observation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Taken and set aside for a stated reason: carried, never scored.",
+          "properties": {
+            "kind": {
+              "const": "excluded_observation",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MeasurementRow": {
+      "additionalProperties": false,
+      "description": "One measured record.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "order": {
+          "description": "Needed where a record shares its time with a state action.",
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "record": {
+          "$ref": "#/$defs/MeasuredRecord"
+        },
+        "replicate": {
+          "description": "The independent replicate of the experiment the record belongs to. Each replicate is its\nown system, its own subject; absent, replicate `1`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "weight": {
+          "description": "This record's weight under `WeightedResidualCost`, in place of its experiment and\nendpoint's. Never read by `DeterministicMechanisticLikelihood`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "experiment",
+        "endpoint",
+        "time",
+        "record"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.qsp-measurements/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "protocol": {
+      "description": "The protocol these rows were measured under, by its id.",
+      "type": "string"
+    },
+    "rows": {
+      "items": {
+        "$ref": "#/$defs/MeasurementRow"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.qsp-measurements/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "protocol",
+    "rows"
+  ],
+  "title": "MANTRA QSP measurements",
+  "type": "object"
+}

@@ -1,0 +1,20 @@
+//! Deterministic mechanistic calibration across a protocol's experiments (issue #329,
+//! `docs/qsp.md`): a model package with no random effect, a protocol of experiments under named
+//! conditions, the measurements taken in them and a calibration request, each a separate
+//! artifact.
+//!
+//! The compile path turns them into one ordinary event document, with one subject per
+//! experiment and replicate and conditions as declared covariates. The existing machinery then
+//! evaluates, fits, searches and profiles it unchanged. `DeterministicMechanisticLikelihood` is
+//! the engine's record likelihood of that compiled pair, under its own name.
+//! `WeightedResidualCost` is the one objective this crate computes itself.
+
+pub mod compile;
+pub mod measurements;
+pub mod protocol;
+pub mod request;
+
+pub use compile::{compile, CompilationReport, Compiled};
+pub use measurements::{QspMeasurements, MEASUREMENTS_SCHEMA};
+pub use protocol::{QspProtocol, PROTOCOL_SCHEMA};
+pub use request::{QspCalibrationRequest, CALIBRATION_REQUEST_SCHEMA};

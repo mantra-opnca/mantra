@@ -1026,6 +1026,12 @@
     "runs": "`just project-storage-benchmark` (about half an hour, 12 GiB of scratch disk; revision-stamped report); `just check` checks the README against the report (`just check-renders`) and `just validation` runs `verify_project_storage.py`"
   },
   {
+    "dir": "qsp_calibration",
+    "evidence": "Issue #329 (slices 1 and 2, in progress): an independent scipy oracle of the QSP demonstrator (`examples/models/qsp-ligand-receptor-signal`): its right-hand side written by hand and solved by Radau at rtol 1e-10 (`oracle.py`), and the generator of the demonstrator's measurements from it (`generate_demonstrator.py`). Its trajectories under two conditions and a re-challenge are held by the compile tests to a relative 1e-6. The calibration study (both objectives, gradients, recovery, profiles, starts) is not recorded yet.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`-p mantra-qsp`); `uv run python3 validation/qsp_calibration/generate_demonstrator.py` rewrites the demonstrator's measurements"
+  },
+  {
     "dir": "r_cli_parity",
     "evidence": "R and CLI produce the same reports and run bundles (issue #43, G1 criterion 12): every subcommand but `schema` run through the R package and the binary with the same arguments, compared byte for byte.",
     "tier": "on demand",

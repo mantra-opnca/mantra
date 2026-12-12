@@ -157,6 +157,30 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             mantra_api::aggregation::request::AGGREGATION_REQUEST_SCHEMA,
             "MANTRA aggregation request",
         )?,
+        reg::<mantra_api::qsp::QspProtocol>(
+            Role::Input,
+            "qsp-protocol",
+            mantra_api::qsp::PROTOCOL_SCHEMA,
+            "MANTRA QSP protocol",
+        )?,
+        reg::<mantra_api::qsp::QspMeasurements>(
+            Role::Input,
+            "qsp-measurements",
+            mantra_api::qsp::MEASUREMENTS_SCHEMA,
+            "MANTRA QSP measurements",
+        )?,
+        reg::<mantra_api::qsp::QspCalibrationRequest>(
+            Role::Input,
+            "qsp-calibration-request",
+            mantra_api::qsp::CALIBRATION_REQUEST_SCHEMA,
+            "MANTRA QSP calibration request",
+        )?,
+        reg::<mantra_api::qsp::CompilationReport>(
+            Role::Output,
+            "qsp-compilation",
+            mantra_api::qsp::compile::COMPILATION_SCHEMA,
+            "MANTRA QSP compilation report",
+        )?,
         reg::<mantra_api::discrimination::DiscriminationRequest>(
             Role::Input,
             "model-discrimination-request",

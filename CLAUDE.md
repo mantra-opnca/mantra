@@ -221,6 +221,7 @@ crates/
   mantra-effect-discovery  sparse-library effect proposals (#227, research)
   mantra-aggregation       aggregate contributions from an individual model (#207, research)
   mantra-discrimination    calibrated discrimination of a model pair (#238, research)
+  mantra-qsp               QSP calibration across a protocol's experiments: contracts and compile path (#329)
   mantra-benchmark         mantra benchmark-fit, a strong-scaling probe (#86)
   mantra-document          the document catalog, layered checks, drafts and guided entry (#384)
   mantra-api               assembles the supported library surface
