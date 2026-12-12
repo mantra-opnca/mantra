@@ -12344,6 +12344,11 @@ fn push_second_order_prediction(
 /// augmented state shrinks with the grading too, not just with the dense-symmetric packing.
 struct SymmetricIndex {
     dimension: usize,
+    /// The order the scheme was built for, 3 or 4. Never inferred from `order4`: under a grading
+    /// that keeps no fourth-order slot (every index theta-typed, a plan with no random effect
+    /// under the Hessian policy) a fourth-order jet's `order4` is empty and its `d4` is still the
+    /// graded tensor of that order, whose sub-indices `d3`'s grading resolves.
+    max_order: u8,
     /// How many leading rows of `d2` are short (theta-linear, issue #103; 0 when dense).
     d2_theta: usize,
     order2: Vec<[usize; 2]>,
@@ -12396,6 +12401,7 @@ impl SymmetricIndex {
 
         Self {
             dimension,
+            max_order: if max_order >= 4 { 4 } else { 3 },
             d2_theta,
             order2,
             order3,
@@ -12468,7 +12474,8 @@ impl SymmetricIndex {
             && dual.d3.grading() == self.d3_grading
             && dual.d3.packed_len() == self.order3_offsets.len()
             && dual.d4.packed_len() == self.order4_offsets.len()
-            && (self.order4.is_empty() || dual.d4.grading() == self.d4_grading);
+            && dual.max_order == self.max_order
+            && (self.max_order < 4 || dual.d4.grading() == self.d4_grading);
         if !shaped {
             *dual = self.unpack(chunk);
             return;
@@ -12489,7 +12496,7 @@ impl SymmetricIndex {
         for (slot, &offset) in self.order4_offsets.iter().enumerate() {
             d4[offset] = chunk[base4 + slot];
         }
-        dual.max_order = if self.order4.is_empty() { 3 } else { 4 };
+        dual.max_order = self.max_order;
     }
 
     /// Inverse of `pack`: writes each canonical-slot value directly into the symmetric tensor
@@ -12509,7 +12516,7 @@ impl SymmetricIndex {
             d3.as_packed_mut_slice()[offset] = chunk[base3 + slot];
         }
         let base4 = base3 + self.order3.len();
-        let mut d4 = if self.order4.is_empty() {
+        let mut d4 = if self.max_order < 4 {
             Tensor4::zeros(0, Grading::dense())
         } else {
             Tensor4::zeros(dim, self.d4_grading)
@@ -12523,7 +12530,7 @@ impl SymmetricIndex {
             d2,
             d3,
             d4,
-            max_order: if self.order4.is_empty() { 3 } else { 4 },
+            max_order: self.max_order,
         }
     }
 }
@@ -16111,6 +16118,37 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             }
             assert_eq!(index.pack(&round_trip), packed);
         }
+    }
+
+    /// A fourth-order scheme under a grading that keeps no fourth-order slot (every index
+    /// theta-typed: a plan with no random effect under the Hessian policy; issue #409) unpacks to a fourth-order jet whose `d4` carries that grading. The scheme
+    /// once read its order from `order4.is_empty()` and returned order 3 with a dense `d4`, and the
+    /// first product with a fourth-order residual dual then planned a dense `d4` over a graded
+    /// `d3` and panicked on a dropped slot.
+    #[test]
+    fn a_fourth_order_scheme_with_every_slot_dropped_stays_fourth_order() {
+        let dim = 4;
+        let hessian = Grading::hessian(dim);
+        let index = SymmetricIndex::build(dim, 4, hessian, hessian);
+        assert!(index.order4.is_empty() && index.order3.is_empty());
+        let mut dual = HigherOrderDual::dimension_zeros_graded(dim, 4, hessian, hessian);
+        dual.value = 1.5;
+        dual.d1[2] = 0.25;
+        let packed = index.pack(&dual);
+        let unpacked = index.unpack(&packed);
+        assert_eq!(unpacked.max_order, 4);
+        assert_eq!(unpacked.d4.grading(), hessian);
+        let mut reused = HigherOrderDual::dimension_zeros_graded(dim, 4, hessian, hessian);
+        index.unpack_into(&packed, &mut reused);
+        assert_eq!(reused, unpacked);
+        // The product the residual variance forms with such a prediction: a fourth-order dual of
+        // the same grading. It completes, at order four.
+        let sigma = HigherOrderDual::dimension_zeros_graded(dim, 4, hessian, hessian);
+        let product = sigma.multiply(&unpacked);
+        assert_eq!(product.max_order, 4);
+        // A third-order scheme is still third order.
+        let third = SymmetricIndex::build(dim, 3, hessian, hessian).unpack(&packed[..1 + dim + 10]);
+        assert_eq!(third.max_order, 3);
     }
 
     /// Issue #93: the higher-order forward-over-forward path (`simulate_subject_ode_forward_
