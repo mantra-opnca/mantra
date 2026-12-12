@@ -164,6 +164,11 @@ the objective follows the kept mode's branch, so it jumps where the kept mode ch
 ends, and a trust region beside such a point collapses (issue #404). The study requires at least four of the five fits
 to converge; a fit that does not stays in the table with its final gradient norm and names the subject it stalled
 beside, and the estimates' summary is over the converged fits.
+Since issue #404 the study fits with `lbfgs`, not the default `rtr`, by the owner's decision, so that a rerun
+takes minutes. Before #404 every fit used `rtr`, and four of the five converged. On data set 2, with #404's wider
+cold search, `rtr` (654 seconds), `lbfgs` (32 seconds) and `rbfgs` (490 seconds) all stop at the same objective,
+`12832.90`, none converged (`validation/multimodal_conditionals`, "Other methods at the stalls"). That the two
+optimizers converge on the same data sets in general is not established here.
 `just on-demand hidden-markov-logit-evidence` writes the report.
 
 <!-- expression_logits:start -->

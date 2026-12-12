@@ -180,8 +180,11 @@ def block(report, a):
     else:
         laplace_sentence = (
             f"The same data set (seed {laplace['seed']}) fitted on `LaplaceContinuous`, the default "
-            "objective, reaches the same neighbourhood but does not converge: `rtr` stops when its "
-            "trust region collapses on steps the Laplace surface does not predict, and the fit's "
+            "objective, reaches the same neighbourhood but does not converge: "
+            + ("`rtr` stops when its trust region collapses"
+               if recovery.get("optimizer", "rtr") == "rtr"
+               else f"`{recovery['optimizer']}`'s line search stops")
+            + " on steps the Laplace surface does not predict, and the fit's "
             "conditional-Hessian audit names the subjects whose conditional distribution of the "
             "logit effect is nearly singular or has two modes. A random effect on a transition logit "
             "of a 26-step chain is informed by a handful of switches per subject, so those "
@@ -202,10 +205,13 @@ def block(report, a):
         "",
         values,
         "",
-        "### Recovery through the default optimizer",
+        "### Recovery",
         "",
         f"{len(fits)} data sets of {recovery['subjects']} subjects (half treated, a count every "
-        f"week for {recovery['weeks']} weeks), each fitted with the default `rtr` on the Monte "
+        f"week for {recovery['weeks']} weeks), each fitted with "
+        + ("the default `rtr`" if recovery.get("optimizer", "rtr") == "rtr"
+           else f"`{recovery['optimizer']}` (not the default `rtr`; see above)")
+        + f" with a budget of {recovery.get('max_iterations', 120)} iterations, on the Monte "
         f"Carlo score metric, on `{recovery['objective_name']}` with "
         f"{recovery['nodes_per_dimension']} nodes per dimension on the `{recovery['anchor']}` grid "
         "anchor and a declared conditional-mode "
@@ -258,7 +264,8 @@ def figure(root, report):
                    label="truth" if i == 0 else None)
     ax.set_yticks(range(len(names)), ["TCB (intercept)", "BETA (treatment)"])
     ax.set_xlabel("logit of P(calm -> cluster)")
-    ax.set_title("Recovery of the transition logit's coordinates with rtr")
+    ax.set_title("Recovery of the transition logit's coordinates with "
+                 f"{recovery.get('optimizer', 'rtr')}")
     ax.set_ylim(-0.6, len(names) - 0.4)
     ax.legend(fontsize=8, loc="upper left", bbox_to_anchor=(1.01, 1.0))
     ax.grid(True, axis="x")

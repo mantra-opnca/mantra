@@ -13,7 +13,10 @@
 //!   every other coordinate moved off; the same data fitted with independent emissions (the
 //!   control).
 //!
-//! `cargo run --release -p mantra-fit --example hidden_markov_shared_chain_evidence [seeds]`.
+//! `cargo run --release -p mantra-fit --example hidden_markov_shared_chain_evidence [seeds] [report]`.
+//! `seeds` is a count `n` (data sets 1 to `n`) or a comma-separated list (`2,4`, or `2,` for one); `report` is
+//! where the report is written, by default the study's own. A probe of the data sets that have
+//! stalled writes to a scratch path, never over the study's report.
 #[path = "../tests/support/shared_chain.rs"]
 mod shared_chain;
 
@@ -202,9 +205,15 @@ RHO_E {:.3}, objective {:.2} (truth {at_truth:.2}, control {:.2})",
 
 fn main() {
     let seeds: Vec<u64> = match std::env::args().nth(1) {
+        Some(list) if list.contains(',') => list
+            .split(',')
+            .filter(|s| !s.is_empty())
+            .map(|s| s.parse().unwrap())
+            .collect(),
         Some(count) => (1..=count.parse::<u64>().unwrap()).collect(),
         None => (1..=5).collect(),
     };
+    let path = std::env::args().nth(2).map(std::path::PathBuf::from);
     let report = json!({
         "schema": "mantra.validation.hidden-markov-shared-chain/v1",
         "issue": 386,
@@ -220,8 +229,8 @@ fn main() {
         "values": values(),
         "recovery": recovery(&seeds),
     });
-    let path =
-        std::path::Path::new("validation/hidden_markov_likelihoods/reports/shared_chain.json");
-    std::fs::write(path, serde_json::to_string_pretty(&report).unwrap() + "\n").unwrap();
+    let path = path
+        .unwrap_or_else(|| "validation/hidden_markov_likelihoods/reports/shared_chain.json".into());
+    std::fs::write(&path, serde_json::to_string_pretty(&report).unwrap() + "\n").unwrap();
     println!("wrote {}", path.display());
 }

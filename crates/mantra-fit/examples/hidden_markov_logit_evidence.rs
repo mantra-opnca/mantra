@@ -7,15 +7,18 @@
 //!   the production observation NLL with the subject's counts, treatment and Rate trajectory inputs.
 //!   `validation/scripts/render_hidden_markov_logits.py` recomputes each from the closed-form
 //!   baseline and the hand-computed logit by a forward recursion of its own (NumPy).
-//! - **Recovery.** Data sets of 200 subjects (half treated) fitted with the default `Rtr` on
+//! - **Recovery.** Data sets of 200 subjects (half treated) fitted with `Lbfgs` ([`OPTIMIZER`]) on
 //!   `AdaptiveGaussHermiteContinuous` with five nodes per dimension on the prior-floored grid
 //!   anchor, from a start with no treatment
 //!   effect and the intercept moved off; the same data fitted without the treatment term (the
 //!   control). The first data set is also fitted on `LaplaceContinuous`, reported with its audit:
-//!   on this chain the Laplace surface stops `Rtr` short of convergence next to subjects whose
-//!   conditional distribution of the logit effect is nearly singular or has two modes.
+//!   on this chain the Laplace surface stops the optimizer short of convergence next to subjects
+//!   whose conditional distribution of the logit effect is nearly singular or has two modes.
 //!
-//! `cargo run --release -p mantra-fit --example hidden_markov_logit_evidence [seeds]`.
+//! `cargo run --release -p mantra-fit --example hidden_markov_logit_evidence [seeds] [report]`.
+//! `seeds` is a count `n` (data sets 1 to `n`) or a comma-separated list (`2,4`, or `2,` for one); `report` is
+//! where the report is written, by default the study's own. A probe of the data sets that have
+//! stalled writes to a scratch path, never over the study's report.
 #[path = "../tests/support/logit_chain.rs"]
 mod logit_chain;
 
@@ -35,6 +38,13 @@ const VALUE_SEED: u64 = 20261211;
 const VALUE_SUBJECTS: usize = 12;
 const RECOVERY_SUBJECTS: usize = 200;
 const NODES: usize = 5;
+/// The study's optimizer, by the owner's decision (issue #404): every fit here, recovery, control
+/// and the Laplace arm. `Rtr`, the default, gave the same fits where they converged (the record
+/// before #404) and stalled at the same point on data set 2, where `Lbfgs` took 32 seconds and
+/// `Rtr` 654 (`validation/multimodal_conditionals`, "Other optimizers"). Its iterations are cheaper,
+/// so its budget is larger.
+const OPTIMIZER: OptimizerKind = OptimizerKind::Lbfgs;
+const MAX_ITERATIONS: usize = 400;
 /// The conditional-mode tolerance the study declares. At the default `1e-5` the modes bias the
 /// objective along a step by more than the decrease the gradient predicts near the optimum, and two
 /// of five fits stalled there with a gradient norm near `3e-3` (seed 3 converged in 12 iterations
@@ -146,12 +156,12 @@ fn recovery(seeds: &[u64]) -> Value {
     let truth = plan(true, true);
     let policy = policy();
     let quadrature_config = FitConfig {
-        max_iterations: 120,
+        max_iterations: MAX_ITERATIONS,
         marginal_approximation: quadrature(),
         ..FitConfig::default()
     };
     let laplace_config = FitConfig {
-        max_iterations: 120,
+        max_iterations: MAX_ITERATIONS,
         ..FitConfig::default()
     };
     let start = perturbed(&truth);
@@ -165,18 +175,12 @@ fn recovery(seeds: &[u64]) -> Value {
             .filter(|r| r.hidden_state.as_ref().is_some_and(|s| s.0 == "cluster"))
             .count();
         let started = std::time::Instant::now();
-        let fit = fit_with_optimizer(
-            OptimizerKind::Rtr,
-            &start,
-            &population,
-            &policy,
-            &quadrature_config,
-        )
-        .unwrap();
+        let fit = fit_with_optimizer(OPTIMIZER, &start, &population, &policy, &quadrature_config)
+            .unwrap();
         let seconds = started.elapsed().as_secs_f64();
         let at_truth = objective_at(&truth, &population, quadrature());
         let control = fit_with_optimizer(
-            OptimizerKind::Rtr,
+            OPTIMIZER,
             &control_start,
             &population,
             &policy,
@@ -214,14 +218,8 @@ omega_T {:.3}, objective {:.2} (truth {at_truth:.2}, control {:.2})",
         }));
         if laplace.is_null() {
             // The same data under the default objective: reported, not a criterion.
-            let fit = fit_with_optimizer(
-                OptimizerKind::Rtr,
-                &start,
-                &population,
-                &policy,
-                &laplace_config,
-            )
-            .unwrap();
+            let fit = fit_with_optimizer(OPTIMIZER, &start, &population, &policy, &laplace_config)
+                .unwrap();
             eprintln!(
                 "seed {seed} LaplaceContinuous: converged {} in {} iterations, TCB {:.3} BETA {:.3}",
                 fit.converged,
@@ -246,6 +244,8 @@ omega_T {:.3}, objective {:.2} (truth {at_truth:.2}, control {:.2})",
     }
     let truth_values = by_parameter(|id| TRUTH.iter().find(|(p, _)| *p == id).unwrap().1);
     json!({
+        "optimizer": OPTIMIZER.spec().name,
+        "max_iterations": MAX_ITERATIONS,
         "subjects": RECOVERY_SUBJECTS,
         "weeks": WEEKS,
         "objective_name": "AdaptiveGaussHermiteContinuous",
@@ -261,9 +261,15 @@ omega_T {:.3}, objective {:.2} (truth {at_truth:.2}, control {:.2})",
 
 fn main() {
     let seeds: Vec<u64> = match std::env::args().nth(1) {
+        Some(list) if list.contains(',') => list
+            .split(',')
+            .filter(|s| !s.is_empty())
+            .map(|s| s.parse().unwrap())
+            .collect(),
         Some(count) => (1..=count.parse::<u64>().unwrap()).collect(),
         None => (1..=5).collect(),
     };
+    let path = std::env::args().nth(2).map(std::path::PathBuf::from);
     let report = json!({
         "schema": "mantra.validation.hidden-markov-expression-logits/v1",
         "issue": 385,
@@ -279,8 +285,9 @@ fn main() {
         "values": values(),
         "recovery": recovery(&seeds),
     });
-    let path =
-        std::path::Path::new("validation/hidden_markov_likelihoods/reports/expression_logits.json");
-    std::fs::write(path, serde_json::to_string_pretty(&report).unwrap() + "\n").unwrap();
+    let path = path.unwrap_or_else(|| {
+        "validation/hidden_markov_likelihoods/reports/expression_logits.json".into()
+    });
+    std::fs::write(&path, serde_json::to_string_pretty(&report).unwrap() + "\n").unwrap();
     println!("wrote {}", path.display());
 }
