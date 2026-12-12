@@ -310,12 +310,12 @@ The routing matrix after the children, from the census rerun on demand
 `inventory_9f979c4d.json`):
 
 <!-- routing-resolved:start -->
-Read at a working tree based at `af3dc8722e` with uncommitted changes to the code from 815 production files (663,596 lines).
+Read at a working tree based at `83d8a6a10b` with uncommitted changes to the code from 844 production files (687,450 lines).
 
 | Catalog enum | Matches | Exhaustive | Accessors | Allowlisted wildcards | Unlisted wildcards | `matches!` predicates | Crates |
 |---|---:|---:|---:|---:|---:|---:|---|
 | `ApproximationKind` | 11 | 11 | 0 | 0 | 0 | 1 | engine, explore, fit, identifiability, model |
-| `MarginalApproximation` | 7 | 5 | 0 | 2 | 0 | 1 | information, model, tuning |
+| `MarginalApproximation` | 8 | 6 | 0 | 2 | 0 | 1 | information, model, tuning |
 | `PopulationObjective` | 4 | 4 | 0 | 0 | 0 | 1 | fit |
 | `PopulationObjectiveChoice` | 4 | 4 | 0 | 0 | 0 | 0 | fit |
 | `ObjectiveSupport` | 1 | 1 | 0 | 0 | 0 | 2 | fit |
@@ -325,7 +325,7 @@ Read at a working tree based at `af3dc8722e` with uncommitted changes to the cod
 | `AnyFitResult` | 28 | 24 | 3 | 1 | 0 | 0 | benchmark, fit, project, screening |
 | `OptimizerKind` | 7 | 4 | 0 | 3 | 0 | 10 | fit |
 | `LatentStructure` | 17 | 17 | 0 | 0 | 0 | 1 | aggregation, benchmark, engine, fit |
-| `PredictionRecordState` | 23 | 18 | 1 | 4 | 0 | 24 | engine, information, plot, predictive-check, screening, tui |
+| `PredictionRecordState` | 23 | 18 | 1 | 4 | 0 | 23 | engine, information, plot, predictive-check, screening, tui |
 | `InformationKind` | 3 | 3 | 0 | 0 | 0 | 7 | geometry, information |
 | `MetricOperator` | 1 | 1 | 0 | 0 | 0 | 1 | fit |
 | `NumericalMode` | 2 | 2 | 0 | 0 | 0 | 0 | benchmark, types |
