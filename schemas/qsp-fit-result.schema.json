@@ -1051,7 +1051,15 @@
           "description": "`J'WJ` at the estimate, factored with no ridge; absent where no fit ran."
         },
         "reason": {
-          "$ref": "#/$defs/RtrCoreReason"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RtrCoreReason"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the trust region of the reported fit stopped; absent for an unpolished search, whose\nconvergence is its declared stop test."
         },
         "records_scored": {
           "description": "The observed calibration records the cost sums, `n`.",
@@ -1065,6 +1073,17 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "search": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WrcSearch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The population search and its polish, where the request declared one."
         },
         "transform": {
           "$ref": "#/$defs/ResidualTransform"
@@ -1083,7 +1102,6 @@
         "estimated_coordinates",
         "residual_parameters_not_read",
         "converged",
-        "reason",
         "gradient_norm",
         "iterations",
         "uncertainty"
@@ -1124,6 +1142,104 @@
         "chart_standard_deviation",
         "natural_estimate",
         "natural_standard_deviation"
+      ],
+      "type": "object"
+    },
+    "WrcPolishFit": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "description": "The candidate it started from, by its id in the search's archive.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "converged": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "cost": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "point": {
+          "description": "The fitted point in the searched coordinates.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "start_cost": {
+          "description": "The start's score.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "candidate",
+        "start_cost"
+      ],
+      "type": "object"
+    },
+    "WrcSearch": {
+      "additionalProperties": false,
+      "description": "A population search of the cost and its polish by the cost's own trust region.",
+      "properties": {
+        "alternative_optima": {
+          "description": "Converged polish fits elsewhere whose cost agrees with the reported one.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "polish": {
+          "description": "One local fit per polished start, best-scored first.",
+          "items": {
+            "$ref": "#/$defs/WrcPolishFit"
+          },
+          "type": "array"
+        },
+        "report": {
+          "description": "The search's report: every candidate, failed ones in its denominators with their reasons."
+        },
+        "reported": {
+          "description": "The polish fit reported, by its index in `polish`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "same_optimum": {
+          "description": "Converged polish fits that reached the reported optimum again.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "report"
       ],
       "type": "object"
     },

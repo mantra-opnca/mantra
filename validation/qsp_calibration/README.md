@@ -26,6 +26,18 @@ These tests run with `cargo test -p mantra-qsp` on every commit:
   Its ledger reconciles with the total. A calibration experiment that fails at the start leaves the
   total undefined and is named, although the engine's captured partial sum exists. Changing the
   validation experiment's data moves nothing, and the result is the same at 1, 2 and 8 threads.
+- `tests/wrc.rs`: `WeightedResidualCost` with weights `1/sigma^2` equals the Gaussian negative
+  log likelihood less its constant, to a relative 1e-9 at tight solver tolerances. Its gradient
+  matches central differences. Fitted under `relative` weights on the log scale, it recovers the
+  eight rate constants within 15% with a qualified covariance, and its two residual parameters are
+  reported as not read. An optimizer other than its trust region is refused, a failed experiment
+  is named, and the result is the same at 1, 2 and 8 threads.
+- `tests/search.rs`: a multistart whose box reaches where the model cannot be solved keeps those
+  starts as failed candidates, polishes only scored ones and reaches the local fit's optimum,
+  under both objectives (the likelihood objective's in `just check-heavy`: the best-scored start
+  alone converges to another, higher optimum in that box, so it takes two polish fits). The
+  residual cost's search is the same bytes at 1 and 8 threads (also in
+  `just stochastic-invariance-smoke`).
 
 The oracle's values are written into the tests, so they need no Python at test time. To rerun the
 generator:

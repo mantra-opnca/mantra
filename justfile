@@ -1212,7 +1212,8 @@ saem:
 # NUTS divergences and failed gradients, and a resumed sampler in the fixtures; a posterior predictive
 # simulation of new and of sampled subjects; the SAEM and sampler stages through the binary at two
 # thread counts; and (issue #365) a covariate search's conditional samples, with failed proposals, and
-# the conventional COSSAC, SAMBA and covSAMBA on both exact backends and through the binary. Under half a minute once built: it is in `just check`
+# the conventional COSSAC, SAMBA and covSAMBA on both exact backends and through the binary; and (issue
+# #329) a QSP residual-cost multistart with failed starts. Under half a minute once built: it is in `just check`
 # through `cargo test`, and it is the target a CI job would run on its own.
 stochastic-invariance-smoke:
     cargo test -p mantra-fit --test stochastic_parallel_invariance
@@ -1224,6 +1225,7 @@ stochastic-invariance-smoke:
     cargo test -p mantra-screening --test covariate_search_conditional
     cargo test -p mantra-postre --test conventional_search
     cargo test -p mantra-cli --test covariate_search_cli the_same_at_every_thread_count
+    cargo test -p mantra-qsp --test search a_residual_cost_search_is_thread_invariant
 
 # Issue #304: importance-sampling EM against the exact EM path of a linear-Gaussian model (its distance
 # shrinking as 1/sqrt(S)) and the exact estimate over seeds, the ascent rule, the stage against Laplace and

@@ -18,7 +18,9 @@ use crate::geometric_uncertainty::PopulationMetricField;
 /// package's value of it, in one order, the plan at a point of that order, and each coordinate's
 /// chart unit. A single-level plan's is its population metric field's; an occasion- or
 /// group-level plan's is its closure's theta order (`structured::StructuredChart`).
-pub(crate) trait SearchChart {
+/// The chart a search's coordinates are resolved against: a population model's (the marginal
+/// field) or another objective's own (a QSP residual cost, issue #329).
+pub trait SearchChart {
     fn parameter_names(&self) -> Result<Vec<String>>;
     fn coordinates(&self) -> Result<Vec<f64>>;
     fn apply_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan>;
@@ -161,7 +163,7 @@ impl SearchSpace {
 
     /// Resolves the request's coordinates against the model behind `field`, and refuses a box no
     /// admissible covariance factor lies in.
-    pub(crate) fn resolve(
+    pub fn resolve(
         field: &dyn SearchChart,
         plan: &ExecutableModelPlan,
         request: &GlobalSearchRequest,

@@ -290,9 +290,19 @@ marginal fit refuse it by its objective name.
 - **Global starts.**
   - The likelihood objective takes the existing population searches (`gage`, `cma-es`,
     `multistart`; `docs/global-start.md`) unchanged on the compiled pair.
-  - WRC ranks the same search's candidates by its own cost, and a failed candidate stays in its
-    generation's denominator with its reason.
-  - A multistart polishes only scored starts, and every start's outcome is reported.
+  - WRC ranks the same search's candidates by its own cost, evaluated cold at the candidate. A
+    candidate where any replicate fails is a failed candidate, never given a value; it stays in
+    its generation's denominator with its reason (`subject_failure`, `evaluation_error`,
+    `nonfinite_value`).
+  - The search runs over the cost's own chart: the estimated chart coordinates only, so a box on
+    a residual parameter the cost does not read is refused as an unknown coordinate.
+  - Its polish is WRC's own trust region (`rtr`); a polish naming another optimizer is refused.
+    Multistart polishes only scored starts, best-scored first, and the result's `wrc.search`
+    keeps the search's report and every polish fit: its start, cost, point and convergence, or
+    its failure. The fit reported is the lowest converged one, else the lowest that returned; if
+    every polish fails, the search's best candidate is reported, unconverged.
+  - The request's `optimizer` names the search (`multistart`, `gage`, `cma-es`); a request whose
+    optimizer and search disagree is refused.
 - **Profiles** (#65, `mantra qsp profile`) are profiles of the same declared objective, each
   named. An interval is read only where the objective is on a likelihood scale (the likelihood
   objective, WRC under `known_inverse_variance`). An open or unbounded profile is reported as

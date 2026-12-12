@@ -320,16 +320,18 @@ fn fit_residual_cost(
     transform: crate::request::ResidualTransform,
     variance_meaning: crate::request::VarianceMeaning,
 ) -> Result<QspFitResult> {
-    if request.optimizer != WRC_OPTIMIZER {
+    let expected = request
+        .global_search
+        .as_ref()
+        .map_or(WRC_OPTIMIZER, |search| {
+            search.algorithm.optimizer().spec().name
+        });
+    if request.optimizer != expected {
         return Err(MantraError::Unsupported(format!(
             "{WEIGHTED_RESIDUAL_COST_NAME} is fitted by its own trust region, `{WRC_OPTIMIZER}`, \
-             not `{}`",
+             or by the population search its request declares, polished by that trust region \
+             (here `{expected}`), not `{}`",
             request.optimizer
-        )));
-    }
-    if request.global_search.is_some() {
-        return Err(MantraError::Unsupported(format!(
-            "{WEIGHTED_RESIDUAL_COST_NAME} takes no population search yet (issue #329, slice 2)"
         )));
     }
     let header = Header {
@@ -338,7 +340,7 @@ fn fit_residual_cost(
         scale: ObjectiveScale::WeightedResidualCost,
         reduction_unit: REDUCTION_UNIT.into(),
         evaluated_as: None,
-        optimizer: WRC_OPTIMIZER.into(),
+        optimizer: expected.into(),
         protocol: protocol.id.clone(),
     };
     let not_read: Vec<String> = compiled
@@ -368,7 +370,17 @@ fn fit_residual_cost(
         return Ok(not_evaluable(header, &compiled, start, &not_read));
     }
 
-    let optimum = crate::wrc::minimize(&cost, request.max_iterations)?;
+    let (optimum, search) = match &request.global_search {
+        None => (
+            crate::wrc::minimize(&cost, &start_point, request.max_iterations)?,
+            None,
+        ),
+        Some(search_request) => {
+            let (optimum, search) =
+                crate::wrc::search(&cost, search_request, request.max_iterations)?;
+            (optimum, Some(Box::new(search)))
+        }
+    };
     let reported_plan = compiled.plan.with_fixed_coordinates(&optimum.coordinates)?;
     let reported = cost_ledger(
         &compiled,
@@ -401,6 +413,7 @@ fn fit_residual_cost(
         detail: optimum.detail,
         gradient_norm: optimum.gradient_norm,
         iterations: optimum.iterations,
+        search,
         metric_spectrum,
         uncertainty,
     };

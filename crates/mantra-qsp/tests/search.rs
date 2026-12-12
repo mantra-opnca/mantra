@@ -1,0 +1,244 @@
+//! Population searches of a QSP calibration (issue #329, `docs/qsp.md` "Searching, profiles and
+//! local rank"): the likelihood objective through the existing searches unchanged, the residual
+//! cost ranked by its own value and polished by its own trust region. Failed candidates stay in
+//! the denominators with their reasons and are never polished; the result is thread-invariant.
+
+use mantra_fit::global_search::{
+    BoxPolicy, CoordinateBox, CoordinateRange, GlobalSearchRequest, HeldCoordinates,
+    MultistartSpec, PolishSpec, SearchAlgorithm, SearchBudget, GLOBAL_SEARCH_REQUEST_SCHEMA,
+};
+use mantra_fit::OptimizerKind;
+use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
+use mantra_qsp::fit::{fit, Outcome};
+use mantra_qsp::{QspCalibrationRequest, QspFitResult, QspMeasurements, QspProtocol};
+
+const EXAMPLE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../examples/models/qsp-ligand-receptor-signal"
+);
+
+fn read(name: &str) -> Vec<u8> {
+    std::fs::read(format!("{EXAMPLE}/{name}")).unwrap()
+}
+
+fn package() -> ModelPackage {
+    load_model_package(&read("model.json")).unwrap().package
+}
+
+fn protocol() -> QspProtocol {
+    serde_json::from_slice(&read("protocol.json")).unwrap()
+}
+
+fn measurements() -> QspMeasurements {
+    serde_json::from_slice(&read("measurements.json")).unwrap()
+}
+
+fn threads(n: usize) -> RuntimePolicy {
+    RuntimePolicy {
+        num_threads: Some(n),
+        ..RuntimePolicy::default()
+    }
+}
+
+const STARTS: usize = 12;
+
+/// A multistart over the estimated rate constants, one chart unit either way of the package's
+/// value, with `log_KSYN`'s box running far past any plausible synthesis rate: the starts with
+/// the largest values cannot be solved and are failed candidates.
+fn multistart(representatives: usize) -> GlobalSearchRequest {
+    let offset = |label: &str| CoordinateBox {
+        label: label.into(),
+        range: CoordinateRange::Offset([-1.0, 1.0]),
+        scale: None,
+    };
+    let mut coordinates: Vec<CoordinateBox> = [
+        "log_KON", "log_KOFF", "log_KINT", "log_KDEG", "log_KACT", "log_KS",
+    ]
+    .into_iter()
+    .map(offset)
+    .collect();
+    coordinates.push(CoordinateBox {
+        label: "log_KSYN".into(),
+        range: CoordinateRange::Absolute([-2.5, 60.0]),
+        scale: None,
+    });
+    GlobalSearchRequest {
+        schema_version: GLOBAL_SEARCH_REQUEST_SCHEMA.into(),
+        algorithm: SearchAlgorithm::Multistart(MultistartSpec {
+            starts: STARTS,
+            include_package_start: true,
+            same_optimum_radius: 1e-3,
+        }),
+        coordinates,
+        held: HeldCoordinates::PackageValues,
+        box_policy: BoxPolicy::Reflect,
+        budget: SearchBudget {
+            evaluations: STARTS + 1,
+        },
+        seed: 329,
+        stops: None,
+        inventory: None,
+        polish: Some(PolishSpec {
+            optimizer: OptimizerKind::Rtr,
+            representatives,
+            alternative_optimum_tolerance: 1e-3,
+        }),
+    }
+}
+
+fn request(file: &str, representatives: usize) -> QspCalibrationRequest {
+    let mut request: QspCalibrationRequest = serde_json::from_slice(&read(file)).unwrap();
+    request.optimizer = "multistart".into();
+    request.global_search = Some(multistart(representatives));
+    request
+}
+
+fn estimate(result: &QspFitResult, id: &str) -> f64 {
+    result
+        .estimates
+        .iter()
+        .find(|e| e.parameter == id)
+        .unwrap()
+        .value
+}
+
+/// The residual cost's multistart: the starts that overflow are failed candidates counted by
+/// reason, none is polished, and the reported polish fit reaches the local fit's optimum.
+#[test]
+fn a_residual_cost_search_keeps_its_failed_starts_and_polishes_only_scored_ones() {
+    let result = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &request("request-wrc.json", 3),
+        &threads(2),
+    )
+    .unwrap();
+    assert_eq!(result.outcome, Outcome::Fitted);
+    assert_eq!(result.header.optimizer, "multistart");
+    let wrc = result.wrc.as_deref().unwrap();
+    let search = wrc.search.as_deref().unwrap();
+    let totals = &search.report.totals;
+    assert_eq!(totals.requested, STARTS + 1);
+    let failed: usize = totals.failed.values().sum();
+    assert!(failed > 0, "{totals:?}");
+    assert_eq!(totals.finite + failed, totals.evaluated);
+    // Every polished start is a scored candidate, best-scored first.
+    assert_eq!(search.polish.len(), 3, "{totals:?}");
+    for pair in search.polish.windows(2) {
+        assert!(pair[0].start_cost <= pair[1].start_cost);
+    }
+    for fit in &search.polish {
+        assert!(fit.start_cost.is_finite());
+    }
+    assert!(wrc.converged, "{:?}", wrc.detail);
+    let reported = search.reported.unwrap();
+    assert_eq!(search.polish[reported].cost, result.total);
+
+    let local = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &serde_json::from_slice(&read("request-wrc.json")).unwrap(),
+        &threads(1),
+    )
+    .unwrap();
+    let (a, b) = (result.total.unwrap(), local.total.unwrap());
+    assert!((a - b).abs() <= 1e-6 * b.abs(), "{a} vs {b}");
+    for id in ["KON", "KOFF", "KSYN", "KACT"] {
+        let (x, y) = (estimate(&result, id), estimate(&local, id));
+        assert!((x / y - 1.0).abs() < 1e-4, "{id}: {x} vs {y}");
+    }
+}
+
+/// The likelihood objective takes the existing multistart unchanged: the wrapped fit carries the
+/// search's report, failed starts included, and its one polish fit, from the best-scored start,
+/// reaches the local fit's optimum.
+/// Two polish fits: the best-scored start alone converges to another, higher optimum in this box.
+#[test]
+#[ignore = "heavy: run with just check-heavy"]
+fn the_likelihood_objective_takes_the_existing_search() {
+    let result = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &request("request.json", 2),
+        &threads(2),
+    )
+    .unwrap();
+    let wrapped = result.fit.as_deref().unwrap();
+    assert_eq!(wrapped.optimizer, "multistart");
+    let report = wrapped.global_search.as_deref().unwrap();
+    let failed: usize = report.totals.failed.values().sum();
+    assert!(failed > 0, "{:?}", report.totals);
+    assert!(wrapped.converged, "{:?}", wrapped.boundary_diagnostics);
+    let local = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &serde_json::from_slice(&read("request.json")).unwrap(),
+        &threads(1),
+    )
+    .unwrap();
+    let (a, b) = (result.total.unwrap(), local.total.unwrap());
+    assert!((a - b).abs() <= 1e-6 * b.abs().max(1.0), "{a} vs {b}");
+}
+
+/// The residual cost's search is the same bytes at one and eight threads.
+#[test]
+fn a_residual_cost_search_is_thread_invariant() {
+    let bytes = |n: usize| {
+        serde_json::to_vec(
+            &fit(
+                &package(),
+                &protocol(),
+                &measurements(),
+                &request("request-wrc.json", 3),
+                &threads(n),
+            )
+            .unwrap(),
+        )
+        .unwrap()
+    };
+    assert_eq!(bytes(1), bytes(8));
+}
+
+/// A request whose optimizer disagrees with its search, or whose polish is another optimizer, is
+/// refused by name.
+#[test]
+fn a_disagreeing_optimizer_is_refused() {
+    let mut disagreeing = request("request-wrc.json", 3);
+    disagreeing.optimizer = "rtr".into();
+    let error = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &disagreeing,
+        &threads(1),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("`multistart`"), "{error}");
+    let mut polished_by_bfgs = request("request-wrc.json", 3);
+    polished_by_bfgs
+        .global_search
+        .as_mut()
+        .unwrap()
+        .polish
+        .as_mut()
+        .unwrap()
+        .optimizer = OptimizerKind::Bfgs;
+    let error = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &polished_by_bfgs,
+        &threads(1),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("polishes with its own trust region"),
+        "{error}"
+    );
+}

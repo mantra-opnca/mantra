@@ -41,7 +41,7 @@ pub use candidate::{
 pub use objective::{Evaluation, SearchObjective};
 pub use report::*;
 pub use request::*;
-pub use space::SearchSpace;
+pub use space::{SearchChart, SearchSpace};
 
 use crate::{FitConfig, FitResult, OptimizerKind};
 use cma_es::{CmaEs, ResolvedSeed};
@@ -755,7 +755,9 @@ pub(crate) fn run(
 
 /// The polish's starts: multistart fits from its best starts by their score, a failed start
 /// never; the others from their inventory's basin representatives.
-fn polish_representatives(
+/// The candidates a declared polish fits from: multistart's best-scored starts (a failed start is
+/// never one), or a search's basin representatives, best first.
+pub fn polish_representatives(
     request: &GlobalSearchRequest,
     report: &GlobalSearchReport,
     polish: &PolishSpec,
@@ -785,23 +787,23 @@ fn polish_representatives(
 
 /// One polish fit as the selection reads it: `(converged, objective)` where it returned, and its
 /// point in the searched coordinates where that could be read.
-struct PolishSummary<'a> {
-    fit: Option<(bool, f64)>,
-    point: Option<&'a [f64]>,
+pub struct PolishSummary<'a> {
+    pub fit: Option<(bool, f64)>,
+    pub point: Option<&'a [f64]>,
 }
 
 /// Which polish fit the result is, and what the others are to it.
-struct PolishSelection {
+pub struct PolishSelection {
     /// The lowest objective among the fits that met their own convergence rule.
-    selected: Option<usize>,
+    pub selected: Option<usize>,
     /// The fit reported: the selected one, or without one the lowest objective among those that
     /// returned, unconverged.
-    reported: Option<usize>,
-    alternative_optima: Vec<usize>,
-    same_optimum: Vec<usize>,
+    pub reported: Option<usize>,
+    pub alternative_optima: Vec<usize>,
+    pub same_optimum: Vec<usize>,
 }
 
-fn select_polished(
+pub fn select_polished(
     fits: &[PolishSummary<'_>],
     request: &GlobalSearchRequest,
     polish: &PolishSpec,

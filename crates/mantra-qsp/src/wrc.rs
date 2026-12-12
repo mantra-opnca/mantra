@@ -16,11 +16,19 @@ use crate::request::{QspCalibrationRequest, ResidualTransform, VarianceMeaning};
 use mantra_data::SegmentedPopulation;
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
+use mantra_fit::chart_units::ChartUnit;
+use mantra_fit::deterministic_calibration::WEIGHTED_RESIDUAL_COST_NAME;
+use mantra_fit::global_search::{
+    polish_representatives, select_polished, Evaluation, FailureReason, GlobalSearchReport,
+    GlobalSearchRequest, Outcome as CandidateOutcome, PolishSummary, SearchChart, SearchObjective,
+    SearchOptions, SearchSpace, Work,
+};
 use mantra_fit::metric_spectrum::{spectrum_without_ridge, MetricSpectrum};
 use mantra_fit::rtr_core::{
     minimize_on_manifold, ManifoldObjective, ObjectiveEvaluation, RtrCoreConfig, RtrCoreIteration,
     RtrCoreReason,
 };
+use mantra_fit::OptimizerKind;
 use mantra_manifolds::{ManifoldFactor, ProductManifold, ProductPoint};
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
@@ -61,12 +69,18 @@ pub struct WrcFit {
     /// package's values and are not estimates.
     pub residual_parameters_not_read: Vec<String>,
     pub converged: bool,
-    pub reason: RtrCoreReason,
+    /// Why the trust region of the reported fit stopped; absent for an unpolished search, whose
+    /// convergence is its declared stop test.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<RtrCoreReason>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
     /// The metric gradient norm `sqrt(g' G^-1 g)` at the estimate.
     pub gradient_norm: f64,
     pub iterations: Vec<RtrCoreIteration>,
+    /// The population search and its polish, where the request declared one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search: Option<Box<WrcSearch>>,
     /// `J'WJ` at the estimate, factored with no ridge; absent where no fit ran.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metric_spectrum: Option<MetricSpectrum>,
@@ -295,25 +309,32 @@ impl<'a> WeightedResidualCost<'a> {
     /// The population's cost at `z`, summed in subject order through the policy's reducer; the
     /// first failure in subject order fails it, so a sum over fewer experiments is never formed.
     pub fn evaluate(&self, z: &[f64]) -> Result<PopulationCost> {
-        let p = z.len();
+        let subjects = self
+            .subject_costs(z)?
+            .into_iter()
+            .collect::<Result<Vec<_>>>()?;
+        Ok(self.sum(z.len(), &subjects))
+    }
+
+    /// The replicates' terms summed in subject order through the policy's reducer.
+    fn sum(&self, p: usize, subjects: &[SubjectCost]) -> PopulationCost {
         let order = self.policy.execution.reduction();
         let mut cost = Accumulator::scalar(order);
         let mut gradient = Accumulator::vector(order, p);
         let mut gauss_newton = Accumulator::matrix(order, p, p);
         let mut records = 0;
-        for subject in self.subject_costs(z)? {
-            let subject = subject?;
+        for subject in subjects {
             cost.add(&subject.cost);
             gradient.add_slice(&subject.gradient);
             gauss_newton.add_rows(&subject.gauss_newton);
             records += subject.records;
         }
-        Ok(PopulationCost {
+        PopulationCost {
             cost: cost.finish(),
             gradient: gradient.finish(),
             gauss_newton: gauss_newton.finish(),
             records,
-        })
+        }
     }
 }
 
@@ -350,22 +371,22 @@ impl ManifoldObjective for Objective<'_, '_> {
 pub struct WrcOptimum {
     pub coordinates: Vec<f64>,
     pub converged: bool,
-    pub reason: RtrCoreReason,
+    pub reason: Option<RtrCoreReason>,
     pub detail: Option<String>,
     pub gradient_norm: f64,
     pub iterations: Vec<RtrCoreIteration>,
 }
 
-/// Minimizes the cost from the plan's own coordinates.
+/// Minimizes the cost from the chart coordinates `start`.
 pub fn minimize(
     cost: &WeightedResidualCost<'_>,
+    start: &[f64],
     max_iterations: Option<usize>,
 ) -> Result<WrcOptimum> {
-    let start = cost.plan.fixed_coordinates();
     let manifold = ProductManifold::new(vec![ManifoldFactor::Real {
         dimension: start.len(),
     }]);
-    let point = ProductPoint::from_coordinates(&manifold, &start)?;
+    let point = ProductPoint::from_coordinates(&manifold, start)?;
     let mut config = RtrCoreConfig::default();
     if let Some(max_iterations) = max_iterations {
         config.max_iterations = max_iterations;
@@ -374,11 +395,257 @@ pub fn minimize(
     Ok(WrcOptimum {
         coordinates: result.natural,
         converged: result.converged,
-        reason: result.reason,
+        reason: Some(result.reason),
         detail: result.detail,
         gradient_norm: result.gradient_norm,
         iterations: result.iterations,
     })
+}
+
+/// The cost's chart, which a population search resolves its box against: the plan's estimated
+/// chart coordinates only, the residual parameters it does not read left out.
+struct CostChart<'a> {
+    plan: &'a ExecutableModelPlan,
+}
+
+impl SearchChart for CostChart<'_> {
+    fn parameter_names(&self) -> Result<Vec<String>> {
+        Ok(self.plan.fixed_coordinate_labels())
+    }
+    fn coordinates(&self) -> Result<Vec<f64>> {
+        Ok(self.plan.fixed_coordinates())
+    }
+    fn apply_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
+        self.plan.with_fixed_coordinates(coordinates)
+    }
+    fn chart_units(&self, plan: &ExecutableModelPlan) -> Result<Vec<ChartUnit>> {
+        Ok(mantra_fit::chart_units::fixed_chart_units(plan))
+    }
+}
+
+/// A candidate's score: the cost at the point, cold, or a failed candidate with its reason. A
+/// failed replicate fails the candidate, which is never given a value.
+struct CostSearch<'a, 'b> {
+    cost: &'b WeightedResidualCost<'a>,
+    space: &'b SearchSpace,
+}
+
+impl SearchObjective for CostSearch<'_, '_> {
+    fn evaluate(&self, point: &[f64]) -> Evaluation {
+        let failed = |reason: FailureReason, detail: String| CandidateOutcome::Failed {
+            reason,
+            detail,
+            unconverged_blocks: Vec::new(),
+        };
+        let subjects = self.cost.population.subjects.len() as u64;
+        let full = self.space.full(point);
+        let outcome = match self.cost.subject_costs(&full) {
+            Err(error) => failed(FailureReason::EvaluationError, error.to_string()),
+            Ok(costs) => {
+                let mut scored = Vec::with_capacity(costs.len());
+                let mut failure = None;
+                for (outcome, subject) in costs.into_iter().zip(&self.cost.population.subjects) {
+                    match outcome {
+                        Ok(cost) => scored.push(cost),
+                        Err(error) => {
+                            failure = Some(format!("{}: {error}", subject.subject.0));
+                            break;
+                        }
+                    }
+                }
+                match failure {
+                    Some(detail) => failed(FailureReason::SubjectFailure, detail),
+                    None => {
+                        let at = self.cost.sum(full.len(), &scored);
+                        if at.cost.is_finite() {
+                            CandidateOutcome::Finite { value: at.cost }
+                        } else {
+                            failed(FailureReason::NonfiniteValue, format!("{}", at.cost))
+                        }
+                    }
+                }
+            }
+        };
+        Evaluation {
+            outcome,
+            work: Work {
+                evaluated: true,
+                subject_evaluations: subjects,
+                mode_iterations: 0,
+            },
+        }
+    }
+
+    fn name(&self) -> String {
+        WEIGHTED_RESIDUAL_COST_NAME.into()
+    }
+}
+
+/// A population search of the cost and its polish by the cost's own trust region.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WrcSearch {
+    /// The search's report: every candidate, failed ones in its denominators with their reasons.
+    #[schemars(with = "serde_json::Value")]
+    pub report: GlobalSearchReport,
+    /// One local fit per polished start, best-scored first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub polish: Vec<WrcPolishFit>,
+    /// The polish fit reported, by its index in `polish`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reported: Option<usize>,
+    /// Converged polish fits elsewhere whose cost agrees with the reported one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alternative_optima: Vec<usize>,
+    /// Converged polish fits that reached the reported optimum again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub same_optimum: Vec<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WrcPolishFit {
+    /// The candidate it started from, by its id in the search's archive.
+    pub candidate: u64,
+    /// The start's score.
+    pub start_cost: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub converged: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost: Option<f64>,
+    /// The fitted point in the searched coordinates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub point: Option<Vec<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<String>,
+}
+
+/// Runs the declared search on the cost and polishes from its best-scored starts (or basin
+/// representatives) with the cost's own trust region; a failed start is never polished. Without a
+/// polish the search's best candidate is the result, converged only on a declared stop test.
+pub fn search(
+    cost: &WeightedResidualCost<'_>,
+    request: &GlobalSearchRequest,
+    max_iterations: Option<usize>,
+) -> Result<(WrcOptimum, WrcSearch)> {
+    request.validate()?;
+    if let Some(polish) = &request.polish {
+        if polish.optimizer != OptimizerKind::Rtr {
+            return Err(MantraError::Unsupported(format!(
+                "{WEIGHTED_RESIDUAL_COST_NAME} polishes with its own trust region, `{WRC_OPTIMIZER}`, \
+                 not `{}`",
+                polish.optimizer.spec().name
+            )));
+        }
+    }
+    let chart = CostChart { plan: cost.plan };
+    let space = SearchSpace::resolve(&chart, cost.plan, request, 0.0)?;
+    let outcome = mantra_fit::global_search::search(
+        &CostSearch {
+            cost,
+            space: &space,
+        },
+        &space,
+        request,
+        SearchOptions {
+            threads: cost.policy.num_threads,
+            record_steps: false,
+        },
+    )?;
+    let report = outcome.report;
+    let Some(polish) = &request.polish else {
+        let coordinates = space.full(&report.best.point);
+        return Ok((
+            WrcOptimum {
+                coordinates,
+                converged: outcome.converged,
+                reason: None,
+                detail: Some(format!(
+                    "the search's best candidate, unpolished; it stopped on {}",
+                    report.stop.label()
+                )),
+                gradient_norm: f64::NAN,
+                iterations: Vec::new(),
+            },
+            WrcSearch {
+                report,
+                polish: Vec::new(),
+                reported: None,
+                alternative_optima: Vec::new(),
+                same_optimum: Vec::new(),
+            },
+        ));
+    };
+    let representatives = polish_representatives(request, &report, polish);
+    let mut optima = Vec::new();
+    let mut fits = Vec::new();
+    for representative in &representatives {
+        let fitted = minimize(cost, &space.full(&representative.point), max_iterations)
+            .and_then(|optimum| cost.evaluate(&optimum.coordinates).map(|at| (optimum, at)));
+        match fitted {
+            Ok((optimum, at)) => {
+                fits.push(WrcPolishFit {
+                    candidate: representative.id,
+                    start_cost: representative.value,
+                    converged: Some(optimum.converged),
+                    cost: Some(at.cost),
+                    point: Some(
+                        space
+                            .plan_index
+                            .iter()
+                            .map(|&i| optimum.coordinates[i])
+                            .collect(),
+                    ),
+                    failure: None,
+                });
+                optima.push(Some(optimum));
+            }
+            Err(error) => {
+                fits.push(WrcPolishFit {
+                    candidate: representative.id,
+                    start_cost: representative.value,
+                    converged: None,
+                    cost: None,
+                    point: None,
+                    failure: Some(error.to_string()),
+                });
+                optima.push(None);
+            }
+        }
+    }
+    let summaries: Vec<PolishSummary<'_>> = fits
+        .iter()
+        .map(|fit| PolishSummary {
+            fit: fit.converged.zip(fit.cost),
+            point: fit.point.as_deref(),
+        })
+        .collect();
+    let selection = select_polished(&summaries, request, polish, &space);
+    let optimum = match selection.reported {
+        Some(k) => optima[k].take().expect("a reported polish fit returned"),
+        None => WrcOptimum {
+            coordinates: space.full(&report.best.point),
+            converged: false,
+            reason: None,
+            detail: Some(format!(
+                "every one of the {} polish fits failed, so the search's best candidate is \
+                 reported, unconverged",
+                fits.len()
+            )),
+            gradient_norm: f64::NAN,
+            iterations: Vec::new(),
+        },
+    };
+    Ok((
+        optimum,
+        WrcSearch {
+            report,
+            polish: fits,
+            reported: selection.reported,
+            alternative_optima: selection.alternative_optima,
+            same_optimum: selection.same_optimum,
+        },
+    ))
 }
 
 /// The uncertainty `meaning` supports at the estimate, from `J'WJ` factored with no ridge.
