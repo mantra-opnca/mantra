@@ -3,7 +3,7 @@
 //! surface engine's axes and extra starts. Each case edits a request that is accepted, and the
 //! derived-metric evaluand is run end to end against the closed-form AUC `D / CL`.
 
-use mantra_data::compile_event_document;
+use mantra_data::{compile_event_document, load_event_document};
 use mantra_explore::*;
 use mantra_model::{load_model_package, RuntimePolicy};
 use serde_json::json;
@@ -232,6 +232,7 @@ fn exploration(axes: Vec<AxisSpec>, nuisance: NuisanceTreatment) -> ExplorationR
             kind: EvaluandKind::LaplaceContinuousObservedNll,
             metric: None,
             derived_metric: None,
+            supplied: None,
         }],
         design: DesignSpec::TensorGrid {
             points_per_axis: 3,
@@ -368,4 +369,134 @@ fn a_derived_metric_evaluand_is_the_closed_form_auc_at_every_point() {
         );
     }
     assert_eq!(out.report.denominators.failed, 2);
+}
+
+// ---------------------------------------------------------------- supplied objective (#329)
+
+fn supplied(likelihood_scale: bool) -> EvaluandSpec {
+    EvaluandSpec {
+        id: "nll".into(),
+        kind: EvaluandKind::SuppliedObjective,
+        metric: None,
+        derived_metric: None,
+        supplied: Some(SuppliedObjective {
+            name: "SomeCost".into(),
+            likelihood_scale,
+        }),
+    }
+}
+
+#[test]
+fn a_supplied_objective_is_profiled_and_kept_off_what_it_cannot_support() {
+    let mut request = exploration(vec![axis("x")], profiled(ProfilePolicy::default()));
+    request.evaluands = vec![supplied(true)];
+    request.summaries = vec![SummarySpec::ProfileConfidenceSet {
+        evaluand: "nll".into(),
+        level: 0.95,
+    }];
+    let out = surface(&request).unwrap();
+    assert_eq!(out.report.evaluands[0].kind, "supplied_objective");
+    assert_eq!(out.points.len(), 3);
+
+    // Off a likelihood scale, no Wilks set; never a gradient or metric summary.
+    request.evaluands = vec![supplied(false)];
+    let error = request.validate().unwrap_err();
+    assert!(
+        error.contains("SomeCost is not on a likelihood scale"),
+        "{error}"
+    );
+    request.summaries = vec![SummarySpec::GradientActivity {
+        evaluand: "nll".into(),
+    }];
+    let error = request.validate().unwrap_err();
+    assert!(error.contains("gradient or metric"), "{error}");
+
+    // Unnamed, or a name on another kind.
+    request.summaries.clear();
+    request.evaluands[0].supplied = None;
+    assert!(request.validate().unwrap_err().contains("needs `supplied`"));
+    request.evaluands = vec![EvaluandSpec {
+        supplied: supplied(true).supplied,
+        ..EvaluandSpec::laplace_nll("nll")
+    }];
+    let error = request.validate().unwrap_err();
+    assert!(
+        error.contains("supplied_objective evaluand only"),
+        "{error}"
+    );
+
+    // `mantra explore`'s own surface has no closure for it.
+    request.evaluands = vec![supplied(true)];
+    let (plan, population) = plan_and_population();
+    let error = run_exploration(
+        &plan,
+        &population,
+        &request,
+        &RuntimePolicy::default(),
+        lineage(),
+    )
+    .err()
+    .unwrap();
+    assert!(error.contains("builds no surface for it"), "{error}");
+}
+
+// ---------------------------------------------------------------- no random effect (#410)
+
+/// A plan with no random effect has one objective, `FixedEffectsLikelihood` (issue #389): its
+/// surface is never called `LaplaceContinuous`, whichever approximation the request names, and
+/// its values are that likelihood's.
+#[test]
+fn a_plan_with_no_random_effect_is_explored_under_fixed_effects_likelihood() {
+    let read = |name: &str| {
+        std::fs::read(format!(
+            "{}/../../validation/model_discrimination/fixtures/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap()
+    };
+    let mut document: serde_json::Value =
+        serde_json::from_slice(&read("linear_a.model.json")).unwrap();
+    let model = &mut document["scientific_model"];
+    model["random_effects"] = json!([]);
+    model["individual_parameters"][0]["expression"] = json!({"op": "fixed", "id": "THETA"});
+    let plan = load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let population = compile_event_document(
+        &load_event_document(&read("linear.events.json"))
+            .unwrap()
+            .document,
+    )
+    .unwrap();
+    let labels = plan.fixed_coordinate_labels();
+    let request = ExplorationRequest {
+        axes: vec![AxisSpec {
+            coordinate: labels[0].clone(),
+            range: Some(AxisRange::ChartOffsetFromAnchor {
+                min: -0.1,
+                max: 0.1,
+            }),
+        }],
+        ..exploration(vec![], NuisanceTreatment::HeldAtAnchor)
+    };
+    let explored = run_exploration(
+        &plan,
+        &population,
+        &request,
+        &RuntimePolicy::default(),
+        lineage(),
+    )
+    .unwrap();
+    let text = serde_json::to_string(&explored.report).unwrap();
+    assert!(text.contains("FixedEffectsLikelihood"), "{text}");
+    assert!(!text.contains("LaplaceContinuous"), "{text}");
+    assert!(!text.contains("conditional eta modes"), "{text}");
+    let anchor = explored.report.anchor.value.unwrap();
+    let direct = mantra_engine::evaluate_population(&plan, &population, &RuntimePolicy::default())
+        .unwrap()
+        .objective
+        .unwrap();
+    assert_eq!(anchor.to_bits(), direct.to_bits());
 }

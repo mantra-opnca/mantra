@@ -1,0 +1,14 @@
+{
+ "anchor": "fit",
+ "exploration.denominators.successful": 7,
+ "exploration.summaries[*].lower_crossing": [
+  -0.2733175178406215
+ ],
+ "exploration.summaries[*].upper_crossing": [
+  -0.08941948545610162
+ ],
+ "likelihood_scale": true,
+ "local_rank.spectrum.null_dimension": 0,
+ "local_rank.spectrum.numerical_rank": 10,
+ "objective_name": "DeterministicMechanisticLikelihood"
+}

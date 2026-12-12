@@ -48,7 +48,10 @@ crates/
                        probe; never an unqualified "identifiable"
   mantra-explore       parameter-space surface exploration (#65, docs/surface-exploration.md): slices and
                        nuisance profiles over a declared, named evaluand (`mantra explore`), and local
-                       parametric sensitivity (`mantra explore-sensitivity`)
+                       parametric sensitivity (`mantra explore-sensitivity`); a plan with no random
+                       effect is explored as `FixedEffectsLikelihood` (#410), and a caller's own
+                       objective is the `supplied_objective` evaluand, run only through
+                       `explore_surface` (#329)
   mantra-design        decision analysis (#66): choose dose/interval/banded policy against criteria;
                        decisions bind into event scenarios, never into model parameters
                        and experimental design (#45, #49, `sampling`, docs/experimental-design.md): a
@@ -357,7 +360,11 @@ crates/
                        with no total where an experiment failed; `WeightedResidualCost` (`wrc.rs`): the
                        cost, `-J'Wr` and `J'WJ` from the chart-coordinate forward sensitivities, its own
                        `rtr_core` trust region, and the covariance its weights' meaning supports, read
-                       from `J'WJ` with no ridge. The objective names
+                       from `J'WJ` with no ridge, and its population searches polished by that trust
+                       region; the profiles (`profile.rs`, `qsp profile`): the declared objective as
+                       the explorer's `supplied_objective` under its own name, a Wilks set only on a
+                       likelihood scale, and the local rank of the observed Hessian or `J'WJ` at the
+                       anchor by the identifiability classifier. The objective names
                        (`DeterministicMechanisticLikelihood`, `WeightedResidualCost`) and the result schema
                        are `mantra-fit`'s `deterministic_calibration.rs`; every marginal-fit reader refuses
                        the result by name

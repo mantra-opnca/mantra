@@ -654,6 +654,11 @@
           "const": "derived_metric",
           "description": "A #64 derived metric of one subject under the typical (eta = 0, no noise) realisation of\nthe candidate chart point.",
           "type": "string"
+        },
+        {
+          "const": "supplied_objective",
+          "description": "A caller's own objective, named in `supplied` (issue #329): scored by the closure the\ncaller's [`crate::SurfaceContext`] holds, so it runs only through\n[`crate::explore_surface`]; `mantra explore` builds no surface for it and refuses it.\nProfiling minimizes it; a Wilks set is read from it only on a likelihood scale. It has no\ngradient or metric here, so the summaries and designs that read one refuse it.",
+          "type": "string"
         }
       ]
     },
@@ -687,6 +692,17 @@
             }
           ],
           "description": "`metric_log_determinant` / `metric_min_eigenvalue` only: which declared full-dimension\nmetric (in the model's chart coordinates) the functional is taken of. Required for those\nkinds, rejected for the others: a functional of \"the\" information is never defaulted."
+        },
+        "supplied": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SuppliedObjective"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`supplied_objective` only: the caller's objective, by name."
         }
       },
       "required": [
@@ -3004,6 +3020,23 @@
           "type": "object"
         }
       ]
+    },
+    "SuppliedObjective": {
+      "additionalProperties": false,
+      "description": "A caller's own objective (issue #329), named as the caller reports it, and whether a drop in\nit is a drop in a negative log likelihood. Only then is a Wilks set read from its profile.",
+      "properties": {
+        "likelihood_scale": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "likelihood_scale"
+      ],
+      "type": "object"
     },
     "TiePolicy": {
       "enum": [

@@ -256,6 +256,7 @@ pub fn directional_profile_on(
             kind: EvaluandKind::AdaptiveGaussHermiteObservedNll,
             metric: None,
             derived_metric: None,
+            supplied: None,
         }
     } else {
         EvaluandSpec::laplace_nll("nll")
@@ -386,6 +387,7 @@ pub fn run_directional_profile(
                 kind: EvaluandKind::AdaptiveGaussHermiteObservedNll,
                 metric: None,
                 derived_metric: None,
+                supplied: None,
             }
         } else {
             EvaluandSpec::laplace_nll("nll")

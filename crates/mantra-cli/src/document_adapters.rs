@@ -89,7 +89,10 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
         "mie-bioequivalence-design-request",
         &[("design-mie-be", "request")],
     ),
-    ("surface-exploration-request", &[("explore", "request")]),
+    (
+        "surface-exploration-request",
+        &[("explore", "request"), ("qsp profile", "exploration")],
+    ),
     (
         "local-sensitivity-request",
         &[("explore-sensitivity", "request")],
@@ -228,15 +231,24 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
             ("qsp compile", "protocol"),
             ("qsp simulate", "protocol"),
             ("qsp fit", "protocol"),
+            ("qsp profile", "protocol"),
         ],
     ),
     (
         "qsp-measurements",
-        &[("qsp compile", "measurements"), ("qsp fit", "measurements")],
+        &[
+            ("qsp compile", "measurements"),
+            ("qsp fit", "measurements"),
+            ("qsp profile", "measurements"),
+        ],
     ),
     (
         "qsp-calibration-request",
-        &[("qsp compile", "request"), ("qsp fit", "request")],
+        &[
+            ("qsp compile", "request"),
+            ("qsp fit", "request"),
+            ("qsp profile", "request"),
+        ],
     ),
     (
         "model-discrimination-request",

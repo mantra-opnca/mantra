@@ -1,0 +1,10 @@
+{
+  "schema_version": "mantra.surface-exploration-request/v1alpha1",
+  "anchor": { "kind": "model" },
+  "axes": [
+    { "coordinate": "log_KON", "range": { "kind": "chart_offset_from_anchor", "min": -0.5, "max": 0.5 } }
+  ],
+  "nuisance_treatment": { "kind": "held_at_anchor" },
+  "evaluands": [{ "id": "objective", "kind": "supplied_objective" }],
+  "design": { "kind": "tensor_grid", "points_per_axis": 5 }
+}

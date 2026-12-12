@@ -69,6 +69,7 @@ fn main() {
                 kind: EvaluandKind::LaplaceContinuousObservedNll,
                 metric: None,
                 derived_metric: None,
+                supplied: None,
             }],
             design: DesignSpec::SaltelliSobol {
                 log2_points: log2,

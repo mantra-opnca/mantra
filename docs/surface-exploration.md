@@ -187,6 +187,17 @@ definition. Evidence and its limits: [`validation/explore/README.md`](../validat
 
 * Profile branch policy for multi-start/continuation (preserve every start's status).
 
+## A plan with no random effect, and a supplied objective (issues #410, #329)
+
+* On a plan with no random effect (#389) every marginal approximation is the likelihood of its records, so
+  `laplace_continuous_observed_nll` (and the adaptive evaluand) is reported as `FixedEffectsLikelihood`: the
+  evaluand's description, the random-effect treatment ("none") and an observed Hessian's description name it, and
+  never `LaplaceContinuous` or a conditional mode (#410). The values are unchanged.
+* `supplied_objective` is a caller's own objective, named in the evaluand's `supplied` field with whether it is on a
+  likelihood scale. Only a caller that builds its own `SurfaceContext` runs it (`explore_surface`; `mantra qsp
+  profile`, `docs/qsp.md`); `mantra explore` refuses it. It can be profiled. A `profile_confidence_set` is read
+  from it only on a likelihood scale, and the summaries and designs that need a gradient or metric refuse it.
+
 ## Follow-ups (implemented)
 
 * `gradient_activity` on a `profiled` surface is the envelope gradient (axis components of the adjoint gradient at each

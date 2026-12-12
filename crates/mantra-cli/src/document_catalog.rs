@@ -193,6 +193,12 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             mantra_api::fit::deterministic_calibration::QSP_FIT_RESULT_SCHEMA,
             "MANTRA QSP calibration result",
         )?,
+        reg::<mantra_api::qsp::profile::QspProfileResult>(
+            Role::Output,
+            "qsp-profile-result",
+            mantra_api::qsp::profile::QSP_PROFILE_RESULT_SCHEMA,
+            "MANTRA QSP profile and local rank",
+        )?,
         reg::<mantra_api::discrimination::DiscriminationRequest>(
             Role::Input,
             "model-discrimination-request",

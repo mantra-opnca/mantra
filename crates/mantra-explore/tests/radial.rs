@@ -44,6 +44,7 @@ fn request(
             kind: EvaluandKind::LaplaceContinuousObservedNll,
             metric: None,
             derived_metric: None,
+            supplied: None,
         }],
         design: DesignSpec::FisherRadial {
             radii: radii.to_vec(),

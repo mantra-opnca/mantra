@@ -12,6 +12,7 @@
 pub mod compile;
 pub mod fit;
 pub mod measurements;
+pub mod profile;
 pub mod protocol;
 pub mod request;
 pub mod trajectories;

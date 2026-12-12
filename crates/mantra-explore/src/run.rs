@@ -178,6 +178,13 @@ pub(crate) fn with_surface_context<R>(
     run: impl FnOnce(&SurfaceContext<'_>) -> Result<R, String>,
 ) -> Result<R, String> {
     let evaluand = &request.evaluands[0];
+    if let Some(supplied) = &evaluand.supplied {
+        return Err(format!(
+            "the supplied objective {} is scored by its caller's own surface \
+             (`explore_surface`); `mantra explore` builds no surface for it",
+            supplied.name
+        ));
+    }
     // The metric the field is built with: the evaluand's own for a metric functional, the design's
     // for the radial audit, the optimizer's otherwise (never read for a value then).
     let metric_kind = match (evaluand.kind, evaluand.metric, &request.design) {
@@ -202,12 +209,23 @@ pub(crate) fn with_surface_context<R>(
             return Err(crate::request::EXPECTED_CURVATURE_REFUSAL.into());
         }
     };
-    let objective_name = approximation.kind().declared_objective_name();
+    // A plan with no random effect has one objective, the likelihood of its records, whichever
+    // approximation the request names (issue #389): it is never called Laplace or AGQ (#410).
+    let fixed_effects = plan.eta_dimension() == 0;
+    let objective_name = mantra_model::population_objective_name(
+        plan.eta_dimension(),
+        &approximation.kind().declared_objective_name(),
+    );
+    let laplace_name = mantra_model::population_objective_name(
+        plan.eta_dimension(),
+        mantra_model::LAPLACE_CONTINUOUS_NAME,
+    );
     let field = SurfaceField::new(plan, population, policy, approximation, metric_kind)
         .map_err(|e| e.to_string())?;
     let structured = !field.is_plain();
     let metric_description = match (metric_kind, structured) {
-        (RadialMetric::ObservedLaplaceHessian, _) => "observed Hessian of the LaplaceContinuous objective (implicit function theorem) in the model's chart coordinates".to_string(),
+        (RadialMetric::ObservedLaplaceHessian, _) if fixed_effects => format!("observed Hessian of the {laplace_name} objective in the model's chart coordinates"),
+        (RadialMetric::ObservedLaplaceHessian, _) => format!("observed Hessian of the {laplace_name} objective (implicit function theorem) in the model's chart coordinates"),
         (RadialMetric::ObservedAdaptiveGaussHermiteHessian, _) => format!("exact observed Hessian of the {objective_name} objective (implicit function theorem through the adaptive node map) in the model's chart coordinates"),
         (RadialMetric::ExpectedBlockProduct, false) => "ExpectedBlockProduct metric_at (declared expected-information fixed block times the observed Laplace random-effect block) in the model's chart coordinates".to_string(),
         (RadialMetric::ExpectedBlockProduct, true) => "expected block product with variance-component cross terms (the structure's own blockwise expected information, dense across Omega, the occasion/period/group covariances and the residual) in the model's chart coordinates".to_string(),
@@ -237,6 +255,9 @@ pub(crate) fn with_surface_context<R>(
                     ));
                 }
                 Ok(eigenvalues.iter().map(|v| math::ln(*v)).sum())
+            }
+            EvaluandKind::SuppliedObjective => {
+                Err("a supplied objective has no field-built surface".into())
             }
             EvaluandKind::DerivedMetric => {
                 let spec = evaluand.derived_metric.as_ref().expect("validated");
@@ -332,9 +353,21 @@ pub(crate) fn with_surface_context<R>(
         charts,
         gradient_objective: agq_nodes.map(|_| objective_name.clone()),
         evaluand_description: match evaluand.kind {
-            EvaluandKind::LaplaceContinuousObservedNll => "observed-data LaplaceContinuous population negative log likelihood; \
+            EvaluandKind::LaplaceContinuousObservedNll
+            | EvaluandKind::AdaptiveGaussHermiteObservedNll
+                if fixed_effects =>
+            {
+                format!(
+                    "observed-data {objective_name} population negative log likelihood: the plan \
+                     declares no random effect, so every marginal approximation is the likelihood \
+                     of its records (issue #389)"
+                )
+            }
+            EvaluandKind::LaplaceContinuousObservedNll => {
+                "observed-data LaplaceContinuous population negative log likelihood; \
                 subject conditional modes re-solved for every point under the runtime policy"
-                .to_string(),
+                    .to_string()
+            }
             EvaluandKind::AdaptiveGaussHermiteObservedNll => format!(
                 "observed-data {objective_name} population negative log likelihood (the \
                  declared finite-n marginal, not the one-node Laplace term); subject conditional \
@@ -358,8 +391,14 @@ pub(crate) fn with_surface_context<R>(
                     spec.metric, spec.quantity, spec.subject
                 )
             }
+            EvaluandKind::SuppliedObjective => String::new(),
         },
-        random_effect_treatment: structure_prefix
+        random_effect_treatment: if fixed_effects {
+            "none: the plan declares no random effect, so no conditional mode is solved and no \
+             integral is taken (issue #389)"
+                .to_string()
+        } else {
+            structure_prefix
             + &match (evaluand.kind, metric_kind) {
             (EvaluandKind::LaplaceContinuousObservedNll, _) => "conditional eta modes solved per subject at each candidate \
                  (no reuse of anchor modes); Laplace log-determinant included exactly"
@@ -383,6 +422,7 @@ pub(crate) fn with_surface_context<R>(
                  expected information); random-effect block observed at conditional modes solved per \
                  subject at each candidate"
                 .to_string(),
+        }
         },
         objective: &objective,
         blocks: evaluand.kind.is_nll().then_some(SurfaceBlocks {
@@ -393,7 +433,10 @@ pub(crate) fn with_surface_context<R>(
         // The adjoint chart gradient is built for the plain structure only; a structured plan has
         // none, so `gradient_activity` is reported as unavailable rather than computed another way.
         gradient: (evaluand.kind.is_nll() && !structured).then_some(&gradient as &Vector),
-        metric: evaluand.kind.is_nll().then_some(&metric as &crate::radial::MetricFn),
+        metric: evaluand
+            .kind
+            .is_nll()
+            .then_some(&metric as &crate::radial::MetricFn),
         metric_description,
     };
     run(&context)

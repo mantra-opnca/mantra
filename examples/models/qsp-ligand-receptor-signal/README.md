@@ -86,6 +86,10 @@ against concentrations, and the protocol measures only concentrations). `request
 - `qsp-fit-wrc`: the same fit under `WeightedResidualCost` on log values with relative weights:
   the cost, its residual scale `s^2 = 2C/(n-p)` and the covariance it scales, with the residual
   parameters named as not read.
+- `qsp-profile`: `log_KON` profiled from `qsp-fit`'s estimates under
+  `DeterministicMechanisticLikelihood` (`profile-kon.json`), every other coordinate re-fitted at
+  each point: its 95% Wilks interval, and the local rank of the observed Hessian at the estimate.
+  `slice-kon.json` is a slice at the package's values, which the R parity case runs.
 
 ```sh
 mantra qsp compile model.json protocol.json --measurements measurements.json \

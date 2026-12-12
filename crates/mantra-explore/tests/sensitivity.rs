@@ -42,6 +42,7 @@ fn request(
             kind: EvaluandKind::LaplaceContinuousObservedNll,
             metric: None,
             derived_metric: None,
+            supplied: None,
         }],
         design,
         summaries,

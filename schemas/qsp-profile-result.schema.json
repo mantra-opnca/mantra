@@ -1,0 +1,399 @@
+{
+  "$defs": {
+    "Combination": {
+      "additionalProperties": false,
+      "description": "A chart-linear combination, normalized so its leading coefficient is one (a reduced row echelon\nrow of a subspace basis). Diagnostic labelling only, never an automatic model edit.",
+      "properties": {
+        "terms": {
+          "items": {
+            "$ref": "#/$defs/ParameterLoading"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "terms"
+      ],
+      "type": "object"
+    },
+    "CompilationDigests": {
+      "additionalProperties": false,
+      "properties": {
+        "events_fingerprint": {
+          "description": "The compiled event document's semantic fingerprint.",
+          "type": "string"
+        },
+        "measurements": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_semantic_hash": {
+          "description": "The model package's semantic hash.",
+          "type": "string"
+        },
+        "protocol": {
+          "description": "SHA-256 of the protocol's canonical JSON (its typed value re-serialized).",
+          "type": "string"
+        },
+        "request": {
+          "description": "SHA-256 of the calibration request's canonical JSON.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "model_semantic_hash",
+        "protocol",
+        "events_fingerprint"
+      ],
+      "type": "object"
+    },
+    "DirectionAssessment": {
+      "additionalProperties": false,
+      "properties": {
+        "class": {
+          "$ref": "#/$defs/DirectionClass"
+        },
+        "eigenvalue": {
+          "format": "double",
+          "type": "number"
+        },
+        "index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "loadings": {
+          "description": "Chart-coordinate loadings of the unit eigenvector whose squared magnitude reaches the\nrequest's display threshold. Eigenvector signs and orderings are not meaningful for\nrepeated eigenvalues; the subspace basis is the stable object.",
+          "items": {
+            "$ref": "#/$defs/ParameterLoading"
+          },
+          "type": "array"
+        },
+        "uncertainty": {
+          "description": "Conservative Monte Carlo uncertainty of the eigenvalue; absent for an exact operator.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "index",
+        "eigenvalue",
+        "class",
+        "loadings"
+      ],
+      "type": "object"
+    },
+    "DirectionClass": {
+      "oneOf": [
+        {
+          "enum": [
+            "null",
+            "weak",
+            "informed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "indeterminate",
+          "description": "The eigenvalue's uncertainty interval overlaps a classification boundary.",
+          "type": "string"
+        }
+      ]
+    },
+    "LocalRank": {
+      "additionalProperties": false,
+      "description": "The local rank of a named operator at one point, classified by the identifiability report's\nown thresholds. It says which directions the objective's curvature leaves flat there, never\nthat a parameter is identifiable or unidentifiable from the model's structure.",
+      "properties": {
+        "failure": {
+          "description": "Why it has no classification, where it has none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "indefinite": {
+          "description": "The operator has a materially negative eigenvalue: not a minimum's curvature, or a\nnumerical failure, so its rank is not read cleanly.",
+          "type": "boolean"
+        },
+        "null_combinations": {
+          "description": "Directions the operator leaves flat, as loadings on the chart coordinates.",
+          "items": {
+            "$ref": "#/$defs/Combination"
+          },
+          "type": "array"
+        },
+        "operator": {
+          "description": "The operator classified.",
+          "type": "string"
+        },
+        "parameters": {
+          "description": "The chart coordinates it is over.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "spectrum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpectrumAssessment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "statement": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "operator",
+        "parameters",
+        "indefinite",
+        "statement"
+      ],
+      "type": "object"
+    },
+    "ParameterLoading": {
+      "additionalProperties": false,
+      "properties": {
+        "loading": {
+          "format": "double",
+          "type": "number"
+        },
+        "parameter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "parameter",
+        "loading"
+      ],
+      "type": "object"
+    },
+    "ProfileAnchor": {
+      "description": "Where a profile is anchored.",
+      "oneOf": [
+        {
+          "const": "package",
+          "description": "The package's own values.",
+          "type": "string"
+        },
+        {
+          "const": "fit",
+          "description": "The estimates of a QSP fit of the same inputs.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResolvedThresholds": {
+      "additionalProperties": false,
+      "properties": {
+        "lambda_max": {
+          "format": "double",
+          "type": "number"
+        },
+        "null_cutoff": {
+          "format": "double",
+          "type": "number"
+        },
+        "requested": {
+          "$ref": "#/$defs/ThresholdSpec"
+        },
+        "weak_cutoff": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lambda_max",
+        "null_cutoff",
+        "weak_cutoff",
+        "requested"
+      ],
+      "type": "object"
+    },
+    "SpectrumAssessment": {
+      "additionalProperties": false,
+      "properties": {
+        "directions": {
+          "items": {
+            "$ref": "#/$defs/DirectionAssessment"
+          },
+          "type": "array"
+        },
+        "eigenvalues": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "entropy_effective_rank": {
+          "format": "double",
+          "type": "number"
+        },
+        "indeterminate_dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "informed_dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "null_dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "numerical_rank": {
+          "description": "Count of directions that are not null.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "psd_tolerance": {
+          "description": "Smallest eigenvalue below which a positive semi-definite operator is called indefinite.",
+          "format": "double",
+          "type": "number"
+        },
+        "regularization": {
+          "format": "double",
+          "type": "number"
+        },
+        "resolved_condition_number": {
+          "description": "Ratio of the largest to the smallest non-null eigenvalue (chart- and scale-dependent).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "smallest_eigenvalue": {
+          "format": "double",
+          "type": "number"
+        },
+        "symmetry_error": {
+          "format": "double",
+          "type": "number"
+        },
+        "thresholds": {
+          "$ref": "#/$defs/ResolvedThresholds"
+        },
+        "weak_dimension": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "eigenvalues",
+        "thresholds",
+        "numerical_rank",
+        "entropy_effective_rank",
+        "null_dimension",
+        "weak_dimension",
+        "informed_dimension",
+        "indeterminate_dimension",
+        "smallest_eigenvalue",
+        "symmetry_error",
+        "psd_tolerance",
+        "regularization",
+        "directions"
+      ],
+      "type": "object"
+    },
+    "Threshold": {
+      "additionalProperties": false,
+      "description": "A threshold is resolved as `max(absolute, relative * lambda_max)`.",
+      "properties": {
+        "absolute": {
+          "format": "double",
+          "type": "number"
+        },
+        "relative": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "absolute",
+        "relative"
+      ],
+      "type": "object"
+    },
+    "ThresholdSpec": {
+      "additionalProperties": false,
+      "description": "Direction cutoffs, `lambda <= null` is null, `null < lambda <= weak` is weak, above is informed.\nThe defaults are calibration choices (see `validation/identifiability_design`), not scientific\nconstants, and the resolved absolute cutoffs are always echoed in the report.",
+      "properties": {
+        "null": {
+          "$ref": "#/$defs/Threshold"
+        },
+        "weak": {
+          "$ref": "#/$defs/Threshold"
+        }
+      },
+      "required": [
+        "null",
+        "weak"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.qsp-profile-result/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "anchor": {
+      "$ref": "#/$defs/ProfileAnchor"
+    },
+    "digests": {
+      "$ref": "#/$defs/CompilationDigests",
+      "description": "The digests of the inputs compiled, the package's own values (never the fit's) included."
+    },
+    "exploration": {
+      "description": "The explorer's report of the surface; its points are written beside it."
+    },
+    "likelihood_scale": {
+      "description": "Whether a drop in the objective is a drop in a negative log likelihood, so that a Wilks\ninterval can be read from it.",
+      "type": "boolean"
+    },
+    "local_rank": {
+      "$ref": "#/$defs/LocalRank",
+      "description": "The local rank of the named operator at the anchor."
+    },
+    "objective_name": {
+      "description": "The declared objective the surface is of.",
+      "type": "string"
+    },
+    "protocol": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.qsp-profile-result/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "objective_name",
+    "likelihood_scale",
+    "anchor",
+    "protocol",
+    "digests",
+    "exploration",
+    "local_rank"
+  ],
+  "title": "MANTRA QSP profile and local rank",
+  "type": "object"
+}

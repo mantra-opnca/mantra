@@ -143,3 +143,105 @@ fn a_failed_experiment_is_written_and_exits_with_a_failure() {
     assert!(result.get("total").is_none());
     assert_eq!(result["failures"].as_array().unwrap().len(), 2);
 }
+
+/// `mantra qsp profile` anchored at a `WeightedResidualCost` fit: a slice scored under the cost's
+/// own name, its points written with their header, the local rank of `J'WJ`; a Wilks set on a
+/// cost with relative weights is refused by name.
+#[test]
+fn a_qsp_profile_is_written_under_the_objective_name() {
+    let dir = scratch("profile");
+    let fit = dir.join("fit.json");
+    let input = |name: &str| format!("{DEMONSTRATOR}/{name}");
+    let fitted = mantra(&[
+        "qsp",
+        "fit",
+        &input("model.json"),
+        &input("protocol.json"),
+        &input("measurements.json"),
+        &input("request-wrc.json"),
+        "--threads",
+        "1",
+        "--output",
+        fit.to_str().unwrap(),
+    ]);
+    assert!(
+        fitted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&fitted.stderr)
+    );
+    let request = |summaries: serde_json::Value| {
+        serde_json::json!({
+            "schema_version": "mantra.surface-exploration-request/v1alpha1",
+            "anchor": {"kind": "fit_report"},
+            "axes": [{"coordinate": "log_KON",
+                      "range": {"kind": "chart_offset_from_anchor", "min": -0.2, "max": 0.2}}],
+            "nuisance_treatment": {"kind": "held_at_anchor"},
+            "evaluands": [{"id": "objective", "kind": "supplied_objective"}],
+            "design": {"kind": "tensor_grid", "points_per_axis": 3},
+            "summaries": summaries,
+        })
+    };
+    let slice = dir.join("slice.json");
+    std::fs::write(
+        &slice,
+        serde_json::to_vec(&request(serde_json::json!([]))).unwrap(),
+    )
+    .unwrap();
+    let (out, points) = (dir.join("profile.json"), dir.join("points.ndjson"));
+    let profile = |exploration: &std::path::Path| {
+        mantra(&[
+            "qsp",
+            "profile",
+            &input("model.json"),
+            &input("protocol.json"),
+            &input("measurements.json"),
+            &input("request-wrc.json"),
+            exploration.to_str().unwrap(),
+            "--fit",
+            fit.to_str().unwrap(),
+            "--threads",
+            "1",
+            "--points",
+            points.to_str().unwrap(),
+            "--output",
+            out.to_str().unwrap(),
+        ])
+    };
+    let output = profile(&slice);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let result: serde_json::Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
+    let objective = mantra_api::fit::deterministic_calibration::WEIGHTED_RESIDUAL_COST_NAME;
+    assert_eq!(result["objective_name"], objective);
+    assert_eq!(result["likelihood_scale"], false);
+    assert_eq!(result["anchor"], "fit");
+    assert_eq!(
+        result["exploration"]["evaluands"][0]["kind"],
+        "supplied_objective"
+    );
+    assert!(result["local_rank"]["operator"]
+        .as_str()
+        .unwrap()
+        .contains("J'WJ"));
+    assert_eq!(std::fs::read_to_string(&points).unwrap().lines().count(), 4);
+
+    let wilks = dir.join("wilks.json");
+    std::fs::write(
+        &wilks,
+        serde_json::to_vec(&request(serde_json::json!([
+            {"kind": "profile_confidence_set", "evaluand": "objective", "level": 0.95}
+        ])))
+        .unwrap(),
+    )
+    .unwrap();
+    let output = profile(&wilks);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains(&format!("{objective} is not on a likelihood scale")),
+        "{stderr}"
+    );
+}

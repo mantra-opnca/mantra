@@ -10,7 +10,7 @@ capabilities = ["generic_ode", "output_ports", "multiple_endpoints", "proportion
 validation_evidence = ["validation/qsp_calibration/README.md"]
 model = "model.json"
 events = "events.json"
-extra_files = ["protocol.json", "measurements.json", "request.json", "request-wrc.json"]
+extra_files = ["protocol.json", "measurements.json", "request.json", "request-wrc.json", "profile-kon.json", "slice-kon.json"]
 
 [authoring]
 script = "build.sh"
@@ -60,3 +60,12 @@ args = ["qsp", "fit", "{model}", "{dir}/protocol.json", "{dir}/measurements.json
 summary = ["outcome", "total", "estimates[*].parameter", "estimates[*].value", "ledger.rows[*].status.kind", "ledger.reconciliation.sum_of_terms", "wrc.converged", "wrc.records_scored", "wrc.residual_parameters_not_read", "wrc.uncertainty.scale"]
 rtol = 1e-6
 atol = 1e-9
+
+[[workflows]]
+name = "qsp-profile"
+tier = "full"
+description = "Profile log_KON under DeterministicMechanisticLikelihood from the qsp-fit workflow's estimates, every other coordinate re-fitted at each point: its 95% Wilks interval, and the local rank of the observed Hessian at the estimate."
+args = ["qsp", "profile", "{model}", "{dir}/protocol.json", "{dir}/measurements.json", "{dir}/request.json", "{dir}/profile-kon.json", "--fit", "{qsp-fit.out}", "--threads", "1", "--points", "{tmp}/qsp-profile.points.ndjson", "--output", "{out}"]
+summary = ["objective_name", "likelihood_scale", "anchor", "exploration.denominators.successful", "exploration.summaries[*].lower_crossing", "exploration.summaries[*].upper_crossing", "local_rank.spectrum.numerical_rank", "local_rank.spectrum.null_dimension"]
+rtol = 1e-4
+atol = 1e-6

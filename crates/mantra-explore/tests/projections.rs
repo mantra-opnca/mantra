@@ -34,6 +34,7 @@ fn request(bins: usize, design: DesignSpec) -> ExplorationRequest {
             kind: EvaluandKind::LaplaceContinuousObservedNll,
             metric: None,
             derived_metric: None,
+            supplied: None,
         }],
         design,
         summaries: vec![SummarySpec::Projections {

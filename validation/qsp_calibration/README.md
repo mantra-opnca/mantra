@@ -38,6 +38,13 @@ These tests run with `cargo test -p mantra-qsp` on every commit:
   alone converges to another, higher optimum in that box, so it takes two polish fits). The
   residual cost's search is the same bytes at 1 and 8 threads (also in
   `just stochastic-invariance-smoke`).
+- `tests/profile.rs`: `mantra qsp profile` scores the declared objective under its own name,
+  never `LaplaceContinuous`. The likelihood objective's profile of `log_KON` is a closed Wilks
+  interval about the estimate, with a full-rank observed Hessian. When a second parameter
+  multiplies `KACT`, so the data see only their product, `J'WJ` has one null direction,
+  `log_KACT - log_SCALE`, and the profile of the scale is flat to both ends of its range, with no
+  crossing. A Wilks set on a cost with relative weights, and an evaluand naming another objective,
+  are refused by name.
 
 The oracle's values are written into the tests, so they need no Python at test time. To rerun the
 generator:

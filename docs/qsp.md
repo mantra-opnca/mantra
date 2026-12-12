@@ -303,14 +303,38 @@ marginal fit refuse it by its objective name.
     every polish fails, the search's best candidate is reported, unconverged.
   - The request's `optimizer` names the search (`multistart`, `gage`, `cma-es`); a request whose
     optimizer and search disagree is refused.
-- **Profiles** (#65, `mantra qsp profile`) are profiles of the same declared objective, each
-  named. An interval is read only where the objective is on a likelihood scale (the likelihood
-  objective, WRC under `known_inverse_variance`). An open or unbounded profile is reported as
-  such.
-- **Local rank** (#61) is the rank of a named operator at the estimate. For the likelihood
-  objective it is the post-fit identifiability report on the compiled pair. For WRC it is the
-  classification of $J^\top W J$. It is never a structural-identifiability proof or a global
-  uniqueness claim.
+- **Profiles** (#65, `mantra qsp profile`) run the explorer's own grid engine on the declared
+  objective. The request is an ordinary `mantra.surface-exploration-request/v1alpha1` whose one
+  evaluand is `supplied_objective`, an evaluand kind the explorer scores only through a caller's
+  surface; `mantra explore` refuses it. QSP fills in its `supplied` field with the objective's
+  name and scale, and refuses a request that states another.
+  - The surface is scored under the objective's own name. The likelihood objective is the
+    population negative log likelihood of the compiled pair, as a fit evaluates it. WRC is its
+    cost.
+  - A point where any calibration experiment fails is a failed point, with its reason. It is
+    never a sum over the experiments that succeeded.
+  - A Wilks set (`profile_confidence_set`) is read only on a likelihood scale: under the
+    likelihood objective, or WRC under `known_inverse_variance`. Elsewhere it is refused by name.
+    An open or unbounded profile is reported as such: no crossing, and the range ended first.
+  - The summaries and designs that need a gradient or metric (`gradient_activity`,
+    `grid_differential`, `fisher_radial_audit`, the `fisher_radial` design) are refused, because
+    the supplied objective has neither here.
+  - The anchor is the package's values (`anchor: model`), or a QSP fit's estimates (`anchor:
+    fit_report`, `--fit`). A fit is accepted only from the same inputs (all five digests) and
+    the same objective, with a defined total.
+  - The result is `mantra.qsp-profile-result/v1alpha1`: the objective's name and scale, the
+    anchor, the input digests, the explorer's report and the local rank. The points are written
+    to `--points` as the explorer's point table.
+- **Local rank** (#61) is the rank of a named operator at the profile's anchor, classified by
+  the identifiability report's own thresholds and with no ridge.
+  - For the likelihood objective the operator is the observed Hessian of the compiled pair's
+    negative log likelihood.
+  - For WRC it is $J^\top W J$, positive semidefinite by construction.
+  - Its null directions are reported as loadings on the chart coordinates. It is never a
+    structural-identifiability proof or a global-uniqueness claim. In the test where the data
+    see only the product of `KACT` and a second scale, the null direction is
+    $\log K_{ACT} - \log \mathrm{SCALE}$ and the profile of the scale is flat to both ends of
+    its range.
 
 ## Determinism
 

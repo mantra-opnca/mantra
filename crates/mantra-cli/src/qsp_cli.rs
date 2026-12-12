@@ -76,6 +76,36 @@ pub enum QspCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Profile the request's declared objective over a `mantra.surface-exploration-request/
+    /// v1alpha1` whose one evaluand is `supplied_objective`, and classify the local rank of a named
+    /// operator at the anchor (`mantra.qsp-profile-result/v1alpha1`; each point, failed ones with
+    /// their reasons, in `--points`). The surface is scored under the objective's own name; a Wilks interval
+    /// is read only on a likelihood scale (`DeterministicMechanisticLikelihood`, or
+    /// `WeightedResidualCost` with known inverse-variance weights). The local rank is the observed
+    /// Hessian's, or `J'WJ`'s, at the anchor: never a structural-identifiability proof.
+    Profile {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        /// The model package: `mantra.model-package/v1alpha5` with no random effect.
+        model: PathBuf,
+        /// The `mantra.qsp-protocol/v1alpha1`.
+        protocol: PathBuf,
+        /// The `mantra.qsp-measurements/v1alpha1` taken under the protocol.
+        measurements: PathBuf,
+        /// The `mantra.qsp-calibration-request/v1alpha1`.
+        request: PathBuf,
+        /// The `mantra.surface-exploration-request/v1alpha1`: axes, nuisance treatment, design
+        /// and summaries; anchored at `model` (the package's values) or `fit_report` (`--fit`).
+        exploration: PathBuf,
+        /// A `mantra.qsp-fit-result/v1alpha1` of the same inputs and objective to anchor at.
+        #[arg(long)]
+        fit: Option<PathBuf>,
+        /// Where to write the points (NDJSON, one `mantra.surface-exploration-point/v1alpha1` per line after its header).
+        #[arg(long)]
+        points: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
 }
 
 impl QspCommand {
@@ -84,6 +114,7 @@ impl QspCommand {
             Self::Compile { .. } => "qsp-compile",
             Self::Simulate { .. } => "qsp-simulate",
             Self::Fit { .. } => "qsp-fit",
+            Self::Profile { .. } => "qsp-profile",
         }
     }
 }
@@ -266,6 +297,82 @@ pub(crate) fn run(
                     named.join("; ")
                 ));
                 return Ok(super::Exit::Failure);
+            }
+        }
+        QspCommand::Profile {
+            runtime,
+            model: model_path,
+            protocol: protocol_path,
+            measurements: measurements_path,
+            request: request_path,
+            exploration: exploration_path,
+            fit: fit_path,
+            points: points_path,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let _phase = ctx.progress.phase("load");
+            let package = load_package(ctx, &model_path)?;
+            let protocol: QspProtocol = read_json(&protocol_path)?;
+            let measurements: QspMeasurements = read_json(&measurements_path)?;
+            let request: QspCalibrationRequest = read_json(&request_path)?;
+            check_digests(
+                &request,
+                &model_path,
+                &protocol_path,
+                Some(&measurements_path),
+            )?;
+            let exploration_bytes = read_bytes(&exploration_path)?;
+            let exploration: mantra_api::explore::ExplorationRequest =
+                serde_json::from_slice(&exploration_bytes)
+                    .with_context(|| format!("parse {}", exploration_path.display()))?;
+            let fit: Option<qsp::QspFitResult> = fit_path.as_deref().map(read_json).transpose()?;
+            drop(_phase);
+            let lineage = mantra_api::explore::Lineage {
+                model_sha256: qsp::compile::sha256_hex(&serde_json::to_vec(
+                    &package.scientific_model,
+                )?),
+                events_sha256: qsp::compile::sha256_hex(&read_bytes(&measurements_path)?),
+                request_sha256: qsp::compile::sha256_hex(&exploration_bytes),
+                runtime_policy_sha256: qsp::compile::sha256_hex(&serde_json::to_vec_pretty(
+                    &policy,
+                )?),
+                engine_version: env!("CARGO_PKG_VERSION").to_string(),
+            };
+            let profiled = {
+                let _phase = ctx.progress.phase("profile");
+                qsp::profile::profile(
+                    &package,
+                    &protocol,
+                    &measurements,
+                    &request,
+                    fit.as_ref(),
+                    &exploration,
+                    &policy,
+                    lineage,
+                )
+                .map_err(anyhow::Error::msg)?
+            };
+            if let Some(points_path) = &points_path {
+                let points = mantra_api::explore::point_table_ndjson(
+                    &profiled.exploration.header,
+                    &profiled.exploration.points,
+                )
+                .map_err(anyhow::Error::msg)?;
+                fs::write(points_path, points)
+                    .with_context(|| format!("write {}", points_path.display()))?;
+            }
+            ctx.write_json(&profiled.result, output.as_deref())?;
+            let failed = profiled.result.exploration.denominators.failed;
+            if failed > 0 {
+                ctx.progress.failures("failed_points", failed);
+                ctx.frontend.warning(&format!(
+                    "{failed} profile point(s) could not be scored; each is among the points \
+                     (--points) with its reason"
+                ));
             }
         }
         QspCommand::Compile { inputs, out_dir } => {

@@ -75,6 +75,7 @@ fn request(
             kind: EvaluandKind::LaplaceContinuousObservedNll,
             metric: None,
             derived_metric: None,
+            supplied: None,
         }],
         design: DesignSpec::TensorGrid {
             points_per_axis: n,
@@ -953,6 +954,7 @@ fn metric_evaluand(kind: EvaluandKind, metric: Option<RadialMetric>) -> Evaluand
         kind,
         metric,
         derived_metric: None,
+        supplied: None,
     }
 }
 

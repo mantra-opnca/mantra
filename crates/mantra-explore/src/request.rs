@@ -191,6 +191,18 @@ pub struct EvaluandSpec {
     /// `derived_metric` only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub derived_metric: Option<DerivedMetricEvaluand>,
+    /// `supplied_objective` only: the caller's objective, by name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub supplied: Option<SuppliedObjective>,
+}
+
+/// A caller's own objective (issue #329), named as the caller reports it, and whether a drop in
+/// it is a drop in a negative log likelihood. Only then is a Wilks set read from its profile.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SuppliedObjective {
+    pub name: String,
+    pub likelihood_scale: bool,
 }
 
 impl EvaluandSpec {
@@ -201,6 +213,7 @@ impl EvaluandSpec {
             kind: EvaluandKind::LaplaceContinuousObservedNll,
             metric: None,
             derived_metric: None,
+            supplied: None,
         }
     }
 }
@@ -224,6 +237,12 @@ pub enum EvaluandKind {
     /// A #64 derived metric of one subject under the typical (eta = 0, no noise) realisation of
     /// the candidate chart point.
     DerivedMetric,
+    /// A caller's own objective, named in `supplied` (issue #329): scored by the closure the
+    /// caller's [`crate::SurfaceContext`] holds, so it runs only through
+    /// [`crate::explore_surface`]; `mantra explore` builds no surface for it and refuses it.
+    /// Profiling minimizes it; a Wilks set is read from it only on a likelihood scale. It has no
+    /// gradient or metric here, so the summaries and designs that read one refuse it.
+    SuppliedObjective,
 }
 
 impl EvaluandKind {
@@ -232,6 +251,11 @@ impl EvaluandKind {
             self,
             Self::LaplaceContinuousObservedNll | Self::AdaptiveGaussHermiteObservedNll
         )
+    }
+
+    /// An objective a profile minimizes: a negative log likelihood, or a supplied objective.
+    pub fn is_minimized(self) -> bool {
+        self.is_nll() || self == Self::SuppliedObjective
     }
 }
 
@@ -534,6 +558,17 @@ impl ExplorationRequest {
         }
         let evaluand = &self.evaluands[0];
         match evaluand.kind {
+            EvaluandKind::SuppliedObjective => {
+                if evaluand.supplied.is_none() {
+                    return Err("a supplied_objective evaluand needs `supplied`, naming it".into());
+                }
+                if evaluand.metric.is_some() || evaluand.derived_metric.is_some() {
+                    return Err(
+                        "a supplied_objective evaluand takes no `metric` or `derived_metric`"
+                            .into(),
+                    );
+                }
+            }
             EvaluandKind::LaplaceContinuousObservedNll
             | EvaluandKind::AdaptiveGaussHermiteObservedNll => {
                 if evaluand.metric.is_some() || evaluand.derived_metric.is_some() {
@@ -582,8 +617,45 @@ impl ExplorationRequest {
                 }
             }
         }
+        if evaluand.kind != EvaluandKind::SuppliedObjective && evaluand.supplied.is_some() {
+            return Err("`supplied` is for a supplied_objective evaluand only".into());
+        }
         self.validate_objective_pairing(evaluand)?;
-        if !evaluand.kind.is_nll() {
+        if let Some(supplied) = &evaluand.supplied {
+            // The caller's objective has no gradient or metric here, and is on a likelihood
+            // scale only where the caller says so.
+            if matches!(self.design, DesignSpec::FisherRadial { .. }) {
+                return Err(format!(
+                    "fisher_radial audits a negative log likelihood with its metric; the supplied \
+                     objective {} has none here",
+                    supplied.name
+                ));
+            }
+            for summary in &self.summaries {
+                match summary {
+                    SummarySpec::GradientActivity { .. }
+                    | SummarySpec::FisherRadialAudit { .. }
+                    | SummarySpec::GridDifferential { .. } => {
+                        return Err(format!(
+                            "gradient_activity, grid_differential and fisher_radial_audit read a \
+                             gradient or metric, which the supplied objective {} has none of here",
+                            supplied.name
+                        ))
+                    }
+                    SummarySpec::ProfileConfidenceSet { .. } if !supplied.likelihood_scale => {
+                        return Err(format!(
+                            "a profile_confidence_set calibrates a drop in a negative log \
+                             likelihood by Wilks' chi-square, and {} is not on a likelihood scale",
+                            supplied.name
+                        ))
+                    }
+                    SummarySpec::ProfileConfidenceSet { .. }
+                    | SummarySpec::SobolIndices { .. }
+                    | SummarySpec::Projections { .. } => {}
+                }
+            }
+        }
+        if !evaluand.kind.is_minimized() {
             // Everything below is defined by the negative log likelihood: profiling minimizes it,
             // Wilks sets calibrate its drop, the adjoint gradient and the radial audit are its own.
             if matches!(self.nuisance_treatment, NuisanceTreatment::Profiled { .. }) {
