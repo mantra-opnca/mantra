@@ -1,0 +1,69 @@
+{
+ "estimates[*].parameter": [
+  "V",
+  "KON",
+  "KOFF",
+  "KINT",
+  "KSYN",
+  "KDEG",
+  "KACT",
+  "KS",
+  "FI",
+  "PROP_C",
+  "PROP_S"
+ ],
+ "estimates[*].value": [
+  1.0,
+  0.8309912039802494,
+  0.3851548426493924,
+  0.14833052972690258,
+  0.19629963659821761,
+  0.09788332508491783,
+  1.4842865806141536,
+  0.24902328600054746,
+  0.7116676549901961,
+  0.10318338031163754,
+  0.10954046712574397
+ ],
+ "fit.converged": true,
+ "fit.uncertainty.qualification.qualified": true,
+ "ledger.reconciliation.sum_of_terms": -167.72472236569212,
+ "ledger.rows[*].endpoint": [
+  "COMPLEX",
+  "SIGNAL",
+  "COMPLEX",
+  "SIGNAL",
+  "COMPLEX",
+  "SIGNAL",
+  "COMPLEX",
+  "SIGNAL",
+  "COMPLEX",
+  "SIGNAL"
+ ],
+ "ledger.rows[*].experiment": [
+  "low",
+  "low",
+  "high",
+  "high",
+  "high_inhibited",
+  "high_inhibited",
+  "rechallenge",
+  "rechallenge",
+  "mid",
+  "mid"
+ ],
+ "ledger.rows[*].status.kind": [
+  "evaluated",
+  "evaluated",
+  "evaluated",
+  "evaluated",
+  "evaluated",
+  "evaluated",
+  "evaluated",
+  "evaluated",
+  "validation_not_in_objective",
+  "validation_not_in_objective"
+ ],
+ "outcome": "fitted",
+ "total_nll": -167.72472236569212
+}

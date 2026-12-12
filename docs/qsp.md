@@ -236,18 +236,30 @@ observation at or below zero is refused by name.
 
 `mantra.qsp-fit-result/v1alpha1` carries:
 
-- **Header:** the objective name, its formula and reduction unit, and the digests and inventory.
-- **Estimates:** in the parameter chart and in natural units, with the held parameters named.
-- **Convergence:** as the wrapped fitter reports it.
-- **Ledger:** one row per experiment × endpoint, with record counts by state and status
-  `evaluated`, `failed` (with its reason) or `validation_not_in_objective`. Its terms reconcile with
-  the total (#225).
-- **Total:** `null` when any calibration experiment failed at the reported point, naming each
-  failure. A partial sum is never reported as the objective.
-- **Local metric:** the operator, its spectrum and the uncertainty report under the objective's own
-  rule.
-- **Wrapped fit:** the `FixedEffectsLikelihood` fit for the likelihood objective, or the WRC
-  optimizer's trace.
+- **Header:** the objective name, its formula and reduction unit, the name the engine evaluates the
+  compiled pair under (`evaluated_as`), the optimizer and the protocol.
+- **Compilation:** the compile report: digests, conditions, subjects and every record's origin.
+- **Outcome:** `fitted`, or `start_not_evaluable` where a calibration experiment fails at the start
+  and no fit runs.
+- **Estimates:** every population parameter in natural units at the point reported, the held ones
+  named; the chart and its uncertainty are the wrapped fit's.
+- **Ledger:** one row per experiment × endpoint, with its replicate count, record counts by state
+  and status `evaluated`, `failed` (with its reason) or `validation_not_in_objective`, read at one
+  point (`start` or `reported`). An evaluated row is the endpoint's records' terms summed over the
+  experiment's replicates: the evaluation's own terms (#225), regrouped, never scored again. The
+  rows reconcile with the total within the declared rounding bound of the two summation orders.
+- **Total:** `total_nll`, absent when any calibration experiment failed at the point read, each
+  failure named by experiment and replicate subject. A partial sum is never reported as the
+  objective.
+- **Wrapped fit:** the `FixedEffectsLikelihood` fit of the compiled pair for the likelihood
+  objective, with its convergence, its decomposition path and its uncertainty report (#106, #323),
+  or the WRC optimizer's trace.
+
+The fit runs with subject failures uncaptured, so a trial at which an experiment fails is refused
+(`refuse_trial`); a runtime policy that captures them (`--capture-failures`) is refused by name,
+because it would fit the sum over the experiments that succeeded. The ledger alone is read with
+them captured, so it names every failed experiment rather than the first. Where one fails,
+`mantra qsp fit` writes the result and exits with a failure.
 
 No result reader treats a QSP result as a marginal population fit. `mantra uncertainty`,
 `simulate --fit`, the fit pipeline, project transfers, population priors and every reader of a

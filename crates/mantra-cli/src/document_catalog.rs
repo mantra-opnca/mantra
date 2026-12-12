@@ -187,6 +187,12 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             mantra_api::qsp::TRAJECTORIES_SCHEMA,
             "MANTRA QSP trajectories",
         )?,
+        reg::<mantra_api::qsp::QspFitResult>(
+            Role::Output,
+            "qsp-fit-result",
+            mantra_api::fit::deterministic_calibration::QSP_FIT_RESULT_SCHEMA,
+            "MANTRA QSP calibration result",
+        )?,
         reg::<mantra_api::discrimination::DiscriminationRequest>(
             Role::Input,
             "model-discrimination-request",

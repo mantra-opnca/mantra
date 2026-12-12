@@ -80,11 +80,15 @@ against concentrations, and the protocol measures only concentrations). `request
 - `model-check`: the package compiles; its semantic hash.
 - `qsp-simulate`: `mantra qsp simulate` at the package's values, each experiment at its output
   times and a nine-point grid.
+- `qsp-fit`: `mantra qsp fit` of the four calibration experiments under
+  `DeterministicMechanisticLikelihood`, `V` held: the estimates, the total and the ledger by
+  experiment and endpoint, with the validation experiment counted and never scored.
 
 ```sh
 mantra qsp compile model.json protocol.json --measurements measurements.json \
   --request request.json --out-dir compiled
 mantra qsp simulate model.json protocol.json --grid 9 --output trajectories.json
+mantra qsp fit model.json protocol.json measurements.json request.json --output fit.json
 ```
 
 ## References

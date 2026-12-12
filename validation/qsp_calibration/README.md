@@ -21,6 +21,11 @@ These tests run with `cargo test -p mantra-qsp` on every commit:
 - `tests/trajectories.rs`: `mantra qsp simulate` matches the oracle to a relative 1e-6 for each
   experiment, including the validation experiment and the post-dose segment. Its bytes are the same
   at 1, 2 and 8 threads, and a failed experiment keeps its place with its failure.
+- `tests/fit.rs`: `mantra qsp fit` under `DeterministicMechanisticLikelihood` gives the value
+  and estimates of `FixedEffectsLikelihood` on the compiled events read back from disk, bit for bit.
+  Its ledger reconciles with the total. A calibration experiment that fails at the start leaves the
+  total undefined and is named, although the engine's captured partial sum exists. Changing the
+  validation experiment's data moves nothing, and the result is the same at 1, 2 and 8 threads.
 
 The oracle's values are written into the tests, so they need no Python at test time. To rerun the
 generator:

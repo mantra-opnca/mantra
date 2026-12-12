@@ -351,7 +351,10 @@ crates/
                        conditions as declared covariates, loaded through the ordinary event loader, with a
                        report of every record's origin and the digests; the trajectories (`trajectories.rs`,
                        `qsp simulate`): each experiment's outputs compiled as missing records and
-                       simulated residual-free, a failed experiment kept with its failure. The objective names
+                       simulated residual-free, a failed experiment kept with its failure; the fit (`fit.rs`,
+                       `qsp fit`): the existing fit of the calibration split, unchanged, its uncertainty, and
+                       a ledger by experiment and endpoint regrouped from the evaluation's own #225 terms,
+                       with no total where an experiment failed. The objective names
                        (`DeterministicMechanisticLikelihood`, `WeightedResidualCost`) and the result schema
                        are `mantra-fit`'s `deterministic_calibration.rs`; every marginal-fit reader refuses
                        the result by name

@@ -1,0 +1,624 @@
+{
+  "$defs": {
+    "CompilationDigests": {
+      "additionalProperties": false,
+      "properties": {
+        "events_fingerprint": {
+          "description": "The compiled event document's semantic fingerprint.",
+          "type": "string"
+        },
+        "measurements": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_semantic_hash": {
+          "description": "The model package's semantic hash.",
+          "type": "string"
+        },
+        "protocol": {
+          "description": "SHA-256 of the protocol's canonical JSON (its typed value re-serialized).",
+          "type": "string"
+        },
+        "request": {
+          "description": "SHA-256 of the calibration request's canonical JSON.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "model_semantic_hash",
+        "protocol",
+        "events_fingerprint"
+      ],
+      "type": "object"
+    },
+    "CompilationReport": {
+      "additionalProperties": false,
+      "description": "What the compile path wrote and why: every subject, every record's origin, the conditions\nand the digests. With the compiled events it is everything needed to rebuild the protocol's\nactions and the measurements (no loss).",
+      "properties": {
+        "conditions": {
+          "items": {
+            "$ref": "#/$defs/CompiledCondition"
+          },
+          "type": "array"
+        },
+        "covariates_read": {
+          "description": "The covariates the model reads, each set by every condition.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "digests": {
+          "$ref": "#/$defs/CompilationDigests"
+        },
+        "experiments": {
+          "items": {
+            "$ref": "#/$defs/CompiledExperiment"
+          },
+          "type": "array"
+        },
+        "held": {
+          "description": "The population parameters the request holds at the package's values.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "protocol": {
+          "type": "string"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "source_rows": {
+          "description": "Where each compiled record came from, by its `source_row`.",
+          "items": {
+            "$ref": "#/$defs/SourceRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "protocol",
+        "digests",
+        "covariates_read",
+        "conditions",
+        "experiments",
+        "source_rows"
+      ],
+      "type": "object"
+    },
+    "CompiledCondition": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "units": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Each covariate's declared unit, for the numeric ones.",
+          "type": "object"
+        },
+        "values": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SeriesValue"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "values",
+        "units"
+      ],
+      "type": "object"
+    },
+    "CompiledExperiment": {
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "split": {
+          "$ref": "#/$defs/Split"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/CompiledSubject"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "condition",
+        "split",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "CompiledSubject": {
+      "additionalProperties": false,
+      "properties": {
+        "interventions": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "records": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Measured records by state: `observed`, `censored`, `missing`, `excluded`.",
+          "type": "object"
+        },
+        "replicate": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "replicate",
+        "interventions",
+        "records"
+      ],
+      "type": "object"
+    },
+    "Estimate": {
+      "additionalProperties": false,
+      "properties": {
+        "held": {
+          "description": "Held at the package's value by the request.",
+          "type": "boolean"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "value",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "ExperimentFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "experiment": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "experiment",
+        "subject",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "Header": {
+      "additionalProperties": false,
+      "properties": {
+        "evaluated_as": {
+          "description": "The name the engine evaluates the compiled pair under. The two are one law: the same\nvalue, bit for bit, with experiments as the unit.",
+          "type": "string"
+        },
+        "formula": {
+          "type": "string"
+        },
+        "objective_name": {
+          "description": "`DeterministicMechanisticLikelihood`: the name every reader refuses a QSP result by.",
+          "type": "string"
+        },
+        "optimizer": {
+          "type": "string"
+        },
+        "protocol": {
+          "type": "string"
+        },
+        "reduction_unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "objective_name",
+        "formula",
+        "reduction_unit",
+        "evaluated_as",
+        "optimizer",
+        "protocol"
+      ],
+      "type": "object"
+    },
+    "Ledger": {
+      "additionalProperties": false,
+      "description": "The objective by experiment and endpoint (issue #225): each row the endpoint's records' terms\nsummed over the experiment's replicates, never apportioned.",
+      "properties": {
+        "point": {
+          "$ref": "#/$defs/LedgerPoint"
+        },
+        "reconciliation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reconciliation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The rows against `total_nll`, within the declared rounding bound of the two summation\norders; absent with the total."
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/LedgerRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "point",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "LedgerPoint": {
+      "enum": [
+        "start",
+        "reported"
+      ],
+      "type": "string"
+    },
+    "LedgerRow": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "nll": {
+          "description": "The endpoint's records' negative log-likelihood, summed over the experiment's replicates;\nonly on an evaluated row.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "records": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Measured records by state: `observed`, `censored`, `missing`, `excluded`.",
+          "type": "object"
+        },
+        "replicates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "split": {
+          "$ref": "#/$defs/Split"
+        },
+        "status": {
+          "$ref": "#/$defs/RowStatus"
+        }
+      },
+      "required": [
+        "experiment",
+        "split",
+        "endpoint",
+        "replicates",
+        "records",
+        "status"
+      ],
+      "type": "object"
+    },
+    "Origin": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The experiment's condition's value of a covariate.",
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "condition_value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "covariate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The experiment's intervention at this index of its `interventions`.",
+          "properties": {
+            "index": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "intervention",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "index"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The measurement row at this index of the measurements' `rows`.",
+          "properties": {
+            "index": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "measurement",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "index"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Outcome": {
+      "oneOf": [
+        {
+          "const": "fitted",
+          "description": "The fit ran; `fit.converged` says whether it converged.",
+          "type": "string"
+        },
+        {
+          "const": "start_not_evaluable",
+          "description": "A calibration experiment failed at the start, so no fit ran. The ledger is the start's.",
+          "type": "string"
+        }
+      ]
+    },
+    "Reconciliation": {
+      "additionalProperties": false,
+      "description": "The decomposition's parts against the total they decompose.",
+      "properties": {
+        "additions": {
+          "description": "The additions behind the total and the terms, `n` in the bound.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "magnitude": {
+          "description": "The sum of the magnitudes those additions add, `M` in the bound.",
+          "format": "double",
+          "type": "number"
+        },
+        "residual": {
+          "description": "The total minus `sum_of_terms`.",
+          "format": "double",
+          "type": "number"
+        },
+        "sum_of_terms": {
+          "description": "The endpoint data terms plus the shared terms.",
+          "format": "double",
+          "type": "number"
+        },
+        "tolerance": {
+          "description": "The declared bound `2 gamma_n M` on `|residual|` from rounding alone.",
+          "format": "double",
+          "type": "number"
+        },
+        "within_tolerance": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "sum_of_terms",
+        "residual",
+        "additions",
+        "magnitude",
+        "tolerance",
+        "within_tolerance"
+      ],
+      "type": "object"
+    },
+    "RowStatus": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "evaluated",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A replicate of the experiment failed: no term is given for any of its endpoints.",
+          "properties": {
+            "kind": {
+              "const": "failed",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A validation-split experiment: never part of the objective.",
+          "properties": {
+            "kind": {
+              "const": "validation_not_in_objective",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SeriesValue": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "A series record's value as written on the wire: a level (string) or a number."
+    },
+    "SourceRow": {
+      "additionalProperties": false,
+      "description": "One compiled record's origin.",
+      "properties": {
+        "origin": {
+          "$ref": "#/$defs/Origin"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_row",
+        "subject",
+        "origin"
+      ],
+      "type": "object"
+    },
+    "Split": {
+      "description": "Which records of an experiment enter an objective.",
+      "oneOf": [
+        {
+          "const": "calibration",
+          "description": "Its records enter the calibration objective.",
+          "type": "string"
+        },
+        {
+          "const": "validation",
+          "description": "Its records never enter an objective: it is simulated and reported as held-out protocol\nprediction.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.qsp-fit-result/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "compilation": {
+      "$ref": "#/$defs/CompilationReport",
+      "description": "The compiled inputs: digests, conditions, every subject and every record's origin."
+    },
+    "estimates": {
+      "description": "Every population parameter at the point reported, the held ones named.",
+      "items": {
+        "$ref": "#/$defs/Estimate"
+      },
+      "type": "array"
+    },
+    "failures": {
+      "description": "Every calibration experiment that failed at the point reported.",
+      "items": {
+        "$ref": "#/$defs/ExperimentFailure"
+      },
+      "type": "array"
+    },
+    "fit": {
+      "description": "The wrapped fit of the compiled pair, labelled as the engine labels it\n(`FixedEffectsLikelihood`); absent where no fit ran."
+    },
+    "header": {
+      "$ref": "#/$defs/Header"
+    },
+    "ledger": {
+      "$ref": "#/$defs/Ledger"
+    },
+    "outcome": {
+      "$ref": "#/$defs/Outcome"
+    },
+    "schema_version": {
+      "const": "mantra.qsp-fit-result/v1alpha1"
+    },
+    "total_nll": {
+      "description": "The objective at the point reported, as a negative log-likelihood. Absent where any\ncalibration experiment failed there: a sum over fewer experiments is never reported as\nthe objective.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "header",
+    "outcome",
+    "compilation",
+    "estimates",
+    "ledger"
+  ],
+  "title": "MANTRA QSP calibration result",
+  "type": "object"
+}

@@ -349,7 +349,7 @@ pub struct Reconciliation {
 }
 
 impl Reconciliation {
-    fn of(total: f64, sum_of_terms: f64, additions: usize, magnitude: f64) -> Self {
+    pub fn of(total: f64, sum_of_terms: f64, additions: usize, magnitude: f64) -> Self {
         let residual = total - sum_of_terms;
         let tolerance = 2.0 * gamma(additions) * magnitude;
         Self {

@@ -58,3 +58,88 @@ fn readers_of_a_marginal_fit_refuse_a_qsp_result_by_its_objective_name() {
         }
     }
 }
+
+const DEMONSTRATOR: &str = "examples/models/qsp-ligand-receptor-signal";
+
+/// `mantra qsp fit` on the demonstrator: a fitted result whose own readers refuse it by name, the
+/// same as a written one.
+#[test]
+fn a_qsp_fit_result_is_written_and_refused_by_marginal_readers() {
+    let dir = scratch("fit");
+    let out = dir.join("fit.json");
+    let output = mantra(&[
+        "qsp",
+        "fit",
+        &format!("{DEMONSTRATOR}/model.json"),
+        &format!("{DEMONSTRATOR}/protocol.json"),
+        &format!("{DEMONSTRATOR}/measurements.json"),
+        &format!("{DEMONSTRATOR}/request.json"),
+        "--threads",
+        "1",
+        "--output",
+        out.to_str().unwrap(),
+    ]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let result: serde_json::Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
+    assert_eq!(result["outcome"], "fitted");
+    let objective =
+        mantra_api::fit::deterministic_calibration::DETERMINISTIC_MECHANISTIC_LIKELIHOOD_NAME;
+    assert_eq!(result["header"]["objective_name"], objective);
+    assert!(result["total_nll"].is_f64());
+    let path = out.to_str().unwrap();
+    for args in [
+        vec!["uncertainty", MODEL, EVENTS, "--fit-result", path],
+        vec!["simulate", MODEL, EVENTS, "--fit", path],
+    ] {
+        let output = mantra(&args);
+        assert!(!output.status.success(), "{args:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains(&format!("is a {objective} calibration result")),
+            "{args:?}: {stderr}"
+        );
+    }
+}
+
+/// A calibration experiment that fails at the start: the result is written with no total and the
+/// failed experiment named, and the command exits with a failure.
+#[test]
+fn a_failed_experiment_is_written_and_exits_with_a_failure() {
+    let dir = scratch("failed");
+    let mut protocol: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(root().join(DEMONSTRATOR).join("protocol.json")).unwrap(),
+    )
+    .unwrap();
+    for condition in protocol["conditions"].as_array_mut().unwrap() {
+        if condition["id"] == "high_ligand_inhibited" {
+            condition["values"]["L0"] = serde_json::json!(1e300);
+        }
+    }
+    let protocol_path = dir.join("protocol.json");
+    std::fs::write(&protocol_path, serde_json::to_vec(&protocol).unwrap()).unwrap();
+    let out = dir.join("fit.json");
+    let output = mantra(&[
+        "qsp",
+        "fit",
+        &format!("{DEMONSTRATOR}/model.json"),
+        protocol_path.to_str().unwrap(),
+        &format!("{DEMONSTRATOR}/measurements.json"),
+        &format!("{DEMONSTRATOR}/request.json"),
+        "--output",
+        out.to_str().unwrap(),
+    ]);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("high_inhibited (high_inhibited#a)"),
+        "{stderr}"
+    );
+    let result: serde_json::Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
+    assert_eq!(result["outcome"], "start_not_evaluable");
+    assert!(result.get("total_nll").is_none());
+    assert_eq!(result["failures"].as_array().unwrap().len(), 2);
+}

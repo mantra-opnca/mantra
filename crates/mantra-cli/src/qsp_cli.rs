@@ -55,6 +55,25 @@ pub enum QspCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Fit the protocol's calibration experiments under `DeterministicMechanisticLikelihood`
+    /// (`mantra.qsp-fit-result/v1alpha1`): the existing fit of the compiled pair, unchanged, with
+    /// its parameter uncertainty and a ledger of every experiment and endpoint. A trial at which
+    /// an experiment fails is refused; where one fails at the start no fit runs, the result names
+    /// every failed experiment with no total, and the command exits with a failure.
+    Fit {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        /// The model package: `mantra.model-package/v1alpha5` with no random effect.
+        model: PathBuf,
+        /// The `mantra.qsp-protocol/v1alpha1`.
+        protocol: PathBuf,
+        /// The `mantra.qsp-measurements/v1alpha1` taken under the protocol.
+        measurements: PathBuf,
+        /// The `mantra.qsp-calibration-request/v1alpha1`.
+        request: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
 }
 
 impl QspCommand {
@@ -62,6 +81,7 @@ impl QspCommand {
         match self {
             Self::Compile { .. } => "qsp-compile",
             Self::Simulate { .. } => "qsp-simulate",
+            Self::Fit { .. } => "qsp-fit",
         }
     }
 }
@@ -91,26 +111,12 @@ fn load(ctx: &Ctx<'_>, inputs: &Inputs) -> Result<Loaded> {
         inputs.measurements.as_deref().map(read_json).transpose()?;
     let request: Option<QspCalibrationRequest> =
         inputs.request.as_deref().map(read_json).transpose()?;
-    if let Some(digests) = request.as_ref().and_then(|r| r.digests.as_ref()) {
-        let check = |declared: &Option<String>, path: Option<&Path>, what: &str| -> Result<()> {
-            if let (Some(declared), Some(path)) = (declared, path) {
-                let actual = qsp::compile::sha256_hex(&read_bytes(path)?);
-                if *declared != actual {
-                    anyhow::bail!(
-                        "the request was written for a {what} with SHA-256 {declared}, but {} \
-                         has {actual}",
-                        path.display()
-                    );
-                }
-            }
-            Ok(())
-        };
-        check(&digests.model, Some(&inputs.model), "model")?;
-        check(&digests.protocol, Some(&inputs.protocol), "protocol")?;
-        check(
-            &digests.measurements,
+    if let Some(request) = &request {
+        check_digests(
+            request,
+            &inputs.model,
+            &inputs.protocol,
             inputs.measurements.as_deref(),
-            "measurement set",
         )?;
     }
     Ok(Loaded {
@@ -119,6 +125,43 @@ fn load(ctx: &Ctx<'_>, inputs: &Inputs) -> Result<Loaded> {
         measurements,
         request,
     })
+}
+
+/// The request's declared digests against the files given.
+fn check_digests(
+    request: &QspCalibrationRequest,
+    model: &Path,
+    protocol: &Path,
+    measurements: Option<&Path>,
+) -> Result<()> {
+    let Some(digests) = &request.digests else {
+        return Ok(());
+    };
+    let check = |declared: &Option<String>, path: Option<&Path>, what: &str| -> Result<()> {
+        if let (Some(declared), Some(path)) = (declared, path) {
+            let actual = qsp::compile::sha256_hex(&read_bytes(path)?);
+            if *declared != actual {
+                anyhow::bail!(
+                    "the request was written for a {what} with SHA-256 {declared}, but {} has \
+                     {actual}",
+                    path.display()
+                );
+            }
+        }
+        Ok(())
+    };
+    check(&digests.model, Some(model), "model")?;
+    check(&digests.protocol, Some(protocol), "protocol")?;
+    check(&digests.measurements, measurements, "measurement set")
+}
+
+fn load_package(ctx: &Ctx<'_>, path: &Path) -> Result<model::ModelPackage> {
+    let package = model::load_model_package(&read_bytes(path)?)
+        .map_err(anyhow::Error::msg)?
+        .package;
+    ctx.refuse_unsupported_frem(&package.scientific_model)?;
+    ctx.refuse_unsupported_model_events(&package.scientific_model)?;
+    Ok(package)
 }
 
 pub(crate) fn compile(ctx: &Ctx<'_>, inputs: &Inputs) -> Result<(Loaded, qsp::Compiled)> {
@@ -156,12 +199,7 @@ pub(crate) fn run(
             )?;
             let package = {
                 let _phase = ctx.progress.phase("load");
-                let package = model::load_model_package(&read_bytes(&model_path)?)
-                    .map_err(anyhow::Error::msg)?
-                    .package;
-                ctx.refuse_unsupported_frem(&package.scientific_model)?;
-                ctx.refuse_unsupported_model_events(&package.scientific_model)?;
-                package
+                load_package(ctx, &model_path)?
             };
             let protocol: QspProtocol = read_json(&protocol)?;
             let trajectories = {
@@ -170,6 +208,63 @@ pub(crate) fn run(
                     .map_err(anyhow::Error::msg)?
             };
             ctx.write_json(&trajectories, output.as_deref())?;
+        }
+        QspCommand::Fit {
+            runtime,
+            model: model_path,
+            protocol: protocol_path,
+            measurements: measurements_path,
+            request: request_path,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let (package, protocol, measurements, request) = {
+                let _phase = ctx.progress.phase("load");
+                let package = load_package(ctx, &model_path)?;
+                let protocol: QspProtocol = read_json(&protocol_path)?;
+                let measurements: QspMeasurements = read_json(&measurements_path)?;
+                let request: QspCalibrationRequest = read_json(&request_path)?;
+                check_digests(
+                    &request,
+                    &model_path,
+                    &protocol_path,
+                    Some(&measurements_path),
+                )?;
+                (package, protocol, measurements, request)
+            };
+            let result = {
+                let _phase = ctx.progress.phase("fit");
+                qsp::fit::fit(&package, &protocol, &measurements, &request, &policy)
+                    .map_err(anyhow::Error::msg)?
+            };
+            if let Some(fit) = result.fit.as_deref() {
+                ctx.warn_conditional_hessian_audit(fit.conditional_hessian_audit.as_ref());
+                ctx.warn_uncertainty_unavailable(fit.uncertainty_unavailable.as_deref());
+            }
+            ctx.write_json(&result, output.as_deref())?;
+            if !result.failures.is_empty() {
+                ctx.progress
+                    .failures("failed_experiments", result.failures.len());
+                let named: Vec<String> = result
+                    .failures
+                    .iter()
+                    .map(|f| format!("{} ({}): {}", f.experiment, f.subject, f.reason))
+                    .collect();
+                ctx.frontend.warning(&format!(
+                    "{} calibration experiment replicate(s) failed at the {} point, so the \
+                     objective is undefined and the result has no total: {}",
+                    named.len(),
+                    match result.ledger.point {
+                        qsp::fit::LedgerPoint::Start => "start",
+                        qsp::fit::LedgerPoint::Reported => "reported",
+                    },
+                    named.join("; ")
+                ));
+                return Ok(super::Exit::Failure);
+            }
         }
         QspCommand::Compile { inputs, out_dir } => {
             let (_, compiled) = compile(ctx, &inputs)?;
