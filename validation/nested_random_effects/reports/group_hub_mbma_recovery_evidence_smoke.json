@@ -34,12 +34,12 @@
     "converged": 2,
     "description": "Individual-level study > individual recovery (16 groups x 4 subjects, closed-form one-compartment kernel): fit_trust_region_group against the naive control (no group block at all) on the *same* data. The naive control has nowhere for the group-level variance to go but the subject-level one.",
     "fit_group": {
-      "cl_median": 5.830618983215311,
-      "cl_relative_error": 0.16612379664306226,
-      "group_variance_median": 0.22625869827205736,
-      "group_variance_relative_error": 1.513985536356193,
-      "subject_variance_median": 0.04302832960603095,
-      "subject_variance_relative_error": 0.07570824015077376
+      "cl_median": 5.830618983215096,
+      "cl_relative_error": 0.16612379664301927,
+      "group_variance_median": 0.22625869827215422,
+      "group_variance_relative_error": 1.5139855363572692,
+      "subject_variance_median": 0.0430283296060681,
+      "subject_variance_relative_error": 0.07570824015170254
     },
     "fits": 2,
     "naive_control": {

@@ -127,10 +127,10 @@ gradient; the other uses the exact candidate.
 <!-- fits:start -->
 | Occasions | Log-determinant curvature | Objective | Converged | Outer iterations | Objective evaluations | Closure evaluations | Inner Newton iterations |
 |---:|---|---:|---|---:|---:|---:|---:|
-| 2 | secant | -18.3922785447 | yes | 15 | 16 | 13 | 500 |
-| 2 | exact | -18.3922785447 | yes | 9 | 10 | 10 | 328 |
-| 4 | secant | -42.4270019145 | yes | 14 | 15 | 14 | 476 |
-| 4 | exact | -42.4270019145 | yes | 13 | 14 | 13 | 460 |
+| 2 | secant | -18.3922785447 | yes | 15 | 17 | 13 | 538 |
+| 2 | exact | -18.3922785447 | yes | 9 | 11 | 10 | 366 |
+| 4 | secant | -42.4270019145 | yes | 14 | 16 | 14 | 517 |
+| 4 | exact | -42.4270019145 | yes | 13 | 15 | 13 | 501 |
 <!-- fits:end -->
 
 Both arms reach the same optimum, to `1e-12`. The exact curvature takes fewer outer iterations at

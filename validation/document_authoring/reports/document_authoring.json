@@ -3431,8 +3431,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 383,
-        "described_fields": 220
+        "fields": 384,
+        "described_fields": 221
       },
       {
         "key": "screening-catalog",
@@ -3457,8 +3457,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 2955,
-        "described_fields": 1274
+        "fields": 2956,
+        "described_fields": 1275
       },
       {
         "key": "screening-candidate-graph",
@@ -3991,8 +3991,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 2956,
-        "described_fields": 1608
+        "fields": 2957,
+        "described_fields": 1609
       },
       {
         "key": "fit-stage-request",
@@ -4073,8 +4073,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 2905,
-        "described_fields": 1581
+        "fields": 2906,
+        "described_fields": 1582
       },
       {
         "key": "first-order-evaluation",
@@ -4358,7 +4358,7 @@
       {
         "keyword": "description",
         "supported": true,
-        "nodes": 21210,
+        "nodes": 21214,
         "entries": 198
       },
       {
@@ -4490,7 +4490,7 @@
       {
         "keyword": "type",
         "supported": true,
-        "nodes": 41799,
+        "nodes": 41803,
         "entries": 198
       },
       {

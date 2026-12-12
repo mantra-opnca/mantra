@@ -365,7 +365,7 @@ The matrix comes from `mantra document schemas --format json`.
 <!-- coverage-summary:end -->
 
 <!-- descriptions:start -->
-Of the 61 contracts built here, 14 describe every field. Over all 198 contracts, 20714 of 38210 fields carry a description.
+Of the 61 contracts built here, 14 describe every field. Over all 198 contracts, 20718 of 38214 fields carry a description.
 <!-- descriptions:end -->
 
 The contracts that are inputs. "Owner layers" lists the checks the contract's owner adds after
@@ -539,8 +539,8 @@ The `execution` layer is never run here; only the consumer runs.
 | `frem-report` | output | a command writes it | typed | 91 of 161 |
 | `frem-prediction-report` | output | a command writes it | typed | 18 of 37 |
 | `frem-simulation-report` | output | a command writes it | typed | 45 of 110 |
-| `covariate-screening-report` | output | a command writes it | typed | 220 of 383 |
-| `screening-report` | output | a command writes it | typed | 1274 of 2955 |
+| `covariate-screening-report` | output | a command writes it | typed | 221 of 384 |
+| `screening-report` | output | a command writes it | typed | 1275 of 2956 |
 | `screening-candidate-graph` | output | a command writes it | typed | 747 of 1404 |
 | `project-archive` | record | a command keeps it | typed | 16 of 28 |
 | `data-correction` | record | a command keeps it | typed | 9 of 9 |
@@ -567,11 +567,11 @@ The `execution` layer is never run here; only the consumer runs.
 | `survival-vpc-summary` | output | a command writes it | typed | 44 of 75 |
 | `derived-metric-vpc-summary` | output | a command writes it | typed | 393 of 501 |
 | `nca-check-summary` | output | a command writes it | typed | 56 of 102 |
-| `fit-pipeline-result` | output | a command writes it | typed | 1608 of 2956 |
+| `fit-pipeline-result` | output | a command writes it | typed | 1609 of 2957 |
 | `tuning-plan` | output | a command writes it | typed | 28 of 58 |
 | `tuning-inventory` | output | a command writes it | typed | 33 of 63 |
 | `tuning-report` | output | a command writes it | typed | 33 of 56 |
-| `stage-result` | output | a command writes it | typed | 1581 of 2905 |
+| `stage-result` | output | a command writes it | typed | 1582 of 2906 |
 | `first-order-evaluation` | output | a command writes it | typed | 24 of 86 |
 | `objective-decomposition-report` | output | a command writes it | typed | 89 of 191 |
 | `model-map` | output | a command writes it | typed | 30 of 46 |
@@ -605,7 +605,7 @@ keyword would make its contract `refused`, with the keyword and its pointer name
 | `anyOf` | yes | 2229 | 134 |
 | `const` | yes | 8320 | 196 |
 | `default` | yes | 1247 | 96 |
-| `description` | yes | 21210 | 198 |
+| `description` | yes | 21214 | 198 |
 | `enum` | yes | 899 | 139 |
 | `format` | yes | 8838 | 179 |
 | `format:double` | yes | 5691 | 150 |
@@ -627,7 +627,7 @@ keyword would make its contract `refused`, with the keyword and its pointer name
 | `properties` | yes | 9050 | 198 |
 | `required` | yes | 8769 | 198 |
 | `title` | yes | 213 | 198 |
-| `type` | yes | 41799 | 198 |
+| `type` | yes | 41803 | 198 |
 | `unevaluatedProperties` | yes | 2 | 2 |
 | `uniqueItems` | yes | 1 | 1 |
 <!-- vocabulary:end -->
