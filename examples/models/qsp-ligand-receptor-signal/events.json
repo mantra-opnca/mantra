@@ -1,0 +1,1997 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {
+    "time": "h",
+    "amount": "nmol",
+    "concentration": "nmol/L"
+  },
+  "covariates": [
+    {
+      "id": "L0",
+      "value": {
+        "type": "numeric",
+        "unit": "nmol/L",
+        "lower": 0.0
+      },
+      "missingness": {
+        "policy": "forbidden"
+      }
+    },
+    {
+      "id": "INHIB",
+      "value": {
+        "type": "numeric",
+        "unit": "1",
+        "lower": 0.0,
+        "upper": 1.0
+      },
+      "missingness": {
+        "policy": "forbidden"
+      }
+    }
+  ],
+  "records": [
+    {
+      "subject": "low#a",
+      "time": 0.0,
+      "order": null,
+      "source_row": 0,
+      "kind": "covariate_value",
+      "covariate": "INHIB",
+      "value": 0.0
+    },
+    {
+      "subject": "low#a",
+      "time": 0.0,
+      "order": null,
+      "source_row": 1,
+      "kind": "covariate_value",
+      "covariate": "L0",
+      "value": 1.0
+    },
+    {
+      "subject": "low#a",
+      "time": 0.25,
+      "order": null,
+      "source_row": 2,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.31331497
+    },
+    {
+      "subject": "low#a",
+      "time": 0.5,
+      "order": null,
+      "source_row": 3,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.42879233
+    },
+    {
+      "subject": "low#a",
+      "time": 1.0,
+      "order": null,
+      "source_row": 4,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.50889766
+    },
+    {
+      "subject": "low#a",
+      "time": 2.0,
+      "order": null,
+      "source_row": 5,
+      "endpoint": "COMPLEX",
+      "kind": "missing_observation"
+    },
+    {
+      "subject": "low#a",
+      "time": 4.0,
+      "order": null,
+      "source_row": 6,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.42365008
+    },
+    {
+      "subject": "low#a",
+      "time": 6.0,
+      "order": null,
+      "source_row": 7,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.36848553
+    },
+    {
+      "subject": "low#a",
+      "time": 8.0,
+      "order": null,
+      "source_row": 8,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.34146039
+    },
+    {
+      "subject": "low#a",
+      "time": 12.0,
+      "order": null,
+      "source_row": 9,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.19059772
+    },
+    {
+      "subject": "low#a",
+      "time": 24.0,
+      "order": null,
+      "source_row": 10,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.05591045
+    },
+    {
+      "subject": "low#a",
+      "time": 36.0,
+      "order": null,
+      "source_row": 11,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.01233582
+    },
+    {
+      "subject": "low#a",
+      "time": 48.0,
+      "order": null,
+      "source_row": 12,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.00340181
+    },
+    {
+      "subject": "low#a",
+      "time": 0.25,
+      "order": null,
+      "source_row": 13,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.05643122
+    },
+    {
+      "subject": "low#a",
+      "time": 0.5,
+      "order": null,
+      "source_row": 14,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.16241767
+    },
+    {
+      "subject": "low#a",
+      "time": 1.0,
+      "order": null,
+      "source_row": 15,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.58612607
+    },
+    {
+      "subject": "low#a",
+      "time": 2.0,
+      "order": null,
+      "source_row": 16,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.07447854
+    },
+    {
+      "subject": "low#a",
+      "time": 4.0,
+      "order": null,
+      "source_row": 17,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.19958189
+    },
+    {
+      "subject": "low#a",
+      "time": 6.0,
+      "order": null,
+      "source_row": 18,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.19660317
+    },
+    {
+      "subject": "low#a",
+      "time": 8.0,
+      "order": null,
+      "source_row": 19,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.36072665
+    },
+    {
+      "subject": "low#a",
+      "time": 12.0,
+      "order": null,
+      "source_row": 20,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.9340326
+    },
+    {
+      "subject": "low#a",
+      "time": 24.0,
+      "order": null,
+      "source_row": 21,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.49735823
+    },
+    {
+      "subject": "low#a",
+      "time": 36.0,
+      "order": null,
+      "source_row": 22,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.12869386
+    },
+    {
+      "subject": "low#a",
+      "time": 48.0,
+      "order": null,
+      "source_row": 23,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.03863108
+    },
+    {
+      "subject": "low#b",
+      "time": 0.0,
+      "order": null,
+      "source_row": 24,
+      "kind": "covariate_value",
+      "covariate": "INHIB",
+      "value": 0.0
+    },
+    {
+      "subject": "low#b",
+      "time": 0.0,
+      "order": null,
+      "source_row": 25,
+      "kind": "covariate_value",
+      "covariate": "L0",
+      "value": 1.0
+    },
+    {
+      "subject": "low#b",
+      "time": 0.25,
+      "order": null,
+      "source_row": 26,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.23678762
+    },
+    {
+      "subject": "low#b",
+      "time": 0.5,
+      "order": null,
+      "source_row": 27,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.53201405
+    },
+    {
+      "subject": "low#b",
+      "time": 1.0,
+      "order": null,
+      "source_row": 28,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.68703019
+    },
+    {
+      "subject": "low#b",
+      "time": 2.0,
+      "order": null,
+      "source_row": 29,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.6151327
+    },
+    {
+      "subject": "low#b",
+      "time": 4.0,
+      "order": null,
+      "source_row": 30,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.53965193
+    },
+    {
+      "subject": "low#b",
+      "time": 6.0,
+      "order": null,
+      "source_row": 31,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.46405502
+    },
+    {
+      "subject": "low#b",
+      "time": 8.0,
+      "order": null,
+      "source_row": 32,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.35654803
+    },
+    {
+      "subject": "low#b",
+      "time": 12.0,
+      "order": null,
+      "source_row": 33,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.22254126
+    },
+    {
+      "subject": "low#b",
+      "time": 24.0,
+      "order": null,
+      "source_row": 34,
+      "endpoint": "COMPLEX",
+      "kind": "excluded_observation",
+      "value": 0.05156474,
+      "reason": "haemolysed sample"
+    },
+    {
+      "subject": "low#b",
+      "time": 36.0,
+      "order": null,
+      "source_row": 35,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.01614399
+    },
+    {
+      "subject": "low#b",
+      "time": 48.0,
+      "order": null,
+      "source_row": 36,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.00340202
+    },
+    {
+      "subject": "low#b",
+      "time": 0.25,
+      "order": null,
+      "source_row": 37,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.05375475
+    },
+    {
+      "subject": "low#b",
+      "time": 0.5,
+      "order": null,
+      "source_row": 38,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.17123212
+    },
+    {
+      "subject": "low#b",
+      "time": 1.0,
+      "order": null,
+      "source_row": 39,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.57130983
+    },
+    {
+      "subject": "low#b",
+      "time": 2.0,
+      "order": null,
+      "source_row": 40,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.90244022
+    },
+    {
+      "subject": "low#b",
+      "time": 4.0,
+      "order": null,
+      "source_row": 41,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.07223459
+    },
+    {
+      "subject": "low#b",
+      "time": 6.0,
+      "order": null,
+      "source_row": 42,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.42350181
+    },
+    {
+      "subject": "low#b",
+      "time": 8.0,
+      "order": null,
+      "source_row": 43,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.05875073
+    },
+    {
+      "subject": "low#b",
+      "time": 12.0,
+      "order": null,
+      "source_row": 44,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.86128453
+    },
+    {
+      "subject": "low#b",
+      "time": 24.0,
+      "order": null,
+      "source_row": 45,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.70499961
+    },
+    {
+      "subject": "low#b",
+      "time": 36.0,
+      "order": null,
+      "source_row": 46,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.14644543
+    },
+    {
+      "subject": "low#b",
+      "time": 48.0,
+      "order": null,
+      "source_row": 47,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.03572468
+    },
+    {
+      "subject": "high#a",
+      "time": 0.0,
+      "order": null,
+      "source_row": 48,
+      "kind": "covariate_value",
+      "covariate": "INHIB",
+      "value": 0.0
+    },
+    {
+      "subject": "high#a",
+      "time": 0.0,
+      "order": null,
+      "source_row": 49,
+      "kind": "covariate_value",
+      "covariate": "L0",
+      "value": 10.0
+    },
+    {
+      "subject": "high#a",
+      "time": 0.25,
+      "order": null,
+      "source_row": 50,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.58197131
+    },
+    {
+      "subject": "high#a",
+      "time": 0.5,
+      "order": null,
+      "source_row": 51,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.80613711
+    },
+    {
+      "subject": "high#a",
+      "time": 1.0,
+      "order": null,
+      "source_row": 52,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.76432001
+    },
+    {
+      "subject": "high#a",
+      "time": 2.0,
+      "order": null,
+      "source_row": 53,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.80987737
+    },
+    {
+      "subject": "high#a",
+      "time": 4.0,
+      "order": null,
+      "source_row": 54,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.5185271
+    },
+    {
+      "subject": "high#a",
+      "time": 6.0,
+      "order": null,
+      "source_row": 55,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.56157888
+    },
+    {
+      "subject": "high#a",
+      "time": 8.0,
+      "order": null,
+      "source_row": 56,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.19211485
+    },
+    {
+      "subject": "high#a",
+      "time": 12.0,
+      "order": null,
+      "source_row": 57,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.38355409
+    },
+    {
+      "subject": "high#a",
+      "time": 24.0,
+      "order": null,
+      "source_row": 58,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.2296063
+    },
+    {
+      "subject": "high#a",
+      "time": 36.0,
+      "order": null,
+      "source_row": 59,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.96081812
+    },
+    {
+      "subject": "high#a",
+      "time": 48.0,
+      "order": null,
+      "source_row": 60,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.77139642
+    },
+    {
+      "subject": "high#a",
+      "time": 0.25,
+      "order": null,
+      "source_row": 61,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.40293956
+    },
+    {
+      "subject": "high#a",
+      "time": 0.5,
+      "order": null,
+      "source_row": 62,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.93474134
+    },
+    {
+      "subject": "high#a",
+      "time": 1.0,
+      "order": null,
+      "source_row": 63,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.49164561
+    },
+    {
+      "subject": "high#a",
+      "time": 2.0,
+      "order": null,
+      "source_row": 64,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 3.22673523
+    },
+    {
+      "subject": "high#a",
+      "time": 4.0,
+      "order": null,
+      "source_row": 65,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 5.84053988
+    },
+    {
+      "subject": "high#a",
+      "time": 6.0,
+      "order": null,
+      "source_row": 66,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 8.20844079
+    },
+    {
+      "subject": "high#a",
+      "time": 8.0,
+      "order": null,
+      "source_row": 67,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 9.49595065
+    },
+    {
+      "subject": "high#a",
+      "time": 12.0,
+      "order": null,
+      "source_row": 68,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 9.56448579
+    },
+    {
+      "subject": "high#a",
+      "time": 24.0,
+      "order": null,
+      "source_row": 69,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 6.24573784
+    },
+    {
+      "subject": "high#a",
+      "time": 36.0,
+      "order": null,
+      "source_row": 70,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 7.30261854
+    },
+    {
+      "subject": "high#a",
+      "time": 48.0,
+      "order": null,
+      "source_row": 71,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 5.50007911
+    },
+    {
+      "subject": "high#b",
+      "time": 0.0,
+      "order": null,
+      "source_row": 72,
+      "kind": "covariate_value",
+      "covariate": "INHIB",
+      "value": 0.0
+    },
+    {
+      "subject": "high#b",
+      "time": 0.0,
+      "order": null,
+      "source_row": 73,
+      "kind": "covariate_value",
+      "covariate": "L0",
+      "value": 10.0
+    },
+    {
+      "subject": "high#b",
+      "time": 0.25,
+      "order": null,
+      "source_row": 74,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.53180836
+    },
+    {
+      "subject": "high#b",
+      "time": 0.5,
+      "order": null,
+      "source_row": 75,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.51509012
+    },
+    {
+      "subject": "high#b",
+      "time": 1.0,
+      "order": null,
+      "source_row": 76,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.70193516
+    },
+    {
+      "subject": "high#b",
+      "time": 2.0,
+      "order": null,
+      "source_row": 77,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.4319256
+    },
+    {
+      "subject": "high#b",
+      "time": 4.0,
+      "order": null,
+      "source_row": 78,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.24227899
+    },
+    {
+      "subject": "high#b",
+      "time": 6.0,
+      "order": null,
+      "source_row": 79,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.42352557
+    },
+    {
+      "subject": "high#b",
+      "time": 8.0,
+      "order": null,
+      "source_row": 80,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.58117365
+    },
+    {
+      "subject": "high#b",
+      "time": 12.0,
+      "order": null,
+      "source_row": 81,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.44800128
+    },
+    {
+      "subject": "high#b",
+      "time": 24.0,
+      "order": null,
+      "source_row": 82,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.22496811
+    },
+    {
+      "subject": "high#b",
+      "time": 36.0,
+      "order": null,
+      "source_row": 83,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.16262179
+    },
+    {
+      "subject": "high#b",
+      "time": 48.0,
+      "order": null,
+      "source_row": 84,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.58657317
+    },
+    {
+      "subject": "high#b",
+      "time": 0.25,
+      "order": null,
+      "source_row": 85,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.37190502
+    },
+    {
+      "subject": "high#b",
+      "time": 0.5,
+      "order": null,
+      "source_row": 86,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.86901486
+    },
+    {
+      "subject": "high#b",
+      "time": 1.0,
+      "order": null,
+      "source_row": 87,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.85828987
+    },
+    {
+      "subject": "high#b",
+      "time": 2.0,
+      "order": null,
+      "source_row": 88,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 4.52347139
+    },
+    {
+      "subject": "high#b",
+      "time": 4.0,
+      "order": null,
+      "source_row": 89,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 5.8253572
+    },
+    {
+      "subject": "high#b",
+      "time": 6.0,
+      "order": null,
+      "source_row": 90,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 7.54396218
+    },
+    {
+      "subject": "high#b",
+      "time": 8.0,
+      "order": null,
+      "source_row": 91,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 7.39565142
+    },
+    {
+      "subject": "high#b",
+      "time": 12.0,
+      "order": null,
+      "source_row": 92,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 9.21418563
+    },
+    {
+      "subject": "high#b",
+      "time": 24.0,
+      "order": null,
+      "source_row": 93,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 7.09297479
+    },
+    {
+      "subject": "high#b",
+      "time": 36.0,
+      "order": null,
+      "source_row": 94,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 6.68092071
+    },
+    {
+      "subject": "high#b",
+      "time": 48.0,
+      "order": null,
+      "source_row": 95,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 6.24944776
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 0.0,
+      "order": null,
+      "source_row": 96,
+      "kind": "covariate_value",
+      "covariate": "INHIB",
+      "value": 1.0
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 0.0,
+      "order": null,
+      "source_row": 97,
+      "kind": "covariate_value",
+      "covariate": "L0",
+      "value": 10.0
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 0.25,
+      "order": null,
+      "source_row": 98,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.66958412
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 0.5,
+      "order": null,
+      "source_row": 99,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 2.03569579
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 1.0,
+      "order": null,
+      "source_row": 100,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 2.00323234
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 2.0,
+      "order": null,
+      "source_row": 101,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.79292228
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 4.0,
+      "order": null,
+      "source_row": 102,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.7441836
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 6.0,
+      "order": null,
+      "source_row": 103,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.7086316
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 8.0,
+      "order": null,
+      "source_row": 104,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.28297186
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 12.0,
+      "order": null,
+      "source_row": 105,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.46584425
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 24.0,
+      "order": null,
+      "source_row": 106,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.03552399
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 36.0,
+      "order": null,
+      "source_row": 107,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.1788642
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 48.0,
+      "order": null,
+      "source_row": 108,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.77925293
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 0.25,
+      "order": null,
+      "source_row": 109,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.12236397
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 0.5,
+      "order": null,
+      "source_row": 110,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.27502959
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 1.0,
+      "order": null,
+      "source_row": 111,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.67889816
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 2.0,
+      "order": null,
+      "source_row": 112,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.30819436
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 4.0,
+      "order": null,
+      "source_row": 113,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.70037326
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 6.0,
+      "order": null,
+      "source_row": 114,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.35924809
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 8.0,
+      "order": null,
+      "source_row": 115,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.70259135
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 12.0,
+      "order": null,
+      "source_row": 116,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.1532409
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 24.0,
+      "order": null,
+      "source_row": 117,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.00719297
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 36.0,
+      "order": null,
+      "source_row": 118,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.85874813
+    },
+    {
+      "subject": "high_inhibited#a",
+      "time": 48.0,
+      "order": null,
+      "source_row": 119,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.64002315
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 0.0,
+      "order": null,
+      "source_row": 120,
+      "kind": "covariate_value",
+      "covariate": "INHIB",
+      "value": 1.0
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 0.0,
+      "order": null,
+      "source_row": 121,
+      "kind": "covariate_value",
+      "covariate": "L0",
+      "value": 10.0
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 0.25,
+      "order": null,
+      "source_row": 122,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.62049201
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 0.5,
+      "order": null,
+      "source_row": 123,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.68166848
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 1.0,
+      "order": null,
+      "source_row": 124,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.43415012
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 2.0,
+      "order": null,
+      "source_row": 125,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 2.00848011
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 4.0,
+      "order": null,
+      "source_row": 126,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.57826889
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 6.0,
+      "order": null,
+      "source_row": 127,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.42976305
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 8.0,
+      "order": null,
+      "source_row": 128,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.47979629
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 12.0,
+      "order": null,
+      "source_row": 129,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.39730992
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 24.0,
+      "order": null,
+      "source_row": 130,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.34428828
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 36.0,
+      "order": null,
+      "source_row": 131,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.18918156
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 48.0,
+      "order": null,
+      "source_row": 132,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.74829518
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 0.25,
+      "order": null,
+      "source_row": 133,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.12350686
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 0.5,
+      "order": null,
+      "source_row": 134,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.32648486
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 1.0,
+      "order": null,
+      "source_row": 135,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.59909422
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 2.0,
+      "order": null,
+      "source_row": 136,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.04031656
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 4.0,
+      "order": null,
+      "source_row": 137,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.97681364
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 6.0,
+      "order": null,
+      "source_row": 138,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.93674115
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 8.0,
+      "order": null,
+      "source_row": 139,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.60627588
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 12.0,
+      "order": null,
+      "source_row": 140,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.50225561
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 24.0,
+      "order": null,
+      "source_row": 141,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.02813726
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 36.0,
+      "order": null,
+      "source_row": 142,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.65093055
+    },
+    {
+      "subject": "high_inhibited#b",
+      "time": 48.0,
+      "order": null,
+      "source_row": 143,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.30917046
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 0.0,
+      "order": null,
+      "source_row": 144,
+      "kind": "covariate_value",
+      "covariate": "INHIB",
+      "value": 0.0
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 0.0,
+      "order": null,
+      "source_row": 145,
+      "kind": "covariate_value",
+      "covariate": "L0",
+      "value": 1.0
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 24.0,
+      "order": 10,
+      "source_row": 146,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 5.0
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 0.25,
+      "order": null,
+      "source_row": 147,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.36228763
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 0.5,
+      "order": null,
+      "source_row": 148,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.43038191
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 1.0,
+      "order": null,
+      "source_row": 149,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.60886921
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 2.0,
+      "order": null,
+      "source_row": 150,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.55378533
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 4.0,
+      "order": null,
+      "source_row": 151,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.52567987
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 6.0,
+      "order": null,
+      "source_row": 152,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.40760569
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 8.0,
+      "order": null,
+      "source_row": 153,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.33516629
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 12.0,
+      "order": null,
+      "source_row": 154,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.22681674
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 24.0,
+      "order": 1,
+      "source_row": 155,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.05333925
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 36.0,
+      "order": null,
+      "source_row": 156,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.94997866
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 48.0,
+      "order": null,
+      "source_row": 157,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.69320281
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 0.25,
+      "order": null,
+      "source_row": 158,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.04812418
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 0.5,
+      "order": null,
+      "source_row": 159,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.17058712
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 1.0,
+      "order": null,
+      "source_row": 160,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.56809032
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 2.0,
+      "order": null,
+      "source_row": 161,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.34492531
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 4.0,
+      "order": null,
+      "source_row": 162,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.14523247
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 6.0,
+      "order": null,
+      "source_row": 163,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.84750793
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 8.0,
+      "order": null,
+      "source_row": 164,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.50909186
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 12.0,
+      "order": null,
+      "source_row": 165,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.86675991
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 24.0,
+      "order": 2,
+      "source_row": 166,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.62583158
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 36.0,
+      "order": null,
+      "source_row": 167,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 6.36358221
+    },
+    {
+      "subject": "rechallenge#a",
+      "time": 48.0,
+      "order": null,
+      "source_row": 168,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 4.7699379
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 0.0,
+      "order": null,
+      "source_row": 169,
+      "kind": "covariate_value",
+      "covariate": "INHIB",
+      "value": 0.0
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 0.0,
+      "order": null,
+      "source_row": 170,
+      "kind": "covariate_value",
+      "covariate": "L0",
+      "value": 1.0
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 24.0,
+      "order": 10,
+      "source_row": 171,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 5.0
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 0.25,
+      "order": null,
+      "source_row": 172,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.30945087
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 0.5,
+      "order": null,
+      "source_row": 173,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.48164633
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 1.0,
+      "order": null,
+      "source_row": 174,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.56810517
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 2.0,
+      "order": null,
+      "source_row": 175,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.54917924
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 4.0,
+      "order": null,
+      "source_row": 176,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.55884895
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 6.0,
+      "order": null,
+      "source_row": 177,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.35805613
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 8.0,
+      "order": null,
+      "source_row": 178,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.37257599
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 12.0,
+      "order": null,
+      "source_row": 179,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.21299081
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 24.0,
+      "order": 1,
+      "source_row": 180,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.06100855
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 36.0,
+      "order": null,
+      "source_row": 181,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.83557234
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 48.0,
+      "order": null,
+      "source_row": 182,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.66623208
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 0.25,
+      "order": null,
+      "source_row": 183,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.07141761
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 0.5,
+      "order": null,
+      "source_row": 184,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.19780133
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 1.0,
+      "order": null,
+      "source_row": 185,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.57214559
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 2.0,
+      "order": null,
+      "source_row": 186,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.27036495
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 4.0,
+      "order": null,
+      "source_row": 187,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.17126716
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 6.0,
+      "order": null,
+      "source_row": 188,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.49446055
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 8.0,
+      "order": null,
+      "source_row": 189,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.04048005
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 12.0,
+      "order": null,
+      "source_row": 190,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.93419994
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 24.0,
+      "order": 2,
+      "source_row": 191,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.567951
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 36.0,
+      "order": null,
+      "source_row": 192,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 6.40658422
+    },
+    {
+      "subject": "rechallenge#b",
+      "time": 48.0,
+      "order": null,
+      "source_row": 193,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 5.24817321
+    },
+    {
+      "subject": "mid#a",
+      "time": 0.0,
+      "order": null,
+      "source_row": 194,
+      "kind": "covariate_value",
+      "covariate": "INHIB",
+      "value": 0.0
+    },
+    {
+      "subject": "mid#a",
+      "time": 0.0,
+      "order": null,
+      "source_row": 195,
+      "kind": "covariate_value",
+      "covariate": "L0",
+      "value": 3.0
+    },
+    {
+      "subject": "mid#a",
+      "time": 0.25,
+      "order": null,
+      "source_row": 196,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.70461356
+    },
+    {
+      "subject": "mid#a",
+      "time": 0.5,
+      "order": null,
+      "source_row": 197,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.06327724
+    },
+    {
+      "subject": "mid#a",
+      "time": 1.0,
+      "order": null,
+      "source_row": 198,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.20853463
+    },
+    {
+      "subject": "mid#a",
+      "time": 2.0,
+      "order": null,
+      "source_row": 199,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.57780627
+    },
+    {
+      "subject": "mid#a",
+      "time": 4.0,
+      "order": null,
+      "source_row": 200,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 1.06247019
+    },
+    {
+      "subject": "mid#a",
+      "time": 6.0,
+      "order": null,
+      "source_row": 201,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.93953192
+    },
+    {
+      "subject": "mid#a",
+      "time": 8.0,
+      "order": null,
+      "source_row": 202,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.91388787
+    },
+    {
+      "subject": "mid#a",
+      "time": 12.0,
+      "order": null,
+      "source_row": 203,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.69082244
+    },
+    {
+      "subject": "mid#a",
+      "time": 24.0,
+      "order": null,
+      "source_row": 204,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.28721487
+    },
+    {
+      "subject": "mid#a",
+      "time": 36.0,
+      "order": null,
+      "source_row": 205,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.06942023
+    },
+    {
+      "subject": "mid#a",
+      "time": 48.0,
+      "order": null,
+      "source_row": 206,
+      "endpoint": "COMPLEX",
+      "kind": "observation",
+      "value": 0.01951784
+    },
+    {
+      "subject": "mid#a",
+      "time": 0.25,
+      "order": null,
+      "source_row": 207,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.17106517
+    },
+    {
+      "subject": "mid#a",
+      "time": 0.5,
+      "order": null,
+      "source_row": 208,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.47462631
+    },
+    {
+      "subject": "mid#a",
+      "time": 1.0,
+      "order": null,
+      "source_row": 209,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 1.09336865
+    },
+    {
+      "subject": "mid#a",
+      "time": 2.0,
+      "order": null,
+      "source_row": 210,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.53580289
+    },
+    {
+      "subject": "mid#a",
+      "time": 4.0,
+      "order": null,
+      "source_row": 211,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 4.34777147
+    },
+    {
+      "subject": "mid#a",
+      "time": 6.0,
+      "order": null,
+      "source_row": 212,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 5.18641482
+    },
+    {
+      "subject": "mid#a",
+      "time": 8.0,
+      "order": null,
+      "source_row": 213,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 5.52918729
+    },
+    {
+      "subject": "mid#a",
+      "time": 12.0,
+      "order": null,
+      "source_row": 214,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 4.97534839
+    },
+    {
+      "subject": "mid#a",
+      "time": 24.0,
+      "order": null,
+      "source_row": 215,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 2.55010334
+    },
+    {
+      "subject": "mid#a",
+      "time": 36.0,
+      "order": null,
+      "source_row": 216,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.66109925
+    },
+    {
+      "subject": "mid#a",
+      "time": 48.0,
+      "order": null,
+      "source_row": 217,
+      "endpoint": "SIGNAL",
+      "kind": "observation",
+      "value": 0.17815245
+    }
+  ]
+}

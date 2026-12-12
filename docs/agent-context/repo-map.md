@@ -349,7 +349,9 @@ crates/
                        contracts (`protocol.rs`, `measurements.rs`, `request.rs`), and the compile path
                        (`compile.rs`): one ordinary event document, one subject per experiment and replicate,
                        conditions as declared covariates, loaded through the ordinary event loader, with a
-                       report of every record's origin and the digests. The objective names
+                       report of every record's origin and the digests; the trajectories (`trajectories.rs`,
+                       `qsp simulate`): each experiment's outputs compiled as missing records and
+                       simulated residual-free, a failed experiment kept with its failure. The objective names
                        (`DeterministicMechanisticLikelihood`, `WeightedResidualCost`) and the result schema
                        are `mantra-fit`'s `deterministic_calibration.rs`; every marginal-fit reader refuses
                        the result by name

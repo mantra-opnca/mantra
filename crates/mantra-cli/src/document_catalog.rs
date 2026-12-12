@@ -181,6 +181,12 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             mantra_api::qsp::compile::COMPILATION_SCHEMA,
             "MANTRA QSP compilation report",
         )?,
+        reg::<mantra_api::qsp::Trajectories>(
+            Role::Output,
+            "qsp-trajectories",
+            mantra_api::qsp::TRAJECTORIES_SCHEMA,
+            "MANTRA QSP trajectories",
+        )?,
         reg::<mantra_api::discrimination::DiscriminationRequest>(
             Role::Input,
             "model-discrimination-request",

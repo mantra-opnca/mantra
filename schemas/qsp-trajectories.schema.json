@@ -1,0 +1,131 @@
+{
+  "$defs": {
+    "EndpointTrajectory": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "values": {
+          "description": "The model's prediction at each time, residual-free.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "endpoint",
+        "times",
+        "values"
+      ],
+      "type": "object"
+    },
+    "ExperimentTrajectory": {
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "type": "string"
+        },
+        "endpoints": {
+          "items": {
+            "$ref": "#/$defs/EndpointTrajectory"
+          },
+          "type": "array"
+        },
+        "failure": {
+          "description": "Why the experiment could not be simulated; its endpoints are then empty. A failed\nexperiment stays in the report.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "split": {
+          "$ref": "#/$defs/Split"
+        }
+      },
+      "required": [
+        "id",
+        "condition",
+        "split",
+        "endpoints"
+      ],
+      "type": "object"
+    },
+    "Split": {
+      "description": "Which records of an experiment enter an objective.",
+      "oneOf": [
+        {
+          "const": "calibration",
+          "description": "Its records enter the calibration objective.",
+          "type": "string"
+        },
+        {
+          "const": "validation",
+          "description": "Its records never enter an objective: it is simulated and reported as held-out protocol\nprediction.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.qsp-trajectories/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "experiments": {
+      "items": {
+        "$ref": "#/$defs/ExperimentTrajectory"
+      },
+      "type": "array"
+    },
+    "grid_points": {
+      "description": "The points of the even grid added to each output, when one was asked for.",
+      "format": "uint",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "model_semantic_hash": {
+      "description": "The semantic hash of the package simulated.",
+      "type": "string"
+    },
+    "protocol": {
+      "type": "string"
+    },
+    "protocol_digest": {
+      "description": "The SHA-256 of the protocol's canonical JSON.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.qsp-trajectories/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "protocol",
+    "model_semantic_hash",
+    "protocol_digest",
+    "experiments"
+  ],
+  "title": "MANTRA QSP trajectories",
+  "type": "object"
+}

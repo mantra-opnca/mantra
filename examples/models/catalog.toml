@@ -51,6 +51,7 @@ examples = [
   "viral-kinetics-target-cell-limited",
   "glucose-insulin-minimal-model",
   "alzheimer-disease-progression",
+  "qsp-ligand-receptor-signal",
 ]
 
 [[section]]

@@ -286,6 +286,13 @@ fn compiled() -> Compiled {
     .unwrap()
 }
 
+/// The example's `events.json` is what the compile path writes from its documents.
+#[test]
+fn the_examples_events_are_a_fresh_compile() {
+    let committed: Value = serde_json::from_slice(&read("events.json")).unwrap();
+    assert_eq!(serde_json::to_value(&compiled().events).unwrap(), committed);
+}
+
 #[test]
 fn compiling_twice_writes_the_same_bytes() {
     let first = compiled();

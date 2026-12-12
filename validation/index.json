@@ -1027,7 +1027,7 @@
   },
   {
     "dir": "qsp_calibration",
-    "evidence": "Issue #329 (slices 1 and 2, in progress): an independent scipy oracle of the QSP demonstrator (`examples/models/qsp-ligand-receptor-signal`): its right-hand side written by hand and solved by Radau at rtol 1e-10 (`oracle.py`), and the generator of the demonstrator's measurements from it (`generate_demonstrator.py`). Its trajectories under two conditions and a re-challenge are held by the compile tests to a relative 1e-6. The calibration study (both objectives, gradients, recovery, profiles, starts) is not recorded yet.",
+    "evidence": "Issue #329 (slices 1 and 2, in progress): an independent scipy oracle of the QSP demonstrator (`examples/models/qsp-ligand-receptor-signal`): its right-hand side written by hand and solved by Radau at rtol 1e-10 (`oracle.py`), and the generator of the demonstrator's measurements from it (`generate_demonstrator.py`). Its trajectories under two conditions and a re-challenge are held by the compile tests, and `mantra qsp simulate`'s by the trajectory tests in both splits, to a relative 1e-6. The calibration study (both objectives, gradients, recovery, profiles, starts) is not recorded yet.",
     "tier": "every commit",
     "runs": "Tests every commit (`-p mantra-qsp`); `uv run python3 validation/qsp_calibration/generate_demonstrator.py` rewrites the demonstrator's measurements"
   },

@@ -7342,7 +7342,7 @@ fn run(
             return aggregate_cli::run(ctx, action, generic_ode_solver);
         }
         Command::Qsp { action } => {
-            return qsp_cli::run(ctx, action);
+            return qsp_cli::run(ctx, action, generic_ode_solver);
         }
         Command::Discriminate { action } => {
             return discriminate_cli::run(ctx, action, generic_ode_solver);

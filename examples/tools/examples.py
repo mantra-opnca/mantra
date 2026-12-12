@@ -631,7 +631,7 @@ SUMMARIZERS = {
 
 
 def command_of(args):
-    return f"{args[0]} {args[1]}" if args[0] in ("model", "project", "prior", "frem", "job") else args[0]
+    return f"{args[0]} {args[1]}" if args[0] in ("model", "project", "prior", "frem", "job", "qsp") else args[0]
 
 
 def figure_command(args):

@@ -2,7 +2,7 @@
 //! protocol's experiments. `compile` writes the event document and compilation report the other
 //! leaves read through.
 
-use super::{read_json, Ctx};
+use super::{read_json, Ctx, RuntimePolicyArgs};
 use anyhow::{Context, Result};
 use clap::{Args, Subcommand};
 use mantra_api::model;
@@ -38,12 +38,30 @@ pub enum QspCommand {
         #[arg(long)]
         out_dir: PathBuf,
     },
+    /// Each experiment's requested endpoints at its declared output times under the package's
+    /// values (`mantra.qsp-trajectories/v1alpha1`), residual-free: nothing is drawn. Both splits
+    /// are simulated and labelled; an experiment that fails keeps its place with its failure.
+    Simulate {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        /// The model package: `mantra.model-package/v1alpha5` with no random effect.
+        model: PathBuf,
+        /// The `mantra.qsp-protocol/v1alpha1`.
+        protocol: PathBuf,
+        /// Add this many evenly spaced times, from each experiment's state start to its last
+        /// declared output time, to every requested output.
+        #[arg(long)]
+        grid: Option<usize>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
 }
 
 impl QspCommand {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Compile { .. } => "qsp-compile",
+            Self::Simulate { .. } => "qsp-simulate",
         }
     }
 }
@@ -119,8 +137,40 @@ pub(crate) fn compile(ctx: &Ctx<'_>, inputs: &Inputs) -> Result<(Loaded, qsp::Co
     Ok((loaded, compiled))
 }
 
-pub(crate) fn run(ctx: &Ctx<'_>, action: QspCommand) -> Result<super::Exit> {
+pub(crate) fn run(
+    ctx: &Ctx<'_>,
+    action: QspCommand,
+    generic_ode_solver: model::GenericOdeSolverPolicy,
+) -> Result<super::Exit> {
     match action {
+        QspCommand::Simulate {
+            runtime,
+            model: model_path,
+            protocol,
+            grid,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let package = {
+                let _phase = ctx.progress.phase("load");
+                let package = model::load_model_package(&read_bytes(&model_path)?)
+                    .map_err(anyhow::Error::msg)?
+                    .package;
+                ctx.refuse_unsupported_frem(&package.scientific_model)?;
+                ctx.refuse_unsupported_model_events(&package.scientific_model)?;
+                package
+            };
+            let protocol: QspProtocol = read_json(&protocol)?;
+            let trajectories = {
+                let _phase = ctx.progress.phase("simulate");
+                qsp::trajectories::simulate(&package, &protocol, grid, &policy)
+                    .map_err(anyhow::Error::msg)?
+            };
+            ctx.write_json(&trajectories, output.as_deref())?;
+        }
         QspCommand::Compile { inputs, out_dir } => {
             let (_, compiled) = compile(ctx, &inputs)?;
             fs::create_dir_all(&out_dir)

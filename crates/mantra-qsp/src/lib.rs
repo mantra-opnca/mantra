@@ -13,8 +13,10 @@ pub mod compile;
 pub mod measurements;
 pub mod protocol;
 pub mod request;
+pub mod trajectories;
 
 pub use compile::{compile, CompilationReport, Compiled};
 pub use measurements::{QspMeasurements, MEASUREMENTS_SCHEMA};
 pub use protocol::{QspProtocol, PROTOCOL_SCHEMA};
 pub use request::{QspCalibrationRequest, CALIBRATION_REQUEST_SCHEMA};
+pub use trajectories::{Trajectories, TRAJECTORIES_SCHEMA};
