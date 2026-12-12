@@ -150,6 +150,41 @@ fn the_cost_is_the_gaussian_likelihood_less_its_normalization() {
     );
     // Far from the optimum, so the identity is not one of two small numbers.
     assert!(at.cost > 10.0 * scored as f64, "{}", at.cost);
+    // What a search scores, from the value-only solve, is the same cost: to rounding solved
+    // tight, and to the solver's tolerance at its defaults.
+    let values = |cost: &WeightedResidualCost| -> f64 {
+        cost.subject_values(&compiled.plan.fixed_coordinates())
+            .unwrap()
+            .into_iter()
+            .map(Result::unwrap)
+            .sum()
+    };
+    let scored_value = values(&cost);
+    assert!(
+        (scored_value - at.cost).abs() <= 1e-9 * at.cost,
+        "{scored_value} against {}",
+        at.cost
+    );
+    let defaults = threads(1);
+    let loose = WeightedResidualCost::new(
+        &compiled,
+        &compiled.plan,
+        &calibration,
+        &measurements,
+        &request,
+        ResidualTransform::Identity,
+        &defaults,
+    )
+    .unwrap();
+    let at_defaults = loose
+        .evaluate(&compiled.plan.fixed_coordinates())
+        .unwrap()
+        .cost;
+    assert!(
+        (values(&loose) - at_defaults).abs() <= 1e-6 * at_defaults,
+        "{} against {at_defaults}",
+        values(&loose)
+    );
 }
 
 /// The gradient `-J'Wr` agrees with central differences of the cost, and the Gauss-Newton
@@ -383,4 +418,67 @@ fn the_cost_fit_is_thread_invariant() {
     let one = bytes(1);
     assert_eq!(one, bytes(2));
     assert_eq!(one, bytes(8));
+}
+
+/// From a start the data barely see (`KON` at `1e8`, where binding is instantaneous and the
+/// signal does not move with `log_KON`), `J'WJ` nearly vanishes along `log_KON`. The trust
+/// region's norm is that matrix under the fitters' ridge in chart units, so its first trial is
+/// at most `1 / sqrt(1e-6) = 1e3` chart units from the start; with `J'WJ` alone it was `1e7`
+/// out, and on the 19-parameter Fujita benchmark no trial was ever accepted. The fit still ends
+/// at the cost the package's own start reaches.
+#[test]
+fn a_start_the_data_barely_see_takes_bounded_steps() {
+    let mut model: Value = serde_json::from_slice(&read("model.json")).unwrap();
+    for parameter in model["scientific_model"]["parameters"]
+        .as_array_mut()
+        .unwrap()
+    {
+        if parameter["id"] == "KON" {
+            parameter["value"] = json!(1e8);
+        }
+    }
+    let far = load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package;
+    let result = fit(
+        &far,
+        &protocol(),
+        &measurements(),
+        &wrc_request(),
+        &threads(1),
+    )
+    .unwrap();
+    let wrc = result.wrc.as_deref().unwrap();
+    let start = wrc.iterations[0].trial_natural.as_ref().unwrap();
+    let from = package_start(&far, &wrc.estimated_coordinates);
+    let reach = start
+        .iter()
+        .zip(&from)
+        .map(|(trial, start)| (trial - start).abs())
+        .fold(0.0, f64::max);
+    assert!(reach <= 1e3, "first trial {reach} chart units out");
+    let near = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &wrc_request(),
+        &threads(1),
+    )
+    .unwrap();
+    let (far_cost, near_cost) = (result.total.unwrap(), near.total.unwrap());
+    assert!(
+        (far_cost - near_cost).abs() <= 1e-9 * near_cost,
+        "{far_cost} against {near_cost}"
+    );
+}
+
+/// The package's chart coordinates, in the order of `labels`.
+fn package_start(package: &ModelPackage, labels: &[String]) -> Vec<f64> {
+    let plan = package.scientific_model.compile().unwrap();
+    let all = plan.fixed_coordinate_labels();
+    let values = plan.fixed_coordinates();
+    labels
+        .iter()
+        .map(|label| values[all.iter().position(|l| l == label).unwrap()])
+        .collect()
 }

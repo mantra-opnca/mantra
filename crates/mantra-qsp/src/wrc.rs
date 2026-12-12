@@ -253,31 +253,7 @@ impl<'a> WeightedResidualCost<'a> {
             let Some(record) = records.get(&prediction.source_row) else {
                 continue;
             };
-            let h = prediction.prediction;
-            let (transformed, slope) = match self.transform {
-                ResidualTransform::Identity => (h, 1.0),
-                ResidualTransform::Log => {
-                    if !h.is_finite() || h <= 0.0 {
-                        return Err(MantraError::Numerical(format!(
-                            "subject {}'s prediction at time {} is {h}, which has no logarithm: \
-                             a log residual needs a positive prediction",
-                            subject.subject.0, prediction.time
-                        )));
-                    }
-                    (mantra_types::math::ln(h), 1.0 / h)
-                }
-            };
-            let observed = match self.transform {
-                ResidualTransform::Identity => record.observation,
-                ResidualTransform::Log => mantra_types::math::ln(record.observation),
-            };
-            let residual = observed - transformed;
-            if !residual.is_finite() {
-                return Err(MantraError::Numerical(format!(
-                    "subject {}'s prediction at time {} is not finite ({h})",
-                    subject.subject.0, prediction.time
-                )));
-            }
+            let (residual, slope) = self.residual(&subject.subject.0, prediction, record)?;
             let term = 0.5 * record.weight * residual * residual;
             out.cost += term;
             *out.endpoint_costs.entry(prediction.endpoint).or_insert(0.0) += term;
@@ -295,15 +271,86 @@ impl<'a> WeightedResidualCost<'a> {
                 }
             }
         }
-        if out.records != records.len() {
+        self.check_predicted(&subject.subject.0, records.len(), out.records)?;
+        Ok(out)
+    }
+
+    /// The transformed residual `T(y) - T(h)` of one scored record and `dT/dh` at `h`: the one
+    /// place a record's term is formed, for the value and for its derivatives.
+    fn residual(
+        &self,
+        subject: &str,
+        prediction: &mantra_engine::Prediction,
+        record: &ScoredRecord,
+    ) -> Result<(f64, f64)> {
+        let h = prediction.prediction;
+        let (transformed, slope) = match self.transform {
+            ResidualTransform::Identity => (h, 1.0),
+            ResidualTransform::Log => {
+                if !h.is_finite() || h <= 0.0 {
+                    return Err(MantraError::Numerical(format!(
+                        "subject {subject}'s prediction at time {} is {h}, which has no \
+                         logarithm: a log residual needs a positive prediction",
+                        prediction.time
+                    )));
+                }
+                (mantra_types::math::ln(h), 1.0 / h)
+            }
+        };
+        let observed = match self.transform {
+            ResidualTransform::Identity => record.observation,
+            ResidualTransform::Log => mantra_types::math::ln(record.observation),
+        };
+        let residual = observed - transformed;
+        if !residual.is_finite() {
             return Err(MantraError::Numerical(format!(
-                "subject {} has {} scored records, and its simulation predicted {} of them",
-                subject.subject.0,
-                records.len(),
-                out.records
+                "subject {subject}'s prediction at time {} is not finite ({h})",
+                prediction.time
             )));
         }
-        Ok(out)
+        Ok((residual, slope))
+    }
+
+    fn check_predicted(&self, subject: &str, scored: usize, predicted: usize) -> Result<()> {
+        if predicted != scored {
+            return Err(MantraError::Numerical(format!(
+                "subject {subject} has {scored} scored records, and its simulation predicted \
+                 {predicted} of them"
+            )));
+        }
+        Ok(())
+    }
+
+    /// Each replicate's cost at `z` from a value-only solve, in subject order, every failure kept
+    /// with its subject: what a population search scores, which reads no derivative. It agrees
+    /// with [`Self::subject_costs`]'s value to the solver's tolerance, not bit for bit, since a
+    /// solve that carries sensitivities controls its steps on them too.
+    pub fn subject_values(&self, z: &[f64]) -> Result<Vec<Result<f64>>> {
+        let plan = self.plan.with_fixed_coordinates(z)?;
+        let indices: Vec<usize> = (0..self.population.subjects.len()).collect();
+        mantra_exec::scope(self.policy.num_threads, || {
+            mantra_exec::map(Axis::Subject, &indices, |&k| self.subject_value(&plan, k))
+        })
+    }
+
+    fn subject_value(&self, plan: &ExecutableModelPlan, k: usize) -> Result<f64> {
+        let subject = &self.population.subjects[k];
+        let records = &self.records[k];
+        let bound = mantra_engine::covariates::bind_subject_covariates(plan, subject)?;
+        let plan = bound.as_ref().unwrap_or(plan);
+        let predictions =
+            mantra_engine::simulate_subject(plan, subject, &[], self.policy.generic_ode_solver)?;
+        let (mut cost, mut scored) = (0.0, 0);
+        for prediction in &predictions {
+            let Some(record) = records.get(&prediction.source_row) else {
+                continue;
+            };
+            let (residual, _) = self.residual(&subject.subject.0, prediction, record)?;
+            cost += 0.5 * record.weight * residual * residual;
+            scored += 1;
+        }
+        self.check_predicted(&subject.subject.0, records.len(), scored)?;
+        Ok(cost)
     }
 
     /// The population's cost at `z`, summed in subject order through the policy's reducer; the
@@ -346,12 +393,21 @@ struct Objective<'a, 'b> {
 impl ManifoldObjective for Objective<'_, '_> {
     fn evaluate(&mut self, natural: &[f64]) -> Result<ObjectiveEvaluation> {
         Ok(match self.cost.evaluate(natural) {
+            // The trust region's norm is `J'WJ` under the fitters' own ridge in chart units
+            // (`regularize_fixed_effect_metric`): along a direction the data do not see `J'WJ`
+            // vanishes, and a step of one unit of it is unbounded in the chart (on the Fujita
+            // benchmark, a first trial 1e14 log units out). The model's curvature stays `J'WJ`.
             Ok(at) => ObjectiveEvaluation {
                 value: Some(at.cost),
                 feasible: true,
                 gradient: at.gradient,
-                hessian: Some(at.gauss_newton.clone()),
-                metric: Some(at.gauss_newton),
+                metric: Some(mantra_fit::chart_units::regularize_fixed_effect_metric(
+                    at.gauss_newton.clone(),
+                    self.cost.plan,
+                    mantra_fit::FitConfig::default().metric_ridge,
+                    "weighted residual cost's Gauss-Newton matrix",
+                )?),
+                hessian: Some(at.gauss_newton),
                 note: None,
             },
             // Refuse the trial (failure policy `refuse_trial`): never a partial sum.
@@ -439,7 +495,8 @@ impl SearchObjective for CostSearch<'_, '_> {
         };
         let subjects = self.cost.population.subjects.len() as u64;
         let full = self.space.full(point);
-        let outcome = match self.cost.subject_costs(&full) {
+        // A score reads no derivative: the value-only solve (`subject_values`).
+        let outcome = match self.cost.subject_values(&full) {
             Err(error) => failed(FailureReason::EvaluationError, error.to_string()),
             Ok(costs) => {
                 let mut scored = Vec::with_capacity(costs.len());
@@ -456,11 +513,15 @@ impl SearchObjective for CostSearch<'_, '_> {
                 match failure {
                     Some(detail) => failed(FailureReason::SubjectFailure, detail),
                     None => {
-                        let at = self.cost.sum(full.len(), &scored);
-                        if at.cost.is_finite() {
-                            CandidateOutcome::Finite { value: at.cost }
+                        let mut total = Accumulator::scalar(self.cost.policy.execution.reduction());
+                        for cost in &scored {
+                            total.add(cost);
+                        }
+                        let value = total.finish();
+                        if value.is_finite() {
+                            CandidateOutcome::Finite { value }
                         } else {
-                            failed(FailureReason::NonfiniteValue, format!("{}", at.cost))
+                            failed(FailureReason::NonfiniteValue, format!("{value}"))
                         }
                     }
                 }

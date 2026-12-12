@@ -305,6 +305,25 @@ pub(crate) fn chart_units_in(
     Ok(units)
 }
 
+/// A metric over `plan`'s free fixed-effect coordinates, regularized as every fitter
+/// regularizes its own (issues #278, #314): an uninformed real-domain coordinate refused by
+/// name, then the fit ridge schedule (`metric_ridge`, then ten times more on each of four
+/// retries) in each coordinate's chart unit, `ridge * max(|a_ii|, 1 / s_i^2)`. For a caller
+/// outside this crate that steps a trust region in its own metric (issue #329's
+/// `WeightedResidualCost`, whose `J'WJ` vanishes along a direction the data do not see, where
+/// a step of one metric unit is unbounded in the chart). What a covariance is read from is the
+/// unridged matrix, never this one.
+pub fn regularize_fixed_effect_metric(
+    metric: Vec<Vec<f64>>,
+    plan: &ExecutableModelPlan,
+    metric_ridge: f64,
+    what: &str,
+) -> Result<Vec<Vec<f64>>> {
+    let units = fixed_chart_units(plan);
+    crate::metric_assembly::factor_fit_metric(metric, &units, plan, None, metric_ridge, what)
+        .map(|(regularized, _)| regularized)
+}
+
 /// [`information_floors`] of a metric over `dimension` coordinates, refusing a chart of another
 /// length: a floor read for the wrong coordinate would be in the wrong unit.
 pub(crate) fn metric_floors(units: &[ChartUnit], dimension: usize) -> Result<Vec<f64>> {
