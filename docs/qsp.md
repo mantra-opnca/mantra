@@ -1,0 +1,257 @@
+# `mantra qsp`: deterministic mechanistic calibration across experiments (issue #329)
+
+```sh
+mantra qsp compile  MODEL PROTOCOL [--measurements M] [--request R] --output DIR
+mantra qsp simulate MODEL PROTOCOL [--fit QSP_FIT] --output TRAJECTORIES
+mantra qsp fit      MODEL PROTOCOL MEASUREMENTS REQUEST --output QSP_FIT
+mantra qsp profile  MODEL PROTOCOL MEASUREMENTS REQUEST --fit QSP_FIT --output PROFILES
+```
+
+A quantitative systems pharmacology (QSP) project calibrates one mechanistic model against
+several **experiments**. Each experiment is one experimental system under a named condition,
+perturbed by declared interventions and observed on declared endpoints. This is not an NLME fit:
+no random effect is integrated and no population of subjects is assumed. The parameter estimate is
+conditional on the named protocol and the declared observation law.
+
+This document is the contract for slices 1 and 2 of issue #329: the audit, the artifacts, the
+compile path, the two named objectives, the result, and the refusals. Reaction declarations,
+equilibration, SBML/PEtab/SED-ML exchange, virtual patients and populations, Morris screening and
+adjoint sensitivities are later slices of the same issue. Nothing here claims them.
+
+## What is separate
+
+| Artifact | Carries |
+|---|---|
+| `MODEL` | a `mantra.model-package/v1alpha5` with **no random effect** (`"random_effects": []`): states, parameters, endpoints, residual laws. Conditions are read as covariates. |
+| `PROTOCOL` | `mantra.qsp-protocol/v1alpha1`: context of use, condition covariates and their values, experiments (condition, split, interventions, initial-state policy, requested outputs), endpoint units |
+| `MEASUREMENTS` | `mantra.qsp-measurements/v1alpha1`: one row per measured record, by experiment, replicate, endpoint and time, in one of the four record states |
+| `REQUEST` | `mantra.qsp-calibration-request/v1alpha1`: digests of the three above, the objective and its declarations, held parameters, dependence, failure policy, optimizer, stopping rule and optional population search |
+| runtime flags | `--threads`, `--numerical-mode`, solver tolerances: runtime policy, never part of the model or the request, never changing a `strict` result |
+
+A protocol is independent of the model package, so one model can be tested against several
+experimental systems. A protocol declares a context of use and intended outputs. It is not a
+universal assertion of model credibility, and no regulatory qualification follows from any QSP
+artifact.
+
+## The audit (slice 1)
+
+What MANTRA had when #329 started, and what each finding decides:
+
+- **No per-experiment parameter override.** A subject differs from another only through its own
+  records: doses, resets, a `state_start`, time-invariant `covariate_value` records and series.
+  Held parameters (`HeldParameterRequest`) and parameter relations (#98) act population-wide.
+  **Decision (owner, 2026-12-12):** a condition is a set of values of declared time-invariant
+  covariates. The model reads them through ordinary expressions (`covariate` leaves,
+  `categorical_select`/`categorical_condition`), so a condition that changes a rate constant is
+  written in the model, for example `KON_i = KON * (1 - INHIB * FI)`. There is no override table and
+  no grammar change. Per-virtual-patient overrides are decided with slice 4.
+- **No random effects, one law.** A package with `"random_effects": []` compiles against an empty
+  subject block (#389). Its objective is the sum over subjects of each record's negative
+  log-likelihood under the declared residual law, with no integral, and it is reported as
+  `FixedEffectsLikelihood`. With one subject per experiment and replicate, that is exactly the
+  deterministic mechanistic likelihood of the issue. Every marginal optimizer fits it, and its
+  uncertainty is the ordinary observed-Hessian or expected-information report.
+- **Initial state.** A `generic_ode` `initial_state` entry is a `literal` amount or an `individual`
+  parameter expression, which may read parameters and covariates, so a closed-form baseline such
+  as `R0 = KSYN / KDEG * V` is declared and differentiated exactly. It is applied at the subject's
+  `state_start` (time zero by default) and at each `reset`. It is **not** a steady-state condition;
+  equilibration is slice 3.
+- **Interventions.** Doses (route on the event, #259), resets of named compartments and a
+  `state_start` cover bolus, infusion, repeated dosing, washout by reset, and a challenge at a
+  later time. Two state actions at one time need an explicit `order`, and ambiguous simultaneous
+  events are refused by the event compiler (`mantra-data`), unchanged.
+- **Failures.** With `capture_subject_failures` off (the default), one failed subject fails a
+  population evaluation by name, choosing the first failure in subject order so the message does not
+  depend on threads. With it on, the evaluation's status is `PartialSuccess` and its `objective` is
+  the sum over the subjects that succeeded. A QSP calibration therefore always fits with it off. It
+  reads the per-experiment ledger with it on, at the reported point only, and never reports that
+  partial sum as a total.
+- **Covariates in sensitivities.** Every simulation path binds a subject's covariates before it
+  evaluates parameters. A test of the compile path holds that two conditions give different
+  trajectories and gradients.
+- **Reaction networks.** `generic_ode` derivatives are expressions. The model map draws state
+  dependencies from them and deliberately infers no flows (`generic_ode_flows_not_inferred`,
+  `docs/model-map.md`).
+
+## The reaction-declaration decision (slice 1; built in slice 3)
+
+**Decision (owner, 2026-12-12): reactions are package grammar, verified by the compiler.** An
+optional `reactions` declaration on a `generic_ode` component names each reaction, its signed
+stoichiometry over the component's states (its source and sink roles), its rate expression (mass
+action or an ordinary expression over states, parameters and covariates), and amount or
+concentration semantics with its compartment volume. When `reactions` is present, the compiler
+proves that the authored `derivatives` equal `N v` after its own normalization, or writes the
+derivatives from `N v` when they are omitted. It refuses by name:
+
+- a mismatch between `derivatives` and `N v`;
+- inconsistent stoichiometric units;
+- an ambiguous volume conversion;
+- an algebraic loop;
+- time-varying volume semantics it does not support.
+
+The package then carries its fluxes, so:
+
+- the model map can draw declared flows instead of inferred arrows (#223);
+- traces can report reaction-resolved fluxes;
+- conservation audits read the stoichiometry.
+
+Physical fluxes are never inferred from opposite signs in arbitrary derivative expressions, and
+`generic_ode` without `reactions` stays available for mechanisms with no meaningful flux
+decomposition.
+
+Versioning: the field is optional and omitted from the canonical form when absent, so every
+existing package keeps its bytes and semantic hash. It is added inside `v1alpha5`, as model events
+(#194) were. A reaction declaration is an authoring and compiler layer, never a second production
+solver. Related work keeps its own acceptance criteria:
+
+- #236: the example library;
+- #34: portability and composition, whose typed ports compose reaction networks;
+- #223: the model map;
+- #317: processed metrics as model inputs.
+
+## The compile path
+
+`mantra qsp compile` turns model, protocol, measurements and request into exactly what the existing
+machinery consumes:
+
+1. **Subjects.** One subject per experiment and replicate, with id `<experiment>#<replicate>`. A
+   replicate label comes from the measurement rows; an experiment with no measurements is one
+   subject with replicate `1`.
+2. **Records.** For each subject:
+   - its condition's covariate values, as `covariate_value` records;
+   - its interventions, as `dose`, `reset` and `state_start` records with their declared `order`;
+   - its measurements, as `observation`, `censored_observation`, `missing_observation` and
+     `excluded_observation` records with their endpoints.
+
+   The result is a `mantra.events/v1alpha5` document. It is loaded through the ordinary event
+   loader, so every event refusal (simultaneous actions, endpoints, record states, units, timeline)
+   applies unchanged.
+3. **Plan.** The model compiled with no random effect, the request's held parameters applied
+   (`HeldParameterRequest`), and a `FitConfig` from the request.
+4. **Populations.** The calibration and validation populations are kept apart. Only the calibration
+   split's records enter an objective; the validation split is simulated and reported as held-out
+   protocol prediction.
+5. **Inventory.** Model hash, protocol, measurement and request digests, every condition with its
+   covariate values and units, the subject-to-experiment map, record counts by state, and the
+   compiled events' fingerprint.
+
+The compile is byte-deterministic, and decompiling the events recovers every protocol action and
+measurement (no loss).
+
+Refused by name, before any evaluation:
+
+- a model with any random effect;
+- an experiment naming an unknown condition;
+- a measurement naming an unknown experiment or endpoint;
+- a covariate the model reads that the protocol does not set;
+- a condition value the model never reads;
+- a condition value outside its declared domain;
+- an endpoint unit or covariate unit that disagrees with the model's by dimension or scale (UCUM);
+- an `initial_state` policy other than `declared` (`equilibrated` is slice 3);
+- a failure policy other than `refuse_trial`;
+- a dependence other than `independent_records`;
+- a censored record under `WeightedResidualCost`.
+
+## The two objectives
+
+The request names one. Each is reported with its formula, its reduction unit (experiment ×
+replicate, then record) and the exact set of contributing records.
+
+### `DeterministicMechanisticLikelihood`
+
+The likelihood of the calibration records under each endpoint's declared residual law, with the
+model deterministic given its parameters. For the built-in normal laws and independent records it is
+
+$$
+L(p)=\sum_{e\in E}\sum_{i\in O_e}\left[\tfrac12\log\{2\pi\sigma_{ei}^2(p)\}+\frac{(y_{ei}-h_{ei}(p))^2}{2\sigma_{ei}^2(p)}\right],
+$$
+
+and in general each record's own term: a censored record's tail probability, and any likelihood
+of the library.
+
+Each term:
+- includes its normalization;
+- includes its parameter-dependent variance;
+- is estimated with the residual parameters unless they are held.
+
+**One law, one code path.** On the compiled pair this is the value the engine computes and reports
+as `FixedEffectsLikelihood`: the same evaluation, the same fitter, the same uncertainty pipeline. The
+QSP result names it `DeterministicMechanisticLikelihood`, because its unit is the experiment and its
+records come from a protocol. The fit it wraps keeps the `FixedEffectsLikelihood` label, which is
+true of the compiled pair. A test holds the two values bitwise equal.
+
+### `WeightedResidualCost`
+
+$$
+C(p)=\tfrac12\sum_{e\in E}\sum_{i\in O_e} w_{ei}\,\{T(y_{ei})-T(h_{ei}(p))\}^2,
+$$
+
+where:
+- $T$ is `identity` or `log`;
+- the weights $w_{ei}$ are declared per experiment × endpoint in the request, or per record in the
+  measurements.
+
+It is **never** called a log likelihood: it has no normalization and no variance parameter. The
+package's residual parameters are not read and are reported as such.
+
+What the request declares the weights to mean (`variance_meaning`) decides what is reported beyond
+the estimate:
+
+| `variance_meaning` | covariance | profile intervals |
+|---|---|---|
+| `known_inverse_variance` | $(J^\top W J)^{-1}$ | chi-square (Wilks) |
+| `relative` | $s^2 (J^\top W J)^{-1}$, $s^2 = 2C/(n-p)$ | profiles shown, no interval |
+| `uninterpreted` | none (`uncertainty_not_applicable`) | profiles shown, no interval |
+
+$J$ is the Jacobian of the transformed predictions in the chart coordinates. Every matrix is
+factored with no ridge first and reported with its spectrum, and only a full-rank one is qualified
+(#106).
+
+Censored records have no residual. A WRC request over censored data is refused by name, and the
+refusal names `DeterministicMechanisticLikelihood`, which scores them. Missing records are carried
+and never scored. Excluded records stay excluded with their reasons. A log transform of an
+observation at or below zero is refused by name.
+
+## The result
+
+`mantra.qsp-fit-result/v1alpha1` carries:
+
+- **Header:** the objective name, its formula and reduction unit, and the digests and inventory.
+- **Estimates:** in the parameter chart and in natural units, with the held parameters named.
+- **Convergence:** as the wrapped fitter reports it.
+- **Ledger:** one row per experiment × endpoint, with record counts by state and status
+  `evaluated`, `failed` (with its reason) or `validation_not_in_objective`. Its terms reconcile with
+  the total (#225).
+- **Total:** `null` when any calibration experiment failed at the reported point, naming each
+  failure. A partial sum is never reported as the objective.
+- **Local metric:** the operator, its spectrum and the uncertainty report under the objective's own
+  rule.
+- **Wrapped fit:** the `FixedEffectsLikelihood` fit for the likelihood objective, or the WRC
+  optimizer's trace.
+
+No result reader treats a QSP result as a marginal population fit. `mantra uncertainty`,
+`simulate --fit`, the fit pipeline, project transfers, population priors and every reader of a
+marginal fit refuse it by its objective name.
+
+## Searching, profiles and local rank
+
+- **Global starts.**
+  - The likelihood objective takes the existing population searches (`gage`, `cma-es`,
+    `multistart`; `docs/global-start.md`) unchanged on the compiled pair.
+  - WRC ranks the same search's candidates by its own cost, and a failed candidate stays in its
+    generation's denominator with its reason.
+  - A multistart polishes only scored starts, and every start's outcome is reported.
+- **Profiles** (#65, `mantra qsp profile`) are profiles of the same declared objective, each
+  named. An interval is read only where the objective is on a likelihood scale (the likelihood
+  objective, WRC under `known_inverse_variance`). An open or unbounded profile is reported as
+  such.
+- **Local rank** (#61) is the rank of a named operator at the estimate. For the likelihood
+  objective it is the post-fit identifiability report on the compiled pair. For WRC it is the
+  classification of $J^\top W J$. It is never a structural-identifiability proof or a global
+  uniqueness claim.
+
+## Determinism
+
+Experiments are evaluated on the subject axis and summed through the execution layer's one
+reducer, in canonical subject order. A `strict` result is bitwise identical at every thread count.
+Population searches key every draw per operator, as their own contract states.

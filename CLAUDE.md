@@ -15,6 +15,7 @@ refusals, named invariants and past defects that the entry does not state.
 | The grammar, compiler, plan, a component kind, a likelihood kind, events, clocks, FREM, composition, authoring, networks (`mantra-model`, `mantra-authoring`, `mantra-data`, `schemas/`, `fixtures/`) | `docs/agent-context/grammar-boundary.md`, then `docs/model-ir.md` |
 | An objective, estimator, sampler, pipeline stage, population prior, or any capability named under "What MANTRA is" | that capability's paragraph in `docs/agent-context/capabilities.md`, then the doc it names |
 | A crate you have not worked in this session, a new module, or a new CLI command | that crate's entry in `docs/agent-context/repo-map.md` |
+| A QSP protocol, measurement set, calibration request or `mantra qsp` command (#329) | `docs/qsp.md` |
 
 A project hook enforces the first, second and fourth rows (`.claude/settings.json`,
 `.claude/hooks/agent_context.py`): an edit under `crates/`, `schemas/` or `fixtures/` is denied
