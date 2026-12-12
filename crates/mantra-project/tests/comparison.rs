@@ -1003,8 +1003,8 @@ fn every_standing_short_of_a_fit_result_is_named_and_kept_in_the_counts() {
     assert_eq!(
         standing(no_estimates),
         indeterminate(
-            "the run holds no fit result (an artifact of kind `fit_estimates` or \
-             `fit_stage_result`)"
+            "the run holds no fit result (an artifact of kind `fit_estimates`, \
+             `fit_stage_result` or `qsp_fit_result`)"
         )
     );
     let Standing::Failed { reason } = standing(bad_events) else {

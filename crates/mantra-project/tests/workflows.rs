@@ -295,8 +295,8 @@ fn a_transfer_refuses_a_source_that_is_not_a_fits_readable_result() {
     let error = transfer_error(&store, no_estimates, &base);
     assert!(
         error.contains(&format!(
-            "run {EXPLORE_RUN} holds no fit result (an artifact of kind `fit_estimates` or \
-             `fit_stage_result`)"
+            "run {EXPLORE_RUN} holds no fit result (an artifact of kind `fit_estimates`, \
+             `fit_stage_result` or `qsp_fit_result`)"
         )),
         "{error}"
     );
