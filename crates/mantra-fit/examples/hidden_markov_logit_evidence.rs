@@ -7,7 +7,7 @@
 //!   the production observation NLL with the subject's counts, treatment and Rate trajectory inputs.
 //!   `validation/scripts/render_hidden_markov_logits.py` recomputes each from the closed-form
 //!   baseline and the hand-computed logit by a forward recursion of its own (NumPy).
-//! - **Recovery.** Data sets of 200 subjects (half treated) fitted with `Lbfgs` ([`OPTIMIZER`]) on
+//! - **Recovery.** Data sets of 200 subjects (half treated) fitted with the default `Rtr` ([`OPTIMIZER`]) on
 //!   `AdaptiveGaussHermiteContinuous` with five nodes per dimension on the prior-floored grid
 //!   anchor, from a start with no treatment
 //!   effect and the intercept moved off; the same data fitted without the treatment term (the
@@ -38,13 +38,13 @@ const VALUE_SEED: u64 = 20261211;
 const VALUE_SUBJECTS: usize = 12;
 const RECOVERY_SUBJECTS: usize = 200;
 const NODES: usize = 5;
-/// The study's optimizer, by the owner's decision (issue #404): every fit here, recovery, control
-/// and the Laplace arm. `Rtr`, the default, gave the same fits where they converged (the record
-/// before #404) and stalled at the same point on data set 2, where `Lbfgs` took 32 seconds and
-/// `Rtr` 654 (`validation/multimodal_conditionals`, "Other optimizers"). Its iterations are cheaper,
-/// so its budget is larger.
-const OPTIMIZER: OptimizerKind = OptimizerKind::Lbfgs;
-const MAX_ITERATIONS: usize = 400;
+/// The study's optimizer, for every fit here: recovery, control and the Laplace arm. With `Lbfgs`
+/// and a budget of 400 the study converged on none of its five data sets (issue #404): each line
+/// search accepted no step with the gradient norm just above the noise-floor bound, `0.04` to
+/// `0.7`, on the four data sets `Rtr` converges on as well (`validation/multimodal_conditionals`,
+/// "Other methods at the stalls").
+const OPTIMIZER: OptimizerKind = OptimizerKind::Rtr;
+const MAX_ITERATIONS: usize = 120;
 /// The conditional-mode tolerance the study declares. At the default `1e-5` the modes bias the
 /// objective along a step by more than the decrease the gradient predicts near the optimum, and two
 /// of five fits stalled there with a gradient norm near `3e-3` (seed 3 converged in 12 iterations

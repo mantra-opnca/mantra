@@ -164,11 +164,12 @@ the objective follows the kept mode's branch, so it jumps where the kept mode ch
 ends, and a trust region beside such a point collapses (issue #404). The study requires at least four of the five fits
 to converge; a fit that does not stays in the table with its final gradient norm and names the subject it stalled
 beside, and the estimates' summary is over the converged fits.
-Since issue #404 the study fits with `lbfgs`, not the default `rtr`, by the owner's decision, so that a rerun
-takes minutes. Before #404 every fit used `rtr`, and four of the five converged. On data set 2, with #404's wider
-cold search, `rtr` (654 seconds), `lbfgs` (32 seconds) and `rbfgs` (490 seconds) all stop at the same objective,
-`12832.90`, none converged (`validation/multimodal_conditionals`, "Other methods at the stalls"). That the two
-optimizers converge on the same data sets in general is not established here.
+The study fits with the default `rtr`. Run with `lbfgs` and a budget of 400 after issue #404, it converged on
+none of the five data sets: each line search accepted no step with the gradient norm just above the noise-floor
+bound, on the four data sets `rtr` converges on as well (`validation/multimodal_conditionals`, "Other methods at
+the stalls"). The report below was recorded before #404 widened a hidden chain's cold search (to two and three
+prior SDs) and is kept as it was, by the owner's decision; on data set 2 the wider search leaves the stall where it
+was.
 `just on-demand hidden-markov-logit-evidence` writes the report.
 
 <!-- expression_logits:start -->
@@ -180,9 +181,9 @@ The model is the seizure chain above with `logit P(calm -> cluster) = TCB + BETA
 |---|--:|--:|
 | largest relative NLL error over 12 subjects | 6.6e-16 | below 1e-08 |
 
-### Recovery through the default optimizer
+### Recovery
 
-5 data sets of 200 subjects (half treated, a count every week for 26 weeks), each fitted with the default `rtr` on the Monte Carlo score metric, on `AdaptiveGaussHermiteContinuous` with 5 nodes per dimension on the `prior_floored` grid anchor and a declared conditional-mode tolerance of `1e-09`, from a start with no treatment effect and the intercept moved off. Convergence is a criterion. The control fits the same data without the `BETA * TRT` term. The criteria are on the two logit coordinates the issue adds; the variance of `ETA_T` is reported, not held to a criterion (26 binary-like steps per subject inform it weakly).
+5 data sets of 200 subjects (half treated, a count every week for 26 weeks), each fitted with the default `rtr` with a budget of 120 iterations, on the Monte Carlo score metric, on `AdaptiveGaussHermiteContinuous` with 5 nodes per dimension on the `prior_floored` grid anchor and a declared conditional-mode tolerance of `1e-09`, from a start with no treatment effect and the intercept moved off. Convergence is a criterion. The control fits the same data without the `BETA * TRT` term. The criteria are on the two logit coordinates the issue adds; the variance of `ETA_T` is reported, not held to a criterion (26 binary-like steps per subject inform it weakly).
 
 | parameter | truth | start | median estimate (converged fits) | range | criterion |
 |---|--:|--:|--:|---|--:|
