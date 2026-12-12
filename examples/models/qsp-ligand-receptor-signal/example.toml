@@ -48,6 +48,15 @@ name = "qsp-fit"
 tier = "quick"
 description = "Fit the four calibration experiments under DeterministicMechanisticLikelihood (V held): the estimates, the total and the ledger by experiment and endpoint, the validation experiment counted and never scored."
 args = ["qsp", "fit", "{model}", "{dir}/protocol.json", "{dir}/measurements.json", "{dir}/request.json", "--threads", "1", "--output", "{out}"]
-summary = ["outcome", "total_nll", "estimates[*].parameter", "estimates[*].value", "ledger.rows[*].experiment", "ledger.rows[*].endpoint", "ledger.rows[*].status.kind", "ledger.reconciliation.sum_of_terms", "fit.converged", "fit.uncertainty.qualification.qualified"]
+summary = ["outcome", "total", "estimates[*].parameter", "estimates[*].value", "ledger.rows[*].experiment", "ledger.rows[*].endpoint", "ledger.rows[*].status.kind", "ledger.reconciliation.sum_of_terms", "fit.converged", "fit.uncertainty.qualification.qualified"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "qsp-fit-wrc"
+tier = "quick"
+description = "Fit the same calibration experiments under WeightedResidualCost on log values with relative weights: the estimates, the cost, its residual scale s^2 = 2C/(n-p) and the ledger, the residual parameters named as not read."
+args = ["qsp", "fit", "{model}", "{dir}/protocol.json", "{dir}/measurements.json", "{dir}/request-wrc.json", "--threads", "1", "--output", "{out}"]
+summary = ["outcome", "total", "estimates[*].parameter", "estimates[*].value", "ledger.rows[*].status.kind", "ledger.reconciliation.sum_of_terms", "wrc.converged", "wrc.records_scored", "wrc.residual_parameters_not_read", "wrc.uncertainty.scale"]
 rtol = 1e-6
 atol = 1e-9

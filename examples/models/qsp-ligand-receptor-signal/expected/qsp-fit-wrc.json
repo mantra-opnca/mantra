@@ -1,0 +1,50 @@
+{
+ "estimates[*].parameter": [
+  "V",
+  "KON",
+  "KOFF",
+  "KINT",
+  "KSYN",
+  "KDEG",
+  "KACT",
+  "KS",
+  "FI",
+  "PROP_C",
+  "PROP_S"
+ ],
+ "estimates[*].value": [
+  1.0,
+  0.8207149092365074,
+  0.3846155537731411,
+  0.14889958365293288,
+  0.19632585198119415,
+  0.09851628822369404,
+  1.4886243997797428,
+  0.24986250353918732,
+  0.7116265553460962,
+  0.1,
+  0.1
+ ],
+ "ledger.reconciliation.sum_of_terms": 1.035640530835351,
+ "ledger.rows[*].status.kind": [
+  "evaluated",
+  "evaluated",
+  "evaluated",
+  "evaluated",
+  "evaluated",
+  "evaluated",
+  "evaluated",
+  "evaluated",
+  "validation_not_in_objective",
+  "validation_not_in_objective"
+ ],
+ "outcome": "fitted",
+ "total": 1.035640530835351,
+ "wrc.converged": true,
+ "wrc.records_scored": 174,
+ "wrc.residual_parameters_not_read": [
+  "PROP_C",
+  "PROP_S"
+ ],
+ "wrc.uncertainty.scale": 0.012477596757052421
+}

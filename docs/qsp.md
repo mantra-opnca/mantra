@@ -230,7 +230,21 @@ factored with no ridge first and reported with its spectrum, and only a full-ran
 Censored records have no residual. A WRC request over censored data is refused by name, and the
 refusal names `DeterministicMechanisticLikelihood`, which scores them. Missing records are carried
 and never scored. Excluded records stay excluded with their reasons. A log transform of an
-observation at or below zero is refused by name.
+observation at or below zero is refused by name, and a trial point whose prediction is at or
+below zero has no cost and is refused.
+
+**How it is computed** (`mantra-qsp`'s `wrc.rs`). Each replicate is simulated with its forward
+sensitivities in the plan's chart coordinates (`simulate_subject_with_sensitivities`, after its
+covariates are bound), on the subject axis. That one pass gives the residuals, the gradient
+$-J^\top W r$ and the Gauss-Newton matrix $J^\top W J$, summed in subject order through the
+execution layer's reducer. The fit is a trust region in the chart coordinates (`rtr_core`) whose
+metric and Hessian model are $J^\top W J$; it is the only optimizer the cost takes (`rtr`), and
+another is refused by name. The sensitivity-augmented solve takes its own adaptive steps, so its
+predictions agree with the plain solve's to the solver's tolerance, not bit for bit: a test holds
+the identity with the Gaussian likelihood at tight tolerances. The covariance is read from
+$J^\top W J$ at the estimate with no ridge: a matrix short of full numerical rank gives no
+covariance (`unavailable`, naming its outcome), never a ridged one. Natural standard deviations are
+the chart's by the delta method.
 
 ## The result
 
@@ -242,18 +256,24 @@ observation at or below zero is refused by name.
 - **Outcome:** `fitted`, or `start_not_evaluable` where a calibration experiment fails at the start
   and no fit runs.
 - **Estimates:** every population parameter in natural units at the point reported, the held ones
-  named; the chart and its uncertainty are the wrapped fit's.
+  named, and under WRC the residual parameters marked `not_read`; the chart and its uncertainty are
+  the wrapped fit's or the cost's.
 - **Ledger:** one row per experiment × endpoint, with its replicate count, record counts by state
   and status `evaluated`, `failed` (with its reason) or `validation_not_in_objective`, read at one
   point (`start` or `reported`). An evaluated row is the endpoint's records' terms summed over the
-  experiment's replicates: the evaluation's own terms (#225), regrouped, never scored again. The
+  experiment's replicates: the evaluation's own terms (#225), or the cost's own under WRC,
+  regrouped, never scored again. The
   rows reconcile with the total within the declared rounding bound of the two summation orders.
-- **Total:** `total_nll`, absent when any calibration experiment failed at the point read, each
+- **Total:** `total`, on the scale the header names (`negative_log_likelihood` or
+  `weighted_residual_cost`), absent when any calibration experiment failed at the point read, each
   failure named by experiment and replicate subject. A partial sum is never reported as the
   objective.
 - **Wrapped fit:** the `FixedEffectsLikelihood` fit of the compiled pair for the likelihood
-  objective, with its convergence, its decomposition path and its uncertainty report (#106, #323),
-  or the WRC optimizer's trace.
+  objective, with its convergence, its decomposition path and its uncertainty report (#106, #323);
+  or, under WRC, `wrc`: the transform and meaning, the records scored, the coordinates estimated,
+  the residual parameters not read, the trust region's trace and convergence, the spectrum of
+  $J^\top W J$ and the uncertainty (`covariance` with its scale, `not_applicable` or
+  `unavailable`).
 
 The fit runs with subject failures uncaptured, so a trial at which an experiment fails is refused
 (`refuse_trial`); a runtime policy that captures them (`--capture-failures`) is refused by name,

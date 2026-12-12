@@ -81,8 +81,8 @@ fn the_likelihood_objective_is_the_compiled_pairs_fixed_effects_likelihood() {
         DETERMINISTIC_MECHANISTIC_LIKELIHOOD_NAME
     );
     assert_eq!(
-        result.header.evaluated_as,
-        mantra_model::FIXED_EFFECTS_LIKELIHOOD_NAME
+        result.header.evaluated_as.as_deref(),
+        Some(mantra_model::FIXED_EFFECTS_LIKELIHOOD_NAME)
     );
     assert_eq!(result.outcome, Outcome::Fitted);
     let wrapped = result.fit.as_deref().unwrap();
@@ -104,7 +104,7 @@ fn the_likelihood_objective_is_the_compiled_pairs_fixed_effects_likelihood() {
         mantra_model::FIXED_EFFECTS_LIKELIHOOD_NAME
     );
     let direct_value = direct.population_evaluation.objective.unwrap();
-    let total = result.total_nll.unwrap();
+    let total = result.total.unwrap();
     assert_eq!(total.to_bits(), direct_value.to_bits());
     assert_eq!(
         wrapped.population_evaluation.objective.unwrap().to_bits(),
@@ -133,7 +133,7 @@ fn the_likelihood_objective_is_the_compiled_pairs_fixed_effects_likelihood() {
     for row in &validation {
         assert_eq!(row.experiment, "mid");
         assert_eq!(row.status, RowStatus::ValidationNotInObjective);
-        assert_eq!(row.nll, None);
+        assert_eq!(row.value, None);
         assert_eq!(row.records["observed"], 11);
     }
     let evaluated: Vec<_> = result
@@ -153,7 +153,7 @@ fn the_likelihood_objective_is_the_compiled_pairs_fixed_effects_likelihood() {
     assert_eq!(low_complex.records["excluded"], 1);
     let reconciliation = result.ledger.reconciliation.as_ref().unwrap();
     assert!(reconciliation.within_tolerance, "{reconciliation:?}");
-    let sum: f64 = evaluated.iter().map(|r| r.nll.unwrap()).sum();
+    let sum: f64 = evaluated.iter().map(|r| r.value.unwrap()).sum();
     assert_eq!(reconciliation.sum_of_terms.to_bits(), sum.to_bits());
 }
 
@@ -180,7 +180,7 @@ fn a_failed_experiment_leaves_the_total_undefined_and_is_named() {
     .unwrap();
     assert_eq!(result.outcome, Outcome::StartNotEvaluable);
     assert_eq!(result.ledger.point, LedgerPoint::Start);
-    assert_eq!(result.total_nll, None);
+    assert_eq!(result.total, None);
     assert!(result.ledger.reconciliation.is_none());
     assert!(result.fit.is_none());
     let failed: Vec<(&str, &str)> = result
@@ -199,10 +199,10 @@ fn a_failed_experiment_leaves_the_total_undefined_and_is_named() {
         match row.experiment.as_str() {
             "high_inhibited" => {
                 assert!(matches!(row.status, RowStatus::Failed { .. }), "{row:?}");
-                assert_eq!(row.nll, None);
+                assert_eq!(row.value, None);
             }
             "mid" => assert_eq!(row.status, RowStatus::ValidationNotInObjective),
-            _ => assert!(row.nll.is_some_and(f64::is_finite), "{row:?}"),
+            _ => assert!(row.value.is_some_and(f64::is_finite), "{row:?}"),
         }
     }
 
@@ -264,10 +264,7 @@ fn validation_records_never_enter_the_value() {
     )
     .unwrap();
     let b = fit(&package(), &protocol(), &moved, &request(), &threads(1)).unwrap();
-    assert_eq!(
-        a.total_nll.unwrap().to_bits(),
-        b.total_nll.unwrap().to_bits()
-    );
+    assert_eq!(a.total.unwrap().to_bits(), b.total.unwrap().to_bits());
     assert_eq!(a.estimates, b.estimates);
 }
 

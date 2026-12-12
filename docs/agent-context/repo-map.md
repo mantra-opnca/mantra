@@ -354,7 +354,10 @@ crates/
                        simulated residual-free, a failed experiment kept with its failure; the fit (`fit.rs`,
                        `qsp fit`): the existing fit of the calibration split, unchanged, its uncertainty, and
                        a ledger by experiment and endpoint regrouped from the evaluation's own #225 terms,
-                       with no total where an experiment failed. The objective names
+                       with no total where an experiment failed; `WeightedResidualCost` (`wrc.rs`): the
+                       cost, `-J'Wr` and `J'WJ` from the chart-coordinate forward sensitivities, its own
+                       `rtr_core` trust region, and the covariance its weights' meaning supports, read
+                       from `J'WJ` with no ridge. The objective names
                        (`DeterministicMechanisticLikelihood`, `WeightedResidualCost`) and the result schema
                        are `mantra-fit`'s `deterministic_calibration.rs`; every marginal-fit reader refuses
                        the result by name

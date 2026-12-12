@@ -180,11 +180,33 @@
       ],
       "type": "object"
     },
+    "EigenvalueSign": {
+      "description": "The sign class of an eigenvalue at the rank tolerance.",
+      "oneOf": [
+        {
+          "enum": [
+            "negative",
+            "numerically_zero",
+            "positive"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "indeterminate",
+          "description": "The reference resolves the direction, the evaluated metric does not (issue #297).",
+          "type": "string"
+        }
+      ]
+    },
     "Estimate": {
       "additionalProperties": false,
       "properties": {
         "held": {
           "description": "Held at the package's value by the request.",
+          "type": "boolean"
+        },
+        "not_read": {
+          "description": "Not read by the objective (a residual parameter under the residual cost): left at the\npackage's value, never an estimate.",
           "type": "boolean"
         },
         "parameter": {
@@ -229,14 +251,17 @@
       "additionalProperties": false,
       "properties": {
         "evaluated_as": {
-          "description": "The name the engine evaluates the compiled pair under. The two are one law: the same\nvalue, bit for bit, with experiments as the unit.",
-          "type": "string"
+          "description": "The name the engine evaluates the compiled pair under: the same value, bit for bit, with\nexperiments as the unit. Absent for the residual cost, which the engine does not evaluate.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "formula": {
           "type": "string"
         },
         "objective_name": {
-          "description": "`DeterministicMechanisticLikelihood`: the name every reader refuses a QSP result by.",
+          "description": "The declared objective: the name every reader refuses a QSP result by.",
           "type": "string"
         },
         "optimizer": {
@@ -247,13 +272,16 @@
         },
         "reduction_unit": {
           "type": "string"
+        },
+        "scale": {
+          "$ref": "#/$defs/ObjectiveScale"
         }
       },
       "required": [
         "objective_name",
         "formula",
+        "scale",
         "reduction_unit",
-        "evaluated_as",
         "optimizer",
         "protocol"
       ],
@@ -275,7 +303,7 @@
               "type": "null"
             }
           ],
-          "description": "The rows against `total_nll`, within the declared rounding bound of the two summation\norders; absent with the total."
+          "description": "The rows against `total`, within the declared rounding bound of the two summation\norders; absent with the total."
         },
         "rows": {
           "items": {
@@ -306,14 +334,6 @@
         "experiment": {
           "type": "string"
         },
-        "nll": {
-          "description": "The endpoint's records' negative log-likelihood, summed over the experiment's replicates;\nonly on an evaluated row.",
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
         "records": {
           "additionalProperties": {
             "format": "uint",
@@ -333,6 +353,14 @@
         },
         "status": {
           "$ref": "#/$defs/RowStatus"
+        },
+        "value": {
+          "description": "The endpoint's records' terms on the header's scale, summed over the experiment's\nreplicates; only on an evaluated row.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "required": [
@@ -344,6 +372,228 @@
         "status"
       ],
       "type": "object"
+    },
+    "MetricAccuracy": {
+      "additionalProperties": false,
+      "description": "How an observed Hessian's reference was reached (issue #297).",
+      "properties": {
+        "fitted_gradient_norm": {
+          "description": "The gradient's norm in chart units at the fitted point and where the reference was read,\nboth with the reference's modes.",
+          "format": "double",
+          "type": "number"
+        },
+        "objective_evaluation_error": {
+          "description": "How far the objective at the fitted point moves when its modes are solved to the\nreference's tolerance: a Newton step predicted to lower the objective by more is one the fit\ncould have resolved, a descent it stopped short of rather than an error of its evaluation,\nand is not taken.",
+          "format": "double",
+          "type": "number"
+        },
+        "reference_eta_tolerance": {
+          "description": "The `eta_tolerance` the reference's conditional modes were solved to.",
+          "format": "double",
+          "type": "number"
+        },
+        "reference_gradient_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "reference_values": {
+          "description": "The reference, in the chart's own coordinates, as `unregularized_values` is the metric.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "stationary_steps": {
+          "description": "Newton steps from the fitted point to where the reference was read.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reference_eta_tolerance",
+        "stationary_steps",
+        "fitted_gradient_norm",
+        "reference_gradient_norm",
+        "objective_evaluation_error",
+        "reference_values"
+      ],
+      "type": "object"
+    },
+    "MetricOutcome": {
+      "description": "What became of the selected metric at the fitted point.",
+      "oneOf": [
+        {
+          "const": "positive_definite",
+          "description": "The metric factors as it is and has full numerical rank: the covariance is its inverse,\nwith no ridge.",
+          "type": "string"
+        },
+        {
+          "const": "regularized_rank_deficient",
+          "description": "It has a numerically zero eigenvalue and no negative one: a direction the metric carries\nno information on. The covariance along it is set by the ridge, whether or not the metric\nfactors as it is: a null's own eigenvalue is rounding, and whether rounding left it just\nabove zero (the metric factors, and the covariance along it would be rounding's) or just\nbelow (it does not) is no property of the data (issue #297).",
+          "type": "string"
+        },
+        {
+          "const": "regularized_indefinite",
+          "description": "It has an eigenvalue below minus the rank tolerance: along that direction the metric is\nnegative. The covariance along it is set by the ridge.",
+          "type": "string"
+        },
+        {
+          "const": "regularized_ill_conditioned",
+          "description": "It does not factor although every eigenvalue is above the rank tolerance: the\nfactorization's own pivot test failed on a positive but ill-conditioned matrix.",
+          "type": "string"
+        },
+        {
+          "const": "regularized_indeterminate",
+          "description": "It has no negative eigenvalue its reference confirms, and along a direction its reference\nresolves it is no closer to the reference than the reference is to zero (issue #297). The\ncovariance along it is set by the ridge, whether or not the metric factors as it is.",
+          "type": "string"
+        }
+      ]
+    },
+    "MetricSpectrum": {
+      "additionalProperties": false,
+      "description": "The selected metric at the fitted point before any ridge, and what the ridge escalation did\nwith it.",
+      "properties": {
+        "accuracy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetricAccuracy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The reference the directions were classified by; absent for a metric with none."
+        },
+        "attempts": {
+          "description": "Factorizations attempted, the unregularized one included.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "condition_number": {
+          "description": "`lambda_max / lambda_min` of `D A D`; absent where `lambda_min` is not above the rank\ntolerance.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "directions": {
+          "description": "The eigenpairs of `D A D`, by ascending eigenvalue.",
+          "items": {
+            "$ref": "#/$defs/SpectralDirection"
+          },
+          "type": "array"
+        },
+        "effective_relative_ridge": {
+          "description": "The relative ridge of the metric the covariance was read from; zero where it factored\nas it is.",
+          "format": "double",
+          "type": "number"
+        },
+        "factors_unregularized": {
+          "description": "The metric factored with no ridge. One with a direction it does not resolve (numerically\nzero or indeterminate) still takes the ridge (issue #297).",
+          "type": "boolean"
+        },
+        "indeterminate": {
+          "description": "Directions the reference resolves and the metric does not (issue #297).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "negative": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "numerical_rank": {
+          "description": "The count of eigenvalues above the rank tolerance.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "numerically_zero": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "operator": {
+          "description": "The metric this is the spectrum of, as the report's provenance names it.",
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/MetricOutcome"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "positive": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rank_tolerance": {
+          "description": "[`NULL_EIGENVALUE_RELATIVE_TOLERANCE`] times the largest eigenvalue's magnitude: an\neigenvalue within it of zero is numerically zero.",
+          "format": "double",
+          "type": "number"
+        },
+        "units": {
+          "items": {
+            "$ref": "#/$defs/SpectrumUnit"
+          },
+          "type": "array"
+        },
+        "unregularized_values": {
+          "description": "The metric as its operator produced it, in the chart's own coordinates, before any ridge.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "operator",
+        "parameters",
+        "units",
+        "unregularized_values",
+        "directions",
+        "rank_tolerance",
+        "positive",
+        "negative",
+        "numerically_zero",
+        "numerical_rank",
+        "factors_unregularized",
+        "attempts",
+        "effective_relative_ridge",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "ObjectiveScale": {
+      "description": "What the total and every ledger value are.",
+      "oneOf": [
+        {
+          "const": "negative_log_likelihood",
+          "description": "A negative log-likelihood, every term normalized.",
+          "type": "string"
+        },
+        {
+          "const": "weighted_residual_cost",
+          "description": "A weighted residual cost: no normalization, never a log likelihood.",
+          "type": "string"
+        }
+      ]
     },
     "Origin": {
       "oneOf": [
@@ -411,7 +661,7 @@
       "oneOf": [
         {
           "const": "fitted",
-          "description": "The fit ran; `fit.converged` says whether it converged.",
+          "description": "The fit ran; `fit.converged` or `wrc.converged` says whether it converged.",
           "type": "string"
         },
         {
@@ -465,6 +715,22 @@
       ],
       "type": "object"
     },
+    "ResidualTransform": {
+      "description": "The scale residuals are taken on.",
+      "oneOf": [
+        {
+          "enum": [
+            "identity"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "log",
+          "description": "Natural logarithm of observation and prediction; an observation at or below zero is\nrefused by name.",
+          "type": "string"
+        }
+      ]
+    },
     "RowStatus": {
       "oneOf": [
         {
@@ -514,6 +780,104 @@
         }
       ]
     },
+    "RtrCoreIteration": {
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "gradient_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "hit_boundary": {
+          "type": "boolean"
+        },
+        "iteration": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "radius": {
+          "format": "double",
+          "type": "number"
+        },
+        "rho": {
+          "description": "Actual over predicted reduction of the trial; `None` when the trial was infeasible or not\nevaluable.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "step_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "subproblem": {
+          "description": "`tcg`, or `cauchy` when the curvature-disagreement guard replaced the Newton model.",
+          "type": "string"
+        },
+        "trial_natural": {
+          "description": "The natural coordinates of the trial point this iteration evaluated (accepted or not).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "iteration",
+        "value",
+        "gradient_norm",
+        "radius",
+        "step_norm",
+        "accepted",
+        "hit_boundary",
+        "subproblem"
+      ],
+      "type": "object"
+    },
+    "RtrCoreReason": {
+      "oneOf": [
+        {
+          "enum": [
+            "gradient_tolerance",
+            "objective_plateau",
+            "max_iterations"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "radius_collapsed",
+          "description": "The radius collapsed with no accepted step: at a constraint-limited point or a genuine stall.",
+          "type": "string"
+        },
+        {
+          "const": "not_differentiable",
+          "description": "The gradient is not defined at the iterate (a nonsmooth criterion): never smoothed.",
+          "type": "string"
+        },
+        {
+          "const": "infeasible_start",
+          "description": "The start point is infeasible or not evaluable; nothing was run.",
+          "type": "string"
+        }
+      ]
+    },
     "SeriesValue": {
       "anyOf": [
         {
@@ -549,6 +913,66 @@
       ],
       "type": "object"
     },
+    "SpectralDirection": {
+      "additionalProperties": false,
+      "description": "One eigenpair of the unit-scaled unregularized metric.",
+      "properties": {
+        "eigenvalue": {
+          "description": "The information of a step of one chart unit along `vector`.",
+          "format": "double",
+          "type": "number"
+        },
+        "reference_eigenvalue": {
+          "description": "The reference's value along `vector`, `v^T D R D v`, which `sign` is decided by; absent\nfor a metric with no reference.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sign": {
+          "$ref": "#/$defs/EigenvalueSign"
+        },
+        "vector": {
+          "description": "The unit eigenvector, one entry per coordinate in chart units (`units`); the direction in\nthe chart's own coordinates is `s_i v_i`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "eigenvalue",
+        "sign",
+        "vector"
+      ],
+      "type": "object"
+    },
+    "SpectrumUnit": {
+      "additionalProperties": false,
+      "description": "The unit a coordinate's spectrum is read in.",
+      "properties": {
+        "basis": {
+          "description": "`chart_unit` for a coordinate with a unit of its own, `own_entry` for one taken in the\nunit its own metric entry gives it.",
+          "type": "string"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "unit_squared": {
+          "description": "`s_i^2`: the spectrum is that of `s_i s_j a_ij`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "basis",
+        "unit_squared"
+      ],
+      "type": "object"
+    },
     "Split": {
       "description": "Which records of an experiment enter an objective.",
       "oneOf": [
@@ -561,6 +985,223 @@
           "const": "validation",
           "description": "Its records never enter an objective: it is simulated and reported as held-out protocol\nprediction.",
           "type": "string"
+        }
+      ]
+    },
+    "VarianceMeaning": {
+      "description": "What the weights mean, which decides what is reported beyond the estimate.",
+      "oneOf": [
+        {
+          "const": "known_inverse_variance",
+          "description": "Each weight is the inverse of the record's known variance on the transformed scale:\ncovariance `(J'WJ)^-1`, chi-square profile intervals.",
+          "type": "string"
+        },
+        {
+          "const": "relative",
+          "description": "The weights are proportional to inverse variances with one unknown scale: covariance\n`s^2 (J'WJ)^-1`, `s^2 = 2C/(n-p)`; profiles carry no interval.",
+          "type": "string"
+        },
+        {
+          "const": "uninterpreted",
+          "description": "The weights carry no variance meaning: estimates only.",
+          "type": "string"
+        }
+      ]
+    },
+    "WrcFit": {
+      "additionalProperties": false,
+      "description": "What `WeightedResidualCost` reports beyond the estimate.",
+      "properties": {
+        "converged": {
+          "type": "boolean"
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "estimated_coordinates": {
+          "description": "The chart coordinates estimated, `p`, by their labels.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "gradient_norm": {
+          "description": "The metric gradient norm `sqrt(g' G^-1 g)` at the estimate.",
+          "format": "double",
+          "type": "number"
+        },
+        "iterations": {
+          "items": {
+            "$ref": "#/$defs/RtrCoreIteration"
+          },
+          "type": "array"
+        },
+        "metric_spectrum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetricSpectrum"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`J'WJ` at the estimate, factored with no ridge; absent where no fit ran."
+        },
+        "reason": {
+          "$ref": "#/$defs/RtrCoreReason"
+        },
+        "records_scored": {
+          "description": "The observed calibration records the cost sums, `n`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "residual_parameters_not_read": {
+          "description": "The package's residual parameters: the cost does not read them, so they stay at the\npackage's values and are not estimates.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "transform": {
+          "$ref": "#/$defs/ResidualTransform"
+        },
+        "uncertainty": {
+          "$ref": "#/$defs/WrcUncertainty"
+        },
+        "variance_meaning": {
+          "$ref": "#/$defs/VarianceMeaning"
+        }
+      },
+      "required": [
+        "transform",
+        "variance_meaning",
+        "records_scored",
+        "estimated_coordinates",
+        "residual_parameters_not_read",
+        "converged",
+        "reason",
+        "gradient_norm",
+        "iterations",
+        "uncertainty"
+      ],
+      "type": "object"
+    },
+    "WrcParameterUncertainty": {
+      "additionalProperties": false,
+      "properties": {
+        "chart_estimate": {
+          "format": "double",
+          "type": "number"
+        },
+        "chart_standard_deviation": {
+          "format": "double",
+          "type": "number"
+        },
+        "coordinate": {
+          "type": "string"
+        },
+        "natural_estimate": {
+          "format": "double",
+          "type": "number"
+        },
+        "natural_standard_deviation": {
+          "description": "By the delta method through the chart: `|dp/dz| * sd(z)`.",
+          "format": "double",
+          "type": "number"
+        },
+        "parameter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "parameter",
+        "coordinate",
+        "chart_estimate",
+        "chart_standard_deviation",
+        "natural_estimate",
+        "natural_standard_deviation"
+      ],
+      "type": "object"
+    },
+    "WrcUncertainty": {
+      "description": "The uncertainty the declared meaning of the weights supports.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`scale * (J'WJ)^-1` in the chart coordinates: `scale` is one for known inverse variances\nand `s^2 = 2C/(n-p)` for relative weights. Qualified: `J'WJ` has full numerical rank and\nwas inverted with no ridge.",
+          "properties": {
+            "chart_covariance": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance",
+              "type": "string"
+            },
+            "parameters": {
+              "items": {
+                "$ref": "#/$defs/WrcParameterUncertainty"
+              },
+              "type": "array"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "scale",
+            "chart_covariance",
+            "parameters"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The weights carry no variance meaning (`uninterpreted`): estimates only.",
+          "properties": {
+            "kind": {
+              "const": "not_applicable",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The meaning supports a covariance, but it is not given: the reason names why.",
+          "properties": {
+            "kind": {
+              "const": "unavailable",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
         }
       ]
     }
@@ -602,13 +1243,24 @@
     "schema_version": {
       "const": "mantra.qsp-fit-result/v1alpha1"
     },
-    "total_nll": {
-      "description": "The objective at the point reported, as a negative log-likelihood. Absent where any\ncalibration experiment failed there: a sum over fewer experiments is never reported as\nthe objective.",
+    "total": {
+      "description": "The objective at the point reported, on the header's `scale`. Absent where any\ncalibration experiment failed there: a sum over fewer experiments is never reported as\nthe objective.",
       "format": "double",
       "type": [
         "number",
         "null"
       ]
+    },
+    "wrc": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/WrcFit"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The `WeightedResidualCost` fit: its trust region, its metric and the uncertainty its\nweights' declared meaning supports."
     }
   },
   "required": [

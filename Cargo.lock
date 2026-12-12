@@ -2251,6 +2251,7 @@ dependencies = [
  "mantra-engine",
  "mantra-exec",
  "mantra-fit",
+ "mantra-manifolds",
  "mantra-model",
  "mantra-types",
  "schemars",

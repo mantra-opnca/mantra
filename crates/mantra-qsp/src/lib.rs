@@ -15,6 +15,7 @@ pub mod measurements;
 pub mod protocol;
 pub mod request;
 pub mod trajectories;
+pub mod wrc;
 
 pub use compile::{compile, CompilationReport, Compiled};
 pub use fit::{Outcome, QspFitResult};

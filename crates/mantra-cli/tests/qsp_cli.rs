@@ -89,7 +89,7 @@ fn a_qsp_fit_result_is_written_and_refused_by_marginal_readers() {
     let objective =
         mantra_api::fit::deterministic_calibration::DETERMINISTIC_MECHANISTIC_LIKELIHOOD_NAME;
     assert_eq!(result["header"]["objective_name"], objective);
-    assert!(result["total_nll"].is_f64());
+    assert!(result["total"].is_f64());
     let path = out.to_str().unwrap();
     for args in [
         vec!["uncertainty", MODEL, EVENTS, "--fit-result", path],
@@ -140,6 +140,6 @@ fn a_failed_experiment_is_written_and_exits_with_a_failure() {
     );
     let result: serde_json::Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
     assert_eq!(result["outcome"], "start_not_evaluable");
-    assert!(result.get("total_nll").is_none());
+    assert!(result.get("total").is_none());
     assert_eq!(result["failures"].as_array().unwrap().len(), 2);
 }

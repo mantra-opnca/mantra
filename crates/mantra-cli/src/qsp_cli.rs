@@ -55,11 +55,13 @@ pub enum QspCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
-    /// Fit the protocol's calibration experiments under `DeterministicMechanisticLikelihood`
-    /// (`mantra.qsp-fit-result/v1alpha1`): the existing fit of the compiled pair, unchanged, with
-    /// its parameter uncertainty and a ledger of every experiment and endpoint. A trial at which
-    /// an experiment fails is refused; where one fails at the start no fit runs, the result names
-    /// every failed experiment with no total, and the command exits with a failure.
+    /// Fit the protocol's calibration experiments under the request's objective
+    /// (`mantra.qsp-fit-result/v1alpha1`) with a ledger of every experiment and endpoint:
+    /// `DeterministicMechanisticLikelihood` by the existing fit of the compiled pair, unchanged,
+    /// with its parameter uncertainty; `WeightedResidualCost` by its own trust region, with the
+    /// uncertainty its weights' declared meaning supports. A trial at which an experiment fails is
+    /// refused; where one fails at the start no fit runs, the result names every failed
+    /// experiment with no total, and the command exits with a failure.
     Fit {
         #[command(flatten)]
         runtime: RuntimePolicyArgs,

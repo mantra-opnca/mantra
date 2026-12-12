@@ -83,6 +83,9 @@ against concentrations, and the protocol measures only concentrations). `request
 - `qsp-fit`: `mantra qsp fit` of the four calibration experiments under
   `DeterministicMechanisticLikelihood`, `V` held: the estimates, the total and the ledger by
   experiment and endpoint, with the validation experiment counted and never scored.
+- `qsp-fit-wrc`: the same fit under `WeightedResidualCost` on log values with relative weights:
+  the cost, its residual scale `s^2 = 2C/(n-p)` and the covariance it scales, with the residual
+  parameters named as not read.
 
 ```sh
 mantra qsp compile model.json protocol.json --measurements measurements.json \

@@ -1,0 +1,386 @@
+//! `WeightedResidualCost` (issue #329, `docs/qsp.md`): the cost, its gradient and Gauss-Newton
+//! matrix, its fit and what each declared meaning of the weights reports.
+
+use mantra_fit::deterministic_calibration::WEIGHTED_RESIDUAL_COST_NAME;
+use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
+use mantra_qsp::fit::{fit, ObjectiveScale, Outcome, RowStatus};
+use mantra_qsp::protocol::Split;
+use mantra_qsp::request::{ResidualTransform, VarianceMeaning};
+use mantra_qsp::wrc::{WeightedResidualCost, WrcUncertainty};
+use mantra_qsp::{QspCalibrationRequest, QspMeasurements, QspProtocol};
+use serde_json::{json, Value};
+
+const EXAMPLE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../examples/models/qsp-ligand-receptor-signal"
+);
+
+fn read(name: &str) -> Vec<u8> {
+    std::fs::read(format!("{EXAMPLE}/{name}")).unwrap()
+}
+
+fn package() -> ModelPackage {
+    load_model_package(&read("model.json")).unwrap().package
+}
+
+fn protocol() -> QspProtocol {
+    serde_json::from_slice(&read("protocol.json")).unwrap()
+}
+
+fn measurements() -> QspMeasurements {
+    serde_json::from_slice(&read("measurements.json")).unwrap()
+}
+
+fn wrc_request() -> QspCalibrationRequest {
+    serde_json::from_slice(&read("request-wrc.json")).unwrap()
+}
+
+fn with_objective(objective: Value) -> QspCalibrationRequest {
+    let mut request: Value = serde_json::from_slice(&read("request-wrc.json")).unwrap();
+    request["objective"] = objective;
+    serde_json::from_value(request).unwrap()
+}
+
+fn threads(n: usize) -> RuntimePolicy {
+    RuntimePolicy {
+        num_threads: Some(n),
+        ..RuntimePolicy::default()
+    }
+}
+
+/// With additive normal errors of known standard deviation `sigma` and weights `1/sigma^2` on the
+/// identity scale, the cost is the engine's own `FixedEffectsLikelihood` minus its normalization
+/// `sum 0.5 ln(2 pi sigma^2)`: an algebraic identity between two independent code paths, held at
+/// a point away from the optimum. The proportional errors' parameters are reused as the additive
+/// standard deviations, so the package is otherwise unchanged.
+#[test]
+fn the_cost_is_the_gaussian_likelihood_less_its_normalization() {
+    let mut model: Value = serde_json::from_slice(&read("model.json")).unwrap();
+    for endpoint in model["scientific_model"]["endpoints"]
+        .as_array_mut()
+        .unwrap()
+    {
+        let sigma = endpoint["likelihood"]["sigma_prop"].clone();
+        endpoint["likelihood"] = json!({"kind": "additive_normal", "sigma_add": sigma});
+    }
+    // An additive standard deviation is in its endpoint's unit.
+    for parameter in model["scientific_model"]["parameters"]
+        .as_array_mut()
+        .unwrap()
+    {
+        if parameter["id"] == "PROP_C" {
+            parameter["unit"] = json!({"symbol": "nmol/L"});
+        }
+    }
+    let package = load_model_package(&serde_json::to_vec(&model).unwrap())
+        .unwrap()
+        .package;
+    let sigma = |id: &str| {
+        package
+            .scientific_model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == id)
+            .unwrap()
+            .value
+    };
+    let (sd_c, sd_s) = (sigma("PROP_C"), sigma("PROP_S"));
+    let request = with_objective(json!({
+        "kind": "weighted_residual_cost",
+        "transform": "identity",
+        "variance_meaning": "known_inverse_variance",
+        "weights": [
+            {"endpoint": "COMPLEX", "weight": 1.0 / (sd_c * sd_c)},
+            {"endpoint": "SIGNAL", "weight": 1.0 / (sd_s * sd_s)},
+        ],
+    }));
+    let measurements = measurements();
+    let compiled =
+        mantra_qsp::compile(&package, &protocol(), Some(&measurements), Some(&request)).unwrap();
+    let calibration = compiled.split(Split::Calibration);
+    // The cost reads the sensitivity-augmented solve, the likelihood the plain one; their
+    // adaptive steps differ, so at the default tolerances the two agree only to a relative 4e-8.
+    // Solved tight, each is the exact value to rounding.
+    let mut policy = threads(1);
+    policy.generic_ode_solver.tolerances.rtol = 1e-12;
+    policy.generic_ode_solver.tolerances.atol = 1e-14;
+    let cost = WeightedResidualCost::new(
+        &compiled,
+        &compiled.plan,
+        &calibration,
+        &measurements,
+        &request,
+        ResidualTransform::Identity,
+        &policy,
+    )
+    .unwrap();
+    let at = cost.evaluate(&compiled.plan.fixed_coordinates()).unwrap();
+    let likelihood = mantra_engine::evaluate_population(&compiled.plan, &calibration, &policy)
+        .unwrap()
+        .objective
+        .unwrap();
+    let mut normalization = 0.0;
+    let mut scored = 0;
+    for row in &measurements.rows {
+        let calibration_row = protocol()
+            .experiment(&row.experiment)
+            .is_some_and(|e| e.split == Split::Calibration);
+        if calibration_row
+            && matches!(
+                row.record,
+                mantra_qsp::measurements::MeasuredRecord::Observation { .. }
+            )
+        {
+            let sd = if row.endpoint == "COMPLEX" {
+                sd_c
+            } else {
+                sd_s
+            };
+            normalization += 0.5 * mantra_types::math::ln(2.0 * std::f64::consts::PI * sd * sd);
+            scored += 1;
+        }
+    }
+    assert_eq!(at.records, scored);
+    assert_eq!(cost.records_scored(), scored);
+    let relative = (at.cost + normalization - likelihood).abs() / likelihood.abs();
+    assert!(
+        relative < 1e-9,
+        "cost {} + normalization {normalization} vs likelihood {likelihood}",
+        at.cost
+    );
+    // Far from the optimum, so the identity is not one of two small numbers.
+    assert!(at.cost > 10.0 * scored as f64, "{}", at.cost);
+}
+
+/// The gradient `-J'Wr` agrees with central differences of the cost, and the Gauss-Newton
+/// matrix `J'WJ` is symmetric with a non-negative diagonal, on the log scale.
+#[test]
+fn the_gradient_is_the_costs_derivative() {
+    let request = wrc_request();
+    let measurements = measurements();
+    let compiled =
+        mantra_qsp::compile(&package(), &protocol(), Some(&measurements), Some(&request)).unwrap();
+    let calibration = compiled.split(Split::Calibration);
+    let policy = threads(1);
+    let cost = WeightedResidualCost::new(
+        &compiled,
+        &compiled.plan,
+        &calibration,
+        &measurements,
+        &request,
+        ResidualTransform::Log,
+        &policy,
+    )
+    .unwrap();
+    let z = compiled.plan.fixed_coordinates();
+    let at = cost.evaluate(&z).unwrap();
+    let h = 1e-5;
+    for i in 0..z.len() {
+        let mut up = z.clone();
+        up[i] += h;
+        let mut down = z.clone();
+        down[i] -= h;
+        let central =
+            (cost.evaluate(&up).unwrap().cost - cost.evaluate(&down).unwrap().cost) / (2.0 * h);
+        let scale = at.gradient[i].abs().max(1.0);
+        assert!(
+            (central - at.gradient[i]).abs() < 1e-5 * scale,
+            "coordinate {i}: central {central} vs {}",
+            at.gradient[i]
+        );
+        assert!(at.gauss_newton[i][i] >= 0.0);
+        for j in 0..z.len() {
+            assert_eq!(
+                at.gauss_newton[i][j].to_bits(),
+                at.gauss_newton[j][i].to_bits()
+            );
+        }
+    }
+}
+
+fn estimate(result: &mantra_qsp::QspFitResult, id: &str) -> f64 {
+    result
+        .estimates
+        .iter()
+        .find(|e| e.parameter == id)
+        .unwrap()
+        .value
+}
+
+/// The example's log-scale fit with relative weights: it converges near the generating values,
+/// its residual scale `s^2 = 2C/(n-p)` is the generator's log-scale variance to within sampling,
+/// the residual parameters are named as not read, and the ledger reconciles.
+#[test]
+fn a_relative_log_scale_fit_reports_its_residual_scale() {
+    let result = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &wrc_request(),
+        &threads(1),
+    )
+    .unwrap();
+    assert_eq!(result.header.objective_name, WEIGHTED_RESIDUAL_COST_NAME);
+    assert_eq!(result.header.scale, ObjectiveScale::WeightedResidualCost);
+    assert_eq!(result.header.evaluated_as, None);
+    assert_eq!(result.outcome, Outcome::Fitted);
+    assert!(result.fit.is_none());
+    let wrc = result.wrc.as_deref().unwrap();
+    assert!(wrc.converged, "{:?} {:?}", wrc.reason, wrc.detail);
+    assert_eq!(wrc.records_scored, 174);
+    assert_eq!(wrc.estimated_coordinates.len(), 8);
+    assert_eq!(wrc.residual_parameters_not_read, ["PROP_C", "PROP_S"]);
+    for id in ["PROP_C", "PROP_S"] {
+        let e = result.estimates.iter().find(|e| e.parameter == id).unwrap();
+        assert!(e.not_read && !e.held);
+    }
+    // The generating values (validation/qsp_calibration/generate_demonstrator.py).
+    for (id, truth) in [
+        ("KON", 0.8),
+        ("KOFF", 0.4),
+        ("KINT", 0.15),
+        ("KSYN", 0.2),
+        ("KDEG", 0.1),
+        ("KACT", 1.5),
+        ("KS", 0.25),
+        ("FI", 0.7),
+    ] {
+        let value = estimate(&result, id);
+        assert!(
+            (value / truth - 1.0).abs() < 0.15,
+            "{id}: {value} vs {truth}"
+        );
+    }
+    let WrcUncertainty::Covariance {
+        scale, parameters, ..
+    } = &wrc.uncertainty
+    else {
+        panic!("{:?}", wrc.uncertainty);
+    };
+    let total = result.total.unwrap();
+    let expected_scale = 2.0 * total / (174.0 - 8.0);
+    assert_eq!(scale.to_bits(), expected_scale.to_bits());
+    // A 10% proportional error is a log-scale standard deviation near 0.1.
+    assert!((0.006..0.016).contains(scale), "{scale}");
+    assert!(wrc.metric_spectrum.as_ref().unwrap().outcome.qualifies());
+    for p in parameters {
+        assert!(p.natural_standard_deviation > 0.0 && p.natural_standard_deviation.is_finite());
+    }
+    let reconciliation = result.ledger.reconciliation.as_ref().unwrap();
+    assert!(reconciliation.within_tolerance, "{reconciliation:?}");
+    assert!(result
+        .ledger
+        .rows
+        .iter()
+        .filter(|r| r.split == Split::Calibration)
+        .all(|r| r.status == RowStatus::Evaluated && r.value.is_some_and(|v| v >= 0.0)));
+}
+
+/// Known inverse variances scale the covariance by one; uninterpreted weights report none.
+#[test]
+fn the_declared_meaning_decides_the_uncertainty() {
+    let objective = |meaning: &str| {
+        json!({
+            "kind": "weighted_residual_cost",
+            "transform": "log",
+            "variance_meaning": meaning,
+            "weights": [
+                {"endpoint": "COMPLEX", "weight": 100.0},
+                {"endpoint": "SIGNAL", "weight": 100.0},
+            ],
+        })
+    };
+    let run = |meaning: &str| {
+        fit(
+            &package(),
+            &protocol(),
+            &measurements(),
+            &with_objective(objective(meaning)),
+            &threads(1),
+        )
+        .unwrap()
+    };
+    let known = run("known_inverse_variance");
+    let wrc = known.wrc.as_deref().unwrap();
+    assert_eq!(wrc.variance_meaning, VarianceMeaning::KnownInverseVariance);
+    let WrcUncertainty::Covariance { scale, .. } = &wrc.uncertainty else {
+        panic!("{:?}", wrc.uncertainty);
+    };
+    assert_eq!(*scale, 1.0);
+    let uninterpreted = run("uninterpreted");
+    let wrc = uninterpreted.wrc.as_deref().unwrap();
+    assert!(
+        matches!(wrc.uncertainty, WrcUncertainty::NotApplicable { .. }),
+        "{:?}",
+        wrc.uncertainty
+    );
+    // The meaning changes what is reported, never the estimate.
+    assert_eq!(known.estimates, uninterpreted.estimates);
+}
+
+/// The cost is fitted by its own trust region; another optimizer, and a population search before
+/// it is built, are refused by name.
+#[test]
+fn another_optimizer_is_refused_by_name() {
+    let mut request = wrc_request();
+    request.optimizer = "bfgs".into();
+    let error = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &request,
+        &threads(1),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("`rtr`") && error.contains("`bfgs`"),
+        "{error}"
+    );
+}
+
+/// A calibration experiment that fails at the start leaves the total undefined and is named.
+#[test]
+fn a_failed_experiment_leaves_the_cost_undefined() {
+    let mut extreme = protocol();
+    let inhibited = extreme
+        .conditions
+        .iter_mut()
+        .find(|c| c.id == "high_ligand_inhibited")
+        .unwrap();
+    *inhibited.values.get_mut("L0").unwrap() = serde_json::from_value(json!(1e300)).unwrap();
+    let result = fit(
+        &package(),
+        &extreme,
+        &measurements(),
+        &wrc_request(),
+        &threads(2),
+    )
+    .unwrap();
+    assert_eq!(result.outcome, Outcome::StartNotEvaluable);
+    assert_eq!(result.total, None);
+    assert!(result.wrc.is_none());
+    let failed: Vec<&str> = result.failures.iter().map(|f| f.subject.as_str()).collect();
+    assert_eq!(failed, ["high_inhibited#a", "high_inhibited#b"]);
+}
+
+/// The result is the same bytes at one, two and eight threads.
+#[test]
+fn the_cost_fit_is_thread_invariant() {
+    let bytes = |n: usize| {
+        serde_json::to_vec(
+            &fit(
+                &package(),
+                &protocol(),
+                &measurements(),
+                &wrc_request(),
+                &threads(n),
+            )
+            .unwrap(),
+        )
+        .unwrap()
+    };
+    let one = bytes(1);
+    assert_eq!(one, bytes(2));
+    assert_eq!(one, bytes(8));
+}
