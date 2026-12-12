@@ -3632,6 +3632,22 @@ pub fn layout(
                         }),
                         data: Vec::new(),
                     }),
+                // Whiskers alone are drawn as a whisker, never as the disc a point would be.
+                Geom::ErrorBar => {
+                    let half = theme.spacing.marker_size;
+                    let mid = x + (swatch - 6.0) / 2.0;
+                    legend.push(Element::Path {
+                        d: whisker((mid, cy - half), (mid, cy + half), half * 0.45),
+                        fill: None,
+                        stroke: Some(Stroke {
+                            color: style.color.clone(),
+                            width: theme.lines.interval,
+                            dash: dash_pixels(style.dash, theme.lines.interval),
+                            opacity: style.opacity,
+                        }),
+                        data: Vec::new(),
+                    });
+                }
                 _ => {
                     let shape = if style.shape == MarkerShape::None {
                         MarkerShape::Disc

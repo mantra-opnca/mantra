@@ -1,5 +1,91 @@
 {
   "$defs": {
+    "BandDeclaration": {
+      "additionalProperties": false,
+      "description": "How each record's band was formed.",
+      "properties": {
+        "draws": {
+          "description": "The draws per record and their seed, for `measurement_law_draws`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "level": {
+          "description": "The central probability of each interval.",
+          "format": "double",
+          "type": "number"
+        },
+        "method": {
+          "$ref": "#/$defs/BandMethod"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "level",
+        "method"
+      ],
+      "type": "object"
+    },
+    "BandMethod": {
+      "oneOf": [
+        {
+          "const": "measurement_law_draws",
+          "description": "Type 7 quantiles of keyed draws from each endpoint's declared residual law.",
+          "type": "string"
+        },
+        {
+          "const": "known_inverse_variance_closed_form",
+          "description": "`T^-1(T(h) -/+ z / sqrt(w))` from `known_inverse_variance` weights.",
+          "type": "string"
+        }
+      ]
+    },
+    "CompilationDigests": {
+      "additionalProperties": false,
+      "properties": {
+        "events_fingerprint": {
+          "description": "The compiled event document's semantic fingerprint.",
+          "type": "string"
+        },
+        "measurements": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_semantic_hash": {
+          "description": "The model package's semantic hash.",
+          "type": "string"
+        },
+        "protocol": {
+          "description": "SHA-256 of the protocol's canonical JSON (its typed value re-serialized).",
+          "type": "string"
+        },
+        "request": {
+          "description": "SHA-256 of the calibration request's canonical JSON.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "model_semantic_hash",
+        "protocol",
+        "events_fingerprint"
+      ],
+      "type": "object"
+    },
     "EndpointTrajectory": {
       "additionalProperties": false,
       "properties": {
@@ -69,6 +155,169 @@
       ],
       "type": "object"
     },
+    "FittedRecords": {
+      "additionalProperties": false,
+      "description": "What a fitted view adds to the trajectories.",
+      "properties": {
+        "band": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BandDeclaration"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "digests": {
+          "$ref": "#/$defs/CompilationDigests",
+          "description": "The inputs the fit was compiled from, which these were checked against."
+        },
+        "objective_name": {
+          "description": "The fit's objective, by name.",
+          "type": "string"
+        },
+        "records": {
+          "description": "Every measured record, in the measurements' row order.",
+          "items": {
+            "$ref": "#/$defs/RecordResidual"
+          },
+          "type": "array"
+        },
+        "residual_scale": {
+          "description": "What `residual` is: `y - h` under the likelihood objective, `T(y) - T(h)` under the\nresidual cost, its transform named.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "objective_name",
+        "digests",
+        "residual_scale",
+        "records"
+      ],
+      "type": "object"
+    },
+    "RecordResidual": {
+      "additionalProperties": false,
+      "properties": {
+        "band": {
+          "description": "The band's lower and upper ends, on the observation's scale.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "endpoint": {
+          "type": "string"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "failure": {
+          "description": "Why the record has no prediction: its experiment's failure.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "observation": {
+          "description": "The observed value; present for `observed` records only.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "prediction": {
+          "description": "The prediction at the estimates; absent when the experiment could not be simulated.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "replicate": {
+          "type": "string"
+        },
+        "residual": {
+          "description": "On `residual_scale`; for observed records with a prediction.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "role": {
+          "$ref": "#/$defs/RecordRole"
+        },
+        "row": {
+          "description": "The index of the record's row in the measurements.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "split": {
+          "$ref": "#/$defs/Split"
+        },
+        "state": {
+          "$ref": "#/$defs/RecordState"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "weighted_residual": {
+          "description": "`sqrt(w) * residual` under the residual cost, where the record has a weight.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "row",
+        "experiment",
+        "replicate",
+        "endpoint",
+        "time",
+        "split",
+        "role",
+        "state"
+      ],
+      "type": "object"
+    },
+    "RecordRole": {
+      "description": "Whether the fit read the record.",
+      "oneOf": [
+        {
+          "const": "calibration",
+          "description": "A record of a calibration experiment.",
+          "type": "string"
+        },
+        {
+          "const": "held_out_protocol_prediction",
+          "description": "A record of a validation experiment: the fit never read it, so its residual is a\nprediction of a protocol the calibration did not see.",
+          "type": "string"
+        }
+      ]
+    },
+    "RecordState": {
+      "description": "The record's state as measured; the four stay distinct.",
+      "enum": [
+        "observed",
+        "censored",
+        "missing",
+        "excluded"
+      ],
+      "type": "string"
+    },
     "Split": {
       "description": "Which records of an experiment enter an objective.",
       "oneOf": [
@@ -94,6 +343,17 @@
         "$ref": "#/$defs/ExperimentTrajectory"
       },
       "type": "array"
+    },
+    "fitted": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FittedRecords"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "With `--fit`: the fit's objective and every measured record with its prediction and\nresidual at the estimates (`view.rs`)."
     },
     "grid_points": {
       "description": "The points of the even grid added to each output, when one was asked for.",

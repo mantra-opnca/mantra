@@ -19,6 +19,7 @@ pub mod model_map;
 pub mod nca;
 pub mod profiles;
 pub mod project_comparison;
+pub mod qsp;
 pub mod random_effects;
 pub mod sensitivity;
 pub mod simulation;

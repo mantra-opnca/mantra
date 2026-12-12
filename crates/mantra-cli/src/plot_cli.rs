@@ -1011,6 +1011,16 @@ pub enum PlotCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// A QSP calibration's fitted view (`mantra qsp simulate --fit`, issue #329): a panel per
+    /// experiment and endpoint with the fitted trajectory, each observed record (a validation
+    /// experiment's as a held-out protocol prediction), each record's band when one was written,
+    /// and every missing, excluded or censored record at its prediction.
+    QspFit {
+        /// The `mantra.qsp-trajectories/v1alpha1` written with `--fit`.
+        source: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Every subject-replicate's prediction against time, the first `--limit` in replicate order.
     Trajectories {
         /// A simulation report, or a run bundle holding one.
@@ -1239,6 +1249,7 @@ impl PlotCommand {
             Self::Surface(_) => "plot-surface",
             Self::Frames(_) => "plot-frames",
             Self::Sensitivity { .. } => "plot-sensitivity",
+            Self::QspFit { .. } => "plot-qsp-fit",
             Self::Trajectories { .. } => "plot-trajectories",
             Self::Envelope { .. } => "plot-envelope",
             Self::Ridgeline { .. } => "plot-ridgeline",
@@ -2808,6 +2819,14 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             }
             .map_err(anyhow::Error::msg)?;
             stamp_source(&mut figure, &read);
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::QspFit { source, output } => {
+            let bytes =
+                std::fs::read(&source).with_context(|| format!("read {}", source.display()))?;
+            let view: mantra_api::qsp::trajectories::Trajectories = serde_json::from_slice(&bytes)
+                .with_context(|| format!("parse {} as QSP trajectories", source.display()))?;
+            let figure = plot::qsp::fitted(&view).map_err(anyhow::Error::msg)?;
             write_figure(ctx, &figure, output.as_deref())?;
         }
         PlotCommand::Trajectories {

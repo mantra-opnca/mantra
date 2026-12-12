@@ -238,6 +238,7 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
         "qsp-measurements",
         &[
             ("qsp compile", "measurements"),
+            ("qsp simulate", "measurements"),
             ("qsp fit", "measurements"),
             ("qsp profile", "measurements"),
         ],
@@ -246,6 +247,7 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
         "qsp-calibration-request",
         &[
             ("qsp compile", "request"),
+            ("qsp simulate", "request"),
             ("qsp fit", "request"),
             ("qsp profile", "request"),
         ],

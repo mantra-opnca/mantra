@@ -165,6 +165,8 @@ crates/
                        an interval never implies a distribution), `covariate_search.rs` (path and candidates
                        of a search, stepwise search or screen in fixed status order; LASSO and projection
                        paths), `covariate_correlation.rs` (observed covariates, a FREM joint block),
+                       `qsp.rs` (#329: a QSP fitted view, a panel per experiment and endpoint, held-out
+                       records and every record state their own layers; `mantra plot qsp-fit`),
                        `vpc::vpc_pair_figure` (two summaries of one check as a stratum by model grid, refused
                        unless request, events, endpoint and strata agree), a log y axis on a VPC (#395,
                        `VpcFigure::y_transform`); `mantra plot covariate-effects|
@@ -359,9 +361,14 @@ crates/
                        a ledger by experiment and endpoint regrouped from the evaluation's own #225 terms,
                        with no total where an experiment failed; `WeightedResidualCost` (`wrc.rs`): the
                        cost, `-J'Wr` and `J'WJ` from the chart-coordinate forward sensitivities, its own
-                       `rtr_core` trust region, and the covariance its weights' meaning supports, read
-                       from `J'WJ` with no ridge, and its population searches polished by that trust
-                       region; the profiles (`profile.rs`, `qsp profile`): the declared objective as
+                       `rtr_core` trust region (its norm `J'WJ` under the fitters' chart-unit ridge,
+                       `chart_units::regularize_fixed_effect_metric`), and the covariance its weights' meaning supports, read
+                       from `J'WJ` with no ridge, and its population searches (candidates scored by a
+                       value-only solve, `subject_values`) polished by that trust region; the fitted
+                       view (`view.rs`, `qsp simulate --fit`): every measured record's prediction and
+                       residual at the estimates, a validation experiment's a held-out protocol
+                       prediction, bands from keyed draws of the declared residual law or, for the
+                       cost, only under `known_inverse_variance` weights; the profiles (`profile.rs`, `qsp profile`): the declared objective as
                        the explorer's `supplied_objective` under its own name, a Wilks set only on a
                        likelihood scale, and the local rank of the observed Hessian or `J'WJ` at the
                        anchor by the identifiability classifier. The objective names

@@ -41,6 +41,10 @@ pub enum QspCommand {
     /// Each experiment's requested endpoints at its declared output times under the package's
     /// values (`mantra.qsp-trajectories/v1alpha1`), residual-free: nothing is drawn. Both splits
     /// are simulated and labelled; an experiment that fails keeps its place with its failure.
+    /// With `--fit` (and the `--measurements` and `--request` it was fitted from) the values are
+    /// the fit's estimates, and every measured record is written with its prediction and
+    /// residual, a validation experiment's labelled a held-out protocol prediction; `--band-level`
+    /// adds each record's interval under the declared measurement law.
     Simulate {
         #[command(flatten)]
         runtime: RuntimePolicyArgs,
@@ -52,6 +56,27 @@ pub enum QspCommand {
         /// declared output time, to every requested output.
         #[arg(long)]
         grid: Option<usize>,
+        /// A `mantra.qsp-fit-result/v1alpha1` of this model, protocol, measurements and request.
+        #[arg(long, requires_all = ["measurements", "request"])]
+        fit: Option<PathBuf>,
+        /// The `mantra.qsp-measurements/v1alpha1` the fit read.
+        #[arg(long, requires = "fit")]
+        measurements: Option<PathBuf>,
+        /// The `mantra.qsp-calibration-request/v1alpha1` the fit ran under.
+        #[arg(long, requires = "fit")]
+        request: Option<PathBuf>,
+        /// The central probability of each record's prediction band. Under
+        /// `DeterministicMechanisticLikelihood` it is read from keyed draws of the endpoint's
+        /// residual law; under `WeightedResidualCost` only with `known_inverse_variance` weights,
+        /// in closed form, and refused otherwise.
+        #[arg(long, requires = "fit")]
+        band_level: Option<f64>,
+        /// Draws per record for a band under the likelihood objective.
+        #[arg(long, default_value_t = 2000, requires = "band_level")]
+        band_draws: usize,
+        /// The seed of those draws.
+        #[arg(long, default_value_t = 329, requires = "band_level")]
+        seed: u64,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -222,8 +247,14 @@ pub(crate) fn run(
         QspCommand::Simulate {
             runtime,
             model: model_path,
-            protocol,
+            protocol: protocol_path,
             grid,
+            fit: fit_path,
+            measurements: measurements_path,
+            request: request_path,
+            band_level,
+            band_draws,
+            seed,
             output,
         } => {
             let policy = runtime.policy(
@@ -234,11 +265,41 @@ pub(crate) fn run(
                 let _phase = ctx.progress.phase("load");
                 load_package(ctx, &model_path)?
             };
-            let protocol: QspProtocol = read_json(&protocol)?;
-            let trajectories = {
-                let _phase = ctx.progress.phase("simulate");
-                qsp::trajectories::simulate(&package, &protocol, grid, &policy)
+            let protocol: QspProtocol = read_json(&protocol_path)?;
+            let trajectories = match (fit_path, measurements_path, request_path) {
+                (Some(fit_path), Some(measurements_path), Some(request_path)) => {
+                    let measurements: QspMeasurements = read_json(&measurements_path)?;
+                    let request: QspCalibrationRequest = read_json(&request_path)?;
+                    check_digests(
+                        &request,
+                        &model_path,
+                        &protocol_path,
+                        Some(&measurements_path),
+                    )?;
+                    let fit: qsp::QspFitResult = read_json(&fit_path)?;
+                    let band = band_level.map(|level| qsp::view::BandRequest {
+                        level,
+                        draws: band_draws,
+                        seed,
+                    });
+                    let _phase = ctx.progress.phase("simulate");
+                    qsp::view::fitted_view(
+                        &package,
+                        &protocol,
+                        &measurements,
+                        &request,
+                        &fit,
+                        grid,
+                        band,
+                        &policy,
+                    )
                     .map_err(anyhow::Error::msg)?
+                }
+                _ => {
+                    let _phase = ctx.progress.phase("simulate");
+                    qsp::trajectories::simulate(&package, &protocol, grid, &policy)
+                        .map_err(anyhow::Error::msg)?
+                }
             };
             ctx.write_json(&trajectories, output.as_deref())?;
         }

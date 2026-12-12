@@ -31,6 +31,10 @@ pub struct Trajectories {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid_points: Option<usize>,
     pub experiments: Vec<ExperimentTrajectory>,
+    /// With `--fit`: the fit's objective and every measured record with its prediction and
+    /// residual at the estimates (`view.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fitted: Option<crate::view::FittedRecords>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -242,5 +246,6 @@ fn trajectories_of(
         protocol_digest: compiled.report.digests.protocol.clone(),
         grid_points,
         experiments,
+        fitted: None,
     })
 }

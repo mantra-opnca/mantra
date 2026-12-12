@@ -69,3 +69,12 @@ args = ["qsp", "profile", "{model}", "{dir}/protocol.json", "{dir}/measurements.
 summary = ["objective_name", "likelihood_scale", "anchor", "exploration.denominators.successful", "exploration.summaries[*].lower_crossing", "exploration.summaries[*].upper_crossing", "local_rank.spectrum.numerical_rank", "local_rank.spectrum.null_dimension"]
 rtol = 1e-4
 atol = 1e-6
+
+[[workflows]]
+name = "qsp-view"
+tier = "quick"
+description = "The qsp-fit workflow's fit as a residual and trajectory view: every measured record's prediction, residual and 90% band under the declared measurement law, the validation experiment's labelled a held-out protocol prediction."
+args = ["qsp", "simulate", "{model}", "{dir}/protocol.json", "--fit", "{qsp-fit.out}", "--measurements", "{dir}/measurements.json", "--request", "{dir}/request.json", "--band-level", "0.9", "--band-draws", "500", "--threads", "1", "--output", "{out}"]
+summary = ["fitted.objective_name", "fitted.band.method", "fitted.records[0].prediction", "fitted.records[0].residual", "fitted.records[0].band"]
+rtol = 1e-4
+atol = 1e-6

@@ -245,3 +245,100 @@ fn a_qsp_profile_is_written_under_the_objective_name() {
         "{stderr}"
     );
 }
+
+/// `mantra qsp simulate --fit`: the trajectories at the estimates with every measured record and
+/// its band, drawn by `mantra plot qsp-fit`; a band under relative weights is refused by name.
+#[test]
+fn a_fitted_view_is_written_and_drawn() {
+    let dir = scratch("view");
+    let input = |name: &str| format!("{DEMONSTRATOR}/{name}");
+    let fit = dir.join("fit.json");
+    let fitted = mantra(&[
+        "qsp",
+        "fit",
+        &input("model.json"),
+        &input("protocol.json"),
+        &input("measurements.json"),
+        &input("request.json"),
+        "--threads",
+        "1",
+        "--output",
+        fit.to_str().unwrap(),
+    ]);
+    assert!(fitted.status.success());
+    let view = dir.join("view.json");
+    let simulate = |request: &str, out: &std::path::Path| {
+        mantra(&[
+            "qsp",
+            "simulate",
+            &input("model.json"),
+            &input("protocol.json"),
+            "--fit",
+            fit.to_str().unwrap(),
+            "--measurements",
+            &input("measurements.json"),
+            "--request",
+            &input(request),
+            "--band-level",
+            "0.9",
+            "--band-draws",
+            "200",
+            "--threads",
+            "1",
+            "--output",
+            out.to_str().unwrap(),
+        ])
+    };
+    let output = simulate("request.json", &view);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let written: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&view).unwrap()).unwrap();
+    let records = written["fitted"]["records"].as_array().unwrap();
+    assert!(records
+        .iter()
+        .any(|r| r["role"] == "held_out_protocol_prediction"));
+    assert!(records
+        .iter()
+        .all(|r| r["state"] != "observed" || r["band"].is_array()));
+    let figure = dir.join("figure.json");
+    let drawn = mantra(&[
+        "plot",
+        "qsp-fit",
+        view.to_str().unwrap(),
+        "--output",
+        figure.to_str().unwrap(),
+    ]);
+    assert!(
+        drawn.status.success(),
+        "{}",
+        String::from_utf8_lossy(&drawn.stderr)
+    );
+    let spec: serde_json::Value = serde_json::from_slice(&std::fs::read(&figure).unwrap()).unwrap();
+    assert_eq!(spec["analysis"], "qsp_fit");
+
+    // A fit under relative weights states no measurement law, so no band.
+    let refitted = mantra(&[
+        "qsp",
+        "fit",
+        &input("model.json"),
+        &input("protocol.json"),
+        &input("measurements.json"),
+        &input("request-wrc.json"),
+        "--threads",
+        "1",
+        "--output",
+        fit.to_str().unwrap(),
+    ]);
+    assert!(refitted.status.success());
+    let output = simulate("request-wrc.json", &dir.join("refused.json"));
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("under `relative` weights states none"),
+        "{stderr}"
+    );
+}

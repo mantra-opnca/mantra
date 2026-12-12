@@ -2151,6 +2151,7 @@ dependencies = [
  "mantra-postre",
  "mantra-predictive-check",
  "mantra-project",
+ "mantra-qsp",
  "mantra-screening",
  "mantra-types",
  "rand 0.9.5",

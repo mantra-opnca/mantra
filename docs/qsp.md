@@ -169,8 +169,52 @@ An output at an intervention's time reads the state **before** the intervention.
 `order` below the intervention's, so the intervention must declare one; otherwise the output is
 refused by name. An experiment that cannot be simulated keeps its place in the report with its
 `failure` and no values. Both splits are simulated, each labelled with its split. With `--fit`
-the values are the fitted ones (slice 2's residual and trajectory views). Without it they are the
+the values are the fitted ones (see "Residual and trajectory views"). Without it they are the
 package's own values.
+
+**Solver tolerances.** Every QSP command solves under the runtime policy's `generic_ode` tolerances
+(`--generic-ode-rtol`, default `1e-8`; `--generic-ode-atol`, default `1e-10`), as every other
+command does. The absolute tolerance is in the species' own units. A QSP model's species often span
+many orders of magnitude, and an observable may be a small species scaled up, so its error can be
+far above the relative tolerance. In the Fujita benchmark (`validation/qsp_calibration`), `pS6` is
+about `1e-5` and is observed times about `8e4`. The default `atol` then leaves a relative error of
+`1e-5` in that observable, and `--generic-ode-atol 1e-14` brings it under `1e-7`. Declare the
+tolerances a model's smallest observed species needs. Nothing scales them for you.
+
+## Residual and trajectory views
+
+`mantra qsp simulate --fit FIT --measurements M --request R` (`view.rs`) writes the same
+`mantra.qsp-trajectories/v1alpha1` at the fit's estimates. It adds a `fitted` section: the
+objective's name, the digests the fit was compiled from, and every measured record in the
+measurements' row order. The fit's digests must match the inputs given, or the view is refused by
+name.
+
+Each record keeps its state (observed, censored, missing or excluded) and carries its
+prediction. An observed record also carries its residual, on a scale the section names:
+- `y - h` under `DeterministicMechanisticLikelihood`;
+- `T(y) - T(h)` under `WeightedResidualCost`, with `sqrt(w)` times it as the weighted residual.
+
+A record of a validation experiment has the role `held_out_protocol_prediction`: the fit never
+read it.
+
+`--band-level L` adds each record's interval under the declared measurement law:
+- under `DeterministicMechanisticLikelihood`, from `--band-draws` keyed draws (`--seed`) of the
+  endpoint's own residual law at the prediction, as Type 7 quantiles. Any family the engine draws
+  is covered, and each record has its own stream, so threads change nothing.
+- under `WeightedResidualCost` with `known_inverse_variance` weights, in closed form,
+  `T^-1(T(h) -/+ z / sqrt(w))`. Under `relative` or `uninterpreted` weights the cost states no
+  measurement law, and a band is refused by name.
+
+The tests (`tests/view.rs`) tie the residuals back to the fit: the likelihood's residuals with the
+fitted SDs give the fit's total, and the weighted residuals give the cost, each to the solver's
+tolerance.
+
+`mantra plot qsp-fit VIEW` draws it, one panel per experiment and endpoint:
+- the fitted trajectory (with `--grid` for a dense line);
+- the calibration records, and the held-out records in a layer of their own;
+- the bands as whiskers;
+- every missing, excluded or censored record at its prediction, in its own layer, so nothing is
+  dropped.
 
 ## The two objectives
 
@@ -238,8 +282,13 @@ sensitivities in the plan's chart coordinates (`simulate_subject_with_sensitivit
 covariates are bound), on the subject axis. That one pass gives the residuals, the gradient
 $-J^\top W r$ and the Gauss-Newton matrix $J^\top W J$, summed in subject order through the
 execution layer's reducer. The fit is a trust region in the chart coordinates (`rtr_core`) whose
-metric and Hessian model are $J^\top W J$; it is the only optimizer the cost takes (`rtr`), and
-another is refused by name. The sensitivity-augmented solve takes its own adaptive steps, so its
+Hessian model is $J^\top W J$; it is the only optimizer the cost takes (`rtr`), and
+another is refused by name. Its norm is $J^\top W J$ under the fitters' own ridge in chart units
+(`mantra_fit::chart_units::regularize_fixed_effect_metric`: `metric_ridge * max(|a_ii|, 1)` on a
+log coordinate, `FitConfig`'s default `1e-6`), so a step of radius one is at most `1e3` chart
+units. Along a direction the data do not see, $J^\top W J$ vanishes and a step of one unit of it
+alone is unbounded: from a Fujita multistart's best start, every trial lay up to `1e14` log
+units out and none was accepted in 60 iterations. The sensitivity-augmented solve takes its own adaptive steps, so its
 predictions agree with the plain solve's to the solver's tolerance, not bit for bit: a test holds
 the identity with the Gaussian likelihood at tight tolerances. The covariance is read from
 $J^\top W J$ at the estimate with no ridge: a matrix short of full numerical rank gives no
@@ -290,7 +339,11 @@ marginal fit refuse it by its objective name.
 - **Global starts.**
   - The likelihood objective takes the existing population searches (`gage`, `cma-es`,
     `multistart`; `docs/global-start.md`) unchanged on the compiled pair.
-  - WRC ranks the same search's candidates by its own cost, evaluated cold at the candidate. A
+  - WRC ranks the same search's candidates by its own cost, evaluated cold at the candidate from
+    a value-only solve (`subject_values`): a score reads no derivative. It agrees with the
+    derivative-carrying solve's value to the solver's tolerance. Scoring first carried every
+    coordinate's forward sensitivities; on the 19-parameter Fujita benchmark that made a 50-start
+    search take most of an hour. A
     candidate where any replicate fails is a failed candidate, never given a value; it stays in
     its generation's denominator with its reason (`subject_failure`, `evaluation_error`,
     `nonfinite_value`).

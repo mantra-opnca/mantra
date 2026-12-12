@@ -90,6 +90,10 @@ against concentrations, and the protocol measures only concentrations). `request
   `DeterministicMechanisticLikelihood` (`profile-kon.json`), every other coordinate re-fitted at
   each point: its 95% Wilks interval, and the local rank of the observed Hessian at the estimate.
   `slice-kon.json` is a slice at the package's values, which the R parity case runs.
+- `qsp-view`: `qsp-fit`'s estimates as a residual and trajectory view
+  (`qsp simulate --fit`): each measured record's prediction, residual and 90% band from draws of
+  its endpoint's residual law, the validation experiment's records labelled held-out protocol
+  predictions. `mantra plot qsp-fit` draws it.
 
 ```sh
 mantra qsp compile model.json protocol.json --measurements measurements.json \

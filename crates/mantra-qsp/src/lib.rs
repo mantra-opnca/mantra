@@ -16,6 +16,7 @@ pub mod profile;
 pub mod protocol;
 pub mod request;
 pub mod trajectories;
+pub mod view;
 pub mod wrc;
 
 pub use compile::{compile, CompilationReport, Compiled};

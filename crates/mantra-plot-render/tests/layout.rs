@@ -1062,3 +1062,56 @@ fn an_equal_aspect_holds_in_every_panel_of_a_fixed_facet_and_reads_declared_limi
     }
     assert_eq!(svg.matches("data-aspect=\"equal\"").count(), 3);
 }
+
+/// An error-bar layer's legend entry is a whisker, as it is drawn, never the disc a point would
+/// be (issue #329's fitted view, whose band read as a dot in the legend).
+#[test]
+fn an_error_bar_layer_is_a_whisker_in_the_legend() {
+    let mut figure = Figure::new("bands", Scale::continuous("x"), Scale::continuous("y"));
+    figure.tables.push(
+        table("t", &[1.0, 2.0], &[1.0, 2.0])
+            .with(Column::finite("lower", [0.5, 1.5]))
+            .with(Column::finite("upper", [1.5, 2.5])),
+    );
+    figure.layers.push(layer(
+        "observed",
+        SeriesRole::Observed,
+        Geom::Point,
+        "t",
+        Mapping::xy("x", "y"),
+    ));
+    let mut bars = layer(
+        "band",
+        SeriesRole::SimulatedStatistic,
+        Geom::ErrorBar,
+        "t",
+        Mapping {
+            x: Some("x".into()),
+            ymin: Some("lower".into()),
+            ymax: Some("upper".into()),
+            ..Mapping::default()
+        },
+    );
+    bars.interval = Some(IntervalDefinition::described("a declared band"));
+    figure.layers.push(bars);
+    let svg = render(&figure, &light(&[])).svg;
+    let legend = group(&svg, "legend");
+    assert!(legend.contains(">band<"), "{legend}");
+    let paths: Vec<&str> = legend
+        .split("<path d=\"")
+        .skip(1)
+        .map(|p| &p[..p.find('"').unwrap()])
+        .collect();
+    // One disc, the point's (drawn as arcs), and one whisker: a shaft and two caps.
+    assert_eq!(
+        paths.iter().filter(|d| d.contains(" a ")).count(),
+        1,
+        "{legend}"
+    );
+    assert!(
+        paths
+            .iter()
+            .any(|d| !d.contains(" a ") && d.matches('M').count() == 3),
+        "{legend}"
+    );
+}

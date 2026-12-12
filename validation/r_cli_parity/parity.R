@@ -859,6 +859,46 @@ parity_cases <- function() {
         file.path(qsp, "measurements.json"), file.path(qsp, "request.json"), threads = 1),
       function(out) c("qsp", "fit", file.path(qsp, "model.json"), file.path(qsp, "protocol.json"),
         file.path(qsp, "measurements.json"), file.path(qsp, "request.json"), "--threads", "1")),
+    # A fitted view: each side writes the fit with the R wrapper first, then runs the view.
+    case("qsp-simulate-fit", "qsp simulate",
+      function(out) {
+        mantra::mantra_qsp_fit(file.path(qsp, "model.json"), file.path(qsp, "protocol.json"),
+          file.path(qsp, "measurements.json"), file.path(qsp, "request.json"), threads = 1,
+          output = file.path(out, "fit.json"))
+        mantra::mantra_qsp_simulate(file.path(qsp, "model.json"), file.path(qsp, "protocol.json"),
+          fit = file.path(out, "fit.json"), measurements = file.path(qsp, "measurements.json"),
+          request = file.path(qsp, "request.json"), band_level = 0.9, band_draws = 100, threads = 1)
+      },
+      function(out) {
+        mantra::mantra_qsp_fit(file.path(qsp, "model.json"), file.path(qsp, "protocol.json"),
+          file.path(qsp, "measurements.json"), file.path(qsp, "request.json"), threads = 1,
+          output = file.path(out, "fit.json"))
+        c("qsp", "simulate", file.path(qsp, "model.json"), file.path(qsp, "protocol.json"),
+          "--fit", file.path(out, "fit.json"), "--measurements", file.path(qsp, "measurements.json"),
+          "--request", file.path(qsp, "request.json"), "--band-level", "0.9", "--band-draws", "100",
+          "--threads", "1")
+      }),
+    case("plot qsp-fit", "plot qsp-fit",
+      function(out) {
+        mantra::mantra_qsp_fit(file.path(qsp, "model.json"), file.path(qsp, "protocol.json"),
+          file.path(qsp, "measurements.json"), file.path(qsp, "request.json"), threads = 1,
+          output = file.path(out, "fit.json"))
+        mantra::mantra_qsp_simulate(file.path(qsp, "model.json"), file.path(qsp, "protocol.json"),
+          fit = file.path(out, "fit.json"), measurements = file.path(qsp, "measurements.json"),
+          request = file.path(qsp, "request.json"), grid = 20, threads = 1,
+          output = file.path(out, "view.json"))
+        mantra::mantra_plot_qsp_fit(file.path(out, "view.json"))
+      },
+      function(out) {
+        mantra::mantra_qsp_fit(file.path(qsp, "model.json"), file.path(qsp, "protocol.json"),
+          file.path(qsp, "measurements.json"), file.path(qsp, "request.json"), threads = 1,
+          output = file.path(out, "fit.json"))
+        mantra::mantra_qsp_simulate(file.path(qsp, "model.json"), file.path(qsp, "protocol.json"),
+          fit = file.path(out, "fit.json"), measurements = file.path(qsp, "measurements.json"),
+          request = file.path(qsp, "request.json"), grid = 20, threads = 1,
+          output = file.path(out, "view.json"))
+        c("plot", "qsp-fit", file.path(out, "view.json"))
+      }),
     case("qsp-profile", "qsp profile",
       function(out) mantra::mantra_qsp_profile(file.path(qsp, "model.json"), file.path(qsp, "protocol.json"),
         file.path(qsp, "measurements.json"), file.path(qsp, "request.json"), file.path(qsp, "slice-kon.json"),
