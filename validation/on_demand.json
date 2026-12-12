@@ -1053,6 +1053,10 @@
   "project-storage-benchmark": {
    "class": "heavy"
   },
+  "qsp-fujita": {
+   "class": "record",
+   "external": "network access to github.com for the pinned Benchmark-Models-PEtab files (never committed)"
+  },
   "r-cli-parity": {
    "class": "core",
    "external": "R with the mantra package installed"

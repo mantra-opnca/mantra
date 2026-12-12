@@ -1,0 +1,976 @@
+{
+  "capability_requirements": [
+    "clock.event_time",
+    "covariate.time_invariant",
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "EGFR",
+          "pEGFR",
+          "pEGFR_Akt",
+          "Akt",
+          "pAkt",
+          "S6",
+          "pAkt_S6",
+          "pS6",
+          "EGF_EGFR"
+        ],
+        "derivatives": [
+          {
+            "args": [
+              {
+                "left": {
+                  "arg": {
+                    "left": {
+                      "args": [
+                        {
+                          "id": "EGF_i",
+                          "op": "individual"
+                        },
+                        {
+                          "id": "EGFR",
+                          "op": "state"
+                        },
+                        {
+                          "id": "reaction_1_k1",
+                          "op": "fixed"
+                        }
+                      ],
+                      "op": "multiply"
+                    },
+                    "op": "subtract",
+                    "right": {
+                      "args": [
+                        {
+                          "id": "EGF_EGFR",
+                          "op": "state"
+                        },
+                        {
+                          "id": "reaction_1_k2",
+                          "op": "fixed"
+                        }
+                      ],
+                      "op": "multiply"
+                    }
+                  },
+                  "op": "negate"
+                },
+                "op": "subtract",
+                "right": {
+                  "args": [
+                    {
+                      "id": "EGFR",
+                      "op": "state"
+                    },
+                    {
+                      "id": "EGFR_turnover",
+                      "op": "fixed"
+                    }
+                  ],
+                  "op": "multiply"
+                }
+              },
+              {
+                "args": [
+                  {
+                    "op": "constant",
+                    "value": 68190.0
+                  },
+                  {
+                    "id": "EGFR_turnover",
+                    "op": "fixed"
+                  }
+                ],
+                "op": "multiply"
+              }
+            ],
+            "op": "add"
+          },
+          {
+            "args": [
+              {
+                "left": {
+                  "args": [
+                    {
+                      "arg": {
+                        "left": {
+                          "args": [
+                            {
+                              "id": "Akt",
+                              "op": "state"
+                            },
+                            {
+                              "id": "pEGFR",
+                              "op": "state"
+                            },
+                            {
+                              "id": "reaction_2_k1",
+                              "op": "fixed"
+                            }
+                          ],
+                          "op": "multiply"
+                        },
+                        "op": "subtract",
+                        "right": {
+                          "args": [
+                            {
+                              "id": "pEGFR_Akt",
+                              "op": "state"
+                            },
+                            {
+                              "id": "reaction_2_k2",
+                              "op": "fixed"
+                            }
+                          ],
+                          "op": "multiply"
+                        }
+                      },
+                      "op": "negate"
+                    },
+                    {
+                      "args": [
+                        {
+                          "id": "pEGFR_Akt",
+                          "op": "state"
+                        },
+                        {
+                          "id": "reaction_3_k1",
+                          "op": "fixed"
+                        }
+                      ],
+                      "op": "multiply"
+                    }
+                  ],
+                  "op": "add"
+                },
+                "op": "subtract",
+                "right": {
+                  "args": [
+                    {
+                      "id": "pEGFR",
+                      "op": "state"
+                    },
+                    {
+                      "id": "reaction_4_k1",
+                      "op": "fixed"
+                    }
+                  ],
+                  "op": "multiply"
+                }
+              },
+              {
+                "args": [
+                  {
+                    "id": "EGF_EGFR",
+                    "op": "state"
+                  },
+                  {
+                    "id": "reaction_9_k1",
+                    "op": "fixed"
+                  }
+                ],
+                "op": "multiply"
+              }
+            ],
+            "op": "add"
+          },
+          {
+            "left": {
+              "left": {
+                "args": [
+                  {
+                    "id": "Akt",
+                    "op": "state"
+                  },
+                  {
+                    "id": "pEGFR",
+                    "op": "state"
+                  },
+                  {
+                    "id": "reaction_2_k1",
+                    "op": "fixed"
+                  }
+                ],
+                "op": "multiply"
+              },
+              "op": "subtract",
+              "right": {
+                "args": [
+                  {
+                    "id": "pEGFR_Akt",
+                    "op": "state"
+                  },
+                  {
+                    "id": "reaction_2_k2",
+                    "op": "fixed"
+                  }
+                ],
+                "op": "multiply"
+              }
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "id": "pEGFR_Akt",
+                  "op": "state"
+                },
+                {
+                  "id": "reaction_3_k1",
+                  "op": "fixed"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "args": [
+              {
+                "arg": {
+                  "left": {
+                    "args": [
+                      {
+                        "id": "Akt",
+                        "op": "state"
+                      },
+                      {
+                        "id": "pEGFR",
+                        "op": "state"
+                      },
+                      {
+                        "id": "reaction_2_k1",
+                        "op": "fixed"
+                      }
+                    ],
+                    "op": "multiply"
+                  },
+                  "op": "subtract",
+                  "right": {
+                    "args": [
+                      {
+                        "id": "pEGFR_Akt",
+                        "op": "state"
+                      },
+                      {
+                        "id": "reaction_2_k2",
+                        "op": "fixed"
+                      }
+                    ],
+                    "op": "multiply"
+                  }
+                },
+                "op": "negate"
+              },
+              {
+                "args": [
+                  {
+                    "id": "pAkt",
+                    "op": "state"
+                  },
+                  {
+                    "id": "reaction_7_k1",
+                    "op": "fixed"
+                  }
+                ],
+                "op": "multiply"
+              }
+            ],
+            "op": "add"
+          },
+          {
+            "left": {
+              "args": [
+                {
+                  "left": {
+                    "args": [
+                      {
+                        "id": "pEGFR_Akt",
+                        "op": "state"
+                      },
+                      {
+                        "id": "reaction_3_k1",
+                        "op": "fixed"
+                      }
+                    ],
+                    "op": "multiply"
+                  },
+                  "op": "subtract",
+                  "right": {
+                    "left": {
+                      "args": [
+                        {
+                          "id": "S6",
+                          "op": "state"
+                        },
+                        {
+                          "id": "pAkt",
+                          "op": "state"
+                        },
+                        {
+                          "id": "reaction_5_k1",
+                          "op": "fixed"
+                        }
+                      ],
+                      "op": "multiply"
+                    },
+                    "op": "subtract",
+                    "right": {
+                      "args": [
+                        {
+                          "id": "pAkt_S6",
+                          "op": "state"
+                        },
+                        {
+                          "id": "reaction_5_k2",
+                          "op": "fixed"
+                        }
+                      ],
+                      "op": "multiply"
+                    }
+                  }
+                },
+                {
+                  "args": [
+                    {
+                      "id": "pAkt_S6",
+                      "op": "state"
+                    },
+                    {
+                      "id": "reaction_6_k1",
+                      "op": "fixed"
+                    }
+                  ],
+                  "op": "multiply"
+                }
+              ],
+              "op": "add"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "id": "pAkt",
+                  "op": "state"
+                },
+                {
+                  "id": "reaction_7_k1",
+                  "op": "fixed"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "args": [
+              {
+                "arg": {
+                  "left": {
+                    "args": [
+                      {
+                        "id": "S6",
+                        "op": "state"
+                      },
+                      {
+                        "id": "pAkt",
+                        "op": "state"
+                      },
+                      {
+                        "id": "reaction_5_k1",
+                        "op": "fixed"
+                      }
+                    ],
+                    "op": "multiply"
+                  },
+                  "op": "subtract",
+                  "right": {
+                    "args": [
+                      {
+                        "id": "pAkt_S6",
+                        "op": "state"
+                      },
+                      {
+                        "id": "reaction_5_k2",
+                        "op": "fixed"
+                      }
+                    ],
+                    "op": "multiply"
+                  }
+                },
+                "op": "negate"
+              },
+              {
+                "args": [
+                  {
+                    "id": "pS6",
+                    "op": "state"
+                  },
+                  {
+                    "id": "reaction_8_k1",
+                    "op": "fixed"
+                  }
+                ],
+                "op": "multiply"
+              }
+            ],
+            "op": "add"
+          },
+          {
+            "left": {
+              "left": {
+                "args": [
+                  {
+                    "id": "S6",
+                    "op": "state"
+                  },
+                  {
+                    "id": "pAkt",
+                    "op": "state"
+                  },
+                  {
+                    "id": "reaction_5_k1",
+                    "op": "fixed"
+                  }
+                ],
+                "op": "multiply"
+              },
+              "op": "subtract",
+              "right": {
+                "args": [
+                  {
+                    "id": "pAkt_S6",
+                    "op": "state"
+                  },
+                  {
+                    "id": "reaction_5_k2",
+                    "op": "fixed"
+                  }
+                ],
+                "op": "multiply"
+              }
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "id": "pAkt_S6",
+                  "op": "state"
+                },
+                {
+                  "id": "reaction_6_k1",
+                  "op": "fixed"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "left": {
+              "args": [
+                {
+                  "id": "pAkt_S6",
+                  "op": "state"
+                },
+                {
+                  "id": "reaction_6_k1",
+                  "op": "fixed"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "id": "pS6",
+                  "op": "state"
+                },
+                {
+                  "id": "reaction_8_k1",
+                  "op": "fixed"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "left": {
+              "left": {
+                "args": [
+                  {
+                    "id": "EGF_i",
+                    "op": "individual"
+                  },
+                  {
+                    "id": "EGFR",
+                    "op": "state"
+                  },
+                  {
+                    "id": "reaction_1_k1",
+                    "op": "fixed"
+                  }
+                ],
+                "op": "multiply"
+              },
+              "op": "subtract",
+              "right": {
+                "args": [
+                  {
+                    "id": "EGF_EGFR",
+                    "op": "state"
+                  },
+                  {
+                    "id": "reaction_1_k2",
+                    "op": "fixed"
+                  }
+                ],
+                "op": "multiply"
+              }
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "id": "EGF_EGFR",
+                  "op": "state"
+                },
+                {
+                  "id": "reaction_9_k1",
+                  "op": "fixed"
+                }
+              ],
+              "op": "multiply"
+            }
+          }
+        ],
+        "dosing": {
+          "dose_compartment": "EGFR",
+          "mode": "direct"
+        },
+        "id": "FUJITA",
+        "initial_state": {
+          "Akt": {
+            "id": "AKT0_i",
+            "source": "individual"
+          },
+          "EGFR": {
+            "id": "EGFR0_i",
+            "source": "individual"
+          },
+          "S6": {
+            "id": "S60_i",
+            "source": "individual"
+          }
+        },
+        "kind": "generic_ode"
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "FUJITA",
+        "id": "pAkt_tot",
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SD_pAkt"
+        },
+        "prediction": {
+          "output": {
+            "id": "pAkt_tot"
+          }
+        },
+        "unit": {
+          "symbol": "1"
+        }
+      },
+      {
+        "component": "FUJITA",
+        "id": "pEGFR_tot",
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SD_pEGFR"
+        },
+        "prediction": {
+          "output": {
+            "id": "pEGFR_tot"
+          }
+        },
+        "unit": {
+          "symbol": "1"
+        }
+      },
+      {
+        "component": "FUJITA",
+        "id": "pS6_tot",
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SD_pS6"
+        },
+        "prediction": {
+          "output": {
+            "id": "pS6_tot"
+          }
+        },
+        "unit": {
+          "symbol": "1"
+        }
+      }
+    ],
+    "id": "fujita-scisignal-2010",
+    "individual_parameters": [
+      {
+        "expression": {
+          "cmp": "ge",
+          "lhs": {
+            "id": "EGF_end",
+            "op": "covariate"
+          },
+          "op": "select",
+          "otherwise": {
+            "op": "constant",
+            "value": 0.0
+          },
+          "rhs": {
+            "op": "time",
+            "unit": {
+              "symbol": "s"
+            }
+          },
+          "then": {
+            "args": [
+              {
+                "id": "EGF_0",
+                "op": "covariate"
+              },
+              {
+                "args": [
+                  {
+                    "id": "EGF_rate",
+                    "op": "covariate"
+                  },
+                  {
+                    "op": "time",
+                    "unit": {
+                      "symbol": "s"
+                    }
+                  }
+                ],
+                "op": "multiply"
+              }
+            ],
+            "op": "add"
+          }
+        },
+        "id": "EGF_i",
+        "unit": {
+          "symbol": "ng/mL"
+        }
+      },
+      {
+        "expression": {
+          "id": "init_EGFR",
+          "op": "fixed"
+        },
+        "id": "EGFR0_i",
+        "unit": {
+          "symbol": "1"
+        }
+      },
+      {
+        "expression": {
+          "id": "init_AKT",
+          "op": "fixed"
+        },
+        "id": "AKT0_i",
+        "unit": {
+          "symbol": "1"
+        }
+      },
+      {
+        "expression": {
+          "id": "init_S6",
+          "op": "fixed"
+        },
+        "id": "S60_i",
+        "unit": {
+          "symbol": "1"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "args": [
+              {
+                "id": "scaling_pAkt_tot",
+                "op": "fixed"
+              },
+              {
+                "args": [
+                  {
+                    "id": "pAkt",
+                    "op": "state"
+                  },
+                  {
+                    "id": "pAkt_S6",
+                    "op": "state"
+                  }
+                ],
+                "op": "add"
+              }
+            ],
+            "op": "multiply"
+          },
+          "id": "pAkt_tot"
+        },
+        {
+          "expression": {
+            "args": [
+              {
+                "id": "scaling_pEGFR_tot",
+                "op": "fixed"
+              },
+              {
+                "args": [
+                  {
+                    "id": "pEGFR",
+                    "op": "state"
+                  },
+                  {
+                    "id": "pEGFR_Akt",
+                    "op": "state"
+                  }
+                ],
+                "op": "add"
+              }
+            ],
+            "op": "multiply"
+          },
+          "id": "pEGFR_tot"
+        },
+        {
+          "expression": {
+            "args": [
+              {
+                "id": "scaling_pS6_tot",
+                "op": "fixed"
+              },
+              {
+                "id": "pS6",
+                "op": "state"
+              }
+            ],
+            "op": "multiply"
+          },
+          "id": "pS6_tot"
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "EGFR_turnover",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/s"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "init_AKT",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "init_EGFR",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "init_S6",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "reaction_1_k1",
+        "role": "structural",
+        "unit": {
+          "symbol": "mL/(ng.s)"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "reaction_1_k2",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/s"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "reaction_2_k1",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/s"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "reaction_2_k2",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/s"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "reaction_3_k1",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/s"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "reaction_4_k1",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/s"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "reaction_5_k1",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/s"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "reaction_5_k2",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/s"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "reaction_6_k1",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/s"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "reaction_7_k1",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/s"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "reaction_8_k1",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/s"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "reaction_9_k1",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/s"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "scaling_pAkt_tot",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "scaling_pEGFR_tot",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "positive",
+        "id": "scaling_pS6_tot",
+        "role": "structural",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 1.0
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SD_pAkt",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.01
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SD_pEGFR",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.01
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SD_pS6",
+        "role": "residual",
+        "unit": {
+          "symbol": "1"
+        },
+        "value": 0.01
+      }
+    ],
+    "random_effects": []
+  }
+}

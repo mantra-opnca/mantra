@@ -1023,6 +1023,14 @@
   ]
  },
  {
+  "script": "qsp_fujita.py",
+  "args": [],
+  "write": false,
+  "needs": [
+   "validation/qsp_calibration/reports/fujita_petab.json"
+  ]
+ },
+ {
   "script": "model_events_platelet.py",
   "args": [],
   "write": false,

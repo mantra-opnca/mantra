@@ -2692,6 +2692,14 @@ vpc-evidence:
     python3 validation/scripts/vpc_derived_evidence.py .
     python3 validation/scripts/render_vpc.py .
 
+# `mantra qsp` against the PEtab collection's Fujita_SciSignal2010 benchmark (issue #329,
+# validation/qsp_calibration/README.md): trajectories against a scipy oracle, the objective against
+# AMICI's recorded log likelihood, a local fit and a multistart over the collection's box. Fetches
+# the files at a pinned commit and checks their sha256 (never committed); on demand.
+qsp-fujita:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/qsp_fujita.py .
+
 # Model-event rules against mrgsolve's dynamic-dosing platelet example (issue #326,
 # validation/model_events/README.md): the same subjects and random effects in both simulators, with
 # and without the published residual error, compared hour by hour. Fetches the GPL-2.0 model files
