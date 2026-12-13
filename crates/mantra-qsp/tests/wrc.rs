@@ -712,6 +712,7 @@ fn the_conventional_trust_region_fits_the_cost() {
     assert_eq!(result.header.optimizer, "rtr[trust_region=conventional]");
     let wrc = result.wrc.as_deref().unwrap();
     assert!(wrc.converged, "{:?}", wrc.reason);
+    assert!(wrc.declared_bounds.is_empty(), "{:?}", wrc.declared_bounds);
     assert!(!wrc.iterations.is_empty());
     for iteration in &wrc.iterations {
         assert!(
@@ -743,7 +744,8 @@ fn the_conventional_trust_region_fits_the_cost() {
 }
 
 /// A side that cuts off the optimum holds the fit inside the box: the coordinate ends just
-/// inside its side, never past it, at a cost above the unconstrained optimum.
+/// inside its side, never past it, at a cost above the unconstrained optimum, and is named
+/// `estimate_at_declared_bound` with no covariance given.
 #[test]
 fn a_side_that_binds_holds_the_fit_inside_the_box() {
     let labels = estimated_coordinates();
@@ -805,6 +807,26 @@ fn a_side_that_binds_holds_the_fit_inside_the_box() {
     };
     assert!((0.0..1e-3).contains(&inside), "{inside}");
     assert!(result.total.unwrap() > free.total.unwrap());
+    // The coordinate is named at its side, and the box, not the cost's curvature, holds it, so
+    // no covariance is given (issue #413).
+    assert_eq!(wrc.declared_bounds.len(), 1, "{:?}", wrc.declared_bounds);
+    assert!(
+        wrc.declared_bounds[0]
+            .starts_with(&format!("estimate_at_declared_bound: {} = ", labels[index])),
+        "{}",
+        wrc.declared_bounds[0]
+    );
+    match &wrc.uncertainty {
+        mantra_qsp::wrc::WrcUncertainty::Unavailable { reason } => {
+            assert!(reason.starts_with("estimate_at_declared_bound"), "{reason}")
+        }
+        other => panic!("{other:?}"),
+    }
+    // Without the box the same meaning gives the covariance.
+    assert!(matches!(
+        free_wrc.uncertainty,
+        mantra_qsp::wrc::WrcUncertainty::Covariance { .. }
+    ));
 }
 
 /// Only `rtr` takes a trust-region step: under a line-search optimizer the option is refused by

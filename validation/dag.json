@@ -2543,6 +2543,27 @@
    "after": [
     388
    ]
+  },
+  {
+   "command": "just conventional-trust-region",
+   "seconds": 0.0,
+   "after": [
+    279
+   ]
+  },
+  {
+   "command": "python3 validation/scripts/render_conventional_trust_region.py . --mode full --check",
+   "seconds": 0.0,
+   "after": [
+    390
+   ]
+  },
+  {
+   "command": "python3 validation/scripts/verify_conventional_trust_region.py . --mode full",
+   "seconds": 0.0,
+   "after": [
+    390
+   ]
   }
  ],
  "epilogue": [

@@ -1394,5 +1394,13 @@
   "needs": [
    "validation/library_on_bank/reports/study.json"
   ]
+ },
+ {
+  "script": "render_conventional_trust_region.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true
  }
 ]

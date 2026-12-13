@@ -150,6 +150,10 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
     ("sir-request", &[("sir", "request")]),
     ("global-search-request", &[("fit", "search_request")]),
     ("group-lasso-request", &[("fit", "group_lasso_request")]),
+    (
+        "conventional-trust-region",
+        &[("fit", "trust_region_bounds")],
+    ),
     ("fit-stage-request", &[("fit", "stage_request")]),
     ("fit-pipeline-request", &[("fit-pipeline", "request")]),
     ("screening-request", &[("screen-models", "request")]),

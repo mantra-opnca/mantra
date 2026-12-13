@@ -318,3 +318,55 @@ fn the_result_is_thread_invariant() {
         assert!(out.is_empty(), "{n} threads: {out:#?}");
     }
 }
+
+/// Issue #413: the request's `trust_region_step` reaches the likelihood's fit through
+/// `fit_with_optimizer`, as it reaches the cost's own trust region: the header and the fit name
+/// the step, and under a box wide enough to hold the optimum it reaches `rtr`'s own optimum.
+#[test]
+fn the_conventional_trust_region_fits_the_likelihood() {
+    let base = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &request(),
+        &threads(1),
+    )
+    .unwrap();
+    // A box on every structural coordinate; the residual SDs are unbounded.
+    let labels = mantra_qsp::compile(
+        &package(),
+        &protocol(),
+        Some(&measurements()),
+        Some(&request()),
+    )
+    .unwrap()
+    .plan
+    .fixed_coordinate_labels();
+    let mut document: serde_json::Value = serde_json::from_slice(&read("request.json")).unwrap();
+    document["trust_region_step"] = serde_json::json!({
+        "kind": "conventional",
+        "bounds": labels
+            .iter()
+            .map(|label| serde_json::json!({ "label": label, "range": { "offset": [-10.0, 10.0] } }))
+            .collect::<Vec<_>>(),
+    });
+    let request: QspCalibrationRequest = serde_json::from_value(document).unwrap();
+    let boxed = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &request,
+        &threads(1),
+    )
+    .unwrap();
+    assert_eq!(boxed.header.optimizer, "rtr[trust_region=conventional]");
+    let fitted = boxed.fit.as_deref().unwrap();
+    assert!(fitted.converged);
+    assert!(
+        fitted.optimizer.ends_with("[trust_region=conventional]"),
+        "{}",
+        fitted.optimizer
+    );
+    let (a, b) = (boxed.total.unwrap(), base.total.unwrap());
+    assert!((a - b).abs() <= 1e-6 * b.abs().max(1.0), "{a} against {b}");
+}

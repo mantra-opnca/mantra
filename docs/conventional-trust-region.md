@@ -29,14 +29,48 @@ trust regions stalled at 3200 to 8700 with or without a box, MANTRA's Riemannian
 
 ## Where it is read
 
+- **`mantra fit`** with `--optimizer rtr` (the default): `--trust-region-step conventional` and
+  `--trust-region-bounds FILE`, a document holding the `bounds` and `scales` above (absent, every
+  coordinate is unbounded). A stage request or a fit pipeline's stage carries it in its
+  `FitConfig`. The population fitters' trust region (`trust_region.rs`) takes it on every structure
+  `rtr` fits: single-level, occasion, group, group chain and group with occasions. Each resolves
+  the box against its plan's chart (the chart a population search boxes,
+  `global_search/structured.rs`) at the start and carries it to the coordinates the fitter steps,
+  whose order puts Omega before the residual parameters; a point that is not that chart's
+  coordinates is refused by name. The result's optimizer names it, `<optimizer>[trust_region=
+  conventional]`, after any structure suffix (`rtr[group][trust_region=conventional]`); the
+  single-level `rtr` names itself `riemannian_trust_region_product_manifold`, which keeps its name.
 - **`mantra qsp fit`** (`docs/qsp.md`): the calibration request's `trust_region_step`, for
   `WeightedResidualCost`'s own trust region (`rtr_core`), its local fit and a population search's
-  polishes alike. The header's optimizer names it: `rtr[trust_region=conventional]`.
-- **Nowhere else yet.** A population fitter's trust region (`trust_region.rs`: single-level,
-  occasion, group family, segmented) refuses it by name. Every optimizer other than `rtr` refuses it
-  by name, a line-search polish included. `rtr_core`'s internal callers that expose no optimizer
-  choice keep the Riemannian step: design, the causal-ER nuisance models, aggregation, PostRe and the
-  EM surrogate.
+  polishes alike, and for `DeterministicMechanisticLikelihood` through `mantra fit`'s path above.
+  The header's optimizer names it: `rtr[trust_region=conventional]`.
+- **Refused by name.** Every optimizer other than `rtr`, a line-search polish included; a fit whose
+  Hessian is a matrix-free action too expensive to form whole (`rtr`'s `apply_is_expensive`); the
+  experimental intrinsic-Hessian fit (`fit_rtr_intrinsic_experimental`), whose step carries a
+  connection term; a segmented occasion-level plan; a population mixture's fitted class weights,
+  stepped on their own chart, which has no box (fixed weights add no coordinate and are taken). `rtr_core`'s internal callers that expose no optimizer choice keep the Riemannian step:
+  design, the causal-ER nuisance models, aggregation, PostRe and the EM surrogate.
+
+The Hessian the step reads is the trust region's own model Hessian, formed whole from its action
+on the unit vectors and symmetrized. Everything else is shared with the Riemannian step: the
+evaluation, the fresh re-evaluation and its adoption (#34), the plateau and noise-floor stops, the
+conditional-Hessian audit, the two-start closing and the trace.
+
+## A coordinate the box holds
+
+Where an estimate ends within `1e-3` of its unit from a declared side
+(`AT_DECLARED_BOUND_WITHIN`; the step-back keeps every iterate strictly inside, so a held
+coordinate approaches its side geometrically), the fit names it:
+
+```text
+estimate_at_declared_bound: log_CL = 1.414 is within 0.001 of its units (1) of its declared upper
+side 1.414...; the conventional trust region's box holds it there, not the data, and its
+uncertainty is not qualified (issue #413)
+```
+
+On a population fit the line is a boundary diagnostic, so its uncertainty report is not qualified;
+the estimate is kept, as #323 keeps a fit. On `WeightedResidualCost` it is listed in the result's
+`declared_bounds`, and the covariance its weights would support is `unavailable`, naming it.
 
 ## The box and the units
 
@@ -144,8 +178,21 @@ is the same bytes at any thread count (`crates/mantra-qsp/tests/wrc.rs`, 1, 2 an
   difference is `1.4e-14` (`2e-12` on a ratio).
 - QSP (`crates/mantra-qsp/tests/wrc.rs`):
   - the option fits the demonstrator's cost to the Riemannian optimum where no side binds;
-  - a side that cuts off the optimum holds the fit just inside it;
+  - a side that cuts off the optimum holds the fit just inside it, named
+    `estimate_at_declared_bound` with no covariance;
   - a line-search optimizer, and a start outside the box, are refused by name.
+- Population fits (`crates/mantra-fit/tests/conventional_trust_region_fit.rs`):
+  - under a box ten units wide the step reaches `rtr`'s own optimum within `1e-4` on the
+    single-level fixture and on each structure's cohort (occasion, group, group with occasions,
+    group chain), and names no coordinate at a side;
+  - a side halfway from the start to the logged parameter the fit moves furthest holds that
+    coordinate within `1e-3` of the side, converged on the scaled gradient, and names it alone;
+  - the fit is the same bytes at 1, 2 and 8 threads;
+  - `lbfgs`, a start outside the box and a mixture's fitted class weights are refused by name,
+    and a mixture with fixed weights is fitted.
+- `mantra fit` (`crates/mantra-cli/tests/conventional_trust_region_cli.rs`): the box reaches the
+  fit, a binding side is named, and a box without the step, the step under `lbfgs` and a malformed
+  box are refused.
 - The Fujita benchmark, start 29 of the recorded multistart, box `±ln(1e8)` on every estimated
   coordinate, `rtol 1e-8` / `atol 1e-12`, `bdf` (a scratch check, not a recorded study):
 

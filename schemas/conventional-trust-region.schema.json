@@ -1,0 +1,113 @@
+{
+  "$defs": {
+    "CoordinateBox": {
+      "additionalProperties": false,
+      "description": "One searched coordinate.",
+      "properties": {
+        "label": {
+          "description": "The model's own chart label (`log_CL`, `omega_log_cholesky_1_0`, ...), as `mantra explore`\nnames it.",
+          "type": "string"
+        },
+        "range": {
+          "$ref": "#/$defs/CoordinateRange"
+        },
+        "scale": {
+          "description": "The unit this coordinate is searched in, for a coordinate with no unit of its own (the\nidentity chart of a `real`-domain fixed effect), which is refused without one. Refused on\na coordinate whose chart already has a unit.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "label",
+        "range"
+      ],
+      "type": "object"
+    },
+    "CoordinateRange": {
+      "description": "A box side pair in chart coordinates.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`[low, high]` in chart coordinates.",
+          "properties": {
+            "absolute": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "absolute"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`[low, high]` added to the package's value of the coordinate.",
+          "properties": {
+            "offset": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "offset"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CoordinateScale": {
+      "additionalProperties": false,
+      "description": "The unit an unbounded coordinate with none of its own is stepped in.",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "scale": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "scale"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.conventional-trust-region/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The box and units of a conventional trust region.",
+  "properties": {
+    "bounds": {
+      "description": "The bounded coordinates, each with its box in chart coordinates (the population search's\n`CoordinateBox`: a label as `mantra explore` names it, an `absolute` or `offset` range, and\nthe scale of a coordinate with no unit of its own). Every coordinate not named is unbounded.",
+      "items": {
+        "$ref": "#/$defs/CoordinateBox"
+      },
+      "type": "array"
+    },
+    "scales": {
+      "description": "The unit of each unbounded coordinate that has none of its own (a `real`-domain fixed\neffect on the identity chart). Such a coordinate named nowhere is refused.",
+      "items": {
+        "$ref": "#/$defs/CoordinateScale"
+      },
+      "type": "array"
+    }
+  },
+  "title": "MANTRA box and units of rtr's conventional trust-region step (issue #413)",
+  "type": "object"
+}

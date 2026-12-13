@@ -114,6 +114,12 @@
     "runs": "`just validation` (`python3 validation/scripts/contours_evidence.py .`, `verify_contours.py`); alone, `just contours-evidence`; tests in `crates/mantra-plot/tests/contour.rs`"
   },
   {
+    "dir": "conventional_trust_region",
+    "evidence": "rtr's declared conventional (Coleman-Li) trust-region step (issue #413): every iteration of the analytic box-constrained traces (Rosenbrock with its optimum cut off, a nonnegative least squares with unequal units) replayed by an independent NumPy implementation; rtr with and without the step on the single-level fixture and on each latent structure's acceptance cohort, which reach the same optimum; a side that cuts the optimum off, holding the coordinate there and naming it estimate_at_declared_bound; the same bytes at 1, 2 and 8 threads.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-fit --test conventional_trust_region_fit`, `--lib conventional_trust_region`, `-p mantra-qsp --test wrc`, `-p mantra-cli --test conventional_trust_region_cli`); `just conventional-trust-region` (about 2 s, run by `just validation`)"
+  },
+  {
     "dir": "covariance_replication",
     "evidence": "Omega covariance replication (`same`, issues #98 and #186): `ETA_KA` declared `same` as `ETA_CL` on a simulated 60-subject population, fitted with expected-information uncertainty against an untied control; the closure fix that made a `same`-declared model fittable and three uncertainty bugs it exposed.",
     "tier": "on demand",

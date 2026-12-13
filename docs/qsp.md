@@ -351,10 +351,14 @@ iterations and `bfgs` in 40 (`tests/wrc.rs`).
 **The conventional trust region** (#413, [`conventional-trust-region.md`](conventional-trust-region.md)).
 The request's `trust_region_step` may turn `rtr` from its Riemannian step to Coleman and Li's
 interior trust region over a declared box of the estimated chart coordinates, with fides's
-acceptance and radius rules. It applies to the local fit and to a search's polishes, and the
-header's optimizer names it (`rtr[trust_region=conventional]`). It is refused by name under any
-other optimizer, a line-search polish included, and for a start outside the box. The
-likelihood objective's fitter refuses it by name for now. The default is `rtr`'s own step,
+acceptance and radius rules. It applies to both objectives: to the cost's own trust region, its
+local fit and a search's polishes, and to the likelihood's fit, which is `mantra fit`'s
+(`FitConfig::trust_region_step`). The header's optimizer names it
+(`rtr[trust_region=conventional]`). It is refused by name under any other optimizer, a
+line-search polish included, and for a start outside the box. A coordinate the box holds within
+`1e-3` of its unit from a side is named `estimate_at_declared_bound`: under the cost in
+`wrc.declared_bounds`, with the covariance `unavailable`; under the likelihood as a boundary
+diagnostic of the fit, whose uncertainty is then not qualified. The default is `rtr`'s own step,
 unchanged, and serializes to nothing.
 On the Fujita benchmark the step reaches the published optimum from a start every other optimizer
 stalled at only with the gradient computed on the state's own steps:

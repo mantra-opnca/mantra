@@ -1,0 +1,145 @@
+{
+  "at_declared_bound_within": 0.001,
+  "binding_side": {
+    "at_declared_bound": [
+      "estimate_at_declared_bound: log_SIGMA_ADD = -3.4389290212225547 is within 0.001 of its units (1) of its declared lower side -3.4389290212229024; the conventional trust region's box holds it there, not the data, and its uncertainty is not qualified (issue #413)"
+    ],
+    "converged": true,
+    "coordinate": "log_SIGMA_ADD",
+    "distance_inside": 3.4772185131259903e-13,
+    "held_at": -3.4389290212225547,
+    "inside": true,
+    "objective": -32.62259970231922,
+    "objective_above_unconstrained": 0.3617248178329433,
+    "side": -3.4389290212229024,
+    "start": -3.2188758248682006,
+    "unconstrained_optimum": -3.658982217577605
+  },
+  "box_half_width": 10.0,
+  "cases": [
+    {
+      "case": "single_level",
+      "conventional": {
+        "at_declared_bound": [],
+        "converged": true,
+        "iterations": 8,
+        "objective": -32.984324520145314,
+        "optimizer": "riemannian_trust_region_product_manifold[trust_region=conventional]"
+      },
+      "coordinates": 11,
+      "largest_chart_difference": 1.4591058139501456e-8,
+      "largest_chart_difference_on": "IIV[0]",
+      "objective_gap": 6.849631972727366e-12,
+      "riemannian": {
+        "at_declared_bound": [],
+        "converged": true,
+        "iterations": 7,
+        "objective": -32.984324520152164,
+        "optimizer": "riemannian_trust_region_product_manifold"
+      }
+    },
+    {
+      "case": "occasion",
+      "conventional": {
+        "at_declared_bound": [],
+        "converged": true,
+        "iterations": 10,
+        "objective": 60.109662817406004,
+        "optimizer": "rtr[occasion; warm_start_with_predictor][trust_region=conventional]"
+      },
+      "coordinates": 5,
+      "largest_chart_difference": 2.902325588749477e-7,
+      "largest_chart_difference_on": "IOV_CL[0]",
+      "objective_gap": 3.0482283364108298e-12,
+      "riemannian": {
+        "at_declared_bound": [],
+        "converged": true,
+        "iterations": 15,
+        "objective": 60.109662817402956,
+        "optimizer": "rtr[occasion; warm_start_with_predictor]"
+      }
+    },
+    {
+      "case": "group",
+      "conventional": {
+        "at_declared_bound": [],
+        "converged": true,
+        "iterations": 9,
+        "objective": 44.95999766823716,
+        "optimizer": "rtr[group][trust_region=conventional]"
+      },
+      "coordinates": 5,
+      "largest_chart_difference": 3.4846966145973823e-7,
+      "largest_chart_difference_on": "IOG_STUDY[0]",
+      "objective_gap": -6.799893981224159e-12,
+      "riemannian": {
+        "at_declared_bound": [],
+        "converged": true,
+        "iterations": 9,
+        "objective": 44.95999766824396,
+        "optimizer": "rtr[group]"
+      }
+    },
+    {
+      "case": "group_occasion",
+      "conventional": {
+        "at_declared_bound": [],
+        "converged": true,
+        "iterations": 11,
+        "objective": 47.35466290858449,
+        "optimizer": "rtr[group_occasion][trust_region=conventional]"
+      },
+      "coordinates": 6,
+      "largest_chart_difference": 1.5724815494166933e-7,
+      "largest_chart_difference_on": "IOV_CL[0]",
+      "objective_gap": -3.879563337250147e-12,
+      "riemannian": {
+        "at_declared_bound": [],
+        "converged": true,
+        "iterations": 9,
+        "objective": 47.35466290858837,
+        "optimizer": "rtr[group_occasion]"
+      }
+    },
+    {
+      "case": "group_chain",
+      "conventional": {
+        "at_declared_bound": [],
+        "converged": true,
+        "iterations": 11,
+        "objective": 74.51442447169686,
+        "optimizer": "rtr[group_chain][trust_region=conventional]"
+      },
+      "coordinates": 6,
+      "largest_chart_difference": 1.4419372007523634e-7,
+      "largest_chart_difference_on": "IOG_SITE[0]",
+      "objective_gap": -2.4158453015843406e-13,
+      "riemannian": {
+        "at_declared_bound": [],
+        "converged": true,
+        "iterations": 12,
+        "objective": 74.5144244716971,
+        "optimizer": "rtr[group_chain]"
+      }
+    }
+  ],
+  "gradient_tolerance": 0.00001,
+  "head": "cdd0edeea7ef93f7a2f8be4237be39ec4879ab3a",
+  "issue": 413,
+  "schema_version": "mantra.conventional-trust-region-population/v1alpha1",
+  "thread_invariance": [
+    {
+      "sha256": "26783d95e1c5b36b6761d2b50adc3c1c7ec1c638adc28401f53bcd24d6e9880e",
+      "threads": 1
+    },
+    {
+      "sha256": "26783d95e1c5b36b6761d2b50adc3c1c7ec1c638adc28401f53bcd24d6e9880e",
+      "threads": 2
+    },
+    {
+      "sha256": "26783d95e1c5b36b6761d2b50adc3c1c7ec1c638adc28401f53bcd24d6e9880e",
+      "threads": 8
+    }
+  ],
+  "working_tree_dirty": true
+}

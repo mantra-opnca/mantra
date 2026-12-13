@@ -973,6 +973,18 @@ impl CommitProbe for OccasionProblem<'_> {
 impl TrustRegionProblem for OccasionProblem<'_> {
     type Candidate = OccasionCandidate;
 
+    fn conventional_geometry(
+        &self,
+        request: &crate::ConventionalTrustRegion,
+    ) -> Result<crate::StepGeometry> {
+        crate::trust_region::plan_chart_geometry(
+            mantra_engine::LatentStructure::Occasion,
+            &self.model,
+            &self.point,
+            request,
+        )
+    }
+
     fn point(&self) -> &[f64] {
         &self.point
     }

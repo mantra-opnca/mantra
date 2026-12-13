@@ -105,6 +105,8 @@ Analysis requests and research capabilities:
   `mantra propose-effect`): never called SINDy.
 - **Calibrated model discrimination** (#238, research, `docs/model-discrimination.md`,
   `mantra discriminate`).
+- **Conventional trust region** (#413, `docs/conventional-trust-region.md`): `rtr`'s declared
+  Coleman-Li step over a box (`--trust-region-step conventional`); `rtr`'s own step unchanged.
 - **Tuning sweeps** (#176, `docs/tuning.md`, `mantra project tune`).
 - **Document authoring** (#384, `docs/document-authoring.md`, `mantra document`): every contract
   shown, checked by layer and built by typed operations or guided entry; never run, never defaulted.

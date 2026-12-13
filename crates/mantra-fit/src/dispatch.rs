@@ -340,7 +340,7 @@ pub fn fit_with_optimizer(
             return Err(refusal);
         }
         mantra_engine::eval_counts::reset();
-        run_optimizer().map(|mut fit| {
+        run_optimizer().and_then(|mut fit| {
             if let Some(check) = &overlap {
                 for trajectory in check.trajectories.iter().filter(|t| {
                     t.outcome == mantra_information::PathwayOverlapOutcome::Indeterminate
@@ -357,8 +357,24 @@ pub fn fit_with_optimizer(
             fit.laplace_gradient_backend = Some(resolved_backend);
             fit.gradient_realization = realization;
             fit.lanes = crate::result::LaneUse::over(lanes, &fit.iterations);
+            // Issue #413: a declared step other than rtr's own is named with the optimizer.
+            if let crate::TrustRegionStep::Conventional(request) = &config.trust_region_step {
+                fit.optimizer = format!(
+                    "{}[trust_region={}]",
+                    fit.optimizer,
+                    config.trust_region_step.label()
+                );
+                fit.boundary_diagnostics.extend(
+                    crate::conventional_trust_region::plan_declared_bound_diagnostics(
+                        mantra_engine::LatentStructure::SingleLevel,
+                        initial,
+                        &fit.model,
+                        request,
+                    )?,
+                );
+            }
             fit.execution = (!policy.execution.is_default()).then(|| policy.execution.provenance());
-            fit
+            Ok(fit)
         })
     };
     mantra_engine::prepared::region(&population.subjects, policy.num_threads, run)?

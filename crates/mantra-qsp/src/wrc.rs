@@ -98,6 +98,10 @@ pub struct WrcFit {
     /// `J'WJ` at the estimate, factored with no ridge; absent where no fit ran.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metric_spectrum: Option<MetricSpectrum>,
+    /// Each estimated coordinate a conventional trust region's declared box holds at one of its
+    /// sides (`estimate_at_declared_bound`, issue #413); the uncertainty is then unavailable.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub declared_bounds: Vec<String>,
     pub uncertainty: WrcUncertainty,
 }
 

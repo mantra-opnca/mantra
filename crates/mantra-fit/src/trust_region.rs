@@ -78,6 +78,126 @@ pub(crate) trait TrustRegionProblem {
     fn support_changed(&self) -> bool {
         false
     }
+    /// The box and units of a conventional trust-region step (issue #413) over this problem's
+    /// coordinates, resolved against its own chart at its current point. A problem whose chart
+    /// is not a plan's Laplace-closure chart refuses it by name.
+    fn conventional_geometry(
+        &self,
+        _request: &crate::ConventionalTrustRegion,
+    ) -> Result<crate::StepGeometry> {
+        Err(MantraError::Unsupported(
+            "trust_region_step = conventional: this fitter's trust region steps in coordinates \
+             that are not a plan's chart (issue #413)"
+                .into(),
+        ))
+    }
+}
+
+/// [`TrustRegionProblem::conventional_geometry`] for a problem stepping `structure`'s chart of
+/// `plan` (the chart a population search boxes, `global_search::structured::StructuredChart`):
+/// the request resolved there in the chart's theta order, carried to the problem's own order.
+/// A fitter steps the joint coordinates' own order (`JointCoordinates::to_vec`: Omega before the
+/// residual parameters), so a coordinate is matched to the chart's through that permutation, and
+/// the point must then be the chart's coordinates bit for bit. A point that is not (a mixture's
+/// weights appended, say) is refused by name.
+pub(crate) fn plan_chart_geometry(
+    structure: mantra_engine::LatentStructure,
+    plan: &ExecutableModelPlan,
+    point: &[f64],
+    request: &crate::ConventionalTrustRegion,
+) -> Result<crate::StepGeometry> {
+    use crate::global_search::SearchChart;
+    if crate::mixture_weight_chart_point(plan)?.is_some() {
+        return Err(MantraError::Unsupported(
+            "trust_region_step = conventional: a population mixture's fitted class weights are \
+             stepped on their own chart, which has no box (issue #413); fix the weights or take \
+             rtr's own step"
+                .into(),
+        ));
+    }
+    let chart = crate::global_search::structured::StructuredChart {
+        structure,
+        base: plan,
+    };
+    let theta = chart.coordinates()?;
+    let n = point.len();
+    let same = |order: &[usize]| {
+        order.len() == n
+            && theta.len() == n
+            && order
+                .iter()
+                .enumerate()
+                .all(|(position, &index)| theta[position].to_bits() == point[index].to_bits())
+    };
+    // `order[p]` is the problem's index of the chart's coordinate `p`.
+    let identity: Vec<usize> = (0..n).collect();
+    let order = if same(&identity) {
+        identity
+    } else {
+        let joint = crate::read_coordinates(plan)?;
+        let order = if joint.to_vec().len() == n {
+            let indices: Vec<f64> = (0..n).map(|index| index as f64).collect();
+            joint
+                .with_vec(&indices)
+                .to_theta_order_vec()
+                .into_iter()
+                .map(|index| index as usize)
+                .collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
+        if !same(&order) {
+            return Err(MantraError::Unsupported(format!(
+                "trust_region_step = conventional: this fit steps {} coordinates that are not \
+                 the plan's {} chart coordinates (issue #413)",
+                n,
+                theta.len()
+            )));
+        }
+        order
+    };
+    Ok(crate::resolve_geometry(&chart, plan, request)?.reordered(&order))
+}
+
+/// The gradient's Riemannian direction and the norm the stop tests: the metric norm, or under a
+/// conventional step its scaled metric norm, which vanishes at an optimum on the box (issue #413).
+fn measured_gradient(
+    problem: &impl TrustRegionProblem,
+    geometry: Option<&crate::StepGeometry>,
+) -> Result<(Vec<f64>, f64)> {
+    let (grad_riemann, grad_norm) = riemannian_gradient(problem)?;
+    Ok(match geometry {
+        None => (grad_riemann, grad_norm),
+        Some(geometry) => {
+            let norm = crate::conventional_trust_region::scaled_metric_gradient_norm(
+                problem.point(),
+                problem.gradient(),
+                problem.metric(),
+                geometry,
+            )?;
+            (grad_riemann, norm)
+        }
+    })
+}
+
+/// The trust-region model's Hessian at the current point as a dense symmetric matrix, from its
+/// action on the unit vectors (issue #413: the conventional step's subspace solve needs it whole).
+fn dense_model_hessian(problem: &impl TrustRegionProblem) -> Result<Vec<Vec<f64>>> {
+    let n = problem.point().len();
+    let action = problem.hessian();
+    let mut columns = Vec::with_capacity(n);
+    for j in 0..n {
+        let mut unit = vec![0.0; n];
+        unit[j] = 1.0;
+        columns.push(action.apply(&unit)?);
+    }
+    Ok((0..n)
+        .map(|i| {
+            (0..n)
+                .map(|j| 0.5 * (columns[j][i] + columns[i][j]))
+                .collect()
+        })
+        .collect())
 }
 
 /// The metric a structured fit's problem carries (issue #314): the expected information its
@@ -149,14 +269,30 @@ pub(crate) fn run_trust_region_for<P: TrustRegionProblem>(
 ) -> Result<TrustRegionOutcome> {
     use crate::episode::EpisodeStop;
     config.validate_for(OptimizerFamily::TrustRegion, "run_trust_region")?;
-    if !config.trust_region_step.is_default() {
-        return Err(MantraError::Unsupported(format!(
-            "trust_region_step = {} is taken by rtr_core's fits (WeightedResidualCost); a \
-             population fitter's trust region does not take it (issue #413)",
-            config.trust_region_step.label()
-        )));
-    }
-    let (mut grad_riemann, mut grad_norm) = riemannian_gradient(problem)?;
+    // Issue #413: a conventional step over the declared box, resolved once at the start against
+    // the problem's own chart. A matrix-free Hessian is refused: the step needs it whole.
+    let geometry = match &config.trust_region_step {
+        crate::TrustRegionStep::Riemannian => None,
+        crate::TrustRegionStep::Conventional(request) => {
+            if problem.reuse_hessian_products() {
+                return Err(MantraError::Unsupported(
+                    "trust_region_step = conventional needs the model's Hessian whole, and this \
+                     fit's Hessian is a matrix-free action too expensive to form (issue #413)"
+                        .into(),
+                ));
+            }
+            let geometry = problem.conventional_geometry(request)?;
+            if !geometry.strictly_contains(problem.point()) {
+                return Err(MantraError::Validation(
+                    "conventional trust region: start_outside_box: the start is not strictly \
+                     inside the declared box; a start is never clipped"
+                        .into(),
+                ));
+            }
+            Some(geometry)
+        }
+    };
+    let (mut grad_riemann, mut grad_norm) = measured_gradient(problem, geometry.as_ref())?;
 
     let (delta_min, delta_max) = config.stopping.radius_bounds();
     let mut delta = config
@@ -213,67 +349,86 @@ pub(crate) fn run_trust_region_for<P: TrustRegionProblem>(
         // Steihaug-Toint tCG stopping tolerance
         let cg_tol = (grad_norm.sqrt() * 0.1).min(0.1) * grad_norm;
 
-        let (eta, hit_boundary, step_norm, pred_reduction, used_curvature_fallback) = {
-            let hessian = problem.hessian();
-            // Curvature-disagreement check (issue #144): decide whether G^{-1} H_euc can be
-            // trusted as this iteration's Newton model before solving the tCG subproblem.
-            let grad_norm_sq = grad_norm * grad_norm;
-            let h_grad = hessian.apply(&grad_riemann)?;
-            let chi =
-                curvature_disagreement_ratio_from_product(&grad_riemann, grad_norm_sq, &h_grad);
-            let used_curvature_fallback = chi >= CURVATURE_DISAGREEMENT_CEILING;
-            // Issue #254: with an expensive action the product above seeds tCG's first iteration
-            // (its p_0 is -grad_riemann) and tCG returns H_euc * eta from the products it formed,
-            // instead of one more solve for the predicted reduction.
-            let reuse_products = problem.reuse_hessian_products();
-
-            let (eta, hit_boundary, tcg_h_eta) = if used_curvature_fallback {
-                // kappa_grad = chi * grad_norm_sq recovers the Rayleigh-quotient numerator
-                // without repeating the matvec.
-                let kappa_grad = chi * grad_norm_sq;
-                let (eta, hit_boundary) =
-                    cauchy_point_fallback(&grad_riemann, grad_norm_sq, kappa_grad, delta);
-                (eta, hit_boundary, None)
-            } else {
-                let metric = problem.metric();
-                let factor = problem.metric_factor();
-                let (eta, hit_boundary, h_eta) = steihaug_toint_tcg_tracked(
-                    &|a, b| riemannian_inner_product(metric, a, b),
-                    &|v| solve_cholesky(factor, v),
-                    problem.gradient(),
-                    hessian.as_ref(),
-                    delta,
-                    cg_tol,
-                    reuse_products.then_some(h_grad.as_slice()),
-                )?;
-                (eta, hit_boundary, reuse_products.then_some(h_eta))
-            };
-
-            let step_norm = riemannian_inner_product(problem.metric(), &eta, &eta)
-                .abs()
-                .sqrt();
-
-            // Predicted reduction: m(0) - m(eta) = -g_euc^T eta - 1/2 eta^T H_euc eta
-            let h_eta = match tcg_h_eta {
-                Some(h_eta) => h_eta,
-                None => hessian.apply(&eta)?,
-            };
-            let g_dot_eta: f64 = problem
-                .gradient()
-                .iter()
-                .zip(&eta)
-                .map(|(g, e)| g * e)
-                .sum();
-            let eta_h_eta: f64 = eta.iter().zip(&h_eta).map(|(e, h)| e * h).sum();
-            let pred_reduction = -g_dot_eta - 0.5 * eta_h_eta;
-            (
-                eta,
-                hit_boundary,
-                step_norm,
-                pred_reduction,
-                used_curvature_fallback,
-            )
+        let conventional = match &geometry {
+            None => None,
+            Some(geometry) => Some(crate::conventional_trust_region::conventional_step(
+                problem.point(),
+                problem.gradient(),
+                &dense_model_hessian(problem)?,
+                geometry,
+                delta,
+            )?),
         };
+        let (eta, hit_boundary, step_norm, pred_reduction, used_curvature_fallback) =
+            if let Some(c) = &conventional {
+                (
+                    c.step.clone(),
+                    !c.interior,
+                    c.step_norm,
+                    c.predicted_reduction,
+                    false,
+                )
+            } else {
+                let hessian = problem.hessian();
+                // Curvature-disagreement check (issue #144): decide whether G^{-1} H_euc can be
+                // trusted as this iteration's Newton model before solving the tCG subproblem.
+                let grad_norm_sq = grad_norm * grad_norm;
+                let h_grad = hessian.apply(&grad_riemann)?;
+                let chi =
+                    curvature_disagreement_ratio_from_product(&grad_riemann, grad_norm_sq, &h_grad);
+                let used_curvature_fallback = chi >= CURVATURE_DISAGREEMENT_CEILING;
+                // Issue #254: with an expensive action the product above seeds tCG's first iteration
+                // (its p_0 is -grad_riemann) and tCG returns H_euc * eta from the products it formed,
+                // instead of one more solve for the predicted reduction.
+                let reuse_products = problem.reuse_hessian_products();
+
+                let (eta, hit_boundary, tcg_h_eta) = if used_curvature_fallback {
+                    // kappa_grad = chi * grad_norm_sq recovers the Rayleigh-quotient numerator
+                    // without repeating the matvec.
+                    let kappa_grad = chi * grad_norm_sq;
+                    let (eta, hit_boundary) =
+                        cauchy_point_fallback(&grad_riemann, grad_norm_sq, kappa_grad, delta);
+                    (eta, hit_boundary, None)
+                } else {
+                    let metric = problem.metric();
+                    let factor = problem.metric_factor();
+                    let (eta, hit_boundary, h_eta) = steihaug_toint_tcg_tracked(
+                        &|a, b| riemannian_inner_product(metric, a, b),
+                        &|v| solve_cholesky(factor, v),
+                        problem.gradient(),
+                        hessian.as_ref(),
+                        delta,
+                        cg_tol,
+                        reuse_products.then_some(h_grad.as_slice()),
+                    )?;
+                    (eta, hit_boundary, reuse_products.then_some(h_eta))
+                };
+
+                let step_norm = riemannian_inner_product(problem.metric(), &eta, &eta)
+                    .abs()
+                    .sqrt();
+
+                // Predicted reduction: m(0) - m(eta) = -g_euc^T eta - 1/2 eta^T H_euc eta
+                let h_eta = match tcg_h_eta {
+                    Some(h_eta) => h_eta,
+                    None => hessian.apply(&eta)?,
+                };
+                let g_dot_eta: f64 = problem
+                    .gradient()
+                    .iter()
+                    .zip(&eta)
+                    .map(|(g, e)| g * e)
+                    .sum();
+                let eta_h_eta: f64 = eta.iter().zip(&h_eta).map(|(e, h)| e * h).sum();
+                let pred_reduction = -g_dot_eta - 0.5 * eta_h_eta;
+                (
+                    eta,
+                    hit_boundary,
+                    step_norm,
+                    pred_reduction,
+                    used_curvature_fallback,
+                )
+            };
 
         let candidate_point: Vec<f64> = problem
             .point()
@@ -293,20 +448,36 @@ pub(crate) fn run_trust_region_for<P: TrustRegionProblem>(
             Ok(candidate) => match problem.actual_reduction(&candidate) {
                 Some(reduction) => {
                     actual_reduction = reduction;
-                    let computed_rho = if pred_reduction.abs() > 1e-14 {
-                        actual_reduction / pred_reduction
-                    } else if actual_reduction > 0.0 {
-                        1.0
-                    } else {
-                        0.0
+                    let (computed_rho, accept) = match &conventional {
+                        Some(c) => {
+                            let ratio =
+                                crate::conventional_trust_region::agreement_ratio(reduction, c);
+                            (
+                                ratio,
+                                crate::conventional_trust_region::accepts(
+                                    crate::conventional_trust_region::TrialOutcome::Ratio(ratio),
+                                ),
+                            )
+                        }
+                        None => {
+                            let ratio = if pred_reduction.abs() > 1e-14 {
+                                actual_reduction / pred_reduction
+                            } else if actual_reduction > 0.0 {
+                                1.0
+                            } else {
+                                0.0
+                            };
+                            (ratio, ratio > acceptance_ratio)
+                        }
                     };
                     rho = Some(computed_rho);
 
-                    if computed_rho > acceptance_ratio {
+                    if accept {
                         match problem.commit(candidate, iteration) {
                             Ok(()) => {
                                 step_accepted = true;
-                                (grad_riemann, grad_norm) = riemannian_gradient(problem)?;
+                                (grad_riemann, grad_norm) =
+                                    measured_gradient(problem, geometry.as_ref())?;
                             }
                             // A point the fit cannot be continued from is not a step. The
                             // agreement ratio is dropped with it, so the radius shrinks as it
@@ -342,23 +513,40 @@ pub(crate) fn run_trust_region_for<P: TrustRegionProblem>(
             resolved_since_step = false;
         }
 
-        let radius_update = update_trust_region_radius(
-            delta,
-            delta_before_stall,
-            resets_since_last_accept,
-            rho,
-            hit_boundary,
-            step_norm,
-            step_accepted,
-            delta_min,
-            delta_max,
-        );
-        delta = radius_update.delta;
-        resets_since_last_accept = radius_update.resets_since_last_accept;
+        let collapsed = match &conventional {
+            // fides's radius rule (issue #413), with no reset schedule: the radius collapses
+            // below the minimum. A trial that did not evaluate, or whose point could not be
+            // continued from, is a failed trial.
+            Some(c) => {
+                use crate::conventional_trust_region::{next_radius, TrialOutcome};
+                let outcome = match rho {
+                    Some(ratio) => TrialOutcome::Ratio(ratio),
+                    None => TrialOutcome::Failed,
+                };
+                delta = next_radius(delta, outcome, c, delta_max);
+                !step_accepted && delta < delta_min
+            }
+            None => {
+                let radius_update = update_trust_region_radius(
+                    delta,
+                    delta_before_stall,
+                    resets_since_last_accept,
+                    rho,
+                    hit_boundary,
+                    step_norm,
+                    step_accepted,
+                    delta_min,
+                    delta_max,
+                );
+                delta = radius_update.delta;
+                resets_since_last_accept = radius_update.resets_since_last_accept;
+                radius_update.collapsed
+            }
+        };
         if step_accepted {
             delta_before_stall = delta;
         }
-        if radius_update.collapsed {
+        if collapsed {
             rejection_reason = Some(IterationRejectionReason::TrustRegionCollapsed);
         }
 
@@ -376,7 +564,7 @@ pub(crate) fn run_trust_region_for<P: TrustRegionProblem>(
                 if let Ok(Some(fresh)) = problem.reevaluate_cold() {
                     let adopted = problem.objective();
                     resolution = resolution.max((warm - fresh).abs());
-                    (grad_riemann, grad_norm) = riemannian_gradient(problem)?;
+                    (grad_riemann, grad_norm) = measured_gradient(problem, geometry.as_ref())?;
                     rejection_detail = Some(if adopted == fresh {
                         format!(
                             "the current point was evaluated again from fresh conditional-mode \
@@ -453,7 +641,7 @@ pub(crate) fn run_trust_region_for<P: TrustRegionProblem>(
             break;
         }
 
-        if radius_update.collapsed {
+        if collapsed {
             if resolved_since_step && grad_norm < plateau_bound {
                 converged = true;
                 stopped_at_noise_floor = true;
@@ -779,6 +967,29 @@ fn with_prior(
 
 impl<S: LatentClosure> TrustRegionProblem for LatentClosureProblem<'_, S> {
     type Candidate = (ExecutableModelPlan, Vec<f64>, S::Closure);
+
+    fn conventional_geometry(
+        &self,
+        request: &crate::ConventionalTrustRegion,
+    ) -> Result<crate::StepGeometry> {
+        use mantra_engine::LatentStructure as L;
+        let structure = match self.structure.block_kind() {
+            crate::BlockKind::Group => L::Group,
+            crate::BlockKind::GroupChainUnit => L::GroupChain,
+            crate::BlockKind::GroupWithOccasions => L::GroupOccasion,
+            crate::BlockKind::Subject
+            | crate::BlockKind::SubjectMixtureClass
+            | crate::BlockKind::SubjectWithOccasions
+            | crate::BlockKind::SubjectSegmentation => {
+                return Err(MantraError::Unsupported(
+                    "trust_region_step = conventional: a latent closure over subjects has no \
+                     group chart to box (issue #413)"
+                        .into(),
+                ))
+            }
+        };
+        plan_chart_geometry(structure, &self.model, &self.point, request)
+    }
 
     fn point(&self) -> &[f64] {
         &self.point

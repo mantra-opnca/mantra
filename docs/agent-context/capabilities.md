@@ -407,3 +407,27 @@ dependence, optimizer and search.
     multistart's reach is recorded as it came out.
 - **Open in #329:** reactions in the grammar, equilibration, the SBML/PEtab/SED-ML adapters,
   virtual populations, Morris screening and adjoints.
+
+**The conventional trust region, a declared step for `rtr`** (issue #413,
+`docs/conventional-trust-region.md`): `FitConfig::trust_region_step` (`mantra fit
+--trust-region-step conventional --trust-region-bounds FILE`; a QSP request's `trust_region_step`)
+replaces `rtr`'s Riemannian step, for one fit, with Coleman and Li's interior trust region over a
+declared box of chart coordinates in chart units, with fides 0.8.2's acceptance and radius rules
+(`conventional_trust_region.rs`). The default, `riemannian`, serializes to nothing, and every fit
+under it is unchanged bit for bit.
+- **Where.** The population fitters' trust region (`trust_region.rs`) on single-level, occasion,
+  group, group-chain and group-with-occasion plans, each resolving the box against its plan's
+  chart and carrying it to the order it steps (`plan_chart_geometry`); `rtr_core` for
+  `WeightedResidualCost`. Three switch points only: the step, its acceptance and radius, and the
+  stop measure (the scaled metric gradient norm, which vanishes at an optimum on a side).
+- **Refused by name.** Every other optimizer; a matrix-free Hessian too expensive to form whole;
+  the experimental intrinsic Hessian; a segmented plan; a mixture's fitted class weights; a start
+  not strictly inside the box; `rtr_core`'s internal callers keep `rtr`'s step.
+- **Reported.** The optimizer is named `<optimizer>[trust_region=conventional]`. A coordinate
+  within `1e-3` of its unit from a side is `estimate_at_declared_bound` (a boundary diagnostic,
+  so the uncertainty is not qualified; under the cost, `wrc.declared_bounds` and no covariance).
+- **Evidence.** `validation/conventional_trust_region/oracle.py` (an independent NumPy replay of
+  every iteration), `crates/mantra-fit/tests/conventional_trust_region_fit.rs` (rtr's optimum on
+  every structure, a binding side, 1/2/8 threads), the QSP tests and the Fujita start-29 check,
+  which reached fides's 380.41 only with `--generic-ode-sensitivity-error-control excluded`
+  (#414).

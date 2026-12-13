@@ -45,6 +45,10 @@ impl TrustRegionStep {
     }
 }
 
+/// The contract of a [`ConventionalTrustRegion`] read on its own (`mantra fit
+/// --trust-region-bounds FILE`).
+pub const CONVENTIONAL_TRUST_REGION_SCHEMA: &str = "mantra.conventional-trust-region/v1alpha1";
+
 /// The box and units of a conventional trust region.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -83,6 +87,10 @@ pub const SHRINK_FACTOR: f64 = 0.25;
 pub const GROW_FACTOR: f64 = 2.0;
 /// A proposal shorter than this fraction of the radius is interior and never grows it.
 pub const INTERIOR_FRACTION: f64 = 0.9;
+/// How near a declared side, in the coordinate's units, an estimate is reported held there
+/// (`estimate_at_declared_bound`): the step-back keeps every iterate strictly inside, so an
+/// estimate the box holds approaches its side geometrically and never reaches it.
+pub const AT_DECLARED_BOUND_WITHIN: f64 = 1e-3;
 
 /// Each coordinate's unit and sides, in chart coordinates: `-inf`/`+inf` where unbounded. Made by
 /// [`resolve_geometry`] from a declared [`ConventionalTrustRegion`] and the fit's chart.
@@ -102,6 +110,20 @@ impl StepGeometry {
             lower: vec![f64::NEG_INFINITY; dimension],
             upper: vec![f64::INFINITY; dimension],
         }
+    }
+
+    /// The geometry of the same coordinates in another order: `order[p]` is the new index of
+    /// coordinate `p`.
+    pub(crate) fn reordered(self, order: &[usize]) -> Self {
+        let mut unit = vec![f64::NAN; order.len()];
+        let mut lower = vec![f64::NAN; order.len()];
+        let mut upper = vec![f64::NAN; order.len()];
+        for (position, &index) in order.iter().enumerate() {
+            unit[index] = self.unit[position];
+            lower[index] = self.lower[position];
+            upper[index] = self.upper[position];
+        }
+        Self { unit, lower, upper }
     }
 
     fn check(&self, x: &[f64]) -> Result<()> {
@@ -367,6 +389,64 @@ fn affine_scaling(x: &[f64], g: &[f64], lower: &[f64], upper: &[f64]) -> (Vec<f6
         }
     }
     (v, dv)
+}
+
+/// The boundary diagnostics of an estimate `point` (labels and coordinates in `geometry`'s
+/// order): one `estimate_at_declared_bound` line for each coordinate within
+/// [`AT_DECLARED_BOUND_WITHIN`] of its units from a declared side. The box, not the data, holds
+/// such a coordinate, so a fit that reports one carries no qualified uncertainty (issue #413).
+pub fn declared_bound_diagnostics(
+    labels: &[String],
+    point: &[f64],
+    geometry: &StepGeometry,
+) -> Result<Vec<String>> {
+    geometry.check(point)?;
+    if labels.len() != point.len() {
+        return Err(MantraError::Validation(format!(
+            "conventional trust region: {} labels for {} coordinates",
+            labels.len(),
+            point.len()
+        )));
+    }
+    let mut lines = Vec::new();
+    for (i, label) in labels.iter().enumerate() {
+        for (side, bound) in [("lower", geometry.lower[i]), ("upper", geometry.upper[i])] {
+            if bound.is_finite()
+                && (point[i] - bound).abs() / geometry.unit[i] < AT_DECLARED_BOUND_WITHIN
+            {
+                lines.push(format!(
+                    "estimate_at_declared_bound: {label} = {} is within {AT_DECLARED_BOUND_WITHIN} \
+                     of its units ({}) of its declared {side} side {bound}; the conventional \
+                     trust region's box holds it there, not the data, and its uncertainty is not \
+                     qualified (issue #413)",
+                    point[i], geometry.unit[i]
+                ));
+            }
+        }
+    }
+    Ok(lines)
+}
+
+/// [`declared_bound_diagnostics`] of a fit of `structure`'s plan started at `initial`, whose box
+/// `request` declared, at the values `fitted` reports.
+pub(crate) fn plan_declared_bound_diagnostics(
+    structure: mantra_engine::LatentStructure,
+    initial: &mantra_model::ExecutableModelPlan,
+    fitted: &mantra_model::ScientificModel,
+    request: &ConventionalTrustRegion,
+) -> Result<Vec<String>> {
+    use crate::global_search::SearchChart;
+    let start = crate::global_search::structured::StructuredChart {
+        structure,
+        base: initial,
+    };
+    let geometry = resolve_geometry(&start, initial, request)?;
+    let fitted_plan = initial.with_model_values(fitted.clone())?;
+    let at = crate::global_search::structured::StructuredChart {
+        structure,
+        base: &fitted_plan,
+    };
+    declared_bound_diagnostics(&start.parameter_names()?, &at.coordinates()?, &geometry)
 }
 
 /// The metric gradient norm the conventional step's gradient stop reads, `rtr`'s own

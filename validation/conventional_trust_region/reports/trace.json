@@ -1,0 +1,607 @@
+{
+  "config": {
+    "cg_tolerance": 1e-10,
+    "gradient_tolerance": 1e-10,
+    "initial_radius": 1.0,
+    "max_iterations": 200,
+    "maximum_radius": 1000.0,
+    "metric_frame": "Natural",
+    "metric_ridge": 1e-10,
+    "minimum_radius": 1e-12,
+    "objective_tolerance": 1e-12
+  },
+  "schema": "mantra.conventional-trust-region-trace/v1alpha1",
+  "traces": [
+    {
+      "lower": [
+        -1.5,
+        -0.5
+      ],
+      "problem": "rosenbrock_box",
+      "result": {
+        "converged": true,
+        "detail": null,
+        "evaluations": 25,
+        "gradient_norm": 0.0,
+        "iterations": [
+          {
+            "accepted": true,
+            "gradient_norm": 22.677036858029933,
+            "hit_boundary": false,
+            "iteration": 0,
+            "note": null,
+            "radius": 1.0,
+            "rho": 1.051566571568756,
+            "step_norm": 0.1468721249745343,
+            "subproblem": "subspace",
+            "trial_natural": [
+              -1.0919201421553255,
+              1.1254224591477646
+            ],
+            "value": 24.199999999999996
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 8.411930498300624,
+            "hit_boundary": false,
+            "iteration": 1,
+            "note": null,
+            "radius": 1.0,
+            "rho": 1.070802714893643,
+            "step_norm": 0.06593159365796629,
+            "subproblem": "subspace",
+            "trial_natural": [
+              -1.037092120936761,
+              1.0763089986851158
+            ],
+            "value": 4.823251291530658
+          },
+          {
+            "accepted": false,
+            "gradient_norm": 2.1602097647185654,
+            "hit_boundary": true,
+            "iteration": 2,
+            "note": null,
+            "radius": 1.0,
+            "rho": -4.696822416834146,
+            "step_norm": 1.0,
+            "subproblem": "subspace",
+            "trial_natural": [
+              -0.48305173585171013,
+              -0.06951936887095367
+            ],
+            "value": 4.149800399003228
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 2.1602097647185654,
+            "hit_boundary": true,
+            "iteration": 3,
+            "note": null,
+            "radius": 0.25,
+            "rho": 0.9735063330990256,
+            "step_norm": 0.25,
+            "subproblem": "subspace",
+            "trial_natural": [
+              -0.8963610493858667,
+              0.7907822642509643
+            ],
+            "value": 4.149800399003228
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 3.7191429706356383,
+            "hit_boundary": false,
+            "iteration": 4,
+            "note": null,
+            "radius": 0.5,
+            "rho": 0.90113844080235,
+            "step_norm": 0.35742629369227874,
+            "subproblem": "subspace",
+            "trial_natural": [
+              -0.6905678573920345,
+              0.43823028217858917
+            ],
+            "value": 3.6122656674136717
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 5.3842861788521,
+            "hit_boundary": false,
+            "iteration": 5,
+            "note": null,
+            "radius": 0.5,
+            "rho": 1.2221878934425718,
+            "step_norm": 0.11392150659106641,
+            "subproblem": "subspace",
+            "trial_natural": [
+              -0.58978433834646,
+              0.3401165554323522
+            ],
+            "value": 3.007430405138591
+          },
+          {
+            "accepted": false,
+            "gradient_norm": 2.5843177388049416,
+            "hit_boundary": false,
+            "iteration": 6,
+            "note": null,
+            "radius": 0.5,
+            "rho": -0.6467093033121365,
+            "step_norm": 0.3933080167206743,
+            "subproblem": "subspace",
+            "trial_natural": [
+              -0.27038046255824366,
+              -0.027202870858297035
+            ],
+            "value": 2.5333880025142816
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 2.5843177388049416,
+            "hit_boundary": true,
+            "iteration": 7,
+            "note": null,
+            "radius": 0.09832700418016857,
+            "rho": 1.057637039197808,
+            "step_norm": 0.09832700418016857,
+            "subproblem": "subspace",
+            "trial_natural": [
+              -0.5052052784303893,
+              0.2534898274613152
+            ],
+            "value": 2.5333880025142816
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 1.8063391017736854,
+            "hit_boundary": true,
+            "iteration": 8,
+            "note": null,
+            "radius": 0.19665400836033714,
+            "rho": 0.884348174024786,
+            "step_norm": 0.19665400836033714,
+            "subproblem": "subspace",
+            "trial_natural": [
+              -0.3333475467034499,
+              0.08609446557083933
+            ],
+            "value": 2.2659465768334917
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 3.557168735689806,
+            "hit_boundary": false,
+            "iteration": 9,
+            "note": null,
+            "radius": 0.3933080167206743,
+            "rho": 1.2511268591985223,
+            "step_norm": 0.14739520960139005,
+            "subproblem": "subspace",
+            "trial_natural": [
+              -0.18651756131494227,
+              0.014170233293151688
+            ],
+            "value": 1.8404463551443038
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 2.9340522369816537,
+            "hit_boundary": false,
+            "iteration": 10,
+            "note": null,
+            "radius": 0.3933080167206743,
+            "rho": 1.169657510669843,
+            "step_norm": 0.16835246908488144,
+            "subproblem": "subspace",
+            "trial_natural": [
+              -0.02174935975937556,
+              -0.026255788380786856
+            ],
+            "value": 1.450336455412712
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 3.037901600866007,
+            "hit_boundary": false,
+            "iteration": 11,
+            "note": null,
+            "radius": 0.3933080167206743,
+            "rho": 1.3010327599780565,
+            "step_norm": 0.14669272257662758,
+            "subproblem": "subspace",
+            "trial_natural": [
+              0.11057316370753642,
+              -0.005555883068824777
+            ],
+            "value": 1.1154147522295
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 2.2281089604801054,
+            "hit_boundary": false,
+            "iteration": 12,
+            "note": null,
+            "radius": 0.3933080167206743,
+            "rho": 1.1063968795617802,
+            "step_norm": 0.20421134813603842,
+            "subproblem": "subspace",
+            "trial_natural": [
+              0.2771359831292626,
+              0.048581172873272196
+            ],
+            "value": 0.8227011434793001
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 3.1048324175069295,
+            "hit_boundary": false,
+            "iteration": 13,
+            "note": null,
+            "radius": 0.3933080167206743,
+            "rho": 1.2730910414683463,
+            "step_norm": 0.08940343356627423,
+            "subproblem": "subspace",
+            "trial_natural": [
+              0.3698504274431833,
+              0.12705836255113895
+            ],
+            "value": 0.6021871773516716
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 1.3736263471865628,
+            "hit_boundary": false,
+            "iteration": 14,
+            "note": null,
+            "radius": 0.3933080167206743,
+            "rho": 0.472566663029603,
+            "step_norm": 0.17780049288808636,
+            "subproblem": "subspace",
+            "trial_natural": [
+              0.5610126493934557,
+              0.27741103172788906
+            ],
+            "value": 0.406557673435401
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 4.750679814035262,
+            "hit_boundary": false,
+            "iteration": 15,
+            "note": null,
+            "radius": 0.3933080167206743,
+            "rho": 1.0356043133407982,
+            "step_norm": 0.05385379612712834,
+            "subproblem": "subspace",
+            "trial_natural": [
+              0.5880451005953271,
+              0.34363145720865235
+            ],
+            "value": 0.3320191938129471
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 0.4342029633476443,
+            "hit_boundary": true,
+            "iteration": 16,
+            "note": null,
+            "radius": 0.3933080167206743,
+            "rho": 0.0767481236797569,
+            "step_norm": 0.39330801672067434,
+            "subproblem": "subspace",
+            "trial_natural": [
+              0.7547074230909675,
+              0.541523714122934
+            ],
+            "value": 0.17017581417086614
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 4.530513060047564,
+            "hit_boundary": false,
+            "iteration": 17,
+            "note": null,
+            "radius": 0.09832700418016857,
+            "rho": 1.011591563952955,
+            "step_norm": 0.039743629247027186,
+            "subproblem": "subspace",
+            "trial_natural": [
+              0.7677452164939051,
+              0.5883616203569387
+            ],
+            "value": 0.13890245320421094
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 0.20826954008575507,
+            "hit_boundary": true,
+            "iteration": 18,
+            "note": null,
+            "radius": 0.09832700418016857,
+            "rho": 1.0070493165221401,
+            "step_norm": 0.09832700418016854,
+            "subproblem": "subspace",
+            "trial_natural": [
+              0.7849135169872388,
+              0.6157143766510065
+            ],
+            "value": 0.05405700935958375
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 0.09914107444105431,
+            "hit_boundary": false,
+            "iteration": 19,
+            "note": null,
+            "radius": 0.19665400836033714,
+            "rho": 1.0028623997347157,
+            "step_norm": 0.11829333375900877,
+            "subproblem": "truncated",
+            "trial_natural": [
+              0.799245675849362,
+              0.6385820472200996
+            ],
+            "value": 0.04627624661434474
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 0.044590459899363194,
+            "hit_boundary": false,
+            "iteration": 20,
+            "note": null,
+            "radius": 0.19665400836033714,
+            "rho": 1.0001218272042034,
+            "step_norm": 0.026117616866563068,
+            "subproblem": "truncated",
+            "trial_natural": [
+              0.7999622837924681,
+              0.6399389310651029
+            ],
+            "value": 0.0403067762542262
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 0.003885891441455467,
+            "hit_boundary": false,
+            "iteration": 21,
+            "note": null,
+            "radius": 0.19665400836033714,
+            "rho": 1.0000000272669942,
+            "step_norm": 0.0061403652775944865,
+            "subproblem": "truncated",
+            "trial_natural": [
+              0.7999999925679253,
+              0.6399999866542081
+            ],
+            "value": 0.040015087958004264
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 0.000054524408378878635,
+            "hit_boundary": false,
+            "iteration": 22,
+            "note": null,
+            "radius": 0.19665400836033714,
+            "rho": 1.0000000086185494,
+            "step_norm": 0.00008620944834458157,
+            "subproblem": "subspace",
+            "trial_natural": [
+              0.7999999999999972,
+              0.639999999999993
+            ],
+            "value": 0.040000002972830136
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 3.397987560081033e-8,
+            "hit_boundary": false,
+            "iteration": 23,
+            "note": null,
+            "radius": 0.19665400836033714,
+            "rho": 1.007211538461798,
+            "step_norm": 5.372690074833657e-8,
+            "subproblem": "subspace",
+            "trial_natural": [
+              0.8,
+              0.6400000000000001
+            ],
+            "value": 0.04000000000000114
+          }
+        ],
+        "natural": [
+          0.8,
+          0.6400000000000001
+        ],
+        "reason": "gradient_tolerance",
+        "value": 0.03999999999999998
+      },
+      "start": [
+        -1.2,
+        1.0
+      ],
+      "unit": [
+        1.0,
+        1.0
+      ],
+      "upper": [
+        0.8,
+        2.0
+      ]
+    },
+    {
+      "lower": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "problem": "nonnegative_least_squares",
+      "result": {
+        "converged": true,
+        "detail": null,
+        "evaluations": 9,
+        "gradient_norm": 2.058991736999492e-13,
+        "iterations": [
+          {
+            "accepted": true,
+            "gradient_norm": 3.979979716438779,
+            "hit_boundary": true,
+            "iteration": 0,
+            "note": null,
+            "radius": 1.0,
+            "rho": 0.9999999999999998,
+            "step_norm": 0.9243916235568221,
+            "subproblem": "subspace",
+            "trial_natural": [
+              0.570307595731333,
+              0.4601381042059023,
+              0.48807281858127927
+            ],
+            "value": 23.0
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 1.9734610760631142,
+            "hit_boundary": false,
+            "iteration": 1,
+            "note": null,
+            "radius": 2.0,
+            "rho": 0.9999999999999993,
+            "step_norm": 0.6518788861126723,
+            "subproblem": "subspace",
+            "trial_natural": [
+              0.36898042457132896,
+              0.19221710522099328,
+              0.22860527629346133
+            ],
+            "value": 11.121676746862937
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 0.9714688562027652,
+            "hit_boundary": false,
+            "iteration": 2,
+            "note": null,
+            "radius": 2.0,
+            "rho": 1.0000000000000024,
+            "step_norm": 0.46860772281120633,
+            "subproblem": "subspace",
+            "trial_natural": [
+              0.2985127012107049,
+              0.06264677196295712,
+              0.09233295891965854
+            ],
+            "value": 8.176562423361307
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 0.4863498503270037,
+            "hit_boundary": false,
+            "iteration": 3,
+            "note": null,
+            "radius": 2.0,
+            "rho": 0.9999999999999956,
+            "step_norm": 0.37147133318812886,
+            "subproblem": "subspace",
+            "trial_natural": [
+              0.3145368618097897,
+              0.00914660982916056,
+              0.01969553524046727
+            ],
+            "value": 7.426572620021344
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 0.20339324392141162,
+            "hit_boundary": false,
+            "iteration": 4,
+            "note": null,
+            "radius": 2.0,
+            "rho": 1.000000000000004,
+            "step_norm": 0.20599350548242357,
+            "subproblem": "truncated",
+            "trial_natural": [
+              0.3329902394098373,
+              0.00019680441351436345,
+              0.00042378196230629175
+            ],
+            "value": 7.2081590451962425
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 0.02971518917672508,
+            "hit_boundary": false,
+            "iteration": 5,
+            "note": null,
+            "radius": 2.0,
+            "rho": 1.0000000000009344,
+            "step_norm": 0.030743340620599992,
+            "subproblem": "truncated",
+            "trial_natural": [
+              0.3333331619292288,
+              9.040002216391982e-8,
+              2.6906307790895137e-7
+            ],
+            "value": 7.167549858173833
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 0.0006928177530195561,
+            "hit_boundary": false,
+            "iteration": 6,
+            "note": null,
+            "radius": 2.0,
+            "rho": 0.9999999969643844,
+            "step_norm": 0.0007637576322444019,
+            "subproblem": "truncated",
+            "trial_natural": [
+              0.33333333333324733,
+              2.4323319736337088e-14,
+              1.274757874963126e-13
+            ],
+            "value": 7.166667146663199
+          },
+          {
+            "accepted": true,
+            "gradient_norm": 4.2922045642587407e-7,
+            "hit_boundary": false,
+            "iteration": 7,
+            "note": null,
+            "radius": 2.0,
+            "rho": 1.0055464422513565,
+            "step_norm": 5.168299864178329e-7,
+            "subproblem": "subspace",
+            "trial_natural": [
+              0.33333333333333337,
+              3.0986456357081344e-27,
+              3.516426371113182e-26
+            ],
+            "value": 7.166666666666852
+          }
+        ],
+        "natural": [
+          0.33333333333333337,
+          3.0986456357081344e-27,
+          3.516426371113182e-26
+        ],
+        "reason": "gradient_tolerance",
+        "value": 7.166666666666667
+      },
+      "start": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "unit": [
+        1.0,
+        2.0,
+        0.5
+      ],
+      "upper": [
+        null,
+        null,
+        4.0
+      ]
+    }
+  ]
+}

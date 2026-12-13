@@ -1027,6 +1027,13 @@
         "converged": {
           "type": "boolean"
         },
+        "declared_bounds": {
+          "description": "Each estimated coordinate a conventional trust region's declared box holds at one of its\nsides (`estimate_at_declared_bound`, issue #413); the uncertainty is then unavailable.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "detail": {
           "type": [
             "string",

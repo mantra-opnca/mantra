@@ -85,7 +85,10 @@ crates/
                        lower modes (#400, `structured_two_start.rs`; single-level: `two_start.rs`,
                        `episode.rs`); each
                        result keeps its own type
-                       behind a `latent_structure` tag (`AnyFitResult`) that every reader routes by
+                       behind a `latent_structure` tag (`AnyFitResult`) that every reader routes by;
+                       `conventional_trust_region.rs` (#413): `rtr`'s declared Coleman-Li step over a
+                       box, resolved by the population searches' box resolver (`chart_box.rs`), taken
+                       by `trust_region.rs` on every structure and by `rtr_core`
   mantra-interop       rebinding plus atomic, hash-verified run bundles
   mantra-jobs          the job contract (#189, docs/job-contract.md): the three records of a job directory, the
                        state as a function of the files present, the bounded progress tail, the jobs root rule,

@@ -269,6 +269,17 @@ fits its best-scored starts, never a failed one, and its declared `same_optimum_
 one optimum or two). Every draw is
 keyed per `(seed, run, restart, generation, operator, index)`, results are bitwise thread-invariant,
 and an independent NumPy oracle replays every update. `validation/global_start` is the evidence.
+A trust-region step other than `rtr`'s own is declared, never chosen from a numerical failure
+(issue #413, `docs/conventional-trust-region.md`): `FitConfig::trust_region_step = conventional`
+takes Coleman and Li's interior step over a declared box of chart coordinates, in chart units, and
+is named in the result's optimizer (`[trust_region=conventional]`); the default is `rtr`'s step,
+byte-identical. A start outside the box is refused, never clipped. The step stops on the scaled
+metric gradient norm, which vanishes at an optimum on a side, so a converged fit may sit at one:
+an estimate within `1e-3` of its unit from a declared side is named `estimate_at_declared_bound`
+and its uncertainty is not qualified, because the box, not the data, holds it. A matrix-free
+Hessian too expensive to form whole, the intrinsic Hessian, a segmented plan and a mixture's
+fitted class weights refuse it by name. `crates/mantra-fit/tests/conventional_trust_region_fit.rs`
+and `validation/conventional_trust_region/oracle.py` are the evidence.
 A **causal exposure-response analysis** (issue #281, `docs/causal-er.md`, `mantra-causal-er`, `mantra
 causal-er`) is a `mantra.causal-er-request/v1alpha1` beside a popPK package, its single-level fit and the
 events: the average causal exposure-response curve (ACERC) under constant static exposure histories by the

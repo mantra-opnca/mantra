@@ -1300,6 +1300,17 @@ impl TrustRegionProblem for RtrProblem<'_> {
     fn reuse_hessian_products(&self) -> bool {
         self.hessian_action.apply_is_expensive()
     }
+    fn conventional_geometry(
+        &self,
+        request: &crate::ConventionalTrustRegion,
+    ) -> Result<crate::StepGeometry> {
+        crate::trust_region::plan_chart_geometry(
+            mantra_engine::LatentStructure::SingleLevel,
+            &self.run.model,
+            &self.point,
+            request,
+        )
+    }
 
     fn evaluate(&mut self, mut point: Vec<f64>) -> Result<RtrCandidate> {
         crate::canonicalize_fixed_coordinates(&self.run.model, &mut point);

@@ -1207,6 +1207,9 @@
   "model-discrimination-study": {
    "class": "record",
    "note": "issue #238: calibrated two-model discrimination by simulation and refitting, its accelerators and the geometry audit (protocol.json)"
+  },
+  "conventional-trust-region": {
+   "class": "core"
   }
  }
 }

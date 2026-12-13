@@ -1,0 +1,52 @@
+{
+  "checks": [
+    {
+      "accepted": 22,
+      "distance_to_optimum": 1.1102230246251565e-16,
+      "failures": [],
+      "iterations": 24,
+      "kind_ties": 0,
+      "kinds": {
+        "gradient": 0,
+        "subspace": 21,
+        "truncated": 3
+      },
+      "passed": true,
+      "problem": "rosenbrock_box",
+      "ratios_unresolved": 1,
+      "reason": "gradient_tolerance",
+      "worst_relative": {
+        "measure": 2.0557689216256226e-16,
+        "radius": 1.6653345369377348e-16,
+        "ratio": 2.1094237467877974e-15,
+        "step": 1.1657341758564144e-15,
+        "step_norm": 1.1102230246251565e-15
+      }
+    },
+    {
+      "accepted": 8,
+      "distance_to_optimum": 5.551115123125783e-17,
+      "failures": [],
+      "iterations": 8,
+      "kind_ties": 1,
+      "kinds": {
+        "gradient": 0,
+        "subspace": 5,
+        "truncated": 3
+      },
+      "passed": true,
+      "problem": "nonnegative_least_squares",
+      "ratios_unresolved": 1,
+      "reason": "gradient_tolerance",
+      "worst_relative": {
+        "measure": 1.1251532022510995e-16,
+        "radius": 0.0,
+        "ratio": 2.0119461652197807e-12,
+        "step": 1.3877787807814457e-14,
+        "step_norm": 1.099120794378905e-14
+      }
+    }
+  ],
+  "passed": true,
+  "schema": "mantra.conventional-trust-region-oracle/v1alpha1"
+}

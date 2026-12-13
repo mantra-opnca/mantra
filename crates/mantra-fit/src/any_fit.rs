@@ -628,7 +628,7 @@ pub fn fit_resolved(
         );
         return Ok(result);
     }
-    Ok(match resolved {
+    let mut result = match resolved {
         AnyFitConfig::SingleLevel { optimizer, config } => AnyFitResult::SingleLevel(Box::new(
             fit_with_optimizer(*optimizer, plan, population, policy, config)?,
         )),
@@ -652,7 +652,24 @@ pub fn fit_resolved(
                 plan, population, policy, config,
             )?))
         }
-    })
+    };
+    // Issue #413: a declared step other than rtr's own is named with the optimizer (a
+    // single-level fit's is named where it is dispatched).
+    let step = &resolved.fit_config().trust_region_step;
+    if let (crate::TrustRegionStep::Conventional(request), false) =
+        (step, matches!(resolved, AnyFitConfig::SingleLevel { .. }))
+    {
+        result.name_trust_region_step(step.label());
+        for line in crate::conventional_trust_region::plan_declared_bound_diagnostics(
+            resolved.latent_structure(),
+            plan,
+            result.model(),
+            request,
+        )? {
+            result.push_diagnostic(line);
+        }
+    }
+    Ok(result)
 }
 
 /// Research only (issue #314): [`fit_any`] of a structured plan with any line-search optimizer,
@@ -986,6 +1003,11 @@ impl AnyFitResult {
             r.boundary_diagnostics.insert(0, statement);
             r.global_search = Some(Box::new(report));
         })
+    }
+
+    /// Names a declared trust-region step other than rtr's own with the optimizer (issue #413).
+    pub(crate) fn name_trust_region_step(&mut self, label: &str) {
+        each!(self, r => r.optimizer = format!("{}[trust_region={label}]", r.optimizer))
     }
 
     /// Adds a boundary diagnostic.

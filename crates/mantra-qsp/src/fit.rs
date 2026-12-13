@@ -234,7 +234,16 @@ fn fit_likelihood(
         scale: ObjectiveScale::NegativeLogLikelihood,
         reduction_unit: REDUCTION_UNIT.into(),
         evaluated_as: Some(mantra_model::FIXED_EFFECTS_LIKELIHOOD_NAME.into()),
-        optimizer: optimizer.name().into(),
+        // As the cost's header names it (issue #413).
+        optimizer: if request.trust_region_step.is_default() {
+            optimizer.name().into()
+        } else {
+            format!(
+                "{}[trust_region={}]",
+                optimizer.name(),
+                request.trust_region_step.label()
+            )
+        },
         protocol: protocol.id.clone(),
     };
 
@@ -416,10 +425,32 @@ fn fit_residual_cost(
         measurements,
         LedgerPoint::Reported,
     )?;
+    // Issue #413: a coordinate the declared box holds at a side has no covariance the cost's
+    // curvature there describes.
+    let declared_bounds = match &geometry {
+        Some(geometry) => mantra_fit::declared_bound_diagnostics(
+            &compiled.plan.fixed_coordinate_labels(),
+            &optimum.coordinates,
+            geometry,
+        )?,
+        None => Vec::new(),
+    };
     let (metric_spectrum, uncertainty) = if reported.failures.is_empty() {
         let at = cost.evaluate(&optimum.coordinates)?;
         let (spectrum, uncertainty) =
             crate::wrc::uncertainty(&reported_plan, &at, variance_meaning)?;
+        let uncertainty = match uncertainty {
+            WrcUncertainty::Covariance { .. } if !declared_bounds.is_empty() => {
+                WrcUncertainty::Unavailable {
+                    reason: format!(
+                        "estimate_at_declared_bound: {} estimated coordinate(s) at a side of \
+                         the conventional trust region's declared box (issue #413)",
+                        declared_bounds.len()
+                    ),
+                }
+            }
+            other => other,
+        };
         (Some(spectrum), uncertainty)
     } else {
         (
@@ -444,6 +475,7 @@ fn fit_residual_cost(
         line_search_iterations: optimum.line_search_iterations,
         search,
         metric_spectrum,
+        declared_bounds,
         uncertainty,
     };
     Ok(QspFitResult {

@@ -1912,6 +1912,25 @@ enum Command {
         /// declares, and put in the searched chart coordinates before the fit.
         #[arg(long, requires = "search_request")]
         search_project: Option<PathBuf>,
+        /// Issue #413: the trust-region step `rtr` takes, on a plan of any latent structure but
+        /// a segmented one. `riemannian` (the default) is rtr's own: the truncated
+        /// conjugate-gradient solve in the fit's metric, unchanged bit for bit. `conventional` is
+        /// Coleman and Li's interior trust region over a declared box of chart coordinates
+        /// (`--trust-region-bounds`), in chart units, with fides's acceptance and radius rules;
+        /// it stops on the scaled gradient, which vanishes at an optimum on a side. The result's
+        /// optimizer names it (`[trust_region=conventional]`), a coordinate the box holds at a
+        /// side is named `estimate_at_declared_bound` and leaves the uncertainty unqualified,
+        /// and every other optimizer refuses it by name. See `docs/conventional-trust-region.md`.
+        #[arg(long, default_value = "riemannian", value_parser = ["riemannian", "conventional"])]
+        trust_region_step: String,
+        /// Issue #413: the box and units of `--trust-region-step conventional`, a JSON document
+        /// `{"bounds": [...], "scales": [...]}`: each bound a chart coordinate's label with an
+        /// `absolute` or `offset` range (a population search's coordinate box), each scale the
+        /// unit of an unbounded coordinate with none of its own. A coordinate not named is
+        /// unbounded; absent, every coordinate is. A start not strictly inside is refused, never
+        /// clipped.
+        #[arg(long)]
+        trust_region_bounds: Option<PathBuf>,
         /// Issue #368: a group-LASSO request, required by `--optimizer group-lasso` and refused
         /// for every other optimizer: groups of real-domain fixed effects, the penalty `lambda`,
         /// each group's weight (the root of its size unless given) and each parameter's unit.
@@ -7659,6 +7678,8 @@ fn run(
             output_trace_request,
             search_request,
             search_project,
+            trust_region_step,
+            trust_region_bounds,
             group_lasso_request,
             population_objective,
             first_order_information,
@@ -7714,6 +7735,8 @@ fn run(
                 && support_request.is_none()
                 && segmentation_request.is_none()
                 && search_request.is_none()
+                && trust_region_step == "riemannian"
+                && trust_region_bounds.is_none()
                 && group_lasso_request.is_none()
                 && population_prior.is_none();
             let stage_request: Option<fit::pipeline::StageFitRequest> =
@@ -7837,9 +7860,24 @@ fn run(
                     "the fit's parameter uncertainty",
                 ));
             }
+            // Issue #413: the box is read before the fit, so a malformed one fails in seconds.
+            let trust_region_step = match (trust_region_step.as_str(), &trust_region_bounds) {
+                ("conventional", bounds) => {
+                    fit::TrustRegionStep::Conventional(match bounds.as_deref() {
+                        Some(path) => read_json(path)?,
+                        None => fit::ConventionalTrustRegion::default(),
+                    })
+                }
+                (_, Some(_)) => anyhow::bail!(
+                    "--trust-region-bounds declares the box of `--trust-region-step \
+                     conventional`; rtr's own step takes no box (issue #413)"
+                ),
+                (_, None) => fit::TrustRegionStep::Riemannian,
+            };
             let config = fit::FitConfig {
                 global_search,
                 group_lasso,
+                trust_region_step,
                 fisher_rao,
                 iterative_two_stage,
                 saem,

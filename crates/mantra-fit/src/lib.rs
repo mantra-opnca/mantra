@@ -212,8 +212,9 @@ pub use config::{
     AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR,
 };
 pub use conventional_trust_region::{
-    resolve_geometry, BoundSide, ConventionalTrustRegion, CoordinateScale, StepGeometry,
-    TrustRegionStep,
+    declared_bound_diagnostics, resolve_geometry, BoundSide, ConventionalTrustRegion,
+    CoordinateScale, StepGeometry, TrustRegionStep, AT_DECLARED_BOUND_WITHIN,
+    CONVENTIONAL_TRUST_REGION_SCHEMA,
 };
 pub(crate) use derivatives::*;
 pub(crate) use descent::*;

@@ -319,6 +319,18 @@ uncertainty-failure-full:
     python3 validation/scripts/render_uncertainty_failure.py . --mode full
     python3 validation/scripts/verify_uncertainty_failure.py . --mode full
 
+# Issue #413: rtr's declared conventional (Coleman-Li) trust-region step. The analytic traces replayed by an
+# independent NumPy oracle, then rtr with and without the step on the single-level fixture and on each structure's
+# cohort, a side that cuts the optimum off, and the wide box's fit at 1, 2 and 8 threads; renders and verifies
+# validation/conventional_trust_region/README.md. Seconds; needs the release examples (`just validation` builds them).
+conventional-trust-region:
+    mkdir -p validation/conventional_trust_region/reports
+    ./target/release/examples/conventional_trust_region_trace validation/conventional_trust_region/reports/trace.json
+    python3 validation/conventional_trust_region/oracle.py validation/conventional_trust_region/reports/trace.json --report validation/conventional_trust_region/reports/oracle.json
+    ./target/release/examples/conventional_trust_region_population .
+    python3 validation/scripts/render_conventional_trust_region.py . --mode full
+    python3 validation/scripts/verify_conventional_trust_region.py . --mode full
+
 # Issue #286: saddle audits and curvature-guided resets. The production controller on analytic objectives with
 # known stationary points, the exchange-symmetric saddle of validation/uncertainty_failure (S3) escaped under every
 # supported optimizer against independently started reference fits, the S0/S1/S2 controls, an independent NumPy
@@ -2598,6 +2610,9 @@ validation-serial:
     # commit: `just check-r`), with the refusals and the coverage matrix. About half a minute.
     python3 validation/scripts/document_authoring.py .
     python3 validation/scripts/verify_document_authoring.py .
+    just conventional-trust-region
+    python3 validation/scripts/render_conventional_trust_region.py . --mode full --check
+    python3 validation/scripts/verify_conventional_trust_region.py . --mode full
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/check_denominator_conservation.py .

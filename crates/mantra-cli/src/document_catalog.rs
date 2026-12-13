@@ -355,6 +355,12 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             fit::posterior_sampling::held_out::HELD_OUT_DENSITY_SCHEMA,
             "MANTRA held-out predictive density report: posterior predictive or plug-in (issue #379)",
         )?,
+        reg::<fit::ConventionalTrustRegion>(
+            Role::Input,
+            "conventional-trust-region",
+            fit::CONVENTIONAL_TRUST_REGION_SCHEMA,
+            "MANTRA box and units of rtr's conventional trust-region step (issue #413)",
+        )?,
         reg::<fit::group_lasso::GroupLassoRequest>(
             Role::Input,
             "group-lasso-request",
