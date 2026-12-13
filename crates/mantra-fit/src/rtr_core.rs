@@ -573,20 +573,7 @@ pub fn minimize_on_manifold_with(
     supported_charts(manifold)?;
     if let CoreStep::Conventional(geometry) = core_step {
         let z = start.coordinates()?;
-        if z.len() != geometry.unit.len() {
-            return Err(MantraError::Validation(format!(
-                "conventional trust region: the box has {} coordinates and the chart {}",
-                geometry.unit.len(),
-                z.len()
-            )));
-        }
-        if !geometry.strictly_contains(&z) {
-            return Err(MantraError::Validation(
-                "conventional trust region: start_outside_box: the start is not strictly inside \
-                 the declared box; a start is never clipped"
-                    .into(),
-            ));
-        }
+        geometry.require_start_inside(&z)?;
     }
     let fit_config = FitConfig {
         max_iterations: config.max_iterations,

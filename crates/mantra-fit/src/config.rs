@@ -320,6 +320,22 @@ impl FitConfig {
                     )));
                 }
             }
+            // The step is handed to the polish, and only rtr takes it: refused here, before any
+            // candidate is scored, not once per polish fit (issue #413).
+            if let Some(polish) = self
+                .global_search
+                .as_deref()
+                .and_then(|request| request.polish.as_ref())
+                .filter(|polish| polish.optimizer != crate::OptimizerKind::Rtr)
+                .filter(|_| !self.trust_region_step.is_default())
+            {
+                return Err(MantraError::Validation(format!(
+                    "trust_region_step = {} has no effect under {entry_point} polished by {}: \
+                     only rtr takes a trust-region step it can replace (issue #413)",
+                    self.trust_region_step.label(),
+                    polish.optimizer.spec().name
+                )));
+            }
             return Ok(());
         }
         self.stopping.validate_for(family, entry_point)?;

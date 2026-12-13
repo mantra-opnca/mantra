@@ -267,3 +267,50 @@ fn a_disagreeing_optimizer_is_refused() {
     assert!(wrc.iterations.is_empty());
     assert_eq!(search.polish[reported].reason, wrc.reason);
 }
+
+/// Issue #413: a search hands the conventional step to its `rtr` polish over one box, read at the
+/// package's values. Only each polish's own start must lie inside it, never the package's point:
+/// here `log_KON`'s package value lies below the box and every start inside it (the local
+/// multistart of the Fujita study stopped on this before every polish).
+#[test]
+fn a_search_polishes_under_a_box_that_holds_its_starts_but_not_the_package_point() {
+    let mut request = request("request-wrc.json", 2);
+    let search = request.global_search.as_mut().unwrap();
+    if let mantra_fit::global_search::SearchAlgorithm::Multistart(spec) = &mut search.algorithm {
+        spec.include_package_start = false;
+    }
+    search.budget.evaluations = STARTS;
+    let kon = search
+        .coordinates
+        .iter_mut()
+        .find(|coordinate| coordinate.label == "log_KON")
+        .unwrap();
+    kon.range = CoordinateRange::Offset([0.5, 1.0]);
+    request.trust_region_step =
+        mantra_fit::TrustRegionStep::Conventional(mantra_fit::ConventionalTrustRegion {
+            bounds: vec![CoordinateBox {
+                label: "log_KON".into(),
+                range: CoordinateRange::Offset([0.25, 2.0]),
+                scale: None,
+            }],
+            scales: Vec::new(),
+        });
+    let result = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &request,
+        &threads(2),
+    )
+    .unwrap();
+    assert_eq!(result.outcome, Outcome::Fitted);
+    assert_eq!(
+        result.header.optimizer,
+        "multistart[trust_region=conventional]"
+    );
+    let search = result.wrc.as_deref().unwrap().search.as_deref().unwrap();
+    assert_eq!(search.polish.len(), 2);
+    for polish in &search.polish {
+        assert!(polish.failure.is_none(), "{:?}", polish.failure);
+    }
+}

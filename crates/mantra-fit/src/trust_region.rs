@@ -282,13 +282,7 @@ pub(crate) fn run_trust_region_for<P: TrustRegionProblem>(
                 ));
             }
             let geometry = problem.conventional_geometry(request)?;
-            if !geometry.strictly_contains(problem.point()) {
-                return Err(MantraError::Validation(
-                    "conventional trust region: start_outside_box: the start is not strictly \
-                     inside the declared box; a start is never clipped"
-                        .into(),
-                ));
-            }
+            geometry.require_start_inside(problem.point())?;
             Some(geometry)
         }
     };

@@ -43,7 +43,15 @@ trust regions stalled at 3200 to 8700 with or without a box, MANTRA's Riemannian
 - **`mantra qsp fit`** (`docs/qsp.md`): the calibration request's `trust_region_step`, for
   `WeightedResidualCost`'s own trust region (`rtr_core`), its local fit and a population search's
   polishes alike, and for `DeterministicMechanisticLikelihood` through `mantra fit`'s path above.
-  The header's optimizer names it: `rtr[trust_region=conventional]`.
+  The header's optimizer names it: `rtr[trust_region=conventional]`, or
+  `multistart[trust_region=conventional]` and the like for a search.
+- **A population search** (`multistart`, `cma-es`, `gage`) takes the step only to hand it to an
+  `rtr` polish, under `mantra fit` and `mantra qsp fit` alike; a search with no polish or another
+  polish refuses it before any candidate is scored. The box is the search's: an `offset` side is
+  read from the searched package's value, as the search's own box is, so every polish reads the
+  same box from wherever the search started it (`anchored_at` writes each offset side absolute
+  before the polishes run). Only each polish's own start must lie inside it, never the package's
+  point.
 - **Refused by name.** Every optimizer other than `rtr`, a line-search polish included; a fit whose
   Hessian is a matrix-free action too expensive to form whole (`rtr`'s `apply_is_expensive`); the
   experimental intrinsic-Hessian fit (`fit_rtr_intrinsic_experimental`), whose step carries a
@@ -93,7 +101,9 @@ Refused by name, before any evaluation:
 - a side that is not finite, or a box with no interior;
 - a scale on a coordinate with a unit of its own (`unitless_real_coordinate` for a `real`
   coordinate with none);
-- a start that is not strictly inside the box (`start_outside_box`). A start is never clipped.
+- a start that is not strictly inside the box (`start_outside_box`), checked by each fit at the
+  point it starts from (`StepGeometry::require_start_inside`), not where the box is resolved: a
+  search's polish starts where the search put it. A start is never clipped.
 
 ## The step
 
@@ -180,7 +190,10 @@ is the same bytes at any thread count (`crates/mantra-qsp/tests/wrc.rs`, 1, 2 an
   - the option fits the demonstrator's cost to the Riemannian optimum where no side binds;
   - a side that cuts off the optimum holds the fit just inside it, named
     `estimate_at_declared_bound` with no covariance;
-  - a line-search optimizer, and a start outside the box, are refused by name.
+  - a line-search optimizer, and a start outside the box, are refused by name;
+  - a multistart polishes under a box that holds every start but not the package's point
+    (`crates/mantra-qsp/tests/search.rs`); the Fujita study's local multistart stopped on this
+    before the check moved to each fit's start.
 - Population fits (`crates/mantra-fit/tests/conventional_trust_region_fit.rs`):
   - under a box ten units wide the step reaches `rtr`'s own optimum within `1e-4` on the
     single-level fixture and on each structure's cohort (occasion, group, group with occasions,
@@ -190,6 +203,10 @@ is the same bytes at any thread count (`crates/mantra-qsp/tests/wrc.rs`, 1, 2 an
   - the fit is the same bytes at 1, 2 and 8 threads;
   - `lbfgs`, a start outside the box and a mixture's fitted class weights are refused by name,
     and a mixture with fixed weights is fitted.
+  - a multistart hands the step to its `rtr` polishes under an `offset` box read at the searched
+    package, which holds every start but not the package's point: each polish runs under the step
+    and ends inside that box. Read at each polish's own start, the box would refuse every polish.
+    A `lbfgs` polish is refused before any candidate is scored.
 - `mantra fit` (`crates/mantra-cli/tests/conventional_trust_region_cli.rs`): the box reaches the
   fit, a binding side is named, and a box without the step, the step under `lbfgs` and a malformed
   box are refused.

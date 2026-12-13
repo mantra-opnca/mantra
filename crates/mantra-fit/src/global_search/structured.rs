@@ -487,6 +487,10 @@ pub(crate) fn run_structured(
         polish.optimizer,
         FitConfig {
             global_search: None,
+            trust_region_step: crate::conventional_trust_region::anchored_at(
+                &config.trust_region_step,
+                &chart,
+            )?,
             ..config.clone()
         },
     );

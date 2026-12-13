@@ -599,6 +599,10 @@ pub(crate) fn run(
     // carried as optimizer state; each fit recomputes modes, metric, audits from scratch.
     let polish_config = FitConfig {
         global_search: None,
+        trust_region_step: crate::conventional_trust_region::anchored_at(
+            &config.trust_region_step,
+            &field,
+        )?,
         ..config.clone()
     };
     let representatives = polish_representatives(request, &report, &polish);

@@ -309,3 +309,100 @@ fn the_conventional_step_is_refused_where_it_cannot_be_taken() {
     )
     .unwrap();
 }
+
+/// A population search hands the step to its `rtr` polish. The box is the search's: an offset side
+/// is read from the searched package's value, so every polish reads the same box from wherever the
+/// search started it, and only each polish's own start must lie inside it. Here the package's own
+/// `log_CL` lies below the box and every start inside it: under a box read at each polish's start,
+/// or a start test at the package, every polish would be refused.
+#[test]
+fn a_search_hands_the_step_to_its_rtr_polish_under_the_searched_package_box() {
+    use mantra_fit::global_search::{
+        BoxPolicy, GlobalSearchRequest, HeldCoordinates, MultistartSpec, PolishSpec,
+        SearchAlgorithm, SearchBudget, GLOBAL_SEARCH_REQUEST_SCHEMA,
+    };
+    let search = |polish: OptimizerKind| GlobalSearchRequest {
+        schema_version: GLOBAL_SEARCH_REQUEST_SCHEMA.into(),
+        algorithm: SearchAlgorithm::Multistart(MultistartSpec {
+            starts: 4,
+            include_package_start: false,
+            same_optimum_radius: 1e-3,
+        }),
+        coordinates: vec![CoordinateBox {
+            label: "log_CL".into(),
+            range: CoordinateRange::Offset([0.5, 1.0]),
+            scale: None,
+        }],
+        held: HeldCoordinates::PackageValues,
+        box_policy: BoxPolicy::Reflect,
+        budget: SearchBudget { evaluations: 4 },
+        seed: 413,
+        stops: None,
+        inventory: None,
+        polish: Some(PolishSpec {
+            optimizer: polish,
+            representatives: 2,
+            alternative_optimum_tolerance: 1e-3,
+        }),
+    };
+    let side = vec![CoordinateBox {
+        label: "log_CL".into(),
+        range: CoordinateRange::Offset([0.25, 2.0]),
+        scale: None,
+    }];
+    let (plan, population) = fixture();
+    let run = |polish: OptimizerKind| {
+        let config = conventional(
+            &FitConfig {
+                global_search: Some(Box::new(search(polish))),
+                max_iterations: 60,
+                ..cohorts::config()
+            },
+            side.clone(),
+        );
+        fit_with_optimizer(
+            OptimizerKind::Multistart,
+            &plan,
+            &population,
+            &cohorts::policy(),
+            &config,
+        )
+    };
+    let result = run(OptimizerKind::Rtr).unwrap();
+    assert!(
+        result.optimizer.ends_with("[trust_region=conventional]"),
+        "{}",
+        result.optimizer
+    );
+    let report = result.global_search.as_deref().unwrap();
+    let polish = report.polish.as_ref().unwrap();
+    assert_eq!(polish.fits.len(), 2);
+    let package_cl = mantra_types::math::ln(
+        plan.model
+            .parameters
+            .iter()
+            .find(|parameter| parameter.id.0 == "CL")
+            .unwrap()
+            .value,
+    );
+    for fit in &polish.fits {
+        assert!(fit.failure.is_none(), "{:?}", fit.failure);
+        // The reported fit is the result itself, moved out of the report.
+        let fitted = fit.result.as_deref().unwrap_or(&result);
+        assert!(
+            fitted.optimizer.ends_with("[trust_region=conventional]"),
+            "{}",
+            fitted.optimizer
+        );
+        // Every polish stays inside the searched package's box, whatever it started from.
+        let cl = log_coordinate(fitted, "log_CL");
+        assert!(
+            cl > package_cl + 0.25 && cl < package_cl + 2.0,
+            "{cl} {package_cl}"
+        );
+    }
+
+    // A polish other than rtr takes no step the box could replace.
+    let error = run(OptimizerKind::Lbfgs).unwrap_err().to_string();
+    assert!(error.contains("trust_region_step"), "{error}");
+}

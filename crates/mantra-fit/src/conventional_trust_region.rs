@@ -138,10 +138,34 @@ impl StepGeometry {
     }
 
     /// Whether every coordinate of `x` is strictly inside its sides.
+    #[cfg(test)]
     pub(crate) fn strictly_contains(&self, x: &[f64]) -> bool {
         x.iter()
             .zip(self.lower.iter().zip(&self.upper))
             .all(|(&xi, (&lo, &hi))| xi > lo && xi < hi)
+    }
+
+    /// Refuses a fit's own start that is not strictly inside the box (`start_outside_box`),
+    /// naming the first coordinate outside it by its position in the step's order. A
+    /// start is never clipped. Each loop checks the point it starts from, not where the box is
+    /// resolved: a search's polishes start where the search put them, not at the package's point
+    /// the box is read against.
+    pub(crate) fn require_start_inside(&self, x: &[f64]) -> Result<()> {
+        if x.len() != self.unit.len() {
+            return Err(MantraError::Validation(format!(
+                "conventional trust region: the box has {} coordinates and the start {}",
+                self.unit.len(),
+                x.len()
+            )));
+        }
+        match (0..x.len()).find(|&i| !(x[i] > self.lower[i] && x[i] < self.upper[i])) {
+            None => Ok(()),
+            Some(i) => Err(MantraError::Validation(format!(
+                "conventional trust region: start_outside_box: the start puts coordinate {i} at \
+                 {}, not strictly inside its box [{}, {}]; a start is never clipped",
+                x[i], self.lower[i], self.upper[i]
+            ))),
+        }
     }
 }
 
@@ -206,12 +230,49 @@ pub enum BoundSide {
     Upper,
 }
 
+/// The step with every `offset` side written as the `absolute` side it names at `chart`'s point.
+/// A population search's polishes each start from their own point, and a box is the search's,
+/// read from the searched package's value as the search's own box is; anchored here, a polish
+/// reads the same box whatever it starts from. A label the chart does not hold is left as
+/// declared, for the polish's resolver to refuse by name.
+pub(crate) fn anchored_at(
+    step: &TrustRegionStep,
+    chart: &dyn crate::global_search::SearchChart,
+) -> Result<TrustRegionStep> {
+    let TrustRegionStep::Conventional(request) = step else {
+        return Ok(step.clone());
+    };
+    if !request.bounds.iter().any(|bound| {
+        matches!(
+            bound.range,
+            crate::global_search::CoordinateRange::Offset(_)
+        )
+    }) {
+        return Ok(step.clone());
+    }
+    let labels = chart.parameter_names()?;
+    let point = chart.coordinates()?;
+    let mut anchored = request.clone();
+    for bound in &mut anchored.bounds {
+        if let crate::global_search::CoordinateRange::Offset([low, high]) = bound.range {
+            if let Some(index) = labels.iter().position(|label| *label == bound.label) {
+                bound.range = crate::global_search::CoordinateRange::Absolute([
+                    point[index] + low,
+                    point[index] + high,
+                ]);
+            }
+        }
+    }
+    Ok(TrustRegionStep::Conventional(anchored))
+}
+
 /// Resolves a conventional trust region's box and units against `chart` (read at `plan`, the
 /// fit's start): every bounded coordinate's sides and unit, every declared scale, each other
 /// coordinate's chart unit. Refused by name: an unknown label, a coordinate named twice, a side
 /// that is not finite or a box with no interior, a scale on a coordinate with a unit of its own, a
-/// `real`-domain coordinate with no declared unit (`unitless_real_coordinate`), and a start that is
-/// not strictly inside the box (`start_outside_box`), which is never clipped.
+/// `real`-domain coordinate with no declared unit (`unitless_real_coordinate`). An offset side is
+/// read from the package's point; whether a fit's own start lies inside the box is its loop's check
+/// (`StepGeometry::require_start_inside`), since a search's polish starts elsewhere.
 pub fn resolve_geometry(
     chart: &dyn crate::global_search::SearchChart,
     plan: &mantra_model::ExecutableModelPlan,
@@ -290,13 +351,6 @@ pub fn resolve_geometry(
     for index in 0..n {
         if unit[index].is_nan() {
             unit[index] = coordinate_unit(context, &coordinates, index, &labels[index], None)?;
-        }
-        if !(start[index] > lower[index] && start[index] < upper[index]) {
-            return Err(MantraError::Validation(format!(
-                "conventional trust region: start_outside_box: the start puts {} at {}, not \
-                 strictly inside its box [{}, {}]; a start is never clipped",
-                labels[index], start[index], lower[index], upper[index]
-            )));
         }
     }
     Ok(StepGeometry { unit, lower, upper })
