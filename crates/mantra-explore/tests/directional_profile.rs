@@ -95,6 +95,7 @@ fn run(
         charts: vec!["identity".into(); 3],
         evaluand_description: "analytic quadratic plus a cubic in t".into(),
         gradient_objective: None,
+        objective_name: None,
         random_effect_treatment: "none".into(),
         objective,
         blocks: None,

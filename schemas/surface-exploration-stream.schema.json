@@ -105,7 +105,14 @@
         },
         "marginal_approximation": {
           "$ref": "#/$defs/MarginalApproximation",
-          "description": "The objective declaration the nll evaluand scores, resolved (`n = 1` is\n`LaplaceContinuous`)."
+          "description": "The request's objective declaration, resolved (`n = 1` is `LaplaceContinuous`): what the\nnll evaluand scores unless `objective_name` says otherwise."
+        },
+        "objective_name": {
+          "description": "The objective the points score where it is not `marginal_approximation`'s\n(`FixedEffectsLikelihood` for a plan with no random effect, a supplied objective's name);\nabsent otherwise, and in a stream written before it was recorded.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "request_sha256": {
           "description": "SHA-256 of the *parsed* request re-serialised canonically, so reformatting the request file\ndoes not matter but any change to its content does.",

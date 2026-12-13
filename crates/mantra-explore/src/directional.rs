@@ -229,6 +229,7 @@ pub fn directional_profile_on(
         charts: vec!["orthonormal_frame_of_chart_coordinates".into(); n],
         evaluand_description: ctx.evaluand_description.clone(),
         gradient_objective: ctx.gradient_objective.clone(),
+        objective_name: ctx.objective_name.clone(),
         random_effect_treatment: ctx.random_effect_treatment.clone(),
         objective: &objective,
         // The memo is keyed in the model's chart, where `objective` evaluates.

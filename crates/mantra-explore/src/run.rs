@@ -119,6 +119,10 @@ pub struct SurfaceContext<'a> {
     /// The objective the chart `gradient` differentiates, named in the `gradient_activity`
     /// summary. `None` is the plain-structure `LaplaceContinuous` implicit-adjoint gradient.
     pub gradient_objective: Option<String>,
+    /// The objective the points score, where it is not the request's `marginal_approximation`:
+    /// `FixedEffectsLikelihood` for a plan with no random effect (issues #389, #410), or a
+    /// supplied objective's own name (#329). `None` scores the declared approximation.
+    pub objective_name: Option<String>,
     pub random_effect_treatment: String,
     pub objective: &'a Scalar<'a>,
     /// What `objective`'s Laplace evaluations said of their blocks; `None` for a surface with no
@@ -352,6 +356,7 @@ pub(crate) fn with_surface_context<R>(
         anchor,
         charts,
         gradient_objective: agq_nodes.map(|_| objective_name.clone()),
+        objective_name: fixed_effects.then(|| objective_name.clone()),
         evaluand_description: match evaluand.kind {
             EvaluandKind::LaplaceContinuousObservedNll
             | EvaluandKind::AdaptiveGaussHermiteObservedNll
@@ -946,6 +951,7 @@ pub fn explore_surface_with(
         schema_version: POINT_STREAM_HEADER_SCHEMA.into(),
         request_sha256: canonical_request_sha256(request)?,
         marginal_approximation: request.marginal_approximation.resolve(),
+        objective_name: ctx.objective_name.clone(),
         anchor_kind: ctx.anchor_kind.clone(),
         anchor_coordinates: ctx.anchor.clone(),
     };

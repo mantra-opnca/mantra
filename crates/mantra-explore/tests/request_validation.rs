@@ -199,6 +199,7 @@ fn surface(request: &ExplorationRequest) -> Result<Exploration, String> {
         charts: vec!["identity".into(); 3],
         evaluand_description: "analytic quadratic".into(),
         gradient_objective: None,
+        objective_name: None,
         random_effect_treatment: "none".into(),
         objective: &quad,
         blocks: None,
@@ -491,6 +492,12 @@ fn a_plan_with_no_random_effect_is_explored_under_fixed_effects_likelihood() {
     .unwrap();
     let text = serde_json::to_string(&explored.report).unwrap();
     assert!(text.contains("FixedEffectsLikelihood"), "{text}");
+    // So is its point stream's header (`--points`), where `marginal_approximation` alone said
+    // `laplace_continuous`.
+    assert_eq!(
+        explored.header.objective_name.as_deref(),
+        Some("FixedEffectsLikelihood")
+    );
     assert!(!text.contains("LaplaceContinuous"), "{text}");
     assert!(!text.contains("conditional eta modes"), "{text}");
     let anchor = explored.report.anchor.value.unwrap();

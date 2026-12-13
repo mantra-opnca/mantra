@@ -9,7 +9,9 @@ Artifacts: `mantra.surface-exploration-request/v1alpha1`, `mantra.surface-explor
 and an NDJSON point table that is a separately hashed bundle artifact; the report carries only its row
 count and SHA-256. The table's first line is a stream header (`mantra.surface-exploration-stream/v1alpha1`:
 the canonical request hash, the resolved `marginal_approximation` declaration with its node count and grid
-factor, and the anchor kind and coordinates); every other line is a `mantra.surface-exploration-point/v1alpha1` row.
+factor, `objective_name` where the points score another objective (`FixedEffectsLikelihood` for a plan
+with no random effect, a supplied objective's own name; #412), and the anchor kind and coordinates). A
+resume compares the objective name too; every other line is a `mantra.surface-exploration-point/v1alpha1` row.
 
 ## Worked examples
 

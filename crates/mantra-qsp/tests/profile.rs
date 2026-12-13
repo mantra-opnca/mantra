@@ -210,8 +210,16 @@ fn the_likelihood_profile_is_named_and_reads_a_wilks_interval() {
         &policy(),
         lineage(),
     )
-    .unwrap()
-    .result;
+    .unwrap();
+    // The point stream's header names the objective its points score, never the request's
+    // default approximation alone.
+    let header = serde_json::to_string(&profiled.exploration.header).unwrap();
+    assert_eq!(
+        profiled.exploration.header.objective_name.as_deref(),
+        Some("DeterministicMechanisticLikelihood"),
+        "{header}"
+    );
+    let profiled = profiled.result;
     assert_eq!(profiled.anchor, ProfileAnchor::Fit);
     assert!(profiled.likelihood_scale);
     let text = serde_json::to_string(&profiled).unwrap();

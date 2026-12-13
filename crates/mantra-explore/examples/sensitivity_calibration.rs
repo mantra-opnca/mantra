@@ -42,6 +42,7 @@ fn main() {
         charts: vec!["identity".into(); d],
         evaluand_description: "analytic".into(),
         gradient_objective: None,
+        objective_name: None,
         random_effect_treatment: "none".into(),
         objective: &f,
         blocks: None,

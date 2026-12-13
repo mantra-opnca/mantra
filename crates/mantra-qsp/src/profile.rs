@@ -305,6 +305,7 @@ pub fn profile(
         charts,
         evaluand_description: description,
         gradient_objective: None,
+        objective_name: Some(name.into()),
         random_effect_treatment: "none: the model declares no random effect; one subject per \
                                   experiment and replicate"
             .into(),

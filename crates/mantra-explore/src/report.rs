@@ -30,9 +30,14 @@ pub struct StreamHeader {
     /// SHA-256 of the *parsed* request re-serialised canonically, so reformatting the request file
     /// does not matter but any change to its content does.
     pub request_sha256: String,
-    /// The objective declaration the nll evaluand scores, resolved (`n = 1` is
-    /// `LaplaceContinuous`).
+    /// The request's objective declaration, resolved (`n = 1` is `LaplaceContinuous`): what the
+    /// nll evaluand scores unless `objective_name` says otherwise.
     pub marginal_approximation: mantra_model::MarginalApproximation,
+    /// The objective the points score where it is not `marginal_approximation`'s
+    /// (`FixedEffectsLikelihood` for a plan with no random effect, a supplied objective's name);
+    /// absent otherwise, and in a stream written before it was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_name: Option<String>,
     pub anchor_kind: String,
     /// The anchor's chart coordinates: held nuisance coordinates take their values from here.
     pub anchor_coordinates: Vec<f64>,
@@ -54,6 +59,18 @@ impl StreamHeader {
                 "objective (marginal_approximation) {} in the stream vs {} in this request",
                 serde_json::to_string(&self.marginal_approximation).unwrap_or_default(),
                 serde_json::to_string(&current.marginal_approximation).unwrap_or_default()
+            ));
+        }
+        if self.objective_name != current.objective_name {
+            differences.push(format!(
+                "objective {} in the stream vs {} in this run",
+                self.objective_name
+                    .as_deref()
+                    .unwrap_or("(the declared approximation)"),
+                current
+                    .objective_name
+                    .as_deref()
+                    .unwrap_or("(the declared approximation)")
             ));
         }
         if self.request_sha256 != current.request_sha256 {
