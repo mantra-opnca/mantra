@@ -134,6 +134,17 @@ fn a_residual_cost_search_keeps_its_failed_starts_and_polishes_only_scored_ones(
     assert!(wrc.converged, "{:?}", wrc.detail);
     let reported = search.reported.unwrap();
     assert_eq!(search.polish[reported].cost, result.total);
+    // Each polish fit says why it stopped and what gradient it stopped at: the reported one's are
+    // the result's own.
+    for fit in search.polish.iter().filter(|fit| fit.failure.is_none()) {
+        assert!(fit.reason.is_some() && fit.iterations.is_some(), "{fit:?}");
+    }
+    assert_eq!(search.polish[reported].reason, wrc.reason);
+    assert_eq!(search.polish[reported].gradient_norm, wrc.gradient_norm);
+    assert_eq!(
+        search.polish[reported].iterations,
+        Some(wrc.iterations.len())
+    );
 
     let local = fit(
         &package(),

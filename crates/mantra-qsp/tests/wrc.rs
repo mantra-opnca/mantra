@@ -444,6 +444,78 @@ fn a_fit_of_no_iteration_is_read_back() {
     assert_eq!(serde_json::to_string(&read).unwrap(), text);
 }
 
+/// A declared `predicted_decrease_tolerance` stops the trust region where half the squared metric
+/// gradient norm is below it, and the result records it. At the start that half-square is
+/// `lambda0^2 / 2`: a tolerance of `0.6 lambda0^2` stops before any step, one of `0.4 lambda0^2`
+/// does not. Read as a bound on the norm itself instead of on its half-square, one of the two
+/// would go the other way unless `lambda0` happened to sit between them.
+#[test]
+fn a_declared_predicted_decrease_stops_the_fit() {
+    let run = |request: &QspCalibrationRequest| {
+        fit(
+            &package(),
+            &protocol(),
+            &measurements(),
+            request,
+            &threads(1),
+        )
+        .unwrap()
+        .wrc
+        .expect("a cost fit")
+    };
+    let mut probe = wrc_request();
+    probe.max_iterations = Some(1);
+    let first = run(&probe);
+    let lambda0 = first.iterations[0].gradient_norm;
+    assert!(lambda0.is_finite() && lambda0 > 0.0, "{lambda0}");
+    assert_eq!(first.predicted_decrease_tolerance, None);
+
+    let mut stops = wrc_request();
+    stops.predicted_decrease_tolerance = Some(0.6 * lambda0 * lambda0);
+    let stopped = run(&stops);
+    assert!(stopped.converged);
+    assert_eq!(
+        stopped.reason,
+        Some(mantra_fit::rtr_core::RtrCoreReason::GradientTolerance)
+    );
+    assert!(stopped.iterations.is_empty(), "{:?}", stopped.iterations);
+    assert_eq!(stopped.gradient_norm, Some(lambda0));
+    assert_eq!(
+        stopped.predicted_decrease_tolerance,
+        Some(0.6 * lambda0 * lambda0)
+    );
+
+    let mut steps = wrc_request();
+    steps.predicted_decrease_tolerance = Some(0.4 * lambda0 * lambda0);
+    let stepped = run(&steps);
+    assert!(stepped.iterations.iter().any(|i| i.accepted));
+    let last = stepped.gradient_norm.expect("a norm");
+    if stepped.converged {
+        assert!(0.5 * last * last < 0.4 * lambda0 * lambda0, "{last}");
+    }
+}
+
+/// The predicted-decrease test belongs to the cost's trust region: the likelihood objective
+/// refuses it by name, and a value that is not positive and finite is refused.
+#[test]
+fn a_predicted_decrease_tolerance_is_refused_where_it_means_nothing() {
+    let mut likelihood: QspCalibrationRequest =
+        serde_json::from_slice(&read("request.json")).unwrap();
+    likelihood.predicted_decrease_tolerance = Some(0.01);
+    let error = likelihood.validate().unwrap_err().to_string();
+    assert!(
+        error.contains("predicted_decrease_tolerance")
+            && error.contains("DeterministicMechanisticLikelihood"),
+        "{error}"
+    );
+    for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+        let mut request = wrc_request();
+        request.predicted_decrease_tolerance = Some(bad);
+        let error = request.validate().unwrap_err().to_string();
+        assert!(error.contains("positive and finite"), "{bad}: {error}");
+    }
+}
+
 /// From a start the data barely see (`KON` at `1e8`, where binding is instantaneous and the
 /// signal does not move with `log_KON`), `J'WJ` nearly vanishes along `log_KON`. The trust
 /// region's norm is that matrix under the fitters' ridge in chart units, so its first trial is

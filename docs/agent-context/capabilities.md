@@ -361,3 +361,43 @@ walk that reads only `document show`, holds each export to its target and its co
 build to the CLI's bytes, and holds the coverage matrix; `crates/mantra-document/tests/
 registered_type.rs` registers a type the builder has never seen. No moderated usability study was
 run, by owner decision; the scripted transcripts are the evidence.
+
+**QSP calibration across a protocol's experiments** (issue #329, slices 1 and 2 of five,
+`docs/qsp.md`, `mantra-qsp`, `mantra qsp compile|simulate|fit|profile`). Three analysis documents
+sit beside a package with no random effect. A protocol (`mantra.qsp-protocol/v1alpha1`) declares
+conditions, experiments with a calibration or validation split, interventions and outputs. A
+measurement set (`mantra.qsp-measurements/v1alpha1`) carries every record state. A calibration
+request (`mantra.qsp-calibration-request/v1alpha1`) declares the objective, held parameters,
+dependence, optimizer and search.
+
+- **Compile path.** The three documents compile to one ordinary event document: one subject per
+  experiment and replicate, conditions as declared covariates, loaded through the ordinary loader.
+  There is no override table and no grammar change.
+- **Two objectives, each named.**
+  - `DeterministicMechanisticLikelihood` runs the existing `FixedEffectsLikelihood` fit unchanged
+    on the compiled pair, bit for bit, inside a QSP envelope.
+  - `WeightedResidualCost` is new code (`wrc.rs`). It takes declared weights with three meanings,
+    is never called a log likelihood, and refuses censored records. Its trust region steps in the
+    fitters' chart-unit ridge and decides trials on a value-only solve (`rtr_core`'s
+    `trial_value`). It stops on a declared `predicted_decrease_tolerance` where the request gives
+    one (half the squared metric gradient norm below it), else on the trust region's own `1e-8`
+    norm test, which a noisy solve cannot meet; every polish records its reason and last norm.
+- **Results.** Every marginal-fit reader refuses a QSP result by name
+  (`deterministic_calibration.rs`). A failed calibration experiment leaves the total undefined and
+  is named; failures are never summed away.
+- **Ledger and searches.** The ledger regroups #225's terms by experiment and endpoint. Multistart
+  and the other population searches score candidates by a value-only solve.
+- **Profiles.** Profiles score the declared objective as the explorer's `supplied_objective`,
+  under its own name. A Wilks set is read only on a likelihood scale, and the likelihood's
+  residual SDs are profiled with the rest.
+- **Local rank** comes from the identifiability classifier on the observed Hessian or on `J'WJ`.
+- **Fitted view** (`qsp simulate --fit`, `plot qsp-fit`). Validation experiments are labelled
+  held-out protocol predictions. Bands are drawn only under a declared measurement law.
+- **Evidence.**
+  - `validation/qsp_calibration/`: a scipy oracle of the demonstrator for objectives, recovery,
+    the profile and bands.
+  - `just on-demand qsp-fujita`: the PEtab Fujita_SciSignal2010 benchmark, fetched at a pinned
+    commit, never committed. Its objective matches AMICI's recorded log likelihood, and its
+    multistart's reach is recorded as it came out.
+- **Open in #329:** reactions in the grammar, equilibration, the SBML/PEtab/SED-ML adapters,
+  virtual populations, Morris screening and adjoints.

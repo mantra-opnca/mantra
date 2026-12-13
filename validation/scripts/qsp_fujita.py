@@ -92,9 +92,17 @@ TOLERANCES = {
 }
 STARTS = 50
 REPRESENTATIVES = 10
-# Each polish's iteration budget: the trust region creeps along this model's curved valleys, a
-# few tenths of a cost unit per step, so a polish ends on its budget, reported as not converged.
+# Each fit's iteration budget: the trust region creeps along this model's curved valleys (#413).
 POLISH_ITERATIONS = 1000
+# The declared stop test (`predicted_decrease_tolerance`, cost units; `docs/qsp.md`, "When it
+# stops"): a fit is converged where the decrease a full step predicts, g'G^-1 g / 2, is below it.
+# Under these known-variance weights a cost unit is a log-likelihood unit, so this is about 0.5% of
+# the 1.92 a 95% profile interval spans. The trust region's own test (a norm below 1e-8, a
+# predicted decrease near 5e-17) is far below the cost's evaluation noise under SEARCH, about 3e-6:
+# in a run stopped before this one, the local fit ended on a collapsed radius after 975 iterations
+# with 3e-3 still predicted, and every polish could only end on its budget or a collapsed radius.
+# Chosen after that run, before this one.
+PREDICTED_DECREASE = 1e-2
 SEED = 2010
 LOWER, UPPER = 1e-8, 1e8
 # The local search's box: this many decades either side of each nominal value, inside the
@@ -427,11 +435,16 @@ def write_package(directory, name, values):
     (directory / name).write_text(json.dumps(model, indent=2) + "\n")
 
 
+def half_square(norm):
+    """The decrease a further full step predicts, g'G^-1 g / 2, from the metric gradient norm."""
+    return None if norm is None else 0.5 * norm * norm
+
+
 def search_run(root, directory, label, nominal, residuals, rows, sds, local):
     """One multistart under SEARCH, its best point evaluated again under TIGHT."""
     c = constant(sds)
     value = request(residuals, optimizer="multistart", global_search=multistart(nominal, local),
-                    max_iterations=POLISH_ITERATIONS)
+                    max_iterations=POLISH_ITERATIONS, predicted_decrease_tolerance=PREDICTED_DECREASE)
     searched, seconds = fit(root, directory, "unit.model.json", label, value, SEARCH, threads=8)
     search = searched["wrc"]["search"]
     totals = search["report"]["totals"]
@@ -451,6 +464,8 @@ def search_run(root, directory, label, nominal, residuals, rows, sds, local):
         "totals": {**{k: totals[k] for k in ("requested", "evaluated", "finite")}, "failed": totals.get("failed", {})},
         "polish": [
             {"candidate": f["candidate"], "start_cost": f["start_cost"], "converged": f["converged"],
+             "reason": f.get("reason"), "iterations": f.get("iterations"),
+             "predicted_decrease": half_square(f.get("gradient_norm")),
              "cost": f["cost"], "llh": None if f["cost"] is None else -(f["cost"] + c),
              "failure": f.get("failure")}
             for f in search["polish"]
@@ -492,6 +507,8 @@ def run(root):
             "tolerances": TOLERANCES,
             "declared_policy": TIGHT,
             "search_policy": SEARCH,
+            "predicted_decrease_tolerance": PREDICTED_DECREASE,
+            "polish_iterations": POLISH_ITERATIONS,
             "records": len(rows),
             "experiments": len({row["experiment"] for row in rows}),
             "parameters": len(nominal),
@@ -511,7 +528,8 @@ def run(root):
         # Fitted under SEARCH as the multistarts' polishes are, then evaluated again under TIGHT.
         # Fitted under TIGHT throughout, the same 1000 iterations ran past 35 minutes.
         local, seconds = fit(root, directory, "nominal.model.json", "local",
-                             request(residuals, max_iterations=POLISH_ITERATIONS), SEARCH)
+                             request(residuals, max_iterations=POLISH_ITERATIONS,
+                                     predicted_decrease_tolerance=PREDICTED_DECREASE), SEARCH)
         moved = estimates(local, nominal)
         write_package(directory, "local.best.model.json", moved)
         again, _ = fit(root, directory, "local.best.model.json", "local_declared",
@@ -523,6 +541,8 @@ def run(root):
             "oracle_llh_at_estimates": oracle_llh(directory, moved, rows, sds),
             "converged": local["wrc"]["converged"],
             "reason": local["wrc"]["reason"],
+            "iterations": len(local["wrc"]["iterations"]),
+            "predicted_decrease": half_square(local["wrc"].get("gradient_norm")),
             "spectrum": spectrum(again),
             "log_moves": {p: math.log(moved[p] / nominal[p]) for p in nominal},
             "seconds": round(seconds, 1),
@@ -565,6 +585,18 @@ def verify(report):
     for key in ("trajectories", "llh_vs_amici", "llh_vs_oracle", "oracle_confirms_local_fit"):
         if not o[key]:
             raise SystemExit(f"{REPORT}: `{key}` does not hold")
+    tolerance = report["predicted_decrease_tolerance"]
+    fits = [("local fit", report["local_fit"])] + [
+        (f"{key} polish from start {f['candidate']}", f)
+        for key in ("multistart", "local_multistart") for f in report[key]["polish"] if f["failure"] is None]
+    for name, f in fits:
+        # Converged means the declared test held; not converged means it ended on its budget or a
+        # collapsed radius with more than the tolerance still predicted, as the README says.
+        if f["converged"] and not (f["reason"] == "objective_plateau"
+                                   or (f["reason"] == "gradient_tolerance" and f["predicted_decrease"] < tolerance)):
+            raise SystemExit(f"{REPORT}: the {name} is converged without the declared test holding")
+        if not f["converged"] and f["reason"] not in ("max_iterations", "radius_collapsed"):
+            raise SystemExit(f"{REPORT}: the {name} stopped on `{f['reason']}`, which the README does not describe")
     for key in ("multistart", "local_multistart"):
         search = report[key]
         totals = search["totals"]
@@ -617,8 +649,9 @@ def block(report):
         f"and its point was evaluated again under the declared tolerances (log L "
         f"{number(-(local['cost_search_policy'] + objective['constant']))} under the search's). Run under the "
         f"declared tolerances throughout, the same 1000 iterations ran past 35 minutes and were stopped. "
-        f"It stopped with `{local['reason']}` (converged: {str(local['converged']).lower()}); "
-        f"`J'WJ` at the declared tolerances has numerical rank {local['spectrum']['numerical_rank']} of {report['parameters']} "
+        f"It stopped after {local['iterations']} iterations on `{local['reason']}` (converged: "
+        f"{str(local['converged']).lower()}), with {number(local['predicted_decrease'], 4)} of cost still "
+        f"predicted by a full step; `J'WJ` at the declared tolerances has numerical rank {local['spectrum']['numerical_rank']} of {report['parameters']} "
         f"({local['spectrum']['numerically_zero']} numerically zero).",
         "",
         f"Both multistarts searched under `{' '.join(report['search_policy'])}` (the declared tolerances "
@@ -631,6 +664,20 @@ def block(report):
         "",
         f"![Each polish's start and end against the published optimum](assets/{WATERFALL_FIGURE.name})",
         "",
+        f"**What \"converged\" means here.** Every fit above declares a stop test "
+        f"(`predicted_decrease_tolerance` {report['predicted_decrease_tolerance']:g}): it is converged where the "
+        f"decrease a full step predicts, g'G⁻¹g/2, falls below {report['predicted_decrease_tolerance']:g} of cost. "
+        f"Under these known-variance weights that is {report['predicted_decrease_tolerance']:g} log-likelihood "
+        f"units, about 0.5% of the 1.92 a 95% profile interval spans. A fit reported not converged ran out of "
+        f"its {report['polish_iterations']} iterations (`max_iterations`) or had its trust region collapse "
+        f"(`radius_collapsed`) first; the table gives the decrease it still predicted. That is a statement "
+        f"about the stop test, not necessarily a failed fit: the trust region creeps along this model's "
+        f"curved valleys (#413), and the cost's own evaluation noise under the search tolerances, about 3e-6, "
+        f"sets a floor below which no step is resolved. The trust region's default test, a gradient norm "
+        f"below 1e-8 (a predicted decrease near 5e-17), sits far below that floor: in a run stopped before "
+        f"this one, the local fit ended on a collapsed radius after 975 iterations with 3e-3 still predicted, "
+        f"and every polish could only end on its budget or a collapsed radius.",
+        "",
     ]
     for key, title in (("multistart", "Global multistart"), ("local_multistart", "Local multistart")):
         r = report[key]
@@ -639,9 +686,12 @@ def block(report):
             f"{sum(r['totals']['failed'].values())} failed; {r['seconds']:.0f} s.",
             "",
             table(
-                ["Start", "Start cost", "Converged", "log L", "Failure"],
-                ["---:", "---:", "---", "---:", "---"],
-                [[str(f["candidate"]), number(f["start_cost"], 2), "yes" if f["converged"] else "no", number(f["llh"], 4), f["failure"] or ""]
+                ["Start", "Start cost", "Converged", "Stopped on", "Iterations", "Predicted decrease left", "log L", "Failure"],
+                ["---:", "---:", "---", "---", "---:", "---:", "---:", "---"],
+                [[str(f["candidate"]), number(f["start_cost"], 2), "yes" if f["converged"] else "no",
+                  f"`{f['reason']}`" if f["reason"] else "", "" if f["iterations"] is None else str(f["iterations"]),
+                  "" if f["predicted_decrease"] is None else f"{f['predicted_decrease']:.1e}",
+                  number(f["llh"], 4), f["failure"] or ""]
                  for f in r["polish"]],
             ),
             "",

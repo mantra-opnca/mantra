@@ -108,6 +108,9 @@ Analysis requests and research capabilities:
 - **Tuning sweeps** (#176, `docs/tuning.md`, `mantra project tune`).
 - **Document authoring** (#384, `docs/document-authoring.md`, `mantra document`): every contract
   shown, checked by layer and built by typed operations or guided entry; never run, never defaulted.
+- **QSP calibration** (#329 slices 1-2, `docs/qsp.md`, `mantra qsp`): a protocol's experiments as
+  one compiled event document; `DeterministicMechanisticLikelihood` (the `FixedEffectsLikelihood`
+  fit, unchanged) or `WeightedResidualCost`, each named and refused by every marginal-fit reader.
 
 ## Scientific constraints
 

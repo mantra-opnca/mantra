@@ -34,6 +34,14 @@ pub struct QspCalibrationRequest {
     /// The optimizer's iteration budget; absent, the fitter's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_iterations: Option<usize>,
+    /// `WeightedResidualCost` only: a declared stop test for its trust region, in units of the
+    /// cost. A fit is converged where `g' G^-1 g / 2` falls below it: half the squared metric
+    /// gradient norm, `G` the trust region's metric (`J'WJ` under its chart-unit ridge), which is
+    /// the decrease a full step predicts under the quadratic model in that metric. Absent, the
+    /// trust region's own test, a norm below `1e-8`. Declare it above the cost's evaluation noise
+    /// at the solver tolerances used, or no fit can meet it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub predicted_decrease_tolerance: Option<f64>,
     /// A population search (`gage`, `cma-es`, `multistart`; `docs/global-start.md`), whose
     /// algorithm must agree with `optimizer`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -141,6 +149,23 @@ impl QspCalibrationRequest {
         }
         if let Some(held) = &self.held {
             held.validate()?;
+        }
+        if let Some(tolerance) = self.predicted_decrease_tolerance {
+            if !matches!(
+                self.objective,
+                ObjectiveDeclaration::WeightedResidualCost { .. }
+            ) {
+                return Err(MantraError::Unsupported(format!(
+                    "predicted_decrease_tolerance is a stop test of \
+                     {WEIGHTED_RESIDUAL_COST_NAME}'s trust region; \
+                     {DETERMINISTIC_MECHANISTIC_LIKELIHOOD_NAME} stops on its fitter's own tests"
+                )));
+            }
+            if !tolerance.is_finite() || tolerance <= 0.0 {
+                return Err(MantraError::Validation(format!(
+                    "predicted_decrease_tolerance must be positive and finite, not {tolerance}"
+                )));
+            }
         }
         if let ObjectiveDeclaration::WeightedResidualCost { weights, .. } = &self.objective {
             let mut seen = BTreeSet::new();

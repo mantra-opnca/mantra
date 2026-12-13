@@ -25,7 +25,7 @@ adjoint sensitivities are later slices of the same issue. Nothing here claims th
 | `MODEL` | a `mantra.model-package/v1alpha5` with **no random effect** (`"random_effects": []`): states, parameters, endpoints, residual laws. Conditions are read as covariates. |
 | `PROTOCOL` | `mantra.qsp-protocol/v1alpha1`: context of use, condition covariates and their values, experiments (condition, split, interventions, initial-state policy, requested outputs), endpoint units |
 | `MEASUREMENTS` | `mantra.qsp-measurements/v1alpha1`: one row per measured record, by experiment, replicate, endpoint and time, in one of the four record states |
-| `REQUEST` | `mantra.qsp-calibration-request/v1alpha1`: digests of the three above, the objective and its declarations, held parameters, dependence, failure policy, optimizer, stopping rule and optional population search |
+| `REQUEST` | `mantra.qsp-calibration-request/v1alpha1`: digests of the three above, the objective and its declarations, held parameters, dependence, failure policy, optimizer, stopping rule (`max_iterations`, and for the cost `predicted_decrease_tolerance`) and optional population search |
 | runtime flags | `--threads`, `--numerical-mode`, solver tolerances: runtime policy, never part of the model or the request, never changing a `strict` result |
 
 A protocol is independent of the model package, so one model can be tested against several
@@ -298,6 +298,21 @@ the identity with the Gaussian likelihood at tight tolerances. The covariance is
 $J^\top W J$ at the estimate with no ridge: a matrix short of full numerical rank gives no
 covariance (`unavailable`, naming its outcome), never a ridged one. Natural standard deviations are
 the chart's by the delta method.
+
+**When it stops.** The trust region is converged on its own test, a metric gradient norm
+$\lambda=\sqrt{g^\top G^{-1}g}$ below `1e-8` ($G$ its metric), unless the request declares
+`predicted_decrease_tolerance` $t$ in units of the cost. Then it is converged where
+$\lambda^2/2 < t$: the decrease a full step predicts under the quadratic model in its metric is
+below $t$. It stops otherwise on its iteration budget (`max_iterations`) or where its radius
+collapses, and is then reported not converged with its reason and its last $\lambda$. The default
+test is far below what a noisy solve can resolve. In the Fujita benchmark, solved at rtol `1e-8` and
+atol `1e-12`, the cost's own evaluation noise was about `3e-6`; the default test asks for a predicted
+decrease near `5e-17`, so every fit ended on its budget or a collapsed radius, with a remaining
+predicted decrease near `3e-3`. Declare $t$ above that noise and small against what the
+estimates are read for: under `known_inverse_variance` weights the cost is a negative log
+likelihood less a constant, and a 95% profile interval spans `1.92` of it. A likelihood request
+refuses the field by name; its fitter has its own tests. Each polish of a search records its
+reason, its last $\lambda$ and its iteration count.
 
 ## The result
 

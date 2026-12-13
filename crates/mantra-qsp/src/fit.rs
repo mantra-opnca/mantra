@@ -370,14 +370,14 @@ fn fit_residual_cost(
         return Ok(not_evaluable(header, &compiled, start, &not_read));
     }
 
+    let stopping = crate::wrc::WrcStopping {
+        max_iterations: request.max_iterations,
+        predicted_decrease_tolerance: request.predicted_decrease_tolerance,
+    };
     let (optimum, search) = match &request.global_search {
-        None => (
-            crate::wrc::minimize(&cost, &start_point, request.max_iterations)?,
-            None,
-        ),
+        None => (crate::wrc::minimize(&cost, &start_point, &stopping)?, None),
         Some(search_request) => {
-            let (optimum, search) =
-                crate::wrc::search(&cost, search_request, request.max_iterations)?;
+            let (optimum, search) = crate::wrc::search(&cost, search_request, &stopping)?;
             (optimum, Some(Box::new(search)))
         }
     };
@@ -412,6 +412,7 @@ fn fit_residual_cost(
         reason: optimum.reason,
         detail: optimum.detail,
         gradient_norm: optimum.gradient_norm,
+        predicted_decrease_tolerance: request.predicted_decrease_tolerance,
         iterations: optimum.iterations,
         search,
         metric_spectrum,

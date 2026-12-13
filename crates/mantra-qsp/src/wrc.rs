@@ -80,6 +80,10 @@ pub struct WrcFit {
     /// candidate, a search whose every polish failed). Never a NaN, which JSON cannot carry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gradient_norm: Option<f64>,
+    /// The request's declared stop test (`predicted_decrease_tolerance`, in cost units) the trust
+    /// region ran under; absent, it ran under its own gradient test.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub predicted_decrease_tolerance: Option<f64>,
     pub iterations: Vec<RtrCoreIteration>,
     /// The population search and its polish, where the request declared one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -456,20 +460,42 @@ pub struct WrcOptimum {
     pub iterations: Vec<RtrCoreIteration>,
 }
 
+/// What stops the cost's trust region: the request's iteration budget and its optional
+/// predicted-decrease test.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct WrcStopping {
+    pub max_iterations: Option<usize>,
+    /// Converged where `g' G^-1 g / 2` is below it (`QspCalibrationRequest::
+    /// predicted_decrease_tolerance`).
+    pub predicted_decrease_tolerance: Option<f64>,
+}
+
+impl WrcStopping {
+    /// The trust region's configuration: `g' G^-1 g / 2 < t` is its own test on the metric
+    /// gradient norm at `sqrt(2 t)`.
+    fn config(&self) -> RtrCoreConfig {
+        let mut config = RtrCoreConfig::default();
+        if let Some(max_iterations) = self.max_iterations {
+            config.max_iterations = max_iterations;
+        }
+        if let Some(tolerance) = self.predicted_decrease_tolerance {
+            config.gradient_tolerance = (2.0 * tolerance).sqrt();
+        }
+        config
+    }
+}
+
 /// Minimizes the cost from the chart coordinates `start`.
 pub fn minimize(
     cost: &WeightedResidualCost<'_>,
     start: &[f64],
-    max_iterations: Option<usize>,
+    stopping: &WrcStopping,
 ) -> Result<WrcOptimum> {
     let manifold = ProductManifold::new(vec![ManifoldFactor::Real {
         dimension: start.len(),
     }]);
     let point = ProductPoint::from_coordinates(&manifold, start)?;
-    let mut config = RtrCoreConfig::default();
-    if let Some(max_iterations) = max_iterations {
-        config.max_iterations = max_iterations;
-    }
+    let config = stopping.config();
     let result = minimize_on_manifold(&manifold, &mut Objective { cost }, &point, &config)?;
     Ok(WrcOptimum {
         coordinates: result.natural,
@@ -595,6 +621,16 @@ pub struct WrcPolishFit {
     pub start_cost: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub converged: Option<bool>,
+    /// Why its trust region stopped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<RtrCoreReason>,
+    /// Its metric gradient norm `sqrt(g' G^-1 g)` where it stopped; half its square is the
+    /// decrease a further full step predicts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gradient_norm: Option<f64>,
+    /// The trust-region iterations it ran.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub iterations: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost: Option<f64>,
     /// The fitted point in the searched coordinates.
@@ -610,7 +646,7 @@ pub struct WrcPolishFit {
 pub fn search(
     cost: &WeightedResidualCost<'_>,
     request: &GlobalSearchRequest,
-    max_iterations: Option<usize>,
+    stopping: &WrcStopping,
 ) -> Result<(WrcOptimum, WrcSearch)> {
     request.validate()?;
     if let Some(polish) = &request.polish {
@@ -664,7 +700,7 @@ pub fn search(
     let mut optima = Vec::new();
     let mut fits = Vec::new();
     for representative in &representatives {
-        let fitted = minimize(cost, &space.full(&representative.point), max_iterations)
+        let fitted = minimize(cost, &space.full(&representative.point), stopping)
             .and_then(|optimum| cost.evaluate(&optimum.coordinates).map(|at| (optimum, at)));
         match fitted {
             Ok((optimum, at)) => {
@@ -672,6 +708,9 @@ pub fn search(
                     candidate: representative.id,
                     start_cost: representative.value,
                     converged: Some(optimum.converged),
+                    reason: optimum.reason,
+                    gradient_norm: optimum.gradient_norm,
+                    iterations: Some(optimum.iterations.len()),
                     cost: Some(at.cost),
                     point: Some(
                         space
@@ -689,6 +728,9 @@ pub fn search(
                     candidate: representative.id,
                     start_cost: representative.value,
                     converged: None,
+                    reason: None,
+                    gradient_norm: None,
+                    iterations: None,
                     cost: None,
                     point: None,
                     failure: Some(error.to_string()),
