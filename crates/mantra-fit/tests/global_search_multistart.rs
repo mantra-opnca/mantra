@@ -319,3 +319,47 @@ fn a_malformed_multistart_request_is_refused_by_name() {
         "{error}"
     );
 }
+
+/// The reported polish is the lowest objective among those that returned, converged or not (#329):
+/// a polish that met its stop test on a plateau is never preferred to a lower one that ran out of
+/// iterations, and `selected` is the reported fit only where it met its own rule.
+#[test]
+fn the_lowest_polish_is_reported_whether_or_not_it_converged() {
+    let request = request(8, 3, 1e-3);
+    let polish = request.polish.clone().unwrap();
+    let space = SearchSpace::analytic(vec!["log_CL".into()], vec![-1.0], vec![1.0], vec![0.0]);
+    let (plateau, lower, other) = ([0.5], [-0.5], [0.9]);
+    fn summary(fit: Option<(bool, f64)>, point: &[f64]) -> PolishSummary<'_> {
+        PolishSummary {
+            fit,
+            point: Some(point),
+        }
+    }
+    let fits = [
+        summary(Some((true, 10262.0)), &plateau),
+        summary(Some((false, 650.0)), &lower),
+        PolishSummary {
+            fit: None,
+            point: None,
+        },
+    ];
+    let selection = select_polished(&fits, &request, &polish, &space);
+    assert_eq!(
+        selection.reported,
+        Some(1),
+        "the lower unconverged polish is reported"
+    );
+    assert_eq!(selection.selected, None, "and it is reported unconverged");
+    assert!(selection.alternative_optima.is_empty() && selection.same_optimum.is_empty());
+
+    // Where the lowest fit converged it is both reported and selected, and a converged fit at
+    // its objective elsewhere is an alternative optimum.
+    let fits = [
+        summary(Some((false, 900.0)), &plateau),
+        summary(Some((true, 650.0)), &lower),
+        summary(Some((true, 650.0 + 1e-4)), &other),
+    ];
+    let selection = select_polished(&fits, &request, &polish, &space);
+    assert_eq!((selection.reported, selection.selected), (Some(1), Some(1)));
+    assert_eq!(selection.alternative_optima, vec![2]);
+}

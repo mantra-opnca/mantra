@@ -371,8 +371,9 @@ marginal fit refuse it by its objective name.
   - Its polish is WRC's own trust region (`rtr`); a polish naming another optimizer is refused.
     Multistart polishes only scored starts, best-scored first, and the result's `wrc.search`
     keeps the search's report and every polish fit: its start, cost, point and convergence, or
-    its failure. The fit reported is the lowest converged one, else the lowest that returned; if
-    every polish fails, the search's best candidate is reported, unconverged. The polishes are
+    its failure. The fit reported is the lowest cost among the polishes that returned, converged
+    or not, with its own convergence; a polish that met its stop test is never preferred to a lower
+    one that did not. If every polish fails, the search's best candidate is reported, unconverged. The polishes are
     independent fits and run side by side on the policy's threads (`Axis::Candidate`), each
     fit's experiments on its worker's share; the result is the same bytes at any thread count.
   - The request's `optimizer` names the search (`multistart`, `gage`, `cma-es`); a request whose

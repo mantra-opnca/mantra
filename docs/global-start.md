@@ -32,15 +32,17 @@ reported as it stands or used to start another fit (#180's staged pipelines, NON
   optimizer (`rtr` unless the request names another). Each polish fit recomputes modes, metric,
   audits and finalization from scratch. Nothing of the search (its covariance, step, archive) is
   carried as optimizer state. The result is the polish fit with the lowest objective among those
-  that met their own convergence rule, ties to the better basin. It is that very fit: the tests
+  that returned, converged or not, ties to the better basin, and its convergence is that fit's own: a
+  fit that met its stop test is never preferred to a lower one that did not (#329, where a polish met
+  its test on a plateau far above another that ran out of iterations). It is that very fit: the tests
   hold it bit for bit to a direct fit from the same representative. Its `optimizer` names the
   search, and its `global_search.polish` keeps every polish fit, converged or not, and where it
   polished to. A converged fit from another basin is an `alternative_optimum` when its objective
   agrees with the reported one within the declared tolerance and its point lies more than the
   inventory's cluster radius away. It is reported, never merged. A fit that reached the reported
-  point itself is listed under `same_optimum`: two basins of the search, one optimum. When no polish fit converged, the lowest objective among those that
-  returned is reported, unconverged. When every one failed, the search's own best candidate is
-  reported, unconverged.
+  point itself is listed under `same_optimum`: two basins of the search, one optimum. Alternative
+  optima are read only where the reported fit converged. When every polish fit failed, the search's
+  own best candidate is reported, unconverged.
 
 Neither form claims global optimality, guaranteed basin entry, or that a basin found is the MLE.
 
@@ -204,8 +206,8 @@ scored once, cold, by the fit's objective, as a search candidate is: a start tha
 a failed candidate, counted by its reason, and is never fitted. The request's `polish` names the local
 optimizer, and it fits from the best `representatives` starts by that score, every start where
 `representatives` is their number. The fits run one after another; each is parallel over subjects
-as any fit is. The result is selected as a polish's is: the lowest objective among the fits that met
-their own convergence rule, every fit kept. Two converged fits within the polish's tolerance are one
+as any fit is. The result is selected as a polish's is: the lowest objective among the fits that
+returned, with its own convergence, every fit kept. Two converged fits within the polish's tolerance are one
 optimum reached twice when their points lie within `same_optimum_radius` (chart units), and
 alternative optima, never merged, when they lie farther apart.
 

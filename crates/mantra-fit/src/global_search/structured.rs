@@ -584,8 +584,8 @@ pub(crate) fn run_structured(
         if selected.is_some() {
             String::new()
         } else {
-            "; no polish fit met its own convergence rule, so it is the lowest objective among \
-             those that returned, unconverged"
+            "; it is the lowest objective among the polish fits that returned and did not meet \
+             its own convergence rule, so it is reported unconverged"
                 .to_string()
         }
     );

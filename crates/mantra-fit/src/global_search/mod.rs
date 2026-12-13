@@ -724,8 +724,8 @@ pub(crate) fn run(
         if selected.is_some() {
             String::new()
         } else {
-            "; no polish fit met its own convergence rule, so it is the lowest objective among \
-             those that returned, unconverged"
+            "; it is the lowest objective among the polish fits that returned and did not meet \
+             its own convergence rule, so it is reported unconverged"
                 .to_string()
         }
     );
@@ -794,10 +794,9 @@ pub struct PolishSummary<'a> {
 
 /// Which polish fit the result is, and what the others are to it.
 pub struct PolishSelection {
-    /// The lowest objective among the fits that met their own convergence rule.
+    /// The reported fit, where it met its own convergence rule.
     pub selected: Option<usize>,
-    /// The fit reported: the selected one, or without one the lowest objective among those that
-    /// returned, unconverged.
+    /// The fit reported: the lowest objective among those that returned, converged or not.
     pub reported: Option<usize>,
     pub alternative_optima: Vec<usize>,
     pub same_optimum: Vec<usize>,
@@ -817,20 +816,17 @@ pub fn select_polished(
             converged.then_some((i, objective))
         })
         .collect();
-    let selected = converged_fits
+    // The lowest objective among the fits that returned is reported, converged or not: a fit
+    // that met its own stop test is never preferred to a lower one that did not (#329: on the
+    // Fujita benchmark one polish met its test on a plateau at a cost of 10262 while another
+    // reached 650 on its iteration budget). Its convergence is its own.
+    let reported = fits
         .iter()
-        .copied()
+        .enumerate()
+        .filter_map(|(i, fit)| Some((i, fit.fit?.1)))
         .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
         .map(|(i, _)| i);
-    // Without a converged polish fit, the lowest objective among those that returned is
-    // reported, unconverged.
-    let reported = selected.or_else(|| {
-        fits.iter()
-            .enumerate()
-            .filter_map(|(i, fit)| Some((i, fit.fit?.1)))
-            .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
-            .map(|(i, _)| i)
-    });
+    let selected = reported.filter(|&i| fits[i].fit.is_some_and(|(converged, _)| converged));
     // A converged fit from another basin at the selected objective is an alternative optimum
     // only where it is somewhere else: within the cluster radius it is the same optimum, reached
     // from two basins.
