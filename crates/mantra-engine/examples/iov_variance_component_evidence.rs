@@ -259,6 +259,7 @@ fn linear_ramp_plan(omega: f64, pi: f64, sigma_add: f64) -> ExecutableModelPlan 
 
 fn record(subject: &str, time: f64, source_row: usize, event: EventKind) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.into()),

@@ -209,6 +209,7 @@ pub fn cohort_records(
             .iter()
             .enumerate()
             .map(|(row, &(time, amount))| EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
@@ -437,6 +438,7 @@ fn linear_ramp_subject(name: &str, doses: usize) -> SubjectEvents {
     for d in 0..doses {
         let time = 24.0 * d as f64;
         events.push(EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId(name.into()),
@@ -456,6 +458,7 @@ fn linear_ramp_subject(name: &str, doses: usize) -> SubjectEvents {
         for offset in [6.0, 20.0] {
             let row = events.len();
             events.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(name.into()),
@@ -653,6 +656,7 @@ pub fn exact_reference(
 fn oracle_subject() -> SubjectEvents {
     let name = "oracle-subject";
     let mut events = vec![EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(name.into()),
@@ -671,6 +675,7 @@ fn oracle_subject() -> SubjectEvents {
     }];
     for (row, &t) in [1.0, 4.0, 8.0, 16.0].iter().enumerate() {
         events.push(EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId(name.into()),

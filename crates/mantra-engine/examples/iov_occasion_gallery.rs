@@ -83,6 +83,7 @@ fn observation(value: f64) -> EventKind {
 fn document(subject: &str, records: Vec<(f64, Option<i32>, EventKind)>) -> CanonicalEventDocument {
     let declarations = declarations();
     CanonicalEventDocument {
+        record_values: Default::default(),
         unit_definitions: None,
         timeline: None,
         schema_version: EVENTS_SCHEMA.into(),
@@ -96,6 +97,7 @@ fn document(subject: &str, records: Vec<(f64, Option<i32>, EventKind)>) -> Canon
             .into_iter()
             .enumerate()
             .map(|(source_row, (time, order, event))| EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(subject.into()),

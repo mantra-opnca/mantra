@@ -109,6 +109,7 @@ fn feed(outcome: &str) -> String {
 
 fn record(subject: &str, time: f64, event: EventKind) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         subject: SubjectId(subject.into()),
         time,

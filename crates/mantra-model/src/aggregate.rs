@@ -257,6 +257,8 @@ pub(crate) fn likelihood_parts(likelihood: &ObservationLikelihood) -> Result<Lik
             interval_censored_nll,
             fisher_weight,
             expected_observation,
+            // A term scores a reported quantity, never drawn record by record.
+            support: _,
         } => Ok(LikelihoodParts {
             parameters: parameters.clone(),
             observed_nll: observed_nll.clone(),

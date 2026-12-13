@@ -131,6 +131,7 @@ fn template(subjects: usize) -> SegmentedPopulation {
         for (time, event) in timeline {
             let row = records.len();
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),

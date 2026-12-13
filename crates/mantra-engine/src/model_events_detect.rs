@@ -1495,6 +1495,7 @@ fn nested_subject(subject: &SubjectEvents, found: &[Vec<f64>]) -> SubjectEvents 
     for (position, firings) in found.iter().enumerate() {
         for time in firings {
             events.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: subject.subject.clone(),

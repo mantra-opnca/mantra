@@ -20,8 +20,8 @@ use mantra_types::math;
 use std::collections::BTreeMap;
 
 use mantra_model::{
-    evaluate_likelihood_expression_for_record, CompiledCustomLikelihood, LikelihoodFamily,
-    LikelihoodRecord, ResidualError,
+    evaluate_likelihood_expression_for_record, CompiledCustomLikelihood, CompiledMixedSource,
+    CustomSupport, LikelihoodFamily, LikelihoodRecord, ResidualError,
 };
 use mantra_types::{CensoringLimits, ObservedLag, SemanticId};
 
@@ -100,6 +100,8 @@ pub struct ObservationLaw<'a> {
     clocks: Option<&'a BTreeMap<SemanticId, f64>>,
     /// The amounts at the record a `state` leaf reads (issue #197).
     state: Option<&'a BTreeMap<SemanticId, f64>>,
+    /// The declared record values the record carries (issue #329).
+    record_values: Option<&'a BTreeMap<SemanticId, f64>>,
 }
 
 fn is_discrete_family(family: &LikelihoodFamily) -> Option<bool> {
@@ -128,6 +130,7 @@ impl<'a> ObservationLaw<'a> {
             time: None,
             clocks: None,
             state: None,
+            record_values: None,
         }
     }
 
@@ -137,7 +140,8 @@ impl<'a> ObservationLaw<'a> {
         self
     }
 
-    /// The law at a record, reading its lag, time and clocks (issue #303), never its observation.
+    /// The law at a record, reading its lag, time, clocks and record values (issues #303, #329),
+    /// never its observation.
     pub fn at_record(
         residual: &'a ResidualError,
         prediction: f64,
@@ -150,6 +154,7 @@ impl<'a> ObservationLaw<'a> {
             time: record.time,
             clocks: record.clocks,
             state: record.state,
+            record_values: record.record_values,
         }
     }
 
@@ -160,6 +165,7 @@ impl<'a> ObservationLaw<'a> {
             .with_time(self.time)
             .with_clocks(self.clocks)
             .with_state(self.state)
+            .with_record_values(self.record_values)
     }
 
     fn custom(&self) -> Result<&'a CompiledCustomLikelihood, Unavailable> {
@@ -227,8 +233,53 @@ law of a value at the record's time"
                 Support::Continuous
             });
         }
+        // Issue #415: a declared support decides; a mixture whose distribution components agree
+        // has theirs.
+        if let Some(declared) = custom.declared_support {
+            return Ok(match declared {
+                CustomSupport::Continuous => Support::Continuous,
+                CustomSupport::Discrete => Support::Discrete,
+            });
+        }
+        if let Some(mixed) = &custom.mixed {
+            let discrete: Vec<bool> = mixed
+                .components
+                .iter()
+                .filter_map(|component| match &component.source {
+                    CompiledMixedSource::Distribution { family, .. } => Some(family.is_discrete()),
+                    CompiledMixedSource::PointMass(_) => None,
+                })
+                .collect();
+            if !discrete.is_empty() && discrete.iter().all(|d| *d == discrete[0]) {
+                return Ok(if discrete[0] {
+                    Support::Discrete
+                } else {
+                    Support::Continuous
+                });
+            }
+        }
+        // Otherwise from the density: a mass function sums to one over the integers. So does a
+        // smooth density whose scale exceeds about one, over the integers and over every shifted
+        // lattice alike, so a density that also sums to one over the half-integers is ambiguous
+        // and refused by name rather than guessed (issue #415).
         match self.table_at(self.prediction) {
-            Ok(_) => Ok(Support::Discrete),
+            Ok(table) => {
+                let shifted = ((table.lo - 2)..=(table.hi() + 2))
+                    .map(|k| {
+                        self.log_pdf_at(self.prediction, k as f64 + 0.5)
+                            .map_or(0.0, math::exp)
+                    })
+                    .sum::<f64>();
+                if (shifted - 1.0).abs() <= MASS_TOLERANCE {
+                    Err(format!(
+                        "the density sums to one over the integers and over the half-integers \
+(mass {shifted:.8}), so whether the observation is continuous or integer-valued cannot be read from \
+it; declare the custom likelihood's `support` (issue #415)"
+                    ))
+                } else {
+                    Ok(Support::Discrete)
+                }
+            }
             Err(_) => Ok(Support::Continuous),
         }
     }

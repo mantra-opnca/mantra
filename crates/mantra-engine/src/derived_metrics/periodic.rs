@@ -165,6 +165,7 @@ fn lower(
                 ),
             };
             generated.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 subject: subject.subject.clone(),
                 time: cycle as f64 * regimen.period + offset,

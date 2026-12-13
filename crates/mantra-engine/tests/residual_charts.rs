@@ -110,6 +110,7 @@ fn subject() -> mantra_data::SubjectEvents {
 
 fn subject_with(observations: &[(f64, f64)]) -> mantra_data::SubjectEvents {
     let mut records = vec![EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId("s1".into()),
@@ -128,6 +129,7 @@ fn subject_with(observations: &[(f64, f64)]) -> mantra_data::SubjectEvents {
     }];
     for (row, (time, value)) in observations.iter().enumerate() {
         records.push(EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),

@@ -1381,6 +1381,22 @@ pub enum Expression {
     HasSummary {
         id: SemanticId,
     },
+    /// A declared record value of an observation-class record (issue #329): the known standard
+    /// deviation of its measurement, a per-record assay scale, any number the event document
+    /// declares under `record_values` and the record carries beside its observation. Data, never
+    /// a function of the parameters, on the `summary`/`lag` contract: defined only where
+    /// `has_record_value` on the same `id` is 1, and an unguarded read on a record that does not
+    /// carry it as a number is an explicit error, never zero. Legal only inside likelihood
+    /// expressions; the model names a value, the record holds it.
+    RecordValue {
+        id: SemanticId,
+    },
+    /// 1 when the record carries the named record value as a number, else 0 (it declared it
+    /// missing, or the value does not apply to its endpoint or kind). Always defined inside a
+    /// likelihood expression; the `has_summary` analogue.
+    HasRecordValue {
+        id: SemanticId,
+    },
     /// A declared per-subject covariate's value (issue #60, Stage 1): data, never a function of
     /// the parameters, and — unlike `Lag`/`Summary` — subject-constant rather than record-derived,
     /// so it is legal everywhere an expression is legal (individual-parameter definitions,
@@ -2835,6 +2851,18 @@ pub enum PredictionSource {
     },
 }
 
+/// The support a user-authored `custom` likelihood declares (issue #415): a smooth density and an
+/// integer-valued mass function cannot be told apart from the density alone once its scale exceeds
+/// about one, since both sum to one over any lattice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CustomSupport {
+    /// A density of a real-valued observation.
+    Continuous,
+    /// A mass function of an integer-valued observation.
+    Discrete,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ObservationLikelihood {
@@ -2918,6 +2946,11 @@ pub enum ObservationLikelihood {
         fisher_weight: Option<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         expected_observation: Option<Expression>,
+        /// Whether the density is of a continuous or an integer-valued observation (issue #415),
+        /// read by every sampler and discrete-aware diagnostic. Omitted, it is classified from the
+        /// density, and refused by name where that is ambiguous: never guessed.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        support: Option<CustomSupport>,
     },
     /// Convenience count likelihood: Poisson with rate parameter equal to prediction.
     Poisson,
@@ -4000,6 +4033,9 @@ pub struct CompiledAggregate {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompiledCustomLikelihood {
+    /// A user-authored likelihood's declared support (issue #415); `None` for every other
+    /// likelihood and for an undeclared one, whose support is classified from its density.
+    pub declared_support: Option<CustomSupport>,
     /// Which likelihood this is. Every consumer that needs family-specific behaviour (simulation,
     /// closed-form moments, the expected-information contract, reports) dispatches on this tag —
     /// never on a display string.
@@ -4477,14 +4513,15 @@ impl CompiledCustomLikelihood {
         .unwrap_or(f64::NAN)
     }
 
-    /// The record's data an expectation over `Y` may read: its lag, summary statistics, time and
-    /// clocks, never its observation or censoring limits.
+    /// The record's data an expectation over `Y` may read: its lag, summary statistics, time,
+    /// clocks and record values, never its observation or censoring limits.
     fn data_only<'a>(record: &LikelihoodRecord<'a>) -> LikelihoodRecord<'a> {
         LikelihoodRecord::new(None, CensoringLimits::NONE)
             .with_lag(record.lag)
             .with_summary(record.summary)
             .with_time(record.time)
             .with_clocks(record.clocks)
+            .with_record_values(record.record_values)
     }
 
     /// True when this likelihood's density (its observed or censored contributions) reads the
@@ -5909,6 +5946,10 @@ pub struct CompiledEndpoint {
     /// `has_summary` leaf (issue #206). Empty for every model without them, and only a non-empty
     /// set makes execution attach `Prediction::summary`, so every other report is unchanged.
     pub summary_statistic_ids: BTreeSet<SemanticId>,
+    /// The declared record-value ids this endpoint's likelihood reads through a `record_value` or
+    /// `has_record_value` leaf (issue #329). Only a non-empty set makes execution attach
+    /// `Prediction::record_values`, so every other report is unchanged.
+    pub record_value_ids: BTreeSet<SemanticId>,
     /// The compartments (indices into the `generic_ode` component's state) this endpoint's custom
     /// likelihood reads through a `state` leaf, at the record (issue #197), in compartment order.
     /// Each is an input of the record's likelihood beside the prediction, carrying the derivatives
@@ -14510,6 +14551,16 @@ aggregate record, or it declared that statistic missing); guard it with `select`
     )
 }
 
+/// The `record_value` counterpart of [`no_summary_message`] (issue #329).
+fn no_record_value_message(id: &SemanticId) -> String {
+    format!(
+        "the record_value leaf '{}' was read on a record that does not carry it as a number (the \
+record declared it missing, or the value is not declared for its endpoint); guard it with `select` \
+on `has_record_value`",
+        id.0
+    )
+}
+
 /// Dynamic leaf values for evaluating likelihood expressions.
 #[derive(Debug, Clone, Default)]
 pub struct LikelihoodLeaves<T> {
@@ -14530,6 +14581,9 @@ pub struct LikelihoodLeaves<T> {
     /// statistic the record declared missing is absent, so `has_summary` is 0 for it and reading
     /// `summary` on it is an error — exactly the `lag`/`has_lag` contract, per statistic.
     pub summary: BTreeMap<SemanticId, T>,
+    /// The declared record values the record carries as numbers (issue #329), by id; the same
+    /// contract as `summary`.
+    pub record_values: BTreeMap<SemanticId, T>,
 }
 
 /// `-x`, shared by the `Negate` arm itself and the internal `Sinh`/`Cosh`/`Tanh`/`Expit`
@@ -15568,7 +15622,9 @@ parameters they reference"
         | Expression::HasLag
         | Expression::Dt
         | Expression::Summary { .. }
-        | Expression::HasSummary { .. } => {
+        | Expression::HasSummary { .. }
+        | Expression::RecordValue { .. }
+        | Expression::HasRecordValue { .. } => {
             // Defensive only: `validate_ode_component_references` already rejects these leaves
             // inside a `generic_ode` component's `derivatives`.
             return Err(MantraError::Validation(
@@ -16436,6 +16492,23 @@ fn evaluate_expression_forward<T: DualNumber>(
                 })?;
             T::constant(if present { 1.0 } else { 0.0 }, dimension)
         }
+        Expression::RecordValue { id } => leaves
+            .and_then(|l| l.record_values.get(id))
+            .cloned()
+            .ok_or_else(|| MantraError::Validation(no_record_value_message(id)))?,
+        // A record value is data, so its indicator carries no derivative (the `has_summary` rule).
+        Expression::HasRecordValue { id } => {
+            let present = leaves.is_some_and(|l| l.record_values.contains_key(id));
+            let dimension = leaves
+                .and_then(|l| l.prediction.as_ref())
+                .map(DualNumber::dimension)
+                .ok_or_else(|| {
+                    MantraError::Validation(
+                        "has_record_value leaf evaluated outside likelihood context".into(),
+                    )
+                })?;
+            T::constant(if present { 1.0 } else { 0.0 }, dimension)
+        }
         Expression::Individual { id } => {
             evaluate_individual_forward(id, definitions, fixed, random, state, cache, visiting)?
         }
@@ -16937,6 +17010,20 @@ fn evaluate_expression(
             }
             f64::from(u8::from(leaves.is_some_and(|l| l.summary.contains_key(id))))
         }
+        Expression::RecordValue { id } => leaves
+            .and_then(|l| l.record_values.get(id))
+            .copied()
+            .ok_or_else(|| MantraError::Validation(no_record_value_message(id)))?,
+        Expression::HasRecordValue { id } => {
+            if leaves.is_none() {
+                return Err(MantraError::Validation(
+                    "has_record_value leaf evaluated outside likelihood context".into(),
+                ));
+            }
+            f64::from(u8::from(
+                leaves.is_some_and(|l| l.record_values.contains_key(id)),
+            ))
+        }
         Expression::Individual { id } => {
             evaluate_individual(id, definitions, fixed, random, cache, visiting)?
         }
@@ -17325,6 +17412,8 @@ pub struct LikelihoodRecord<'a> {
     pub clocks: Option<&'a BTreeMap<SemanticId, f64>>,
     /// The amounts at the record of the compartments a `state` leaf reads (issue #197).
     pub state: Option<&'a BTreeMap<SemanticId, f64>>,
+    /// The declared record values the record carries as numbers (issue #329).
+    pub record_values: Option<&'a BTreeMap<SemanticId, f64>>,
 }
 
 /// A record's own data beyond its observation, owned (issue #303): what an expectation over `Y`
@@ -17338,6 +17427,8 @@ pub struct RecordData {
     pub clocks: Option<BTreeMap<SemanticId, f64>>,
     /// The amounts at the record a `state` leaf reads (issue #197).
     pub state: Option<BTreeMap<SemanticId, f64>>,
+    /// The declared record values the record carries as numbers (issue #329).
+    pub record_values: Option<BTreeMap<SemanticId, f64>>,
 }
 
 impl RecordData {
@@ -17349,6 +17440,7 @@ impl RecordData {
             .with_time(self.time)
             .with_clocks(self.clocks.as_ref())
             .with_state(self.state.as_ref())
+            .with_record_values(self.record_values.as_ref())
     }
 }
 
@@ -17362,7 +17454,17 @@ impl<'a> LikelihoodRecord<'a> {
             time: None,
             clocks: None,
             state: None,
+            record_values: None,
         }
+    }
+
+    /// The declared record values the record carries as numbers (issue #329).
+    pub fn with_record_values(
+        mut self,
+        record_values: Option<&'a BTreeMap<SemanticId, f64>>,
+    ) -> Self {
+        self.record_values = record_values;
+        self
     }
 
     /// The amounts at the record a `state` leaf reads (issue #197).
@@ -17406,6 +17508,7 @@ impl<'a> LikelihoodRecord<'a> {
             time: self.time,
             clocks: self.clocks.cloned().unwrap_or_default(),
             summary: self.summary.cloned().unwrap_or_default(),
+            record_values: self.record_values.cloned().unwrap_or_default(),
         }
     }
 
@@ -17436,6 +17539,15 @@ impl<'a> LikelihoodRecord<'a> {
                 .summary
                 .map(|summary| {
                     summary
+                        .iter()
+                        .map(|(id, value)| (id.clone(), constant(*value)))
+                        .collect()
+                })
+                .unwrap_or_default(),
+            record_values: self
+                .record_values
+                .map(|values| {
+                    values
                         .iter()
                         .map(|(id, value)| (id.clone(), constant(*value)))
                         .collect()
@@ -19621,6 +19733,7 @@ transit_absorption_linear component"
                 interval_censored_nll,
                 fisher_weight,
                 expected_observation,
+                support: _,
             } => {
                 for id in param_ids {
                     let p = self
@@ -21102,6 +21215,10 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
                 residual_range: residual_offset..residual_offset + residual_ids.len(),
                 reads_observed_lag: likelihood_reads_observed_lag(&endpoint.likelihood),
                 summary_statistic_ids: likelihood_summary_statistic_ids(&endpoint.likelihood),
+                record_value_ids: likelihood_leaf_ids(
+                    &endpoint.likelihood,
+                    &["record_value", "has_record_value"],
+                ),
                 state_reads,
                 // Marked from the authored model after compilation (`mark_time_to_event_endpoints`):
                 // the desugared one this compiles has a `custom` likelihood there.
@@ -21725,6 +21842,7 @@ quantity it scores itself, so its observation must be the record's own value",
                 other => other,
             })?;
             endpoint.likelihood = ObservationLikelihood::Custom {
+                support: Default::default(),
                 parameters: parts.parameters,
                 observed_nll: parts.observed_nll,
                 censored_nll: parts.censored_nll,
@@ -21833,6 +21951,8 @@ for n",
                 ],
             };
             endpoint.likelihood = ObservationLikelihood::Custom {
+                // Continuous by construction (issue #415).
+                support: Some(CustomSupport::Continuous),
                 parameters: tbs_error_parameter_ids(error),
                 observed_nll,
                 censored_nll: Some(censored_nll),
@@ -21962,6 +22082,8 @@ for n",
                 ],
             };
             endpoint.likelihood = ObservationLikelihood::Custom {
+                // Continuous by construction (issue #415).
+                support: Some(CustomSupport::Continuous),
                 parameters: transform_both_sides_parameter_ids(transform, error),
                 observed_nll,
                 censored_nll: Some(censored_nll),
@@ -22042,6 +22164,7 @@ for n",
             derivatives.push(hazard);
             let cumulative = Expression::State { id: state };
             endpoint.likelihood = ObservationLikelihood::Custom {
+                support: Default::default(),
                 parameters: Vec::new(),
                 observed_nll: Expression::Subtract {
                     left: Box::new(cumulative.clone()),
@@ -22154,6 +22277,7 @@ residual parameter has one owner",
                 &own,
             )?;
             let sentinel = CompiledCustomLikelihood {
+                declared_support: Default::default(),
                 family: LikelihoodFamily::HiddenMarkovLikelihood,
                 expected_information: ExpectedInformationSupport::MonteCarloScore,
                 parameter_ids: Vec::new(),
@@ -22975,7 +23099,9 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::HasLag
         | Expression::Dt
         | Expression::Summary { .. }
-        | Expression::HasSummary { .. } => false,
+        | Expression::HasSummary { .. }
+        | Expression::RecordValue { .. }
+        | Expression::HasRecordValue { .. } => false,
         Expression::Add { args }
         | Expression::Multiply { args }
         | Expression::Logsumexp { args } => args.iter().any(contains_transformed_random_effect),
@@ -23110,7 +23236,9 @@ fn desugar_condition_sugar_in_likelihood(
             interval_censored_nll,
             fisher_weight,
             expected_observation,
+            support,
         } => ObservationLikelihood::Custom {
+            support: *support,
             parameters: parameters.clone(),
             observed_nll: desugar_condition_expression(observed_nll)?,
             censored_nll: censored_nll
@@ -23206,7 +23334,9 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
         | Expression::HasLag
         | Expression::Dt
         | Expression::Summary { .. }
-        | Expression::HasSummary { .. } => expression.clone(),
+        | Expression::HasSummary { .. }
+        | Expression::RecordValue { .. }
+        | Expression::HasRecordValue { .. } => expression.clone(),
         Expression::Sigma { id, form } => match form {
             SigmaForm::Scale => Expression::Fixed { id: id.clone() },
             SigmaForm::Variance => Expression::Multiply {
@@ -23675,7 +23805,9 @@ fn resolve_categorical_selects(
         | Expression::HasLag
         | Expression::Dt
         | Expression::Summary { .. }
-        | Expression::HasSummary { .. } => expression.clone(),
+        | Expression::HasSummary { .. }
+        | Expression::RecordValue { .. }
+        | Expression::HasRecordValue { .. } => expression.clone(),
         Expression::Add { args } => Expression::Add {
             args: args
                 .iter()
@@ -23996,7 +24128,9 @@ fn mask_transformed_random_effects(
         | Expression::HasLag
         | Expression::Dt
         | Expression::Summary { .. }
-        | Expression::HasSummary { .. } => expression.clone(),
+        | Expression::HasSummary { .. }
+        | Expression::RecordValue { .. }
+        | Expression::HasRecordValue { .. } => expression.clone(),
         Expression::Add { args } => Expression::Add {
             args: args
                 .iter()
@@ -24291,7 +24425,9 @@ fn substitute_random_effect_transforms(
         | Expression::HasLag
         | Expression::Dt
         | Expression::Summary { .. }
-        | Expression::HasSummary { .. } => {}
+        | Expression::HasSummary { .. }
+        | Expression::RecordValue { .. }
+        | Expression::HasRecordValue { .. } => {}
         Expression::Add { args }
         | Expression::Multiply { args }
         | Expression::Logsumexp { args } => {
@@ -24469,7 +24605,9 @@ fn substitute_fixed_parameters(
         | Expression::HasLag
         | Expression::Dt
         | Expression::Summary { .. }
-        | Expression::HasSummary { .. } => {}
+        | Expression::HasSummary { .. }
+        | Expression::RecordValue { .. }
+        | Expression::HasRecordValue { .. } => {}
         Expression::Add { args }
         | Expression::Multiply { args }
         | Expression::Logsumexp { args } => {
@@ -25657,7 +25795,8 @@ fn require_likelihood_only_operator(name: &str, allowed: bool) -> Result<()> {
 }
 
 /// True when every leaf of `expression` is a constant or one of the record's data leaves
-/// (`observation`, `lloq`, `uloq`, `lag`, `has_lag`, `dt`, `summary`, `has_summary`) or a declared
+/// (`observation`, `lloq`, `uloq`, `lag`, `has_lag`, `dt`, `summary`, `has_summary`,
+/// `record_value`, `has_record_value`) or a declared
 /// covariate — the only operands `Expression::Select` may compare.
 pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
     match expression {
@@ -25675,6 +25814,8 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         | Expression::Dt
         | Expression::Summary { .. }
         | Expression::HasSummary { .. }
+        | Expression::RecordValue { .. }
+        | Expression::HasRecordValue { .. }
         // A covariate is data, never a function of the parameters (issue #60, Stage 1) — same
         // reasoning as the record data leaves above, unlike `Fixed`/`RandomEffect`/`Individual`.
         // This is what makes a covariate-conditioned `select` legal outside likelihood expressions
@@ -25844,12 +25985,14 @@ fn visit_expression_references(
         | Expression::HasLag
         | Expression::Dt
         | Expression::Summary { .. }
-        | Expression::HasSummary { .. } => {
+        | Expression::HasSummary { .. }
+        | Expression::RecordValue { .. }
+        | Expression::HasRecordValue { .. } => {
             if allow_likelihood_leaves {
                 Ok(())
             } else {
                 Err(MantraError::Validation(
-                    "likelihood leaves (prediction, observation, lloq, uloq, lag, has_lag, dt, summary, has_summary) are only valid inside likelihood expressions".into(),
+                    "likelihood leaves (prediction, observation, lloq, uloq, lag, has_lag, dt, summary, has_summary, record_value, has_record_value) are only valid inside likelihood expressions".into(),
                 ))
             }
         }
@@ -26245,7 +26388,7 @@ single instant and has no window to blend over (issue #303)"
             for condition_operand in [lhs, rhs] {
                 if !time_switch && !expression_reads_only_data(condition_operand) {
                     return Err(MantraError::Validation(
-                        "select compares only data (observation, lloq, uloq, lag, has_lag, dt, summary, has_summary), \
+                        "select compares only data (observation, lloq, uloq, lag, has_lag, dt, summary, has_summary, record_value, has_record_value), \
 a declared covariate and the event time, plus constants: a comparison that read a parameter, random effect, prediction \
 or state would make the branch a discontinuous function of the parameters, which the derivative \
 contract does not cover"
@@ -27322,24 +27465,30 @@ fn likelihood_reads_observed_lag(likelihood: &ObservationLikelihood) -> bool {
 /// [`likelihood_reads_observed_lag`] does: a new likelihood kind that nests expressions is covered
 /// without being enumerated here.
 fn likelihood_summary_statistic_ids(likelihood: &ObservationLikelihood) -> BTreeSet<SemanticId> {
-    fn walk(value: &serde_json::Value, out: &mut BTreeSet<SemanticId>) {
+    likelihood_leaf_ids(likelihood, &["summary", "has_summary"])
+}
+
+/// The ids every leaf of `likelihood` whose `op` is one of `ops` names.
+fn likelihood_leaf_ids(likelihood: &ObservationLikelihood, ops: &[&str]) -> BTreeSet<SemanticId> {
+    fn walk(value: &serde_json::Value, ops: &[&str], out: &mut BTreeSet<SemanticId>) {
         match value {
             serde_json::Value::Object(map) => {
-                if matches!(
-                    map.get("op").and_then(serde_json::Value::as_str),
-                    Some("summary" | "has_summary")
-                ) {
+                if map
+                    .get("op")
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(|op| ops.contains(&op))
+                {
                     if let Some(id) = map.get("id").and_then(serde_json::Value::as_str) {
                         out.insert(SemanticId(id.to_owned()));
                     }
                 }
                 for nested in map.values() {
-                    walk(nested, out);
+                    walk(nested, ops, out);
                 }
             }
             serde_json::Value::Array(items) => {
                 for item in items {
-                    walk(item, out);
+                    walk(item, ops, out);
                 }
             }
             _ => {}
@@ -27347,7 +27496,7 @@ fn likelihood_summary_statistic_ids(likelihood: &ObservationLikelihood) -> BTree
     }
     let mut ids = BTreeSet::new();
     if let Ok(value) = serde_json::to_value(likelihood) {
-        walk(&value, &mut ids);
+        walk(&value, ops, &mut ids);
     }
     ids
 }
@@ -27361,6 +27510,22 @@ impl ExecutableModelPlan {
             .iter()
             .flat_map(|endpoint| endpoint.summary_statistic_ids.iter().cloned())
             .collect()
+    }
+
+    /// Every declared record value any endpoint's likelihood reads (issue #329). Empty unless the
+    /// model uses the `record_value`/`has_record_value` leaves.
+    pub fn record_value_ids(&self) -> BTreeSet<SemanticId> {
+        self.endpoints
+            .iter()
+            .flat_map(|endpoint| endpoint.record_value_ids.iter().cloned())
+            .collect()
+    }
+
+    /// True when any endpoint's likelihood reads a declared record value (issue #329).
+    pub fn reads_record_values(&self) -> bool {
+        self.endpoints
+            .iter()
+            .any(|endpoint| !endpoint.record_value_ids.is_empty())
     }
 
     /// True when any endpoint's likelihood reads a declared summary statistic.
@@ -28030,12 +28195,14 @@ pub fn resolve_likelihood(
             interval_censored_nll,
             fisher_weight,
             expected_observation,
+            support,
         } => {
             let mut values = Vec::with_capacity(param_ids.len());
             for id in param_ids {
                 values.push(value(id)?);
             }
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+                declared_support: *support,
                 family: LikelihoodFamily::UserDefined,
                 expected_information: if fisher_weight.is_some() {
                     ExpectedInformationSupport::ClosedForm
@@ -28064,6 +28231,7 @@ pub fn resolve_likelihood(
                 values.push(value(id)?);
             }
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+                declared_support: Default::default(),
                 family: LikelihoodFamily::Distribution(*family),
                 expected_information: built.expected_information(),
                 parameter_ids: built.residual_ids.clone(),
@@ -28094,6 +28262,7 @@ pub fn resolve_likelihood(
                 values.push(value(id)?);
             }
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+                declared_support: Default::default(),
                 family: LikelihoodFamily::ObservedLagLikelihood,
                 expected_information,
                 parameter_ids: built.built.residual_ids.clone(),
@@ -28129,6 +28298,7 @@ pub fn resolve_likelihood(
                 values.push(value(id)?);
             }
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+                declared_support: Default::default(),
                 family: LikelihoodFamily::HiddenMarkovLikelihood,
                 expected_information: ExpectedInformationSupport::MonteCarloScore,
                 parameter_ids: built.residual_ids.clone(),
@@ -28168,6 +28338,7 @@ pub fn resolve_likelihood(
                 values.push(value(id)?);
             }
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+                declared_support: Default::default(),
                 family: LikelihoodFamily::HiddenMarkovMember,
                 expected_information: ExpectedInformationSupport::MonteCarloScore,
                 parameter_ids: ids,
@@ -28197,6 +28368,7 @@ pub fn resolve_likelihood(
                 values.push(value(id)?);
             }
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+                declared_support: Default::default(),
                 family: LikelihoodFamily::MixedLikelihood,
                 expected_information,
                 parameter_ids: built.built.residual_ids.clone(),
@@ -28216,6 +28388,7 @@ pub fn resolve_likelihood(
         }
         ObservationLikelihood::Poisson => {
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+                declared_support: Default::default(),
                 family: LikelihoodFamily::Poisson,
                 expected_information: ExpectedInformationSupport::ClosedForm,
                 parameter_ids: vec![],
@@ -28322,6 +28495,7 @@ pub fn resolve_likelihood(
                 }),
             });
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+                declared_support: Default::default(),
                 family: LikelihoodFamily::NegativeBinomial,
                 expected_information: ExpectedInformationSupport::ClosedForm,
                 parameter_ids: vec![alpha.clone()],
@@ -28357,6 +28531,7 @@ cumulative-hazard state (issue #387); it cannot be a term or an emission"
         }
         ObservationLikelihood::ExponentialTte => {
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+                declared_support: Default::default(),
                 family: LikelihoodFamily::ExponentialTte,
                 expected_information: ExpectedInformationSupport::ClosedForm,
                 parameter_ids: vec![],
@@ -28393,6 +28568,7 @@ cumulative-hazard state (issue #387); it cannot be a term or an emission"
         }
         ObservationLikelihood::BernoulliLogit => {
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+                declared_support: Default::default(),
                 family: LikelihoodFamily::BernoulliLogit,
                 expected_information: ExpectedInformationSupport::ClosedForm,
                 parameter_ids: vec![],
@@ -34807,6 +34983,7 @@ got {a1}"
     fn series_scoped_parameters_for_rejects_a_likelihood_reference() {
         let mut plan = generic_ode_reading_covariate_plan();
         plan.model.endpoints[0].likelihood = ObservationLikelihood::Custom {
+            support: Default::default(),
             parameters: Vec::new(),
             observed_nll: Expression::Individual {
                 id: SemanticId("CL_i".into()),
@@ -34903,6 +35080,7 @@ got {a1}"
     fn categorical_condition_desugars_inside_a_likelihood() {
         let mut plan_model = generic_ode_reading_covariate_plan().model.clone();
         plan_model.endpoints[0].likelihood = ObservationLikelihood::Custom {
+            support: Default::default(),
             parameters: vec![SemanticId("SIGMA_ADD".into())],
             observed_nll: Expression::Multiply {
                 args: vec![
@@ -38848,6 +39026,7 @@ exactly zero",
         parameter.domain = domain;
         parameter.value = value;
         package.scientific_model.endpoints[0].likelihood = ObservationLikelihood::Custom {
+            support: Default::default(),
             parameters: vec![keep.clone()],
             observed_nll: Expression::Multiply {
                 args: vec![
@@ -39048,6 +39227,7 @@ exactly zero",
         // Invalid random effect in custom likelihood
         let mut bad_custom = package.clone();
         bad_custom.scientific_model.endpoints[0].likelihood = ObservationLikelihood::Custom {
+            support: Default::default(),
             parameters: vec![],
             observed_nll: Expression::RandomEffect {
                 id: SemanticId("ETA_CL".into()),
@@ -39070,6 +39250,7 @@ exactly zero",
             package.compile().unwrap()
         };
         let custom = |fisher_weight: Option<Expression>| ObservationLikelihood::Custom {
+            support: Default::default(),
             parameters: vec![],
             observed_nll: Expression::Prediction,
             censored_nll: None,
@@ -39808,6 +39989,7 @@ but the order-{} entry is {}",
             }),
         };
         let custom = |observed_nll: Expression| ObservationLikelihood::Custom {
+            support: Default::default(),
             parameters: vec![],
             observed_nll,
             censored_nll: None,
@@ -40829,6 +41011,7 @@ but the order-{} entry is {}",
 
         let mut on_likelihood = base.clone();
         on_likelihood.scientific_model.endpoints[0].likelihood = ObservationLikelihood::Custom {
+            support: Default::default(),
             parameters: vec![],
             observed_nll: categorical_select(Expression::Prediction, Expression::Prediction),
             censored_nll: None,
@@ -41640,6 +41823,7 @@ but the order-{} entry is {}",
 
         let mut on_likelihood = mixture_two_class_model();
         on_likelihood.endpoints[0].likelihood = ObservationLikelihood::Custom {
+            support: Default::default(),
             parameters: vec![],
             observed_nll: mixture_select(Expression::Prediction, Expression::Prediction),
             censored_nll: None,
@@ -42688,6 +42872,8 @@ but the order-{} entry is {}",
             "dt",
             "summary",
             "has_summary",
+            "record_value",
+            "has_record_value",
             "covariate",
             "has_covariate_occurred",
             "categorical_covariate_equals",

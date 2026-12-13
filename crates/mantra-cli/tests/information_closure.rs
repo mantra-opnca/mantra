@@ -101,6 +101,7 @@ fn clean_room_likelihood_reference_matches_engine_observation_nll() {
     for residual in &residual_models {
         for (&pred, &obs) in predictions.iter().zip(&observations) {
             let row = Prediction {
+                record_values: Default::default(),
                 state: None,
                 clocks: None,
                 subject: SubjectId("sub1".into()),
@@ -137,6 +138,7 @@ fn clean_room_likelihood_reference_matches_engine_observation_nll() {
         for &pred in &pred_censored {
             let lloq = 1.0;
             let row = Prediction {
+                record_values: Default::default(),
                 state: None,
                 clocks: None,
                 subject: SubjectId("sub1".into()),

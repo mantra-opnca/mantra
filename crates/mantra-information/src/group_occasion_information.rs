@@ -1209,6 +1209,7 @@ mod tests {
     /// One subject, `site`, two occasions of one dose + two observations each — `K_i = 2`.
     fn subject(id: &str, site: &str, dv: [f64; 4]) -> SubjectEvents {
         let covariate = EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: TypesSubjectId(id.into()),
@@ -1222,6 +1223,7 @@ mod tests {
             },
         };
         let dose_at = |time: f64, row: usize| EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: TypesSubjectId(id.into()),
@@ -1239,6 +1241,7 @@ mod tests {
             },
         };
         let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: TypesSubjectId(id.into()),

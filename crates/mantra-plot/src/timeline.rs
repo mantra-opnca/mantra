@@ -239,6 +239,7 @@ mod tests {
         let mut document = oral();
         let first = document.records[0].subject.clone();
         document.records.push(EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             subject: first.clone(),
             time: 99.0,
@@ -248,6 +249,7 @@ mod tests {
             event: EventKind::MissingObservation,
         });
         document.records.push(EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             subject: first.clone(),
             time: 100.0,

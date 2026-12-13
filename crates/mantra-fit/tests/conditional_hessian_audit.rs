@@ -88,6 +88,7 @@ fn population() -> SegmentedPopulation {
     let mut records = Vec::new();
     let mut subject = |name: &str, observations: &[(f64, f64)]| {
         let record = |row: usize, time: f64, event: EventKind| EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId(name.into()),

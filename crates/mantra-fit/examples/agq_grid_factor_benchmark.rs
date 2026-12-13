@@ -194,6 +194,7 @@ fn simulate(seed: u64) -> SegmentedPopulation {
         let (z1, z2) = (rng.normal(), rng.normal());
         let eta = [l11 * z1, l21 * z1 + l22 * z2];
         let dose = EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId(name.clone()),
@@ -218,6 +219,7 @@ fn simulate(seed: u64) -> SegmentedPopulation {
                 8.0 + 8.0 * rng.uniform(),
             ][k];
             skeleton.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: Some(SemanticId("DV".into())),
                 subject: SubjectId(name.clone()),
@@ -233,6 +235,7 @@ fn simulate(seed: u64) -> SegmentedPopulation {
         records.push(dose);
         for (k, prediction) in predictions.iter().enumerate() {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: Some(SemanticId("DV".into())),
                 subject: SubjectId(name.clone()),

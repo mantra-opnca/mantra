@@ -44,6 +44,7 @@ fn draw(app: &mut App, terminal: &mut Terminal<TestBackend>) -> String {
 
 fn record(time: f64, event: EventKind) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         subject: SubjectId("s1".into()),
         time,

@@ -139,6 +139,13 @@ machinery consumes:
 5. **Inventory.** Model hash, protocol, measurement and request digests, every condition with its
    covariate values and units, the subject-to-experiment map, record counts by state, and the
    compiled events' fingerprint.
+6. **What the objective does not read** (`not_read`, absent when nothing is unread). This is named,
+   not refused:
+   - under `DeterministicMechanisticLikelihood`, the count of rows carrying their own `weight`, and
+     the declared record values no likelihood of the model reads;
+   - under `WeightedResidualCost`, every declared record value.
+
+   The fit result carries the compilation report, so its reader sees the same entry.
 
 The compile is byte-deterministic, and decompiling the events recovers every protocol action and
 measurement (no loss).
@@ -243,6 +250,33 @@ as `FixedEffectsLikelihood`: the same evaluation, the same fitter, the same unce
 QSP result names it `DeterministicMechanisticLikelihood`, because its unit is the experiment and its
 records come from a protocol. The fit it wraps keeps the `FixedEffectsLikelihood` label, which is
 true of the compiled pair. A test holds the two values bitwise equal.
+
+#### Known measurement SDs
+
+A measurement set may give each record its own known SD, `sigma_ei` in the formula above with no
+parameter in it. The measurements declare it as a record value and every row carries it:
+
+```json
+"record_values": [{"id": "sd_complex", "value": {"type": "numeric", "unit": "nmol/L", "lower": 0.0},
+                   "missingness": {"policy": "explicit_states", "states": ["NOT_REPORTED"]},
+                   "endpoints": ["COMPLEX"]}],
+"rows": [{"experiment": "low", "endpoint": "COMPLEX", "time": 0.25,
+          "record_values": {"sd_complex": 0.025},
+          "record": {"kind": "observation", "value": 0.313}}]
+```
+
+The compile writes both into the event document unchanged (`record_values`,
+[`data-binding.md`](data-binding.md)), where the ordinary loader checks every row against the
+declarations: every row of an endpoint a value applies to carries it or a declared missing state,
+whatever its record state. The package's likelihood reads it by name with `record_value`
+([`model-ir.md`](model-ir.md), "Declared record values"), typically a `custom` normal density
+declaring `support: continuous`. The SD is then data, never a model parameter. A scored record whose
+SD was declared missing fails the evaluation by name rather than reading zero, and its band is drawn
+from the law at its own SD. A test holds the objective to the Gaussian law written record by record
+from the rows (`crates/mantra-qsp/tests/record_values.rs`).
+
+This is the likelihood's route to per-record precision. A measurement row's `weight` belongs to
+`WeightedResidualCost` alone, and the likelihood never reads it.
 
 ### `WeightedResidualCost`
 

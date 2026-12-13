@@ -159,6 +159,7 @@ fn group_model() -> ExecutableModelPlan {
 
 fn subject_events() -> SubjectEvents {
     let dose = EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId("s1".into()),
@@ -176,6 +177,7 @@ fn subject_events() -> SubjectEvents {
         },
     };
     let observation_at = |time: f64, row: usize| EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId("s1".into()),

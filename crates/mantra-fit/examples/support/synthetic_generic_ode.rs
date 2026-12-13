@@ -460,6 +460,7 @@ fn power_sum_variance_likelihood(residual_ids: &[SemanticId]) -> ObservationLike
         interval_censored_nll: None,
         fisher_weight: None,
         expected_observation: None,
+        support: None,
     }
 }
 
@@ -479,6 +480,7 @@ fn observation_records(
 /// fixtures use.
 pub fn synthetic_chain_subject(dose: f64, obs_times: &[f64]) -> SubjectEvents {
     let dose_events = vec![EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId("s1".into()),
@@ -491,6 +493,7 @@ pub fn synthetic_chain_subject(dose: f64, obs_times: &[f64]) -> SubjectEvents {
         .iter()
         .enumerate()
         .map(|(index, &t)| EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
@@ -519,6 +522,7 @@ pub fn synthetic_chain_multidose_subject(
     for dose_index in 0..n_doses {
         let dose_time = dose_index as f64 * interval;
         dose_events.push(EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
@@ -531,6 +535,7 @@ pub fn synthetic_chain_multidose_subject(
         for obs_index in 1..=obs_per_interval {
             let t = dose_time + interval * (obs_index as f64) / (obs_per_interval as f64 + 1.0);
             obs_events.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -555,6 +560,7 @@ pub fn synthetic_chain_infusion_subject(
 ) -> SubjectEvents {
     let dose_events = vec![
         EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
@@ -567,6 +573,7 @@ pub fn synthetic_chain_infusion_subject(
             },
         },
         EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
@@ -583,6 +590,7 @@ pub fn synthetic_chain_infusion_subject(
         .iter()
         .enumerate()
         .map(|(index, &t)| EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),

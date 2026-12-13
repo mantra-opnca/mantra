@@ -34,6 +34,7 @@ fn compiled(case: &Case) -> Option<(ResidualError, f64)> {
     let expected_information = built.expected_information();
     Some((
         ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+            declared_support: Default::default(),
             family: LikelihoodFamily::Distribution(case.family),
             expected_information,
             parameter_ids: built.residual_ids.clone(),
@@ -206,6 +207,7 @@ fn law_for(
         .collect();
     let expected_information = built.expected_information();
     ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+        declared_support: Default::default(),
         family: LikelihoodFamily::Distribution(family),
         expected_information,
         parameter_ids: built.residual_ids.clone(),
@@ -588,4 +590,89 @@ fn saturated_search_finds_an_interior_maximum_when_the_neighbouring_sample_leave
         assert_close(law.unit_deviance(y).unwrap(), expected, 1e-9, "deviance");
         assert_close(law.twice_kl(y).unwrap(), expected, 1e-7, "2 KL");
     }
+}
+
+/// A user-defined normal law with SD `sigma` and the support it declares (issue #415).
+fn user_normal(sigma: f64, declared: Option<mantra_model::CustomSupport>) -> ResidualError {
+    match as_user_defined(law_for(
+        F::Normal,
+        "mu",
+        ParameterLink::Identity,
+        &[],
+        &[("sigma", sigma)],
+    )) {
+        ResidualError::Custom(mut custom) => {
+            custom.declared_support = declared;
+            ResidualError::Custom(custom)
+        }
+        other => other,
+    }
+}
+
+#[test]
+fn a_wide_continuous_density_is_never_taken_for_a_mass_function() {
+    // Issue #415: a normal density of SD 2 sums to one over the integers, so the former rule took
+    // it for a mass function and drew integers. Undeclared, it is now refused by name, sampler
+    // included; declared continuous, it is drawn as the normal it is.
+    let undeclared = user_normal(2.0, None);
+    let law = ObservationLaw::new(&undeclared, 7.8, None);
+    let reason = law.support().expect_err("ambiguous support");
+    assert!(
+        reason.contains("over the integers and over the half-integers")
+            && reason.contains("declare the custom likelihood's `support`"),
+        "{reason}"
+    );
+    let mut rng = KeyedRng::new(415, None, 0, "support", "y");
+    let refused = mantra_engine::simulate::sample_observation_noise_with_lag(
+        &undeclared,
+        7.8,
+        None,
+        &mut rng,
+    )
+    .expect_err("an ambiguous law is not sampled")
+    .to_string();
+    assert!(refused.contains("issue #415"), "{refused}");
+
+    let declared = user_normal(2.0, Some(mantra_model::CustomSupport::Continuous));
+    assert_eq!(
+        ObservationLaw::new(&declared, 7.8, None).support(),
+        Ok(Support::Continuous)
+    );
+    let n = 1_500;
+    let draws: Vec<f64> = (0..n)
+        .map(|_| {
+            mantra_engine::simulate::sample_observation_noise_with_lag(
+                &declared, 7.8, None, &mut rng,
+            )
+            .unwrap()
+        })
+        .collect();
+    assert!(draws.iter().all(|y| *y != y.round()));
+    let mean = draws.iter().sum::<f64>() / n as f64;
+    let sd = (draws.iter().map(|y| (y - mean).powi(2)).sum::<f64>() / n as f64).sqrt();
+    assert!((mean - 7.8).abs() < 0.2, "mean {mean}");
+    assert!((sd - 2.0).abs() < 0.15, "sd {sd}");
+}
+
+#[test]
+fn an_unambiguous_density_keeps_its_classified_support_and_a_declaration_decides() {
+    // A narrow normal does not sum to one over the integers: continuous, as before.
+    let narrow = user_normal(0.2, None);
+    assert_eq!(
+        ObservationLaw::new(&narrow, 7.8, None).support(),
+        Ok(Support::Continuous)
+    );
+    // A user-authored Poisson refuses a non-integer observation, so its half-integer mass is zero:
+    // discrete, as before.
+    let poisson = as_user_defined(law_for(F::Poisson, "lambda", ParameterLink::Log, &[], &[]));
+    assert_eq!(
+        ObservationLaw::new(&poisson, math::ln(7.8), None).support(),
+        Ok(Support::Discrete)
+    );
+    // A declaration decides even against the density.
+    let declared = user_normal(0.2, Some(mantra_model::CustomSupport::Discrete));
+    assert_eq!(
+        ObservationLaw::new(&declared, 7.8, None).support(),
+        Ok(Support::Discrete)
+    );
 }

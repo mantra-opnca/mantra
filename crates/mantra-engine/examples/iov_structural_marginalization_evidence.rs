@@ -105,6 +105,7 @@ fn one_compartment_plan(omega: f64, pi: f64) -> ExecutableModelPlan {
 
 fn dose(time: f64, source_row: usize, amount: f64) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId("s1".into()),
@@ -125,6 +126,7 @@ fn dose(time: f64, source_row: usize, amount: f64) -> EventRecord {
 
 fn observation(time: f64, source_row: usize, value: f64) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId("s1".into()),

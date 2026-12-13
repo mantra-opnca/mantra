@@ -71,6 +71,7 @@ impl Lcg {
 
 fn record(subject: &str, row: usize, time: f64, event: EventKind, endpoint: bool) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: endpoint.then(|| SemanticId("DV".into())),
         subject: SubjectId(subject.into()),

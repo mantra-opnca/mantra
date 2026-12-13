@@ -323,6 +323,7 @@ mod tests {
 
     fn record(subject: &str, source_row: usize, covariate: &str, level: &str) -> EventRecord {
         EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId(subject.into()),

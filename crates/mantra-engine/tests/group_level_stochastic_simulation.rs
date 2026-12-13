@@ -181,6 +181,7 @@ fn group_only_model() -> ExecutableModelPlan {
 
 fn covariate_record(subject: &str, source_row: usize, level: &str) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.into()),
@@ -197,6 +198,7 @@ fn covariate_record(subject: &str, source_row: usize, level: &str) -> EventRecor
 
 fn dose_record(subject: &str, time: f64, source_row: usize) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.into()),
@@ -217,6 +219,7 @@ fn dose_record(subject: &str, time: f64, source_row: usize) -> EventRecord {
 
 fn observation_record(subject: &str, time: f64, source_row: usize) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.into()),

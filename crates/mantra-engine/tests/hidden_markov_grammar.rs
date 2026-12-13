@@ -376,6 +376,7 @@ fn a_shifted_binding_is_the_link_of_prediction_plus_shift() {
         unreachable!()
     };
     let row = |prediction: f64, y: f64| Prediction {
+        record_values: Default::default(),
         clocks: None,
         state: None,
         subject: SubjectId("s".into()),
@@ -418,6 +419,7 @@ fn scoring_one_record_of_a_hidden_chain_independently_is_an_error_not_a_number()
         unreachable!()
     };
     let record = Prediction {
+        record_values: Default::default(),
         clocks: None,
         state: None,
         subject: SubjectId("s".into()),

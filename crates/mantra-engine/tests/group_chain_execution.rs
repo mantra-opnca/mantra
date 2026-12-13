@@ -34,6 +34,7 @@ fn solver() -> GenericOdeSolverPolicy {
 
 fn subject(id: &str, dv: [f64; 2]) -> SubjectEvents {
     let dose = EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
@@ -51,6 +52,7 @@ fn subject(id: &str, dv: [f64; 2]) -> SubjectEvents {
         },
     };
     let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
@@ -76,6 +78,7 @@ fn covariate_record(
     level: &str,
 ) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject_id.into()),

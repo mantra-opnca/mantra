@@ -2,10 +2,11 @@
 //! record, in one of four record states (issue #329, `docs/qsp.md`).
 
 use crate::protocol::{nonblank, QspProtocol};
-use mantra_data::CensoringDirection;
+use mantra_data::{CensoringDirection, RecordValue, RecordValueDeclaration};
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 pub const MEASUREMENTS_SCHEMA: &str = "mantra.qsp-measurements/v1alpha1";
 
@@ -18,6 +19,13 @@ pub struct QspMeasurements {
     pub schema_version: String,
     /// The protocol these rows were measured under, by its id.
     pub protocol: String,
+    /// Declared per-record values the rows carry beside their measurements (issue #329): a known
+    /// measurement standard deviation, a per-record assay scale. The compile writes them into the
+    /// event document's `record_values` unchanged, where the model's likelihood reads them by
+    /// name (`record_value`, `has_record_value`); the ordinary event loader checks every row
+    /// against them. Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub record_values: Vec<RecordValueDeclaration>,
     pub rows: Vec<MeasurementRow>,
 }
 
@@ -36,9 +44,15 @@ pub struct MeasurementRow {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub order: Option<i32>,
     /// This record's weight under `WeightedResidualCost`, in place of its experiment and
-    /// endpoint's. Never read by `DeterministicMechanisticLikelihood`.
+    /// endpoint's. Never read by `DeterministicMechanisticLikelihood`, whose result counts the
+    /// weights it did not read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weight: Option<f64>,
+    /// This record's declared record values, by id: each a number or an explicit declared
+    /// missing state. Every value the measurements declare for the row's endpoint is present on
+    /// every row of it, whatever its record state: absence is never read as missing.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub record_values: BTreeMap<String, RecordValue>,
     pub record: MeasuredRecord,
 }
 

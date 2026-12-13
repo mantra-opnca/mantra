@@ -549,6 +549,31 @@ such a likelihood may not score an ordinary record. Simulation draws an aggregat
 summary's own sampling distribution, and its declared statistics are design data carried over from
 the template record, exactly as a censored record's limits are.
 
+**Declared record values (issue #329).** An individual observation may carry declared numbers
+beside its measurement (`record_values` in the event document, see
+[`data-binding.md`](data-binding.md)): a known measurement SD, a per-record assay scale. Two data
+leaves read them, `record_value` (`{"op": "record_value", "id": "sd"}`) and `has_record_value`,
+with exactly the `summary`/`has_summary` contract: reading a value the record declared missing, or
+one not declared for its endpoint, is an error naming the leaf, never zero, so a likelihood that
+may meet one guards it with `select` on `has_record_value`. They are legal only inside likelihood
+expressions (and a condition's data-only branches there); an individual parameter, a dynamic or an
+event that reads one is refused. A record value is data: every derivative of a record's term stays
+per-record, and only a plan whose likelihoods read one attaches them (`Prediction::record_values`,
+keyed by source row and endpoint). The unit checker does not verify a record value's unit, which
+the event document declares, and says so in its notes. A `custom` likelihood is the way to use
+one, for instance a normal density at a known SD, in the authoring text form:
+
+```text
+custom(parameters = [], support = continuous,
+  observed_nll = 0.5 * ((observation - prediction) / record_value(sd))
+                     * ((observation - prediction) / record_value(sd))
+                 + log(record_value(sd)) + 0.9189385332046727,
+  fisher_weight = 1 / (record_value(sd) * record_value(sd)))
+```
+
+The residual is squared by a product: `^` is `pow`, which refuses a negative base. Simulation,
+bands and diagnostics draw such a record from the law at its own values.
+
 **Likelihood families, samplers and expected information (issue #82).** A compiled
 non-Gaussian likelihood carries a typed `LikelihoodFamily` tag (`poisson`, `negative_binomial`,
 `bernoulli_logit`, `exponential_tte`, or `custom` for a user-authored one). Simulation, closed-form
@@ -556,8 +581,17 @@ moments and reports dispatch on that tag, never on a display string. Stochastic 
 each built-in family from its **exact** distribution (Poisson by Knuth multiplication below a mean
 of 10 and Ahrens–Dieter gamma splitting above; negative binomial as the gamma–Poisson mixture;
 gamma, beta and binomial samplers back them), not a rounded Gaussian. A plain `custom` likelihood
-declares no sampler, so its simulation keeps the historical Gaussian draw around the prediction
-and is **not** the distribution its expressions encode. Every compiled likelihood also declares an
+declares no sampler, so it is drawn by inverse CDF from the density it declares
+(`observation_law`); an unnormalised or unlocatable density is an error. Its optional `support`
+(`continuous` or `discrete`, issue #415) says whether that density is of a real-valued or an
+integer-valued observation, and decides for every sampler and discrete-aware diagnostic. Omitted,
+the density is classified as discrete when it sums to one over the integers and not over the
+half-integers, and as continuous when it does not sum to one over the integers. A smooth density
+whose scale exceeds about one sums to one over both, and so does a mass function continued
+through `lgamma`, so that case is refused by name, asking for the declaration: it was once taken
+for a mass function and drawn as integers. `transform_both_sides` and `sample_size_scaled` desugar
+to a `custom` that declares `continuous`; a `mixed_likelihood` whose distribution components agree
+takes their support. Every compiled likelihood also declares an
 `ExpectedInformationSupport`: `ClosedForm` (built-ins, and a `custom` that supplies
 `fisher_weight`), `UnitWeightDefault` (a `custom` without `fisher_weight`, the legacy weight of
 `1.0`, explicitly labelled and not an information estimate), or `Unsupported(reason)`. Every

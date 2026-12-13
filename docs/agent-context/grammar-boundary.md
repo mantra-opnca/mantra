@@ -158,7 +158,14 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   censoring inflates the estimated per-observation SD by +181% on data the composite recovers from).
   A reported dispersion is a further *term* beside the mean rather than a second endpoint, since
   endpoints own disjoint residual parameters (#46); that factorization is what sidesteps the
-  `Cov(Ybar, S^2)` truncation induces. A committed scipy/Monte-Carlo grid bounds the truncated
+  `Cov(Ybar, S^2)` truncation induces. Issue #329 adds **declared record values** on the same
+  contract for individual observations: `record_values` declared in the event document (optionally
+  per endpoint), carried by observed, censored, missing and excluded records, read only in a
+  likelihood through `record_value`/`has_record_value` (`docs/model-ir.md`), so a known per-record
+  measurement SD is data and never a model parameter. A `custom` likelihood's optional `support`
+  (issue #415) decides whether its density is continuous or integer-valued; undeclared, a density
+  that sums to one over the integers and the half-integers alike is refused by name rather than
+  classified. A committed scipy/Monte-Carlo grid bounds the truncated
   composite's central-limit approximation of `Ybar | m`: because the two moments it states are exact,
   it is a moment-matched quasi-likelihood whose score is unbiased at the truth, so the approximation
   costs **no consistency** at any `k` — only the information equality, leaving a model-based standard

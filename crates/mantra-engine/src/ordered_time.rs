@@ -418,6 +418,7 @@ pub fn window_population(
             subject.events.insert(
                 0,
                 EventRecord {
+                    record_values: Default::default(),
                     subject: subject.subject.clone(),
                     time: at,
                     order: Some(i32::MIN + offset as i32),

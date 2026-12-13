@@ -141,6 +141,8 @@ pub const NODES: &[Node] = &[
     },
     leaf!("summary"),
     leaf!("has_summary"),
+    leaf!("record_value"),
+    leaf!("has_record_value"),
     leaf!("covariate"),
     Node {
         op: "time",

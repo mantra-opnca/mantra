@@ -341,6 +341,7 @@ fn a_subject_without_its_baseline_covariate_is_left_out_by_name() {
     }
     study.document.covariates = covariates;
     study.document.records.push(mantra_data::EventRecord {
+        record_values: Default::default(),
         subject: mantra_types::SubjectId("S0010".into()),
         time: 0.0,
         order: Some(9),

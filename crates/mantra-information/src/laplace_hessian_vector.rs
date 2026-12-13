@@ -1384,6 +1384,7 @@ mod tests {
                         .collect();
                     let placeholder_records: Vec<mantra_data::EventRecord> =
                         std::iter::once(mantra_data::EventRecord {
+                            record_values: Default::default(),
                             nominal_time: None,
                             endpoint: None,
                             subject: subject_id.clone(),
@@ -1394,6 +1395,7 @@ mod tests {
                         })
                         .chain(obs_times.iter().enumerate().map(|(k, &t)| {
                             mantra_data::EventRecord {
+                                record_values: Default::default(),
                                 nominal_time: None,
                                 endpoint: None,
                                 subject: subject_id.clone(),
@@ -1421,6 +1423,7 @@ mod tests {
                     // for the same reason as the per-subject eta above.
                     let records: Vec<mantra_data::EventRecord> =
                         std::iter::once(mantra_data::EventRecord {
+                            record_values: Default::default(),
                             nominal_time: None,
                             endpoint: None,
                             subject: subject_id.clone(),
@@ -1433,6 +1436,7 @@ mod tests {
                             |(k, (&t, prediction))| {
                                 let perturbation = 1.0 + 0.03 * math::sin((id * 7 + k * 13) as f64);
                                 mantra_data::EventRecord {
+                                    record_values: Default::default(),
                                     nominal_time: None,
                                     endpoint: None,
                                     subject: subject_id.clone(),
@@ -1671,6 +1675,7 @@ mod tests {
         for id in 1..=6 {
             let subject = mantra_types::SubjectId(format!("ID{id:03}"));
             records.push(mantra_data::EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
@@ -1682,6 +1687,7 @@ mod tests {
                 },
             });
             records.push(mantra_data::EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
@@ -1693,6 +1699,7 @@ mod tests {
                 },
             });
             records.push(mantra_data::EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject,

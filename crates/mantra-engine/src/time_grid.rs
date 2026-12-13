@@ -129,6 +129,7 @@ pub fn add_time_grid(
             subject.events.insert(
                 at,
                 EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     subject: subject.subject.clone(),
                     time: t,

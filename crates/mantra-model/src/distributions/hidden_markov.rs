@@ -870,6 +870,8 @@ const REFUSED_LOGIT_LEAVES: &[&str] = &[
     "dt",
     "summary",
     "has_summary",
+    "record_value",
+    "has_record_value",
     "time",
     "time_since",
     "time_until",

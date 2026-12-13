@@ -498,6 +498,7 @@ pub fn start_plan(scenario: &Scenario) -> ExecutableModelPlan {
 
 fn record(subject: &str, row: usize, time: f64, event: EventKind) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.into()),
@@ -595,6 +596,7 @@ fn compile(scenario: &Scenario, records: &[EventRecord]) -> SegmentedPopulation 
         return compile_events(records).unwrap();
     };
     let document = CanonicalEventDocument {
+        record_values: Default::default(),
         unit_definitions: None,
         timeline: None,
         measured_covariates: Vec::new(),

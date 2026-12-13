@@ -62,6 +62,7 @@ const T_OBS: [f64; 9] = [1.0, 6.0, 14.0, 20.0, 24.5, 26.0, 31.0, 40.0, 58.0];
 
 fn record(row: usize, time: f64, event: EventKind) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId("s1".into()),

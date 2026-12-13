@@ -439,6 +439,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 )?;
                 predictions.push((
                     Prediction {
+                        record_values: Default::default(),
                         state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
@@ -473,6 +474,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 )?;
                 predictions.push((
                     Prediction {
+                        record_values: Default::default(),
                         state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
@@ -509,6 +511,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 )?;
                 predictions.push((
                     Prediction {
+                        record_values: Default::default(),
                         state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
@@ -543,6 +546,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 )?;
                 predictions.push((
                     Prediction {
+                        record_values: Default::default(),
                         state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
@@ -577,6 +581,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 )?;
                 predictions.push((
                     Prediction {
+                        record_values: Default::default(),
                         state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
@@ -1590,6 +1595,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
         let conc = concentration(record.time, &histories, &iv_inputs, &baseline)?;
         predictions.push((
             Prediction {
+                record_values: Default::default(),
                 state: None,
                 clocks: None,
                 subject: subject.subject.clone(),
@@ -1635,6 +1641,7 @@ mod tests {
             .into_iter()
             .enumerate()
             .map(|(i, (time, event))| EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),

@@ -42,6 +42,7 @@ fn subject(records: &[(f64, i32, EventKind)]) -> SubjectEvents {
         .iter()
         .enumerate()
         .map(|(row, (time, order, event))| EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("a".into()),

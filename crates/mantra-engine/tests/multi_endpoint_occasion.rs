@@ -168,6 +168,7 @@ fn chain_metabolite() -> Value {
 
 fn record(row: usize, time: f64, endpoint: Option<&str>, event: EventKind) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: endpoint.map(|id| SemanticId(id.into())),
         subject: SubjectId("s1".into()),

@@ -1143,6 +1143,7 @@ test cannot distinguish the fix from the bug it targets"
                 .iter()
                 .enumerate()
                 .map(|(row, &(time, amount))| EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: subject.clone(),
@@ -1514,6 +1515,7 @@ test cannot distinguish the fix from the bug it targets"
                 .iter()
                 .enumerate()
                 .map(|(row, &(time, amount))| EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: subject.clone(),

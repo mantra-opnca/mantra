@@ -359,6 +359,7 @@ fn interval_subject(
     let mut push = |event: EventKind| {
         let row = base_row + carried.len();
         carried.push(EventRecord {
+            record_values: Default::default(),
             subject: subject.subject.clone(),
             time: at,
             order: Some(i32::MIN + carried.len() as i32 + 1),

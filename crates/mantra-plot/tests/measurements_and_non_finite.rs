@@ -10,6 +10,7 @@ use mantra_types::SubjectId;
 
 fn record(time: f64, row: usize, event: EventKind) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         subject: SubjectId("a".into()),
         time,

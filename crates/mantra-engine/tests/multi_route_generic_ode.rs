@@ -53,6 +53,7 @@ fn solver() -> GenericOdeSolverPolicy {
 
 fn record(row: usize, time: f64, event: EventKind) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId("s1".into()),

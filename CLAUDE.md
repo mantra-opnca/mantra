@@ -110,7 +110,8 @@ Analysis requests and research capabilities:
   shown, checked by layer and built by typed operations or guided entry; never run, never defaulted.
 - **QSP calibration** (#329 slices 1-2, `docs/qsp.md`, `mantra qsp`): a protocol's experiments as
   one compiled event document; `DeterministicMechanisticLikelihood` (the `FixedEffectsLikelihood`
-  fit, unchanged) or `WeightedResidualCost`, each named and refused by every marginal-fit reader.
+  fit, unchanged; known SDs as record values) or `WeightedResidualCost`, each named and refused by
+  every marginal-fit reader.
 
 ## Scientific constraints
 
@@ -174,7 +175,8 @@ feature below has refusals and derivative contracts that only the long form stat
 - Likelihoods: built-in continuous and censored kinds, the `distribution` library (#82,
   `docs/likelihood-library.md`), `mixed_likelihood`, `observed_lag_likelihood`,
   `hidden_markov_likelihood` (and chains shared by several endpoints, #386), `time_to_event` (#387, a hazard along the solve), `transform_both_sides`, `sample_size_scaled` and aggregate records
-  (#188, #206, `validation/mbma`), and typed `custom` expressions. Each carries a typed
+  (#188, #206, `validation/mbma`), declared per-record values (`record_value`, #329), and typed
+  `custom` expressions with an optional declared `support` (#415). Each carries a typed
   `LikelihoodFamily` and declares its `ExpectedInformationSupport`. No arbitrary callbacks.
 - `v1alpha1` to `v1alpha4` are read-only migration inputs; new output is always v1alpha5.
 - Other grammar features, each with its section in the long form: `bounded_variability` (#109),

@@ -1260,6 +1260,7 @@ mod tests {
 
         let records = vec![
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("sub1".into()),
@@ -1269,6 +1270,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("sub1".into()),
@@ -1278,6 +1280,7 @@ mod tests {
                 event: EventKind::Observation { value: 5.2 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("sub1".into()),
@@ -1287,6 +1290,7 @@ mod tests {
                 event: EventKind::Observation { value: 3.1 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("sub2".into()),
@@ -1296,6 +1300,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("sub2".into()),
@@ -1630,6 +1635,7 @@ mod tests {
 
         let subject = |id: &str, site: &str, dv: [f64; 2]| -> SubjectEvents {
             let covariate = EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
@@ -1643,6 +1649,7 @@ mod tests {
                 },
             };
             let dose = EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
@@ -1660,6 +1667,7 @@ mod tests {
                 },
             };
             let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
@@ -1860,6 +1868,7 @@ mod tests {
 
         let subject = |id: &str, site: &str, study: &str, dv: [f64; 2]| -> SubjectEvents {
             let site_covariate = EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
@@ -1873,6 +1882,7 @@ mod tests {
                 },
             };
             let study_covariate = EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
@@ -1886,6 +1896,7 @@ mod tests {
                 },
             };
             let dose = EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
@@ -1903,6 +1914,7 @@ mod tests {
                 },
             };
             let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
@@ -2229,6 +2241,7 @@ mod tests {
 
         let subject = |id: &str, site: &str, dv: [f64; 4]| -> SubjectEvents {
             let covariate = EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
@@ -2242,6 +2255,7 @@ mod tests {
                 },
             };
             let dose_at = |time: f64, row: usize| EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),
@@ -2259,6 +2273,7 @@ mod tests {
                 },
             };
             let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),

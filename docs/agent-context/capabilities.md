@@ -375,7 +375,9 @@ dependence, optimizer and search.
   There is no override table and no grammar change.
 - **Two objectives, each named.**
   - `DeterministicMechanisticLikelihood` runs the existing `FixedEffectsLikelihood` fit unchanged
-    on the compiled pair, bit for bit, inside a QSP envelope.
+    on the compiled pair, bit for bit, inside a QSP envelope. A known per-record measurement SD
+    is a declared record value the package's likelihood reads (`record_value`). Row weights it
+    does not read, and record values nothing reads, are named in the compile report's `not_read`.
   - `WeightedResidualCost` is new code (`wrc.rs`). It takes declared weights with three meanings,
     is never called a log likelihood, and refuses censored records. Its trust region steps in the
     fitters' chart-unit ridge and decides trials on a value-only solve (`rtr_core`'s

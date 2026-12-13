@@ -38,6 +38,7 @@ fn first_subject(bytes: &[u8]) -> SubjectEvents {
 
 fn state_start(subject: &SubjectEvents, time: f64) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         subject: subject.subject.clone(),
         time,
@@ -311,6 +312,7 @@ fn timed_baseline_ode() -> Value {
 
 fn record(time: f64, row: usize, event: EventKind) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         subject: mantra_types::SubjectId("1".into()),
         time,

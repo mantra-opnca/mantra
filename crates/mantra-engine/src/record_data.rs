@@ -2,7 +2,8 @@
 //!
 //! Two kinds of record data are derived from a subject's own records rather than computed by a
 //! kernel: the observed lag (issue #82, stage 6) and the declared summary statistics of an
-//! aggregate record (issue #206). Both are attached here, together, because both are attached at
+//! aggregate record (issue #206), and since issue #329 the declared record values an
+//! observation-class record carries. They are attached here, together, because both are attached at
 //! the end of each kernel and derivative pass rather than once at a single entry — a path that
 //! attached one and forgot the other would score records against silently absent data with no
 //! error. Deriving them through one function makes that impossible: a path either calls it or does
@@ -27,7 +28,8 @@ pub(crate) fn attach_record_data<'a>(
     let uses_lag = model.uses_observed_lag();
     let uses_summary = model.reads_summary_statistics();
     let uses_clocks = model.endpoints_read_clocks();
-    if !uses_lag && !uses_summary && !uses_clocks {
+    let uses_record_values = model.reads_record_values();
+    if !uses_lag && !uses_summary && !uses_clocks && !uses_record_values {
         return Ok(());
     }
     // Both derivations walk the subject's records once, before any kernel or adjoint chunk has
@@ -48,7 +50,18 @@ pub(crate) fn attach_record_data<'a>(
     } else {
         Default::default()
     };
+    // Issue #329: each observation-class record's declared record values.
+    let record_values = if uses_record_values {
+        crate::record_values::record_values(model, subject)?
+    } else {
+        Default::default()
+    };
     for prediction in predictions {
+        if uses_record_values {
+            prediction.record_values = record_values
+                .get(&(prediction.source_row, prediction.endpoint))
+                .cloned();
+        }
         if uses_clocks {
             prediction.clocks =
                 Some(clocks.at(subject, prediction.time, Some(prediction.source_row)));

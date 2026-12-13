@@ -73,6 +73,7 @@ fn design(times: &[f64]) -> SegmentedPopulation {
                     .iter()
                     .enumerate()
                     .map(|(row, &time)| EventRecord {
+                        record_values: Default::default(),
                         nominal_time: None,
                         subject: subject.clone(),
                         time,

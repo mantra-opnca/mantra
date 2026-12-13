@@ -592,6 +592,7 @@ mod tests {
 
     fn dose(id: &str, row: usize, time: f64) -> EventRecord {
         EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId(id.into()),
@@ -612,6 +613,7 @@ mod tests {
 
     fn observe(id: &str, row: usize, time: f64, value: f64) -> EventRecord {
         EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId(id.into()),

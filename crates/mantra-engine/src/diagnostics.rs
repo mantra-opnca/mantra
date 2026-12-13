@@ -688,7 +688,11 @@ fn generalized_residuals(
                 Ok(d) => out.geodesic = Some(sign * d.sqrt()),
                 Err(reason) => notes.note(endpoint, "geodesic_residual", reason),
             }
-            if law.support() == Ok(Support::Discrete) {
+            let support = law.support();
+            if let Err(reason) = &support {
+                notes.note(endpoint, "pit", reason.clone());
+            }
+            if support == Ok(Support::Discrete) {
                 match law.pit_interval(y) {
                     Ok((lower, upper)) => {
                         let mut rng = KeyedRng::new(
@@ -1166,11 +1170,16 @@ pub fn compute_population_diagnostics(
                         &mut notes,
                     );
                     var_obs.push(v);
-                    discrete_obs.push(
-                        matches!(&residual, ResidualError::Custom(_))
-                            && ObservationLaw::at_record(&residual, pred_raw, &record).support()
-                                == Ok(Support::Discrete),
-                    );
+                    let discrete = matches!(&residual, ResidualError::Custom(_))
+                        && match ObservationLaw::at_record(&residual, pred_raw, &record).support() {
+                            Ok(support) => support == Support::Discrete,
+                            // An ambiguous support (issue #415) is named, never guessed.
+                            Err(reason) => {
+                                notes.note(row.prediction.endpoint, "npde", reason);
+                                false
+                            }
+                        };
+                    discrete_obs.push(discrete);
                     source_rows_obs.push(row.prediction.source_row);
                 }
             }
@@ -3023,6 +3032,7 @@ mod tests {
             let offset = 0.08 * (subject_index as f64 - 4.5);
             let dose = |time: f64, source_row: &mut usize| {
                 let record = EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: subject.clone(),
@@ -3044,6 +3054,7 @@ mod tests {
             };
             let observation = |time: f64, value: f64, source_row: &mut usize| {
                 let record = EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: subject.clone(),

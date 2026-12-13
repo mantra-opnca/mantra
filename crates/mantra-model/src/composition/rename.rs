@@ -49,6 +49,8 @@ pub(crate) const EXPRESSION_NODES: &[(&str, &[(&str, IdClass)])] = &[
     ("dt", &[]),
     ("summary", &[("id", Data)]),
     ("has_summary", &[("id", Data)]),
+    ("record_value", &[("id", Data)]),
+    ("has_record_value", &[("id", Data)]),
     ("covariate", &[("id", Data)]),
     ("has_covariate_occurred", &[("id", Data)]),
     ("categorical_covariate_equals", &[("id", Data)]),

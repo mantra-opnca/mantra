@@ -15,8 +15,8 @@ pub mod declared_values;
 pub mod replication;
 pub use declared_values::{
     CovariateDeclaration, DeclaredValueType, DoseTagDeclaration, DoseTagValue, EventDeclarations,
-    MeasuredCovariateDeclaration, MissingnessDeclaration, SeriesDeclaration, SeriesValue,
-    SummaryStatisticDeclaration, SummaryStatisticValue,
+    MeasuredCovariateDeclaration, MissingnessDeclaration, RecordValue, RecordValueDeclaration,
+    SeriesDeclaration, SeriesValue, SummaryStatisticDeclaration, SummaryStatisticValue,
 };
 
 pub const EVENTS_SCHEMA: &str = "mantra.events/v1alpha5";
@@ -551,6 +551,12 @@ pub struct EventRecord {
     /// `nominal_time`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nominal_time: Option<f64>,
+    /// The declared record values an observation-class record carries (issue #329), by id: each
+    /// a number or an explicit declared missing state, validated against the document's
+    /// `record_values` declarations. Empty for every other record, and omitted when empty, so a
+    /// document without them keeps its bytes and fingerprint.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub record_values: BTreeMap<String, RecordValue>,
     #[serde(flatten)]
     pub event: EventKind,
 }
@@ -596,7 +602,30 @@ endpoint; the model maps the covariate to its measurement endpoint",
                 )));
             }
         }
+        if !self.record_values.is_empty()
+            && (!self.event.is_observation()
+                || matches!(
+                    self.event,
+                    EventKind::AggregateObservation { .. } | EventKind::CovariateMeasurement { .. }
+                ))
+        {
+            return Err(MantraError::Validation(format!(
+                "subject {} source row {}: only an observed, censored, missing or excluded \
+observation carries record values (an aggregate record's are its summary statistics; issue #329)",
+                self.subject.0, self.source_row
+            )));
+        }
         Ok(())
+    }
+
+    /// Whether the record is one a declared record value applies to: an observed, censored,
+    /// missing or excluded observation (issue #329).
+    pub fn carries_record_values(&self) -> bool {
+        self.event.is_observation()
+            && !matches!(
+                self.event,
+                EventKind::AggregateObservation { .. } | EventKind::CovariateMeasurement { .. }
+            )
     }
 }
 
@@ -610,6 +639,8 @@ struct EventRecordUnchecked {
     endpoint: Option<SemanticId>,
     #[serde(default)]
     nominal_time: Option<f64>,
+    #[serde(default)]
+    record_values: BTreeMap<String, RecordValue>,
     #[serde(flatten)]
     event: EventKind,
 }
@@ -662,6 +693,7 @@ impl<'de> Deserialize<'de> for EventRecord {
                 "subject" | "time" | "order" | "source_row" | "kind"
             ) || (key == "endpoint" && observation_kind)
                 || (key == "nominal_time" && (observation_kind || kind == "dose"))
+                || (key == "record_values" && observation_kind && kind != "aggregate_observation")
                 || payload == Some(key.as_str())
                 || (kind == "dose"
                     && matches!(
@@ -703,6 +735,7 @@ impl<'de> Deserialize<'de> for EventRecord {
             source_row: unchecked.source_row,
             endpoint: unchecked.endpoint,
             nominal_time: unchecked.nominal_time,
+            record_values: unchecked.record_values,
             event: unchecked.event,
         })
     }
@@ -729,6 +762,9 @@ pub struct CanonicalEventDocument {
     /// Declared covariates measured with error (issue #212, Stage 2).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub measured_covariates: Vec<MeasuredCovariateDeclaration>,
+    /// Declared per-record values of observation-class records (issue #329).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub record_values: Vec<RecordValueDeclaration>,
     /// What event time zero means (issue #303). Without it no record may be at a negative time
     /// and every subject's state begins at zero unless it declares a `state_start`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -844,6 +880,19 @@ impl CanonicalEventDocument {
         for record in &self.records {
             record.validate()?;
             validate_declared_values(&declarations, &record.event)?;
+            if record.carries_record_values() {
+                declarations
+                    .validate_record_values(
+                        record.endpoint.as_ref().map(|e| e.0.as_str()),
+                        &record.record_values,
+                    )
+                    .map_err(|error| {
+                        MantraError::Validation(format!(
+                            "subject {} source row {}: {error}",
+                            record.subject.0, record.source_row
+                        ))
+                    })?;
+            }
         }
         Ok(())
     }
@@ -855,6 +904,7 @@ impl CanonicalEventDocument {
             summary_statistics: self.summary_statistics.clone(),
             covariates: self.covariates.clone(),
             measured_covariates: self.measured_covariates.clone(),
+            record_values: self.record_values.clone(),
         }
     }
 }
@@ -1008,6 +1058,7 @@ pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
                 .map_err(|error| MantraError::Serialization(error.to_string()))?;
             reject_declared_values_in_legacy_records(&records, LEGACY_EVENTS_SCHEMA)?;
             let document = CanonicalEventDocument {
+                record_values: Default::default(),
                 unit_definitions: None,
                 timeline: None,
                 schema_version: EVENTS_SCHEMA.into(),
@@ -1103,11 +1154,11 @@ pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
 fn reject_declared_values_in_legacy_records(records: &[EventRecord], version: &str) -> Result<()> {
     if let Some(record) = records
         .iter()
-        .find(|record| record.event.has_declared_values())
+        .find(|record| record.event.has_declared_values() || !record.record_values.is_empty())
     {
         return Err(MantraError::Validation(format!(
-            "{version} documents cannot contain series events, covariate values, dose tags or \
-aggregate observations (source row {})",
+            "{version} documents cannot contain series events, covariate values, dose tags, \
+aggregate observations or record values (source row {})",
             record.source_row
         )));
     }
@@ -2668,6 +2719,7 @@ impl DataBindingProfile {
 
     pub fn declarations(&self) -> EventDeclarations {
         EventDeclarations {
+            record_values: Default::default(),
             series: self
                 .series_columns
                 .iter()
@@ -3279,6 +3331,9 @@ pub fn semantic_fingerprint(document: &CanonicalEventDocument) -> Result<String>
             "summary_statistics".into(),
             json_value(&document.summary_statistics)?,
         );
+    }
+    if !document.record_values.is_empty() {
+        semantics.insert("record_values".into(), json_value(&document.record_values)?);
     }
     semantics.insert("records".into(), serde_json::Value::Array(records));
     let semantics = serde_json::Value::Object(semantics);
@@ -3984,6 +4039,7 @@ are not declared, and a nominal time is never synthesized (issues #303, #318)"
                 binding.declaration.id, binding.column
             ));
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
@@ -4046,6 +4102,7 @@ column '{}' ({first} and {anchor}); an anchor occurs once (issue #303)",
                 .then_some(row_repeat)
                 .flatten();
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: if carries_schedule { nominal_time } else { None },
                 endpoint: if event.is_observation() {
                     row_endpoint.clone()
@@ -4145,6 +4202,7 @@ dose records"
             binding.declaration.id, binding.column
         ));
         records.push(EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: subject.clone(),
@@ -4215,6 +4273,7 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
             binding.declaration.id, binding.column
         ));
         records.push(EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: subject.clone(),
@@ -4242,6 +4301,7 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
             binding.series, binding.column
         ));
         records.push(EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject,
@@ -4262,6 +4322,7 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
                 calendar.time_zone, calendar.origin_column
             ));
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject,
@@ -4308,6 +4369,7 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
         summary_statistics: population_declarations.summary_statistics,
         covariates: population_declarations.covariates,
         measured_covariates: population_declarations.measured_covariates,
+        record_values: population_declarations.record_values,
         timeline: profile.timeline.clone(),
         unit_definitions: unit_definitions.cloned(),
         records,
@@ -4416,6 +4478,7 @@ mod tests {
 
     fn event(time: f64, order: Option<i32>, source_row: usize, event: EventKind) -> EventRecord {
         EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
@@ -5289,19 +5352,19 @@ s1,3,1,100,,,,0,0,,0\n";
             .contains("cannot declare series or dose tags"));
         let record = br#"{"schema_version":"mantra.events/v1alpha4","records":[{"subject":"s1","time":0.0,"order":null,"source_row":3,"kind":"series_event","series":"visit"}]}"#;
         assert!(load_event_document(record).unwrap_err().to_string().contains(
-            "cannot contain series events, covariate values, dose tags or aggregate observations (source row 3)"
+            "cannot contain series events, covariate values, dose tags, aggregate observations or record values (source row 3)"
         ));
         // An aggregate observation carrying statistics is a v1alpha5 construct for the same
         // reason: its values are meaningless without the declarations that type them.
         let aggregate = br#"{"schema_version":"mantra.events/v1alpha4","records":[{"subject":"s1","time":0.0,"order":null,"source_row":3,"kind":"aggregate_observation","value":1.0,"statistics":{"n":12.0}}]}"#;
         assert!(load_event_document(aggregate).unwrap_err().to_string().contains(
-            "cannot contain series events, covariate values, dose tags or aggregate observations (source row 3)"
+            "cannot contain series events, covariate values, dose tags, aggregate observations or record values (source row 3)"
         ));
         // A covariate value (issue #60, Stage 1) is the same case: it is meaningless without the
         // declaration that types it.
         let covariate = br#"{"schema_version":"mantra.events/v1alpha4","records":[{"subject":"s1","time":0.0,"order":null,"source_row":3,"kind":"covariate_value","covariate":"wt"}]}"#;
         assert!(load_event_document(covariate).unwrap_err().to_string().contains(
-            "cannot contain series events, covariate values, dose tags or aggregate observations (source row 3)"
+            "cannot contain series events, covariate values, dose tags, aggregate observations or record values (source row 3)"
         ));
     }
 
@@ -7032,6 +7095,7 @@ s1,1,0,,,0,1,,,1,R\n";
         // The version a document claims is the one the wire format reads: validate_version is the
         // second wall for a document built in memory.
         let document = CanonicalEventDocument {
+            record_values: Default::default(),
             unit_definitions: None,
             timeline: None,
             schema_version: "mantra.events/v1alpha4".into(),

@@ -115,6 +115,7 @@ fn group_occasion_model(
 /// observations after each dose.
 fn subject_events(id: &str, site: &str, observations_by_occasion: &[Vec<f64>]) -> SubjectEvents {
     let covariate = EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
@@ -132,6 +133,7 @@ fn subject_events(id: &str, site: &str, observations_by_occasion: &[Vec<f64>]) -
     for (occasion, observations) in observations_by_occasion.iter().enumerate() {
         let dose_time = occasion as f64 * 24.0;
         events.push(EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId(id.into()),
@@ -151,6 +153,7 @@ fn subject_events(id: &str, site: &str, observations_by_occasion: &[Vec<f64>]) -
         row += 1;
         for (&sample_time, &value) in SAMPLE_TIMES.iter().zip(observations) {
             events.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.into()),

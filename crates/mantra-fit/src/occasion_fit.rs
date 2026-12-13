@@ -1861,6 +1861,7 @@ pub(crate) mod tests {
                 .iter()
                 .enumerate()
                 .map(|(row, &(time, amount))| EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: subject.clone(),
@@ -1981,6 +1982,7 @@ pub(crate) mod tests {
                 .iter()
                 .enumerate()
                 .map(|(row, &(time, amount))| EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: subject.clone(),

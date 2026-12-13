@@ -130,6 +130,7 @@ impl Design {
                             continue;
                         }
                         events.push(EventRecord {
+                            record_values: Default::default(),
                             nominal_time: None,
                             subject: subject.subject.clone(),
                             time,

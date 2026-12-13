@@ -4685,6 +4685,7 @@ v={central_volume_scale} peripherals={peripherals:?} dt={dt}",
             .unwrap();
         let record =
             |row: usize, time: f64, order: i32, event: EventKind| mantra_data::EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: mantra_types::SubjectId("s1".into()),

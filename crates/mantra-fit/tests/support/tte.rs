@@ -370,6 +370,7 @@ pub fn start_plan(s: &Scenario) -> ExecutableModelPlan {
 
 fn record(subject: &str, row: usize, order: i32, event: EventKind) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.into()),

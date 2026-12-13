@@ -59,6 +59,7 @@ impl Design {
 
 fn record(subject: &str, row: usize, time: f64, event: EventKind) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.to_owned()),

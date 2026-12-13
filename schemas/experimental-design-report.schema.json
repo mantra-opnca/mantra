@@ -329,6 +329,13 @@
           },
           "type": "array"
         },
+        "record_values": {
+          "description": "Declared per-record values of observation-class records (issue #329).",
+          "items": {
+            "$ref": "#/$defs/RecordValueDeclaration"
+          },
+          "type": "array"
+        },
         "records": {
           "items": {
             "$ref": "#/$defs/EventRecord"
@@ -1382,6 +1389,13 @@
             "null"
           ]
         },
+        "record_values": {
+          "additionalProperties": {
+            "$ref": "#/$defs/RecordValue"
+          },
+          "description": "The declared record values an observation-class record carries (issue #329), by id: each\na number or an explicit declared missing state, validated against the document's\n`record_values` declarations. Empty for every other record, and omitted when empty, so a\ndocument without them keeps its bytes and fingerprint.",
+          "type": "object"
+        },
         "source_row": {
           "format": "uint",
           "minimum": 0,
@@ -2234,6 +2248,55 @@
         "source_row",
         "template_subject",
         "template_source_row"
+      ],
+      "type": "object"
+    },
+    "RecordValue": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "properties": {
+            "missing": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "missing"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "A record value as written on a record: a number, or an explicit declared missing state."
+    },
+    "RecordValueDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared value each observation-class record carries beside its observation (issue #329):\nthe known standard deviation of its measurement, a per-record assay scale, anything a\nlikelihood reads of the record that is neither its value nor its censoring limits. The model\npackage only names one (`record_value`, `has_record_value`); the number is data and lives on\nthe record, so a dataset-bound quantity stays out of the model artifact (the rule #206 set for\nsummary statistics).\n\nIt applies to the observed, censored, missing and excluded records of `endpoints` (every\nendpoint where the list is empty), and every such record carries it, as a number or an\nexplicit declared missing state: absence is never read as missing. An aggregate record's\nfurther values are its summary statistics, never record values. `value` must be\n[`DeclaredValueType::Numeric`].",
+      "properties": {
+        "endpoints": {
+          "description": "The endpoints whose records carry it; empty, every observation-class record. A record of\nanother endpoint may not carry it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "The value's id, nonempty, unique, and never also a series, covariate, summary-statistic or\nmeasured-covariate id; a model's `record_value` leaf names it.",
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
       ],
       "type": "object"
     },

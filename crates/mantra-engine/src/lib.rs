@@ -79,6 +79,7 @@ mod posterior_variance;
 pub mod prior_whitened_curvature;
 pub mod prior_whitening;
 mod record_data;
+pub mod record_values;
 pub mod rng;
 mod rodas4;
 mod rodas4_jet;
@@ -234,6 +235,13 @@ pub struct Prediction {
     /// byte-for-byte what it was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clocks: Option<BTreeMap<SemanticId, f64>>,
+    /// The declared record values this record carries as numbers (issue #329); see
+    /// [`record_values`]. A value the record declared missing is absent, so a
+    /// `record_value`/`has_record_value` pair behaves like `summary`/`has_summary`. Populated
+    /// only for a plan whose likelihood reads one, so every other report is byte-for-byte what
+    /// it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record_values: Option<BTreeMap<SemanticId, f64>>,
     /// The amounts at this record of the compartments the endpoint's likelihood reads through a
     /// `state` leaf (issue #197), by compartment id. Populated only for such an endpoint, so every
     /// other report is byte-for-byte what it was.
@@ -351,6 +359,7 @@ impl Prediction {
             .with_time(Some(self.time))
             .with_clocks(self.clocks.as_ref())
             .with_state(self.state.as_ref().map(|state| &state.values))
+            .with_record_values(self.record_values.as_ref())
     }
 
     /// This record's Fisher (expected) weight under `residual`. Goes through
@@ -373,6 +382,7 @@ impl Prediction {
             time: Some(self.time),
             clocks: self.clocks.clone(),
             state: self.state.as_ref().map(|state| state.values.clone()),
+            record_values: self.record_values.clone(),
         }
     }
 }
@@ -4596,6 +4606,7 @@ pub(crate) fn observation_class_prediction(
         return Ok(None);
     };
     Ok(Some(Prediction {
+        record_values: Default::default(),
         state: None,
         clocks: None,
         subject: subject.subject.clone(),
@@ -12261,6 +12272,7 @@ mod tests {
         let subject = SubjectId("s1".into());
         let records = vec![
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
@@ -12278,6 +12290,7 @@ mod tests {
                 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
@@ -12289,6 +12302,7 @@ mod tests {
                 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
@@ -12306,6 +12320,7 @@ mod tests {
                 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
@@ -12317,6 +12332,7 @@ mod tests {
                 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
@@ -12334,6 +12350,7 @@ mod tests {
                 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
@@ -14473,6 +14490,7 @@ mod tests {
         event: EventKind,
     ) -> EventRecord {
         EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId(subject.into()),
@@ -15010,6 +15028,7 @@ mod tests {
             ),
         ] {
             let prediction = |value| Prediction {
+                record_values: Default::default(),
                 state: None,
                 clocks: None,
                 subject: SubjectId("s1".into()),
@@ -15046,6 +15065,7 @@ mod tests {
             (-100.0, 5_005.524_208_694_205),
         ] {
             let row = Prediction {
+                record_values: Default::default(),
                 state: None,
                 clocks: None,
                 subject: SubjectId("s1".into()),
@@ -17090,6 +17110,7 @@ mod tests {
 
         let mut records = vec![
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -17099,6 +17120,7 @@ mod tests {
                 event: EventKind::BolusDose { amount: dose },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -17112,6 +17134,7 @@ mod tests {
                 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -17127,6 +17150,7 @@ mod tests {
         ];
         for (index, &t) in times.iter().enumerate() {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -17748,6 +17772,7 @@ mod tests {
             subject: SubjectId("s1".into()),
             events: vec![
                 EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
@@ -17757,6 +17782,7 @@ mod tests {
                     event: EventKind::ExtravascularDose { amount: 100.0 },
                 },
                 EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),

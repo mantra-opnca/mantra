@@ -38,6 +38,7 @@ pub(crate) fn record_branch<'a>(
             .with_time(Some(prediction.time))
             .with_clocks(prediction.clocks.as_ref())
             .with_state(prediction.state.as_ref().map(|state| &state.values))
+            .with_record_values(prediction.record_values.as_ref())
     };
     if let Some(observation) = prediction.observation {
         return Ok((&custom.observed_nll, data(Some(observation))));

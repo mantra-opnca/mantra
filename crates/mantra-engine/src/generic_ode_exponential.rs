@@ -307,6 +307,7 @@ mod tests {
             .into_iter()
             .enumerate()
             .map(|(row, (time, event))| EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),

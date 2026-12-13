@@ -635,6 +635,42 @@
         },
         {
           "additionalProperties": false,
+          "description": "A declared record value of an observation-class record (issue #329): the known standard\ndeviation of its measurement, a per-record assay scale, any number the event document\ndeclares under `record_values` and the record carries beside its observation. Data, never\na function of the parameters, on the `summary`/`lag` contract: defined only where\n`has_record_value` on the same `id` is 1, and an unguarded read on a record that does not\ncarry it as a number is an explicit error, never zero. Legal only inside likelihood\nexpressions; the model names a value, the record holds it.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "record_value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1 when the record carries the named record value as a number, else 0 (it declared it\nmissing, or the value does not apply to its endpoint or kind). Always defined inside a\nlikelihood expression; the `has_summary` analogue.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "has_record_value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "A declared per-subject covariate's value (issue #60, Stage 1): data, never a function of\nthe parameters, and — unlike `Lag`/`Summary` — subject-constant rather than record-derived,\nso it is legal everywhere an expression is legal (individual-parameter definitions,\n`generic_ode` `derivatives`, and likelihood expressions alike), not just inside likelihood\nexpressions. `id` is resolved against the bound event document's declared covariates, never\nchecked by `compile()` alone (model and data are separate artifacts, exactly like an\n`Endpoint` id) — an unbound or missing-capable covariate is a binding-time error. A\nseries-backed (time-varying) covariate resolves through this same leaf, its declared\nimputation (`step_forward`/`step_backward`/`smooth`) deciding its value between declared\noccurrences (issue #60, Stages 2/3, all shipped).",
           "properties": {
             "id": {

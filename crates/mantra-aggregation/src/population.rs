@@ -214,6 +214,7 @@ fn record_like(
     event: EventKind,
 ) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         subject: template.subject.clone(),
         time,
         order: None,

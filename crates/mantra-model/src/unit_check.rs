@@ -209,6 +209,7 @@ impl Checker<'_> {
             E::Sigma { .. } => Ty::Free,
             E::HasLag
             | E::HasSummary { .. }
+            | E::HasRecordValue { .. }
             | E::HasCovariateOccurred { .. }
             | E::CategoricalCovariateEquals { .. }
             | E::MixtureClassEquals { .. } => dimensionless,
@@ -290,10 +291,18 @@ impl Checker<'_> {
             // endpoint's prediction; both are read only by rules, which compare and assign them
             // (issue #326).
             E::Register { .. } | E::Assessed { .. } => Ty::Free,
-            E::Dt | E::Summary { .. } | E::Covariate { .. } => {
+            E::Dt | E::Summary { .. } | E::RecordValue { .. } | E::Covariate { .. } => {
                 if let E::Covariate { id } = expression {
                     self.notes.insert(format!(
                         "{}: covariate `{}` has no declared unit",
+                        self.subject, id.0
+                    ));
+                }
+                // A record value's unit is the event document's declaration, which the model
+                // does not hold (issue #329): unverified here, never assumed.
+                if let E::RecordValue { id } = expression {
+                    self.notes.insert(format!(
+                        "{}: record value `{}` takes its unit from the event document",
                         self.subject, id.0
                     ));
                 }

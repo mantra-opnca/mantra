@@ -390,6 +390,7 @@ pub fn population(kernel: Kernel, seed: u64, subjects: usize) -> SegmentedPopula
             let kappa = PI_VAR.sqrt() * rng.normal();
             let multiplier = math::exp(eta + kappa);
             events.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(id.clone()),
@@ -415,6 +416,7 @@ pub fn population(kernel: Kernel, seed: u64, subjects: usize) -> SegmentedPopula
                     + kernel.sigma() * rng.normal();
                 last = t;
                 events.push(EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: SubjectId(id.clone()),

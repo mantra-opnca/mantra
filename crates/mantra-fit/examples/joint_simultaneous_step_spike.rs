@@ -151,6 +151,7 @@ fn synthetic_population(
     for (subject_index, (eta_cl, eta_v)) in etas.iter().enumerate() {
         let subject = SubjectId(format!("subject-{subject_index:02}"));
         records.push(EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: subject.clone(),
@@ -167,6 +168,7 @@ fn synthetic_population(
             let prediction = dose / v_i * math::exp(-k * time);
             let noise = noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),

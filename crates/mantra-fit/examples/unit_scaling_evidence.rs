@@ -313,6 +313,7 @@ fn occasion_cohort(occasion_scale: f64) -> SegmentedPopulation {
             .iter()
             .enumerate()
             .map(|(row, &(time, amount))| EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),

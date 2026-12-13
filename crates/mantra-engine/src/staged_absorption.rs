@@ -308,6 +308,7 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
             let dual = concentration(&amounts);
             predictions.push((
                 Prediction {
+                    record_values: Default::default(),
                     state: None,
                     clocks: None,
                     subject: subject.subject.clone(),

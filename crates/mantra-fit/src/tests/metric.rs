@@ -190,6 +190,7 @@ fn omega_metric_is_not_degenerate_for_a_residual_only_random_effect() {
     .unwrap();
 
     let dose = |id: &str, row: usize| EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
@@ -207,6 +208,7 @@ fn omega_metric_is_not_degenerate_for_a_residual_only_random_effect() {
         },
     };
     let observe = |id: &str, row: usize, time: f64, value: f64| EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),

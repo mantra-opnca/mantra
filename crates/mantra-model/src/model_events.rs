@@ -822,6 +822,8 @@ const RECORD_LEAVES: &[&str] = &[
     "dt",
     "summary",
     "has_summary",
+    "record_value",
+    "has_record_value",
 ];
 
 /// Refuses a `register` or `assessed` leaf where no rule reads it, an undeclared register or

@@ -161,6 +161,7 @@ fn two_tier_model() -> ExecutableModelPlan {
 
 fn subject(id: &str, site: &str, study: &str, dv: [f64; 2]) -> SubjectEvents {
     let site_covariate = EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
@@ -174,6 +175,7 @@ fn subject(id: &str, site: &str, study: &str, dv: [f64; 2]) -> SubjectEvents {
         },
     };
     let study_covariate = EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
@@ -187,6 +189,7 @@ fn subject(id: &str, site: &str, study: &str, dv: [f64; 2]) -> SubjectEvents {
         },
     };
     let dose = EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
@@ -204,6 +207,7 @@ fn subject(id: &str, site: &str, study: &str, dv: [f64; 2]) -> SubjectEvents {
         },
     };
     let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
@@ -395,6 +399,7 @@ fn single_tier_model() -> ExecutableModelPlan {
 
 fn single_tier_subject(id: &str, site: &str, dv: [f64; 2]) -> SubjectEvents {
     let site_covariate = EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
@@ -408,6 +413,7 @@ fn single_tier_subject(id: &str, site: &str, dv: [f64; 2]) -> SubjectEvents {
         },
     };
     let dose = EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
@@ -425,6 +431,7 @@ fn single_tier_subject(id: &str, site: &str, dv: [f64; 2]) -> SubjectEvents {
         },
     };
     let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),

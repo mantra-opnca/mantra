@@ -6401,6 +6401,7 @@ fn push_forward_value_prediction(
     )?;
     predictions.push((
         Prediction {
+            record_values: Default::default(),
             state: read,
             clocks: None,
             subject: subject.subject.clone(),
@@ -7583,6 +7584,7 @@ fn value_only_prediction(
         }
     };
     Some(Prediction {
+        record_values: Default::default(),
         state: None,
         clocks: None,
         subject: subject.subject.clone(),
@@ -7873,6 +7875,7 @@ fn adjoint_chain(
                         .max(0.0);
                     if carried > 0.0 {
                         chunk.push(mantra_data::EventRecord {
+                            record_values: Default::default(),
                             nominal_time: None,
                             endpoint: None,
                             subject: record.subject.clone(),
@@ -8211,6 +8214,7 @@ time between events (issue #303); the forward passes do"
             ))
         })?;
         let mut record = mantra_data::EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: subject.subject.clone(),
@@ -12323,6 +12327,7 @@ fn push_second_order_prediction(
     )?;
     predictions.push((
         Prediction {
+            record_values: Default::default(),
             state: read,
             clocks: None,
             subject: subject.subject.clone(),
@@ -14227,6 +14232,7 @@ fn push_observation_prediction(
     let read = read_record_state(model, endpoint, compartments, crate::CarriedState::Higher)?;
     predictions.push((
         Prediction {
+            record_values: Default::default(),
             state: read,
             clocks: None,
             subject: subject.subject.clone(),
@@ -14884,6 +14890,7 @@ mod tests {
         let k = cl / v;
         let times = [0.5, 2.0, 6.0];
         let mut records = vec![EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
@@ -14897,6 +14904,7 @@ mod tests {
         }];
         for (index, &time) in times.iter().enumerate() {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -15061,6 +15069,7 @@ mod tests {
         let plan = model.compile().unwrap();
         let records = vec![
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -15073,6 +15082,7 @@ mod tests {
                 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -15869,6 +15879,7 @@ mod tests {
         let mut records = Vec::new();
         for (index, &(time, amount)) in doses.iter().enumerate() {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -15880,6 +15891,7 @@ mod tests {
         }
         for (index, &time) in times.iter().enumerate() {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -16253,6 +16265,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             .iter()
             .enumerate()
             .map(|(index, &(time, amount))| EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -16267,6 +16280,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             .enumerate()
         {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -16500,6 +16514,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     ) -> SubjectEvents {
         let mut records = vec![
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -16509,6 +16524,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 event: EventKind::BolusDose { amount: dose },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -16522,6 +16538,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -16538,6 +16555,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         for (index, &t) in times.iter().enumerate() {
             let wt = if t < t_break { wt1 } else { wt2 };
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -16821,6 +16839,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         // just `plan.with_covariates(...)` called directly on a plan this driver never sees.
         let mut records = vec![
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -16830,6 +16849,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 event: EventKind::BolusDose { amount: dose },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -16845,6 +16865,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         ];
         for (index, &t) in times.iter().enumerate() {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -17053,6 +17074,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             // checking against the eta=0 analytical curve at all.
             let mut records = vec![
                 EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
@@ -17062,6 +17084,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     event: EventKind::BolusDose { amount: dose },
                 },
                 EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
@@ -17077,6 +17100,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             ];
             for (index, &t) in times.iter().enumerate() {
                 records.push(EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
@@ -17717,6 +17741,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             subject: SubjectId("s1".into()),
             events: vec![
                 EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
@@ -17726,6 +17751,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     event: EventKind::BolusDose { amount: dose },
                 },
                 EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
@@ -17739,6 +17765,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     },
                 },
                 EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: SubjectId("s1".into()),
@@ -18141,6 +18168,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
     fn bolus_then_observations(dose: f64, times: &[f64]) -> mantra_data::SubjectEvents {
         let mut records = vec![EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
@@ -18151,6 +18179,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         }];
         for (index, &t) in times.iter().enumerate() {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -18178,6 +18207,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     ) -> mantra_data::SubjectEvents {
         let k = cl / v;
         let mut records = vec![EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
@@ -18188,6 +18218,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         }];
         for (index, &t) in times.iter().enumerate() {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -18433,6 +18464,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         let plan = one_compartment_generic_ode_model(cl, v);
         let records = vec![
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -18445,6 +18477,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -18454,6 +18487,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 event: EventKind::Observation { value: 1.0 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -18466,6 +18500,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -18501,6 +18536,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     fn generic_ode_rejects_extravascular_event() {
         let plan = one_compartment_generic_ode_model(4.0, 20.0);
         let records = vec![EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
@@ -18683,6 +18719,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// finite-difference cross-check, is specific to its own schedule).
     fn mm_stiff_subject(dose: f64, times: &[f64]) -> mantra_data::SubjectEvents {
         let mut records = vec![EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
@@ -18693,6 +18730,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         }];
         for (index, &t) in times.iter().enumerate() {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -18914,6 +18952,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
     fn exchangeable_decoys_subject() -> mantra_data::SubjectEvents {
         let mut records = vec![EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
@@ -18924,6 +18963,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         }];
         for (index, &t) in [0.5, 1.0, 2.0, 4.0, 8.0].iter().enumerate() {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),

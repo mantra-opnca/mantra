@@ -136,6 +136,7 @@ pub fn output_measurements(
                     time,
                     order,
                     weight: None,
+                    record_values: Default::default(),
                     record: MeasuredRecord::MissingObservation,
                 });
             }
@@ -144,6 +145,7 @@ pub fn output_measurements(
     Ok(QspMeasurements {
         schema_version: MEASUREMENTS_SCHEMA.into(),
         protocol: protocol.id.clone(),
+        record_values: Vec::new(),
         rows,
     })
 }

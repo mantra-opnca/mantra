@@ -871,6 +871,7 @@ mod tests {
         // A single dose with no observations carries no data-term curvature with respect to the
         // fixed effects, so the observed Hessian is singular (all zero) rather than SPD.
         let records = vec![EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("ID_NO_OBS".into()),

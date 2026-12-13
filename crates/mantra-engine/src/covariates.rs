@@ -1268,6 +1268,7 @@ mod tests {
 
     fn record(source_row: usize, event: EventKind) -> EventRecord {
         EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
@@ -1449,6 +1450,7 @@ mod tests {
     fn validation_accepts_a_declared_forbidden_numeric_covariate() {
         let plan = covariate_reading_plan();
         let declarations = EventDeclarations {
+            record_values: Default::default(),
             series: Vec::new(),
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
@@ -1472,6 +1474,7 @@ mod tests {
     fn validation_rejects_non_forbidden_missingness() {
         let plan = covariate_reading_plan();
         let declarations = EventDeclarations {
+            record_values: Default::default(),
             series: Vec::new(),
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
@@ -1512,6 +1515,7 @@ mod tests {
     fn validation_accepts_a_series_backed_numeric_covariate() {
         let plan = covariate_reading_plan();
         let declarations = EventDeclarations {
+            record_values: Default::default(),
             series: vec![numeric_series("WT", MissingnessDeclaration::Forbidden)],
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
@@ -1539,6 +1543,7 @@ mod tests {
         plan.covariate_imputations =
             BTreeMap::from([(SemanticId("WT".into()), SeriesImputation::StepBackward)]);
         let declarations = EventDeclarations {
+            record_values: Default::default(),
             series: vec![numeric_series("WT", MissingnessDeclaration::Forbidden)],
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
@@ -1559,6 +1564,7 @@ mod tests {
     fn validation_rejects_a_marker_series_covariate() {
         let plan = covariate_reading_plan();
         let declarations = EventDeclarations {
+            record_values: Default::default(),
             series: vec![mantra_data::SeriesDeclaration {
                 id: "WT".into(),
                 value: DeclaredValueType::Marker,
@@ -1579,6 +1585,7 @@ mod tests {
     fn validation_rejects_a_categorical_series_covariate() {
         let plan = covariate_reading_plan();
         let declarations = EventDeclarations {
+            record_values: Default::default(),
             series: vec![mantra_data::SeriesDeclaration {
                 id: "WT".into(),
                 value: DeclaredValueType::Categorical {
@@ -1601,6 +1608,7 @@ mod tests {
     fn validation_rejects_a_series_covariate_with_non_forbidden_missingness() {
         let plan = covariate_reading_plan();
         let declarations = EventDeclarations {
+            record_values: Default::default(),
             series: vec![numeric_series(
                 "WT",
                 MissingnessDeclaration::ExplicitStates {
@@ -2276,6 +2284,7 @@ mod tests {
     fn classify_plan_categorical_covariates_classifies_a_series_backed_id() {
         let plan = categorical_covariate_reading_plan();
         let declarations = EventDeclarations {
+            record_values: Default::default(),
             covariates: Vec::new(),
             series: vec![categorical_series("FORM", &["iv", "oral"])],
             dose_tags: Vec::new(),
@@ -2302,6 +2311,7 @@ mod tests {
             },
         )]);
         let declarations = EventDeclarations {
+            record_values: Default::default(),
             covariates: Vec::new(),
             series: vec![categorical_series("FORM", &["iv", "oral"])],
             dose_tags: Vec::new(),
@@ -2353,6 +2363,7 @@ mod tests {
     fn simulate_subject_recomputes_v_at_a_series_backed_categorical_covariates_breakpoint() {
         let plan = categorical_covariate_reading_plan();
         let declarations = EventDeclarations {
+            record_values: Default::default(),
             covariates: vec![declaration("WT", MissingnessDeclaration::Forbidden)],
             series: vec![categorical_series("FORM", &["iv", "oral"])],
             dose_tags: Vec::new(),
@@ -2514,6 +2525,7 @@ mod tests {
     fn classify_plan_has_covariate_occurred_accepts_a_declared_marker_series() {
         let plan = has_covariate_occurred_reading_plan();
         let declarations = EventDeclarations {
+            record_values: Default::default(),
             covariates: Vec::new(),
             series: vec![marker_series("ADA")],
             dose_tags: Vec::new(),
@@ -2531,6 +2543,7 @@ mod tests {
     fn classify_plan_has_covariate_occurred_rejects_a_non_marker_series() {
         let plan = has_covariate_occurred_reading_plan();
         let declarations = EventDeclarations {
+            record_values: Default::default(),
             covariates: Vec::new(),
             series: vec![numeric_series("ADA", MissingnessDeclaration::Forbidden)],
             dose_tags: Vec::new(),
@@ -2547,6 +2560,7 @@ mod tests {
     fn classify_plan_has_covariate_occurred_rejects_an_undeclared_series() {
         let plan = has_covariate_occurred_reading_plan();
         let declarations = EventDeclarations {
+            record_values: Default::default(),
             covariates: Vec::new(),
             series: Vec::new(),
             dose_tags: Vec::new(),
@@ -2563,6 +2577,7 @@ mod tests {
     fn bind_subject_covariates_defaults_a_never_occurred_marker_to_zero() {
         let plan = has_covariate_occurred_reading_plan();
         let declarations = EventDeclarations {
+            record_values: Default::default(),
             covariates: vec![declaration("WT", MissingnessDeclaration::Forbidden)],
             series: vec![marker_series("ADA")],
             dose_tags: Vec::new(),
@@ -2593,6 +2608,7 @@ mod tests {
     fn simulate_subject_recomputes_v_when_the_marker_occurs_partway_through() {
         let plan = has_covariate_occurred_reading_plan();
         let declarations = EventDeclarations {
+            record_values: Default::default(),
             covariates: vec![declaration("WT", MissingnessDeclaration::Forbidden)],
             series: vec![marker_series("ADA")],
             dose_tags: Vec::new(),

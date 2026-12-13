@@ -46,6 +46,7 @@ use mantra_types::SubjectId;
 
 fn dose_record(subject: &str, time: f64, source_row: usize) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.into()),
@@ -66,6 +67,7 @@ fn dose_record(subject: &str, time: f64, source_row: usize) -> EventRecord {
 
 fn observation_record(subject: &str, time: f64, source_row: usize) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.into()),
@@ -407,6 +409,7 @@ fn group_level_model(sigma_group_variance: f64) -> ExecutableModelPlan {
 
 fn covariate_record(subject: &str, source_row: usize, level: &str) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.into()),

@@ -3954,6 +3954,7 @@ mod tests {
     fn mixture_fixture_population() -> SegmentedPopulation {
         let records = vec![
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -3963,6 +3964,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -4229,6 +4231,7 @@ mod tests {
 
     fn richly_observed_population() -> mantra_data::SegmentedPopulation {
         let mut records = vec![EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s".into()),
@@ -4239,6 +4242,7 @@ mod tests {
         }];
         for (i, time) in [0.5, 1.0, 2.0, 4.0, 8.0].into_iter().enumerate() {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s".into()),
@@ -4260,6 +4264,7 @@ mod tests {
     fn expected_information_is_symmetric_nonnegative() {
         let model = iv_model(0.1);
         let mut records = vec![EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s".into()),
@@ -4270,6 +4275,7 @@ mod tests {
         }];
         for (i, time) in [0.5, 1.0, 2.0, 4.0, 8.0].into_iter().enumerate() {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s".into()),
@@ -4365,6 +4371,7 @@ mod tests {
         let model = iv_model(0.2);
         let records = vec![
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s".into()),
@@ -4374,6 +4381,7 @@ mod tests {
                 event: EventKind::BolusDose { amount: 100.0 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s".into()),
@@ -4383,6 +4391,7 @@ mod tests {
                 event: EventKind::Observation { value: 4.0 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s".into()),
@@ -4392,6 +4401,7 @@ mod tests {
                 event: EventKind::left_censored(0.1),
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s".into()),
@@ -4401,6 +4411,7 @@ mod tests {
                 event: EventKind::MissingObservation,
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s".into()),
@@ -4969,6 +4980,7 @@ mod tests {
         for subject_index in 0..count {
             let subject = SubjectId(format!("s{subject_index}"));
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: subject.clone(),
@@ -4981,6 +4993,7 @@ mod tests {
             let offset = 0.1 * subject_index as f64;
             for time in [0.5, 1.0, 2.0, 4.0, 8.0] {
                 records.push(EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: subject.clone(),
@@ -5058,6 +5071,7 @@ mod tests {
         let mut unsupported = supported.clone();
         let template = match &unsupported.endpoints[0].residual {
             ResidualError::Additive { .. } => Box::new(mantra_model::CompiledCustomLikelihood {
+                declared_support: Default::default(),
                 family: mantra_model::LikelihoodFamily::UserDefined,
                 expected_information: mantra_model::ExpectedInformationSupport::Unsupported(
                     "a finite mixture has no closed-form Fisher weight",
@@ -6153,6 +6167,7 @@ mod tests {
         for id in 1..=8 {
             let s = SubjectId(format!("ID{id:03}"));
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: s.clone(),
@@ -6162,6 +6177,7 @@ mod tests {
                 event: EventKind::BolusDose { amount: 100.0 },
             });
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: s.clone(),
@@ -6173,6 +6189,7 @@ mod tests {
                 },
             });
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: s,
@@ -6576,6 +6593,7 @@ mod tests {
         use mantra_data::DoseAdministration;
         let subject = SubjectId("s1".into());
         let dose = |time: f64, source_row: usize| EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: subject.clone(),
@@ -6593,6 +6611,7 @@ mod tests {
             },
         };
         let observation = |time: f64, source_row: usize, value: f64| EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: subject.clone(),

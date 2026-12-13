@@ -636,6 +636,8 @@ const LIKELIHOOD_LEAVES: &[&str] = &[
     "dt",
     "summary",
     "has_summary",
+    "record_value",
+    "has_record_value",
 ];
 
 fn reads_likelihood_leaf(value: &Value) -> bool {

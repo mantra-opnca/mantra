@@ -406,7 +406,7 @@ fn expression_position(op: &str, field: &str) -> Position {
         ("categorical_select" | "categorical_condition", "covariate") => {
             Position::Id(IdClass::Covariate)
         }
-        ("summary" | "has_summary", "id") => Position::Known,
+        ("summary" | "has_summary" | "record_value" | "has_record_value", "id") => Position::Known,
         // A processed value (issue #317) is named by its declaration alone.
         ("processed" | "has_processed", "id") => Position::Known,
         // A model event register (issue #326) is named by its rules alone; what a guard assesses

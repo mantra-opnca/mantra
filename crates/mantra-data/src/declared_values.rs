@@ -4,7 +4,8 @@
 //! can change over a subject's record is a declared event series, whose records mark occurrences
 //! or value changes; a value that cannot change is a declared covariate, resolved by exactly one
 //! record per subject (issue #60, Stage 1). A dose tag is attached to dose records, and a summary
-//! statistic is attached to an aggregate observation. Value types, admissible levels, numeric
+//! statistic is attached to an aggregate observation, and a record value to an observation-class
+//! record (issue #329). Value types, admissible levels, numeric
 //! units and bounds, and missingness are all declared once in the event document header; records
 //! are validated against those declarations and nothing is inferred from source coding.
 
@@ -196,6 +197,61 @@ pub struct EventDeclarations {
     /// Declared covariates measured with error (issue #212, Stage 2).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub measured_covariates: Vec<MeasuredCovariateDeclaration>,
+    /// Declared per-record values of observation-class records (issue #329).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub record_values: Vec<RecordValueDeclaration>,
+}
+
+/// A declared value each observation-class record carries beside its observation (issue #329):
+/// the known standard deviation of its measurement, a per-record assay scale, anything a
+/// likelihood reads of the record that is neither its value nor its censoring limits. The model
+/// package only names one (`record_value`, `has_record_value`); the number is data and lives on
+/// the record, so a dataset-bound quantity stays out of the model artifact (the rule #206 set for
+/// summary statistics).
+///
+/// It applies to the observed, censored, missing and excluded records of `endpoints` (every
+/// endpoint where the list is empty), and every such record carries it, as a number or an
+/// explicit declared missing state: absence is never read as missing. An aggregate record's
+/// further values are its summary statistics, never record values. `value` must be
+/// [`DeclaredValueType::Numeric`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RecordValueDeclaration {
+    /// The value's id, nonempty, unique, and never also a series, covariate, summary-statistic or
+    /// measured-covariate id; a model's `record_value` leaf names it.
+    pub id: String,
+    pub value: DeclaredValueType,
+    pub missingness: MissingnessDeclaration,
+    /// The endpoints whose records carry it; empty, every observation-class record. A record of
+    /// another endpoint may not carry it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub endpoints: Vec<String>,
+}
+
+impl RecordValueDeclaration {
+    /// Whether a record of `endpoint` (none where the record names no endpoint) carries it.
+    pub fn applies_to(&self, endpoint: Option<&str>) -> bool {
+        self.endpoints.is_empty()
+            || endpoint.is_some_and(|endpoint| self.endpoints.iter().any(|e| e == endpoint))
+    }
+}
+
+/// A record value as written on a record: a number, or an explicit declared missing state.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum RecordValue {
+    Number(f64),
+    Missing { missing: String },
+}
+
+impl RecordValue {
+    /// The number the record carries, or `None` for an explicit declared missing state.
+    pub fn number(&self) -> Option<f64> {
+        match self {
+            Self::Number(value) => Some(*value),
+            Self::Missing { .. } => None,
+        }
+    }
 }
 
 /// A series record's value as written on the wire: a level (string) or a number.
@@ -289,6 +345,13 @@ impl EventDeclarations {
             && self.summary_statistics.is_empty()
             && self.covariates.is_empty()
             && self.measured_covariates.is_empty()
+            && self.record_values.is_empty()
+    }
+
+    pub fn record_value(&self, id: &str) -> Option<&RecordValueDeclaration> {
+        self.record_values
+            .iter()
+            .find(|declaration| declaration.id == id)
     }
 
     pub fn measured_covariate(&self, id: &str) -> Option<&MeasuredCovariateDeclaration> {
@@ -465,6 +528,104 @@ identity or log scale (issue #212)"
                 }
             }
             declaration.missingness.validate(&context)?;
+        }
+        let mut record_value_ids = BTreeSet::new();
+        for declaration in &self.record_values {
+            let id = declaration.id.as_str();
+            if id.trim().is_empty() || !record_value_ids.insert(id) {
+                return Err(MantraError::Validation(format!(
+                    "record value id '{id}' must be nonempty and unique"
+                )));
+            }
+            let context = format!("record value '{id}'");
+            if ids.contains(id)
+                || covariate_ids.contains(id)
+                || statistic_ids.contains(id)
+                || measured_ids.contains(id)
+            {
+                return Err(MantraError::Validation(format!(
+                    "{context} is also declared as a series, covariate, summary statistic or \
+measured covariate; one id has one meaning"
+                )));
+            }
+            match &declaration.value {
+                DeclaredValueType::Numeric { unit, lower, upper } => {
+                    validate_numeric_declaration(unit, *lower, *upper, &context)?;
+                }
+                DeclaredValueType::Marker | DeclaredValueType::Categorical { .. } => {
+                    return Err(MantraError::Validation(format!(
+                        "{context} must be numeric: a likelihood reads it as a number (issue #329)"
+                    )))
+                }
+            }
+            declaration.missingness.validate(&context)?;
+            if !declaration.endpoints.is_empty() {
+                validate_labels(&declaration.endpoints, &format!("{context} endpoints"))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Validates an observation-class record's values against the declarations: each one it
+    /// carries is declared and applies to its endpoint, and each declaration that applies is
+    /// present, as a finite number inside its bounds or a declared missing state.
+    pub fn validate_record_values(
+        &self,
+        endpoint: Option<&str>,
+        values: &std::collections::BTreeMap<String, RecordValue>,
+    ) -> Result<()> {
+        for key in values.keys() {
+            let Some(declaration) = self.record_value(key) else {
+                return Err(MantraError::Validation(format!(
+                    "record carries undeclared record value '{key}'"
+                )));
+            };
+            if !declaration.applies_to(endpoint) {
+                return Err(MantraError::Validation(format!(
+                    "record of endpoint {} carries record value '{key}', which is declared for \
+endpoints {} only",
+                    endpoint.unwrap_or("(none named)"),
+                    declaration.endpoints.join(", ")
+                )));
+            }
+        }
+        for declaration in &self.record_values {
+            if !declaration.applies_to(endpoint) {
+                continue;
+            }
+            let context = format!("record value '{}'", declaration.id);
+            match values.get(&declaration.id) {
+                None => {
+                    return Err(MantraError::Validation(format!(
+                        "record lacks declared {context}; absence is never read as missing, so \
+supply a value or an explicit missing state"
+                    )))
+                }
+                Some(RecordValue::Missing { missing }) => {
+                    if !declaration.missingness.admits(missing) {
+                        return Err(MantraError::Validation(format!(
+                            "{context} has undeclared missing state '{missing}'"
+                        )));
+                    }
+                }
+                Some(RecordValue::Number(value)) => {
+                    let DeclaredValueType::Numeric { lower, upper, .. } = &declaration.value else {
+                        unreachable!("validate admits only numeric record values");
+                    };
+                    if !value.is_finite() {
+                        return Err(MantraError::Validation(format!(
+                            "{context} value must be finite"
+                        )));
+                    }
+                    if lower.is_some_and(|lower| *value < lower)
+                        || upper.is_some_and(|upper| *value > upper)
+                    {
+                        return Err(MantraError::Validation(format!(
+                            "{context} value {value} lies outside its declared bounds"
+                        )));
+                    }
+                }
+            }
         }
         Ok(())
     }
@@ -924,6 +1085,7 @@ mod tests {
     fn declarations_are_looked_up_by_id_and_report_whether_any_exist() {
         assert!(EventDeclarations::default().is_empty());
         let declarations = EventDeclarations {
+            record_values: Default::default(),
             series: vec![series(
                 "meal",
                 DeclaredValueType::Marker,

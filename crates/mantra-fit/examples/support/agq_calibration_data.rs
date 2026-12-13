@@ -115,6 +115,7 @@ pub fn simulate(scenario: Scenario, seed: u64) -> SegmentedPopulation {
         let name = format!("s{index:03}");
         let eta = scenario.omega.sqrt() * rng.normal();
         let mut skeleton = vec![EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId(name.clone()),
@@ -139,6 +140,7 @@ pub fn simulate(scenario: Scenario, seed: u64) -> SegmentedPopulation {
                 0.5 + 12.0 * (k as f64 + rng.uniform()) / scenario.observations as f64
             };
             skeleton.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: Some(SemanticId("DV".into())),
                 subject: SubjectId(name.clone()),
@@ -154,6 +156,7 @@ pub fn simulate(scenario: Scenario, seed: u64) -> SegmentedPopulation {
         records.push(skeleton[0].clone());
         for (k, prediction) in predictions.iter().enumerate() {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: Some(SemanticId("DV".into())),
                 subject: SubjectId(name.clone()),

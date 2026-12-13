@@ -76,6 +76,7 @@ fn population() -> SegmentedPopulation {
     let mut records = Vec::new();
     for (name, observations) in rows {
         records.push(EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId(name.into()),
@@ -94,6 +95,7 @@ fn population() -> SegmentedPopulation {
         });
         for (row, (time, value)) in observations.iter().enumerate() {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: Some(SemanticId("DV".into())),
                 subject: SubjectId(name.into()),

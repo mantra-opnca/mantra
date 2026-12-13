@@ -871,6 +871,7 @@ use mantra_engine::derived_metrics::{
 /// observation record, which a metrics request ignores.
 fn bare_population() -> mantra_data::SegmentedPopulation {
     mantra_data::compile_events(&[mantra_data::EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         subject: mantra_types::SubjectId("s".into()),
         time: 1.0,

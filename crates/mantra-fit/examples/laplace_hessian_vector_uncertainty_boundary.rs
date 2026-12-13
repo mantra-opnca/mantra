@@ -74,6 +74,7 @@ fn self_consistent_subject(model: &ExecutableModelPlan, dose: f64) -> SubjectEve
         .map(|k| 0.6 * model.omega[k][k].sqrt() * math::sin((k + 1) as f64))
         .collect();
     let placeholder_records: Vec<EventRecord> = std::iter::once(EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: subject_id.clone(),
@@ -83,6 +84,7 @@ fn self_consistent_subject(model: &ExecutableModelPlan, dose: f64) -> SubjectEve
         event: EventKind::BolusDose { amount: dose },
     })
     .chain(OBS_TIMES.iter().enumerate().map(|(k, &t)| EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: subject_id.clone(),
@@ -104,6 +106,7 @@ fn self_consistent_subject(model: &ExecutableModelPlan, dose: f64) -> SubjectEve
     )
     .expect("simulate self-consistent subject");
     let records: Vec<EventRecord> = std::iter::once(EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: subject_id.clone(),
@@ -120,6 +123,7 @@ fn self_consistent_subject(model: &ExecutableModelPlan, dose: f64) -> SubjectEve
             .map(|(k, (&t, prediction))| {
                 let perturbation = 1.0 + 0.03 * math::sin((k * 7 + 3) as f64);
                 EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: subject_id.clone(),

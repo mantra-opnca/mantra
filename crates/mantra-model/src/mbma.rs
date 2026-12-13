@@ -303,6 +303,7 @@ fn count_term(
             statistic: censoring.count.clone(),
         },
         likelihood: Box::new(ObservationLikelihood::Custom {
+            support: Default::default(),
             parameters,
             observed_nll,
             censored_nll: None,
@@ -361,6 +362,7 @@ fn mean_term(
         when: None,
         observation: AggregateObservationSource::Value,
         likelihood: Box::new(ObservationLikelihood::Custom {
+            support: Default::default(),
             parameters,
             observed_nll: when_any_retained(sample_size, censoring, observed_nll),
             censored_nll: Some(when_any_retained(sample_size, censoring, censored_nll)),
@@ -390,6 +392,7 @@ fn uncensored_terms(
         when: None,
         observation: AggregateObservationSource::Value,
         likelihood: Box::new(ObservationLikelihood::Custom {
+            support: Default::default(),
             parameters,
             observed_nll: mul(vec![
                 c(0.5),
@@ -658,6 +661,7 @@ pub(crate) fn order_statistic_summary_terms(
         when: None,
         observation: AggregateObservationSource::Value,
         likelihood: Box::new(ObservationLikelihood::Custom {
+            support: Default::default(),
             parameters: crate::tbs_error_parameter_ids(error),
             observed_nll: neg(add(terms)),
             // A censored reported quantile would censor every quantile below it too, so the joint

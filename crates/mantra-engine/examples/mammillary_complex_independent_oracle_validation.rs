@@ -91,6 +91,7 @@ fn times() -> Vec<f64> {
 
 fn subject(times: &[f64]) -> mantra_data::SubjectEvents {
     let record = |row: usize, time: f64, event: EventKind| EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId("oracle".into()),

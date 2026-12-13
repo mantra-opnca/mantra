@@ -69,6 +69,17 @@
           },
           "type": "array"
         },
+        "not_read": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NotRead"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Measurement data the request's objective does not read, named rather than refused\n(issue #329): absent where it reads all of it."
+        },
         "protocol": {
           "type": "string"
         },
@@ -577,6 +588,34 @@
         "attempts",
         "effective_relative_ridge",
         "outcome"
+      ],
+      "type": "object"
+    },
+    "NotRead": {
+      "additionalProperties": false,
+      "description": "What the measurements carry and the declared objective does not read.",
+      "properties": {
+        "objective": {
+          "description": "The objective that does not read them.",
+          "type": "string"
+        },
+        "record_values": {
+          "description": "The declared record values no term of the objective reads: under\n`DeterministicMechanisticLikelihood` those no likelihood of the model reads, under\n`WeightedResidualCost` every one.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "row_weights": {
+          "description": "How many measurement rows carry their own `weight`, which only `WeightedResidualCost`\nreads.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "objective",
+        "row_weights"
       ],
       "type": "object"
     },

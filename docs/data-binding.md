@@ -136,6 +136,28 @@ a dataset-bound quantity out of the model artifact.
 CSV binding does not yet emit aggregate records: they are authored in the canonical event
 document. A summary-statistic column binding is separately scoped.
 
+## Declared record values
+
+An event document may declare **record values** (`record_values`, issue #329): numbers an
+individual observation carries beside its measurement, such as the known standard deviation of an
+assay at that record. A declaration has the shape of a summary statistic's (an id, a `numeric`
+value type with its unit and optional bounds, an explicit missingness policy) and may name the
+`endpoints` it applies to; with none named it applies to every endpoint. An id is one meaning: one
+also declared as a series, covariate, summary statistic or measured covariate is refused.
+
+An `observation`, `censored_observation`, `missing_observation` or `excluded_observation` record
+carries them as `record_values: {"sd": 0.12}`, each a value inside its bounds or an explicit
+declared missing state (`{"missing": "NOT_REPORTED"}`). Every declaration that applies to the
+record's endpoint must be resolved on it: absence is never read as missing. A value for another
+endpoint, an undeclared value, and record values on a dose, covariate, aggregate (whose further
+numbers are its summary statistics) or covariate-measurement record are refused by name. A model
+reads them only in a likelihood, through `record_value` and `has_record_value`
+([`model-ir.md`](model-ir.md)). Both fields are omitted when empty, so a document without them
+keeps its bytes and fingerprint.
+
+CSV binding does not emit record values yet (issue #416): they are authored in the canonical
+event document or written by `mantra qsp compile`.
+
 The executable scope is one structural component with one or more continuous endpoints
 (issue #46). A time-invariant covariate is supported (below), and ADDL/II is bound as explicit doses (above); SS, nominal time derivations,
 offset conversions, and other unsupported semantics are rejected rather than partially

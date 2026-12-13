@@ -297,6 +297,7 @@ fn one_eta_plan() -> ExecutableModelPlan {
 
 fn bolus(subject: &str) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.into()),
@@ -317,6 +318,7 @@ fn bolus(subject: &str) -> EventRecord {
 
 fn observation(subject: &str, row: usize, time: f64, value: f64) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: Some(SemanticId("DV".into())),
         subject: SubjectId(subject.into()),

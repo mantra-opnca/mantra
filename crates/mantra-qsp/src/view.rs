@@ -20,7 +20,8 @@ use crate::request::{
 };
 use crate::trajectories::{simulate, Trajectories};
 use mantra_engine::rng::KeyedRng;
-use mantra_engine::simulate::sample_observation_noise;
+use mantra_engine::simulate::sample_observation_noise_at;
+use mantra_engine::Prediction;
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::quantile::{quantile_sorted, QuantileType};
 use mantra_types::{MantraError, Result};
@@ -261,12 +262,9 @@ fn records_of(
             Split::Calibration => RecordRole::Calibration,
             Split::Validation => RecordRole::HeldOutProtocolPrediction,
         };
-        let (predictions, failure): (BTreeMap<usize, (usize, f64)>, Option<String>) = match result {
+        let (predictions, failure): (BTreeMap<usize, Prediction>, Option<String>) = match result {
             Ok(predictions) => (
-                predictions
-                    .iter()
-                    .map(|p| (p.source_row, (p.endpoint, p.prediction)))
-                    .collect(),
+                predictions.into_iter().map(|p| (p.source_row, p)).collect(),
                 None,
             ),
             Err(error) => (BTreeMap::new(), Some(error.to_string())),
@@ -279,8 +277,8 @@ fn records_of(
                 MeasuredRecord::MissingObservation => (RecordState::Missing, None),
                 MeasuredRecord::ExcludedObservation { .. } => (RecordState::Excluded, None),
             };
-            let predicted = predictions.get(&source_row).copied();
-            let prediction = predicted.map(|(_, h)| h);
+            let predicted = predictions.get(&source_row);
+            let prediction = predicted.map(|p| p.prediction);
             let weight = measured
                 .weight
                 .or_else(|| request.rule_weight(&measured.experiment, &measured.endpoint));
@@ -293,10 +291,11 @@ fn records_of(
                 _ => None,
             };
             let band = match (band, predicted) {
-                (Some((band, BandMethod::MeasurementLawDraws)), Some((endpoint, h))) => {
-                    Some(drawn_band(plan, endpoint, h, band, id, source_row)?)
+                (Some((band, BandMethod::MeasurementLawDraws)), Some(predicted)) => {
+                    Some(drawn_band(plan, predicted, band, id)?)
                 }
-                (Some((band, BandMethod::KnownInverseVarianceClosedForm)), Some((_, h))) => {
+                (Some((band, BandMethod::KnownInverseVarianceClosedForm)), Some(predicted)) => {
+                    let h = predicted.prediction;
                     let w = weight.ok_or_else(|| {
                         MantraError::Validation(format!(
                             "measurement row {index} has no weight, so no band"
@@ -335,27 +334,36 @@ fn records_of(
     Ok(out.into_values().collect())
 }
 
-/// The central `level` interval of `draws` keyed draws from the endpoint's residual law at `h`.
-/// Each record has its own stream, so the band depends on neither order nor threads.
+/// The central `level` interval of `draws` keyed draws from the endpoint's residual law at the
+/// record's prediction, reading the record's own data (a declared record value such as a known
+/// SD, issue #329), never its observation. Each record has its own stream, so the band depends
+/// on neither order nor threads.
 fn drawn_band(
     plan: &ExecutableModelPlan,
-    endpoint: usize,
-    h: f64,
+    predicted: &Prediction,
     band: BandRequest,
     subject: &str,
-    source_row: usize,
 ) -> Result<[f64; 2]> {
+    let endpoint = predicted.endpoint;
     let residual = plan.endpoint_residual(endpoint);
-    let mut rng = KeyedRng::new(band.seed, Some("qsp-band"), source_row, subject, "band");
+    let record = predicted.likelihood_record();
+    let mut rng = KeyedRng::new(
+        band.seed,
+        Some("qsp-band"),
+        predicted.source_row,
+        subject,
+        "band",
+    );
     let mut values = Vec::with_capacity(band.draws);
     for _ in 0..band.draws {
         values.push(
-            sample_observation_noise(residual, h, &mut rng).map_err(|error| {
-                MantraError::Unsupported(format!(
-                    "endpoint {}'s law cannot be drawn for a band: {error}",
-                    plan.model.endpoints[endpoint].id.0
-                ))
-            })?,
+            sample_observation_noise_at(residual, predicted.prediction, &record, &mut rng)
+                .map_err(|error| {
+                    MantraError::Unsupported(format!(
+                        "endpoint {}'s law cannot be drawn for a band: {error}",
+                        plan.model.endpoints[endpoint].id.0
+                    ))
+                })?,
         );
     }
     values.sort_by(f64::total_cmp);

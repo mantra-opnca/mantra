@@ -1245,6 +1245,7 @@ mod tests {
 
         // Verify with custom model
         let custom = mantra_model::CompiledCustomLikelihood {
+            declared_support: Default::default(),
             family: mantra_model::LikelihoodFamily::Poisson,
             expected_information: mantra_model::ExpectedInformationSupport::ClosedForm,
             bindings: None,
@@ -1307,6 +1308,7 @@ mod tests {
             reference_bernoulli_logit_analytical_derivatives(eta, y);
 
         let custom = mantra_model::CompiledCustomLikelihood {
+            declared_support: Default::default(),
             family: mantra_model::LikelihoodFamily::BernoulliLogit,
             expected_information: mantra_model::ExpectedInformationSupport::ClosedForm,
             bindings: None,
@@ -1810,6 +1812,7 @@ mod tests {
             right: boxed(Expression::Prediction),
         };
         ResidualError::Custom(Box::new(mantra_model::CompiledCustomLikelihood {
+            declared_support: Default::default(),
             family: mantra_model::LikelihoodFamily::Poisson,
             expected_information: mantra_model::ExpectedInformationSupport::ClosedForm,
             bindings: None,

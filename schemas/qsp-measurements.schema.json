@@ -20,6 +20,82 @@
         }
       ]
     },
+    "DeclaredValueType": {
+      "description": "The value carried by each record of a declared event series.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The record's occurrence is the information; it carries no value.",
+          "properties": {
+            "type": {
+              "const": "marker",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value from a declared, finite set of levels.",
+          "properties": {
+            "levels": {
+              "description": "The admissible levels: nonempty, unique, nonblank labels.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": {
+              "const": "categorical",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "levels"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A finite number in a declared canonical unit, optionally restricted to a closed interval.\nA value outside the declared bounds is an error, never clamped.",
+          "properties": {
+            "lower": {
+              "description": "The inclusive lower bound, finite and below `upper`. Absent, no lower bound.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": {
+              "const": "numeric",
+              "type": "string"
+            },
+            "unit": {
+              "description": "The canonical UCUM unit the values are carried in.",
+              "type": "string"
+            },
+            "upper": {
+              "description": "The inclusive upper bound, finite and above `lower`. Absent, no upper bound.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "unit"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "MeasuredRecord": {
       "description": "A measured record's state. Observed, censored, missing and excluded are distinct and stay so.",
       "oneOf": [
@@ -134,6 +210,13 @@
         "record": {
           "$ref": "#/$defs/MeasuredRecord"
         },
+        "record_values": {
+          "additionalProperties": {
+            "$ref": "#/$defs/RecordValue"
+          },
+          "description": "This record's declared record values, by id: each a number or an explicit declared\nmissing state. Every value the measurements declare for the row's endpoint is present on\nevery row of it, whatever its record state: absence is never read as missing.",
+          "type": "object"
+        },
         "replicate": {
           "description": "The independent replicate of the experiment the record belongs to. Each replicate is its\nown system, its own subject; absent, replicate `1`.",
           "type": [
@@ -146,7 +229,7 @@
           "type": "number"
         },
         "weight": {
-          "description": "This record's weight under `WeightedResidualCost`, in place of its experiment and\nendpoint's. Never read by `DeterministicMechanisticLikelihood`.",
+          "description": "This record's weight under `WeightedResidualCost`, in place of its experiment and\nendpoint's. Never read by `DeterministicMechanisticLikelihood`, whose result counts the\nweights it did not read.",
           "format": "double",
           "type": [
             "number",
@@ -161,6 +244,94 @@
         "record"
       ],
       "type": "object"
+    },
+    "MissingnessDeclaration": {
+      "description": "How a missing value is represented. There is no default: a declaration must say whether\nmissingness is impossible or which explicit missing states records may carry.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "policy": {
+              "const": "forbidden",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "policy": {
+              "const": "explicit_states",
+              "type": "string"
+            },
+            "states": {
+              "description": "The missing states a record may carry in place of a value: nonempty, unique, nonblank\nlabels.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "policy",
+            "states"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RecordValue": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "properties": {
+            "missing": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "missing"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "A record value as written on a record: a number, or an explicit declared missing state."
+    },
+    "RecordValueDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared value each observation-class record carries beside its observation (issue #329):\nthe known standard deviation of its measurement, a per-record assay scale, anything a\nlikelihood reads of the record that is neither its value nor its censoring limits. The model\npackage only names one (`record_value`, `has_record_value`); the number is data and lives on\nthe record, so a dataset-bound quantity stays out of the model artifact (the rule #206 set for\nsummary statistics).\n\nIt applies to the observed, censored, missing and excluded records of `endpoints` (every\nendpoint where the list is empty), and every such record carries it, as a number or an\nexplicit declared missing state: absence is never read as missing. An aggregate record's\nfurther values are its summary statistics, never record values. `value` must be\n[`DeclaredValueType::Numeric`].",
+      "properties": {
+        "endpoints": {
+          "description": "The endpoints whose records carry it; empty, every observation-class record. A record of\nanother endpoint may not carry it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "The value's id, nonempty, unique, and never also a series, covariate, summary-statistic or\nmeasured-covariate id; a model's `record_value` leaf names it.",
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.qsp-measurements/v1alpha1",
@@ -170,6 +341,13 @@
     "protocol": {
       "description": "The protocol these rows were measured under, by its id.",
       "type": "string"
+    },
+    "record_values": {
+      "description": "Declared per-record values the rows carry beside their measurements (issue #329): a known\nmeasurement standard deviation, a per-record assay scale. The compile writes them into the\nevent document's `record_values` unchanged, where the model's likelihood reads them by\nname (`record_value`, `has_record_value`); the ordinary event loader checks every row\nagainst them. Omitted when empty.",
+      "items": {
+        "$ref": "#/$defs/RecordValueDeclaration"
+      },
+      "type": "array"
     },
     "rows": {
       "items": {

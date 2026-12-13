@@ -206,6 +206,7 @@ pub fn group_chain_model(
 
 fn subject_events(id: &str, site: &str, study: &str, observations: &[f64]) -> SubjectEvents {
     let site_covariate = EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
@@ -219,6 +220,7 @@ fn subject_events(id: &str, site: &str, study: &str, observations: &[f64]) -> Su
         },
     };
     let study_covariate = EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
@@ -232,6 +234,7 @@ fn subject_events(id: &str, site: &str, study: &str, observations: &[f64]) -> Su
         },
     };
     let dose = EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
@@ -251,6 +254,7 @@ fn subject_events(id: &str, site: &str, study: &str, observations: &[f64]) -> Su
     let mut events = vec![site_covariate, study_covariate, dose];
     for (index, (&time, &value)) in SAMPLE_TIMES.iter().zip(observations).enumerate() {
         events.push(EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId(id.into()),

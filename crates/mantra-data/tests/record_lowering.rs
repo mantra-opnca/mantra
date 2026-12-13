@@ -17,6 +17,7 @@ use serde_json::{json, Value};
 
 fn record(subject: &str, source_row: usize, time: f64, event: EventKind) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         subject: SubjectId(subject.into()),
         time,
         order: None,
@@ -41,6 +42,7 @@ fn dose(amount: Option<f64>, rate: Option<f64>, duration: Option<f64>) -> EventK
 
 fn document(records: Vec<EventRecord>) -> CanonicalEventDocument {
     CanonicalEventDocument {
+        record_values: Default::default(),
         schema_version: EVENTS_SCHEMA.into(),
         units: None,
         series: Vec::new(),

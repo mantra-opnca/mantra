@@ -41,6 +41,60 @@ pub struct CompilationReport {
     pub experiments: Vec<CompiledExperiment>,
     /// Where each compiled record came from, by its `source_row`.
     pub source_rows: Vec<SourceRow>,
+    /// Measurement data the request's objective does not read, named rather than refused
+    /// (issue #329): absent where it reads all of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_read: Option<NotRead>,
+}
+
+/// What the measurements carry and the declared objective does not read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NotRead {
+    /// The objective that does not read them.
+    pub objective: String,
+    /// How many measurement rows carry their own `weight`, which only `WeightedResidualCost`
+    /// reads.
+    pub row_weights: usize,
+    /// The declared record values no term of the objective reads: under
+    /// `DeterministicMechanisticLikelihood` those no likelihood of the model reads, under
+    /// `WeightedResidualCost` every one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub record_values: Vec<String>,
+}
+
+/// The measurement data `request`'s objective does not read, if any.
+fn not_read(
+    plan: &ExecutableModelPlan,
+    measurements: Option<&QspMeasurements>,
+    request: Option<&QspCalibrationRequest>,
+) -> Option<NotRead> {
+    let (measurements, request) = (measurements?, request?);
+    let reads_likelihood = matches!(
+        request.objective,
+        ObjectiveDeclaration::DeterministicMechanisticLikelihood
+    );
+    let row_weights = if reads_likelihood {
+        measurements
+            .rows
+            .iter()
+            .filter(|row| row.weight.is_some())
+            .count()
+    } else {
+        0
+    };
+    let read = plan.record_value_ids();
+    let record_values: Vec<String> = measurements
+        .record_values
+        .iter()
+        .filter(|declared| !(reads_likelihood && read.contains(&SemanticId(declared.id.clone()))))
+        .map(|declared| declared.id.clone())
+        .collect();
+    (row_weights > 0 || !record_values.is_empty()).then(|| NotRead {
+        objective: request.objective.name().into(),
+        row_weights,
+        record_values,
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -225,6 +279,7 @@ pub fn compile(
 
     let (records, report_experiments, source_rows) = build_records(protocol, rows)?;
     let events = CanonicalEventDocument {
+        record_values: measurements.map_or_else(Vec::new, |m| m.record_values.clone()),
         schema_version: mantra_data::EVENTS_SCHEMA.into(),
         units: Some(protocol.units.clone()),
         series: Vec::new(),
@@ -296,6 +351,7 @@ pub fn compile(
         conditions,
         experiments: report_experiments,
         source_rows,
+        not_read: not_read(&plan, measurements, request),
     };
     Ok(Compiled {
         plan,
@@ -475,6 +531,9 @@ fn build_records(protocol: &QspProtocol, rows: &[MeasurementRow]) -> Result<Buil
                 record.insert("endpoint".into(), json!(row.endpoint));
                 if let Some(order) = row.order {
                     record.insert("order".into(), json!(order));
+                }
+                if !row.record_values.is_empty() {
+                    record.insert("record_values".into(), json!(row.record_values));
                 }
                 push(Value::Object(record), Origin::Measurement { index });
             }

@@ -1902,6 +1902,7 @@ mod tests {
     /// subject's contribution doubled — a real test of the additive aggregation.
     fn mixture_population() -> SegmentedPopulation {
         let mut records = vec![EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
@@ -1921,6 +1922,7 @@ mod tests {
         .enumerate()
         {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),
@@ -1931,6 +1933,7 @@ mod tests {
             });
         }
         records.push(EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s2".into()),
@@ -1950,6 +1953,7 @@ mod tests {
         .enumerate()
         {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s2".into()),
@@ -1970,6 +1974,7 @@ mod tests {
     /// test also checks directly.
     fn single_subject_mixture_population() -> SegmentedPopulation {
         let mut records = vec![EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
@@ -1989,6 +1994,7 @@ mod tests {
         .enumerate()
         {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("s1".into()),

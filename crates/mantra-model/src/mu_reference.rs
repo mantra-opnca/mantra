@@ -461,7 +461,7 @@ pub fn fixed_location(
 
 /// The leaf kinds a data-only expression may not read: parameters, effects, states and every
 /// record-level leaf.
-const NOT_DATA: [&str; 20] = [
+const NOT_DATA: [&str; 22] = [
     "fixed",
     "random_effect",
     "transformed_random_effect",
@@ -476,6 +476,8 @@ const NOT_DATA: [&str; 20] = [
     "dt",
     "summary",
     "has_summary",
+    "record_value",
+    "has_record_value",
     "has_covariate_occurred",
     "categorical_covariate_equals",
     "mixture_class_equals",

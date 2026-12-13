@@ -102,6 +102,7 @@ pub fn group_occasion_linear_ramp_plan(
 fn group_occasion_linear_subject(name: &str, site: &str, doses: usize) -> SubjectEvents {
     let mut events = Vec::new();
     events.push(EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(name.into()),
@@ -117,6 +118,7 @@ fn group_occasion_linear_subject(name: &str, site: &str, doses: usize) -> Subjec
     for d in 0..doses {
         let time = 24.0 * d as f64;
         events.push(EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId(name.into()),
@@ -136,6 +138,7 @@ fn group_occasion_linear_subject(name: &str, site: &str, doses: usize) -> Subjec
         for offset in [6.0, 20.0] {
             let row = events.len();
             events.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(name.into()),

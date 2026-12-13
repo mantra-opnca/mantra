@@ -274,6 +274,7 @@ crate::simulate_subject_forward for a model without one"
                 let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
+                        record_values: Default::default(),
                         state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
@@ -296,6 +297,7 @@ crate::simulate_subject_forward for a model without one"
                 let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
+                        record_values: Default::default(),
                         state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
@@ -320,6 +322,7 @@ crate::simulate_subject_forward for a model without one"
                 let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
+                        record_values: Default::default(),
                         state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
@@ -342,6 +345,7 @@ crate::simulate_subject_forward for a model without one"
                 let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
+                        record_values: Default::default(),
                         state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
@@ -364,6 +368,7 @@ crate::simulate_subject_forward for a model without one"
                 let ratio = state.central.divide(&rates.v);
                 predictions.push((
                     Prediction {
+                        record_values: Default::default(),
                         state: None,
                         clocks: None,
                         subject: subject.subject.clone(),
@@ -1178,6 +1183,7 @@ mod tests {
 
     fn dose(time: f64, source_row: usize) -> mantra_data::EventRecord {
         mantra_data::EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
@@ -1198,6 +1204,7 @@ mod tests {
 
     fn observation(time: f64, source_row: usize) -> mantra_data::EventRecord {
         mantra_data::EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),
@@ -2243,6 +2250,7 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
 
     fn reset_record(time: f64, source_row: usize) -> mantra_data::EventRecord {
         mantra_data::EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId("s1".into()),

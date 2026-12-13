@@ -123,6 +123,7 @@ pub fn declaration(id: &str, lower: Option<f64>) -> SummaryStatisticDeclaration 
 
 pub fn record(subject: &str, row: usize, time: f64, event: EventKind) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.to_owned()),
@@ -269,6 +270,7 @@ pub fn cohort(shape: Shape, seed: u64) -> SegmentedPopulation {
         ],
     };
     let document = CanonicalEventDocument {
+        record_values: Default::default(),
         unit_definitions: None,
         timeline: None,
         measured_covariates: Vec::new(),
@@ -488,6 +490,7 @@ pub fn discrete_order_statistic_density(x: f64, mu: f64, sigma: f64, n: u64, r: 
 /// A one-record population reporting a median alone, for probing the order-statistic density.
 pub fn median_record_population(n: f64, median: f64) -> SegmentedPopulation {
     let document = CanonicalEventDocument {
+        record_values: Default::default(),
         unit_definitions: None,
         timeline: None,
         measured_covariates: Vec::new(),
@@ -523,6 +526,7 @@ pub fn truncated_record_population(
     mean: f64,
 ) -> SegmentedPopulation {
     let document = CanonicalEventDocument {
+        record_values: Default::default(),
         unit_definitions: None,
         timeline: None,
         measured_covariates: Vec::new(),

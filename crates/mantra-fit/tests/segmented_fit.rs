@@ -84,6 +84,7 @@ fn population_with_shift(change: f64) -> SegmentedPopulation {
         let id = mantra_types::SubjectId(format!("s{subject:02}"));
         let mut push = |time: f64, event: EventKind| {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: id.clone(),
@@ -342,6 +343,7 @@ fn population_with_at_most_one_change() -> SegmentedPopulation {
         let id = mantra_types::SubjectId(format!("s{subject:02}"));
         let mut push = |time: f64, event: EventKind| {
             records.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: id.clone(),

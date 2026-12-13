@@ -78,6 +78,7 @@ pub fn naive_one_class_model(cl_initial: f64) -> ExecutableModelPlan {
 
 fn dose(subject: &str, row: usize, amount: f64) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.to_owned()),
@@ -98,6 +99,7 @@ fn dose(subject: &str, row: usize, amount: f64) -> EventRecord {
 
 fn observation(subject: &str, row: usize, time: f64, value: f64) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.to_owned()),
@@ -299,6 +301,7 @@ impl Rng {
 
 fn iv_dose(subject: &str, row: usize, amount: f64) -> EventRecord {
     EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(subject.to_owned()),

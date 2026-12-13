@@ -112,6 +112,7 @@ pub fn materialize(
             for dose in &doses {
                 for offset in &candidate.schedule {
                     add(EventRecord {
+                        record_values: Default::default(),
                         nominal_time: None,
                         endpoint: None,
                         subject: id.clone(),

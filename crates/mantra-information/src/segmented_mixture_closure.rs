@@ -507,6 +507,7 @@ mod tests {
             let id = mantra_types::SubjectId(format!("s{subject}"));
             let mut push = |time: f64, event: EventKind| {
                 records.push(EventRecord {
+                    record_values: Default::default(),
                     nominal_time: None,
                     endpoint: None,
                     subject: id.clone(),

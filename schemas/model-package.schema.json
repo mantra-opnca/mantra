@@ -786,6 +786,21 @@
         }
       ]
     },
+    "CustomSupport": {
+      "description": "The support a user-authored `custom` likelihood declares (issue #415): a smooth density and an\ninteger-valued mass function cannot be told apart from the density alone once its scale exceeds\nabout one, since both sum to one over any lattice.",
+      "oneOf": [
+        {
+          "const": "continuous",
+          "description": "A density of a real-valued observation.",
+          "type": "string"
+        },
+        {
+          "const": "discrete",
+          "description": "A mass function of an integer-valued observation.",
+          "type": "string"
+        }
+      ]
+    },
     "DataBindingProfile": {
       "additionalProperties": false,
       "properties": {
@@ -1535,6 +1550,42 @@
             },
             "op": {
               "const": "has_summary",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A declared record value of an observation-class record (issue #329): the known standard\ndeviation of its measurement, a per-record assay scale, any number the event document\ndeclares under `record_values` and the record carries beside its observation. Data, never\na function of the parameters, on the `summary`/`lag` contract: defined only where\n`has_record_value` on the same `id` is 1, and an unguarded read on a record that does not\ncarry it as a number is an explicit error, never zero. Legal only inside likelihood\nexpressions; the model names a value, the record holds it.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "record_value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1 when the record carries the named record value as a number, else 0 (it declared it\nmissing, or the value does not apply to its endpoint or kind). Always defined inside a\nlikelihood expression; the `has_summary` analogue.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "has_record_value",
               "type": "string"
             }
           },
@@ -7006,6 +7057,17 @@
                 }
               ],
               "description": "Contribution of a right-censored record (`y > uloq`), typically `-ln P(Y > uloq)`; may\nread the `uloq` leaf."
+            },
+            "support": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CustomSupport"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Whether the density is of a continuous or an integer-valued observation (issue #415),\nread by every sampler and discrete-aware diagnostic. Omitted, it is classified from the\ndensity, and refused by name where that is ambiguous: never guessed."
             }
           },
           "required": [

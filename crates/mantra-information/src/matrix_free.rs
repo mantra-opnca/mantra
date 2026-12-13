@@ -302,6 +302,7 @@ mod tests {
 
         let records = vec![
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("sub1".into()),
@@ -311,6 +312,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("sub1".into()),
@@ -320,6 +322,7 @@ mod tests {
                 event: EventKind::Observation { value: 5.2 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("sub1".into()),
@@ -329,6 +332,7 @@ mod tests {
                 event: EventKind::Observation { value: 3.1 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("sub2".into()),
@@ -338,6 +342,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId("sub2".into()),

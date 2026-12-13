@@ -387,6 +387,7 @@ pub fn individual_naive_plan(
 
 fn individual_subject_events(id: &str, study: &str, observations: &[f64]) -> SubjectEvents {
     let covariate = EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
@@ -400,6 +401,7 @@ fn individual_subject_events(id: &str, study: &str, observations: &[f64]) -> Sub
         },
     };
     let dose = EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(id.into()),
@@ -419,6 +421,7 @@ fn individual_subject_events(id: &str, study: &str, observations: &[f64]) -> Sub
     let mut events = vec![covariate, dose];
     for (index, (&time, &value)) in INDIVIDUAL_SAMPLE_TIMES.iter().zip(observations).enumerate() {
         events.push(EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId(id.into()),
@@ -530,6 +533,7 @@ pub fn group_linear_ramp_plan(omega: f64, sigma_group: f64, sigma_add: f64) -> E
 fn group_linear_subject(name: &str, site: &str, doses: usize) -> SubjectEvents {
     let mut events = Vec::new();
     events.push(EventRecord {
+        record_values: Default::default(),
         nominal_time: None,
         endpoint: None,
         subject: SubjectId(name.into()),
@@ -545,6 +549,7 @@ fn group_linear_subject(name: &str, site: &str, doses: usize) -> SubjectEvents {
     for d in 0..doses {
         let time = 24.0 * d as f64;
         events.push(EventRecord {
+            record_values: Default::default(),
             nominal_time: None,
             endpoint: None,
             subject: SubjectId(name.into()),
@@ -564,6 +569,7 @@ fn group_linear_subject(name: &str, site: &str, doses: usize) -> SubjectEvents {
         for offset in [6.0, 20.0] {
             let row = events.len();
             events.push(EventRecord {
+                record_values: Default::default(),
                 nominal_time: None,
                 endpoint: None,
                 subject: SubjectId(name.into()),
