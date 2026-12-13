@@ -697,11 +697,21 @@ pub fn search(
         ));
     };
     let representatives = polish_representatives(request, &report, polish);
+    // The polishes are independent fits, each from its own start, so they run side by side on
+    // the policy's threads, each fit's experiments on its worker's share of them: a fit's value
+    // depends on neither, and the results come back in representative order.
+    let polished = mantra_exec::map_outer(
+        Axis::Candidate,
+        cost.policy.num_threads,
+        representatives.len(),
+        |k| {
+            minimize(cost, &space.full(&representatives[k].point), stopping)
+                .and_then(|optimum| cost.evaluate(&optimum.coordinates).map(|at| (optimum, at)))
+        },
+    )?;
     let mut optima = Vec::new();
     let mut fits = Vec::new();
-    for representative in &representatives {
-        let fitted = minimize(cost, &space.full(&representative.point), stopping)
-            .and_then(|optimum| cost.evaluate(&optimum.coordinates).map(|at| (optimum, at)));
+    for (representative, fitted) in representatives.iter().zip(polished) {
         match fitted {
             Ok((optimum, at)) => {
                 fits.push(WrcPolishFit {

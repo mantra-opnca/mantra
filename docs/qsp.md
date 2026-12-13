@@ -372,7 +372,9 @@ marginal fit refuse it by its objective name.
     Multistart polishes only scored starts, best-scored first, and the result's `wrc.search`
     keeps the search's report and every polish fit: its start, cost, point and convergence, or
     its failure. The fit reported is the lowest converged one, else the lowest that returned; if
-    every polish fails, the search's best candidate is reported, unconverged.
+    every polish fails, the search's best candidate is reported, unconverged. The polishes are
+    independent fits and run side by side on the policy's threads (`Axis::Candidate`), each
+    fit's experiments on its worker's share; the result is the same bytes at any thread count.
   - The request's `optimizer` names the search (`multistart`, `gage`, `cma-es`); a request whose
     optimizer and search disagree is refused.
 - **Profiles** (#65, `mantra qsp profile`) run the explorer's own grid engine on the declared

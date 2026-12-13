@@ -195,7 +195,8 @@ fn the_likelihood_objective_takes_the_existing_search() {
     assert!((a - b).abs() <= 1e-6 * b.abs().max(1.0), "{a} vs {b}");
 }
 
-/// The residual cost's search is the same bytes at one and eight threads.
+/// The residual cost's search is the same bytes at one, two and eight threads: its three polishes
+/// run side by side, two workers sharing them at two threads and three at eight.
 #[test]
 fn a_residual_cost_search_is_thread_invariant() {
     let bytes = |n: usize| {
@@ -211,7 +212,9 @@ fn a_residual_cost_search_is_thread_invariant() {
         )
         .unwrap()
     };
-    assert_eq!(bytes(1), bytes(8));
+    let one = bytes(1);
+    assert_eq!(one, bytes(2));
+    assert_eq!(one, bytes(8));
 }
 
 /// A request whose optimizer disagrees with its search, or whose polish is another optimizer, is
