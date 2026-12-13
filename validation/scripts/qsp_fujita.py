@@ -340,7 +340,14 @@ TIGHT = ["--generic-ode-rtol", "1e-10", "--generic-ode-atol", "1e-14"]
 # crawled for 10 minutes and the next one's first sensitivity solve did not return in 20. At
 # 1e-8 / 1e-12 the polish accepted 899 of 1000 trials. Each search's best point is evaluated again
 # under TIGHT, and only that value is compared with the published optimum.
-SEARCH = ["--generic-ode-rtol", "1e-8", "--generic-ode-atol", "1e-12"]
+#
+# Issues #413/#414, chosen after the previous run (no polish from the collection's box reached the
+# published optimum) and before this one, from a probe of start 29 of that run alone: the first-order solve's sensitivities are left out of its step-size control,
+# as fides's forward-mode gradient leaves them. With them in it, a gradient solve at a point whose
+# cost solved ran past the step budget, the trial was refused and the radius collapsed at a cost of
+# 436.1; without, the same polish reached 380.41, fides's optimum from that start.
+SEARCH = ["--generic-ode-rtol", "1e-8", "--generic-ode-atol", "1e-12",
+          "--generic-ode-sensitivity-error-control", "excluded"]
 
 
 def constant(sds):
@@ -412,6 +419,14 @@ def box(nominal, local):
     return {p: [max(lo, math.log(v) - width), min(hi, math.log(v) + width)] for p, v in nominal.items()}
 
 
+def conventional(nominal, local=False):
+    """`rtr`'s conventional (Coleman-Li) trust-region step over the search's own box (issue #413),
+    for the local fit and every polish: the step fides takes, which reached the published optimum
+    from start 29 of the previous run where `rtr`'s Riemannian step stalled."""
+    return {"kind": "conventional",
+            "bounds": [{"label": f"log_{p}", "range": {"absolute": r}} for p, r in box(nominal, local).items()]}
+
+
 def multistart(nominal, local=False):
     return {
         "schema_version": "mantra.global-search-request/v1alpha1",
@@ -453,7 +468,8 @@ def search_run(root, directory, label, nominal, residuals, rows, sds, local):
     """One multistart under SEARCH, its best point evaluated again under TIGHT."""
     c = constant(sds)
     value = request(residuals, optimizer="multistart", global_search=multistart(nominal, local),
-                    max_iterations=POLISH_ITERATIONS, predicted_decrease_tolerance=PREDICTED_DECREASE)
+                    max_iterations=POLISH_ITERATIONS, predicted_decrease_tolerance=PREDICTED_DECREASE,
+                    trust_region_step=conventional(nominal, local))
     searched, seconds = fit(root, directory, "unit.model.json", label, value, SEARCH, threads=8)
     search = searched["wrc"]["search"]
     totals = search["report"]["totals"]
@@ -529,6 +545,7 @@ def run(root):
             "declared_policy": TIGHT,
             "search_policy": SEARCH,
             "predicted_decrease_tolerance": PREDICTED_DECREASE,
+            "trust_region_step": "conventional (Coleman-Li) over each search's box, issue #413",
             "polish_iterations": POLISH_ITERATIONS,
             "records": len(rows),
             "experiments": len({row["experiment"] for row in rows}),
@@ -550,7 +567,8 @@ def run(root):
         # Fitted under TIGHT throughout, the same 1000 iterations ran past 35 minutes.
         local, seconds = fit(root, directory, "nominal.model.json", "local",
                              request(residuals, max_iterations=POLISH_ITERATIONS,
-                                     predicted_decrease_tolerance=PREDICTED_DECREASE), SEARCH)
+                                     predicted_decrease_tolerance=PREDICTED_DECREASE,
+                                     trust_region_step=conventional(nominal)), SEARCH)
         moved = estimates(local, nominal)
         write_package(directory, "local.best.model.json", moved)
         again, _ = fit(root, directory, "local.best.model.json", "local_declared",
@@ -716,7 +734,8 @@ def block(report):
         f"The local fit ran under `{' '.join(report['search_policy'])}`, as the multistarts' polishes do, "
         f"and its point was evaluated again under the declared tolerances (log L "
         f"{number(-(local['cost_search_policy'] + objective['constant']))} under the search's). Run under the "
-        f"declared tolerances throughout, the same 1000 iterations ran past 35 minutes and were stopped. "
+        f"declared tolerances throughout in an earlier run, under `rtr`'s Riemannian step, the same 1000 "
+        f"iterations ran past 35 minutes and were stopped. "
         f"It stopped after {local['iterations']} iterations on `{local['reason']}` (converged: "
         f"{str(local['converged']).lower()}), with {number(local['predicted_decrease'], 4)} of cost still "
         f"predicted by a full step; `J'WJ` at the declared tolerances has numerical rank {local['spectrum']['numerical_rank']} of {report['parameters']} "
@@ -737,6 +756,17 @@ def block(report):
         ),
         "",
         f"![Each polish's start and end against the published optimum](assets/{WATERFALL_FIGURE.name})",
+        "",
+        "**The step and the gradient.** Every fit above takes `rtr`'s conventional trust-region step "
+        "(Coleman and Li's interior step with fides's acceptance and radius rules, issue #413) over the box "
+        "its search draws from, and its first-order solve leaves the sensitivities out of its step-size "
+        "control (`--generic-ode-sensitivity-error-control excluded`, issue #414), as fides's forward-mode "
+        "gradient does. Both were chosen after the previous run, under `rtr`'s Riemannian step with the "
+        "sensitivities in the step control, in which no polish from the collection's box reached the "
+        "published optimum; a probe of that run's start 29 alone under these settings reached a cost of "
+        "380.41, the cost fides 0.8.2 reaches from the same start. The predicted decrease below is "
+        "read from the conventional step's measure, the metric gradient norm under the box's scaling, which "
+        "is g'G⁻¹g where no side binds.",
         "",
         f"**What \"converged\" means here.** Every fit above declares a stop test "
         f"(`predicted_decrease_tolerance` {report['predicted_decrease_tolerance']:g}): it is converged where the "
