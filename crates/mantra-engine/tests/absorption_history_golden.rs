@@ -299,14 +299,16 @@ fn fingerprint<T: std::fmt::Debug, E: std::fmt::Debug>(result: Result<T, E>) -> 
         // and `Prediction.summary` (issue #206) always `None`, for these cases; none of them
         // existed when the goldens were recorded. Stripping their Debug text keeps every recorded
         // digest valid, so agreement still proves every other field is bit-for-bit unchanged.
-        // `Prediction.clocks` (issue #303) and `Prediction.state` (issue #197) are `None` too. The
-        // later fields are stripped first: removing `state`, then `clocks`, then `summary`,
-        // restores the exact suffix the next strip expects.
+        // `Prediction.clocks` (issue #303), `Prediction.record_values` (issue #329) and
+        // `Prediction.state` (issue #197) are `None` too. The later fields are stripped first:
+        // removing `state`, then `record_values`, then `clocks`, then `summary`, restores the exact
+        // suffix the next strip expects.
         Ok(value) => digest(
             &format!("{value:?}")
                 .replace("endpoint: 0, ", "")
                 .replace("uloq: None, ", "")
                 .replace(", state: None }", " }")
+                .replace(", record_values: None }", " }")
                 .replace(", clocks: None }", " }")
                 .replace(", summary: None }", " }")
                 .replace(", lag: None }", " }"),

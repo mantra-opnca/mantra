@@ -292,6 +292,7 @@ fn fingerprint<T: std::fmt::Debug, E: std::fmt::Debug>(result: Result<T, E>) -> 
                 .replace("uloq: None, ", "")
                 // `Prediction.state` (issue #197) is `None` here too, and the last field.
                 .replace(", state: None }", " }")
+                .replace(", record_values: None }", " }")
                 .replace(", clocks: None }", " }")
                 .replace(", summary: None }", " }")
                 .replace(", lag: None }", " }"),
