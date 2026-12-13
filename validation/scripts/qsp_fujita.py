@@ -496,12 +496,17 @@ def search_run(root, directory, label, nominal, residuals, rows, sds, local):
     }
 
 
+# Each record's band under its measurement law: the prediction plus or minus one noise SD.
+ONE_SD = math.erf(1.0 / math.sqrt(2.0))
+
+
 def fitted_figure(root, directory, package, result_file, label):
     """The fitted view at a fit's estimates, drawn by MANTRA's own builder and renderer."""
     flags = [*TIGHT, "--threads", "1"]
     mantra(root, ["qsp", "simulate", package, "protocol.json", "--fit", result_file,
                   "--measurements", "measurements.json", "--request", f"{label}.request.json",
-                  "--grid", "121", *flags, "--output", f"{label}.view.json"], directory)
+                  "--grid", "121", "--band-level", repr(ONE_SD), *flags, "--output", f"{label}.view.json"],
+           directory)
     mantra(root, ["plot", "qsp-fit", f"{label}.view.json", "--output", f"{label}.spec.json"], directory)
     target = root / FIT_FIGURE
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -663,6 +668,13 @@ def block(report):
         "",
         f"![The local fit's trajectories against the records](assets/{FIT_FIGURE.name})",
         "",
+        "Each bar is its record's interval under the declared measurement law at the local fit: the "
+        "prediction plus or minus the record's noise SD from the benchmark's measurement table (a 68% "
+        "band), so a measurement outside its bar lies more than one SD from the model. At the published "
+        "values `pEGFR_tot` decays within a few hundred seconds while its records stay raised to 900-1800 s, "
+        "many of them outside their bars; this is the published model's fit, which AMICI's value and the oracle's "
+        "both reproduce, not a property of this solve.",
+        "",
         f"The local fit ran under `{' '.join(report['search_policy'])}`, as the multistarts' polishes do, "
         f"and its point was evaluated again under the declared tolerances (log L "
         f"{number(-(local['cost_search_policy'] + objective['constant']))} under the search's). Run under the "
@@ -727,6 +739,7 @@ def block(report):
 def waterfall(root, report):
     """Each polish's start and end, sorted by its end, against the published optimum."""
     import matplotlib.pyplot as plt
+    import matplotlib.ticker
     import dashboard_style
 
     dashboard_style.use()
@@ -736,20 +749,27 @@ def waterfall(root, report):
     for key, title, color in (("multistart", "global box", dashboard_style.TEAL),
                               ("local_multistart", "local box", dashboard_style.ORANGE)):
         polished = sorted((f for f in report[key]["polish"] if f["llh"] is not None), key=lambda f: -f["llh"])
+        failed = [f for f in report[key]["polish"] if f["llh"] is None]
         for rank, f in enumerate(polished, start=1):
             start = reference + f["start_cost"] + c
             end = reference - f["llh"]
             axis.plot([rank, rank], [start, end], color=color, linewidth=0.8, alpha=0.6)
-            axis.plot(rank, start, marker="o", markerfacecolor="none", color=color, markersize=5)
-            axis.plot(rank, end, marker="o", color=color, markersize=5,
+            axis.plot(rank, start, marker="o", markerfacecolor="none", color=color, markersize=7,
+                      linestyle="none")
+            axis.plot(rank, end, marker="o", color=color, markersize=4, linestyle="none",
                       label=f"{title}: end of polish" if rank == 1 else None)
+        # A polish that failed has no end: its start is marked where the ranks run out.
+        for rank, f in enumerate(failed, start=len(polished) + 1):
+            axis.plot(rank, reference + f["start_cost"] + c, marker="x", color=color, markersize=7,
+                      linestyle="none", label=f"{title}: polish failed (start)" if rank == len(polished) + 1 else None)
         axis.plot([], [], marker="o", markerfacecolor="none", linestyle="none", color=color,
                   label=f"{title}: start")
     axis.axhline(0.0, color=dashboard_style.TEXT_MUTED, linewidth=0.8, linestyle="--")
     axis.set_yscale("symlog", linthresh=1e-2)
-    axis.set_xlabel("polish, sorted by its final log L")
+    axis.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
+    axis.set_xlabel("polish, sorted by its final log L (failed polishes last)")
     axis.set_ylabel("-log L above the published optimum")
-    axis.set_title("Fujita_SciSignal2010: WeightedResidualCost polishes (-log L = C + const)")
+    axis.set_title("Fujita_SciSignal2010: each polish's start and end (-log L = C + const)")
     axis.legend(fontsize=8, loc="upper left")
     axis.grid(True)
     figure.tight_layout()
