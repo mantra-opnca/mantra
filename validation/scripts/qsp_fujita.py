@@ -508,21 +508,27 @@ def run(root):
             evaluations[label] = {"cost": result["total"], "llh": -(result["total"] + c)}
         out["objective"] = {"constant": c, "oracle_llh": oracle_nominal, **evaluations}
 
+        # Fitted under SEARCH as the multistarts' polishes are, then evaluated again under TIGHT.
+        # Fitted under TIGHT throughout, the same 1000 iterations ran past 35 minutes.
         local, seconds = fit(root, directory, "nominal.model.json", "local",
-                             request(residuals, max_iterations=POLISH_ITERATIONS), TIGHT)
+                             request(residuals, max_iterations=POLISH_ITERATIONS), SEARCH)
         moved = estimates(local, nominal)
+        write_package(directory, "local.best.model.json", moved)
+        again, _ = fit(root, directory, "local.best.model.json", "local_declared",
+                       request(residuals, max_iterations=0), TIGHT)
         out["local_fit"] = {
-            "cost": local["total"],
-            "llh": -(local["total"] + c),
+            "cost_search_policy": local["total"],
+            "cost": again["total"],
+            "llh": -(again["total"] + c),
             "oracle_llh_at_estimates": oracle_llh(directory, moved, rows, sds),
             "converged": local["wrc"]["converged"],
             "reason": local["wrc"]["reason"],
-            "spectrum": spectrum(local),
+            "spectrum": spectrum(again),
             "log_moves": {p: math.log(moved[p] / nominal[p]) for p in nominal},
             "seconds": round(seconds, 1),
         }
 
-        fitted_figure(root, directory, "nominal.model.json", "local.fit.json", "local")
+        fitted_figure(root, directory, "local.best.model.json", "local_declared.fit.json", "local_declared")
         out["multistart"] = search_run(root, directory, "multistart", nominal, residuals, rows, sds, False)
         out["local_multistart"] = search_run(root, directory, "local_multistart", nominal, residuals, rows, sds, True)
     stamp(out, root)
@@ -607,8 +613,12 @@ def block(report):
         "",
         f"![The local fit's trajectories against the records](assets/{FIT_FIGURE.name})",
         "",
-        f"The local fit stopped with `{local['reason']}` (converged: {str(local['converged']).lower()}); "
-        f"`J'WJ` there has numerical rank {local['spectrum']['numerical_rank']} of {report['parameters']} "
+        f"The local fit ran under `{' '.join(report['search_policy'])}`, as the multistarts' polishes do, "
+        f"and its point was evaluated again under the declared tolerances (log L "
+        f"{number(-(local['cost_search_policy'] + objective['constant']))} under the search's). Run under the "
+        f"declared tolerances throughout, the same 1000 iterations ran past 35 minutes and were stopped. "
+        f"It stopped with `{local['reason']}` (converged: {str(local['converged']).lower()}); "
+        f"`J'WJ` at the declared tolerances has numerical rank {local['spectrum']['numerical_rank']} of {report['parameters']} "
         f"({local['spectrum']['numerically_zero']} numerically zero).",
         "",
         f"Both multistarts searched under `{' '.join(report['search_policy'])}` (the declared tolerances "
