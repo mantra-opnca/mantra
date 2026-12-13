@@ -1196,6 +1196,10 @@ where
         keep_first_probe_inside(solver, stop);
     }
     solver.set_stop_time(stop).map_err(failure)?;
+    // The same step budget as every other drive (`GENERIC_ODE_STEP_BUDGET`): diffsol's own
+    // loop, which this one ports, has none, and a residual cost's polish from a wide start once
+    // spent hours in one such solve.
+    let mut steps = StepCount::start();
     let mut rollback = DomainRollback::start(solver, true)?;
     let mut col = 0;
     loop {
@@ -1205,7 +1209,10 @@ where
                 Some(step) => ControlFlow::Break(step),
                 None => ControlFlow::Continue(stopped),
             },
-            Err(error) => ControlFlow::Break(rollback.failed(solver, error)?),
+            Err(error) => {
+                steps = StepCount::start();
+                ControlFlow::Break(rollback.failed(solver, error)?)
+            }
         };
         let stopped = match next {
             ControlFlow::Break(step) => {
@@ -1240,7 +1247,10 @@ where
             col += 1;
         }
         match stopped {
-            diffsol::OdeSolverStopReason::InternalTimestep => rollback.written(col),
+            diffsol::OdeSolverStopReason::InternalTimestep => {
+                steps.take(solver.state().t, stop)?;
+                rollback.written(col);
+            }
             diffsol::OdeSolverStopReason::TstopReached => break,
             diffsol::OdeSolverStopReason::RootFound(..) => {
                 unreachable!("generic_ode never configures a root/event operator on this problem")
@@ -1312,10 +1322,12 @@ outputs read from the state"
     let (mut ts, mut ys, mut ydots) = (Vec::new(), Vec::new(), Vec::new());
     sample(solver, &mut ts, &mut ys, &mut ydots);
     let mut steps_since_checkpoint = 0;
+    let mut steps = StepCount::start();
     loop {
         let stopped = solver.step().map_err(failure)?;
         match stopped {
             diffsol::OdeSolverStopReason::InternalTimestep => {
+                steps.take(solver.state().t, stop)?;
                 sample(solver, &mut ts, &mut ys, &mut ydots);
                 steps_since_checkpoint += 1;
                 if steps_since_checkpoint > STEPS_BETWEEN_CHECKPOINTS {

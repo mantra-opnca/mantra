@@ -44,6 +44,7 @@ import hashlib
 import io
 import json
 import math
+import re
 import subprocess
 import sys
 import tempfile
@@ -217,7 +218,7 @@ def inputs(directory, package):
         "nominal.model.json": model,
     }
     for name, value in files.items():
-        (directory / name).write_text(json.dumps(value, indent=2) + "\n")
+        (directory / name).write_bytes((json.dumps(value, indent=2) + "\n").encode())
     return nominal, residuals, sds, rows
 
 
@@ -385,7 +386,7 @@ def trajectory_deviation(root, directory, nominal, rows, flags):
 
 
 def fit(root, directory, package, name, value, flags, threads=1):
-    (directory / f"{name}.request.json").write_text(json.dumps(value, indent=2) + "\n")
+    (directory / f"{name}.request.json").write_bytes((json.dumps(value, indent=2) + "\n").encode())
     seconds = mantra(root, ["qsp", "fit", package, "protocol.json", "measurements.json",
                             f"{name}.request.json", "--threads", str(threads), *flags,
                             "--output", f"{name}.fit.json"], directory)
@@ -432,12 +433,20 @@ def write_package(directory, name, values):
     for parameter in model["scientific_model"]["parameters"]:
         if parameter["id"] in values:
             parameter["value"] = values[parameter["id"]]
-    (directory / name).write_text(json.dumps(model, indent=2) + "\n")
+    (directory / name).write_bytes((json.dumps(model, indent=2) + "\n").encode())
 
 
 def half_square(norm):
     """The decrease a further full step predicts, g'G^-1 g / 2, from the metric gradient norm."""
     return None if norm is None else 0.5 * norm * norm
+
+
+def failure_summary(text):
+    """`mantra qsp fit`'s refusal of an undefined total, shortened to its count and failure kinds."""
+    line = next((l for l in text.splitlines() if "failed at the start point" in l), text.splitlines()[-1])
+    head = line.removeprefix("warning: ").split(", so the objective")[0].strip()
+    kinds = sorted(set(re.findall(r"ode solver failure \((\w+)\)", line)))
+    return head + (f" ({', '.join(kinds)})" if kinds else "")
 
 
 def search_run(root, directory, label, nominal, residuals, rows, sds, local):
@@ -450,11 +459,17 @@ def search_run(root, directory, label, nominal, residuals, rows, sds, local):
     totals = search["report"]["totals"]
     best = estimates(searched, nominal) if searched["total"] is not None else None
     declared = None
+    declared_failure = None
     if best is not None:
         write_package(directory, f"{label}.best.model.json", best)
-        again, _ = fit(root, directory, f"{label}.best.model.json", f"{label}_declared",
-                       request(residuals, max_iterations=0), TIGHT)
-        declared = again["total"]
+        # A best point far from the optimum may not solve under TIGHT inside the engine's step
+        # budget: that is recorded as the re-check's failure, and the search then reaches nothing.
+        try:
+            again, _ = fit(root, directory, f"{label}.best.model.json", f"{label}_declared",
+                           request(residuals, max_iterations=0), TIGHT)
+            declared = again["total"]
+        except SystemExit as failure:
+            declared_failure = failure_summary(str(failure))
     return {
         "starts": STARTS,
         "representatives": REPRESENTATIVES,
@@ -463,10 +478,10 @@ def search_run(root, directory, label, nominal, residuals, rows, sds, local):
         "box": [LOWER, UPPER] if not local else {"decades_either_side": LOCAL_DECADES, "within": [LOWER, UPPER]},
         "totals": {**{k: totals[k] for k in ("requested", "evaluated", "finite")}, "failed": totals.get("failed", {})},
         "polish": [
-            {"candidate": f["candidate"], "start_cost": f["start_cost"], "converged": f["converged"],
+            {"candidate": f["candidate"], "start_cost": f["start_cost"], "converged": f.get("converged"),
              "reason": f.get("reason"), "iterations": f.get("iterations"),
              "predicted_decrease": half_square(f.get("gradient_norm")),
-             "cost": f["cost"], "llh": None if f["cost"] is None else -(f["cost"] + c),
+             "cost": f.get("cost"), "llh": None if f.get("cost") is None else -(f["cost"] + c),
              "failure": f.get("failure")}
             for f in search["polish"]
         ],
@@ -474,7 +489,8 @@ def search_run(root, directory, label, nominal, residuals, rows, sds, local):
         "cost_search_policy": searched["total"],
         "cost": declared,
         "llh": None if declared is None else -(declared + c),
-        "oracle_llh_at_estimates": None if best is None else oracle_llh(directory, best, rows, sds),
+        "declared_failure": declared_failure,
+        "oracle_llh_at_estimates": None if declared is None else oracle_llh(directory, best, rows, sds),
         "log_moves": None if best is None else {p: math.log(best[p] / nominal[p]) for p in nominal},
         "seconds": round(seconds, 1),
     }
@@ -498,7 +514,7 @@ def run(root):
         directory = Path(name)
         sources = fetch(directory)
         nominal, residuals, sds, rows = inputs(directory, root / PACKAGE)
-        (directory / "unit.model.json").write_text((root / PACKAGE).read_text())
+        (directory / "unit.model.json").write_bytes((root / PACKAGE).read_bytes())
         c = constant(sds)
         out = {
             "schema_version": "mantra.qsp-fujita-report/v1alpha1",
@@ -604,6 +620,8 @@ def verify(report):
             raise SystemExit(f"{REPORT}: the {key}'s denominators do not add up")
         if len(search["polish"]) != min(search["representatives"], totals["finite"]):
             raise SystemExit(f"{REPORT}: the {key} did not polish its best-scored starts")
+        if (search["llh"] is None) != (search["declared_failure"] is not None or search["cost_search_policy"] is None):
+            raise SystemExit(f"{REPORT}: the {key}'s best point has neither a re-checked value nor its failure")
         if search["llh"] is not None and abs(search["oracle_llh_at_estimates"] - search["llh"]) > 1e-4:
             raise SystemExit(f"{REPORT}: the oracle does not confirm the {key}'s best point")
         best = max((f["llh"] for f in search["polish"] if f["llh"] is not None), default=None)
@@ -654,13 +672,19 @@ def block(report):
         f"predicted by a full step; `J'WJ` at the declared tolerances has numerical rank {local['spectrum']['numerical_rank']} of {report['parameters']} "
         f"({local['spectrum']['numerically_zero']} numerically zero).",
         "",
-        f"Both multistarts searched under `{' '.join(report['search_policy'])}` (the declared tolerances "
-        f"made one sensitivity solve run for over 20 minutes in a probe) and each polished its "
+        f"Both multistarts searched under `{' '.join(report['search_policy'])}` (far from the optimum the "
+        f"declared tolerances need many times the solver's steps) and each polished its "
         f"{search['representatives']} best-scored starts for at most {search['polish_iterations']} iterations; each "
         f"best point is evaluated again under the declared tolerances, and only that value is compared above. "
         f"Starts are drawn uniformly on the log scale (seed {search['seed']}): the global search over "
         f"`[{search['box'][0]:.0e}, {search['box'][1]:.0e}]` for every parameter, the local one within "
-        f"{report['local_multistart']['box']['decades_either_side']:g} decades of each nominal value.",
+        f"{report['local_multistart']['box']['decades_either_side']:g} decades of each nominal value."
+        + "".join(
+            f" The {name}'s best point could not be evaluated under the declared tolerances ({report[key]['declared_failure']}), "
+            f"so it reaches nothing above."
+            for key, name in (("multistart", "global multistart"), ("local_multistart", "local multistart"))
+            if report[key].get("declared_failure")
+        ),
         "",
         f"![Each polish's start and end against the published optimum](assets/{WATERFALL_FIGURE.name})",
         "",
@@ -688,7 +712,7 @@ def block(report):
             table(
                 ["Start", "Start cost", "Converged", "Stopped on", "Iterations", "Predicted decrease left", "log L", "Failure"],
                 ["---:", "---:", "---", "---", "---:", "---:", "---:", "---"],
-                [[str(f["candidate"]), number(f["start_cost"], 2), "yes" if f["converged"] else "no",
+                [[str(f["candidate"]), number(f["start_cost"], 2), "" if f["converged"] is None else ("yes" if f["converged"] else "no"),
                   f"`{f['reason']}`" if f["reason"] else "", "" if f["iterations"] is None else str(f["iterations"]),
                   "" if f["predicted_decrease"] is None else f"{f['predicted_decrease']:.1e}",
                   number(f["llh"], 4), f["failure"] or ""]
