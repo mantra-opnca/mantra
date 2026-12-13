@@ -639,6 +639,42 @@ def number(x, digits=6):
     return "n/a" if x is None else f"{x:.{digits}f}"
 
 
+def reached(search, nominal_llh, t):
+    """How many of a search's polishes end at least as high as the published log L, less the tolerance."""
+    return sum(1 for f in search["polish"] if f["llh"] is not None and f["llh"] >= nominal_llh - t["multistart_reach"])
+
+
+def shows(report, o):
+    """What the checks establish and what they do not, read from the report."""
+    t = report["tolerances"]
+    nominal_llh = report["objective"]["declared"]["llh"]
+    wide, local = report["multistart"], report["local_multistart"]
+    objective = (
+        "**What this shows.** The objective is right: MANTRA's log L at the published values agrees with "
+        "AMICI's and the oracle's, and a fit started there ends at log L "
+        f"{number(report['local_fit']['llh'], 2)}, the published optimum or just above it. That identifies "
+        "the objective, not an optimizer that finds its optimum. "
+    )
+    if o["multistart_reaches_nominal"]:
+        found = (
+            f"From starts drawn over the collection's box, {reached(wide, nominal_llh, t)} of "
+            f"{len(wide['polish'])} polishes reached the published optimum. "
+        )
+    else:
+        best = max((f["llh"] for f in wide["polish"] if f["llh"] is not None), default=None)
+        found = (
+            f"From starts drawn over the collection's box no polish reached it (best polish log L "
+            f"{number(best, 2)} against {number(nominal_llh, 2)}), so scored random starts polished by this "
+            f"trust region are not an adequate routine for fitting this QSP model from unknown starts. "
+        )
+    near = (
+        f"Within {local['box']['decades_either_side']:g} decades of the published values, "
+        f"{reached(local, nominal_llh, t)} of {len(local['polish'])} polishes reached it. "
+        "What the search lacks, and a comparison with fides from the same starts, are recorded on #413."
+    )
+    return objective + found + near
+
+
 def block(report):
     o = verify(report)
     t = report["tolerances"]
@@ -665,6 +701,8 @@ def block(report):
                 [f"Local multistart, starts within {report['local_multistart']['box']['decades_either_side']:g} decades: best log L", number(report["local_multistart"]["llh"]), number(objective["declared"]["llh"]), f"at least the nominal less {t['multistart_reach']:.0e}", "yes" if o["local_multistart_reaches_nominal"] else "no"],
             ],
         ),
+        "",
+        shows(report, o),
         "",
         f"![The local fit's trajectories against the records](assets/{FIT_FIGURE.name})",
         "",
