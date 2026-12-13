@@ -24,6 +24,9 @@ use mantra_fit::global_search::{
     SearchOptions, SearchSpace, Work,
 };
 use mantra_fit::metric_spectrum::{spectrum_without_ridge, MetricSpectrum};
+use mantra_fit::objective_line_search::{
+    is_line_search_optimizer, minimize_by_line_search, ObjectiveLineSearchStop,
+};
 use mantra_fit::rtr_core::{
     minimize_on_manifold, ManifoldObjective, ObjectiveEvaluation, RtrCoreConfig, RtrCoreIteration,
     RtrCoreReason,
@@ -69,10 +72,10 @@ pub struct WrcFit {
     /// package's values and are not estimates.
     pub residual_parameters_not_read: Vec<String>,
     pub converged: bool,
-    /// Why the trust region of the reported fit stopped; absent for an unpolished search, whose
+    /// Why the optimizer of the reported fit stopped; absent for an unpolished search, whose
     /// convergence is its declared stop test.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reason: Option<RtrCoreReason>,
+    pub reason: Option<WrcStopReason>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
     /// The metric gradient norm `sqrt(g' G^-1 g)` at the estimate; absent where no trust-region
@@ -84,7 +87,11 @@ pub struct WrcFit {
     /// region ran under; absent, it ran under its own gradient test.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub predicted_decrease_tolerance: Option<f64>,
+    /// The trust region's iterations, where `rtr` fitted it.
     pub iterations: Vec<RtrCoreIteration>,
+    /// A line-search optimizer's iterations, where one fitted it (issue #329).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub line_search_iterations: Vec<WrcLineSearchIteration>,
     /// The population search and its polish, where the request declared one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub search: Option<Box<WrcSearch>>,
@@ -454,10 +461,88 @@ impl ManifoldObjective for Objective<'_, '_> {
 pub struct WrcOptimum {
     pub coordinates: Vec<f64>,
     pub converged: bool,
-    pub reason: Option<RtrCoreReason>,
+    pub reason: Option<WrcStopReason>,
     pub detail: Option<String>,
     pub gradient_norm: Option<f64>,
     pub iterations: Vec<RtrCoreIteration>,
+    pub line_search_iterations: Vec<WrcLineSearchIteration>,
+}
+
+impl WrcOptimum {
+    /// The iterations its optimizer ran, whichever it was.
+    pub fn iteration_count(&self) -> usize {
+        self.iterations.len() + self.line_search_iterations.len()
+    }
+}
+
+/// Why the cost's optimizer stopped: `rtr`'s reasons, and a line search's (issue #329).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WrcStopReason {
+    /// The gradient test, or the declared predicted-decrease test, held.
+    GradientTolerance,
+    ObjectivePlateau,
+    /// `rtr`: the radius collapsed with no accepted step.
+    RadiusCollapsed,
+    MaxIterations,
+    NotDifferentiable,
+    InfeasibleStart,
+    /// A line search accepted no step the cost could tell from its own error.
+    NoiseFloor,
+    /// A line search accepted no step, with the gradient outside the plateau bound.
+    NoStep,
+    /// A line search accepted a point whose derivatives could not be computed, and ended at the
+    /// point before it.
+    StoppedAtAcceptedPoint,
+}
+
+impl From<RtrCoreReason> for WrcStopReason {
+    fn from(reason: RtrCoreReason) -> Self {
+        match reason {
+            RtrCoreReason::GradientTolerance => Self::GradientTolerance,
+            RtrCoreReason::ObjectivePlateau => Self::ObjectivePlateau,
+            RtrCoreReason::RadiusCollapsed => Self::RadiusCollapsed,
+            RtrCoreReason::MaxIterations => Self::MaxIterations,
+            RtrCoreReason::NotDifferentiable => Self::NotDifferentiable,
+            RtrCoreReason::InfeasibleStart => Self::InfeasibleStart,
+        }
+    }
+}
+
+impl From<ObjectiveLineSearchStop> for WrcStopReason {
+    fn from(stop: ObjectiveLineSearchStop) -> Self {
+        match stop {
+            ObjectiveLineSearchStop::GradientTolerance => Self::GradientTolerance,
+            ObjectiveLineSearchStop::ObjectivePlateau => Self::ObjectivePlateau,
+            ObjectiveLineSearchStop::NoiseFloor => Self::NoiseFloor,
+            ObjectiveLineSearchStop::NoStep => Self::NoStep,
+            ObjectiveLineSearchStop::StoppedAtAcceptedPoint => Self::StoppedAtAcceptedPoint,
+            ObjectiveLineSearchStop::MaxIterations => Self::MaxIterations,
+        }
+    }
+}
+
+/// One iteration of a line-search optimizer on the cost.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WrcLineSearchIteration {
+    pub iteration: usize,
+    /// The cost at the iteration's start.
+    pub value: f64,
+    /// The gradient norm the optimizer's own test reads (Euclidean in the chart; under the
+    /// metric for `rbfgs`).
+    pub gradient_norm: f64,
+    /// The accepted step length along the direction; zero where none was accepted.
+    pub step: f64,
+    /// Why no step was accepted, where a trial could not be evaluated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rejection: Option<String>,
+}
+
+/// Whether the cost can be fitted by `optimizer`: its own trust region, `rtr`, or one of the
+/// catalog's line-search optimizers run on it (issue #329).
+pub fn fits_residual_cost(optimizer: OptimizerKind) -> bool {
+    optimizer == OptimizerKind::Rtr || is_line_search_optimizer(optimizer)
 }
 
 /// What stops the cost's trust region: the request's iteration budget and its optional
@@ -485,12 +570,52 @@ impl WrcStopping {
     }
 }
 
-/// Minimizes the cost from the chart coordinates `start`.
+/// Minimizes the cost from the chart coordinates `start` by `optimizer`: its own trust region,
+/// `rtr`, or a catalog line-search optimizer under the same budget and the same declared stop test
+/// (`g' G^-1 g / 2 < t` under the cost's metric), its trials decided on the same value-only solve.
 pub fn minimize(
     cost: &WeightedResidualCost<'_>,
     start: &[f64],
     stopping: &WrcStopping,
+    optimizer: OptimizerKind,
 ) -> Result<WrcOptimum> {
+    if optimizer != OptimizerKind::Rtr {
+        if !is_line_search_optimizer(optimizer) {
+            return Err(refuse_optimizer(optimizer));
+        }
+        let defaults = RtrCoreConfig::default();
+        let config = mantra_fit::FitConfig {
+            max_iterations: stopping.max_iterations.unwrap_or(defaults.max_iterations),
+            gradient_tolerance: defaults.gradient_tolerance,
+            ..mantra_fit::FitConfig::default()
+        };
+        let result = minimize_by_line_search(
+            &mut Objective { cost },
+            start,
+            optimizer,
+            &config,
+            stopping.predicted_decrease_tolerance,
+        )?;
+        return Ok(WrcOptimum {
+            coordinates: result.natural,
+            converged: result.converged,
+            reason: Some(result.stop.into()),
+            detail: None,
+            gradient_norm: Some(result.metric_gradient_norm).filter(|norm| norm.is_finite()),
+            iterations: Vec::new(),
+            line_search_iterations: result
+                .iterations
+                .into_iter()
+                .map(|entry| WrcLineSearchIteration {
+                    iteration: entry.iteration,
+                    value: entry.objective,
+                    gradient_norm: entry.gradient_norm,
+                    step: entry.step,
+                    rejection: entry.rejection_detail,
+                })
+                .collect(),
+        });
+    }
     let manifold = ProductManifold::new(vec![ManifoldFactor::Real {
         dimension: start.len(),
     }]);
@@ -500,11 +625,20 @@ pub fn minimize(
     Ok(WrcOptimum {
         coordinates: result.natural,
         converged: result.converged,
-        reason: Some(result.reason),
+        reason: Some(result.reason.into()),
         detail: result.detail,
         gradient_norm: Some(result.gradient_norm).filter(|norm| norm.is_finite()),
         iterations: result.iterations,
+        line_search_iterations: Vec::new(),
     })
+}
+
+/// The refusal of an optimizer the cost cannot be fitted by.
+pub fn refuse_optimizer(optimizer: OptimizerKind) -> MantraError {
+    MantraError::Unsupported(format!(
+        "{WEIGHTED_RESIDUAL_COST_NAME} is fitted by its own trust region, `{WRC_OPTIMIZER}`, or by          a catalog line-search optimizer (euclidean, fisher, natural-gradient, bfgs, lbfgs,          rbfgs), not `{}`",
+        optimizer.spec().name
+    ))
 }
 
 /// The cost's chart, which a population search resolves its box against: the plan's estimated
@@ -621,14 +755,14 @@ pub struct WrcPolishFit {
     pub start_cost: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub converged: Option<bool>,
-    /// Why its trust region stopped.
+    /// Why its optimizer stopped.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reason: Option<RtrCoreReason>,
+    pub reason: Option<WrcStopReason>,
     /// Its metric gradient norm `sqrt(g' G^-1 g)` where it stopped; half its square is the
     /// decrease a further full step predicts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gradient_norm: Option<f64>,
-    /// The trust-region iterations it ran.
+    /// The iterations its optimizer ran.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub iterations: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -650,12 +784,8 @@ pub fn search(
 ) -> Result<(WrcOptimum, WrcSearch)> {
     request.validate()?;
     if let Some(polish) = &request.polish {
-        if polish.optimizer != OptimizerKind::Rtr {
-            return Err(MantraError::Unsupported(format!(
-                "{WEIGHTED_RESIDUAL_COST_NAME} polishes with its own trust region, `{WRC_OPTIMIZER}`, \
-                 not `{}`",
-                polish.optimizer.spec().name
-            )));
+        if !fits_residual_cost(polish.optimizer) {
+            return Err(refuse_optimizer(polish.optimizer));
         }
     }
     let chart = CostChart { plan: cost.plan };
@@ -686,6 +816,7 @@ pub fn search(
                 )),
                 gradient_norm: None,
                 iterations: Vec::new(),
+                line_search_iterations: Vec::new(),
             },
             WrcSearch {
                 report,
@@ -705,8 +836,13 @@ pub fn search(
         cost.policy.num_threads,
         representatives.len(),
         |k| {
-            minimize(cost, &space.full(&representatives[k].point), stopping)
-                .and_then(|optimum| cost.evaluate(&optimum.coordinates).map(|at| (optimum, at)))
+            minimize(
+                cost,
+                &space.full(&representatives[k].point),
+                stopping,
+                polish.optimizer,
+            )
+            .and_then(|optimum| cost.evaluate(&optimum.coordinates).map(|at| (optimum, at)))
         },
     )?;
     let mut optima = Vec::new();
@@ -720,7 +856,7 @@ pub fn search(
                     converged: Some(optimum.converged),
                     reason: optimum.reason,
                     gradient_norm: optimum.gradient_norm,
-                    iterations: Some(optimum.iterations.len()),
+                    iterations: Some(optimum.iteration_count()),
                     cost: Some(at.cost),
                     point: Some(
                         space
@@ -770,6 +906,7 @@ pub fn search(
             )),
             gradient_norm: None,
             iterations: Vec::new(),
+            line_search_iterations: Vec::new(),
         },
     };
     Ok((

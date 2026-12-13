@@ -12,7 +12,7 @@ use crate::compile::{compile, CompilationReport, Compiled};
 use crate::measurements::{QspMeasurements, DEFAULT_REPLICATE};
 use crate::protocol::{QspProtocol, Split};
 use crate::request::{ObjectiveDeclaration, QspCalibrationRequest};
-use crate::wrc::{WeightedResidualCost, WrcFit, WrcUncertainty, WRC_OPTIMIZER};
+use crate::wrc::{WeightedResidualCost, WrcFit, WrcUncertainty};
 use mantra_data::SegmentedPopulation;
 use mantra_engine::objective_decomposition::Reconciliation;
 use mantra_engine::{PopulationEvaluation, PopulationStatus};
@@ -320,17 +320,29 @@ fn fit_residual_cost(
     transform: crate::request::ResidualTransform,
     variance_meaning: crate::request::VarianceMeaning,
 ) -> Result<QspFitResult> {
+    // Without a search the request names the cost's optimizer: its own trust region, `rtr`, or
+    // a catalog line-search optimizer (issue #329). With one it names the search, whose polish
+    // names the local optimizer.
+    let local: OptimizerKind = match &request.global_search {
+        None => {
+            let named: OptimizerKind = request.optimizer.parse()?;
+            if !crate::wrc::fits_residual_cost(named) {
+                return Err(crate::wrc::refuse_optimizer(named));
+            }
+            named
+        }
+        Some(_) => OptimizerKind::Rtr,
+    };
     let expected = request
         .global_search
         .as_ref()
-        .map_or(WRC_OPTIMIZER, |search| {
+        .map_or(local.spec().name, |search| {
             search.algorithm.optimizer().spec().name
         });
     if request.optimizer != expected {
         return Err(MantraError::Unsupported(format!(
-            "{WEIGHTED_RESIDUAL_COST_NAME} is fitted by its own trust region, `{WRC_OPTIMIZER}`, \
-             or by the population search its request declares, polished by that trust region \
-             (here `{expected}`), not `{}`",
+            "{WEIGHTED_RESIDUAL_COST_NAME} under a population search names the search as its \
+             optimizer (here `{expected}`), its polish naming the local optimizer, not `{}`",
             request.optimizer
         )));
     }
@@ -375,7 +387,10 @@ fn fit_residual_cost(
         predicted_decrease_tolerance: request.predicted_decrease_tolerance,
     };
     let (optimum, search) = match &request.global_search {
-        None => (crate::wrc::minimize(&cost, &start_point, &stopping)?, None),
+        None => (
+            crate::wrc::minimize(&cost, &start_point, &stopping, local)?,
+            None,
+        ),
         Some(search_request) => {
             let (optimum, search) = crate::wrc::search(&cost, search_request, &stopping)?;
             (optimum, Some(Box::new(search)))
@@ -414,6 +429,7 @@ fn fit_residual_cost(
         gradient_norm: optimum.gradient_norm,
         predicted_decrease_tolerance: request.predicted_decrease_tolerance,
         iterations: optimum.iterations,
+        line_search_iterations: optimum.line_search_iterations,
         search,
         metric_spectrum,
         uncertainty,

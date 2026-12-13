@@ -851,33 +851,6 @@
       ],
       "type": "object"
     },
-    "RtrCoreReason": {
-      "oneOf": [
-        {
-          "enum": [
-            "gradient_tolerance",
-            "objective_plateau",
-            "max_iterations"
-          ],
-          "type": "string"
-        },
-        {
-          "const": "radius_collapsed",
-          "description": "The radius collapsed with no accepted step: at a constraint-limited point or a genuine stall.",
-          "type": "string"
-        },
-        {
-          "const": "not_differentiable",
-          "description": "The gradient is not defined at the iterate (a nonsmooth criterion): never smoothed.",
-          "type": "string"
-        },
-        {
-          "const": "infeasible_start",
-          "description": "The start point is infeasible or not evaluable; nothing was run.",
-          "type": "string"
-        }
-      ]
-    },
     "SeriesValue": {
       "anyOf": [
         {
@@ -1037,8 +1010,16 @@
           ]
         },
         "iterations": {
+          "description": "The trust region's iterations, where `rtr` fitted it.",
           "items": {
             "$ref": "#/$defs/RtrCoreIteration"
+          },
+          "type": "array"
+        },
+        "line_search_iterations": {
+          "description": "A line-search optimizer's iterations, where one fitted it (issue #329).",
+          "items": {
+            "$ref": "#/$defs/WrcLineSearchIteration"
           },
           "type": "array"
         },
@@ -1064,13 +1045,13 @@
         "reason": {
           "anyOf": [
             {
-              "$ref": "#/$defs/RtrCoreReason"
+              "$ref": "#/$defs/WrcStopReason"
             },
             {
               "type": "null"
             }
           ],
-          "description": "Why the trust region of the reported fit stopped; absent for an unpolished search, whose\nconvergence is its declared stop test."
+          "description": "Why the optimizer of the reported fit stopped; absent for an unpolished search, whose\nconvergence is its declared stop test."
         },
         "records_scored": {
           "description": "The observed calibration records the cost sums, `n`.",
@@ -1115,6 +1096,46 @@
         "converged",
         "iterations",
         "uncertainty"
+      ],
+      "type": "object"
+    },
+    "WrcLineSearchIteration": {
+      "additionalProperties": false,
+      "description": "One iteration of a line-search optimizer on the cost.",
+      "properties": {
+        "gradient_norm": {
+          "description": "The gradient norm the optimizer's own test reads (Euclidean in the chart; under the\nmetric for `rbfgs`).",
+          "format": "double",
+          "type": "number"
+        },
+        "iteration": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rejection": {
+          "description": "Why no step was accepted, where a trial could not be evaluated.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "step": {
+          "description": "The accepted step length along the direction; zero where none was accepted.",
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "description": "The cost at the iteration's start.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "iteration",
+        "value",
+        "gradient_norm",
+        "step"
       ],
       "type": "object"
     },
@@ -1192,7 +1213,7 @@
           ]
         },
         "iterations": {
-          "description": "The trust-region iterations it ran.",
+          "description": "The iterations its optimizer ran.",
           "format": "uint",
           "minimum": 0,
           "type": [
@@ -1214,13 +1235,13 @@
         "reason": {
           "anyOf": [
             {
-              "$ref": "#/$defs/RtrCoreReason"
+              "$ref": "#/$defs/WrcStopReason"
             },
             {
               "type": "null"
             }
           ],
-          "description": "Why its trust region stopped."
+          "description": "Why its optimizer stopped."
         },
         "start_cost": {
           "description": "The start's score.",
@@ -1280,6 +1301,45 @@
         "report"
       ],
       "type": "object"
+    },
+    "WrcStopReason": {
+      "description": "Why the cost's optimizer stopped: `rtr`'s reasons, and a line search's (issue #329).",
+      "oneOf": [
+        {
+          "enum": [
+            "objective_plateau",
+            "max_iterations",
+            "not_differentiable",
+            "infeasible_start"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "gradient_tolerance",
+          "description": "The gradient test, or the declared predicted-decrease test, held.",
+          "type": "string"
+        },
+        {
+          "const": "radius_collapsed",
+          "description": "`rtr`: the radius collapsed with no accepted step.",
+          "type": "string"
+        },
+        {
+          "const": "noise_floor",
+          "description": "A line search accepted no step the cost could tell from its own error.",
+          "type": "string"
+        },
+        {
+          "const": "no_step",
+          "description": "A line search accepted no step, with the gradient outside the plateau bound.",
+          "type": "string"
+        },
+        {
+          "const": "stopped_at_accepted_point",
+          "description": "A line search accepted a point whose derivatives could not be computed, and ended at the\npoint before it.",
+          "type": "string"
+        }
+      ]
     },
     "WrcUncertainty": {
       "description": "The uncertainty the declared meaning of the weights supports.",

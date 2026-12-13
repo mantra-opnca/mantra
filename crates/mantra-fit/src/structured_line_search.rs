@@ -45,6 +45,12 @@ pub(crate) trait StructuredLineSearchProblem: TrustRegionProblem {
     fn fixed_effect_count(&self) -> usize;
     /// Each coordinate's chart unit at the current point (issue #278).
     fn chart_units(&self) -> Result<Vec<ChartUnit>>;
+    /// Whether a stop test the problem's caller declared holds at the current point: converged,
+    /// recorded as the gradient test (a caller's objective's predicted-decrease test, issue
+    /// #329). No structured fitter declares one.
+    fn meets_declared_stop(&self) -> Result<bool> {
+        Ok(false)
+    }
 }
 
 /// The optimizers the structured line search runs.
@@ -236,6 +242,16 @@ pub(crate) fn run_structured_line_search<P: StructuredLineSearchProblem>(
         };
         let objective_before = problem.objective();
         if norm < config.gradient_tolerance {
+            problem.record(FitIteration {
+                iteration,
+                objective: objective_before,
+                gradient_norm: norm,
+                step: 0.0,
+                ..Default::default()
+            });
+            return Ok(outcome(true, false, EpisodeStop::Gradient));
+        }
+        if problem.meets_declared_stop()? {
             problem.record(FitIteration {
                 iteration,
                 objective: objective_before,

@@ -353,12 +353,12 @@ fn the_declared_meaning_decides_the_uncertainty() {
     assert_eq!(known.estimates, uninterpreted.estimates);
 }
 
-/// The cost is fitted by its own trust region; another optimizer, and a population search before
-/// it is built, are refused by name.
+/// The cost is fitted by its own trust region or a catalog line-search optimizer; another
+/// optimizer is refused by name.
 #[test]
 fn another_optimizer_is_refused_by_name() {
     let mut request = wrc_request();
-    request.optimizer = "bfgs".into();
+    request.optimizer = "joint-simultaneous".into();
     let error = fit(
         &package(),
         &protocol(),
@@ -369,9 +369,91 @@ fn another_optimizer_is_refused_by_name() {
     .unwrap_err()
     .to_string();
     assert!(
-        error.contains("`rtr`") && error.contains("`bfgs`"),
+        error.contains("`rtr`")
+            && error.contains("line-search")
+            && error.contains("`joint-simultaneous`"),
         "{error}"
     );
+}
+
+/// Each catalog line-search optimizer fits the cost (issue #329): the result names it, records its
+/// own trace and not the trust region's, and reaches the trust region's optimum. Were the request's
+/// optimizer ignored, the trace would be the trust region's; were a line search stopped short, its
+/// cost would sit above the trust region's.
+#[test]
+fn the_line_search_optimizers_fit_the_cost() {
+    let run = |optimizer: &str| {
+        let mut request = wrc_request();
+        request.optimizer = optimizer.into();
+        request.max_iterations = Some(400);
+        fit(
+            &package(),
+            &protocol(),
+            &measurements(),
+            &request,
+            &threads(1),
+        )
+        .unwrap()
+    };
+    let reference = run("rtr");
+    let optimum = reference.total.unwrap();
+    for optimizer in ["fisher", "natural-gradient", "rbfgs", "bfgs", "lbfgs"] {
+        let result = run(optimizer);
+        assert_eq!(result.header.optimizer, optimizer);
+        let wrc = result.wrc.as_deref().unwrap();
+        assert!(wrc.iterations.is_empty(), "{optimizer}");
+        assert!(!wrc.line_search_iterations.is_empty(), "{optimizer}");
+        assert!(
+            wrc.line_search_iterations.iter().any(|i| i.step > 0.0),
+            "{optimizer}"
+        );
+        let total = result.total.unwrap();
+        assert!(
+            (total - optimum).abs() <= 1e-6 * optimum,
+            "{optimizer}: {total} vs {optimum}"
+        );
+    }
+}
+
+/// A line-search fit reads the same declared stop test as the trust region, under the cost's
+/// metric whatever norm the optimizer steps in: a tolerance above half the start's squared
+/// metric gradient norm stops `lbfgs`, which reads no metric, before any step.
+#[test]
+fn a_line_search_reads_the_declared_stop_test() {
+    let run = |request: &QspCalibrationRequest| {
+        fit(
+            &package(),
+            &protocol(),
+            &measurements(),
+            request,
+            &threads(1),
+        )
+        .unwrap()
+        .wrc
+        .expect("a cost fit")
+    };
+    let mut probe = wrc_request();
+    probe.max_iterations = Some(1);
+    let lambda0 = run(&probe).iterations[0].gradient_norm;
+
+    let mut stops = wrc_request();
+    stops.optimizer = "lbfgs".into();
+    stops.predicted_decrease_tolerance = Some(0.6 * lambda0 * lambda0);
+    let stopped = run(&stops);
+    assert!(stopped.converged);
+    assert_eq!(
+        stopped.reason,
+        Some(mantra_qsp::wrc::WrcStopReason::GradientTolerance)
+    );
+    assert_eq!(stopped.line_search_iterations.len(), 1);
+    assert_eq!(stopped.line_search_iterations[0].step, 0.0);
+    let norm = stopped.gradient_norm.unwrap();
+    assert!((norm / lambda0 - 1.0).abs() < 1e-10, "{norm} vs {lambda0}");
+
+    let mut steps = stops.clone();
+    steps.predicted_decrease_tolerance = Some(0.4 * lambda0 * lambda0);
+    let stepped = run(&steps);
+    assert!(stepped.line_search_iterations[0].step > 0.0);
 }
 
 /// A calibration experiment that fails at the start leaves the total undefined and is named.
@@ -476,7 +558,7 @@ fn a_declared_predicted_decrease_stops_the_fit() {
     assert!(stopped.converged);
     assert_eq!(
         stopped.reason,
-        Some(mantra_fit::rtr_core::RtrCoreReason::GradientTolerance)
+        Some(mantra_qsp::wrc::WrcStopReason::GradientTolerance)
     );
     assert!(stopped.iterations.is_empty(), "{:?}", stopped.iterations);
     assert_eq!(stopped.gradient_norm, Some(lambda0));

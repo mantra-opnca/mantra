@@ -382,6 +382,10 @@ dependence, optimizer and search.
     `trial_value`). It stops on a declared `predicted_decrease_tolerance` where the request gives
     one (half the squared metric gradient norm below it), else on the trust region's own `1e-8`
     norm test, which a noisy solve cannot meet; every polish records its reason and last norm.
+    The request (or a polish) may instead name a catalog line-search optimizer (`fisher`,
+    `natural-gradient`, `rbfgs`, `bfgs`, `lbfgs`, `euclidean`), run on the cost by `mantra-fit`'s
+    `objective_line_search.rs` through the structured fitters' own line-search core, under the
+    same declared stop test; `rtr` is unchanged and the default.
 - **Results.** Every marginal-fit reader refuses a QSP result by name
   (`deterministic_calibration.rs`). A failed calibration experiment leaves the total undefined and
   is named; failures are never summed away.

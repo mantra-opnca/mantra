@@ -217,8 +217,8 @@ fn a_residual_cost_search_is_thread_invariant() {
     assert_eq!(one, bytes(8));
 }
 
-/// A request whose optimizer disagrees with its search, or whose polish is another optimizer, is
-/// refused by name.
+/// A request whose optimizer disagrees with its search, or whose polish is an optimizer the cost
+/// is not fitted by, is refused by name; a line-search polish runs (issue #329).
 #[test]
 fn a_disagreeing_optimizer_is_refused() {
     let mut disagreeing = request("request-wrc.json", 3);
@@ -233,26 +233,37 @@ fn a_disagreeing_optimizer_is_refused() {
     .unwrap_err()
     .to_string();
     assert!(error.contains("`multistart`"), "{error}");
-    let mut polished_by_bfgs = request("request-wrc.json", 3);
-    polished_by_bfgs
-        .global_search
-        .as_mut()
-        .unwrap()
-        .polish
-        .as_mut()
-        .unwrap()
-        .optimizer = OptimizerKind::Bfgs;
-    let error = fit(
-        &package(),
-        &protocol(),
-        &measurements(),
-        &polished_by_bfgs,
-        &threads(1),
-    )
-    .unwrap_err()
-    .to_string();
+    let polished_by = |optimizer: OptimizerKind| {
+        let mut request = request("request-wrc.json", 3);
+        request
+            .global_search
+            .as_mut()
+            .unwrap()
+            .polish
+            .as_mut()
+            .unwrap()
+            .optimizer = optimizer;
+        fit(
+            &package(),
+            &protocol(),
+            &measurements(),
+            &request,
+            &threads(1),
+        )
+    };
+    let error = polished_by(OptimizerKind::JointSimultaneous)
+        .unwrap_err()
+        .to_string();
     assert!(
-        error.contains("polishes with its own trust region"),
+        error.contains("line-search") && error.contains("`joint-simultaneous`"),
         "{error}"
     );
+    let result = polished_by(OptimizerKind::Lbfgs).unwrap();
+    let wrc = result.wrc.as_deref().unwrap();
+    let search = wrc.search.as_deref().unwrap();
+    let reported = search.reported.unwrap();
+    assert!(search.polish.iter().all(|p| p.iterations.is_some()));
+    assert!(!wrc.line_search_iterations.is_empty());
+    assert!(wrc.iterations.is_empty());
+    assert_eq!(search.polish[reported].reason, wrc.reason);
 }

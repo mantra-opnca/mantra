@@ -281,9 +281,8 @@ below zero has no cost and is refused.
 sensitivities in the plan's chart coordinates (`simulate_subject_with_sensitivities`, after its
 covariates are bound), on the subject axis. That one pass gives the residuals, the gradient
 $-J^\top W r$ and the Gauss-Newton matrix $J^\top W J$, summed in subject order through the
-execution layer's reducer. The fit is a trust region in the chart coordinates (`rtr_core`) whose
-Hessian model is $J^\top W J$; it is the only optimizer the cost takes (`rtr`), and
-another is refused by name. Its norm is $J^\top W J$ under the fitters' own ridge in chart units
+execution layer's reducer. By default the fit is a trust region in the chart coordinates
+(`rtr_core`, optimizer `rtr`) whose Hessian model is $J^\top W J$. Its norm is $J^\top W J$ under the fitters' own ridge in chart units
 (`mantra_fit::chart_units::regularize_fixed_effect_metric`: `metric_ridge * max(|a_ii|, 1)` on a
 log coordinate, `FitConfig`'s default `1e-6`), so a step of radius one is at most `1e3` chart
 units. Along a direction the data do not see, $J^\top W J$ vanishes and a step of one unit of it
@@ -299,6 +298,22 @@ $J^\top W J$ at the estimate with no ridge: a matrix short of full numerical ran
 covariance (`unavailable`, naming its outcome), never a ridged one. Natural standard deviations are
 the chart's by the delta method.
 
+**The line-search optimizers.** The request's `optimizer` (or a search's polish) may instead name a
+catalog line-search optimizer: `fisher`, `natural-gradient`, `rbfgs`, `bfgs`, `lbfgs` or
+`euclidean`. Each runs on the cost through the same line-search core the structured fitters step with
+(`mantra-fit`'s `objective_line_search.rs` over `structured_line_search.rs`): the same directions,
+Armijo search, quasi-Newton states and stops, written once. `fisher` steps along
+$-(J^\top W J)^{-1} g$ under the same chart-unit ridge, a Gauss-Newton direction with a line search
+in place of a trust region; with every coordinate estimated, `natural-gradient` takes the same
+direction. `bfgs`, `lbfgs` and `euclidean` read no metric and step in the chart's raw coordinates.
+Trials are decided on the same value-only solve, and only an accepted point is solved with
+sensitivities. The result names the optimizer, its stop (`gradient_tolerance`, `objective_plateau`,
+`no_step`, `noise_floor`, `stopped_at_accepted_point`, `max_iterations`) and its own trace
+(`wrc.line_search_iterations`, each iteration's cost, gradient norm, accepted step length and any
+rejection). `rtr` is unchanged and stays the default; any other optimizer is refused by name. On the
+demonstrator, `fisher`, `natural-gradient` and `rbfgs` reach the trust region's optimum in 8
+iterations and `bfgs` in 40 (`tests/wrc.rs`).
+
 **When it stops.** The trust region is converged on its own test, a metric gradient norm
 $\lambda=\sqrt{g^\top G^{-1}g}$ below `1e-8` ($G$ its metric), unless the request declares
 `predicted_decrease_tolerance` $t$ in units of the cost. Then it is converged where
@@ -310,8 +325,10 @@ atol `1e-12`, the cost's own evaluation noise was about `3e-6`; the default test
 decrease near `5e-17`, so every fit ended on its budget or a collapsed radius, with a remaining
 predicted decrease near `3e-3`. Declare $t$ above that noise and small against what the
 estimates are read for: under `known_inverse_variance` weights the cost is a negative log
-likelihood less a constant, and a 95% profile interval spans `1.92` of it. A likelihood request
-refuses the field by name; its fitter has its own tests. Each polish of a search records its
+likelihood less a constant, and a 95% profile interval spans `1.92` of it. A line-search optimizer
+reads the same declared test under the same metric $G$, whatever norm it steps in, and otherwise its
+own gradient test (`1e-8`, on the Euclidean chart gradient; under $G$ for `rbfgs`). A likelihood
+request refuses the field by name; its fitter has its own tests. Each polish of a search records its
 reason, its last $\lambda$ and its iteration count.
 
 ## The result
@@ -339,7 +356,7 @@ reason, its last $\lambda$ and its iteration count.
 - **Wrapped fit:** the `FixedEffectsLikelihood` fit of the compiled pair for the likelihood
   objective, with its convergence, its decomposition path and its uncertainty report (#106, #323);
   or, under WRC, `wrc`: the transform and meaning, the records scored, the coordinates estimated,
-  the residual parameters not read, the trust region's trace and convergence, the spectrum of
+  the residual parameters not read, the optimizer's trace and convergence, the spectrum of
   $J^\top W J$ and the uncertainty (`covariance` with its scale, `not_applicable` or
   `unavailable`).
 
@@ -368,8 +385,8 @@ marginal fit refuse it by its objective name.
     `nonfinite_value`).
   - The search runs over the cost's own chart: the estimated chart coordinates only, so a box on
     a residual parameter the cost does not read is refused as an unknown coordinate.
-  - Its polish is WRC's own trust region (`rtr`); a polish naming another optimizer is refused.
-    Multistart polishes only scored starts, best-scored first, and the result's `wrc.search`
+  - Its polish is WRC's own trust region (`rtr`) or one of the line-search optimizers above; a
+    polish naming another optimizer is refused. Multistart polishes only scored starts, best-scored first, and the result's `wrc.search`
     keeps the search's report and every polish fit: its start, cost, point and convergence, or
     its failure. The fit reported is the lowest cost among the polishes that returned, converged
     or not, with its own convergence; a polish that met its stop test is never preferred to a lower

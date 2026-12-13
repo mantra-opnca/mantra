@@ -64,6 +64,7 @@ pub use no_estimated_coordinate::{estimated_coordinate_names, estimates_no_coord
 pub mod metric_spectrum;
 pub mod model_events_support;
 pub mod nonparametric;
+pub mod objective_line_search;
 pub mod objective_trace;
 pub mod occasion_fit;
 pub mod occasion_uncertainty;

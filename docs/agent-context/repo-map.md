@@ -362,9 +362,11 @@ crates/
                        with no total where an experiment failed; `WeightedResidualCost` (`wrc.rs`): the
                        cost, `-J'Wr` and `J'WJ` from the chart-coordinate forward sensitivities, its own
                        `rtr_core` trust region (its norm `J'WJ` under the fitters' chart-unit ridge,
-                       `chart_units::regularize_fixed_effect_metric`), and the covariance its weights' meaning supports, read
+                       `chart_units::regularize_fixed_effect_metric`) or a catalog line-search optimizer
+                       (`mantra-fit`'s `objective_line_search.rs`, the structured fitters' line-search core
+                       on any `rtr_core::ManifoldObjective`), and the covariance its weights' meaning supports, read
                        from `J'WJ` with no ridge, and its population searches (candidates scored by a
-                       value-only solve, `subject_values`) polished by that trust region, whose trials are
+                       value-only solve, `subject_values`) polished by either, whose trials are
                        decided on the same value-only solve (`rtr_core`'s `trial_value`); the fitted
                        view (`view.rs`, `qsp simulate --fit`): every measured record's prediction and
                        residual at the estimates, a validation experiment's a held-out protocol
