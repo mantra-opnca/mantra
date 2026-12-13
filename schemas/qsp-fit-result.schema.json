@@ -1029,9 +1029,12 @@
           "type": "array"
         },
         "gradient_norm": {
-          "description": "The metric gradient norm `sqrt(g' G^-1 g)` at the estimate.",
+          "description": "The metric gradient norm `sqrt(g' G^-1 g)` at the estimate; absent where no trust-region\niteration computed one (a zero-iteration evaluation, an unpolished search's best\ncandidate, a search whose every polish failed). Never a NaN, which JSON cannot carry.",
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "iterations": {
           "items": {
@@ -1102,7 +1105,6 @@
         "estimated_coordinates",
         "residual_parameters_not_read",
         "converged",
-        "gradient_norm",
         "iterations",
         "uncertainty"
       ],

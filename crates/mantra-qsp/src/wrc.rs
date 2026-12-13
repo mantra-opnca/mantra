@@ -75,8 +75,11 @@ pub struct WrcFit {
     pub reason: Option<RtrCoreReason>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
-    /// The metric gradient norm `sqrt(g' G^-1 g)` at the estimate.
-    pub gradient_norm: f64,
+    /// The metric gradient norm `sqrt(g' G^-1 g)` at the estimate; absent where no trust-region
+    /// iteration computed one (a zero-iteration evaluation, an unpolished search's best
+    /// candidate, a search whose every polish failed). Never a NaN, which JSON cannot carry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gradient_norm: Option<f64>,
     pub iterations: Vec<RtrCoreIteration>,
     /// The population search and its polish, where the request declared one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -449,7 +452,7 @@ pub struct WrcOptimum {
     pub converged: bool,
     pub reason: Option<RtrCoreReason>,
     pub detail: Option<String>,
-    pub gradient_norm: f64,
+    pub gradient_norm: Option<f64>,
     pub iterations: Vec<RtrCoreIteration>,
 }
 
@@ -473,7 +476,7 @@ pub fn minimize(
         converged: result.converged,
         reason: Some(result.reason),
         detail: result.detail,
-        gradient_norm: result.gradient_norm,
+        gradient_norm: Some(result.gradient_norm).filter(|norm| norm.is_finite()),
         iterations: result.iterations,
     })
 }
@@ -645,7 +648,7 @@ pub fn search(
                     "the search's best candidate, unpolished; it stopped on {}",
                     report.stop.label()
                 )),
-                gradient_norm: f64::NAN,
+                gradient_norm: None,
                 iterations: Vec::new(),
             },
             WrcSearch {
@@ -713,7 +716,7 @@ pub fn search(
                  reported, unconverged",
                 fits.len()
             )),
-            gradient_norm: f64::NAN,
+            gradient_norm: None,
             iterations: Vec::new(),
         },
     };

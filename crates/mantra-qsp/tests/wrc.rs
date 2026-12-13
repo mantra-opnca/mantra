@@ -420,6 +420,30 @@ fn the_cost_fit_is_thread_invariant() {
     assert_eq!(one, bytes(8));
 }
 
+/// A fit of no iteration (`max_iterations: 0`, the way a point is evaluated) has no gradient norm
+/// from the trust region, and its result is read back: written as a NaN, the norm was `null`, which
+/// `qsp simulate --fit` could not parse.
+#[test]
+fn a_fit_of_no_iteration_is_read_back() {
+    let mut request = wrc_request();
+    request.max_iterations = Some(0);
+    let result = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &request,
+        &threads(1),
+    )
+    .unwrap();
+    let wrc = result.wrc.as_ref().expect("a cost fit");
+    assert!(wrc.iterations.is_empty());
+    assert_eq!(wrc.gradient_norm, None);
+    let text = serde_json::to_string(&result).unwrap();
+    assert!(!text.contains("\"gradient_norm\":null"), "{text}");
+    let read: mantra_qsp::QspFitResult = serde_json::from_str(&text).unwrap();
+    assert_eq!(serde_json::to_string(&read).unwrap(), text);
+}
+
 /// From a start the data barely see (`KON` at `1e8`, where binding is instantaneous and the
 /// signal does not move with `log_KON`), `J'WJ` nearly vanishes along `log_KON`. The trust
 /// region's norm is that matrix under the fitters' ridge in chart units, so its first trial is
