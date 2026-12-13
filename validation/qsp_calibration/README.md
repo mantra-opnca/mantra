@@ -102,6 +102,65 @@ decided how the checks are stated, and neither tolerance was changed.
   values less 1e-2; that reading was settled after the local fit.
 
 <!-- generated:qsp-fujita:begin -->
+Recorded at `d213909341` on 6 experiments, 144 records and 19 estimated parameters; Benchmark-Models-PEtab at `49900951a5`, every file checked against its pinned sha256 and none committed. The declared solver tolerances are `--generic-ode-rtol 1e-10 --generic-ode-atol 1e-14`.
+
+| Check | MANTRA | Reference | Tolerance | Holds |
+|---|---:|---:|---:|---|
+| Trajectories, largest relative deviation from the oracle | 3.20e-08 | scipy Radau, rtol 1e-12 | 1e-06 | yes |
+| Trajectories under the default policy (recorded, not checked) | 1.04e-05 | the same |  |  |
+| log L at the nominal values, against AMICI | 53.083767 | 53.083777 | 1e-03 | yes |
+| log L at the nominal values, against the oracle | 53.083767 | 53.083767 | 1e-05 | yes |
+| log L at the nominal values, default policy (recorded) | 53.083860 | 53.083777 |  |  |
+| Local fit from the nominal values: log L | 53.210820 | 53.083767 | gain at most 1e-03 | no |
+| The oracle at the local fit's estimates | 53.210820 | 53.210820 |  | confirms |
+| Multistart over the collection's box: best log L | 53.205031 | 53.083767 | at least the nominal less 1e-02 | yes |
+| Local multistart, starts within 2 decades: best log L | 53.229732 | 53.083767 | at least the nominal less 1e-02 | yes |
+
+**What this shows.** The objective is right: MANTRA's log L at the published values agrees with AMICI's and the oracle's, and a fit started there ends at log L 53.21, the published optimum or just above it. That identifies the objective, not an optimizer that finds its optimum. From starts drawn over the collection's box, 1 of 10 polishes reached the published optimum (start 29). That one is start 29, the start this run's step and gradient settings were chosen from, so it shows the settings work where they were tuned, not that they fit this model from an unknown start: no adequate routine for that has been shown yet. 6 polishes met the stop test far below it (log L down to -10011, 2 at the start itself): where the observables barely respond to the parameters the predicted decrease is small, and a gradient test cannot tell such a flat region from an optimum. "converged" below is the stop test's verdict, not a claim that the point is an optimum. Within 2 decades of the published values, 9 of 10 polishes reached it. What the search lacks, and a comparison with fides from the same starts, are recorded on #413.
+
+![The local fit's trajectories against the records](assets/fujita_fit.svg)
+
+Each bar is its record's interval under the declared measurement law at the local fit: the prediction plus or minus the record's noise SD from the benchmark's measurement table (a 68% band), so a measurement outside its bar lies more than one SD from the model. At the published values `pEGFR_tot` decays within a few hundred seconds while its records stay raised to 900-1800 s, many of them outside their bars; this is the published model's fit, which AMICI's value and the oracle's both reproduce, not a property of this solve.
+
+The local fit ran under `--generic-ode-rtol 1e-8 --generic-ode-atol 1e-12 --generic-ode-sensitivity-error-control excluded`, as the multistarts' polishes do, and its point was evaluated again under the declared tolerances (log L 53.210873 under the search's). Run under the declared tolerances throughout in an earlier run, under `rtr`'s Riemannian step, the same 1000 iterations ran past 35 minutes and were stopped. It stopped after 278 iterations on `gradient_tolerance` (converged: true), with 0.0073 of cost still predicted by a full step; `J'WJ` at the declared tolerances has numerical rank 15 of 19 (4 numerically zero).
+
+Both multistarts searched under `--generic-ode-rtol 1e-8 --generic-ode-atol 1e-12 --generic-ode-sensitivity-error-control excluded` (far from the optimum the declared tolerances need many times the solver's steps) and each polished its 10 best-scored starts for at most 1000 iterations; each best point is evaluated again under the declared tolerances, and only that value is compared above. Starts are drawn uniformly on the log scale (seed 2010): the global search over `[1e-08, 1e+08]` for every parameter, the local one within 2 decades of each nominal value.
+
+![Each polish's start and end against the published optimum](assets/fujita_waterfall.svg)
+
+**The step and the gradient.** Every fit above takes `rtr`'s conventional trust-region step (Coleman and Li's interior step with fides's acceptance and radius rules, issue #413) over the box its search draws from, and its first-order solve leaves the sensitivities out of its step-size control (`--generic-ode-sensitivity-error-control excluded`, issue #414), as fides's forward-mode gradient does. Both were chosen after the previous run, under `rtr`'s Riemannian step with the sensitivities in the step control, in which no polish from the collection's box reached the published optimum; a probe of that run's start 29 alone under these settings reached a cost of 380.41, the cost fides 0.8.2 reaches from the same start. The predicted decrease below is read from the conventional step's measure, the metric gradient norm under the box's scaling, which is g'G⁻¹g where no side binds.
+
+**What "converged" means here.** Every fit above declares a stop test (`predicted_decrease_tolerance` 0.01): it is converged where the decrease a full step predicts, g'G⁻¹g/2, falls below 0.01 of cost. Under these known-variance weights that is 0.01 log-likelihood units, about 0.5% of the 1.92 a 95% profile interval spans. A fit reported not converged ran out of its 1000 iterations (`max_iterations`) or had its trust region collapse (`radius_collapsed`) first; the table gives the decrease it still predicted. That is a statement about the stop test, not necessarily a failed fit: the trust region creeps along this model's curved valleys (#413), and the cost's own evaluation noise under the search tolerances, about 3e-6, sets a floor below which no step is resolved. The trust region's default test, a gradient norm below 1e-8 (a predicted decrease near 5e-17), sits far below that floor: in a run stopped before this one, the local fit ended on a collapsed radius after 975 iterations with 3e-3 still predicted, and every polish could only end on its budget or a collapsed radius.
+
+Global multistart: 50 starts scored, 50 finite and 0 failed; 398 s.
+
+| Start | Start cost | Converged | Stopped on | Iterations | Predicted decrease left | log L | Failure |
+|---:|---:|---|---|---:|---:|---:|---|
+| 5 | 9333.81 | yes | `gradient_tolerance` | 274 | 7.2e-03 | -950.7784 |  |
+| 42 | 10411.56 | yes | `gradient_tolerance` | 146 | 9.3e-03 | -949.1207 |  |
+| 3 | 10413.16 | no | `radius_collapsed` | 782 | 2.8e+00 | -2435.5718 |  |
+| 45 | 10444.29 | no | `radius_collapsed` | 294 | 9.3e-02 | -2858.8403 |  |
+| 23 | 10444.98 | no | `max_iterations` | 1000 | 4.8e-01 | -83.3619 |  |
+| 9 | 10445.08 | yes | `gradient_tolerance` | 121 | 8.9e-03 | -3993.8672 |  |
+| 29 | 10445.10 | yes | `gradient_tolerance` | 600 | 8.8e-03 | 53.2051 |  |
+| 11 | 10445.11 | yes | `gradient_tolerance` | 22 | 2.5e-03 | -9838.8498 |  |
+| 35 | 10445.11 | yes | `gradient_tolerance` | 0 | 1.7e-03 | -10011.4967 |  |
+| 2 | 10445.11 | yes | `gradient_tolerance` | 0 | 7.1e-07 | -10011.4967 |  |
+
+Local multistart: 50 starts scored, 50 finite and 0 failed; 205 s.
+
+| Start | Start cost | Converged | Stopped on | Iterations | Predicted decrease left | log L | Failure |
+|---:|---:|---|---|---:|---:|---:|---|
+| 22 | 7278.10 | yes | `gradient_tolerance` | 177 | 5.8e-03 | 53.2137 |  |
+| 47 | 8246.10 | yes | `gradient_tolerance` | 233 | 8.3e-03 | 53.2244 |  |
+| 42 | 8756.02 | yes | `gradient_tolerance` | 170 | 6.2e-03 | 53.2132 |  |
+| 45 | 9214.30 | yes | `gradient_tolerance` | 219 | 8.1e-03 | 53.2078 |  |
+| 39 | 9533.84 | yes | `gradient_tolerance` | 222 | 9.8e-03 | 53.2095 |  |
+| 4 | 9835.46 | yes | `gradient_tolerance` | 248 | 8.7e-03 | 53.2232 |  |
+| 0 | 9880.54 | yes | `gradient_tolerance` | 240 | 5.1e-03 | 53.2282 |  |
+| 44 | 9945.67 | yes | `gradient_tolerance` | 54 | 4.9e-03 | 53.0624 |  |
+| 29 | 10127.80 | yes | `gradient_tolerance` | 175 | 8.9e-03 | 53.2124 |  |
+| 33 | 10153.16 | yes | `gradient_tolerance` | 234 | 4.4e-03 | 53.2298 |  |
 <!-- generated:qsp-fujita:end -->
 
 The oracle's values are written into the tests, so they need no Python at test time. To rerun the

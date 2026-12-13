@@ -95,6 +95,10 @@ STARTS = 50
 REPRESENTATIVES = 10
 # Each fit's iteration budget: the trust region creeps along this model's curved valleys (#413).
 POLISH_ITERATIONS = 1000
+# The global multistart's start whose polish was probed alone, under rtr's Riemannian step, before
+# this run's step and gradient settings were chosen (issues #413, #414). A polish from it that reaches
+# the optimum is not evidence from an unknown start.
+PROBE_START = 29
 # The declared stop test (`predicted_decrease_tolerance`, cost units; `docs/qsp.md`, "When it
 # stops"): a fit is converged where the decrease a full step predicts, g'G^-1 g / 2, is below it.
 # Under these known-variance weights a cost unit is a log-likelihood unit, so this is about 0.5% of
@@ -674,9 +678,34 @@ def shows(report, o):
         "the objective, not an optimizer that finds its optimum. "
     )
     if o["multistart_reaches_nominal"]:
+        hits = [f["candidate"] for f in wide["polish"]
+                if f["llh"] is not None and f["llh"] >= nominal_llh - t["multistart_reach"]]
         found = (
-            f"From starts drawn over the collection's box, {reached(wide, nominal_llh, t)} of "
-            f"{len(wide['polish'])} polishes reached the published optimum. "
+            f"From starts drawn over the collection's box, {len(hits)} of "
+            f"{len(wide['polish'])} polishes reached the published optimum "
+            f"(start{'s' if len(hits) > 1 else ''} {', '.join(str(h) for h in hits)}). "
+        )
+        if hits == [PROBE_START]:
+            found += (
+                f"That one is start {PROBE_START}, the start this run's step and gradient settings were "
+                "chosen from, so it shows the settings work where they were tuned, not that they fit this "
+                "model from an unknown start: no adequate routine for that has been shown yet. "
+            )
+        elif PROBE_START in hits:
+            found += (
+                f"Start {PROBE_START} is the start this run's settings were chosen from; the others were "
+                "not looked at before the run. "
+            )
+    stalled = [f for f in wide["polish"] if f["converged"] and f["llh"] is not None
+               and f["llh"] < nominal_llh - t["multistart_reach"]]
+    if stalled:
+        found += (
+            f"{len(stalled)} polish{'es' if len(stalled) > 1 else ''} met the stop test far below it "
+            f"(log L down to {number(min(f['llh'] for f in stalled), 0)}"
+            + (f", {sum(1 for f in stalled if f['iterations'] == 0)} at the start itself" if any(f['iterations'] == 0 for f in stalled) else "")
+            + "): where the observables barely respond to the parameters the predicted decrease is small, "
+            "and a gradient test cannot tell such a flat region from an optimum. \"converged\" below is the "
+            "stop test's verdict, not a claim that the point is an optimum. "
         )
     else:
         best = max((f["llh"] for f in wide["polish"] if f["llh"] is not None), default=None)
@@ -813,7 +842,8 @@ def waterfall(root, report):
     dashboard_style.use()
     reference = report["objective"]["declared"]["llh"]
     c = report["objective"]["constant"]
-    figure, axis = plt.subplots(figsize=(8.0, 4.2))
+    figure, axis = plt.subplots(figsize=(8.0, 4.6))
+    highest = 0.0
     for key, title, color in (("multistart", "global box", dashboard_style.TEAL),
                               ("local_multistart", "local box", dashboard_style.ORANGE)):
         polished = sorted((f for f in report[key]["polish"] if f["llh"] is not None), key=lambda f: -f["llh"])
@@ -821,6 +851,7 @@ def waterfall(root, report):
         for rank, f in enumerate(polished, start=1):
             start = reference + f["start_cost"] + c
             end = reference - f["llh"]
+            highest = max(highest, start, end)
             axis.plot([rank, rank], [start, end], color=color, linewidth=0.8, alpha=0.6)
             axis.plot(rank, start, marker="o", markerfacecolor="none", color=color, markersize=7,
                       linestyle="none")
@@ -834,16 +865,19 @@ def waterfall(root, report):
                   label=f"{title}: start")
     axis.axhline(0.0, color=dashboard_style.TEXT_MUTED, linewidth=0.8, linestyle="--")
     axis.set_yscale("symlog", linthresh=1e-2)
+    # Room above the highest start, which autoscaling on this scale puts on the frame's edge.
+    axis.set_ylim(top=highest * 4.0)
     axis.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
     axis.set_xlabel("polish, sorted by its final log L (failed polishes last)")
     axis.set_ylabel("-log L above the published optimum")
     axis.set_title("Fujita_SciSignal2010: each polish's start and end (-log L = C + const)")
-    axis.legend(fontsize=8, loc="upper left")
+    axis.legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=4, borderaxespad=0.0)
     axis.grid(True)
     figure.tight_layout()
     target = root / WATERFALL_FIGURE
     target.parent.mkdir(parents=True, exist_ok=True)
-    figure.savefig(target)
+    # The legend sits below the frame; the saved area is grown to hold it.
+    figure.savefig(target, bbox_inches="tight")
     plt.close(figure)
 
 

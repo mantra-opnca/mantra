@@ -1,0 +1,770 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900" role="img" aria-labelledby="figure-title figure-desc" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <title id="figure-title">fujita-egf-steps: fitted trajectories</title>
+  <desc id="figure-desc">fujita-egf-steps: fitted trajectories. analysis qsp_fit. x: Time; y: Value. layers: fitted trajectory (individual prediction, line, 2178 rows); 68% band under the measurement law (simulated statistic, error_bar, 144 rows); observed (calibration) (observed, point, 144 rows). notes: panels by experiment and endpoint; objective WeightedResidualCost; residuals on the scale T(y) - T(h), T the identity; 68% band under the measurement law: T^-1(T(h) -/+ z / sqrt(w)) from known_inverse_variance weights (qualification not stated)</desc>
+  <metadata id="mantra-provenance"><![CDATA[{"figure_digest":"sha256:2b8b1bee679026d756c908be332570c581ffc3823a8682a0d935013d7c010259","figure_id":null,"footer":"fujita-egf-steps: fitted trajectories [qsp_fit] · model 904b9c94e13d","notes":["panels by experiment and endpoint","objective WeightedResidualCost; residuals on the scale T(y) - T(h), T the identity","68% band under the measurement law: T^-1(T(h) -/+ z / sqrt(w)) from known_inverse_variance weights (qualification not stated)"],"provenance":{"builder":{"name":"mantra-plot::qsp_fit","version":"0.1.0"},"model_semantic_hash":"904b9c94e13d5a7cf8273c4fa407dc52c4b7c0d279c7aebf3f1436a1db099e51"},"rendered_notes":[],"renderer":{"name":"mantra-plot-render","version":"0.1.0"},"schema":"mantra.rendered-figure/v1alpha1","settings":{"dpi":192.0,"font":"DejaVu Sans","height":900.0,"width":1400.0},"status":null,"theme":{"base":"light","digest":"sha256:2dc2c8f9965d774c2c38b0ca35a34ed7f7d9f0cc4ae10bfc452701e51fb8b6b4","name":"light","patches":[]}}]]></metadata>
+  <defs>
+    <clipPath id="clip-0"><rect x="73.85" y="61.35" width="311.6" height="92"/></clipPath>
+    <clipPath id="clip-1"><rect x="441.3" y="61.35" width="311.6" height="92"/></clipPath>
+    <clipPath id="clip-2"><rect x="808.74" y="61.35" width="311.6" height="92"/></clipPath>
+    <clipPath id="clip-3"><rect x="73.85" y="187.7" width="311.6" height="92"/></clipPath>
+    <clipPath id="clip-4"><rect x="441.3" y="187.7" width="311.6" height="92"/></clipPath>
+    <clipPath id="clip-5"><rect x="808.74" y="187.7" width="311.6" height="92"/></clipPath>
+    <clipPath id="clip-6"><rect x="73.85" y="314.05" width="311.6" height="92"/></clipPath>
+    <clipPath id="clip-7"><rect x="441.3" y="314.05" width="311.6" height="92"/></clipPath>
+    <clipPath id="clip-8"><rect x="808.74" y="314.05" width="311.6" height="92"/></clipPath>
+    <clipPath id="clip-9"><rect x="73.85" y="440.4" width="311.6" height="92"/></clipPath>
+    <clipPath id="clip-10"><rect x="441.3" y="440.4" width="311.6" height="92"/></clipPath>
+    <clipPath id="clip-11"><rect x="808.74" y="440.4" width="311.6" height="92"/></clipPath>
+    <clipPath id="clip-12"><rect x="73.85" y="566.75" width="311.6" height="92"/></clipPath>
+    <clipPath id="clip-13"><rect x="441.3" y="566.75" width="311.6" height="92"/></clipPath>
+    <clipPath id="clip-14"><rect x="808.74" y="566.75" width="311.6" height="92"/></clipPath>
+    <clipPath id="clip-15"><rect x="73.85" y="693.1" width="311.6" height="92"/></clipPath>
+    <clipPath id="clip-16"><rect x="441.3" y="693.1" width="311.6" height="92"/></clipPath>
+    <clipPath id="clip-17"><rect x="808.74" y="693.1" width="311.6" height="92"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="1400" height="900" fill="#FFFFFF"/>
+  <text x="14" y="27.92" font-size="15" fill="#1A1A1A" font-weight="bold">fujita-egf-steps: fitted trajectories</text>
+  <g id="panel-condition_step_00_1-pAkt_tot" class="panel">
+    <title>subject = condition_step_00_1, endpoint = pAkt_tot</title>
+    <rect x="73.85" y="61.35" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M88.01 61.35 L88.01 153.35 M166.7 61.35 L166.7 153.35 M245.39 61.35 L245.39 153.35 M324.07 61.35 L324.07 153.35 M73.85 145.78 L385.45 145.78 M73.85 111.9 L385.45 111.9 M73.85 78.03 L385.45 78.03" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_00_1-pAkt_tot" class="data" clip-path="url(#clip-0)">
+      <g id="layer-l0-condition_step_00_1-pAkt_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M88.01 145.78 L90.37 143.2 L92.73 133.67 L95.09 121.23 L97.45 109.85 L99.81 101.13 L102.18 95.17 L104.54 91.49 L106.9 89.51 L109.26 88.72 L111.62 88.73 L113.98 89.26 L116.34 90.12 L118.7 91.17 L121.06 92.35 L123.42 93.58 L125.78 94.83 L128.14 96.09 L130.5 97.33 L132.86 98.55 L135.22 99.73 L137.58 100.89 L139.95 102 L142.31 103.09 L144.67 104.13 L147.03 105.15 L149.39 106.12 L151.75 107.06 L154.11 107.98 L156.47 108.85 L158.83 109.7 L161.19 110.52 L163.55 111.31 L165.91 112.07 L168.27 112.81 L170.63 113.52 L172.99 114.21 L175.35 114.87 L177.71 115.51 L180.08 116.13 L182.44 116.73 L184.8 117.31 L187.16 117.86 L189.52 118.41 L191.88 118.93 L194.24 119.44 L196.6 119.93 L198.96 120.4 L201.32 120.86 L203.68 121.31 L206.04 121.74 L208.4 122.16 L210.76 122.57 L213.12 122.97 L215.48 123.35 L217.85 123.72 L220.21 124.09 L222.57 124.44 L224.93 124.78 L227.29 125.12 L229.65 125.44 L232.01 125.76 L234.37 126.07 L236.73 126.37 L239.09 126.66 L241.45 126.94 L243.81 127.22 L246.17 127.49 L248.53 127.76 L250.89 128.02 L253.25 128.27 L255.61 128.52 L257.98 128.76 L260.34 128.99 L262.7 129.23 L265.06 129.45 L267.42 129.67 L269.78 129.89 L272.14 130.1 L274.5 130.31 L276.86 130.52 L279.22 130.72 L281.58 130.91 L283.94 131.1 L286.3 131.29 L288.66 131.48 L291.02 131.66 L293.38 131.84 L295.75 132.01 L298.11 132.19 L300.47 132.36 L302.83 132.52 L305.19 132.69 L307.55 132.85 L309.91 133 L312.27 133.16 L314.63 133.31 L316.99 133.46 L319.35 133.61 L321.71 133.76 L324.07 133.9 L326.43 134.04 L328.79 134.18 L331.15 134.32 L333.52 134.46 L335.88 134.59 L338.24 134.72 L340.6 134.85 L342.96 134.98 L345.32 135.1 L347.68 135.23 L350.04 135.35 L352.4 135.47 L354.76 135.59 L357.12 135.71 L359.48 135.82 L361.84 135.94 L364.2 136.05 L366.56 136.16 L368.92 136.27 L371.28 136.38" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_00_1-pAkt_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M88.01 149.17 L88.01 142.39 M85.31 149.17 L90.71 149.17 M85.31 142.39 L90.71 142.39" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="8" data-part="interval"/>
+        <path d="M92.73 137.06 L92.73 130.28 M90.03 137.06 L95.43 137.06 M90.03 130.28 L95.43 130.28" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="9" data-part="interval"/>
+        <path d="M97.45 113.24 L97.45 106.46 M94.75 113.24 L100.15 113.24 M94.75 106.46 L100.15 106.46" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="10" data-part="interval"/>
+        <path d="M111.62 92.12 L111.62 85.34 M108.92 92.12 L114.32 92.12 M108.92 85.34 L114.32 85.34" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="11" data-part="interval"/>
+        <path d="M135.22 103.12 L135.22 96.35 M132.52 103.12 L137.92 103.12 M132.52 96.35 L137.92 96.35" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="12" data-part="interval"/>
+        <path d="M158.83 113.09 L158.83 106.31 M156.13 113.09 L161.53 113.09 M156.13 106.31 L161.53 106.31" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="13" data-part="interval"/>
+        <path d="M229.65 128.83 L229.65 122.05 M226.95 128.83 L232.35 128.83 M226.95 122.05 L232.35 122.05" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="14" data-part="interval"/>
+        <path d="M371.28 139.77 L371.28 132.99 M368.58 139.77 L373.98 139.77 M368.58 132.99 L373.98 132.99" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="15" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_00_1-pAkt_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 85.01 145.78 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="8"/>
+        <path d="M 89.73 135.2 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="9"/>
+        <path d="M 94.45 114.13 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="10"/>
+        <path d="M 108.62 65.53 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="11"/>
+        <path d="M 132.22 95.06 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="12"/>
+        <path d="M 155.83 114.24 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="13"/>
+        <path d="M 226.65 123.5 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="14"/>
+        <path d="M 368.28 130.28 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="15"/>
+      </g>
+    </g>
+    <path d="M73.85 61.35 L73.85 153.35 L385.45 153.35" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="66.85" y="149.19" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="66.85" y="115.32" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.1</text>
+    <text x="66.85" y="81.44" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.2</text>
+    <path d="M88.01 153.35 L88.01 157.35 M166.7 153.35 L166.7 157.35 M245.39 153.35 L245.39 157.35 M324.07 153.35 L324.07 157.35 M69.85 145.78 L73.85 145.78 M69.85 111.9 L73.85 111.9 M69.85 78.03 L73.85 78.03" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="73.85" y="41" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="229.65" y="53.96" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_00_1 · pAkt_tot</text>
+  </g>
+  <g id="panel-condition_step_00_1-pEGFR_tot" class="panel">
+    <title>subject = condition_step_00_1, endpoint = pEGFR_tot</title>
+    <rect x="441.3" y="61.35" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M455.46 61.35 L455.46 153.35 M534.15 61.35 L534.15 153.35 M612.83 61.35 L612.83 153.35 M691.52 61.35 L691.52 153.35 M441.3 127.54 L752.9 127.54 M441.3 84.28 L752.9 84.28" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_00_1-pEGFR_tot" class="data" clip-path="url(#clip-1)">
+      <g id="layer-l0-condition_step_00_1-pEGFR_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M455.46 127.54 L457.82 115.72 L460.18 100.59 L462.54 91.29 L464.9 87.16 L467.26 86.19 L469.62 86.87 L471.98 88.32 L474.35 90.09 L476.71 91.95 L479.07 93.8 L481.43 95.59 L483.79 97.29 L486.15 98.92 L488.51 100.45 L490.87 101.91 L493.23 103.29 L495.59 104.59 L497.95 105.83 L500.31 107 L502.67 108.1 L505.03 109.15 L507.39 110.14 L509.75 111.07 L512.11 111.96 L514.48 112.8 L516.84 113.59 L519.2 114.34 L521.56 115.05 L523.92 115.72 L526.28 116.36 L528.64 116.96 L531 117.52 L533.36 118.06 L535.72 118.57 L538.08 119.05 L540.44 119.51 L542.8 119.94 L545.16 120.35 L547.52 120.73 L549.88 121.1 L552.25 121.44 L554.61 121.77 L556.97 122.08 L559.33 122.37 L561.69 122.65 L564.05 122.91 L566.41 123.16 L568.77 123.39 L571.13 123.61 L573.49 123.82 L575.85 124.02 L578.21 124.21 L580.57 124.39 L582.93 124.55 L585.29 124.71 L587.65 124.86 L590.01 125.01 L592.38 125.14 L594.74 125.27 L597.1 125.39 L599.46 125.5 L601.82 125.61 L604.18 125.71 L606.54 125.81 L608.9 125.9 L611.26 125.99 L613.62 126.07 L615.98 126.15 L618.34 126.22 L620.7 126.29 L623.06 126.35 L625.42 126.42 L627.78 126.47 L630.15 126.53 L632.51 126.58 L634.87 126.63 L637.23 126.68 L639.59 126.72 L641.95 126.76 L644.31 126.8 L646.67 126.84 L649.03 126.88 L651.39 126.91 L653.75 126.94 L656.11 126.97 L658.47 127 L660.83 127.03 L663.19 127.05 L665.55 127.08 L667.91 127.1 L670.28 127.12 L672.64 127.14 L675 127.16 L677.36 127.18 L679.72 127.2 L682.08 127.22 L684.44 127.23 L686.8 127.25 L689.16 127.26 L691.52 127.27 L693.88 127.28 L696.24 127.3 L698.6 127.31 L700.96 127.32 L703.32 127.33 L705.68 127.34 L708.05 127.35 L710.41 127.35 L712.77 127.36 L715.13 127.37 L717.49 127.38 L719.85 127.38 L722.21 127.39 L724.57 127.4 L726.93 127.4 L729.29 127.41 L731.65 127.41 L734.01 127.42 L736.37 127.42 L738.73 127.43" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_00_1-pEGFR_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M455.46 149.17 L455.46 105.91 M452.76 149.17 L458.16 149.17 M452.76 105.91 L458.16 105.91" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="0" data-part="interval"/>
+        <path d="M460.18 122.22 L460.18 78.96 M457.48 122.22 L462.88 122.22 M457.48 78.96 L462.88 78.96" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="1" data-part="interval"/>
+        <path d="M464.9 108.79 L464.9 65.53 M462.2 108.79 L467.6 108.79 M462.2 65.53 L467.6 65.53" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="2" data-part="interval"/>
+        <path d="M479.07 115.43 L479.07 72.17 M476.37 115.43 L481.77 115.43 M476.37 72.17 L481.77 72.17" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="3" data-part="interval"/>
+        <path d="M502.67 129.73 L502.67 86.47 M499.97 129.73 L505.37 129.73 M499.97 86.47 L505.37 86.47" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="4" data-part="interval"/>
+        <path d="M526.28 137.98 L526.28 94.73 M523.58 137.98 L528.98 137.98 M523.58 94.73 L528.98 94.73" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="5" data-part="interval"/>
+        <path d="M597.1 147.02 L597.1 103.76 M594.4 147.02 L599.8 147.02 M594.4 103.76 L599.8 103.76" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="6" data-part="interval"/>
+        <path d="M738.73 149.06 L738.73 105.8 M736.03 149.06 L741.43 149.06 M736.03 105.8 L741.43 105.8" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="7" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_00_1-pEGFR_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 452.46 127.54 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="0"/>
+        <path d="M 457.18 116.82 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="1"/>
+        <path d="M 461.9 118.81 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="2"/>
+        <path d="M 476.07 113.77 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="3"/>
+        <path d="M 499.67 104.05 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="4"/>
+        <path d="M 523.28 112.11 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="5"/>
+        <path d="M 594.1 119.51 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="6"/>
+        <path d="M 735.73 112.9 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="7"/>
+      </g>
+    </g>
+    <path d="M441.3 61.35 L441.3 153.35 L752.9 153.35" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="434.3" y="130.95" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="434.3" y="87.69" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.02</text>
+    <path d="M455.46 153.35 L455.46 157.35 M534.15 153.35 L534.15 157.35 M612.83 153.35 L612.83 157.35 M691.52 153.35 L691.52 157.35 M437.3 127.54 L441.3 127.54 M437.3 84.28 L441.3 84.28" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="441.3" y="41" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="597.1" y="53.96" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_00_1 · pEGFR_tot</text>
+  </g>
+  <g id="panel-condition_step_00_1-pS6_tot" class="panel">
+    <title>subject = condition_step_00_1, endpoint = pS6_tot</title>
+    <rect x="808.74" y="61.35" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M822.91 61.35 L822.91 153.35 M901.6 61.35 L901.6 153.35 M980.28 61.35 L980.28 153.35 M1058.97 61.35 L1058.97 153.35 M808.74 147.34 L1120.35 147.34 M808.74 101.63 L1120.35 101.63" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_00_1-pS6_tot" class="data" clip-path="url(#clip-2)">
+      <g id="layer-l0-condition_step_00_1-pS6_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M822.91 147.34 L825.27 147.34 L827.63 147.33 L829.99 147.28 L832.35 147.16 L834.71 146.95 L837.07 146.61 L839.43 146.13 L841.79 145.53 L844.15 144.79 L846.51 143.92 L848.88 142.94 L851.24 141.84 L853.6 140.65 L855.96 139.36 L858.32 137.99 L860.68 136.56 L863.04 135.06 L865.4 133.5 L867.76 131.9 L870.12 130.27 L872.48 128.6 L874.84 126.91 L877.2 125.2 L879.56 123.48 L881.92 121.76 L884.28 120.03 L886.65 118.3 L889.01 116.58 L891.37 114.87 L893.73 113.18 L896.09 111.5 L898.45 109.84 L900.81 108.2 L903.17 106.59 L905.53 105.01 L907.89 103.46 L910.25 101.93 L912.61 100.44 L914.97 98.99 L917.33 97.56 L919.69 96.18 L922.05 94.83 L924.41 93.51 L926.78 92.24 L929.14 91 L931.5 89.81 L933.86 88.65 L936.22 87.53 L938.58 86.45 L940.94 85.41 L943.3 84.41 L945.66 83.45 L948.02 82.53 L950.38 81.64 L952.74 80.8 L955.1 79.99 L957.46 79.22 L959.82 78.49 L962.18 77.79 L964.55 77.13 L966.91 76.51 L969.27 75.92 L971.63 75.37 L973.99 74.85 L976.35 74.36 L978.71 73.9 L981.07 73.48 L983.43 73.09 L985.79 72.73 L988.15 72.4 L990.51 72.1 L992.87 71.82 L995.23 71.58 L997.59 71.36 L999.95 71.17 L1002.31 71.01 L1004.68 70.87 L1007.04 70.75 L1009.4 70.66 L1011.76 70.59 L1014.12 70.55 L1016.48 70.52 L1018.84 70.52 L1021.2 70.54 L1023.56 70.58 L1025.92 70.63 L1028.28 70.71 L1030.64 70.8 L1033 70.92 L1035.36 71.05 L1037.72 71.19 L1040.08 71.35 L1042.45 71.53 L1044.81 71.72 L1047.17 71.93 L1049.53 72.15 L1051.89 72.38 L1054.25 72.62 L1056.61 72.88 L1058.97 73.15 L1061.33 73.43 L1063.69 73.72 L1066.05 74.03 L1068.41 74.34 L1070.77 74.66 L1073.13 74.99 L1075.49 75.33 L1077.85 75.68 L1080.21 76.03 L1082.58 76.4 L1084.94 76.77 L1087.3 77.14 L1089.66 77.53 L1092.02 77.92 L1094.38 78.31 L1096.74 78.71 L1099.1 79.12 L1101.46 79.53 L1103.82 79.95 L1106.18 80.37" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_00_1-pS6_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M822.91 149.17 L822.91 145.51 M820.21 149.17 L825.61 149.17 M820.21 145.51 L825.61 145.51" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="16" data-part="interval"/>
+        <path d="M827.63 149.16 L827.63 145.5 M824.93 149.16 L830.33 149.16 M824.93 145.5 L830.33 145.5" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="17" data-part="interval"/>
+        <path d="M832.35 148.99 L832.35 145.34 M829.65 148.99 L835.05 148.99 M829.65 145.34 L835.05 145.34" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="18" data-part="interval"/>
+        <path d="M846.51 145.75 L846.51 142.09 M843.81 145.75 L849.21 145.75 M843.81 142.09 L849.21 142.09" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="19" data-part="interval"/>
+        <path d="M870.12 133.93 L870.12 126.61 M867.42 133.93 L872.82 133.93 M867.42 126.61 L872.82 126.61" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="20" data-part="interval"/>
+        <path d="M893.73 116.83 L893.73 109.52 M891.03 116.83 L896.43 116.83 M891.03 109.52 L896.43 109.52" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="21" data-part="interval"/>
+        <path d="M964.55 83.53 L964.55 70.74 M961.85 83.53 L967.25 83.53 M961.85 70.74 L967.25 70.74" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="22" data-part="interval"/>
+        <path d="M1106.18 86.76 L1106.18 73.97 M1103.48 86.76 L1108.88 86.76 M1103.48 73.97 L1108.88 73.97" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="23" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_00_1-pS6_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 819.91 147.34 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="16"/>
+        <path d="M 824.63 147 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="17"/>
+        <path d="M 829.35 146.73 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="18"/>
+        <path d="M 843.51 145.03 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="19"/>
+        <path d="M 867.12 132.91 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="20"/>
+        <path d="M 890.73 100.68 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="21"/>
+        <path d="M 961.55 65.53 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="22"/>
+        <path d="M 1103.18 93.32 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="23"/>
+      </g>
+    </g>
+    <path d="M808.74 61.35 L808.74 153.35 L1120.35 153.35" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="801.74" y="150.75" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="801.74" y="105.04" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.25</text>
+    <path d="M822.91 153.35 L822.91 157.35 M901.6 153.35 L901.6 157.35 M980.28 153.35 L980.28 157.35 M1058.97 153.35 L1058.97 157.35 M804.74 147.34 L808.74 147.34 M804.74 101.63 L808.74 101.63" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="808.74" y="41" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="964.55" y="53.96" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_00_1 · pS6_tot</text>
+  </g>
+  <g id="panel-condition_step_00_3-pAkt_tot" class="panel">
+    <title>subject = condition_step_00_3, endpoint = pAkt_tot</title>
+    <rect x="73.85" y="187.7" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M88.01 187.7 L88.01 279.7 M166.7 187.7 L166.7 279.7 M245.39 187.7 L245.39 279.7 M324.07 187.7 L324.07 279.7 M73.85 273.51 L385.45 273.51 M73.85 223.39 L385.45 223.39" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_00_3-pAkt_tot" class="data" clip-path="url(#clip-3)">
+      <g id="layer-l0-condition_step_00_3-pAkt_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M88.01 273.51 L90.37 269.01 L92.73 253.12 L95.09 234.19 L97.45 218.82 L99.81 208.58 L102.18 202.69 L104.54 199.9 L106.9 199.12 L109.26 199.6 L111.62 200.84 L113.98 202.51 L116.34 204.41 L118.7 206.44 L121.06 208.5 L123.42 210.57 L125.78 212.6 L128.14 214.58 L130.5 216.51 L132.86 218.38 L135.22 220.18 L137.58 221.91 L139.95 223.58 L142.31 225.18 L144.67 226.71 L147.03 228.18 L149.39 229.58 L151.75 230.93 L154.11 232.21 L156.47 233.44 L158.83 234.61 L161.19 235.72 L163.55 236.79 L165.91 237.81 L168.27 238.78 L170.63 239.7 L172.99 240.59 L175.35 241.43 L177.71 242.23 L180.08 243 L182.44 243.73 L184.8 244.43 L187.16 245.1 L189.52 245.73 L191.88 246.34 L194.24 246.93 L196.6 247.49 L198.96 248.02 L201.32 248.53 L203.68 249.03 L206.04 249.5 L208.4 249.95 L210.76 250.38 L213.12 250.8 L215.48 251.21 L217.85 251.59 L220.21 251.97 L222.57 252.33 L224.93 252.68 L227.29 253.01 L229.65 253.34 L232.01 253.65 L234.37 253.96 L236.73 254.25 L239.09 254.54 L241.45 254.82 L243.81 255.09 L246.17 255.35 L248.53 255.61 L250.89 255.86 L253.25 256.1 L255.61 256.34 L257.98 256.57 L260.34 256.79 L262.7 257.01 L265.06 257.23 L267.42 257.44 L269.78 257.64 L272.14 257.85 L274.5 258.04 L276.86 258.24 L279.22 258.43 L281.58 258.61 L283.94 258.8 L286.3 258.98 L288.66 259.15 L291.02 259.32 L293.38 259.5 L295.75 259.66 L298.11 259.83 L300.47 259.99 L302.83 260.15 L305.19 260.3 L307.55 260.46 L309.91 260.61 L312.27 260.76 L314.63 260.91 L316.99 261.05 L319.35 261.2 L321.71 261.34 L324.07 261.48 L326.43 261.61 L328.79 261.75 L331.15 261.88 L333.52 262.02 L335.88 262.15 L338.24 262.27 L340.6 262.4 L342.96 262.53 L345.32 262.65 L347.68 262.77 L350.04 262.89 L352.4 263.01 L354.76 263.13 L357.12 263.24 L359.48 263.36 L361.84 263.47 L364.2 263.58 L366.56 263.69 L368.92 263.8 L371.28 263.91" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_00_3-pAkt_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M88.01 275.52 L88.01 271.51 M85.31 275.52 L90.71 275.52 M85.31 271.51 L90.71 271.51" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="32" data-part="interval"/>
+        <path d="M92.73 255.13 L92.73 251.12 M90.03 255.13 L95.43 255.13 M90.03 251.12 L95.43 251.12" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="33" data-part="interval"/>
+        <path d="M97.45 224.84 L97.45 212.81 M94.75 224.84 L100.15 224.84 M94.75 212.81 L100.15 212.81" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="34" data-part="interval"/>
+        <path d="M111.62 202.84 L111.62 198.83 M108.92 202.84 L114.32 202.84 M108.92 198.83 L114.32 198.83" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="35" data-part="interval"/>
+        <path d="M135.22 224.19 L135.22 216.17 M132.52 224.19 L137.92 224.19 M132.52 216.17 L137.92 216.17" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="36" data-part="interval"/>
+        <path d="M158.83 238.62 L158.83 230.6 M156.13 238.62 L161.53 238.62 M156.13 230.6 L161.53 230.6" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="37" data-part="interval"/>
+        <path d="M229.65 257.35 L229.65 249.33 M226.95 257.35 L232.35 257.35 M226.95 249.33 L232.35 249.33" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="38" data-part="interval"/>
+        <path d="M371.28 265.91 L371.28 261.9 M368.58 265.91 L373.98 265.91 M368.58 261.9 L373.98 261.9" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="39" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_00_3-pAkt_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 85.01 273.51 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="32"/>
+        <path d="M 89.73 261.04 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="33"/>
+        <path d="M 94.45 191.88 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="34"/>
+        <path d="M 108.62 209.56 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="35"/>
+        <path d="M 132.22 232.23 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="36"/>
+        <path d="M 155.83 244.03 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="37"/>
+        <path d="M 226.65 248.37 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="38"/>
+        <path d="M 368.28 259.91 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="39"/>
+      </g>
+    </g>
+    <path d="M73.85 187.7 L73.85 279.7 L385.45 279.7" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="66.85" y="276.92" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="66.85" y="226.8" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.25</text>
+    <path d="M88.01 279.7 L88.01 283.7 M166.7 279.7 L166.7 283.7 M245.39 279.7 L245.39 283.7 M324.07 279.7 L324.07 283.7 M69.85 273.51 L73.85 273.51 M69.85 223.39 L73.85 223.39" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="73.85" y="167.35" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="229.65" y="180.31" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_00_3 · pAkt_tot</text>
+  </g>
+  <g id="panel-condition_step_00_3-pEGFR_tot" class="panel">
+    <title>subject = condition_step_00_3, endpoint = pEGFR_tot</title>
+    <rect x="441.3" y="187.7" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M455.46 187.7 L455.46 279.7 M534.15 187.7 L534.15 279.7 M612.83 187.7 L612.83 279.7 M691.52 187.7 L691.52 279.7 M441.3 264.14 L752.9 264.14 M441.3 207.24 L752.9 207.24" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_00_3-pEGFR_tot" class="data" clip-path="url(#clip-4)">
+      <g id="layer-l0-condition_step_00_3-pEGFR_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M455.46 264.14 L457.82 245.64 L460.18 222.38 L462.54 208.68 L464.9 203.26 L467.26 202.8 L469.62 204.87 L471.98 208.06 L474.35 211.62 L476.71 215.21 L479.07 218.67 L481.43 221.94 L483.79 225 L486.15 227.84 L488.51 230.48 L490.87 232.94 L493.23 235.21 L495.59 237.32 L497.95 239.27 L500.31 241.09 L502.67 242.77 L505.03 244.32 L507.39 245.77 L509.75 247.1 L512.11 248.34 L514.48 249.49 L516.84 250.56 L519.2 251.55 L521.56 252.46 L523.92 253.31 L526.28 254.1 L528.64 254.83 L531 255.51 L533.36 256.13 L535.72 256.72 L538.08 257.25 L540.44 257.75 L542.8 258.22 L545.16 258.65 L547.52 259.04 L549.88 259.41 L552.25 259.75 L554.61 260.07 L556.97 260.37 L559.33 260.64 L561.69 260.89 L564.05 261.12 L566.41 261.34 L568.77 261.54 L571.13 261.73 L573.49 261.9 L575.85 262.06 L578.21 262.21 L580.57 262.35 L582.93 262.48 L585.29 262.59 L587.65 262.7 L590.01 262.81 L592.38 262.9 L594.74 262.99 L597.1 263.07 L599.46 263.14 L601.82 263.21 L604.18 263.28 L606.54 263.34 L608.9 263.39 L611.26 263.44 L613.62 263.49 L615.98 263.54 L618.34 263.58 L620.7 263.62 L623.06 263.65 L625.42 263.68 L627.78 263.71 L630.15 263.74 L632.51 263.77 L634.87 263.79 L637.23 263.81 L639.59 263.83 L641.95 263.85 L644.31 263.87 L646.67 263.89 L649.03 263.9 L651.39 263.92 L653.75 263.93 L656.11 263.94 L658.47 263.95 L660.83 263.96 L663.19 263.97 L665.55 263.98 L667.91 263.99 L670.28 264 L672.64 264.01 L675 264.01 L677.36 264.02 L679.72 264.02 L682.08 264.03 L684.44 264.03 L686.8 264.04 L689.16 264.04 L691.52 264.05 L693.88 264.05 L696.24 264.05 L698.6 264.06 L700.96 264.06 L703.32 264.06 L705.68 264.07 L708.05 264.07 L710.41 264.07 L712.77 264.07 L715.13 264.07 L717.49 264.08 L719.85 264.08 L722.21 264.08 L724.57 264.08 L726.93 264.08 L729.29 264.08 L731.65 264.08 L734.01 264.08 L736.37 264.09 L738.73 264.09" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_00_3-pEGFR_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M455.46 275.52 L455.46 252.76 M452.76 275.52 L458.16 275.52 M452.76 252.76 L458.16 252.76" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="24" data-part="interval"/>
+        <path d="M460.18 233.76 L460.18 211 M457.48 233.76 L462.88 233.76 M457.48 211 L462.88 211" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="25" data-part="interval"/>
+        <path d="M464.9 214.64 L464.9 191.88 M462.2 214.64 L467.6 214.64 M462.2 191.88 L467.6 191.88" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="26" data-part="interval"/>
+        <path d="M479.07 230.05 L479.07 207.29 M476.37 230.05 L481.77 230.05 M476.37 207.29 L481.77 207.29" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="27" data-part="interval"/>
+        <path d="M502.67 254.15 L502.67 231.39 M499.97 254.15 L505.37 254.15 M499.97 231.39 L505.37 231.39" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="28" data-part="interval"/>
+        <path d="M526.28 265.48 L526.28 242.72 M523.58 265.48 L528.98 265.48 M523.58 242.72 L528.98 242.72" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="29" data-part="interval"/>
+        <path d="M597.1 274.45 L597.1 251.69 M594.4 274.45 L599.8 274.45 M594.4 251.69 L599.8 251.69" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="30" data-part="interval"/>
+        <path d="M738.73 275.47 L738.73 252.71 M736.03 275.47 L741.43 275.47 M736.03 252.71 L741.43 252.71" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="31" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_00_3-pEGFR_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 452.46 264.14 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="24"/>
+        <path d="M 457.18 235.8 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="25"/>
+        <path d="M 461.9 237.97 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="26"/>
+        <path d="M 476.07 231.25 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="27"/>
+        <path d="M 499.67 232.34 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="28"/>
+        <path d="M 523.28 223.78 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="29"/>
+        <path d="M 594.1 239.98 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="30"/>
+        <path d="M 735.73 240.66 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="31"/>
+      </g>
+    </g>
+    <path d="M441.3 187.7 L441.3 279.7 L752.9 279.7" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="434.3" y="267.55" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="434.3" y="210.65" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.05</text>
+    <path d="M455.46 279.7 L455.46 283.7 M534.15 279.7 L534.15 283.7 M612.83 279.7 L612.83 283.7 M691.52 279.7 L691.52 283.7 M437.3 264.14 L441.3 264.14 M437.3 207.24 L441.3 207.24" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="441.3" y="167.35" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="597.1" y="180.31" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_00_3 · pEGFR_tot</text>
+  </g>
+  <g id="panel-condition_step_00_3-pS6_tot" class="panel">
+    <title>subject = condition_step_00_3, endpoint = pS6_tot</title>
+    <rect x="808.74" y="187.7" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M822.91 187.7 L822.91 279.7 M901.6 187.7 L901.6 279.7 M980.28 187.7 L980.28 279.7 M1058.97 187.7 L1058.97 279.7 M808.74 274.56 L1120.35 274.56 M808.74 226.4 L1120.35 226.4" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_00_3-pS6_tot" class="data" clip-path="url(#clip-5)">
+      <g id="layer-l0-condition_step_00_3-pS6_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M822.91 274.56 L825.27 274.55 L827.63 274.54 L829.99 274.47 L832.35 274.3 L834.71 273.99 L837.07 273.53 L839.43 272.91 L841.79 272.12 L844.15 271.19 L846.51 270.11 L848.88 268.91 L851.24 267.58 L853.6 266.16 L855.96 264.64 L858.32 263.04 L860.68 261.38 L863.04 259.66 L865.4 257.89 L867.76 256.09 L870.12 254.26 L872.48 252.4 L874.84 250.53 L877.2 248.66 L879.56 246.78 L881.92 244.91 L884.28 243.06 L886.65 241.21 L889.01 239.39 L891.37 237.59 L893.73 235.81 L896.09 234.07 L898.45 232.36 L900.81 230.68 L903.17 229.04 L905.53 227.44 L907.89 225.88 L910.25 224.36 L912.61 222.89 L914.97 221.46 L917.33 220.07 L919.69 218.73 L922.05 217.44 L924.41 216.19 L926.78 214.99 L929.14 213.83 L931.5 212.72 L933.86 211.66 L936.22 210.64 L938.58 209.67 L940.94 208.74 L943.3 207.85 L945.66 207.01 L948.02 206.22 L950.38 205.46 L952.74 204.75 L955.1 204.07 L957.46 203.44 L959.82 202.85 L962.18 202.29 L964.55 201.78 L966.91 201.3 L969.27 200.85 L971.63 200.44 L973.99 200.07 L976.35 199.73 L978.71 199.42 L981.07 199.14 L983.43 198.89 L985.79 198.67 L988.15 198.49 L990.51 198.33 L992.87 198.19 L995.23 198.09 L997.59 198.01 L999.95 197.95 L1002.31 197.92 L1004.68 197.91 L1007.04 197.93 L1009.4 197.96 L1011.76 198.02 L1014.12 198.1 L1016.48 198.19 L1018.84 198.31 L1021.2 198.44 L1023.56 198.59 L1025.92 198.76 L1028.28 198.95 L1030.64 199.15 L1033 199.36 L1035.36 199.59 L1037.72 199.83 L1040.08 200.09 L1042.45 200.36 L1044.81 200.64 L1047.17 200.93 L1049.53 201.23 L1051.89 201.55 L1054.25 201.87 L1056.61 202.21 L1058.97 202.55 L1061.33 202.9 L1063.69 203.26 L1066.05 203.63 L1068.41 204 L1070.77 204.39 L1073.13 204.78 L1075.49 205.17 L1077.85 205.57 L1080.21 205.98 L1082.58 206.39 L1084.94 206.81 L1087.3 207.23 L1089.66 207.66 L1092.02 208.09 L1094.38 208.53 L1096.74 208.96 L1099.1 209.41 L1101.46 209.85 L1103.82 210.3 L1106.18 210.75" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_00_3-pS6_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M822.91 275.52 L822.91 273.59 M820.21 275.52 L825.61 275.52 M820.21 273.59 L825.61 273.59" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="40" data-part="interval"/>
+        <path d="M827.63 275.5 L827.63 273.58 M824.93 275.5 L830.33 275.5 M824.93 273.58 L830.33 273.58" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="41" data-part="interval"/>
+        <path d="M832.35 275.26 L832.35 273.33 M829.65 275.26 L835.05 275.26 M829.65 273.33 L835.05 273.33" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="42" data-part="interval"/>
+        <path d="M846.51 271.07 L846.51 269.15 M843.81 271.07 L849.21 271.07 M843.81 269.15 L849.21 269.15" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="43" data-part="interval"/>
+        <path d="M870.12 256.18 L870.12 252.33 M867.42 256.18 L872.82 256.18 M867.42 252.33 L872.82 252.33" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="44" data-part="interval"/>
+        <path d="M893.73 238.7 L893.73 232.92 M891.03 238.7 L896.43 238.7 M891.03 232.92 L896.43 232.92" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="45" data-part="interval"/>
+        <path d="M964.55 211.41 L964.55 192.15 M961.85 211.41 L967.25 211.41 M961.85 192.15 L967.25 192.15" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="46" data-part="interval"/>
+        <path d="M1106.18 213.15 L1106.18 208.34 M1103.48 213.15 L1108.88 213.15 M1103.48 208.34 L1108.88 208.34" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="47" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_00_3-pS6_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 819.91 274.56 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="40"/>
+        <path d="M 824.63 274.37 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="41"/>
+        <path d="M 829.35 274.34 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="42"/>
+        <path d="M 843.51 272.62 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="43"/>
+        <path d="M 867.12 253.22 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="44"/>
+        <path d="M 890.73 224.16 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="45"/>
+        <path d="M 961.55 191.88 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="46"/>
+        <path d="M 1103.18 211.01 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="47"/>
+      </g>
+    </g>
+    <path d="M808.74 187.7 L808.74 279.7 L1120.35 279.7" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="801.74" y="277.97" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="801.74" y="229.81" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <path d="M822.91 279.7 L822.91 283.7 M901.6 279.7 L901.6 283.7 M980.28 279.7 L980.28 283.7 M1058.97 279.7 L1058.97 283.7 M804.74 274.56 L808.74 274.56 M804.74 226.4 L808.74 226.4" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="808.74" y="167.35" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="964.55" y="180.31" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_00_3 · pS6_tot</text>
+  </g>
+  <g id="panel-condition_step_01_0-pAkt_tot" class="panel">
+    <title>subject = condition_step_01_0, endpoint = pAkt_tot</title>
+    <rect x="73.85" y="314.05" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M88.01 314.05 L88.01 406.05 M166.7 314.05 L166.7 406.05 M245.39 314.05 L245.39 406.05 M324.07 314.05 L324.07 406.05 M73.85 400.86 L385.45 400.86 M73.85 350.67 L385.45 350.67" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_01_0-pAkt_tot" class="data" clip-path="url(#clip-6)">
+      <g id="layer-l0-condition_step_01_0-pAkt_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M88.01 400.86 L90.37 393.72 L92.73 372.18 L95.09 352.83 L97.45 341.86 L99.81 337.21 L102.18 336.14 L104.54 336.94 L106.9 338.73 L109.26 341.04 L111.62 343.62 L113.98 346.32 L116.34 349.07 L118.7 351.79 L121.06 354.46 L123.42 357.05 L125.78 359.54 L128.14 361.91 L130.5 364.15 L132.86 366.26 L135.22 368.23 L137.58 370.07 L139.95 371.77 L142.31 373.34 L144.67 374.79 L147.03 376.11 L149.39 377.32 L151.75 378.43 L154.11 379.44 L156.47 380.35 L158.83 381.18 L161.19 381.94 L163.55 382.62 L165.91 383.24 L168.27 383.81 L170.63 384.33 L172.99 384.8 L175.35 385.23 L177.71 385.62 L180.08 385.98 L182.44 386.31 L184.8 386.62 L187.16 386.91 L189.52 387.17 L191.88 387.42 L194.24 387.66 L196.6 387.88 L198.96 388.08 L201.32 388.28 L203.68 388.47 L206.04 388.65 L208.4 388.82 L210.76 388.98 L213.12 389.14 L215.48 389.29 L217.85 389.44 L220.21 389.58 L222.57 389.72 L224.93 389.86 L227.29 389.99 L229.65 390.12 L232.01 390.25 L234.37 390.37 L236.73 390.5 L239.09 390.62 L241.45 390.73 L243.81 390.85 L246.17 390.96 L248.53 391.08 L250.89 391.19 L253.25 391.3 L255.61 391.4 L257.98 391.51 L260.34 391.61 L262.7 391.72 L265.06 391.82 L267.42 391.92 L269.78 392.02 L272.14 392.12 L274.5 392.21 L276.86 392.31 L279.22 392.4 L281.58 392.5 L283.94 392.59 L286.3 392.68 L288.66 392.77 L291.02 392.86 L293.38 392.95 L295.75 393.03 L298.11 393.12 L300.47 393.2 L302.83 393.29 L305.19 393.37 L307.55 393.45 L309.91 393.53 L312.27 393.61 L314.63 393.69 L316.99 393.77 L319.35 393.85 L321.71 393.93 L324.07 394 L326.43 394.08 L328.79 394.15 L331.15 394.22 L333.52 394.3 L335.88 394.37 L338.24 394.44 L340.6 394.51 L342.96 394.58 L345.32 394.65 L347.68 394.72 L350.04 394.78 L352.4 394.85 L354.76 394.91 L357.12 394.98 L359.48 395.04 L361.84 395.11 L364.2 395.17 L366.56 395.23 L368.92 395.29 L371.28 395.35" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_01_0-pAkt_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M88.01 401.87 L88.01 399.86 M85.31 401.87 L90.71 401.87 M85.31 399.86 L90.71 399.86" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="56" data-part="interval"/>
+        <path d="M92.73 382.22 L92.73 362.14 M90.03 382.22 L95.43 382.22 M90.03 362.14 L95.43 362.14" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="57" data-part="interval"/>
+        <path d="M97.45 348.89 L97.45 334.83 M94.75 348.89 L100.15 348.89 M94.75 334.83 L100.15 334.83" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="58" data-part="interval"/>
+        <path d="M111.62 346.63 L111.62 340.6 M108.92 346.63 L114.32 346.63 M108.92 340.6 L114.32 340.6" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="59" data-part="interval"/>
+        <path d="M135.22 371.24 L135.22 365.22 M132.52 371.24 L137.92 371.24 M132.52 365.22 L137.92 365.22" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="60" data-part="interval"/>
+        <path d="M158.83 384.19 L158.83 378.17 M156.13 384.19 L161.53 384.19 M156.13 378.17 L161.53 378.17" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="61" data-part="interval"/>
+        <path d="M229.65 392.13 L229.65 388.11 M226.95 392.13 L232.35 392.13 M226.95 388.11 L232.35 388.11" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="62" data-part="interval"/>
+        <path d="M371.28 396.36 L371.28 394.35 M368.58 396.36 L373.98 396.36 M368.58 394.35 L373.98 394.35" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="63" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_01_0-pAkt_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 85.01 400.86 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="56"/>
+        <path d="M 89.73 361.72 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="57"/>
+        <path d="M 94.45 318.23 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="58"/>
+        <path d="M 108.62 350.96 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="59"/>
+        <path d="M 132.22 375.27 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="60"/>
+        <path d="M 155.83 381.41 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="61"/>
+        <path d="M 226.65 387.87 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="62"/>
+        <path d="M 368.28 394.72 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="63"/>
+      </g>
+    </g>
+    <path d="M73.85 314.05 L73.85 406.05 L385.45 406.05" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="66.85" y="404.28" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="66.85" y="354.08" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <path d="M88.01 406.05 L88.01 410.05 M166.7 406.05 L166.7 410.05 M245.39 406.05 L245.39 410.05 M324.07 406.05 L324.07 410.05 M69.85 400.86 L73.85 400.86 M69.85 350.67 L73.85 350.67" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="73.85" y="293.7" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="229.65" y="306.66" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_01_0 · pAkt_tot</text>
+  </g>
+  <g id="panel-condition_step_01_0-pEGFR_tot" class="panel">
+    <title>subject = condition_step_01_0, endpoint = pEGFR_tot</title>
+    <rect x="441.3" y="314.05" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M455.46 314.05 L455.46 406.05 M534.15 314.05 L534.15 406.05 M612.83 314.05 L612.83 406.05 M691.52 314.05 L691.52 406.05 M441.3 395.03 L752.9 395.03 M441.3 351.75 L752.9 351.75" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_01_0-pEGFR_tot" class="data" clip-path="url(#clip-7)">
+      <g id="layer-l0-condition_step_01_0-pEGFR_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M455.46 395.03 L457.82 372.25 L460.18 345.4 L462.54 331.88 L464.9 329.05 L467.26 332.15 L469.62 337.83 L471.98 344.26 L474.35 350.55 L476.71 356.33 L479.07 361.47 L481.43 365.99 L483.79 369.92 L486.15 373.33 L488.51 376.28 L490.87 378.83 L493.23 381.03 L495.59 382.94 L497.95 384.58 L500.31 386 L502.67 387.23 L505.03 388.29 L507.39 389.21 L509.75 390 L512.11 390.68 L514.48 391.27 L516.84 391.78 L519.2 392.22 L521.56 392.6 L523.92 392.93 L526.28 393.21 L528.64 393.46 L531 393.67 L533.36 393.85 L535.72 394.01 L538.08 394.14 L540.44 394.26 L542.8 394.36 L545.16 394.45 L547.52 394.53 L549.88 394.59 L552.25 394.65 L554.61 394.7 L556.97 394.74 L559.33 394.78 L561.69 394.81 L564.05 394.84 L566.41 394.86 L568.77 394.88 L571.13 394.9 L573.49 394.91 L575.85 394.93 L578.21 394.94 L580.57 394.95 L582.93 394.95 L585.29 394.96 L587.65 394.97 L590.01 394.97 L592.38 394.98 L594.74 394.98 L597.1 394.99 L599.46 394.99 L601.82 394.99 L604.18 394.99 L606.54 395 L608.9 395 L611.26 395 L613.62 395 L615.98 395 L618.34 395 L620.7 395 L623.06 395 L625.42 395 L627.78 395 L630.15 395.01 L632.51 395.01 L634.87 395.01 L637.23 395.01 L639.59 395.01 L641.95 395.01 L644.31 395.01 L646.67 395.01 L649.03 395.01 L651.39 395.01 L653.75 395.01 L656.11 395.01 L658.47 395.01 L660.83 395.01 L663.19 395.01 L665.55 395.01 L667.91 395.01 L670.28 395.01 L672.64 395.01 L675 395.01 L677.36 395.01 L679.72 395.01 L682.08 395.01 L684.44 395.01 L686.8 395.01 L689.16 395.01 L691.52 395.01 L693.88 395.01 L696.24 395.01 L698.6 395.01 L700.96 395.01 L703.32 395.01 L705.68 395.01 L708.05 395.01 L710.41 395.01 L712.77 395.01 L715.13 395.01 L717.49 395.01 L719.85 395.01 L722.21 395.01 L724.57 395.01 L726.93 395.01 L729.29 395.01 L731.65 395.01 L734.01 395.01 L736.37 395.01 L738.73 395.01" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_01_0-pEGFR_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M455.46 399.36 L455.46 390.71 M452.76 399.36 L458.16 399.36 M452.76 390.71 L458.16 390.71" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="48" data-part="interval"/>
+        <path d="M460.18 367.04 L460.18 323.76 M457.48 367.04 L462.88 367.04 M457.48 323.76 L462.88 323.76" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="49" data-part="interval"/>
+        <path d="M464.9 339.87 L464.9 318.23 M462.2 339.87 L467.6 339.87 M462.2 318.23 L467.6 318.23" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="50" data-part="interval"/>
+        <path d="M479.07 389.61 L479.07 333.34 M476.37 389.61 L481.77 389.61 M476.37 333.34 L481.77 333.34" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="51" data-part="interval"/>
+        <path d="M502.67 398.05 L502.67 376.41 M499.97 398.05 L505.37 398.05 M499.97 376.41 L505.37 376.41" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="52" data-part="interval"/>
+        <path d="M526.28 401.87 L526.28 384.56 M523.58 401.87 L528.98 401.87 M523.58 384.56 L528.98 384.56" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="53" data-part="interval"/>
+        <path d="M597.1 399.31 L597.1 390.66 M594.4 399.31 L599.8 399.31 M594.4 390.66 L599.8 390.66" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="54" data-part="interval"/>
+        <path d="M738.73 399.34 L738.73 390.68 M736.03 399.34 L741.43 399.34 M736.03 390.68 L741.43 390.68" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="55" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_01_0-pEGFR_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 452.46 395.03 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="48"/>
+        <path d="M 457.18 339.57 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="49"/>
+        <path d="M 461.9 337.99 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="50"/>
+        <path d="M 476.07 342.56 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="51"/>
+        <path d="M 499.67 355.37 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="52"/>
+        <path d="M 523.28 344.63 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="53"/>
+        <path d="M 594.1 373.4 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="54"/>
+        <path d="M 735.73 387.28 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="55"/>
+      </g>
+    </g>
+    <path d="M441.3 314.05 L441.3 406.05 L752.9 406.05" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="434.3" y="398.45" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="434.3" y="355.16" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.1</text>
+    <path d="M455.46 406.05 L455.46 410.05 M534.15 406.05 L534.15 410.05 M612.83 406.05 L612.83 410.05 M691.52 406.05 L691.52 410.05 M437.3 395.03 L441.3 395.03 M437.3 351.75 L441.3 351.75" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="441.3" y="293.7" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="597.1" y="306.66" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_01_0 · pEGFR_tot</text>
+  </g>
+  <g id="panel-condition_step_01_0-pS6_tot" class="panel">
+    <title>subject = condition_step_01_0, endpoint = pS6_tot</title>
+    <rect x="808.74" y="314.05" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M822.91 314.05 L822.91 406.05 M901.6 314.05 L901.6 406.05 M980.28 314.05 L980.28 406.05 M1058.97 314.05 L1058.97 406.05 M808.74 401.09 L1120.35 401.09 M808.74 362.38 L1120.35 362.38 M808.74 323.67 L1120.35 323.67" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_01_0-pS6_tot" class="data" clip-path="url(#clip-8)">
+      <g id="layer-l0-condition_step_01_0-pS6_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M822.91 401.09 L825.27 401.09 L827.63 401.05 L829.99 400.89 L832.35 400.54 L834.71 399.96 L837.07 399.13 L839.43 398.08 L841.79 396.82 L844.15 395.36 L846.51 393.74 L848.88 391.97 L851.24 390.07 L853.6 388.07 L855.96 385.98 L858.32 383.83 L860.68 381.63 L863.04 379.39 L865.4 377.12 L867.76 374.85 L870.12 372.59 L872.48 370.34 L874.84 368.1 L877.2 365.9 L879.56 363.74 L881.92 361.62 L884.28 359.55 L886.65 357.53 L889.01 355.57 L891.37 353.66 L893.73 351.82 L896.09 350.03 L898.45 348.31 L900.81 346.66 L903.17 345.07 L905.53 343.55 L907.89 342.09 L910.25 340.69 L912.61 339.36 L914.97 338.09 L917.33 336.88 L919.69 335.73 L922.05 334.64 L924.41 333.61 L926.78 332.64 L929.14 331.72 L931.5 330.86 L933.86 330.05 L936.22 329.29 L938.58 328.58 L940.94 327.92 L943.3 327.3 L945.66 326.73 L948.02 326.21 L950.38 325.73 L952.74 325.28 L955.1 324.88 L957.46 324.52 L959.82 324.2 L962.18 323.91 L964.55 323.65 L966.91 323.43 L969.27 323.24 L971.63 323.08 L973.99 322.96 L976.35 322.86 L978.71 322.79 L981.07 322.75 L983.43 322.73 L985.79 322.74 L988.15 322.77 L990.51 322.82 L992.87 322.9 L995.23 323 L997.59 323.11 L999.95 323.25 L1002.31 323.41 L1004.68 323.58 L1007.04 323.77 L1009.4 323.98 L1011.76 324.2 L1014.12 324.44 L1016.48 324.7 L1018.84 324.96 L1021.2 325.24 L1023.56 325.54 L1025.92 325.84 L1028.28 326.16 L1030.64 326.49 L1033 326.82 L1035.36 327.17 L1037.72 327.53 L1040.08 327.9 L1042.45 328.27 L1044.81 328.65 L1047.17 329.04 L1049.53 329.44 L1051.89 329.84 L1054.25 330.25 L1056.61 330.67 L1058.97 331.09 L1061.33 331.52 L1063.69 331.95 L1066.05 332.39 L1068.41 332.83 L1070.77 333.27 L1073.13 333.72 L1075.49 334.18 L1077.85 334.63 L1080.21 335.09 L1082.58 335.55 L1084.94 336.01 L1087.3 336.48 L1089.66 336.95 L1092.02 337.41 L1094.38 337.88 L1096.74 338.36 L1099.1 338.83 L1101.46 339.3 L1103.82 339.78 L1106.18 340.25" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_01_0-pS6_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M822.91 401.87 L822.91 400.32 M820.21 401.87 L825.61 401.87 M820.21 400.32 L825.61 400.32" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="64" data-part="interval"/>
+        <path d="M827.63 401.83 L827.63 400.28 M824.93 401.83 L830.33 401.83 M824.93 400.28 L830.33 400.28" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="65" data-part="interval"/>
+        <path d="M832.35 401.31 L832.35 399.77 M829.65 401.31 L835.05 401.31 M829.65 399.77 L835.05 399.77" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="66" data-part="interval"/>
+        <path d="M846.51 394.51 L846.51 392.97 M843.81 394.51 L849.21 394.51 M843.81 392.97 L849.21 392.97" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="67" data-part="interval"/>
+        <path d="M870.12 373.36 L870.12 371.81 M867.42 373.36 L872.82 373.36 M867.42 371.81 L872.82 371.81" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="68" data-part="interval"/>
+        <path d="M893.73 353.75 L893.73 349.88 M891.03 353.75 L896.43 353.75 M891.03 349.88 L896.43 349.88" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="69" data-part="interval"/>
+        <path d="M964.55 329.07 L964.55 318.23 M961.85 329.07 L967.25 329.07 M961.85 318.23 L967.25 318.23" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="70" data-part="interval"/>
+        <path d="M1106.18 346.06 L1106.18 334.44 M1103.48 346.06 L1108.88 346.06 M1103.48 334.44 L1108.88 334.44" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="71" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_01_0-pS6_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 819.91 401.09 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="64"/>
+        <path d="M 824.63 400.93 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="65"/>
+        <path d="M 829.35 400.72 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="66"/>
+        <path d="M 843.51 397.42 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="67"/>
+        <path d="M 867.12 370.75 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="68"/>
+        <path d="M 890.73 348.34 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="69"/>
+        <path d="M 961.55 323.66 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="70"/>
+        <path d="M 1103.18 342.94 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="71"/>
+      </g>
+    </g>
+    <path d="M808.74 314.05 L808.74 406.05 L1120.35 406.05" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="801.74" y="404.51" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="801.74" y="365.79" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <text x="801.74" y="327.08" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.0</text>
+    <path d="M822.91 406.05 L822.91 410.05 M901.6 406.05 L901.6 410.05 M980.28 406.05 L980.28 410.05 M1058.97 406.05 L1058.97 410.05 M804.74 401.09 L808.74 401.09 M804.74 362.38 L808.74 362.38 M804.74 323.67 L808.74 323.67" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="808.74" y="293.7" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="964.55" y="306.66" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_01_0 · pS6_tot</text>
+  </g>
+  <g id="panel-condition_step_03_0-pAkt_tot" class="panel">
+    <title>subject = condition_step_03_0, endpoint = pAkt_tot</title>
+    <rect x="73.85" y="440.4" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M88.01 440.4 L88.01 532.4 M166.7 440.4 L166.7 532.4 M245.39 440.4 L245.39 532.4 M324.07 440.4 L324.07 532.4 M73.85 527.3 L385.45 527.3 M73.85 481.16 L385.45 481.16" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_03_0-pAkt_tot" class="data" clip-path="url(#clip-9)">
+      <g id="layer-l0-condition_step_03_0-pAkt_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M88.01 527.3 L90.37 510.1 L92.73 474 L95.09 456.15 L97.45 451.59 L99.81 452.21 L102.18 455.03 L104.54 459.05 L106.9 463.83 L109.26 469.06 L111.62 474.49 L113.98 479.88 L116.34 485.04 L118.7 489.83 L121.06 494.14 L123.42 497.93 L125.78 501.21 L128.14 503.97 L130.5 506.28 L132.86 508.18 L135.22 509.74 L137.58 510.99 L139.95 512.01 L142.31 512.83 L144.67 513.49 L147.03 514.03 L149.39 514.47 L151.75 514.83 L154.11 515.13 L156.47 515.39 L158.83 515.62 L161.19 515.82 L163.55 515.99 L165.91 516.16 L168.27 516.31 L170.63 516.45 L172.99 516.59 L175.35 516.71 L177.71 516.84 L180.08 516.96 L182.44 517.08 L184.8 517.19 L187.16 517.31 L189.52 517.42 L191.88 517.53 L194.24 517.64 L196.6 517.74 L198.96 517.85 L201.32 517.95 L203.68 518.06 L206.04 518.16 L208.4 518.26 L210.76 518.36 L213.12 518.45 L215.48 518.55 L217.85 518.65 L220.21 518.74 L222.57 518.84 L224.93 518.93 L227.29 519.02 L229.65 519.11 L232.01 519.2 L234.37 519.29 L236.73 519.38 L239.09 519.46 L241.45 519.55 L243.81 519.63 L246.17 519.72 L248.53 519.8 L250.89 519.88 L253.25 519.96 L255.61 520.04 L257.98 520.12 L260.34 520.2 L262.7 520.28 L265.06 520.35 L267.42 520.43 L269.78 520.5 L272.14 520.58 L274.5 520.65 L276.86 520.72 L279.22 520.79 L281.58 520.86 L283.94 520.93 L286.3 521 L288.66 521.07 L291.02 521.14 L293.38 521.21 L295.75 521.27 L298.11 521.34 L300.47 521.4 L302.83 521.47 L305.19 521.53 L307.55 521.59 L309.91 521.65 L312.27 521.71 L314.63 521.77 L316.99 521.83 L319.35 521.89 L321.71 521.95 L324.07 522.01 L326.43 522.07 L328.79 522.12 L331.15 522.18 L333.52 522.23 L335.88 522.29 L338.24 522.34 L340.6 522.39 L342.96 522.45 L345.32 522.5 L347.68 522.55 L350.04 522.6 L352.4 522.65 L354.76 522.7 L357.12 522.75 L359.48 522.8 L361.84 522.85 L364.2 522.9 L366.56 522.94 L368.92 522.99 L371.28 523.04" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_03_0-pAkt_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M88.01 528.22 L88.01 526.37 M85.31 528.22 L90.71 528.22 M85.31 526.37 L90.71 526.37" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="80" data-part="interval"/>
+        <path d="M92.73 478.61 L92.73 469.38 M90.03 478.61 L95.43 478.61 M90.03 469.38 L95.43 469.38" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="81" data-part="interval"/>
+        <path d="M97.45 456.2 L97.45 446.97 M94.75 456.2 L100.15 456.2 M94.75 446.97 L100.15 446.97" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="82" data-part="interval"/>
+        <path d="M111.62 476.34 L111.62 472.64 M108.92 476.34 L114.32 476.34 M108.92 472.64 L114.32 472.64" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="83" data-part="interval"/>
+        <path d="M135.22 512.5 L135.22 506.97 M132.52 512.5 L137.92 512.5 M132.52 506.97 L137.92 506.97" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="84" data-part="interval"/>
+        <path d="M158.83 517.46 L158.83 513.77 M156.13 517.46 L161.53 517.46 M156.13 513.77 L161.53 513.77" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="85" data-part="interval"/>
+        <path d="M229.65 520.96 L229.65 517.26 M226.95 520.96 L232.35 520.96 M226.95 517.26 L232.35 517.26" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="86" data-part="interval"/>
+        <path d="M371.28 524.88 L371.28 521.19 M368.58 524.88 L373.98 524.88 M368.58 521.19 L373.98 521.19" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="87" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_03_0-pAkt_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 85.01 527.3 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="80"/>
+        <path d="M 89.73 461.6 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="81"/>
+        <path d="M 94.45 444.58 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="82"/>
+        <path d="M 108.62 481.41 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="83"/>
+        <path d="M 132.22 505.18 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="84"/>
+        <path d="M 155.83 510.38 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="85"/>
+        <path d="M 226.65 519.03 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="86"/>
+        <path d="M 368.28 523.88 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="87"/>
+      </g>
+    </g>
+    <path d="M73.85 440.4 L73.85 532.4 L385.45 532.4" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="66.85" y="530.71" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="66.85" y="484.57" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <path d="M88.01 532.4 L88.01 536.4 M166.7 532.4 L166.7 536.4 M245.39 532.4 L245.39 536.4 M324.07 532.4 L324.07 536.4 M69.85 527.3 L73.85 527.3 M69.85 481.16 L73.85 481.16" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="73.85" y="420.05" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="229.65" y="433.01" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_03_0 · pAkt_tot</text>
+  </g>
+  <g id="panel-condition_step_03_0-pEGFR_tot" class="panel">
+    <title>subject = condition_step_03_0, endpoint = pEGFR_tot</title>
+    <rect x="441.3" y="440.4" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M455.46 440.4 L455.46 532.4 M534.15 440.4 L534.15 532.4 M612.83 440.4 L612.83 532.4 M691.52 440.4 L691.52 532.4 M441.3 514.74 L752.9 514.74 M441.3 478.78 L752.9 478.78 M441.3 442.83 L752.9 442.83" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_03_0-pEGFR_tot" class="data" clip-path="url(#clip-10)">
+      <g id="layer-l0-condition_step_03_0-pEGFR_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M455.46 514.74 L457.82 493.78 L460.18 473.24 L462.54 467.51 L464.9 471.31 L467.26 478.84 L469.62 486.78 L471.98 493.72 L474.35 499.27 L476.71 503.51 L479.07 506.64 L481.43 508.93 L483.79 510.59 L486.15 511.78 L488.51 512.62 L490.87 513.23 L493.23 513.66 L495.59 513.97 L497.95 514.19 L500.31 514.35 L502.67 514.46 L505.03 514.54 L507.39 514.59 L509.75 514.63 L512.11 514.66 L514.48 514.68 L516.84 514.69 L519.2 514.7 L521.56 514.71 L523.92 514.72 L526.28 514.72 L528.64 514.72 L531 514.72 L533.36 514.73 L535.72 514.73 L538.08 514.73 L540.44 514.73 L542.8 514.73 L545.16 514.73 L547.52 514.73 L549.88 514.73 L552.25 514.73 L554.61 514.73 L556.97 514.73 L559.33 514.73 L561.69 514.73 L564.05 514.73 L566.41 514.73 L568.77 514.73 L571.13 514.73 L573.49 514.73 L575.85 514.73 L578.21 514.73 L580.57 514.73 L582.93 514.73 L585.29 514.73 L587.65 514.73 L590.01 514.73 L592.38 514.73 L594.74 514.73 L597.1 514.73 L599.46 514.73 L601.82 514.73 L604.18 514.73 L606.54 514.73 L608.9 514.73 L611.26 514.73 L613.62 514.73 L615.98 514.73 L618.34 514.73 L620.7 514.73 L623.06 514.73 L625.42 514.73 L627.78 514.73 L630.15 514.73 L632.51 514.73 L634.87 514.73 L637.23 514.73 L639.59 514.73 L641.95 514.73 L644.31 514.73 L646.67 514.73 L649.03 514.73 L651.39 514.73 L653.75 514.73 L656.11 514.73 L658.47 514.73 L660.83 514.73 L663.19 514.73 L665.55 514.73 L667.91 514.73 L670.28 514.73 L672.64 514.73 L675 514.73 L677.36 514.73 L679.72 514.73 L682.08 514.73 L684.44 514.73 L686.8 514.73 L689.16 514.73 L691.52 514.73 L693.88 514.73 L696.24 514.73 L698.6 514.73 L700.96 514.73 L703.32 514.73 L705.68 514.73 L708.05 514.73 L710.41 514.73 L712.77 514.73 L715.13 514.73 L717.49 514.73 L719.85 514.73 L722.21 514.73 L724.57 514.73 L726.93 514.73 L729.29 514.73 L731.65 514.73 L734.01 514.73 L736.37 514.73 L738.73 514.73" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_03_0-pEGFR_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M455.46 516.18 L455.46 513.3 M452.76 516.18 L458.16 516.18 M452.76 513.3 L458.16 513.3" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="72" data-part="interval"/>
+        <path d="M460.18 494.82 L460.18 451.67 M457.48 494.82 L462.88 494.82 M457.48 451.67 L462.88 451.67" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="73" data-part="interval"/>
+        <path d="M464.9 488.57 L464.9 454.05 M462.2 488.57 L467.6 488.57 M462.2 454.05 L467.6 454.05" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="74" data-part="interval"/>
+        <path d="M479.07 528.22 L479.07 485.07 M476.37 528.22 L481.77 528.22 M476.37 485.07 L481.77 485.07" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="75" data-part="interval"/>
+        <path d="M502.67 523.8 L502.67 505.11 M499.97 523.8 L505.37 523.8 M499.97 505.11 L505.37 505.11" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="76" data-part="interval"/>
+        <path d="M526.28 519.03 L526.28 510.41 M523.58 519.03 L528.98 519.03 M523.58 510.41 L528.98 510.41" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="77" data-part="interval"/>
+        <path d="M597.1 517.61 L597.1 511.85 M594.4 517.61 L599.8 517.61 M594.4 511.85 L599.8 511.85" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="78" data-part="interval"/>
+        <path d="M738.73 516.17 L738.73 513.29 M736.03 516.17 L741.43 516.17 M736.03 513.29 L741.43 513.29" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="79" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_03_0-pEGFR_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 452.46 514.74 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="72"/>
+        <path d="M 457.18 444.58 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="73"/>
+        <path d="M 461.9 473.07 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="74"/>
+        <path d="M 476.07 480.12 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="75"/>
+        <path d="M 499.67 494.82 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="76"/>
+        <path d="M 523.28 498.88 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="77"/>
+        <path d="M 594.1 507.89 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="78"/>
+        <path d="M 735.73 512.18 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="79"/>
+      </g>
+    </g>
+    <path d="M441.3 440.4 L441.3 532.4 L752.9 532.4" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="434.3" y="518.15" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="434.3" y="482.2" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.25</text>
+    <text x="434.3" y="446.24" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.50</text>
+    <path d="M455.46 532.4 L455.46 536.4 M534.15 532.4 L534.15 536.4 M612.83 532.4 L612.83 536.4 M691.52 532.4 L691.52 536.4 M437.3 514.74 L441.3 514.74 M437.3 478.78 L441.3 478.78 M437.3 442.83 L441.3 442.83" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="441.3" y="420.05" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="597.1" y="433.01" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_03_0 · pEGFR_tot</text>
+  </g>
+  <g id="panel-condition_step_03_0-pS6_tot" class="panel">
+    <title>subject = condition_step_03_0, endpoint = pS6_tot</title>
+    <rect x="808.74" y="440.4" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M822.91 440.4 L822.91 532.4 M901.6 440.4 L901.6 532.4 M980.28 440.4 L980.28 532.4 M1058.97 440.4 L1058.97 532.4 M808.74 527.37 L1120.35 527.37 M808.74 484.88 L1120.35 484.88 M808.74 442.39 L1120.35 442.39" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_03_0-pS6_tot" class="data" clip-path="url(#clip-11)">
+      <g id="layer-l0-condition_step_03_0-pS6_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M822.91 527.37 L825.27 527.36 L827.63 527.26 L829.99 526.9 L832.35 526.19 L834.71 525.15 L837.07 523.78 L839.43 522.12 L841.79 520.21 L844.15 518.09 L846.51 515.79 L848.88 513.37 L851.24 510.86 L853.6 508.29 L855.96 505.69 L858.32 503.08 L860.68 500.49 L863.04 497.94 L865.4 495.44 L867.76 493.01 L870.12 490.64 L872.48 488.35 L874.84 486.14 L877.2 484.01 L879.56 481.96 L881.92 480 L884.28 478.13 L886.65 476.33 L889.01 474.62 L891.37 472.99 L893.73 471.44 L896.09 469.96 L898.45 468.55 L900.81 467.22 L903.17 465.96 L905.53 464.76 L907.89 463.63 L910.25 462.57 L912.61 461.56 L914.97 460.62 L917.33 459.73 L919.69 458.9 L922.05 458.12 L924.41 457.39 L926.78 456.71 L929.14 456.08 L931.5 455.5 L933.86 454.96 L936.22 454.46 L938.58 454.01 L940.94 453.59 L943.3 453.22 L945.66 452.88 L948.02 452.58 L950.38 452.32 L952.74 452.08 L955.1 451.88 L957.46 451.71 L959.82 451.57 L962.18 451.46 L964.55 451.38 L966.91 451.32 L969.27 451.29 L971.63 451.29 L973.99 451.31 L976.35 451.35 L978.71 451.41 L981.07 451.49 L983.43 451.6 L985.79 451.72 L988.15 451.86 L990.51 452.02 L992.87 452.2 L995.23 452.39 L997.59 452.6 L999.95 452.82 L1002.31 453.06 L1004.68 453.31 L1007.04 453.58 L1009.4 453.85 L1011.76 454.14 L1014.12 454.44 L1016.48 454.75 L1018.84 455.07 L1021.2 455.41 L1023.56 455.75 L1025.92 456.1 L1028.28 456.45 L1030.64 456.82 L1033 457.19 L1035.36 457.57 L1037.72 457.96 L1040.08 458.35 L1042.45 458.75 L1044.81 459.16 L1047.17 459.57 L1049.53 459.98 L1051.89 460.4 L1054.25 460.83 L1056.61 461.26 L1058.97 461.69 L1061.33 462.12 L1063.69 462.56 L1066.05 463 L1068.41 463.45 L1070.77 463.89 L1073.13 464.34 L1075.49 464.79 L1077.85 465.24 L1080.21 465.7 L1082.58 466.15 L1084.94 466.61 L1087.3 467.07 L1089.66 467.52 L1092.02 467.98 L1094.38 468.44 L1096.74 468.9 L1099.1 469.36 L1101.46 469.82 L1103.82 470.28 L1106.18 470.74" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_03_0-pS6_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M822.91 528.22 L822.91 526.52 M820.21 528.22 L825.61 528.22 M820.21 526.52 L825.61 526.52" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="88" data-part="interval"/>
+        <path d="M827.63 528.11 L827.63 526.41 M824.93 528.11 L830.33 528.11 M824.93 526.41 L830.33 526.41" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="89" data-part="interval"/>
+        <path d="M832.35 527.04 L832.35 525.34 M829.65 527.04 L835.05 527.04 M829.65 525.34 L835.05 525.34" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="90" data-part="interval"/>
+        <path d="M846.51 516.64 L846.51 514.95 M843.81 516.64 L849.21 516.64 M843.81 514.95 L849.21 514.95" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="91" data-part="interval"/>
+        <path d="M870.12 491.49 L870.12 489.79 M867.42 491.49 L872.82 491.49 M867.42 489.79 L872.82 489.79" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="92" data-part="interval"/>
+        <path d="M893.73 474.41 L893.73 468.46 M891.03 474.41 L896.43 474.41 M891.03 468.46 L896.43 468.46" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="93" data-part="interval"/>
+        <path d="M964.55 458.18 L964.55 444.58 M961.85 458.18 L967.25 458.18 M961.85 444.58 L967.25 444.58" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="94" data-part="interval"/>
+        <path d="M1106.18 477.54 L1106.18 463.94 M1103.48 477.54 L1108.88 477.54 M1103.48 463.94 L1108.88 463.94" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="95" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_03_0-pS6_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 819.91 527.37 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="88"/>
+        <path d="M 824.63 526.88 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="89"/>
+        <path d="M 829.35 526.25 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="90"/>
+        <path d="M 843.51 522.07 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="91"/>
+        <path d="M 867.12 492.4 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="92"/>
+        <path d="M 890.73 466.67 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="93"/>
+        <path d="M 961.55 448.52 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="94"/>
+        <path d="M 1103.18 480.58 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="95"/>
+      </g>
+    </g>
+    <path d="M808.74 440.4 L808.74 532.4 L1120.35 532.4" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="801.74" y="530.78" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="801.74" y="488.29" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <text x="801.74" y="445.8" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.0</text>
+    <path d="M822.91 532.4 L822.91 536.4 M901.6 532.4 L901.6 536.4 M980.28 532.4 L980.28 536.4 M1058.97 532.4 L1058.97 536.4 M804.74 527.37 L808.74 527.37 M804.74 484.88 L808.74 484.88 M804.74 442.39 L808.74 442.39" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="808.74" y="420.05" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="964.55" y="433.01" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_03_0 · pS6_tot</text>
+  </g>
+  <g id="panel-condition_step_10_0-pAkt_tot" class="panel">
+    <title>subject = condition_step_10_0, endpoint = pAkt_tot</title>
+    <rect x="73.85" y="566.75" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M88.01 566.75 L88.01 658.75 M166.7 566.75 L166.7 658.75 M245.39 566.75 L245.39 658.75 M324.07 566.75 L324.07 658.75 M73.85 653.71 L385.45 653.71 M73.85 610.65 L385.45 610.65 M73.85 567.59 L385.45 567.59" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_10_0-pAkt_tot" class="data" clip-path="url(#clip-12)">
+      <g id="layer-l0-condition_step_10_0-pAkt_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M88.01 653.71 L90.37 617.19 L92.73 580.95 L95.09 575.3 L97.45 577.49 L99.81 582.51 L102.18 589.38 L104.54 597.43 L106.9 605.82 L109.26 613.8 L111.62 620.82 L113.98 626.63 L116.34 631.21 L118.7 634.71 L121.06 637.32 L123.42 639.24 L125.78 640.64 L128.14 641.66 L130.5 642.4 L132.86 642.96 L135.22 643.37 L137.58 643.69 L139.95 643.94 L142.31 644.15 L144.67 644.32 L147.03 644.47 L149.39 644.61 L151.75 644.73 L154.11 644.84 L156.47 644.95 L158.83 645.05 L161.19 645.15 L163.55 645.25 L165.91 645.35 L168.27 645.44 L170.63 645.53 L172.99 645.62 L175.35 645.71 L177.71 645.8 L180.08 645.88 L182.44 645.97 L184.8 646.05 L187.16 646.14 L189.52 646.22 L191.88 646.3 L194.24 646.38 L196.6 646.46 L198.96 646.54 L201.32 646.62 L203.68 646.7 L206.04 646.77 L208.4 646.85 L210.76 646.92 L213.12 647 L215.48 647.07 L217.85 647.14 L220.21 647.21 L222.57 647.28 L224.93 647.35 L227.29 647.42 L229.65 647.49 L232.01 647.56 L234.37 647.62 L236.73 647.69 L239.09 647.76 L241.45 647.82 L243.81 647.88 L246.17 647.95 L248.53 648.01 L250.89 648.07 L253.25 648.13 L255.61 648.19 L257.98 648.25 L260.34 648.31 L262.7 648.37 L265.06 648.43 L267.42 648.48 L269.78 648.54 L272.14 648.59 L274.5 648.65 L276.86 648.7 L279.22 648.76 L281.58 648.81 L283.94 648.86 L286.3 648.92 L288.66 648.97 L291.02 649.02 L293.38 649.07 L295.75 649.12 L298.11 649.17 L300.47 649.22 L302.83 649.26 L305.19 649.31 L307.55 649.36 L309.91 649.4 L312.27 649.45 L314.63 649.5 L316.99 649.54 L319.35 649.58 L321.71 649.63 L324.07 649.67 L326.43 649.72 L328.79 649.76 L331.15 649.8 L333.52 649.84 L335.88 649.88 L338.24 649.92 L340.6 649.96 L342.96 650 L345.32 650.04 L347.68 650.08 L350.04 650.12 L352.4 650.16 L354.76 650.19 L357.12 650.23 L359.48 650.27 L361.84 650.3 L364.2 650.34 L366.56 650.38 L368.92 650.41 L371.28 650.44" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_10_0-pAkt_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M88.01 654.57 L88.01 652.85 M85.31 654.57 L90.71 654.57 M85.31 652.85 L90.71 652.85" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="104" data-part="interval"/>
+        <path d="M92.73 589.57 L92.73 572.34 M90.03 589.57 L95.43 589.57 M90.03 572.34 L95.43 572.34" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="105" data-part="interval"/>
+        <path d="M97.45 579.64 L97.45 575.34 M94.75 579.64 L100.15 579.64 M94.75 575.34 L100.15 575.34" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="106" data-part="interval"/>
+        <path d="M111.62 622.54 L111.62 619.1 M108.92 622.54 L114.32 622.54 M108.92 619.1 L114.32 619.1" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="107" data-part="interval"/>
+        <path d="M135.22 645.09 L135.22 641.65 M132.52 645.09 L137.92 645.09 M132.52 641.65 L137.92 641.65" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="108" data-part="interval"/>
+        <path d="M158.83 646.78 L158.83 643.33 M156.13 646.78 L161.53 646.78 M156.13 643.33 L161.53 643.33" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="109" data-part="interval"/>
+        <path d="M229.65 649.21 L229.65 645.77 M226.95 649.21 L232.35 649.21 M226.95 645.77 L232.35 645.77" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="110" data-part="interval"/>
+        <path d="M371.28 651.31 L371.28 649.58 M368.58 651.31 L373.98 651.31 M368.58 649.58 L373.98 649.58" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="111" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_10_0-pAkt_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 85.01 653.71 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="104"/>
+        <path d="M 89.73 578.66 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="105"/>
+        <path d="M 94.45 570.93 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="106"/>
+        <path d="M 108.62 621.54 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="107"/>
+        <path d="M 132.22 640.32 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="108"/>
+        <path d="M 155.83 643.44 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="109"/>
+        <path d="M 226.65 648.34 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="110"/>
+        <path d="M 368.28 650.54 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="111"/>
+      </g>
+    </g>
+    <path d="M73.85 566.75 L73.85 658.75 L385.45 658.75" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="66.85" y="657.12" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="66.85" y="614.06" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <text x="66.85" y="571" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.0</text>
+    <path d="M88.01 658.75 L88.01 662.75 M166.7 658.75 L166.7 662.75 M245.39 658.75 L245.39 662.75 M324.07 658.75 L324.07 662.75 M69.85 653.71 L73.85 653.71 M69.85 610.65 L73.85 610.65 M69.85 567.59 L73.85 567.59" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="73.85" y="546.4" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="229.65" y="559.36" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_10_0 · pAkt_tot</text>
+  </g>
+  <g id="panel-condition_step_10_0-pEGFR_tot" class="panel">
+    <title>subject = condition_step_10_0, endpoint = pEGFR_tot</title>
+    <rect x="441.3" y="566.75" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M455.46 566.75 L455.46 658.75 M534.15 566.75 L534.15 658.75 M612.83 566.75 L612.83 658.75 M691.52 566.75 L691.52 658.75 M441.3 643.34 L752.9 643.34 M441.3 603.53 L752.9 603.53" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_10_0-pEGFR_tot" class="data" clip-path="url(#clip-13)">
+      <g id="layer-l0-condition_step_10_0-pEGFR_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M455.46 643.34 L457.82 613.5 L460.18 598.11 L462.54 604.29 L464.9 616.39 L467.26 626.82 L469.62 633.9 L471.98 638.2 L474.35 640.63 L476.71 641.94 L479.07 642.63 L481.43 642.98 L483.79 643.16 L486.15 643.25 L488.51 643.29 L490.87 643.31 L493.23 643.32 L495.59 643.33 L497.95 643.33 L500.31 643.33 L502.67 643.33 L505.03 643.33 L507.39 643.33 L509.75 643.33 L512.11 643.33 L514.48 643.33 L516.84 643.33 L519.2 643.33 L521.56 643.33 L523.92 643.33 L526.28 643.33 L528.64 643.33 L531 643.33 L533.36 643.33 L535.72 643.33 L538.08 643.33 L540.44 643.33 L542.8 643.33 L545.16 643.33 L547.52 643.33 L549.88 643.33 L552.25 643.33 L554.61 643.33 L556.97 643.33 L559.33 643.33 L561.69 643.33 L564.05 643.33 L566.41 643.33 L568.77 643.33 L571.13 643.33 L573.49 643.33 L575.85 643.33 L578.21 643.33 L580.57 643.33 L582.93 643.33 L585.29 643.33 L587.65 643.33 L590.01 643.33 L592.38 643.33 L594.74 643.33 L597.1 643.33 L599.46 643.33 L601.82 643.33 L604.18 643.33 L606.54 643.33 L608.9 643.33 L611.26 643.33 L613.62 643.33 L615.98 643.33 L618.34 643.33 L620.7 643.33 L623.06 643.33 L625.42 643.33 L627.78 643.33 L630.15 643.33 L632.51 643.33 L634.87 643.33 L637.23 643.33 L639.59 643.33 L641.95 643.33 L644.31 643.33 L646.67 643.33 L649.03 643.33 L651.39 643.33 L653.75 643.33 L656.11 643.33 L658.47 643.33 L660.83 643.33 L663.19 643.33 L665.55 643.33 L667.91 643.33 L670.28 643.33 L672.64 643.33 L675 643.33 L677.36 643.33 L679.72 643.33 L682.08 643.33 L684.44 643.33 L686.8 643.33 L689.16 643.33 L691.52 643.33 L693.88 643.33 L696.24 643.33 L698.6 643.33 L700.96 643.33 L703.32 643.33 L705.68 643.33 L708.05 643.33 L710.41 643.33 L712.77 643.33 L715.13 643.33 L717.49 643.33 L719.85 643.33 L722.21 643.33 L724.57 643.33 L726.93 643.33 L729.29 643.33 L731.65 643.33 L734.01 643.33 L736.37 643.33 L738.73 643.33" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_10_0-pEGFR_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M455.46 644.13 L455.46 642.54 M452.76 644.13 L458.16 644.13 M452.76 642.54 L458.16 642.54" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="96" data-part="interval"/>
+        <path d="M460.18 621.99 L460.18 574.23 M457.48 621.99 L462.88 621.99 M457.48 574.23 L462.88 574.23" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="97" data-part="interval"/>
+        <path d="M464.9 628.33 L464.9 604.45 M462.2 628.33 L467.6 628.33 M462.2 604.45 L467.6 604.45" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="98" data-part="interval"/>
+        <path d="M479.07 654.57 L479.07 630.69 M476.37 654.57 L481.77 654.57 M476.37 630.69 L481.77 630.69" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="99" data-part="interval"/>
+        <path d="M502.67 647.31 L502.67 639.35 M499.97 647.31 L505.37 647.31 M499.97 639.35 L505.37 639.35" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="100" data-part="interval"/>
+        <path d="M526.28 644.92 L526.28 641.74 M523.58 644.92 L528.98 644.92 M523.58 641.74 L528.98 641.74" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="101" data-part="interval"/>
+        <path d="M597.1 644.92 L597.1 641.74 M594.4 644.92 L599.8 644.92 M594.4 641.74 L599.8 641.74" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="102" data-part="interval"/>
+        <path d="M738.73 644.13 L738.73 642.54 M736.03 644.13 L741.43 644.13 M736.03 642.54 L741.43 642.54" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="103" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_10_0-pEGFR_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 452.46 643.34 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="96"/>
+        <path d="M 457.18 570.93 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="97"/>
+        <path d="M 461.9 612.36 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="98"/>
+        <path d="M 476.07 619.36 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="99"/>
+        <path d="M 499.67 635.12 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="100"/>
+        <path d="M 523.28 634.89 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="101"/>
+        <path d="M 594.1 640.19 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="102"/>
+        <path d="M 735.73 642.43 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="103"/>
+      </g>
+    </g>
+    <path d="M441.3 566.75 L441.3 658.75 L752.9 658.75" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="434.3" y="646.75" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="434.3" y="606.94" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <path d="M455.46 658.75 L455.46 662.75 M534.15 658.75 L534.15 662.75 M612.83 658.75 L612.83 662.75 M691.52 658.75 L691.52 662.75 M437.3 643.34 L441.3 643.34 M437.3 603.53 L441.3 603.53" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="441.3" y="546.4" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="597.1" y="559.36" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_10_0 · pEGFR_tot</text>
+  </g>
+  <g id="panel-condition_step_10_0-pS6_tot" class="panel">
+    <title>subject = condition_step_10_0, endpoint = pS6_tot</title>
+    <rect x="808.74" y="566.75" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M822.91 566.75 L822.91 658.75 M901.6 566.75 L901.6 658.75 M980.28 566.75 L980.28 658.75 M1058.97 566.75 L1058.97 658.75 M808.74 653.52 L1120.35 653.52 M808.74 600.94 L1120.35 600.94" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_10_0-pS6_tot" class="data" clip-path="url(#clip-14)">
+      <g id="layer-l0-condition_step_10_0-pS6_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M822.91 653.52 L825.27 653.5 L827.63 653.23 L829.99 652.51 L832.35 651.29 L834.71 649.63 L837.07 647.59 L839.43 645.23 L841.79 642.63 L844.15 639.86 L846.51 636.99 L848.88 634.07 L851.24 631.15 L853.6 628.26 L855.96 625.43 L858.32 622.68 L860.68 620.01 L863.04 617.43 L865.4 614.94 L867.76 612.56 L870.12 610.27 L872.48 608.08 L874.84 605.98 L877.2 603.98 L879.56 602.07 L881.92 600.24 L884.28 598.51 L886.65 596.86 L889.01 595.28 L891.37 593.79 L893.73 592.37 L896.09 591.03 L898.45 589.76 L900.81 588.56 L903.17 587.42 L905.53 586.35 L907.89 585.34 L910.25 584.39 L912.61 583.5 L914.97 582.66 L917.33 581.88 L919.69 581.15 L922.05 580.47 L924.41 579.84 L926.78 579.26 L929.14 578.72 L931.5 578.23 L933.86 577.78 L936.22 577.37 L938.58 577 L940.94 576.66 L943.3 576.37 L945.66 576.11 L948.02 575.88 L950.38 575.68 L952.74 575.52 L955.1 575.39 L957.46 575.29 L959.82 575.21 L962.18 575.16 L964.55 575.14 L966.91 575.14 L969.27 575.17 L971.63 575.22 L973.99 575.29 L976.35 575.38 L978.71 575.49 L981.07 575.63 L983.43 575.78 L985.79 575.95 L988.15 576.13 L990.51 576.34 L992.87 576.55 L995.23 576.79 L997.59 577.04 L999.95 577.3 L1002.31 577.58 L1004.68 577.86 L1007.04 578.16 L1009.4 578.47 L1011.76 578.8 L1014.12 579.13 L1016.48 579.47 L1018.84 579.83 L1021.2 580.19 L1023.56 580.56 L1025.92 580.93 L1028.28 581.32 L1030.64 581.71 L1033 582.11 L1035.36 582.51 L1037.72 582.93 L1040.08 583.34 L1042.45 583.77 L1044.81 584.19 L1047.17 584.62 L1049.53 585.06 L1051.89 585.5 L1054.25 585.94 L1056.61 586.39 L1058.97 586.84 L1061.33 587.29 L1063.69 587.75 L1066.05 588.21 L1068.41 588.67 L1070.77 589.13 L1073.13 589.6 L1075.49 590.06 L1077.85 590.53 L1080.21 591 L1082.58 591.46 L1084.94 591.93 L1087.3 592.4 L1089.66 592.87 L1092.02 593.35 L1094.38 593.82 L1096.74 594.29 L1099.1 594.76 L1101.46 595.23 L1103.82 595.7 L1106.18 596.17" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_10_0-pS6_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M822.91 654.57 L822.91 652.47 M820.21 654.57 L825.61 654.57 M820.21 652.47 L825.61 652.47" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="112" data-part="interval"/>
+        <path d="M827.63 654.29 L827.63 652.18 M824.93 654.29 L830.33 654.29 M824.93 652.18 L830.33 652.18" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="113" data-part="interval"/>
+        <path d="M832.35 652.35 L832.35 650.24 M829.65 652.35 L835.05 652.35 M829.65 650.24 L835.05 650.24" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="114" data-part="interval"/>
+        <path d="M846.51 638.04 L846.51 635.94 M843.81 638.04 L849.21 638.04 M843.81 635.94 L849.21 635.94" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="115" data-part="interval"/>
+        <path d="M870.12 611.32 L870.12 609.22 M867.42 611.32 L872.82 611.32 M867.42 609.22 L872.82 609.22" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="116" data-part="interval"/>
+        <path d="M893.73 594.48 L893.73 590.27 M891.03 594.48 L896.43 594.48 M891.03 590.27 L896.43 590.27" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="117" data-part="interval"/>
+        <path d="M964.55 579.34 L964.55 570.93 M961.85 579.34 L967.25 579.34 M961.85 570.93 L967.25 570.93" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="118" data-part="interval"/>
+        <path d="M1106.18 604.58 L1106.18 587.75 M1103.48 604.58 L1108.88 604.58 M1103.48 587.75 L1108.88 587.75" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="119" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_10_0-pS6_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 819.91 653.52 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="112"/>
+        <path d="M 824.63 652.75 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="113"/>
+        <path d="M 829.35 652 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="114"/>
+        <path d="M 843.51 645.13 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="115"/>
+        <path d="M 867.12 605.54 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="116"/>
+        <path d="M 890.73 584.86 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="117"/>
+        <path d="M 961.55 574.45 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="118"/>
+        <path d="M 1103.18 614.14 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="119"/>
+      </g>
+    </g>
+    <path d="M808.74 566.75 L808.74 658.75 L1120.35 658.75" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="801.74" y="656.93" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="801.74" y="604.35" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <path d="M822.91 658.75 L822.91 662.75 M901.6 658.75 L901.6 662.75 M980.28 658.75 L980.28 662.75 M1058.97 658.75 L1058.97 662.75 M804.74 653.52 L808.74 653.52 M804.74 600.94 L808.74 600.94" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="808.74" y="546.4" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="964.55" y="559.36" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_10_0 · pS6_tot</text>
+  </g>
+  <g id="panel-condition_step_30_0-pAkt_tot" class="panel">
+    <title>subject = condition_step_30_0, endpoint = pAkt_tot</title>
+    <rect x="73.85" y="693.1" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M88.01 693.1 L88.01 785.1 M166.7 693.1 L166.7 785.1 M245.39 693.1 L245.39 785.1 M324.07 693.1 L324.07 785.1 M73.85 780.09 L385.45 780.09 M73.85 738.57 L385.45 738.57 M73.85 697.05 L385.45 697.05" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_30_0-pAkt_tot" class="data" clip-path="url(#clip-15)">
+      <g id="layer-l0-condition_step_30_0-pAkt_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M88.01 780.09 L90.37 726.59 L92.73 703.34 L95.09 703.66 L97.45 708.39 L99.81 715.36 L102.18 723.74 L104.54 732.58 L106.9 740.96 L109.26 748.25 L111.62 754.2 L113.98 758.82 L116.34 762.29 L118.7 764.85 L121.06 766.7 L123.42 768.04 L125.78 769.01 L128.14 769.71 L130.5 770.23 L132.86 770.61 L135.22 770.91 L137.58 771.15 L139.95 771.34 L142.31 771.5 L144.67 771.63 L147.03 771.76 L149.39 771.87 L151.75 771.97 L154.11 772.07 L156.47 772.17 L158.83 772.26 L161.19 772.35 L163.55 772.43 L165.91 772.52 L168.27 772.6 L170.63 772.68 L172.99 772.77 L175.35 772.85 L177.71 772.92 L180.08 773 L182.44 773.08 L184.8 773.16 L187.16 773.23 L189.52 773.31 L191.88 773.38 L194.24 773.45 L196.6 773.53 L198.96 773.6 L201.32 773.67 L203.68 773.74 L206.04 773.81 L208.4 773.87 L210.76 773.94 L213.12 774.01 L215.48 774.07 L217.85 774.14 L220.21 774.2 L222.57 774.27 L224.93 774.33 L227.29 774.39 L229.65 774.45 L232.01 774.51 L234.37 774.57 L236.73 774.63 L239.09 774.69 L241.45 774.75 L243.81 774.81 L246.17 774.87 L248.53 774.92 L250.89 774.98 L253.25 775.03 L255.61 775.09 L257.98 775.14 L260.34 775.19 L262.7 775.25 L265.06 775.3 L267.42 775.35 L269.78 775.4 L272.14 775.45 L274.5 775.5 L276.86 775.55 L279.22 775.6 L281.58 775.65 L283.94 775.69 L286.3 775.74 L288.66 775.79 L291.02 775.83 L293.38 775.88 L295.75 775.92 L298.11 775.97 L300.47 776.01 L302.83 776.06 L305.19 776.1 L307.55 776.14 L309.91 776.18 L312.27 776.22 L314.63 776.26 L316.99 776.31 L319.35 776.35 L321.71 776.39 L324.07 776.42 L326.43 776.46 L328.79 776.5 L331.15 776.54 L333.52 776.58 L335.88 776.61 L338.24 776.65 L340.6 776.69 L342.96 776.72 L345.32 776.76 L347.68 776.79 L350.04 776.83 L352.4 776.86 L354.76 776.9 L357.12 776.93 L359.48 776.96 L361.84 776.99 L364.2 777.03 L366.56 777.06 L368.92 777.09 L371.28 777.12" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_30_0-pAkt_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M88.01 780.92 L88.01 779.26 M85.31 780.92 L90.71 780.92 M85.31 779.26 L90.71 779.26" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="128" data-part="interval"/>
+        <path d="M92.73 707.49 L92.73 699.19 M90.03 707.49 L95.43 707.49 M90.03 699.19 L95.43 699.19" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="129" data-part="interval"/>
+        <path d="M97.45 710.05 L97.45 706.73 M94.75 710.05 L100.15 710.05 M94.75 706.73 L100.15 706.73" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="130" data-part="interval"/>
+        <path d="M111.62 755.86 L111.62 752.54 M108.92 755.86 L114.32 755.86 M108.92 752.54 L114.32 752.54" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="131" data-part="interval"/>
+        <path d="M135.22 772.57 L135.22 769.25 M132.52 772.57 L137.92 772.57 M132.52 769.25 L137.92 769.25" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="132" data-part="interval"/>
+        <path d="M158.83 773.92 L158.83 770.6 M156.13 773.92 L161.53 773.92 M156.13 770.6 L161.53 770.6" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="133" data-part="interval"/>
+        <path d="M229.65 776.11 L229.65 772.79 M226.95 776.11 L232.35 776.11 M226.95 772.79 L232.35 772.79" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="134" data-part="interval"/>
+        <path d="M371.28 777.95 L371.28 776.29 M368.58 777.95 L373.98 777.95 M368.58 776.29 L373.98 776.29" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="135" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_30_0-pAkt_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 85.01 780.09 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="128"/>
+        <path d="M 89.73 697.28 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="129"/>
+        <path d="M 94.45 706.86 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="130"/>
+        <path d="M 108.62 757.36 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="131"/>
+        <path d="M 132.22 770.8 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="132"/>
+        <path d="M 155.83 773.97 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="133"/>
+        <path d="M 226.65 775.65 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="134"/>
+        <path d="M 368.28 776.91 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="135"/>
+      </g>
+    </g>
+    <path d="M73.85 693.1 L73.85 785.1 L385.45 785.1" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="88.01" y="799.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="166.7" y="799.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1000</text>
+    <text x="245.39" y="799.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">2000</text>
+    <text x="324.07" y="799.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">3000</text>
+    <text x="66.85" y="783.5" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="66.85" y="741.98" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <text x="66.85" y="700.47" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.0</text>
+    <path d="M88.01 785.1 L88.01 789.1 M166.7 785.1 L166.7 789.1 M245.39 785.1 L245.39 789.1 M324.07 785.1 L324.07 789.1 M69.85 780.09 L73.85 780.09 M69.85 738.57 L73.85 738.57 M69.85 697.05 L73.85 697.05" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="73.85" y="672.75" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="229.65" y="685.71" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_30_0 · pAkt_tot</text>
+  </g>
+  <g id="panel-condition_step_30_0-pEGFR_tot" class="panel">
+    <title>subject = condition_step_30_0, endpoint = pEGFR_tot</title>
+    <rect x="441.3" y="693.1" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M455.46 693.1 L455.46 785.1 M534.15 693.1 L534.15 785.1 M612.83 693.1 L612.83 785.1 M691.52 693.1 L691.52 785.1 M441.3 766.68 L752.9 766.68 M441.3 730.41 L752.9 730.41 M441.3 694.14 L752.9 694.14" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_30_0-pEGFR_tot" class="data" clip-path="url(#clip-16)">
+      <g id="layer-l0-condition_step_30_0-pEGFR_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M455.46 766.68 L457.82 721.07 L460.18 718.66 L462.54 734.21 L464.9 747.92 L467.26 756.67 L469.62 761.59 L471.98 764.17 L474.35 765.47 L476.71 766.11 L479.07 766.41 L481.43 766.55 L483.79 766.62 L486.15 766.65 L488.51 766.67 L490.87 766.67 L493.23 766.68 L495.59 766.68 L497.95 766.68 L500.31 766.68 L502.67 766.68 L505.03 766.68 L507.39 766.68 L509.75 766.68 L512.11 766.68 L514.48 766.68 L516.84 766.68 L519.2 766.68 L521.56 766.68 L523.92 766.68 L526.28 766.68 L528.64 766.68 L531 766.68 L533.36 766.68 L535.72 766.68 L538.08 766.68 L540.44 766.68 L542.8 766.68 L545.16 766.68 L547.52 766.68 L549.88 766.68 L552.25 766.68 L554.61 766.68 L556.97 766.68 L559.33 766.68 L561.69 766.68 L564.05 766.68 L566.41 766.68 L568.77 766.68 L571.13 766.68 L573.49 766.68 L575.85 766.68 L578.21 766.68 L580.57 766.68 L582.93 766.68 L585.29 766.68 L587.65 766.68 L590.01 766.68 L592.38 766.68 L594.74 766.68 L597.1 766.68 L599.46 766.68 L601.82 766.68 L604.18 766.68 L606.54 766.68 L608.9 766.68 L611.26 766.68 L613.62 766.68 L615.98 766.68 L618.34 766.68 L620.7 766.68 L623.06 766.68 L625.42 766.68 L627.78 766.68 L630.15 766.68 L632.51 766.68 L634.87 766.68 L637.23 766.68 L639.59 766.68 L641.95 766.68 L644.31 766.68 L646.67 766.68 L649.03 766.68 L651.39 766.68 L653.75 766.68 L656.11 766.68 L658.47 766.68 L660.83 766.68 L663.19 766.68 L665.55 766.68 L667.91 766.68 L670.28 766.68 L672.64 766.68 L675 766.68 L677.36 766.68 L679.72 766.68 L682.08 766.68 L684.44 766.68 L686.8 766.68 L689.16 766.68 L691.52 766.68 L693.88 766.68 L696.24 766.68 L698.6 766.68 L700.96 766.68 L703.32 766.68 L705.68 766.68 L708.05 766.68 L710.41 766.68 L712.77 766.68 L715.13 766.68 L717.49 766.68 L719.85 766.68 L722.21 766.68 L724.57 766.68 L726.93 766.68 L729.29 766.68 L731.65 766.68 L734.01 766.68 L736.37 766.68 L738.73 766.68" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_30_0-pEGFR_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M455.46 767.41 L455.46 765.96 M452.76 767.41 L458.16 767.41 M452.76 765.96 L458.16 765.96" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="120" data-part="interval"/>
+        <path d="M460.18 725.92 L460.18 711.41 M457.48 725.92 L462.88 725.92 M457.48 711.41 L462.88 711.41" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="121" data-part="interval"/>
+        <path d="M464.9 755.17 L464.9 740.67 M462.2 755.17 L467.6 755.17 M462.2 740.67 L467.6 740.67" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="122" data-part="interval"/>
+        <path d="M479.07 780.92 L479.07 751.9 M476.37 780.92 L481.77 780.92 M476.37 751.9 L481.77 751.9" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="123" data-part="interval"/>
+        <path d="M502.67 770.3 L502.67 763.05 M499.97 770.3 L505.37 770.3 M499.97 763.05 L505.37 763.05" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="124" data-part="interval"/>
+        <path d="M526.28 768.13 L526.28 765.23 M523.58 768.13 L528.98 768.13 M523.58 765.23 L528.98 765.23" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="125" data-part="interval"/>
+        <path d="M597.1 767.4 L597.1 765.95 M594.4 767.4 L599.8 767.4 M594.4 765.95 L599.8 765.95" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="126" data-part="interval"/>
+        <path d="M738.73 767.4 L738.73 765.95 M736.03 767.4 L741.43 767.4 M736.03 765.95 L741.43 765.95" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="127" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_30_0-pEGFR_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 452.46 766.68 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="120"/>
+        <path d="M 457.18 697.28 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="121"/>
+        <path d="M 461.9 747.18 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="122"/>
+        <path d="M 476.07 741.96 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="123"/>
+        <path d="M 499.67 759.42 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="124"/>
+        <path d="M 523.28 759.59 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="125"/>
+        <path d="M 594.1 764.84 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="126"/>
+        <path d="M 735.73 766.09 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="127"/>
+      </g>
+    </g>
+    <path d="M441.3 693.1 L441.3 785.1 L752.9 785.1" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="455.46" y="799.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="534.15" y="799.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1000</text>
+    <text x="612.83" y="799.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">2000</text>
+    <text x="691.52" y="799.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">3000</text>
+    <text x="434.3" y="770.1" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="434.3" y="733.83" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <text x="434.3" y="697.56" font-size="10.5" fill="#1A1A1A" text-anchor="end">1.0</text>
+    <path d="M455.46 785.1 L455.46 789.1 M534.15 785.1 L534.15 789.1 M612.83 785.1 L612.83 789.1 M691.52 785.1 L691.52 789.1 M437.3 766.68 L441.3 766.68 M437.3 730.41 L441.3 730.41 M437.3 694.14 L441.3 694.14" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="441.3" y="672.75" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="597.1" y="685.71" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_30_0 · pEGFR_tot</text>
+  </g>
+  <g id="panel-condition_step_30_0-pS6_tot" class="panel">
+    <title>subject = condition_step_30_0, endpoint = pS6_tot</title>
+    <rect x="808.74" y="693.1" width="311.6" height="92" fill="#FFFFFF"/>
+    <path d="M822.91 693.1 L822.91 785.1 M901.6 693.1 L901.6 785.1 M980.28 693.1 L980.28 785.1 M1058.97 693.1 L1058.97 785.1 M808.74 779.8 L1120.35 779.8 M808.74 723.99 L1120.35 723.99" fill="none" stroke="#E3E3E3" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <g id="data-condition_step_30_0-pS6_tot" class="data" clip-path="url(#clip-17)">
+      <g id="layer-l0-condition_step_30_0-pS6_tot" class="layer role-individual-prediction" data-layer="l0" data-table="t0">
+        <title>fitted trajectory</title>
+        <path d="M822.91 779.8 L825.27 779.76 L827.63 779.36 L829.99 778.41 L832.35 776.95 L834.71 775.04 L837.07 772.76 L839.43 770.2 L841.79 767.43 L844.15 764.54 L846.51 761.59 L848.88 758.62 L851.24 755.69 L853.6 752.81 L855.96 750 L858.32 747.27 L860.68 744.64 L863.04 742.11 L865.4 739.68 L867.76 737.34 L870.12 735.1 L872.48 732.96 L874.84 730.92 L877.2 728.96 L879.56 727.1 L881.92 725.32 L884.28 723.63 L886.65 722.03 L889.01 720.5 L891.37 719.05 L893.73 717.67 L896.09 716.37 L898.45 715.13 L900.81 713.97 L903.17 712.87 L905.53 711.83 L907.89 710.85 L910.25 709.94 L912.61 709.08 L914.97 708.27 L917.33 707.52 L919.69 706.82 L922.05 706.17 L924.41 705.56 L926.78 705.01 L929.14 704.49 L931.5 704.02 L933.86 703.6 L936.22 703.21 L938.58 702.86 L940.94 702.55 L943.3 702.27 L945.66 702.03 L948.02 701.82 L950.38 701.64 L952.74 701.5 L955.1 701.38 L957.46 701.29 L959.82 701.23 L962.18 701.2 L964.55 701.19 L966.91 701.2 L969.27 701.24 L971.63 701.31 L973.99 701.39 L976.35 701.49 L978.71 701.62 L981.07 701.76 L983.43 701.92 L985.79 702.1 L988.15 702.3 L990.51 702.51 L992.87 702.74 L995.23 702.98 L997.59 703.24 L999.95 703.51 L1002.31 703.79 L1004.68 704.09 L1007.04 704.39 L1009.4 704.71 L1011.76 705.04 L1014.12 705.38 L1016.48 705.73 L1018.84 706.09 L1021.2 706.45 L1023.56 706.83 L1025.92 707.21 L1028.28 707.6 L1030.64 708 L1033 708.4 L1035.36 708.81 L1037.72 709.22 L1040.08 709.64 L1042.45 710.07 L1044.81 710.5 L1047.17 710.93 L1049.53 711.37 L1051.89 711.82 L1054.25 712.26 L1056.61 712.71 L1058.97 713.16 L1061.33 713.62 L1063.69 714.08 L1066.05 714.54 L1068.41 715 L1070.77 715.46 L1073.13 715.93 L1075.49 716.39 L1077.85 716.86 L1080.21 717.33 L1082.58 717.8 L1084.94 718.27 L1087.3 718.74 L1089.66 719.21 L1092.02 719.68 L1094.38 720.16 L1096.74 720.63 L1099.1 721.1 L1101.46 721.57 L1103.82 722.04 L1106.18 722.51" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+      </g>
+      <g id="layer-l1-condition_step_30_0-pS6_tot" class="layer role-simulated-statistic" data-layer="l1" data-table="t1">
+        <title>68% band under the measurement law</title>
+        <path d="M822.91 780.92 L822.91 778.69 M820.21 780.92 L825.61 780.92 M820.21 778.69 L825.61 778.69" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="136" data-part="interval"/>
+        <path d="M827.63 780.47 L827.63 778.24 M824.93 780.47 L830.33 780.47 M824.93 778.24 L830.33 778.24" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="137" data-part="interval"/>
+        <path d="M832.35 778.07 L832.35 775.84 M829.65 778.07 L835.05 778.07 M829.65 775.84 L835.05 775.84" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="138" data-part="interval"/>
+        <path d="M846.51 762.7 L846.51 760.47 M843.81 762.7 L849.21 762.7 M843.81 760.47 L849.21 760.47" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="139" data-part="interval"/>
+        <path d="M870.12 737.33 L870.12 732.87 M867.42 737.33 L872.82 737.33 M867.42 732.87 L872.82 732.87" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="140" data-part="interval"/>
+        <path d="M893.73 721.02 L893.73 714.32 M891.03 721.02 L896.43 721.02 M891.03 714.32 L896.43 714.32" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="141" data-part="interval"/>
+        <path d="M964.55 705.1 L964.55 697.28 M961.85 705.1 L967.25 705.1 M961.85 697.28 L967.25 697.28" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="142" data-part="interval"/>
+        <path d="M1106.18 730.32 L1106.18 714.69 M1103.48 730.32 L1108.88 730.32 M1103.48 714.69 L1108.88 714.69" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt" data-row="143" data-part="interval"/>
+      </g>
+      <g id="layer-l2-condition_step_30_0-pS6_tot" class="layer role-observed" data-layer="l2" data-table="t2">
+        <title>observed (calibration)</title>
+        <path d="M 819.91 779.8 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="136"/>
+        <path d="M 824.63 778.84 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="137"/>
+        <path d="M 829.35 778.34 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="138"/>
+        <path d="M 843.51 770.88 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="139"/>
+        <path d="M 867.12 731.95 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="140"/>
+        <path d="M 890.73 712.26 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="141"/>
+        <path d="M 961.55 710.5 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="142"/>
+        <path d="M 1103.18 743.99 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt" data-row="143"/>
+      </g>
+    </g>
+    <path d="M808.74 693.1 L808.74 785.1 L1120.35 785.1" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="822.91" y="799.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">0</text>
+    <text x="901.6" y="799.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">1000</text>
+    <text x="980.28" y="799.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">2000</text>
+    <text x="1058.97" y="799.85" font-size="10.5" fill="#1A1A1A" text-anchor="middle">3000</text>
+    <text x="801.74" y="783.21" font-size="10.5" fill="#1A1A1A" text-anchor="end">0</text>
+    <text x="801.74" y="727.4" font-size="10.5" fill="#1A1A1A" text-anchor="end">0.5</text>
+    <path d="M822.91 785.1 L822.91 789.1 M901.6 785.1 L901.6 789.1 M980.28 785.1 L980.28 789.1 M1058.97 785.1 L1058.97 789.1 M804.74 779.8 L808.74 779.8 M804.74 723.99 L808.74 723.99" fill="none" stroke="#444444" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt"/>
+    <rect x="808.74" y="672.75" width="311.6" height="18.35" fill="#EFEFEF"/>
+    <text x="964.55" y="685.71" font-size="11" fill="#1A1A1A" text-anchor="middle" font-weight="bold">condition_step_30_0 · pS6_tot</text>
+  </g>
+  <text x="597.1" y="817.89" font-size="12" fill="#1A1A1A" text-anchor="middle">Time</text>
+  <text x="25.14" y="423.23" font-size="12" fill="#1A1A1A" text-anchor="middle" transform="rotate(-90 25.14 423.23)">Value</text>
+  <g id="legend" class="legend">
+    <title>legend</title>
+    <path d="M1136.35 67.99 L1156.35 67.99" fill="none" stroke="#0072B2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="1162.35" y="71.56" font-size="11" fill="#1A1A1A">fitted trajectory</text>
+    <path d="M1146.35 80.69 L1146.35 92.69 M1149.05 80.69 L1143.65 80.69 M1149.05 92.69 L1143.65 92.69" fill="none" stroke="#0072B2" stroke-width="1.2" stroke-dasharray="4.8 3" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="1162.35" y="90.26" font-size="11" fill="#1A1A1A">68% band under the measurement law</text>
+    <path d="M 1143.35 105.39 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" fill="none" stroke="#000000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="butt"/>
+    <text x="1162.35" y="108.96" font-size="11" fill="#1A1A1A">observed (calibration)</text>
+  </g>
+  <g id="notes" class="notes">
+    <title>notes</title>
+    <text x="14" y="837.23" font-size="10" fill="#555555">panels by experiment and endpoint</text>
+    <text x="14" y="850.73" font-size="10" fill="#555555">objective WeightedResidualCost; residuals on the scale T(y) - T(h), T the identity</text>
+    <text x="14" y="864.23" font-size="10" fill="#555555">68% band under the measurement law: T^-1(T(h) -/+ z / sqrt(w)) from known_inverse_variance weights (qualification not stated)</text>
+  </g>
+  <g id="footer" class="footer">
+    <title>figure provenance</title>
+    <text x="14" y="882.2" font-size="9" fill="#555555">fujita-egf-steps: fitted trajectories [qsp_fit] · model 904b9c94e13d</text>
+  </g>
+</svg>

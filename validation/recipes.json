@@ -1801,6 +1801,13 @@
    ],
    "seconds": 1502.2
   },
+  "qsp-fujita": {
+   "head": "d213909341494c9a3e2757fad19823fba7df319b",
+   "reports": [
+    "validation/qsp_calibration/reports/fujita_petab.json"
+   ],
+   "seconds": 1762.9
+  },
   "r-cli-parity": {
    "head": "c818841b75ecdbe74d950c3f8db7223bd192b6fa",
    "reports": [
