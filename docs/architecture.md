@@ -66,7 +66,19 @@ are untouched (issue #256, gate C, `validation/generic_ode_speed/README.md` sect
 absolute tolerance of its own (`tolerances.state_atol`, `--generic-ode-state-atol STATE=ATOL`, issue #34), in place of
 `atol` on its value slot and, times the factor, on its derivative slots, for a state whose natural size is far from the
 others' (a composite's PK amounts beside a PD response, `docs/model-composition.md`); a name that is not a state of the
-solve is an error, and the checkpointed adjoint, which runs at its own fixed tolerances, does not read it. A
+solve is an error, and the checkpointed adjoint, which runs at its own fixed tolerances, does not read it. How many
+steps one drive of an integrator may take is declared too (`tolerances.step_budget`, `--generic-ode-step-budget`, default
+`5000`, issue #414): a step count, never a wall-clock limit, past which the solve fails by name as `StepBudgetExceeded`;
+it also bounds a solve's Newton failures and an implicit step's error-test failures, and the Rosenbrock steppers and the
+adjoint's forward pass read it as well. Whether a first-order solve's forward sensitivities take part in its step-size
+control is declared as well (`tolerances.sensitivity_error_control`, `--generic-ode-sensitivity-error-control`, issue
+#414; CVODES's `errconS`): `included`, the default, tests each step on the state and its sensitivities alike;
+`excluded` tests the state alone and carries the sensitivities along those steps, as forward-mode differentiation through
+a solver does, so a gradient solve takes the value solve's steps rather than the many more a fast-varying sensitivity
+asks for, and its derivatives' own accuracy is no longer controlled (`crates/mantra-engine/tests/step_budget.rs` holds
+both to a closed form). It applies to the first-order solves of `bdf`, `esdirk34` and `tsit45`; `rodas4` and
+`rodas4_jet` already test the state alone, and the second- and higher-order solves keep their error test over every
+derivative slot. A
 `Smooth`-imputed series is continuous with a slope that changes at each declared point, so every `generic_ode` solve
 stops at those points as it does at a dose (`covariates::generic_ode_breakpoints`, issue #34): stepped across, the
 error the integrator left there moved with the parameters at the scale of `rtol`, which a fit read as noise in its

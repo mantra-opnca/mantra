@@ -42,6 +42,15 @@ pub struct QspCalibrationRequest {
     /// at the solver tolerances used, or no fit can meet it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub predicted_decrease_tolerance: Option<f64>,
+    /// Which step `rtr` takes (issue #413, `docs/conventional-trust-region.md`): its own Riemannian
+    /// step, the default, which serializes to nothing, or the declared conventional (Coleman-Li)
+    /// trust region over a box of the estimated chart coordinates. Read by `rtr` alone, for either
+    /// objective and for a search's polishes; refused by name with any other optimizer.
+    #[serde(
+        default,
+        skip_serializing_if = "mantra_fit::TrustRegionStep::is_default"
+    )]
+    pub trust_region_step: mantra_fit::TrustRegionStep,
     /// A population search (`gage`, `cma-es`, `multistart`; `docs/global-start.md`), whose
     /// algorithm must agree with `optimizer`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -164,6 +173,26 @@ impl QspCalibrationRequest {
             if !tolerance.is_finite() || tolerance <= 0.0 {
                 return Err(MantraError::Validation(format!(
                     "predicted_decrease_tolerance must be positive and finite, not {tolerance}"
+                )));
+            }
+        }
+        if !self.trust_region_step.is_default() {
+            // Only `rtr` takes a step the conventional trust region can replace: the local
+            // optimizer, or a search's polish (issue #413).
+            let stepper = match &self.global_search {
+                None => Some(self.optimizer.parse::<mantra_fit::OptimizerKind>()?),
+                Some(search) => search.polish.as_ref().map(|polish| polish.optimizer),
+            };
+            if stepper != Some(mantra_fit::OptimizerKind::Rtr) {
+                return Err(MantraError::Validation(format!(
+                    "trust_region_step = {} has no effect under {}: only rtr takes a \
+                     trust-region step it can replace (issue #413)",
+                    self.trust_region_step.label(),
+                    match (&self.global_search, stepper) {
+                        (Some(_), None) => "a search with no polish".to_string(),
+                        (_, Some(kind)) => kind.spec().name.to_string(),
+                        (None, None) => self.optimizer.clone(),
+                    }
                 )));
             }
         }

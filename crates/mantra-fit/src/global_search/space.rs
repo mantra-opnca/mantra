@@ -43,7 +43,7 @@ impl SearchChart for PopulationMetricField<'_> {
     }
 }
 
-use super::request::{CoordinateRange, GlobalSearchRequest, SeedPoint};
+use super::request::{GlobalSearchRequest, SeedPoint};
 
 /// The resolved search space.
 #[derive(Debug, Clone, PartialEq)]
@@ -192,66 +192,24 @@ impl SearchSpace {
             held: Vec::new(),
             full_labels: full_labels.clone(),
         };
+        let context = crate::chart_box::BoxContext {
+            prefix: "global search",
+            verb: "searched",
+        };
+        let chart = crate::chart_box::ChartCoordinates {
+            plan,
+            labels: &full_labels,
+            start: &full_start,
+            units: &units,
+        };
         for coordinate in &request.coordinates {
-            let Some(index) = full_labels
-                .iter()
-                .position(|label| *label == coordinate.label)
-            else {
-                // A parameter relation's dependent (issue #98) is no coordinate; its relation's
-                // source and auxiliary are.
-                let dependent = plan.model.parameters.iter().find(|p| {
-                    plan.is_relation_dependent(&p.id)
-                        && p.domain.coordinate_label(&p.id.0) == coordinate.label
-                });
-                let hint = dependent
-                    .and_then(|p| plan.relation_of(&p.id))
-                    .map(|relation| {
-                        format!(
-                            "; {} is the dependent of parameter relation {}, so search its \
-                             source or auxiliary",
-                            coordinate.label, relation.id.0
-                        )
-                    })
-                    .unwrap_or_default();
-                return Err(MantraError::Validation(format!(
-                    "global search: the model has no coordinate {} (it has: {}){hint}",
-                    coordinate.label,
-                    full_labels.join(", ")
-                )));
-            };
-            let start = full_start[index];
-            let [low, high] = match coordinate.range {
-                CoordinateRange::Absolute(side) => side,
-                CoordinateRange::Offset([low, high]) => [start + low, start + high],
-            };
-            let unit = match (units[index], coordinate.scale) {
-                (ChartUnit::OwnEntry, Some(scale)) => scale,
-                (ChartUnit::OwnEntry, None) => {
-                    return Err(MantraError::Validation(format!(
-                        "global search: unitless_real_coordinate: {} is a real-domain fixed \
-                         effect on the identity chart and has no unit of its own; declare the \
-                         scale it is searched in",
-                        coordinate.label
-                    )))
-                }
-                (ChartUnit::Scale { .. }, Some(_)) => {
-                    return Err(MantraError::Validation(format!(
-                        "global search: {} has a chart unit of its own; a scale is declared only \
-                         for a real-domain fixed effect",
-                        coordinate.label
-                    )))
-                }
-                (ChartUnit::Scale { squared }, None) => {
-                    if !(squared.is_finite() && squared > 0.0) {
-                        return Err(MantraError::Validation(format!(
-                            "global search: the chart unit of {} is not a positive number at \
-                             the package's start ({squared})",
-                            coordinate.label
-                        )));
-                    }
-                    squared.sqrt()
-                }
-            };
+            let crate::chart_box::ResolvedCoordinate {
+                index,
+                low,
+                high,
+                unit,
+                start,
+            } = crate::chart_box::resolve_coordinate(context, &chart, coordinate)?;
             space.labels.push(coordinate.label.clone());
             space.plan_index.push(index);
             space.low.push(low);

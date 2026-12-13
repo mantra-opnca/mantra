@@ -25,7 +25,7 @@ adjoint sensitivities are later slices of the same issue. Nothing here claims th
 | `MODEL` | a `mantra.model-package/v1alpha5` with **no random effect** (`"random_effects": []`): states, parameters, endpoints, residual laws. Conditions are read as covariates. |
 | `PROTOCOL` | `mantra.qsp-protocol/v1alpha1`: context of use, condition covariates and their values, experiments (condition, split, interventions, initial-state policy, requested outputs), endpoint units |
 | `MEASUREMENTS` | `mantra.qsp-measurements/v1alpha1`: one row per measured record, by experiment, replicate, endpoint and time, in one of the four record states |
-| `REQUEST` | `mantra.qsp-calibration-request/v1alpha1`: digests of the three above, the objective and its declarations, held parameters, dependence, failure policy, optimizer, stopping rule (`max_iterations`, and for the cost `predicted_decrease_tolerance`) and optional population search |
+| `REQUEST` | `mantra.qsp-calibration-request/v1alpha1`: digests of the three above, the objective and its declarations, held parameters, dependence, failure policy, optimizer, stopping rule (`max_iterations`, and for the cost `predicted_decrease_tolerance`), `rtr`'s optional `trust_region_step` and optional population search |
 | runtime flags | `--threads`, `--numerical-mode`, solver tolerances: runtime policy, never part of the model or the request, never changing a `strict` result |
 
 A protocol is independent of the model package, so one model can be tested against several
@@ -347,6 +347,20 @@ sensitivities. The result names the optimizer, its stop (`gradient_tolerance`, `
 rejection). `rtr` is unchanged and stays the default; any other optimizer is refused by name. On the
 demonstrator, `fisher`, `natural-gradient` and `rbfgs` reach the trust region's optimum in 8
 iterations and `bfgs` in 40 (`tests/wrc.rs`).
+
+**The conventional trust region** (#413, [`conventional-trust-region.md`](conventional-trust-region.md)).
+The request's `trust_region_step` may turn `rtr` from its Riemannian step to Coleman and Li's
+interior trust region over a declared box of the estimated chart coordinates, with fides's
+acceptance and radius rules. It applies to the local fit and to a search's polishes, and the
+header's optimizer names it (`rtr[trust_region=conventional]`). It is refused by name under any
+other optimizer, a line-search polish included, and for a start outside the box. The
+likelihood objective's fitter refuses it by name for now. The default is `rtr`'s own step,
+unchanged, and serializes to nothing.
+On the Fujita benchmark the step reaches the published optimum from a start every other optimizer
+stalled at only with the gradient computed on the state's own steps:
+`--generic-ode-sensitivity-error-control excluded` (issue #414, a runtime policy, not part of the
+request). With the default, a gradient solve runs out of the step budget at points whose cost
+solves, and the radius collapses at 436.
 
 **When it stops.** The trust region is converged on its own test, a metric gradient norm
 $\lambda=\sqrt{g^\top G^{-1}g}$ below `1e-8` ($G$ its metric), unless the request declares

@@ -71,6 +71,15 @@ pub struct FitConfig {
     /// optimizer: none of them carries the random effects as a state.
     #[serde(default, skip_serializing_if = "LatentCoordinates::is_default")]
     pub latent_coordinates: LatentCoordinates,
+    /// Which step an `rtr` fit takes (issue #413, `docs/conventional-trust-region.md`): `rtr`'s own
+    /// Riemannian step, the default, which serializes to nothing, or the declared conventional
+    /// (Coleman-Li) trust region over a box of chart coordinates. A non-default value is refused by
+    /// name for every other optimizer.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::conventional_trust_region::TrustRegionStep::is_default"
+    )]
+    pub trust_region_step: crate::conventional_trust_region::TrustRegionStep,
     /// The saddle audit and its curvature-guided resets (issue #286): an analysis request, off by
     /// default, when it adds no evaluation and serializes to nothing. A non-default request is
     /// refused by name where it has no implementation.
@@ -175,6 +184,7 @@ impl Default for FitConfig {
             conditional_hessian_flag_below: None,
             covariance_pivot_floor: None,
             latent_coordinates: LatentCoordinates::default(),
+            trust_region_step: Default::default(),
             saddle_audit: crate::SaddleAuditRequest::default(),
             global_search: None,
             group_lasso: None,
@@ -255,6 +265,9 @@ impl FitConfig {
             if !self.latent_coordinates.is_default() {
                 dropped.push("latent_coordinates");
             }
+            if !self.trust_region_step.is_default() {
+                dropped.push("trust_region_step");
+            }
             if !self.fixed_effect_metric.is_default() {
                 dropped.push("fixed_effect_metric");
             }
@@ -293,6 +306,9 @@ impl FitConfig {
                 if !self.latent_coordinates.is_default() {
                     dropped.push("latent_coordinates");
                 }
+                if !self.trust_region_step.is_default() {
+                    dropped.push("trust_region_step");
+                }
                 if !self.fixed_effect_metric.is_default() {
                     dropped.push("fixed_effect_metric");
                 }
@@ -307,6 +323,13 @@ impl FitConfig {
             return Ok(());
         }
         self.stopping.validate_for(family, entry_point)?;
+        if family != crate::OptimizerFamily::TrustRegion && !self.trust_region_step.is_default() {
+            return Err(MantraError::Validation(format!(
+                "trust_region_step = {} has no effect under {entry_point}: only rtr takes a \
+                 trust-region step it can replace (issue #413)",
+                self.trust_region_step.label()
+            )));
+        }
         if family != crate::OptimizerFamily::JointTrustRegion
             && !self.latent_coordinates.is_default()
         {

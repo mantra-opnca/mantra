@@ -274,6 +274,24 @@
         }
       ]
     },
+    "CoordinateScale": {
+      "additionalProperties": false,
+      "description": "The unit an unbounded coordinate with none of its own is stepped in.",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "scale": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "scale"
+      ],
+      "type": "object"
+    },
     "Crossover": {
       "oneOf": [
         {
@@ -1444,6 +1462,53 @@
       ],
       "type": "object"
     },
+    "TrustRegionStep": {
+      "description": "Which step an `rtr` fit takes (issue #413). An analysis request; the default, `rtr`'s own\nRiemannian step, serializes to nothing.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`rtr`'s step: the truncated conjugate-gradient solve of the trust-region subproblem in the\nfit's own metric.",
+          "properties": {
+            "kind": {
+              "const": "riemannian",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Coleman and Li's interior trust region over a declared box, in chart units.",
+          "properties": {
+            "bounds": {
+              "description": "The bounded coordinates, each with its box in chart coordinates (the population search's\n`CoordinateBox`: a label as `mantra explore` names it, an `absolute` or `offset` range, and\nthe scale of a coordinate with no unit of its own). Every coordinate not named is unbounded.",
+              "items": {
+                "$ref": "#/$defs/CoordinateBox"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "conventional",
+              "type": "string"
+            },
+            "scales": {
+              "description": "The unit of each unbounded coordinate that has none of its own (a `real`-domain fixed\neffect on the identity chart). Such a coordinate named nowhere is refused.",
+              "items": {
+                "$ref": "#/$defs/CoordinateScale"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "VarianceMeaning": {
       "description": "What the weights mean, which decides what is reported beyond the estimate.",
       "oneOf": [
@@ -1560,6 +1625,10 @@
     },
     "schema_version": {
       "const": "mantra.qsp-calibration-request/v1alpha1"
+    },
+    "trust_region_step": {
+      "$ref": "#/$defs/TrustRegionStep",
+      "description": "Which step `rtr` takes (issue #413, `docs/conventional-trust-region.md`): its own Riemannian\nstep, the default, which serializes to nothing, or the declared conventional (Coleman-Li)\ntrust region over a box of the estimated chart coordinates. Read by `rtr` alone, for either\nobjective and for a search's polishes; refused by name with any other optimizer."
     }
   },
   "required": [

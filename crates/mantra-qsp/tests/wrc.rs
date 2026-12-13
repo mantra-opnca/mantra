@@ -660,3 +660,182 @@ fn package_start(package: &ModelPackage, labels: &[String]) -> Vec<f64> {
         .map(|label| values[all.iter().position(|l| l == label).unwrap()])
         .collect()
 }
+
+/// The cost's estimated chart coordinates, as a fit of it reports them.
+fn estimated_coordinates() -> Vec<String> {
+    let mut request = wrc_request();
+    request.max_iterations = Some(0);
+    fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &request,
+        &threads(1),
+    )
+    .unwrap()
+    .wrc
+    .unwrap()
+    .estimated_coordinates
+}
+
+/// A request whose `rtr` takes the conventional trust region over `bounds`.
+fn conventional(bounds: Value) -> QspCalibrationRequest {
+    let mut request: Value = serde_json::from_slice(&read("request-wrc.json")).unwrap();
+    request["trust_region_step"] = json!({ "kind": "conventional", "bounds": bounds });
+    request["max_iterations"] = json!(400);
+    serde_json::from_value(request).unwrap()
+}
+
+/// `trust_region_step = conventional` turns the cost's `rtr` from its Riemannian step to the
+/// conventional (Coleman-Li) one over the declared box (issue #413): the header names it, every
+/// iteration is one of its proposals (`tcg` would be the Riemannian step, were the option
+/// ignored), it reaches the Riemannian fit's optimum where no side binds, and its result is the
+/// same bytes at any thread count.
+#[test]
+fn the_conventional_trust_region_fits_the_cost() {
+    let bounds: Vec<Value> = estimated_coordinates()
+        .iter()
+        .map(|label| json!({ "label": label, "range": { "offset": [-10.0, 10.0] } }))
+        .collect();
+    let request = conventional(Value::Array(bounds));
+    let run = |n: usize| {
+        fit(
+            &package(),
+            &protocol(),
+            &measurements(),
+            &request,
+            &threads(n),
+        )
+        .unwrap()
+    };
+    let result = run(1);
+    assert_eq!(result.header.optimizer, "rtr[trust_region=conventional]");
+    let wrc = result.wrc.as_deref().unwrap();
+    assert!(wrc.converged, "{:?}", wrc.reason);
+    assert!(!wrc.iterations.is_empty());
+    for iteration in &wrc.iterations {
+        assert!(
+            ["subspace", "gradient", "truncated"].contains(&iteration.subproblem.as_str()),
+            "{}",
+            iteration.subproblem
+        );
+    }
+    let mut riemannian = wrc_request();
+    riemannian.max_iterations = Some(400);
+    let optimum = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &riemannian,
+        &threads(1),
+    )
+    .unwrap()
+    .total
+    .unwrap();
+    let total = result.total.unwrap();
+    assert!(
+        (total - optimum).abs() <= 1e-6 * optimum,
+        "{total} vs {optimum}"
+    );
+    let bytes = serde_json::to_vec(&result).unwrap();
+    assert_eq!(bytes, serde_json::to_vec(&run(2)).unwrap());
+    assert_eq!(bytes, serde_json::to_vec(&run(8)).unwrap());
+}
+
+/// A side that cuts off the optimum holds the fit inside the box: the coordinate ends just
+/// inside its side, never past it, at a cost above the unconstrained optimum.
+#[test]
+fn a_side_that_binds_holds_the_fit_inside_the_box() {
+    let labels = estimated_coordinates();
+    let mut riemannian = wrc_request();
+    riemannian.max_iterations = Some(400);
+    let free = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &riemannian,
+        &threads(1),
+    )
+    .unwrap();
+    let free_wrc = free.wrc.as_deref().unwrap();
+    let start = package_start(&package(), &labels);
+    let fitted: Vec<f64> = free_wrc
+        .iterations
+        .iter()
+        .rev()
+        .find(|i| i.accepted)
+        .and_then(|i| i.trial_natural.clone())
+        .unwrap();
+    assert_eq!(fitted.len(), labels.len());
+    // The first coordinate that moved from its start: its side is put halfway there.
+    let (index, _) = fitted
+        .iter()
+        .zip(&start)
+        .enumerate()
+        .map(|(i, (f, s))| (i, (f - s).abs()))
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .unwrap();
+    let side = 0.5 * (start[index] + fitted[index]);
+    let range = if fitted[index] > start[index] {
+        json!({ "absolute": [start[index] - 10.0, side] })
+    } else {
+        json!({ "absolute": [side, start[index] + 10.0] })
+    };
+    let request = conventional(json!([{ "label": labels[index], "range": range }]));
+    let result = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &request,
+        &threads(1),
+    )
+    .unwrap();
+    let wrc = result.wrc.as_deref().unwrap();
+    let last = wrc
+        .iterations
+        .iter()
+        .rev()
+        .find(|i| i.accepted)
+        .and_then(|i| i.trial_natural.clone())
+        .unwrap();
+    let inside = if fitted[index] > start[index] {
+        side - last[index]
+    } else {
+        last[index] - side
+    };
+    assert!((0.0..1e-3).contains(&inside), "{inside}");
+    assert!(result.total.unwrap() > free.total.unwrap());
+}
+
+/// Only `rtr` takes a trust-region step: under a line-search optimizer the option is refused by
+/// name, as is a start outside the box, which is never clipped.
+#[test]
+fn the_conventional_step_is_refused_where_it_cannot_be_taken() {
+    let labels = estimated_coordinates();
+    let mut request = conventional(json!([]));
+    request.optimizer = "lbfgs".into();
+    let error = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &request,
+        &threads(1),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("trust_region_step = conventional") && error.contains("lbfgs"),
+        "{error}"
+    );
+    let outside = conventional(json!([{ "label": labels[0], "range": { "offset": [1.0, 2.0] } }]));
+    let error = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &outside,
+        &threads(1),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("start_outside_box"), "{error}");
+}

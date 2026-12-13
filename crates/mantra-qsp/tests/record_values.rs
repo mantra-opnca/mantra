@@ -175,7 +175,7 @@ fn oracle(
             };
             let sd = sd(index, &row.endpoint);
             let z = (value - prediction.prediction) / sd;
-            total += 0.5 * z * z + sd.ln() + 0.5 * LN_2PI;
+            total += 0.5 * z * z + mantra_types::math::ln(sd) + 0.5 * LN_2PI;
             scored += 1;
         }
     }

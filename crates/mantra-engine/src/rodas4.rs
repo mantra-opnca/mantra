@@ -68,11 +68,6 @@ use crate::telemetry;
 
 pub(crate) const STAGES: usize = 6;
 
-/// Deterministic (not wall-clock) safety valve mirroring `ode.rs::GENERIC_ODE_STEP_BUDGET`: the
-/// maximum number of *accepted* steps a single `drive_rodas4_run` call may take before it fails
-/// rather than looping indefinitely on a pathological trial point.
-pub(crate) const RODAS4_STEP_BUDGET: usize = 5_000;
-
 /// Smallest step size this stepper will attempt before giving up and reporting
 /// `MinimumStepSizeReached`, relative to the total remaining integration distance. Prevents an
 /// infinite accept/reject shrink loop on a stage matrix that stays singular (or an error estimate
@@ -776,6 +771,7 @@ pub(crate) fn drive_rodas4_run<Rhs, LS>(
     physical_count: usize,
     solve_order: telemetry::SolveOrder,
     non_autonomous: bool,
+    budget: usize,
 ) -> Result<Vec<Rhs::V>>
 where
     Rhs: NonLinearOpJacobian<T = f64>,
@@ -795,6 +791,7 @@ where
         solve_order,
         non_autonomous,
         None,
+        budget,
     )
 }
 
@@ -814,6 +811,7 @@ pub(crate) fn drive_rodas4_run_watched<Rhs, LS>(
     solve_order: telemetry::SolveOrder,
     non_autonomous: bool,
     dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
+    budget: usize,
 ) -> Result<Vec<Rhs::V>>
 where
     Rhs: NonLinearOpJacobian<T = f64>,
@@ -841,6 +839,7 @@ where
         &mut rejected_attempts,
         non_autonomous,
         dense,
+        budget,
     );
 
     // Recorded whether the run finished or failed (issue #14). Every attempt, accepted or
@@ -899,6 +898,7 @@ fn rodas4_steps<Rhs, LS>(
     rejected_attempts: &mut u64,
     non_autonomous: bool,
     mut dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
+    budget: usize,
 ) -> Result<Vec<Rhs::V>>
 where
     Rhs: NonLinearOpJacobian<T = f64>,
@@ -940,16 +940,16 @@ where
 
     while t < t_stop {
         *accepted_steps += 1;
-        if *accepted_steps as usize > RODAS4_STEP_BUDGET {
+        if *accepted_steps as usize > budget {
             return Err(MantraError::OdeSolverFailure {
                 kind: OdeSolverFailureKind::StepBudgetExceeded,
                 message: format!(
-                    "rodas4 solve exceeded the {RODAS4_STEP_BUDGET}-step budget without \
+                    "rodas4 solve exceeded the {budget}-step budget without \
                      reaching the target time"
                 ),
             });
         }
-        let mut rejects_budget = RODAS4_STEP_BUDGET;
+        let mut rejects_budget = budget;
         let step = attempt_step::<Rhs, LS>(
             rhs_op,
             n,

@@ -4,6 +4,7 @@ mod accepted_point_stop;
 mod block_evaluations;
 mod common_subject_sums;
 mod config_text;
+mod conventional_trust_region;
 mod converged_start;
 mod coordinates;
 mod descent_directions;

@@ -30060,6 +30060,67 @@ pub struct GenericOdeTolerances {
     #[serde(default, skip_serializing_if = "StateAtol::is_empty")]
     #[schemars(with = "BTreeMap<String, f64>")]
     pub state_atol: StateAtol,
+    /// The most steps one drive of an integrator may take before it fails by name as
+    /// `StepBudgetExceeded` (issue #414): accepted steps, counted per drive. It is also how many
+    /// Newton-iteration failures one solve, and error-test failures one implicit step, may meet
+    /// before diffsol stops it. A step count, never a wall-clock limit, so the same inputs pass
+    /// or fail the same way on any machine. Default `5000`, the budget every solve ran under
+    /// before it could be declared; omitted from a serialized policy at its default. A trial
+    /// point that fails it is refused, and stays in its fit's trace with the reason.
+    #[serde(
+        default = "default_generic_ode_step_budget",
+        skip_serializing_if = "is_default_generic_ode_step_budget"
+    )]
+    pub step_budget: usize,
+    /// Whether the forward sensitivities of a first-order solve take part in its step-size control
+    /// (issue #414; CVODES's `errconS`). `included`, the default, tests each step's local error on
+    /// the state and its sensitivities alike. `excluded` tests it on the state alone: the
+    /// sensitivities are carried along the steps the state's error test chose, as
+    /// forward-mode differentiation through a solver carries them, so the derivative is that of the
+    /// computed solution and a first-order solve takes the value solve's steps instead of the many
+    /// more a fast-varying sensitivity asks for. It applies to the first-order solves of the diffsol
+    /// steppers (`bdf`, `esdirk34`, `tsit45`); `rodas4` and `rodas4_jet` already test the state
+    /// alone, and the second- and higher-order solves, whose derivative slots are part of a widened
+    /// state, keep their error test over every slot (`deriv_atol_factor` is their lever). The
+    /// sensitivities' own accuracy is then not controlled: a derivative is as good as the state's
+    /// steps make it. Omitted from a serialized policy at its default.
+    #[serde(default, skip_serializing_if = "SensitivityErrorControl::is_included")]
+    pub sensitivity_error_control: SensitivityErrorControl,
+}
+
+/// Whether forward sensitivities take part in a first-order solve's step-size control; see
+/// [`GenericOdeTolerances::sensitivity_error_control`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SensitivityErrorControl {
+    /// The state and its sensitivities are tested alike.
+    #[default]
+    Included,
+    /// The state alone is tested; the sensitivities follow its steps.
+    Excluded,
+}
+
+impl SensitivityErrorControl {
+    pub const NAMES: [&'static str; 2] = ["included", "excluded"];
+
+    pub fn is_included(&self) -> bool {
+        *self == Self::Included
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Included => "included",
+            Self::Excluded => "excluded",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "included" => Some(Self::Included),
+            "excluded" => Some(Self::Excluded),
+            _ => None,
+        }
+    }
 }
 
 /// The per-state absolute tolerances of [`GenericOdeTolerances::state_atol`], sorted by state id.
@@ -30145,6 +30206,16 @@ impl<'de> Deserialize<'de> for StateAtol {
 pub const DEFAULT_GENERIC_ODE_RTOL: f64 = 1e-8;
 pub const DEFAULT_GENERIC_ODE_ATOL: f64 = 1e-10;
 pub const DEFAULT_GENERIC_ODE_DERIV_ATOL_FACTOR: f64 = 1e2;
+/// The default [`GenericOdeTolerances::step_budget`] (issue #414).
+pub const DEFAULT_GENERIC_ODE_STEP_BUDGET: usize = 5_000;
+
+fn default_generic_ode_step_budget() -> usize {
+    DEFAULT_GENERIC_ODE_STEP_BUDGET
+}
+
+fn is_default_generic_ode_step_budget(budget: &usize) -> bool {
+    *budget == DEFAULT_GENERIC_ODE_STEP_BUDGET
+}
 
 fn default_generic_ode_rtol() -> f64 {
     DEFAULT_GENERIC_ODE_RTOL
@@ -30165,6 +30236,8 @@ impl Default for GenericOdeTolerances {
             atol: DEFAULT_GENERIC_ODE_ATOL,
             deriv_atol_factor: DEFAULT_GENERIC_ODE_DERIV_ATOL_FACTOR,
             state_atol: StateAtol::default(),
+            step_budget: DEFAULT_GENERIC_ODE_STEP_BUDGET,
+            sensitivity_error_control: SensitivityErrorControl::Included,
         }
     }
 }
@@ -30198,6 +30271,11 @@ impl GenericOdeTolerances {
 are never tolerated more tightly than value slots), got {}",
                 self.deriv_atol_factor
             )));
+        }
+        if self.step_budget == 0 {
+            return Err(MantraError::Validation(
+                "generic_ode step_budget must be at least 1 step, got 0".into(),
+            ));
         }
         for (state, atol) in self.state_atol.iter() {
             if !(atol.is_finite() && atol > 0.0) {
@@ -30871,6 +30949,67 @@ mod tests {
         assert_eq!(explicit.second_order, GenericOdeSolverMethod::Bdf);
         assert_eq!(explicit.value_only, GenericOdeSolverMethod::Auto);
         assert_eq!(explicit.first_order, GenericOdeSolverMethod::Bdf);
+    }
+
+    #[test]
+    fn a_declared_step_budget_is_serialized_only_when_it_is_not_the_default() {
+        let default = GenericOdeSolverPolicy::default();
+        assert_eq!(default.tolerances.step_budget, 5_000);
+        let text = serde_json::to_string(&default).unwrap();
+        assert!(!text.contains("step_budget"), "{text}");
+        let declared: GenericOdeSolverPolicy =
+            serde_json::from_str(r#"{"tolerances":{"step_budget":200000}}"#).unwrap();
+        assert_eq!(declared.tolerances.step_budget, 200_000);
+        assert_eq!(
+            (declared.tolerances.rtol, declared.tolerances.atol),
+            (1e-8, 1e-10)
+        );
+        let again: GenericOdeSolverPolicy =
+            serde_json::from_str(&serde_json::to_string(&declared).unwrap()).unwrap();
+        assert_eq!(again, declared);
+        declared.tolerances.validate().unwrap();
+        let zero = GenericOdeTolerances {
+            step_budget: 0,
+            ..GenericOdeTolerances::default()
+        };
+        assert!(zero
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("step_budget"));
+    }
+
+    #[test]
+    fn sensitivity_error_control_is_serialized_only_when_it_is_excluded() {
+        let default = GenericOdeSolverPolicy::default();
+        assert_eq!(
+            default.tolerances.sensitivity_error_control,
+            SensitivityErrorControl::Included
+        );
+        let text = serde_json::to_string(&default).unwrap();
+        assert!(!text.contains("sensitivity_error_control"), "{text}");
+        let excluded: GenericOdeSolverPolicy =
+            serde_json::from_str(r#"{"tolerances":{"sensitivity_error_control":"excluded"}}"#)
+                .unwrap();
+        assert_eq!(
+            excluded.tolerances.sensitivity_error_control,
+            SensitivityErrorControl::Excluded
+        );
+        let text = serde_json::to_string(&excluded).unwrap();
+        assert!(
+            text.contains(r#""sensitivity_error_control":"excluded""#),
+            "{text}"
+        );
+        assert!(serde_json::from_str::<GenericOdeSolverPolicy>(
+            r#"{"tolerances":{"sensitivity_error_control":"partial"}}"#
+        )
+        .is_err());
+        for name in SensitivityErrorControl::NAMES {
+            assert_eq!(
+                SensitivityErrorControl::from_name(name).unwrap().name(),
+                name
+            );
+        }
     }
 
     #[test]

@@ -20,7 +20,7 @@ use mantra_engine::prior_whitened_curvature::BlockCurvature;
 use mantra_engine::solve_cholesky;
 use mantra_manifolds::MatrixFreeOperator;
 use mantra_model::ExecutableModelPlan;
-use mantra_types::Result;
+use mantra_types::{MantraError, Result};
 
 /// The objective a trust-region fit minimizes, at its current accepted point.
 ///
@@ -149,6 +149,13 @@ pub(crate) fn run_trust_region_for<P: TrustRegionProblem>(
 ) -> Result<TrustRegionOutcome> {
     use crate::episode::EpisodeStop;
     config.validate_for(OptimizerFamily::TrustRegion, "run_trust_region")?;
+    if !config.trust_region_step.is_default() {
+        return Err(MantraError::Unsupported(format!(
+            "trust_region_step = {} is taken by rtr_core's fits (WeightedResidualCost); a \
+             population fitter's trust region does not take it (issue #413)",
+            config.trust_region_step.label()
+        )));
+    }
     let (mut grad_riemann, mut grad_norm) = riemannian_gradient(problem)?;
 
     let (delta_min, delta_max) = config.stopping.radius_bounds();

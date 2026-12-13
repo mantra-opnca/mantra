@@ -67,9 +67,7 @@ use mantra_model::{
 };
 use mantra_types::{MantraError, OdeSolverFailureKind, Result, SemanticId};
 
-use crate::rodas4::{
-    FD_RELATIVE_STEP, FD_STEP_FLOOR, MIN_RELATIVE_STEP, RODAS4, RODAS4_STEP_BUDGET, STAGES,
-};
+use crate::rodas4::{FD_RELATIVE_STEP, FD_STEP_FLOOR, MIN_RELATIVE_STEP, RODAS4, STAGES};
 use crate::telemetry;
 
 /// Guards against a literally-zero (or denormal-underflow) pivot. `rodas4.rs`'s dense f64
@@ -685,6 +683,7 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
     rtol: f64,
     atol: &[f64],
     solve_order: telemetry::SolveOrder,
+    budget: usize,
 ) -> Result<Vec<Vec<T>>> {
     if targets.is_empty() {
         return Ok(Vec::new());
@@ -769,16 +768,16 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
 
         while t < t_stop {
             accepted_steps += 1;
-            if accepted_steps as usize > RODAS4_STEP_BUDGET {
+            if accepted_steps as usize > budget {
                 return Err(MantraError::OdeSolverFailure {
                     kind: OdeSolverFailureKind::StepBudgetExceeded,
                     message: format!(
-                        "rodas4_jet solve exceeded the {RODAS4_STEP_BUDGET}-step budget without \
+                        "rodas4_jet solve exceeded the {budget}-step budget without \
                          reaching the target time"
                     ),
                 });
             }
-            let mut rejects_budget = RODAS4_STEP_BUDGET;
+            let mut rejects_budget = budget;
             let step = attempt_jet_step(
                 &mut rhs,
                 &y,

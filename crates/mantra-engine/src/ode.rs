@@ -167,7 +167,39 @@ type SharedBlockSparseLS = SharedBlockLU<HigherOrderM>;
 /// point), never on a legitimately-slower-but-fine one. A step-count budget (rather than a
 /// wall-clock one) keeps `RuntimePolicy::deterministic` meaningful: the same inputs always accept
 /// or reject the same way, independent of machine load.
-const GENERIC_ODE_STEP_BUDGET: usize = 5_000;
+///
+/// This is the default of the declared budget, `GenericOdeTolerances::step_budget` (issue #414),
+/// which every drive and [`generic_ode_solver_options`] read from the solve's runtime policy.
+#[cfg(test)]
+const GENERIC_ODE_STEP_BUDGET: usize = mantra_model::DEFAULT_GENERIC_ODE_STEP_BUDGET;
+
+/// The forward-sensitivity tolerances of a first-order solve, set only where the sensitivities
+/// take part in its step-size control (`GenericOdeTolerances::sensitivity_error_control`, issue
+/// #414). diffsol counts them in a step's error test exactly when both are set.
+trait SensitivityTolerances: Sized {
+    fn sensitivity_tolerances(
+        self,
+        control: mantra_model::SensitivityErrorControl,
+        rtol: f64,
+        atol: Vec<f64>,
+    ) -> Self;
+}
+
+impl<M: diffsol::Matrix<T = f64>, A, B, C, D, E, F> SensitivityTolerances
+    for diffsol::OdeBuilder<M, A, B, C, D, E, F>
+{
+    fn sensitivity_tolerances(
+        self,
+        control: mantra_model::SensitivityErrorControl,
+        rtol: f64,
+        atol: Vec<f64>,
+    ) -> Self {
+        match control {
+            mantra_model::SensitivityErrorControl::Included => self.sens_rtol(rtol).sens_atol(atol),
+            mantra_model::SensitivityErrorControl::Excluded => self,
+        }
+    }
+}
 
 /// Issue #131: diffsol's step-size controller leaves `h` unchanged in the dead-zone
 /// `[max_timestep_shrink, min_timestep_growth]` (`OdeSolverOptions` doc comment,
@@ -226,8 +258,8 @@ const GENERIC_ODE_MIN_TIMESTEP: f64 = 1e-30;
 /// default. That is a budget, not a sign of divergence: the second- and higher-order solves hand
 /// an implicit stepper a block-diagonal Jacobian, so a failure followed by a smaller step is
 /// routine there (3 to 45 a run on the fixture of the issue), and a long run was stopped for
-/// retries spread over a thousand steps. A solve may now retry as often as it may step
-/// ([`GENERIC_ODE_STEP_BUDGET`]). One that cannot converge at any step size still ends inside a
+/// retries spread over a thousand steps. A solve may now retry as often as it may step (the
+/// declared step budget, `GenericOdeTolerances::step_budget`). One that cannot converge at any step size still ends inside a
 /// single step: each further failure shrinks the step by 0.3, down to the minimum step size.
 ///
 /// diffsol also stops a step that fails its error test forty times in a row. A step that has
@@ -240,15 +272,16 @@ const GENERIC_ODE_MIN_TIMESTEP: f64 = 1e-30;
 fn generic_ode_solver_options<Eqn: OdeEquations<T = f64>>(
     problem: &mut OdeSolverProblem<Eqn>,
     method: GenericOdeSolverMethod,
+    budget: usize,
 ) {
     narrow_quiet_tail_growth_deadzone(problem, method);
-    problem.ode_options.max_nonlinear_solver_failures = GENERIC_ODE_STEP_BUDGET;
+    problem.ode_options.max_nonlinear_solver_failures = budget;
     problem.ode_options.min_timestep = GENERIC_ODE_MIN_TIMESTEP;
     if matches!(
         method,
         GenericOdeSolverMethod::Bdf | GenericOdeSolverMethod::Esdirk34
     ) {
-        problem.ode_options.max_error_test_failures = GENERIC_ODE_STEP_BUDGET;
+        problem.ode_options.max_error_test_failures = budget;
     }
 }
 
@@ -372,7 +405,7 @@ const AUTO_PACE_WINDOW: usize = 250;
 /// [`AUTO_PACE_WINDOW`] steps.
 ///
 /// An explicit stepper on a stiff model is held by stability to a pace that does not pick up, so
-/// its attempt used to run all [`GENERIC_ODE_STEP_BUDGET`] steps on every solve before the
+/// its attempt used to run all of its step budget on every solve before the
 /// implicit stepper took over: about 60% of a default fit's time on the stiff fixtures of issue
 /// #270. An attempt that does finish starts slower than it ends, which is what the margin is for.
 /// Over twelve fits of nine models, no attempt that finished ever needed more than 5.2 times its
@@ -384,14 +417,17 @@ const AUTO_PACE_SHORTFALL: f64 = 20.0;
 /// attempt of an `Auto` solve, against its own pace.
 struct StepCount {
     taken: usize,
+    /// The declared step budget (`GenericOdeTolerances::step_budget`, issue #414).
+    budget: usize,
     /// How far the run had come at the last look, when the attempt is paced.
     paced_from: Option<f64>,
 }
 
 impl StepCount {
-    fn start() -> Self {
+    fn start(budget: usize) -> Self {
         Self {
             taken: 0,
+            budget,
             paced_from: ExplicitAttemptOfAuto::is_running().then_some(0.0),
         }
     }
@@ -399,14 +435,15 @@ impl StepCount {
     /// Counts a step that left the run `covered` of the way to `horizon`.
     fn take(&mut self, covered: f64, horizon: f64) -> Result<()> {
         self.taken += 1;
-        let out_of_budget = self.taken > GENERIC_ODE_STEP_BUDGET;
+        let budget = self.budget;
+        let out_of_budget = self.taken > budget;
         // No look on the budget's last step: nothing is left to judge, and the next call may be
         // the one that arrives.
-        let too_slow = self.taken < GENERIC_ODE_STEP_BUDGET
+        let too_slow = self.taken < budget
             && self.taken.is_multiple_of(AUTO_PACE_WINDOW)
             && self.paced_from.as_mut().is_some_and(|from| {
                 let recent = (covered - std::mem::replace(from, covered)) / AUTO_PACE_WINDOW as f64;
-                let needed = (horizon - covered) / (GENERIC_ODE_STEP_BUDGET - self.taken) as f64;
+                let needed = (horizon - covered) / (budget - self.taken) as f64;
                 needed > AUTO_PACE_SHORTFALL * recent
             });
         if !(out_of_budget || too_slow) {
@@ -420,13 +457,13 @@ impl StepCount {
             message: if too_slow {
                 format!(
                     "generic_ode explicit attempt given up after {} steps: reaching the target \
-                     time inside the {GENERIC_ODE_STEP_BUDGET}-step budget would take more than \
+                     time inside the {budget}-step budget would take more than \
                      {AUTO_PACE_SHORTFALL} times its recent pace",
                     self.taken
                 )
             } else {
                 format!(
-                    "generic_ode solve exceeded the {GENERIC_ODE_STEP_BUDGET}-step \
+                    "generic_ode solve exceeded the {budget}-step \
                      budget without reaching the target time"
                 )
             },
@@ -814,6 +851,7 @@ fn read_at_stop(target: f64, reached: f64, step: f64) -> Result<bool> {
 /// estimated inside the segment ([`keep_first_probe_inside`]).
 fn drive_generic_ode_segment<'a, Eqn, S>(
     solver: &mut S,
+    budget: usize,
     base_time: f64,
     dt: f64,
     reads_time: bool,
@@ -822,7 +860,7 @@ where
     Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
     S: StepSolution<'a, Eqn>,
 {
-    drive_generic_ode_segment_watched(solver, base_time, dt, reads_time, |_| {}, None)
+    drive_generic_ode_segment_watched(solver, budget, base_time, dt, reads_time, |_| {}, None)
 }
 
 /// diffsol's first step, estimated again inside the solve where the right-hand side reads time
@@ -919,6 +957,7 @@ where
 /// `dense` (issue #326) every accepted step, the last one included, with the stepper's dense output.
 fn drive_generic_ode_segment_watched<'a, Eqn, S>(
     solver: &mut S,
+    budget: usize,
     base_time: f64,
     dt: f64,
     reads_time: bool,
@@ -935,7 +974,7 @@ where
     solver
         .set_stop_time(dt)
         .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
-    let mut steps = StepCount::start();
+    let mut steps = StepCount::start(budget);
     let mut rollback = DomainRollback::start(solver, false)?;
     // Where the step being taken starts, for `dense`.
     let mut previous = solver.state().t;
@@ -947,7 +986,7 @@ where
                 None => ControlFlow::Continue(stopped),
             },
             Err(error) => {
-                steps = StepCount::start();
+                steps = StepCount::start(budget);
                 ControlFlow::Break(rollback.failed(solver, error)?)
             }
         };
@@ -1010,6 +1049,7 @@ where
 /// `OdeStateHigherOrder`).
 fn drive_generic_ode_run<'a, Eqn, S, R>(
     solver: &mut S,
+    budget: usize,
     remaining_targets: &[f64],
     base_time: f64,
     last_dt: f64,
@@ -1021,6 +1061,7 @@ where
 {
     drive_generic_ode_run_watched(
         solver,
+        budget,
         remaining_targets,
         base_time,
         last_dt,
@@ -1032,8 +1073,10 @@ where
 
 /// [`drive_generic_ode_run`], with `after_step` shown the solver after every internal step and
 /// `dense` (issue #326) every accepted step, the last one included, with the stepper's dense output.
+#[allow(clippy::too_many_arguments)]
 fn drive_generic_ode_run_watched<'a, Eqn, S, R>(
     solver: &mut S,
+    budget: usize,
     remaining_targets: &[f64],
     base_time: f64,
     last_dt: f64,
@@ -1050,7 +1093,7 @@ where
     solver
         .set_stop_time(last_dt)
         .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
-    let mut steps = StepCount::start();
+    let mut steps = StepCount::start(budget);
     let mut rollback = DomainRollback::start(solver, false)?;
     // Where the step being taken starts, for `dense`.
     let mut previous = solver.state().t;
@@ -1062,7 +1105,7 @@ where
                 None => ControlFlow::Continue(stopped),
             },
             Err(error) => {
-                steps = StepCount::start();
+                steps = StepCount::start(budget);
                 ControlFlow::Break(rollback.failed(solver, error)?)
             }
         };
@@ -1168,6 +1211,7 @@ where
 #[allow(clippy::type_complexity)]
 fn drive_generic_ode_sensitivity_run<'a, Eqn, S>(
     solver: &mut S,
+    budget: usize,
     t_eval: &[f64],
     reads_time: bool,
 ) -> Result<(
@@ -1199,7 +1243,7 @@ where
     // The same step budget as every other drive (`GENERIC_ODE_STEP_BUDGET`): diffsol's own
     // loop, which this one ports, has none, and a residual cost's polish from a wide start once
     // spent hours in one such solve.
-    let mut steps = StepCount::start();
+    let mut steps = StepCount::start(budget);
     let mut rollback = DomainRollback::start(solver, true)?;
     let mut col = 0;
     loop {
@@ -1210,7 +1254,7 @@ where
                 None => ControlFlow::Continue(stopped),
             },
             Err(error) => {
-                steps = StepCount::start();
+                steps = StepCount::start(budget);
                 ControlFlow::Break(rollback.failed(solver, error)?)
             }
         };
@@ -1276,6 +1320,7 @@ where
 #[allow(clippy::type_complexity)]
 fn drive_checkpointed_forward_run<'a, Eqn, S>(
     solver: &mut S,
+    budget: usize,
     times: &[f64],
 ) -> Result<(
     diffsol::CheckpointingPath<Eqn, S::State>,
@@ -1322,7 +1367,7 @@ outputs read from the state"
     let (mut ts, mut ys, mut ydots) = (Vec::new(), Vec::new(), Vec::new());
     sample(solver, &mut ts, &mut ys, &mut ydots);
     let mut steps_since_checkpoint = 0;
-    let mut steps = StepCount::start();
+    let mut steps = StepCount::start(budget);
     loop {
         let stopped = solver.step().map_err(failure)?;
         match stopped {
@@ -2445,13 +2490,16 @@ fn solve_ode_segment(
         .p(p)
         .rtol(rtol)
         .atol(tolerances.atol_for_states(&ode.compartments)?)
-        .sens_rtol(rtol)
-        .sens_atol(tolerances.atol_for_states(&ode.compartments)?)
+        .sensitivity_tolerances(
+            tolerances.sensitivity_error_control,
+            rtol,
+            tolerances.atol_for_states(&ode.compartments)?,
+        )
         .rhs_sens_implicit(rhs, jac, sens)
         .init_sens(init, init_sens, n)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    generic_ode_solver_options(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method, tolerances.step_budget);
 
     let build_compartments = |y_mat: &M, sens_mats: &[M]| -> Vec<ForwardValue> {
         crate::step_trace::record_output_state(state.time + dt, n, |i| y_mat.get_index(i, 0));
@@ -2476,7 +2524,12 @@ fn solve_ode_segment(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             let (y_mat, sens_mats) = recorded(
-                drive_generic_ode_sensitivity_run(&mut solver, &[dt], reads_time),
+                drive_generic_ode_sensitivity_run(
+                    &mut solver,
+                    tolerances.step_budget,
+                    &[dt],
+                    reads_time,
+                ),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 1,
@@ -2493,7 +2546,12 @@ fn solve_ode_segment(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             let (y_mat, sens_mats) = recorded(
-                drive_generic_ode_sensitivity_run(&mut solver, &[dt], reads_time),
+                drive_generic_ode_sensitivity_run(
+                    &mut solver,
+                    tolerances.step_budget,
+                    &[dt],
+                    reads_time,
+                ),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 1,
@@ -2510,7 +2568,12 @@ fn solve_ode_segment(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             let (y_mat, sens_mats) = recorded(
-                drive_generic_ode_sensitivity_run(&mut solver, &[dt], reads_time),
+                drive_generic_ode_sensitivity_run(
+                    &mut solver,
+                    tolerances.step_budget,
+                    &[dt],
+                    reads_time,
+                ),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 1,
@@ -2648,6 +2711,7 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
                 n,
                 telemetry::SolveOrder::First,
                 rhs_reads_time(ode, smooth),
+                tolerances.step_budget,
             )?;
             (0..n)
                 .map(|i| {
@@ -2673,6 +2737,7 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
                 rtol,
                 &tolerances.atol_for_states(&ode.compartments)?,
                 telemetry::SolveOrder::First,
+                tolerances.step_budget,
             )?;
             results
                 .into_iter()
@@ -3012,13 +3077,16 @@ fn solve_ode_run(
         .p(p)
         .rtol(rtol)
         .atol(tolerances.atol_for_states(&ode.compartments)?)
-        .sens_rtol(rtol)
-        .sens_atol(tolerances.atol_for_states(&ode.compartments)?)
+        .sensitivity_tolerances(
+            tolerances.sensitivity_error_control,
+            rtol,
+            tolerances.atol_for_states(&ode.compartments)?,
+        )
         .rhs_sens_implicit(rhs, jac, sens)
         .init_sens(init, init_sens, n)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    generic_ode_solver_options(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method, tolerances.step_budget);
 
     let mut results: Vec<OdeState> = Vec::with_capacity(targets.len());
     let mut next_idx = 0usize;
@@ -3067,7 +3135,7 @@ fn solve_ode_run(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             let (y_mat, sens_mats) = recorded(
-                drive_generic_ode_sensitivity_run(&mut solver, &dts, false),
+                drive_generic_ode_sensitivity_run(&mut solver, tolerances.step_budget, &dts, false),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 targets.len(),
@@ -3084,7 +3152,7 @@ fn solve_ode_run(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             let (y_mat, sens_mats) = recorded(
-                drive_generic_ode_sensitivity_run(&mut solver, &dts, false),
+                drive_generic_ode_sensitivity_run(&mut solver, tolerances.step_budget, &dts, false),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 targets.len(),
@@ -3101,7 +3169,7 @@ fn solve_ode_run(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             let (y_mat, sens_mats) = recorded(
-                drive_generic_ode_sensitivity_run(&mut solver, &dts, false),
+                drive_generic_ode_sensitivity_run(&mut solver, tolerances.step_budget, &dts, false),
                 telemetry::SolveOrder::First,
                 n * (1 + dimension),
                 targets.len(),
@@ -3205,6 +3273,7 @@ fn solve_ode_run(
                 n,
                 telemetry::SolveOrder::First,
                 false,
+                tolerances.step_budget,
             )?;
             raw.iter()
                 .zip(&dts)
@@ -3241,6 +3310,7 @@ fn solve_ode_run(
                 rtol,
                 &tolerances.atol_for_states(&ode.compartments)?,
                 telemetry::SolveOrder::First,
+                tolerances.step_budget,
             )?;
             raw.into_iter()
                 .zip(&dts)
@@ -3524,7 +3594,7 @@ fn solve_ode_segment_value_only(
         .init(init, n)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    generic_ode_solver_options(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method, tolerances.step_budget);
 
     let compartments = match method {
         GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
@@ -3536,6 +3606,7 @@ fn solve_ode_segment_value_only(
             recorded(
                 drive_generic_ode_segment_watched(
                     &mut solver,
+                    tolerances.step_budget,
                     state.time,
                     dt,
                     reads_time,
@@ -3559,6 +3630,7 @@ fn solve_ode_segment_value_only(
             recorded(
                 drive_generic_ode_segment_watched(
                     &mut solver,
+                    tolerances.step_budget,
                     state.time,
                     dt,
                     reads_time,
@@ -3582,6 +3654,7 @@ fn solve_ode_segment_value_only(
             recorded(
                 drive_generic_ode_segment_watched(
                     &mut solver,
+                    tolerances.step_budget,
                     state.time,
                     dt,
                     reads_time,
@@ -3617,6 +3690,7 @@ fn solve_ode_segment_value_only(
                 telemetry::SolveOrder::Value,
                 rhs_reads_time(ode, smooth),
                 crate::model_events_detect::again(&mut watch),
+                tolerances.step_budget,
             )?;
             extract(&results[0])
         }
@@ -3724,14 +3798,20 @@ fn solve_ode_segment_output_integral(
         .out_atol([out_atol])
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    generic_ode_solver_options(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method, tolerances.step_budget);
 
     macro_rules! drive {
         ($solver:expr) => {{
             let mut solver = $solver.map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
-            drive_generic_ode_segment(&mut solver, state.time, dt, reads_time)?;
+            drive_generic_ode_segment(
+                &mut solver,
+                tolerances.step_budget,
+                state.time,
+                dt,
+                reads_time,
+            )?;
             (extract(&*solver.solution()?), solver.state().g[0])
         }};
     }
@@ -3972,7 +4052,7 @@ fn solve_ode_run_value_only(
         .init(init, n)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    generic_ode_solver_options(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method, tolerances.step_budget);
 
     match method {
         GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
@@ -3984,6 +4064,7 @@ fn solve_ode_run_value_only(
             results.extend(recorded(
                 drive_generic_ode_run_watched(
                     &mut solver,
+                    tolerances.step_budget,
                     remaining_targets,
                     base_time,
                     last_dt,
@@ -4007,6 +4088,7 @@ fn solve_ode_run_value_only(
             results.extend(recorded(
                 drive_generic_ode_run_watched(
                     &mut solver,
+                    tolerances.step_budget,
                     remaining_targets,
                     base_time,
                     last_dt,
@@ -4030,6 +4112,7 @@ fn solve_ode_run_value_only(
             results.extend(recorded(
                 drive_generic_ode_run_watched(
                     &mut solver,
+                    tolerances.step_budget,
                     remaining_targets,
                     base_time,
                     last_dt,
@@ -4065,6 +4148,7 @@ fn solve_ode_run_value_only(
                 telemetry::SolveOrder::Value,
                 false,
                 crate::model_events_detect::again(&mut watch),
+                tolerances.step_budget,
             )?;
             results.extend(
                 raw.iter()
@@ -6741,7 +6825,7 @@ fn solve_ode_segment_directional(
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    generic_ode_solver_options(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method, tolerances.step_budget);
 
     // Issue #130 Phase 1: shares one `f_y` factorization across every augmented slot instead of
     // diffsol factoring the whole `augmented_len`-square block-diagonal matrix (see
@@ -6757,7 +6841,13 @@ fn solve_ode_segment_directional(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt, false),
+                drive_generic_ode_segment(
+                    &mut solver,
+                    tolerances.step_budget,
+                    state.time,
+                    dt,
+                    false,
+                ),
                 telemetry::SolveOrder::Directional,
                 augmented_len,
                 1,
@@ -6773,7 +6863,13 @@ fn solve_ode_segment_directional(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt, false),
+                drive_generic_ode_segment(
+                    &mut solver,
+                    tolerances.step_budget,
+                    state.time,
+                    dt,
+                    false,
+                ),
                 telemetry::SolveOrder::Directional,
                 augmented_len,
                 1,
@@ -6789,7 +6885,13 @@ fn solve_ode_segment_directional(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt, false),
+                drive_generic_ode_segment(
+                    &mut solver,
+                    tolerances.step_budget,
+                    state.time,
+                    dt,
+                    false,
+                ),
                 telemetry::SolveOrder::Directional,
                 augmented_len,
                 1,
@@ -6818,6 +6920,7 @@ fn solve_ode_segment_directional(
                 n,
                 telemetry::SolveOrder::Directional,
                 false,
+                tolerances.step_budget,
             )?;
             extract(&results[0])
         }
@@ -7028,7 +7131,7 @@ fn solve_ode_run_directional(
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    generic_ode_solver_options(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method, tolerances.step_budget);
 
     // Issue #130 Phase 1: see `solve_ode_segment_directional`'s identical guard for rationale.
     let _shared_block_layout_guard =
@@ -7041,7 +7144,14 @@ fn solve_ode_run_directional(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             results.extend(recorded(
-                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
+                drive_generic_ode_run(
+                    &mut solver,
+                    tolerances.step_budget,
+                    remaining_targets,
+                    base_time,
+                    last_dt,
+                    extract,
+                ),
                 telemetry::SolveOrder::Directional,
                 augmented_len,
                 targets.len(),
@@ -7056,7 +7166,14 @@ fn solve_ode_run_directional(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             results.extend(recorded(
-                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
+                drive_generic_ode_run(
+                    &mut solver,
+                    tolerances.step_budget,
+                    remaining_targets,
+                    base_time,
+                    last_dt,
+                    extract,
+                ),
                 telemetry::SolveOrder::Directional,
                 augmented_len,
                 targets.len(),
@@ -7071,7 +7188,14 @@ fn solve_ode_run_directional(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             results.extend(recorded(
-                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
+                drive_generic_ode_run(
+                    &mut solver,
+                    tolerances.step_budget,
+                    remaining_targets,
+                    base_time,
+                    last_dt,
+                    extract,
+                ),
                 telemetry::SolveOrder::Directional,
                 augmented_len,
                 targets.len(),
@@ -7099,6 +7223,7 @@ fn solve_ode_run_directional(
                 n,
                 telemetry::SolveOrder::Directional,
                 false,
+                tolerances.step_budget,
             )?;
             results.extend(
                 raw.iter()
@@ -9220,14 +9345,18 @@ unsplit (issues #129, #261)"
         .map_err(|e| {
             MantraError::Numerical(format!("generic_ode adjoint solver setup failed: {e}"))
         })?;
-    generic_ode_solver_options(&mut problem, GenericOdeSolverMethod::Bdf);
+    generic_ode_solver_options(
+        &mut problem,
+        GenericOdeSolverMethod::Bdf,
+        solver.tolerances.step_budget,
+    );
 
     let mut s = problem.bdf::<LS>().map_err(|e| {
         MantraError::Numerical(format!("generic_ode adjoint solver setup failed: {e}"))
     })?;
     let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
     let (checkpointer, forward_soln, reached) = recorded(
-        drive_checkpointed_forward_run(&mut s, &times),
+        drive_checkpointed_forward_run(&mut s, solver.tolerances.step_budget, &times),
         telemetry::SolveOrder::Adjoint,
         n,
         times.len(),
@@ -10138,7 +10267,7 @@ fn solve_ode_segment_second_order(
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    generic_ode_solver_options(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method, tolerances.step_budget);
 
     // Issue #130 Phase 1+2: shares one `f_y` factorization across every augmented slot (Phase 1,
     // see `solve_ode_segment_directional`'s identical rationale) *and* forward-substitutes the
@@ -10154,7 +10283,13 @@ fn solve_ode_segment_second_order(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt, reads_time),
+                drive_generic_ode_segment(
+                    &mut solver,
+                    tolerances.step_budget,
+                    state.time,
+                    dt,
+                    reads_time,
+                ),
                 order,
                 augmented_len,
                 1,
@@ -10170,7 +10305,13 @@ fn solve_ode_segment_second_order(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt, reads_time),
+                drive_generic_ode_segment(
+                    &mut solver,
+                    tolerances.step_budget,
+                    state.time,
+                    dt,
+                    reads_time,
+                ),
                 order,
                 augmented_len,
                 1,
@@ -10186,7 +10327,13 @@ fn solve_ode_segment_second_order(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt, reads_time),
+                drive_generic_ode_segment(
+                    &mut solver,
+                    tolerances.step_budget,
+                    state.time,
+                    dt,
+                    reads_time,
+                ),
                 order,
                 augmented_len,
                 1,
@@ -10215,6 +10362,7 @@ fn solve_ode_segment_second_order(
                 n,
                 order,
                 rhs_reads_time(ode, smooth),
+                tolerances.step_budget,
             )?;
             extract(&results[0])
         }
@@ -10232,6 +10380,7 @@ fn solve_ode_segment_second_order(
                 rtol,
                 &tolerances.atol_for_states(&ode.compartments)?,
                 order,
+                tolerances.step_budget,
             )?;
             results
                 .into_iter()
@@ -10504,7 +10653,7 @@ fn solve_ode_run_second_order(
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    generic_ode_solver_options(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method, tolerances.step_budget);
 
     // Issue #130 Phase 1+2: see `solve_ode_segment_second_order`'s identical guard for rationale
     // -- most real evaluation call sites (any subject with more than one observation) route
@@ -10520,7 +10669,14 @@ fn solve_ode_run_second_order(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             results.extend(recorded(
-                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
+                drive_generic_ode_run(
+                    &mut solver,
+                    tolerances.step_budget,
+                    remaining_targets,
+                    base_time,
+                    last_dt,
+                    extract,
+                ),
                 order,
                 augmented_len,
                 targets.len(),
@@ -10535,7 +10691,14 @@ fn solve_ode_run_second_order(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             results.extend(recorded(
-                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
+                drive_generic_ode_run(
+                    &mut solver,
+                    tolerances.step_budget,
+                    remaining_targets,
+                    base_time,
+                    last_dt,
+                    extract,
+                ),
                 order,
                 augmented_len,
                 targets.len(),
@@ -10550,7 +10713,14 @@ fn solve_ode_run_second_order(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             results.extend(recorded(
-                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
+                drive_generic_ode_run(
+                    &mut solver,
+                    tolerances.step_budget,
+                    remaining_targets,
+                    base_time,
+                    last_dt,
+                    extract,
+                ),
                 order,
                 augmented_len,
                 targets.len(),
@@ -10578,6 +10748,7 @@ fn solve_ode_run_second_order(
                 n,
                 order,
                 false,
+                tolerances.step_budget,
             )?;
             results.extend(
                 raw.iter()
@@ -10599,6 +10770,7 @@ fn solve_ode_run_second_order(
                 rtol,
                 &tolerances.atol_for_states(&ode.compartments)?,
                 order,
+                tolerances.step_budget,
             )?;
             results.extend(
                 raw.into_iter()
@@ -13107,7 +13279,7 @@ fn solve_ode_segment_higher_order(
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    generic_ode_solver_options(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method, tolerances.step_budget);
 
     // Issue #130 Phase 1: see `solve_ode_segment_directional`'s identical guard for rationale.
     let _shared_block_layout_guard = JetNewton::layout_guard(jet_newton, n, chunk_len);
@@ -13121,6 +13293,7 @@ fn solve_ode_segment_higher_order(
             recorded(
                 drive_generic_ode_segment_watched(
                     &mut solver,
+                    tolerances.step_budget,
                     state.time,
                     dt,
                     reads_time,
@@ -13144,6 +13317,7 @@ fn solve_ode_segment_higher_order(
             recorded(
                 drive_generic_ode_segment_watched(
                     &mut solver,
+                    tolerances.step_budget,
                     state.time,
                     dt,
                     reads_time,
@@ -13165,7 +13339,13 @@ fn solve_ode_segment_higher_order(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             recorded(
-                drive_generic_ode_segment(&mut solver, state.time, dt, reads_time),
+                drive_generic_ode_segment(
+                    &mut solver,
+                    tolerances.step_budget,
+                    state.time,
+                    dt,
+                    reads_time,
+                ),
                 telemetry::SolveOrder::Higher,
                 augmented_len,
                 1,
@@ -13194,6 +13374,7 @@ fn solve_ode_segment_higher_order(
                 n,
                 telemetry::SolveOrder::Higher,
                 rhs_reads_time(ode, smooth),
+                tolerances.step_budget,
             )?;
             extract(&results[0])
         }
@@ -13211,6 +13392,7 @@ fn solve_ode_segment_higher_order(
                 rtol,
                 &tolerances.atol_for_states(&ode.compartments)?,
                 telemetry::SolveOrder::Higher,
+                tolerances.step_budget,
             )?;
             results
                 .into_iter()
@@ -13473,7 +13655,7 @@ fn solve_ode_run_higher_order(
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    generic_ode_solver_options(&mut problem, method);
+    generic_ode_solver_options(&mut problem, method, tolerances.step_budget);
 
     // Issue #130 Phase 1: see `solve_ode_segment_directional`'s identical guard for rationale.
     let _shared_block_layout_guard = JetNewton::layout_guard(jet_newton, n, chunk_len);
@@ -13487,6 +13669,7 @@ fn solve_ode_run_higher_order(
             results.extend(recorded(
                 drive_generic_ode_run_watched(
                     &mut solver,
+                    tolerances.step_budget,
                     remaining_targets,
                     base_time,
                     last_dt,
@@ -13510,6 +13693,7 @@ fn solve_ode_run_higher_order(
             results.extend(recorded(
                 drive_generic_ode_run_watched(
                     &mut solver,
+                    tolerances.step_budget,
                     remaining_targets,
                     base_time,
                     last_dt,
@@ -13531,7 +13715,14 @@ fn solve_ode_run_higher_order(
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             results.extend(recorded(
-                drive_generic_ode_run(&mut solver, remaining_targets, base_time, last_dt, extract),
+                drive_generic_ode_run(
+                    &mut solver,
+                    tolerances.step_budget,
+                    remaining_targets,
+                    base_time,
+                    last_dt,
+                    extract,
+                ),
                 telemetry::SolveOrder::Higher,
                 augmented_len,
                 targets.len(),
@@ -13559,6 +13750,7 @@ fn solve_ode_run_higher_order(
                 n,
                 telemetry::SolveOrder::Higher,
                 false,
+                tolerances.step_budget,
             )?;
             results.extend(
                 raw.iter()
@@ -13580,6 +13772,7 @@ fn solve_ode_run_higher_order(
                 rtol,
                 &tolerances.atol_for_states(&ode.compartments)?,
                 telemetry::SolveOrder::Higher,
+                tolerances.step_budget,
             )?;
             results.extend(
                 raw.into_iter()
@@ -15358,6 +15551,7 @@ mod tests {
 
         let values = drive_generic_ode_run(
             &mut problem.tsit45().unwrap(),
+            GENERIC_ODE_STEP_BUDGET,
             &[stop],
             0.0,
             stop,
@@ -15368,6 +15562,7 @@ mod tests {
 
         let (y, s) = drive_generic_ode_sensitivity_run(
             &mut problem.tsit45_sens().unwrap(),
+            GENERIC_ODE_STEP_BUDGET,
             &[sensitivity_stop],
             false,
         )
@@ -15393,6 +15588,7 @@ mod tests {
             .expect("no stop time in the grid is reached short by bdf");
         let values = drive_generic_ode_run(
             &mut problem.bdf::<LS>().unwrap(),
+            GENERIC_ODE_STEP_BUDGET,
             &[stop],
             0.0,
             stop,
@@ -15406,6 +15602,7 @@ mod tests {
             .expect("no stop time in the grid is reached short by bdf with sensitivities");
         let (y, s) = drive_generic_ode_sensitivity_run(
             &mut problem.bdf_sens::<LS>().unwrap(),
+            GENERIC_ODE_STEP_BUDGET,
             &[sensitivity_stop],
             false,
         )
@@ -15484,7 +15681,8 @@ mod tests {
         let gradient = |backward_time: Option<f64>| {
             let mut solver = problem.bdf::<LS>().unwrap();
             let (checkpointer, columns, reached) =
-                drive_checkpointed_forward_run(&mut solver, &[stop]).unwrap();
+                drive_checkpointed_forward_run(&mut solver, GENERIC_ODE_STEP_BUDGET, &[stop])
+                    .unwrap();
             assert!(reached < stop);
             assert!((columns[0][0] / exact - 1.0).abs() < 1e-5, "{columns:?}");
             let mut dgdu = problem.context().dense_mat_zeros::<V>(1, 1);
@@ -15500,7 +15698,8 @@ mod tests {
         let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let mut solver = problem.bdf::<LS>().unwrap();
             let (checkpointer, _, _) =
-                drive_checkpointed_forward_run(&mut solver, &[stop]).unwrap();
+                drive_checkpointed_forward_run(&mut solver, GENERIC_ODE_STEP_BUDGET, &[stop])
+                    .unwrap();
             let _ = problem.bdf_solver_adjoint::<LS, _>(checkpointer, Some(solver), Some(1));
         }));
         assert!(refused.is_err());
@@ -15544,6 +15743,7 @@ mod tests {
         let times = [0.25, 1.0, 4.0];
         let (fresh_y, fresh_s) = drive_generic_ode_sensitivity_run(
             &mut problem.bdf_sens::<LS>().unwrap(),
+            GENERIC_ODE_STEP_BUDGET,
             &times,
             false,
         )
@@ -15555,7 +15755,9 @@ mod tests {
         rollback.restart_with_sensitivities(&mut solver, rollback.start_step);
         assert_eq!(solver.state().ds[0][0], built[0]);
         assert!(built[0] != 0.0);
-        let (y, s) = drive_generic_ode_sensitivity_run(&mut solver, &times, false).unwrap();
+        let (y, s) =
+            drive_generic_ode_sensitivity_run(&mut solver, GENERIC_ODE_STEP_BUDGET, &times, false)
+                .unwrap();
         let (y0, p) = (3.0, 2.0);
         for (col, &t) in times.iter().enumerate() {
             let exact = y0 / (1.0 + p * y0 * t);
@@ -19513,6 +19715,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 rtol,
                 &vec![atol; ode.compartments.len()],
                 crate::telemetry::SolveOrder::Higher,
+                GENERIC_ODE_STEP_BUDGET,
             )
             .unwrap();
 
@@ -19628,6 +19831,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             1e-10,
             &vec![1e-12; ode.compartments.len()],
             crate::telemetry::SolveOrder::Higher,
+            GENERIC_ODE_STEP_BUDGET,
         )
         .unwrap();
 
@@ -20150,6 +20354,8 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             atol: 1e-10,
             deriv_atol_factor: 1e3,
             state_atol: mantra_model::StateAtol::default(),
+            step_budget: GENERIC_ODE_STEP_BUDGET,
+            sensitivity_error_control: mantra_model::SensitivityErrorControl::Included,
         };
         let states: Vec<SemanticId> = ["a", "b", "c"]
             .iter()
@@ -20711,7 +20917,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// it stops the run or the run arrives; returns the step it ended on and the error, if any.
     fn counted_run(paced: bool, covered: impl Fn(usize) -> f64) -> (usize, Option<String>) {
         let _attempt = paced.then(ExplicitAttemptOfAuto::begin);
-        let mut steps = StepCount::start();
+        let mut steps = StepCount::start(GENERIC_ODE_STEP_BUDGET);
         for step in 1.. {
             if covered(step) >= 1.0 {
                 return (step, None);
@@ -20892,7 +21098,9 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
         let as_diffsol_ships = problem();
         let mut solver = as_diffsol_ships.bdf::<LS>().unwrap();
-        let stopped = drive_generic_ode_segment(&mut solver, 0.0, 2.0, false).unwrap_err();
+        let stopped =
+            drive_generic_ode_segment(&mut solver, GENERIC_ODE_STEP_BUDGET, 0.0, 2.0, false)
+                .unwrap_err();
         assert!(
             stopped
                 .to_string()
@@ -20901,9 +21109,13 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         );
 
         let mut as_solved_here = problem();
-        generic_ode_solver_options(&mut as_solved_here, GenericOdeSolverMethod::Bdf);
+        generic_ode_solver_options(
+            &mut as_solved_here,
+            GenericOdeSolverMethod::Bdf,
+            GENERIC_ODE_STEP_BUDGET,
+        );
         let mut solver = as_solved_here.bdf::<LS>().unwrap();
-        drive_generic_ode_segment(&mut solver, 0.0, 2.0, false).unwrap();
+        drive_generic_ode_segment(&mut solver, GENERIC_ODE_STEP_BUDGET, 0.0, 2.0, false).unwrap();
         let statistics = solver.get_statistics();
         assert!(
             statistics.number_of_nonlinear_solver_fails > 50,

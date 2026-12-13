@@ -28,8 +28,8 @@ use mantra_fit::objective_line_search::{
     is_line_search_optimizer, minimize_by_line_search, ObjectiveLineSearchStop,
 };
 use mantra_fit::rtr_core::{
-    minimize_on_manifold, ManifoldObjective, ObjectiveEvaluation, RtrCoreConfig, RtrCoreIteration,
-    RtrCoreReason,
+    minimize_on_manifold_with, CoreStep, ManifoldObjective, ObjectiveEvaluation, RtrCoreConfig,
+    RtrCoreIteration, RtrCoreReason,
 };
 use mantra_fit::OptimizerKind;
 use mantra_manifolds::{ManifoldFactor, ProductManifold, ProductPoint};
@@ -578,10 +578,18 @@ pub fn minimize(
     start: &[f64],
     stopping: &WrcStopping,
     optimizer: OptimizerKind,
+    conventional: Option<&mantra_fit::StepGeometry>,
 ) -> Result<WrcOptimum> {
     if optimizer != OptimizerKind::Rtr {
         if !is_line_search_optimizer(optimizer) {
             return Err(refuse_optimizer(optimizer));
+        }
+        if conventional.is_some() {
+            return Err(MantraError::Validation(format!(
+                "trust_region_step = conventional has no effect under {}: only rtr takes a \
+                 trust-region step it can replace (issue #413)",
+                optimizer.spec().name
+            )));
         }
         let defaults = RtrCoreConfig::default();
         let config = mantra_fit::FitConfig {
@@ -621,7 +629,17 @@ pub fn minimize(
     }]);
     let point = ProductPoint::from_coordinates(&manifold, start)?;
     let config = stopping.config();
-    let result = minimize_on_manifold(&manifold, &mut Objective { cost }, &point, &config)?;
+    let core_step = match conventional {
+        Some(geometry) => CoreStep::Conventional(geometry),
+        None => CoreStep::Riemannian,
+    };
+    let result = minimize_on_manifold_with(
+        &manifold,
+        &mut Objective { cost },
+        &point,
+        &config,
+        core_step,
+    )?;
     Ok(WrcOptimum {
         coordinates: result.natural,
         converged: result.converged,
@@ -639,6 +657,21 @@ pub fn refuse_optimizer(optimizer: OptimizerKind) -> MantraError {
         "{WEIGHTED_RESIDUAL_COST_NAME} is fitted by its own trust region, `{WRC_OPTIMIZER}`, or by          a catalog line-search optimizer (euclidean, fisher, natural-gradient, bfgs, lbfgs,          rbfgs), not `{}`",
         optimizer.spec().name
     ))
+}
+
+/// The conventional trust region's box and units over the cost's chart (issue #413), read at the
+/// package's values, or `None` for `rtr`'s own step.
+pub fn conventional_geometry(
+    cost: &WeightedResidualCost<'_>,
+    step: &mantra_fit::TrustRegionStep,
+) -> Result<Option<mantra_fit::StepGeometry>> {
+    match step {
+        mantra_fit::TrustRegionStep::Riemannian => Ok(None),
+        mantra_fit::TrustRegionStep::Conventional(request) => {
+            let chart = CostChart { plan: cost.plan };
+            mantra_fit::resolve_geometry(&chart, cost.plan, request).map(Some)
+        }
+    }
 }
 
 /// The cost's chart, which a population search resolves its box against: the plan's estimated
@@ -781,6 +814,7 @@ pub fn search(
     cost: &WeightedResidualCost<'_>,
     request: &GlobalSearchRequest,
     stopping: &WrcStopping,
+    conventional: Option<&mantra_fit::StepGeometry>,
 ) -> Result<(WrcOptimum, WrcSearch)> {
     request.validate()?;
     if let Some(polish) = &request.polish {
@@ -841,6 +875,7 @@ pub fn search(
                 &space.full(&representatives[k].point),
                 stopping,
                 polish.optimizer,
+                conventional,
             )
             .and_then(|optimum| cost.evaluate(&optimum.coordinates).map(|at| (optimum, at)))
         },

@@ -255,6 +255,7 @@ fn fit_likelihood(
         config.max_iterations = max_iterations;
     }
     config.global_search = request.global_search.clone().map(Box::new);
+    config.trust_region_step = request.trust_region_step.clone();
     let mut fitted =
         mantra_fit::fit_with_optimizer(optimizer, &compiled.plan, calibration, policy, &config)?;
     stamp(&mut fitted, package, &compiled, calibration)?;
@@ -352,7 +353,16 @@ fn fit_residual_cost(
         scale: ObjectiveScale::WeightedResidualCost,
         reduction_unit: REDUCTION_UNIT.into(),
         evaluated_as: None,
-        optimizer: expected.into(),
+        // The trust region its `rtr` steps take, declared only where it is not the default, so a
+        // default fit's header is what it was (issue #413).
+        optimizer: if request.trust_region_step.is_default() {
+            expected.into()
+        } else {
+            format!(
+                "{expected}[trust_region={}]",
+                request.trust_region_step.label()
+            )
+        },
         protocol: protocol.id.clone(),
     };
     let not_read: Vec<String> = compiled
@@ -386,13 +396,15 @@ fn fit_residual_cost(
         max_iterations: request.max_iterations,
         predicted_decrease_tolerance: request.predicted_decrease_tolerance,
     };
+    let geometry = crate::wrc::conventional_geometry(&cost, &request.trust_region_step)?;
     let (optimum, search) = match &request.global_search {
         None => (
-            crate::wrc::minimize(&cost, &start_point, &stopping, local)?,
+            crate::wrc::minimize(&cost, &start_point, &stopping, local, geometry.as_ref())?,
             None,
         ),
         Some(search_request) => {
-            let (optimum, search) = crate::wrc::search(&cost, search_request, &stopping)?;
+            let (optimum, search) =
+                crate::wrc::search(&cost, search_request, &stopping, geometry.as_ref())?;
             (optimum, Some(Box::new(search)))
         }
     };

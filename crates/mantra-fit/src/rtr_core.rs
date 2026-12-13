@@ -518,8 +518,32 @@ fn active_bounds(
     out
 }
 
+/// The Riemannian step's length in the metric and the decrease its quadratic model predicts.
+fn riemannian_model(
+    metric_inner: &dyn Fn(&[f64], &[f64]) -> f64,
+    operator: &DenseOperator<'_>,
+    grad_z: &[f64],
+    step: &[f64],
+) -> Result<(f64, f64)> {
+    let step_norm = metric_inner(step, step).max(0.0).sqrt();
+    let hs = operator.apply(step)?;
+    let predicted = -(grad_z.iter().zip(step).map(|(g, s)| g * s).sum::<f64>()
+        + 0.5 * step.iter().zip(&hs).map(|(s, h)| s * h).sum::<f64>());
+    Ok((step_norm, predicted))
+}
+
 fn natural_of(manifold: &ProductManifold, point: &ProductPoint) -> Result<Vec<f64>> {
     Ok(point.natural_and_coordinate_jacobian(manifold)?.0)
+}
+
+/// Which step the core takes (issue #413).
+#[derive(Debug, Clone, Copy)]
+pub enum CoreStep<'a> {
+    /// The Riemannian trust region: the truncated conjugate-gradient solve in the metric.
+    Riemannian,
+    /// The conventional (Coleman-Li) trust region over a declared box of the chart coordinates
+    /// (`crate::conventional_trust_region`), with fides's acceptance and radius rules.
+    Conventional(&'a crate::StepGeometry),
 }
 
 /// Minimizes `objective` over `manifold` from `start` by Riemannian trust region in chart
@@ -530,7 +554,40 @@ pub fn minimize_on_manifold(
     start: &ProductPoint,
     config: &RtrCoreConfig,
 ) -> Result<RtrCoreResult> {
+    minimize_on_manifold_with(manifold, objective, start, config, CoreStep::Riemannian)
+}
+
+/// Minimizes `objective` over `manifold` from `start` by the trust region `step` names, in chart
+/// coordinates. Under [`CoreStep::Riemannian`] this is [`minimize_on_manifold`]. Under
+/// [`CoreStep::Conventional`] the step, its acceptance and its radius are the conventional trust
+/// region's, its gradient test reads the metric gradient norm under the box's scaling
+/// (`scaled_metric_gradient_norm`), and the start must lie strictly inside the box; evaluation,
+/// screening, the plateau test and the trace are shared.
+pub fn minimize_on_manifold_with(
+    manifold: &ProductManifold,
+    objective: &mut dyn ManifoldObjective,
+    start: &ProductPoint,
+    config: &RtrCoreConfig,
+    core_step: CoreStep<'_>,
+) -> Result<RtrCoreResult> {
     supported_charts(manifold)?;
+    if let CoreStep::Conventional(geometry) = core_step {
+        let z = start.coordinates()?;
+        if z.len() != geometry.unit.len() {
+            return Err(MantraError::Validation(format!(
+                "conventional trust region: the box has {} coordinates and the chart {}",
+                geometry.unit.len(),
+                z.len()
+            )));
+        }
+        if !geometry.strictly_contains(&z) {
+            return Err(MantraError::Validation(
+                "conventional trust region: start_outside_box: the start is not strictly inside \
+                 the declared box; a start is never clipped"
+                    .into(),
+            ));
+        }
+    }
     let fit_config = FitConfig {
         max_iterations: config.max_iterations,
         gradient_tolerance: config.gradient_tolerance,
@@ -593,7 +650,17 @@ pub fn minimize_on_manifold(
             .zip(&riemann_gradient)
             .map(|(a, b)| a * b)
             .sum();
-        let grad_norm = grad_norm_sq.max(0.0).sqrt();
+        let grad_norm = match core_step {
+            CoreStep::Riemannian => grad_norm_sq.max(0.0).sqrt(),
+            CoreStep::Conventional(geometry) => {
+                crate::conventional_trust_region::scaled_metric_gradient_norm(
+                    &point.coordinates()?,
+                    &pulled.grad_z,
+                    &pulled.metric_z,
+                    geometry,
+                )?
+            }
+        };
         last_grad_norm = grad_norm;
         if grad_norm < config.gradient_tolerance {
             reason = RtrCoreReason::GradientTolerance;
@@ -604,8 +671,26 @@ pub fn minimize_on_manifold(
         let precondition = |v: &[f64]| -> Result<Vec<f64>> { Ok(solve_lower(&pulled.lower, v)) };
         // Same guard as the population fitter: when the Rayleigh quotient of the Hessian along the
         // Riemannian gradient disagrees with the metric's, the Newton model is not trusted.
-        let chi = curvature_disagreement_ratio(&riemann_gradient, grad_norm_sq, &operator)?;
-        let (step, hit_boundary, subproblem) = if !chi.is_finite() {
+        let conventional = match core_step {
+            CoreStep::Riemannian => None,
+            CoreStep::Conventional(geometry) => {
+                Some(crate::conventional_trust_region::conventional_step(
+                    &point.coordinates()?,
+                    &pulled.grad_z,
+                    &pulled.hessian_z,
+                    geometry,
+                    delta,
+                )?)
+            }
+        };
+        let chi = if conventional.is_some() {
+            0.0
+        } else {
+            curvature_disagreement_ratio(&riemann_gradient, grad_norm_sq, &operator)?
+        };
+        let (step, hit_boundary, subproblem) = if let Some(c) = &conventional {
+            (c.step.clone(), !c.interior, c.kind.label())
+        } else if !chi.is_finite() {
             let (s, h) = cauchy_point_fallback(&riemann_gradient, grad_norm_sq, chi, delta);
             (s, h, "cauchy")
         } else {
@@ -619,15 +704,10 @@ pub fn minimize_on_manifold(
             )?;
             (s, h, "tcg")
         };
-        let step_norm = metric_inner(&step, &step).max(0.0).sqrt();
-        let hs = operator.apply(&step)?;
-        let predicted = -(pulled
-            .grad_z
-            .iter()
-            .zip(&step)
-            .map(|(g, s)| g * s)
-            .sum::<f64>()
-            + 0.5 * step.iter().zip(&hs).map(|(s, h)| s * h).sum::<f64>());
+        let (step_norm, predicted) = match &conventional {
+            Some(c) => (c.step_norm, c.predicted_reduction),
+            None => riemannian_model(&metric_inner, &operator, &pulled.grad_z, &step)?,
+        };
 
         let mut rho = None;
         let mut accepted = false;
@@ -684,15 +764,31 @@ pub fn minimize_on_manifold(
                     Ok(trial) => match (trial.value, trial.feasible) {
                         (Some(value), true) if value.is_finite() => {
                             let actual = reference - value;
-                            rho = Some(if predicted > 0.0 {
-                                actual / predicted
-                            } else if actual > 0.0 {
-                                1.0
-                            } else {
-                                -1.0
-                            });
-                            accepted = rho.is_some_and(|r| r > crate::DEFAULT_ACCEPTANCE_RATIO)
-                                && actual > 0.0;
+                            match &conventional {
+                                Some(c) => {
+                                    let ratio = crate::conventional_trust_region::agreement_ratio(
+                                        actual, c,
+                                    );
+                                    rho = Some(ratio);
+                                    accepted = crate::conventional_trust_region::accepts(
+                                        crate::conventional_trust_region::TrialOutcome::Ratio(
+                                            ratio,
+                                        ),
+                                    );
+                                }
+                                None => {
+                                    rho = Some(if predicted > 0.0 {
+                                        actual / predicted
+                                    } else if actual > 0.0 {
+                                        1.0
+                                    } else {
+                                        -1.0
+                                    });
+                                    accepted = rho
+                                        .is_some_and(|r| r > crate::DEFAULT_ACCEPTANCE_RATIO)
+                                        && actual > 0.0;
+                                }
+                            }
                             if accepted && screened_only {
                                 evaluations += 1;
                                 match objective.evaluate(&trial_natural) {
@@ -779,19 +875,42 @@ pub fn minimize_on_manifold(
         if accepted {
             delta_before_stall = delta;
         }
-        let update = update_trust_region_radius(
-            delta,
-            delta_before_stall,
-            resets,
-            rho,
-            hit_boundary,
-            step_norm,
-            accepted,
-            config.minimum_radius,
-            config.maximum_radius,
-        );
-        delta = update.delta;
-        resets = update.resets_since_last_accept;
+        let collapsed = match &conventional {
+            // fides's radius rule, with no reset schedule: the radius collapses below the
+            // minimum.
+            Some(c) => {
+                use crate::conventional_trust_region::{next_radius, TrialOutcome};
+                let outcome = match rho {
+                    Some(ratio) => TrialOutcome::Ratio(ratio),
+                    None => TrialOutcome::Failed,
+                };
+                // A trial accepted on its value whose full evaluation then failed is a failed
+                // trial for the radius, as it is for the step.
+                let outcome = if !accepted && rho.is_some_and(|r| r > 0.0) {
+                    TrialOutcome::Failed
+                } else {
+                    outcome
+                };
+                delta = next_radius(delta, outcome, c, config.maximum_radius);
+                !accepted && delta < config.minimum_radius
+            }
+            None => {
+                let update = update_trust_region_radius(
+                    delta,
+                    delta_before_stall,
+                    resets,
+                    rho,
+                    hit_boundary,
+                    step_norm,
+                    accepted,
+                    config.minimum_radius,
+                    config.maximum_radius,
+                );
+                delta = update.delta;
+                resets = update.resets_since_last_accept;
+                update.collapsed
+            }
+        };
         if let Some((next_point, next_natural, next_evaluation)) = trial_state {
             point = next_point;
             natural = next_natural;
@@ -802,7 +921,7 @@ pub fn minimize_on_manifold(
             reason = RtrCoreReason::ObjectivePlateau;
             break;
         }
-        if update.collapsed {
+        if collapsed {
             reason = RtrCoreReason::RadiusCollapsed;
             break;
         }

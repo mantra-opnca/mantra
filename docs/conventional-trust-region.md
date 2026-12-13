@@ -1,0 +1,164 @@
+# The conventional trust region: a declared step for `rtr` (issue #413)
+
+```json
+"trust_region_step": {
+  "kind": "conventional",
+  "bounds": [{ "label": "log_KON", "range": { "absolute": [-18.42, 18.42] } }],
+  "scales": [{ "label": "EMAX", "scale": 10.0 }]
+}
+```
+
+`rtr` takes the Riemannian trust-region step: the truncated conjugate-gradient solve of the
+trust-region subproblem in the fit's own metric. That step is unchanged, and it stays the default.
+`trust_region_step` is an analysis request that replaces that step, for one fit, with the
+conventional interior trust region of Coleman and Li (1996), over a declared box of the chart
+coordinates. The rules are those of fides 0.8.2 (Fröhlich and Sorger 2022). The default,
+`riemannian`, serializes to nothing, so every existing request, fingerprint and result keeps its
+bytes.
+
+It exists because of one finding. A boxed QSP calibration is fitted from unknown starts only with
+Coleman and Li's treatment of the box (#413, from the Fujita benchmark of #329):
+
+- the scaling by distance to the side;
+- the model's augmentation;
+- the two-dimensional subspace;
+- the alternatives tried when a step meets a side.
+
+Removing any one of them stalled fides between 516 and 5050, against an optimum of 380.4. Plain
+trust regions stalled at 3200 to 8700 with or without a box, MANTRA's Riemannian one included.
+
+## Where it is read
+
+- **`mantra qsp fit`** (`docs/qsp.md`): the calibration request's `trust_region_step`, for
+  `WeightedResidualCost`'s own trust region (`rtr_core`), its local fit and a population search's
+  polishes alike. The header's optimizer names it: `rtr[trust_region=conventional]`.
+- **Nowhere else yet.** A population fitter's trust region (`trust_region.rs`: single-level,
+  occasion, group family, segmented) refuses it by name. Every optimizer other than `rtr` refuses it
+  by name, a line-search polish included. `rtr_core`'s internal callers that expose no optimizer
+  choice keep the Riemannian step: design, the causal-ER nuisance models, aggregation, PostRe and the
+  EM surrogate.
+
+## The box and the units
+
+The box is the population search's `CoordinateBox`, resolved against the fit's chart by the same
+resolver (`mantra-fit`'s `chart_box.rs`). That gives:
+
+- the same labels (`mantra explore`'s);
+- `absolute` or `offset` ranges;
+- the same unit rules: a logged coordinate has unit one, a strict-lower log-Cholesky entry its row
+  effect's prior SD, and a `real`-domain coordinate on the identity chart none of its own.
+
+A coordinate not named in `bounds` is unbounded. Each coordinate is divided by its unit before the
+step, so the radius is Euclidean in chart units (#278). An unbounded `real`-domain coordinate needs
+its unit from `scales`.
+
+Refused by name, before any evaluation:
+
+- an unknown label;
+- a coordinate named twice;
+- a side that is not finite, or a box with no interior;
+- a scale on a coordinate with a unit of its own (`unitless_real_coordinate` for a `real`
+  coordinate with none);
+- a start that is not strictly inside the box (`start_outside_box`). A start is never clipped.
+
+## The step
+
+At the iterate `x`, with gradient `g` and Hessian model `H`, all in unit-scaled chart coordinates,
+and radius `Delta`:
+
+1. **Affine scaling** (Coleman and Li's Definition 2). Each coordinate has a distance `v_i` to the
+   side its gradient points toward: the upper side where `g_i < 0`, else the lower. With `dv_i = 1`
+   where that side is declared, `v_i = x_i - side`. Where it is not, `v_i = sign(g_i)` and
+   `dv_i = 0`. Then `D = diag(sqrt|v|)`.
+2. **The augmented model** `m(s) = sg' s + s' Hhat s / 2` in the scaled step `s`, with
+   `sg = D g` and `Hhat = D H D + diag(|g| dv)`. The augmentation is what stops a coordinate
+   creeping toward its side when the gradient pushes it there.
+3. **A two-dimensional subspace, solved exactly.**
+   - Where `Hhat` is positive definite: the Newton direction alone if it lies inside the radius,
+     else the Newton direction and `sg`.
+   - Where it is not: its most negative eigenvector and `D sign(sg)`.
+   - The subproblem in that span is solved by eigendecomposition and bisection
+     (`mantra_model::eigen`), the hard case completed along the lowest eigenvector.
+4. **The step-back.** The chart step `D s` is cut at `theta` of the distance to the first side it
+   meets, with `theta = max(0.95, 1 - |v g|_inf)`.
+5. **The alternatives.** Where the step was cut, two more proposals are formed:
+   - the scaled gradient step;
+   - a chain of truncated re-solves: each blocking coordinate is fixed at its breakpoint, its row of
+     the subspace zeroed, the rest made orthonormal again, until the basis is empty or a step goes
+     uncut.
+
+   The proposal with the lowest model value is taken, the first on a tie. The trace's `subproblem`
+   names it: `subspace`, `gradient` or `truncated`.
+
+**Acceptance and radius** (constants in `conventional_trust_region.rs`):
+
+- A trial is accepted where `rho > 0`, with `rho = (actual - aug) / predicted` and
+  `aug = s' diag(|g| dv) s / 2`.
+- The radius shrinks to `min(Delta / 4, |s| / 4)` where `rho <= 0.25` or the trial failed.
+- It doubles, up to the maximum radius, where `rho >= 0.75` and the proposal reached the radius
+  (`|s| >= 0.9 Delta` before the step-back).
+- It stays put otherwise.
+- There is no reset schedule. The fit stops where the radius falls below the minimum.
+
+The evaluation, the value-only screening of a trial, the plateau test and the trace are shared with
+the Riemannian step. Only the step, the acceptance, the radius and the gradient measure differ.
+
+**What the gradient stop reads.** The Riemannian step's test is the metric gradient norm
+`sqrt(g' G^-1 g)`. The conventional step's is the same norm under the box's scaling,
+`sqrt(sg' M^-1 sg)` with `M = D G D + diag(|g| dv)` (`scaled_metric_gradient_norm`):
+
+- Where nothing is bounded it is the Riemannian number, whatever the units.
+- At a first-order optimum on the box it vanishes, because a coordinate pushed out of its side is
+  weighted by its distance to it. The Riemannian norm does not vanish there.
+
+A declared `predicted_decrease_tolerance` keeps its meaning where no side binds.
+
+**At a side.** The iterate stays strictly inside in exact arithmetic. In floating point the last
+step to an optimum on a side can round onto it. There `D = 0` in that coordinate, so no later step
+moves it outward and the box stays closed.
+
+## Determinism
+
+The step is a pure function of the iterate, its derivatives, the box and the radius. A fit under it
+is the same bytes at any thread count (`crates/mantra-qsp/tests/wrc.rs`, 1, 2 and 8 threads).
+
+## Evidence
+
+- Unit tests (`crates/mantra-fit/src/tests/conventional_trust_region.rs`), each failing under a
+  plausible wrong implementation:
+  - the step without a box is the exact Euclidean trust-region step;
+  - a unit moves nothing;
+  - a bound scales the model and the step-back stops short of it;
+  - a step that meets the box is compared with the truncated re-solve;
+  - fides's radius and acceptance rules;
+  - the stop measure;
+  - every step stays strictly inside the box.
+
+  Dropping the augmentation fails two of them, and dropping the alternatives fails one.
+- `validation/conventional_trust_region/oracle.py`: an independent NumPy implementation (LAPACK
+  where MANTRA uses its Jacobi eigensolver) replays every iteration of
+  `crates/mantra-fit/examples/conventional_trust_region_trace.rs`. Those are Rosenbrock in a box
+  that cuts off its optimum, and a nonnegative least squares with unequal units. For each iteration
+  it compares the trial point, the step's length, the proposal, the ratio, the decision, the next
+  radius and the stop measure. Both fits end at the known constrained optimum. The worst relative
+  difference is `1.4e-14` (`2e-12` on a ratio).
+- QSP (`crates/mantra-qsp/tests/wrc.rs`):
+  - the option fits the demonstrator's cost to the Riemannian optimum where no side binds;
+  - a side that cuts off the optimum holds the fit just inside it;
+  - a line-search optimizer, and a start outside the box, are refused by name.
+- The Fujita benchmark, start 29 of the recorded multistart, box `±ln(1e8)` on every estimated
+  coordinate, `rtol 1e-8` / `atol 1e-12`, `bdf` (a scratch check, not a recorded study):
+
+  | first-order solve | cost | stop | iterations | gradient solves over the step budget |
+  |---|---|---|---|---|
+  | `bdf`, sensitivities in its step control (the default) | 436.1 | radius collapsed | 389 | 18 |
+  | `esdirk34`, sensitivities in its step control | 511.3 | radius collapsed | 378 | 26 |
+  | `bdf`, `sensitivity_error_control = excluded` | 380.41 | converged | 600 | 0 |
+  | fides 0.8.2 GN (diffrax `Kvaerno5`, forward mode through the solve) | 380.41 | `ftol` | 756 | |
+
+  The step reached fides's optimum only once the gradient was computed as fides computes it: on
+  the state's own steps (`GenericOdeTolerances::sensitivity_error_control`, issue #414,
+  `docs/architecture.md`). With the sensitivities in the step-size control, a gradient solve at a
+  point whose cost solved fine ran out of the step budget, the trial was refused and the radius
+  was driven to collapse. `rodas4` and `rodas4_jet`, which already test the state alone, could not
+  start: their minimum step underflowed at `t = 0`.

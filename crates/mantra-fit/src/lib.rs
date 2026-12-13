@@ -10,11 +10,13 @@ mod block_evaluations;
 mod capabilities;
 mod catalog;
 mod chart;
+mod chart_box;
 pub mod chart_units;
 pub mod checkpointing;
 pub mod composition_stage;
 mod conditional_hessian_audit;
 mod config;
+pub mod conventional_trust_region;
 mod coordinates;
 mod derivatives;
 mod descent;
@@ -208,6 +210,10 @@ pub use config::{
     fixed_effect_metric_is_degenerate, fixed_effect_metric_rank_diagnostic, validate_fit_request,
     FitConfig, FixedEffectMetric, FixedEffectMetricRankDiagnostic, LatentCoordinates,
     AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR,
+};
+pub use conventional_trust_region::{
+    resolve_geometry, BoundSide, ConventionalTrustRegion, CoordinateScale, StepGeometry,
+    TrustRegionStep,
 };
 pub(crate) use derivatives::*;
 pub(crate) use descent::*;

@@ -219,6 +219,10 @@
           "format": "double",
           "type": "number"
         },
+        "sensitivity_error_control": {
+          "$ref": "#/$defs/SensitivityErrorControl",
+          "description": "Whether the forward sensitivities of a first-order solve take part in its step-size control\n(issue #414; CVODES's `errconS`). `included`, the default, tests each step's local error on\nthe state and its sensitivities alike. `excluded` tests it on the state alone: the\nsensitivities are carried along the steps the state's error test chose, as\nforward-mode differentiation through a solver carries them, so the derivative is that of the\ncomputed solution and a first-order solve takes the value solve's steps instead of the many\nmore a fast-varying sensitivity asks for. It applies to the first-order solves of the diffsol\nsteppers (`bdf`, `esdirk34`, `tsit45`); `rodas4` and `rodas4_jet` already test the state\nalone, and the second- and higher-order solves, whose derivative slots are part of a widened\nstate, keep their error test over every slot (`deriv_atol_factor` is their lever). The\nsensitivities' own accuracy is then not controlled: a derivative is as good as the state's\nsteps make it. Omitted from a serialized policy at its default."
+        },
         "state_atol": {
           "additionalProperties": {
             "format": "double",
@@ -226,6 +230,12 @@
           },
           "description": "Absolute tolerances of named states, in place of `atol` for those states (issue #34): a\nstate whose natural size is orders of magnitude from the others' (a composite's PK amounts\nbeside a PD response) can be held to a tolerance of its own. A derivative slot of a named\nstate takes the state's own value times `deriv_atol_factor`. A name that is not a state of\nthe solve is an error when the solve starts. Empty by default, and omitted then, so every\nexisting policy solves as before.",
           "type": "object"
+        },
+        "step_budget": {
+          "description": "The most steps one drive of an integrator may take before it fails by name as\n`StepBudgetExceeded` (issue #414): accepted steps, counted per drive. It is also how many\nNewton-iteration failures one solve, and error-test failures one implicit step, may meet\nbefore diffsol stops it. A step count, never a wall-clock limit, so the same inputs pass\nor fail the same way on any machine. Default `5000`, the budget every solve ran under\nbefore it could be declared; omitted from a serialized policy at its default. A trial\npoint that fails it is refused, and stays in its fit's trace with the reason.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "type": "object"
@@ -1052,6 +1062,21 @@
             "kind"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "SensitivityErrorControl": {
+      "description": "Whether forward sensitivities take part in a first-order solve's step-size control; see\n[`GenericOdeTolerances::sensitivity_error_control`].",
+      "oneOf": [
+        {
+          "const": "included",
+          "description": "The state and its sensitivities are tested alike.",
+          "type": "string"
+        },
+        {
+          "const": "excluded",
+          "description": "The state alone is tested; the sensitivities follow its steps.",
+          "type": "string"
         }
       ]
     },

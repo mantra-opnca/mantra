@@ -111,6 +111,19 @@ pub struct Cli {
         value_name = "STATE=ATOL"
     )]
     generic_ode_state_atol: Vec<String>,
+    /// The most steps one drive of a `generic_ode` integrator may take before the solve fails by
+    /// name as `StepBudgetExceeded` (issue #414); also how many Newton failures one solve, and
+    /// error-test failures one implicit step, may meet. Default `5000`. Must be at least 1. A
+    /// trial point that exceeds it is refused and stays in the fit's trace.
+    #[arg(long, global = true, value_name = "STEPS")]
+    generic_ode_step_budget: Option<usize>,
+    /// Whether the forward sensitivities of a first-order `generic_ode` solve take part in its
+    /// step-size control (issue #414): `included` (the default) or `excluded`, which tests each
+    /// step on the state alone and carries the sensitivities along those steps, as forward-mode
+    /// differentiation through a solver does. Applies to the first-order solves of `bdf`,
+    /// `esdirk34` and `tsit45`; the sensitivities' own accuracy is then not controlled.
+    #[arg(long, global = true, value_name = "CONTROL")]
+    generic_ode_sensitivity_error_control: Option<String>,
     #[command(flatten)]
     progress: progress::ProgressArgs,
     /// Issue #288: write the run bundle as a run record into this project's store instead of
@@ -830,6 +843,21 @@ fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolv
                     .generic_ode_deriv_atol_factor
                     .unwrap_or(defaults.deriv_atol_factor),
                 state_atol: model::StateAtol::new(&parse_state_atol(&cli.generic_ode_state_atol)?),
+                step_budget: cli.generic_ode_step_budget.unwrap_or(defaults.step_budget),
+                sensitivity_error_control: match cli
+                    .generic_ode_sensitivity_error_control
+                    .as_deref()
+                {
+                    None => defaults.sensitivity_error_control,
+                    Some(name) => {
+                        model::SensitivityErrorControl::from_name(name).ok_or_else(|| {
+                            anyhow::anyhow!(
+                                "--generic-ode-sensitivity-error-control must be `included` or \
+                             `excluded`, got `{name}`"
+                            )
+                        })?
+                    }
+                },
             };
             tolerances.validate().map_err(anyhow::Error::msg)?;
             tolerances
@@ -10427,6 +10455,12 @@ mod tests {
         assert!(!message(&["--generic-ode-rtol", "0.5"]).is_empty());
         assert!(!message(&["--generic-ode-atol", "0"]).is_empty());
         assert!(!message(&["--generic-ode-deriv-atol-factor", "0.5"]).is_empty());
+        assert!(message(&["--generic-ode-step-budget", "0"]).contains("step_budget"));
+        assert_eq!(
+            message(&["--generic-ode-sensitivity-error-control", "partial"]),
+            "--generic-ode-sensitivity-error-control must be `included` or `excluded`, got \
+             `partial`"
+        );
     }
 
     #[test]
@@ -10444,8 +10478,17 @@ mod tests {
             " depot = 2e-12 ",
             "--generic-ode-backend",
             "integrator",
+            "--generic-ode-step-budget",
+            "200000",
+            "--generic-ode-sensitivity-error-control",
+            "excluded",
         ])
         .unwrap();
+        assert_eq!(policy.tolerances.step_budget, 200_000);
+        assert_eq!(
+            policy.tolerances.sensitivity_error_control,
+            model::SensitivityErrorControl::Excluded
+        );
         assert_eq!(policy.tolerances.rtol, 1e-6);
         assert_eq!(policy.tolerances.atol, 1e-9);
         assert_eq!(policy.tolerances.deriv_atol_factor, 10.0);
