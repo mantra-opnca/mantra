@@ -368,6 +368,14 @@ marginal fit refuse it by its objective name.
   - The surface is scored under the objective's own name. The likelihood objective is the
     population negative log likelihood of the compiled pair, as a fit evaluates it. WRC is its
     cost.
+  - The surface's coordinates are the ones the objective's fit estimates. Under the likelihood
+    objective, these are the chart coordinates of the estimated parameters followed by the residual
+    parameters (`residual_log_coordinates`). A profile therefore re-optimizes the residual SDs at
+    every point, and an axis may be one of them. Held at the anchor instead, every rise would be
+    overstated and every Wilks interval narrowed. The first version did this, and the scipy oracle of
+    `validation/qsp_calibration/` caught it: the demonstrator's profile of `log_KON` stood 0.82 above
+    the oracle's at 0.4 chart units from the fit. WRC never reads the residual parameters, so its
+    surface is over the estimated chart coordinates only.
   - A point where any calibration experiment fails is a failed point, with its reason. It is
     never a sum over the experiments that succeeded.
   - A Wilks set (`profile_confidence_set`) is read only on a likelihood scale: under the

@@ -26,7 +26,7 @@ use mantra_fit::deterministic_calibration::{
 use mantra_identifiability::{analyze_matrix, Combination, SpectrumAssessment, ThresholdSpec};
 use mantra_information::InformationKind;
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
-use mantra_types::{MantraError, Result};
+use mantra_types::{MantraError, Result, SemanticId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -254,32 +254,29 @@ pub fn profile(
             )?)
         }
     };
+    // The likelihood reads the residual parameters, so its surface is over them too and a
+    // profile re-optimizes them with the rest, as its fit estimates them; held at the anchor, a
+    // profile's rise would overstate the drop and narrow every Wilks interval. The cost never
+    // reads them.
+    let surface = Surface {
+        plan,
+        residuals: cost.is_none(),
+    };
     let objective = |c: &[f64]| -> std::result::Result<f64, String> {
         match &cost {
             Some(cost) => cost.evaluate(c).map(|at| at.cost),
-            None => likelihood_at(plan, &calibration, policy, c),
+            None => surface
+                .at(c)
+                .and_then(|candidate| likelihood_at(&candidate, &calibration, policy)),
         }
         .map_err(|error| error.to_string())
     };
     let natural = |c: &[f64]| -> std::result::Result<Vec<f64>, String> {
-        let candidate = plan
-            .with_fixed_coordinates(c)
-            .map_err(|error| error.to_string())?;
-        Ok(fixed_values(&candidate))
+        let candidate = surface.at(c).map_err(|error| error.to_string())?;
+        Ok(surface.values(&candidate))
     };
-    let labels = plan.fixed_coordinate_labels();
-    let charts = plan
-        .fixed_parameter_ids
-        .iter()
-        .map(|id| {
-            plan.model
-                .parameters
-                .iter()
-                .find(|p| p.id == *id)
-                .map_or("unknown", |p| p.domain.chart_name())
-                .to_string()
-        })
-        .collect();
+    let labels = surface.labels();
+    let charts = surface.charts();
     let description = match &cost {
         Some(_) => format!(
             "{name}: {}; the model deterministic given the parameters, the residual \
@@ -292,15 +289,11 @@ pub fn profile(
             mantra_model::FIXED_EFFECTS_LIKELIHOOD_NAME
         ),
     };
-    let anchor_point = plan.fixed_coordinates();
+    let anchor_point = surface.anchor();
     let context = SurfaceContext {
         anchor_kind: anchor_kind.into(),
         coordinate_labels: labels.clone(),
-        natural_parameter_names: plan
-            .fixed_parameter_ids
-            .iter()
-            .map(|id| id.0.clone())
-            .collect(),
+        natural_parameter_names: surface.ids().into_iter().map(|id| id.0).collect(),
         anchor: anchor_point.clone(),
         charts,
         evaluand_description: description,
@@ -345,35 +338,104 @@ pub fn profile(
     })
 }
 
-/// The population negative log likelihood of the compiled pair at `c`, every calibration
-/// experiment solved: a failed one fails the point.
+/// The coordinates a profile's surface is over: the fixed effects' chart coordinates, then, for
+/// an objective that reads them, the residual parameters' (`residual_log_coordinates`).
+struct Surface<'a> {
+    plan: &'a ExecutableModelPlan,
+    residuals: bool,
+}
+
+impl Surface<'_> {
+    fn fixed(&self) -> usize {
+        self.plan.fixed_parameter_ids.len()
+    }
+
+    fn ids(&self) -> Vec<SemanticId> {
+        let mut ids = self.plan.fixed_parameter_ids.clone();
+        if self.residuals {
+            ids.extend(self.plan.residual_parameter_ids());
+        }
+        ids
+    }
+
+    fn anchor(&self) -> Vec<f64> {
+        let mut anchor = self.plan.fixed_coordinates();
+        if self.residuals {
+            anchor.extend(self.plan.residual_log_coordinates());
+        }
+        anchor
+    }
+
+    fn labels(&self) -> Vec<String> {
+        let mut labels = self.plan.fixed_coordinate_labels();
+        if self.residuals {
+            labels.extend(self.plan.residual_coordinate_labels());
+        }
+        labels
+    }
+
+    fn charts(&self) -> Vec<String> {
+        let plan = self.plan;
+        let mut charts: Vec<String> = plan
+            .fixed_parameter_ids
+            .iter()
+            .map(|id| {
+                plan.model
+                    .parameters
+                    .iter()
+                    .find(|p| p.id == *id)
+                    .map_or("unknown", |p| p.domain.chart_name())
+                    .to_string()
+            })
+            .collect();
+        if self.residuals {
+            charts.extend(
+                plan.residual_parameter_ids()
+                    .iter()
+                    .map(|id| plan.residual_coordinate_domain(id).chart_name().to_string()),
+            );
+        }
+        charts
+    }
+
+    fn at(&self, c: &[f64]) -> Result<ExecutableModelPlan> {
+        let (fixed, residual) = c.split_at(self.fixed().min(c.len()));
+        let candidate = self.plan.with_fixed_coordinates(fixed)?;
+        if self.residuals {
+            candidate.with_residual_log_coordinates(residual)
+        } else {
+            Ok(candidate)
+        }
+    }
+
+    fn values(&self, plan: &ExecutableModelPlan) -> Vec<f64> {
+        self.ids()
+            .iter()
+            .map(|id| {
+                plan.model
+                    .parameters
+                    .iter()
+                    .find(|p| p.id == *id)
+                    .map_or(f64::NAN, |p| p.value)
+            })
+            .collect()
+    }
+}
+
+/// The population negative log likelihood of `candidate`, every calibration experiment solved:
+/// a failed one fails the point.
 fn likelihood_at(
-    plan: &ExecutableModelPlan,
+    candidate: &ExecutableModelPlan,
     calibration: &SegmentedPopulation,
     policy: &RuntimePolicy,
-    c: &[f64],
 ) -> Result<f64> {
-    let candidate = plan.with_fixed_coordinates(c)?;
-    let evaluation = mantra_engine::evaluate_population(&candidate, calibration, policy)?;
+    let evaluation = mantra_engine::evaluate_population(candidate, calibration, policy)?;
     match (evaluation.status, evaluation.objective) {
         (mantra_engine::PopulationStatus::Converged, Some(objective)) => Ok(objective),
         (status, _) => Err(MantraError::Numerical(format!(
             "the population evaluation ended {status:?} with no objective"
         ))),
     }
-}
-
-fn fixed_values(plan: &ExecutableModelPlan) -> Vec<f64> {
-    plan.fixed_parameter_ids
-        .iter()
-        .map(|id| {
-            plan.model
-                .parameters
-                .iter()
-                .find(|p| p.id == *id)
-                .map_or(f64::NAN, |p| p.value)
-        })
-        .collect()
 }
 
 fn classify(

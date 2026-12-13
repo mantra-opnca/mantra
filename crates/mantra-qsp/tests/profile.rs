@@ -219,6 +219,33 @@ fn the_likelihood_profile_is_named_and_reads_a_wilks_interval() {
         Some("DeterministicMechanisticLikelihood"),
         "{header}"
     );
+    // The residual SDs are on the surface and re-optimized at every point, as the fit estimates
+    // them: at the range's ends they are not the fit's. Held at the fit, every rise would be
+    // overstated and the interval narrowed.
+    let names = &profiled.exploration.report.natural_parameter_names;
+    for sd in ["PROP_C", "PROP_S"] {
+        let at = names
+            .iter()
+            .position(|n| n == sd)
+            .expect("the SD on the surface");
+        let fitted_sd = fitted
+            .estimates
+            .iter()
+            .find(|e| e.parameter == sd)
+            .unwrap()
+            .value;
+        for point in [
+            profiled.exploration.points.first(),
+            profiled.exploration.points.last(),
+        ] {
+            let values = point.unwrap().natural_values.as_ref().unwrap();
+            assert!(
+                (values[at] - fitted_sd).abs() > 1e-6 * fitted_sd,
+                "{sd}: {} at the end, {fitted_sd} at the fit",
+                values[at]
+            );
+        }
+    }
     let profiled = profiled.result;
     assert_eq!(profiled.anchor, ProfileAnchor::Fit);
     assert!(profiled.likelihood_scale);
