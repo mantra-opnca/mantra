@@ -1210,6 +1210,17 @@
   },
   "conventional-trust-region": {
    "class": "core"
+  },
+  "laplace-information-smoke": {
+   "class": "core"
+  },
+  "laplace-information-pilot": {
+   "class": "record",
+   "note": "issue #53: the development pilot the protocol was frozen from"
+  },
+  "laplace-information-study": {
+   "class": "record",
+   "note": "issue #53: where the Laplace information can stand for the exact marginal's, under the frozen protocol (protocol.json)"
   }
  }
 }

@@ -1,0 +1,435 @@
+{
+  "schema": "mantra.laplace-information-protocol/v1alpha1",
+  "issue": 53,
+  "status": "draft",
+  "start_factor": 1.15,
+  "tiers": {
+    "smoke": {
+      "seed": 5301,
+      "subjects": 40,
+      "replicates": 2,
+      "expected_subjects": 100,
+      "expected_batches": 5,
+      "cells": [
+        "linear",
+        "rich",
+        "sparse1",
+        "blq60",
+        "two_endpoints",
+        "iov2"
+      ]
+    },
+    "pilot": {
+      "seed": 5302,
+      "subjects": 100,
+      "replicates": 10,
+      "expected_subjects": 800,
+      "expected_batches": 20
+    },
+    "full": {
+      "seed": 5303,
+      "subjects": 100,
+      "replicates": 100,
+      "expected_subjects": 8000,
+      "expected_batches": 40
+    }
+  },
+  "limits": {
+    "supported": 1.1,
+    "degraded": 1.5,
+    "null_relative": 1e-10,
+    "reference_resolution": 0.03,
+    "undecided_share": 0.1,
+    "replicate_quantile": 0.9
+  },
+  "cells": {
+    "linear": {
+      "regime": "control: linear Gaussian",
+      "family": "linear",
+      "fixed": [
+        0.8
+      ],
+      "sigma": [
+        1.0
+      ],
+      "omega_factor": [
+        [
+          0.6
+        ]
+      ],
+      "schedule": [
+        [
+          1,
+          3,
+          6
+        ]
+      ],
+      "oracle": {
+        "quadrature": {
+          "nodes": 10
+        }
+      }
+    },
+    "rich": {
+      "regime": "8 records, 2 effects",
+      "family": "pk",
+      "fixed": [
+        5.0,
+        50.0
+      ],
+      "sigma": [
+        0.2
+      ],
+      "omega_factor": [
+        [
+          0.3
+        ],
+        [
+          0.06,
+          0.24
+        ]
+      ],
+      "schedule": [
+        [
+          0.5,
+          1.5,
+          3,
+          6,
+          9,
+          13,
+          18,
+          24
+        ]
+      ],
+      "oracle": {
+        "quadrature": {
+          "nodes": 16
+        }
+      }
+    },
+    "sparse2": {
+      "regime": "2 records, 1 effect",
+      "family": "pk",
+      "fixed": [
+        5.0,
+        50.0
+      ],
+      "sigma": [
+        0.2
+      ],
+      "omega_factor": [
+        [
+          0.3
+        ]
+      ],
+      "schedule": [
+        [
+          1,
+          12
+        ],
+        [
+          3,
+          18
+        ],
+        [
+          6,
+          24
+        ],
+        [
+          2,
+          9
+        ]
+      ],
+      "oracle": {
+        "quadrature": {
+          "nodes": 48
+        }
+      }
+    },
+    "sparse1": {
+      "regime": "1 record, 1 effect with a large variance",
+      "family": "pk",
+      "fixed": [
+        5.0,
+        50.0
+      ],
+      "sigma": [
+        0.2
+      ],
+      "omega_factor": [
+        [
+          0.6
+        ]
+      ],
+      "schedule": [
+        [
+          1
+        ],
+        [
+          6
+        ],
+        [
+          14
+        ],
+        [
+          24
+        ]
+      ],
+      "oracle": {
+        "quadrature": {
+          "nodes": 64
+        }
+      }
+    },
+    "saturated": {
+      "regime": "2 records, 2 effects (as many effects as records)",
+      "family": "pk",
+      "fixed": [
+        5.0,
+        50.0
+      ],
+      "sigma": [
+        0.2
+      ],
+      "omega_factor": [
+        [
+          0.3
+        ],
+        [
+          0.06,
+          0.24
+        ]
+      ],
+      "schedule": [
+        [
+          1,
+          12
+        ],
+        [
+          3,
+          18
+        ],
+        [
+          6,
+          24
+        ],
+        [
+          2,
+          9
+        ]
+      ],
+      "oracle": {
+        "quadrature": {
+          "nodes": 40
+        }
+      }
+    },
+    "blq10": {
+      "regime": "6 records, about 10% below the limit",
+      "family": "pk",
+      "fixed": [
+        5.0,
+        50.0
+      ],
+      "sigma": [
+        0.2
+      ],
+      "omega_factor": [
+        [
+          0.3
+        ],
+        [
+          0.06,
+          0.24
+        ]
+      ],
+      "schedule": [
+        [
+          0.5,
+          2,
+          5,
+          9,
+          14,
+          22
+        ]
+      ],
+      "lloq": 0.21,
+      "oracle": {
+        "quadrature": {
+          "nodes": 16
+        }
+      }
+    },
+    "blq30": {
+      "regime": "6 records, about 30% below the limit",
+      "family": "pk",
+      "fixed": [
+        5.0,
+        50.0
+      ],
+      "sigma": [
+        0.2
+      ],
+      "omega_factor": [
+        [
+          0.3
+        ],
+        [
+          0.06,
+          0.24
+        ]
+      ],
+      "schedule": [
+        [
+          0.5,
+          2,
+          5,
+          9,
+          14,
+          22
+        ]
+      ],
+      "lloq": 0.55,
+      "oracle": {
+        "quadrature": {
+          "nodes": 16
+        }
+      }
+    },
+    "blq60": {
+      "regime": "6 records, about 60% below the limit",
+      "family": "pk",
+      "fixed": [
+        5.0,
+        50.0
+      ],
+      "sigma": [
+        0.2
+      ],
+      "omega_factor": [
+        [
+          0.3
+        ],
+        [
+          0.06,
+          0.24
+        ]
+      ],
+      "schedule": [
+        [
+          0.5,
+          2,
+          5,
+          9,
+          14,
+          22
+        ]
+      ],
+      "lloq": 1.2,
+      "oracle": {
+        "quadrature": {
+          "nodes": 16
+        }
+      }
+    },
+    "two_endpoints": {
+      "regime": "parent and metabolite, 3 times, 2 effects",
+      "family": "parent_metabolite",
+      "fixed": [
+        0.35,
+        0.12
+      ],
+      "sigma": [
+        0.2,
+        0.2
+      ],
+      "omega_factor": [
+        [
+          0.35
+        ],
+        [
+          0.05,
+          0.3
+        ]
+      ],
+      "schedule": [
+        [
+          1,
+          4,
+          10
+        ],
+        [
+          2,
+          7,
+          16
+        ]
+      ],
+      "oracle": {
+        "quadrature": {
+          "nodes": 16
+        }
+      }
+    },
+    "iov2": {
+      "regime": "2 occasions of 3 records, 3 effects",
+      "family": "iov",
+      "fixed": [
+        5.0,
+        50.0
+      ],
+      "sigma": [
+        0.2
+      ],
+      "omega_factor": [
+        [
+          0.3
+        ]
+      ],
+      "occasion_sd": 0.25,
+      "schedule": [
+        [
+          2,
+          12,
+          22
+        ]
+      ],
+      "occasions": 2,
+      "oracle": {
+        "quadrature": {
+          "nodes": 14
+        }
+      }
+    },
+    "iov3": {
+      "regime": "3 occasions of 3 records, 4 effects",
+      "family": "iov",
+      "fixed": [
+        5.0,
+        50.0
+      ],
+      "sigma": [
+        0.2
+      ],
+      "omega_factor": [
+        [
+          0.3
+        ]
+      ],
+      "occasion_sd": 0.25,
+      "schedule": [
+        [
+          2,
+          12,
+          22
+        ]
+      ],
+      "occasions": 3,
+      "oracle": {
+        "importance": {
+          "draws": 20000,
+          "expected_draws": 2000
+        }
+      }
+    }
+  }
+}

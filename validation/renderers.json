@@ -1402,5 +1402,24 @@
    "full"
   ],
   "write": true
+ },
+ {
+  "script": "render_laplace_information.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
+ },
+ {
+  "script": "render_laplace_information.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/laplace_information/reports/study.json"
+  ]
  }
 ]

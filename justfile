@@ -1733,6 +1733,31 @@ frem-geometry-study:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_frem_geometry.py . --mode full
     python3 validation/scripts/render_frem_geometry.py . --mode full
 
+# Where the Laplace information can stand for the exact marginal's (issue #53), the every-commit
+# slice: six of the protocol's cells, two data sets of 40 subjects each, both oracles, the
+# conditional-only control and the runner at 1, 2 and 8 threads; writes
+# validation/laplace_information/README.smoke.md. The full study is `just laplace-information-study`.
+laplace-information-smoke:
+    python3 validation/scripts/laplace_information_evidence.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_laplace_information.py . --mode smoke
+    python3 validation/scripts/render_laplace_information.py . --mode smoke
+
+# On demand (issue #53): the development pilot the protocol was frozen from, on its own seeds
+# (validation/laplace_information/reports/pilot.json and the `pilot_*` figures).
+laplace-information-pilot:
+    cargo build --release -p mantra-fit --example laplace_information
+    python3 validation/scripts/laplace_information_evidence.py . --mode full --phase pilot
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_laplace_information.py . --mode full --phase pilot
+
+# On demand (issue #53): the study under the frozen protocol (validation/laplace_information/README.md).
+# The script refuses unless protocol.json is frozen and its digest is its own. Run it on a clean tree
+# (`just on-demand laplace-information-study`) and commit the report.
+laplace-information-study:
+    cargo build --release -p mantra-fit --example laplace_information
+    python3 validation/scripts/laplace_information_evidence.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_laplace_information.py . --mode full
+    python3 validation/scripts/render_laplace_information.py . --mode full
+
 # Sparse-library proposals for empirical effect functions (issue #227, research), the every-commit
 # slice: the proposal engine on analytic functions against the study's own oracle, propose-then-refit
 # on two small simulated populations, the bioavailability target with its refused circular request,
@@ -2613,6 +2638,8 @@ validation-serial:
     just conventional-trust-region
     python3 validation/scripts/render_conventional_trust_region.py . --mode full --check
     python3 validation/scripts/verify_conventional_trust_region.py . --mode full
+    # Issue #53: the Laplace information against the exact marginal's, validation/laplace_information/.
+    just laplace-information-smoke
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/check_denominator_conservation.py .

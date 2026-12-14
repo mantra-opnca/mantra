@@ -2564,6 +2564,11 @@
    "after": [
     390
    ]
+  },
+  {
+   "command": "just laplace-information-smoke",
+   "seconds": 60.0,
+   "after": []
   }
  ],
  "epilogue": [
