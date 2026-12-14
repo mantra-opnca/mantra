@@ -1771,6 +1771,29 @@
       ]
     },
     {
+      "path": "validation/qsp_calibration/fujita/model.json",
+      "model": "fujita-scisignal-2010",
+      "compartments": 9,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "EGFR",
+          "reason": {
+            "kind": "time_coefficient",
+            "through": "EGF_i"
+          }
+        },
+        {
+          "compartment": "EGF_EGFR",
+          "reason": {
+            "kind": "time_coefficient",
+            "through": "EGF_i"
+          }
+        }
+      ]
+    },
+    {
       "path": "validation/saddle_reset/fixtures/ode_symmetric.model.json",
       "model": "saddle-reset-ode-symmetric",
       "compartments": 3,

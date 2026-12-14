@@ -16035,7 +16035,7 @@
     },
     {
       "case": "a switch whose instant reads the state",
-      "message": "validation error: select compares only data (observation, lloq, uloq, lag, has_lag, dt, summary, has_summary), a declared covariate and the event time, plus constants: a comparison that read a parameter, random effect, prediction or state would make the branch a discontinuous function of the parameters, which the derivative contract does not cover"
+      "message": "validation error: select compares only data (observation, lloq, uloq, lag, has_lag, dt, summary, has_summary, record_value, has_record_value), a declared covariate and the event time, plus constants: a comparison that read a parameter, random effect, prediction or state would make the branch a discontinuous function of the parameters, which the derivative contract does not cover"
     },
     {
       "case": "a switch that moves with a parameter in an output",

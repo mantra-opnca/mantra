@@ -57,6 +57,9 @@ validation/contours/figures/saddle.filled.figure.json
 validation/contours/figures/transformed.filled.figure.json
 validation/contours/figures/transformed.gradient.figure.json
 validation/contours/reports/contours.json
+validation/conventional_trust_region/reports/oracle.json
+validation/conventional_trust_region/reports/population.json
+validation/conventional_trust_region/reports/trace.json
 validation/covariate_plotset/reports/covariate_plotset.json
 validation/covariate_score_screening/reports/study_smoke.json
 validation/covariate_trajectories/exactness/reports/exactness.json

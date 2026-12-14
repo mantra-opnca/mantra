@@ -2,13 +2,13 @@
   "control": {
     "converged": true,
     "estimates": {
-      "CL": 4.478988156730225,
-      "Q": 6.6217068525049,
-      "SIGMA": 7.486378818649623,
-      "V": 20.523447620536267
+      "CL": 4.475813707846409,
+      "Q": 6.622269910579495,
+      "SIGMA": 7.482146299747162,
+      "V": 20.51823765561094
     },
-    "iterations": 28,
-    "objective": 1567.8727248766904,
+    "iterations": 30,
+    "objective": 1567.900547024967,
     "seed": 197
   },
   "metric": "block_diagonal: Monte Carlo score outer product (16 simulated population replicates per assembly) for fixed effects, Omega (log-Cholesky) and residual coordinates; cross-block information dropped",
@@ -18,53 +18,53 @@
     {
       "converged": true,
       "estimates": {
-        "CL": 4.395617397880106,
-        "Q": 6.477726367201478,
-        "SIGMA": 2.0281193059513654,
-        "V": 20.232568826896813
+        "CL": 4.391520514664709,
+        "Q": 6.4768192491441,
+        "SIGMA": 2.0240845942283467,
+        "V": 20.222893838187478
       },
       "iterations": 11,
-      "objective": 1554.89703449017,
-      "objective_at_truth": 1563.618358370258,
+      "objective": 1554.720294924285,
+      "objective_at_truth": 1563.4062991576366,
       "seed": 197
     },
     {
       "converged": true,
       "estimates": {
-        "CL": 4.149397514259868,
-        "Q": 6.270831660067334,
-        "SIGMA": 2.0270596146165616,
-        "V": 20.52764603377866
+        "CL": 4.155641891582374,
+        "Q": 6.27503606414589,
+        "SIGMA": 2.028862581781994,
+        "V": 20.553967985329056
       },
       "iterations": 10,
-      "objective": 1567.335410426355,
-      "objective_at_truth": 1569.806003694981,
+      "objective": 1567.492155069686,
+      "objective_at_truth": 1569.9450752181835,
       "seed": 1
     },
     {
       "converged": true,
       "estimates": {
-        "CL": 3.7761408493459525,
-        "Q": 5.945561937338245,
-        "SIGMA": 1.9226348196851295,
-        "V": 20.463550201096584
+        "CL": 3.7705119319616394,
+        "Q": 5.9409859084725625,
+        "SIGMA": 1.9227969635820754,
+        "V": 20.438891503542912
       },
       "iterations": 11,
-      "objective": 1571.5734208097933,
-      "objective_at_truth": 1573.9530305445555,
+      "objective": 1571.652987761982,
+      "objective_at_truth": 1573.9972851884393,
       "seed": 2
     },
     {
       "converged": true,
       "estimates": {
-        "CL": 4.386277942226718,
-        "Q": 6.489136735044598,
-        "SIGMA": 2.063228132374651,
-        "V": 21.5850554516058
+        "CL": 4.378357182253628,
+        "Q": 6.485121895146577,
+        "SIGMA": 2.0634091102795638,
+        "V": 21.551141409653322
       },
       "iterations": 11,
-      "objective": 1574.754588142704,
-      "objective_at_truth": 1576.6288259110738,
+      "objective": 1574.8145132894906,
+      "objective_at_truth": 1576.686220656823,
       "seed": 3
     }
   ],

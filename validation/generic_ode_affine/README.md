@@ -57,9 +57,9 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 |:--|--:|
 | affine | 26 |
 | affine, with constant input | 42 |
-| not affine | 82 |
+| not affine | 83 |
 | does not compile | 3 |
-| **total** | 153 |
+| **total** | 154 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -70,7 +70,7 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | nonlinear operation on the state | 4 |
 | coefficient reads a smooth covariate | 10 |
 | transit input | 9 |
-| term reads the event time | 19 |
+| term reads the event time | 20 |
 <!-- generated:affine-survey-reasons:end -->
 
 ![Survey of checked-in generic_ode packages](assets/affine_survey.svg)
@@ -212,6 +212,7 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/observed_lag_likelihoods/fixtures/seizure_clustering_no_clustering.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/pmx_coveval/transforms/strm_3_statm_2_covm_3_clint_pooled_covs_unchanged.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
 | `validation/pmx_coveval/transforms/strm_4_statm_2_covm_3_clint_pooled_covs_unchanged.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
+| `validation/qsp_calibration/fujita/model.json` | 9 | not affine | term reads the event time (`EGF_i`) in dEGFR/dt; term reads the event time (`EGF_i`) in dEGF_EGFR/dt |
 | `validation/saddle_reset/fixtures/ode_symmetric.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
 | `validation/saddle_reset/fixtures/ode_tied.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
 | `validation/saddle_reset/fixtures/ode_truth.model.json` | 3 | not affine | state in a denominator in dCentral/dt |

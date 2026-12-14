@@ -266,6 +266,117 @@
       "described_fields": 18
     },
     {
+      "key": "qsp-protocol",
+      "schema_id": "mantra.qsp-protocol/v1alpha1",
+      "title": "MANTRA QSP protocol",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_qsp::protocol::QspProtocol",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "qsp compile",
+          "argument": "protocol"
+        },
+        {
+          "command": "qsp simulate",
+          "argument": "protocol"
+        },
+        {
+          "command": "qsp fit",
+          "argument": "protocol"
+        },
+        {
+          "command": "qsp profile",
+          "argument": "protocol"
+        }
+      ],
+      "fields": 53,
+      "described_fields": 35
+    },
+    {
+      "key": "qsp-measurements",
+      "schema_id": "mantra.qsp-measurements/v1alpha1",
+      "title": "MANTRA QSP measurements",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_qsp::measurements::QspMeasurements",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "qsp compile",
+          "argument": "measurements"
+        },
+        {
+          "command": "qsp simulate",
+          "argument": "measurements"
+        },
+        {
+          "command": "qsp fit",
+          "argument": "measurements"
+        },
+        {
+          "command": "qsp profile",
+          "argument": "measurements"
+        }
+      ],
+      "fields": 37,
+      "described_fields": 27
+    },
+    {
+      "key": "qsp-calibration-request",
+      "schema_id": "mantra.qsp-calibration-request/v1alpha1",
+      "title": "MANTRA QSP calibration request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_qsp::request::QspCalibrationRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "qsp compile",
+          "argument": "request"
+        },
+        {
+          "command": "qsp simulate",
+          "argument": "request"
+        },
+        {
+          "command": "qsp fit",
+          "argument": "request"
+        },
+        {
+          "command": "qsp profile",
+          "argument": "request"
+        }
+      ],
+      "fields": 160,
+      "described_fields": 99
+    },
+    {
       "key": "model-discrimination-request",
       "schema_id": "mantra.model-discrimination-request/v1alpha1",
       "title": "MANTRA model discrimination request",
@@ -332,8 +443,8 @@
           "argument": "request"
         }
       ],
-      "fields": 370,
-      "described_fields": 171
+      "fields": 374,
+      "described_fields": 173
     },
     {
       "key": "postre-request",
@@ -432,6 +543,31 @@
       ],
       "fields": 10,
       "described_fields": 8
+    },
+    {
+      "key": "conventional-trust-region",
+      "schema_id": "mantra.conventional-trust-region/v1alpha1",
+      "title": "MANTRA box and units of rtr's conventional trust-region step (issue #413)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::conventional_trust_region::ConventionalTrustRegion",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "fit",
+          "argument": "trust_region_bounds"
+        }
+      ],
+      "fields": 9,
+      "described_fields": 5
     },
     {
       "key": "group-lasso-request",
@@ -685,10 +821,14 @@
         {
           "command": "explore",
           "argument": "request"
+        },
+        {
+          "command": "qsp profile",
+          "argument": "exploration"
         }
       ],
-      "fields": 374,
-      "described_fields": 295
+      "fields": 377,
+      "described_fields": 296
     },
     {
       "key": "unit-definitions",
@@ -1128,8 +1268,8 @@
           "argument": "request"
         }
       ],
-      "fields": 1996,
-      "described_fields": 1101
+      "fields": 2001,
+      "described_fields": 1104
     },
     {
       "key": "covariate-screening-request",
@@ -1553,8 +1693,8 @@
           "argument": "request"
         }
       ],
-      "fields": 1123,
-      "described_fields": 538
+      "fields": 1128,
+      "described_fields": 541
     },
     {
       "key": "step-analysis",
@@ -1580,86 +1720,86 @@
     {
       "keyword": "$defs",
       "supported": true,
-      "nodes": 54,
-      "entries": 54
+      "nodes": 58,
+      "entries": 58
     },
     {
       "keyword": "$id",
       "supported": true,
-      "nodes": 56,
-      "entries": 56
+      "nodes": 60,
+      "entries": 60
     },
     {
       "keyword": "$ref",
       "supported": true,
-      "nodes": 2754,
-      "entries": 54
+      "nodes": 2829,
+      "entries": 58
     },
     {
       "keyword": "$schema",
       "supported": true,
-      "nodes": 56,
-      "entries": 56
+      "nodes": 60,
+      "entries": 60
     },
     {
       "keyword": "additionalProperties",
       "supported": true,
-      "nodes": 2192,
-      "entries": 56
+      "nodes": 2283,
+      "entries": 60
     },
     {
       "keyword": "anyOf",
       "supported": true,
-      "nodes": 677,
-      "entries": 40
+      "nodes": 697,
+      "entries": 43
     },
     {
       "keyword": "const",
       "supported": true,
-      "nodes": 2547,
-      "entries": 55
+      "nodes": 2636,
+      "entries": 58
     },
     {
       "keyword": "default",
       "supported": true,
-      "nodes": 568,
-      "entries": 39
+      "nodes": 570,
+      "entries": 40
     },
     {
       "keyword": "description",
       "supported": true,
-      "nodes": 5821,
-      "entries": 56
+      "nodes": 6059,
+      "entries": 60
     },
     {
       "keyword": "enum",
       "supported": true,
-      "nodes": 273,
-      "entries": 43
+      "nodes": 277,
+      "entries": 45
     },
     {
       "keyword": "format",
       "supported": true,
-      "nodes": 1821,
-      "entries": 51
+      "nodes": 1901,
+      "entries": 55
     },
     {
       "keyword": "format:double",
       "supported": true,
-      "nodes": 1261,
-      "entries": 49
+      "nodes": 1314,
+      "entries": 53
     },
     {
       "keyword": "format:int32",
       "supported": true,
-      "nodes": 16,
-      "entries": 9
+      "nodes": 18,
+      "entries": 11
     },
     {
       "keyword": "format:uint",
       "supported": true,
-      "nodes": 414,
-      "entries": 42
+      "nodes": 438,
+      "entries": 43
     },
     {
       "keyword": "format:uint32",
@@ -1670,8 +1810,8 @@
     {
       "keyword": "format:uint64",
       "supported": true,
-      "nodes": 98,
-      "entries": 30
+      "nodes": 99,
+      "entries": 31
     },
     {
       "keyword": "format:uint8",
@@ -1682,14 +1822,14 @@
     {
       "keyword": "items",
       "supported": true,
-      "nodes": 668,
-      "entries": 51
+      "nodes": 702,
+      "entries": 55
     },
     {
       "keyword": "maxItems",
       "supported": true,
-      "nodes": 16,
-      "entries": 7
+      "nodes": 23,
+      "entries": 9
     },
     {
       "keyword": "maximum",
@@ -1700,44 +1840,44 @@
     {
       "keyword": "minItems",
       "supported": true,
-      "nodes": 16,
-      "entries": 7
+      "nodes": 23,
+      "entries": 9
     },
     {
       "keyword": "minimum",
       "supported": true,
-      "nodes": 544,
-      "entries": 44
+      "nodes": 569,
+      "entries": 45
     },
     {
       "keyword": "oneOf",
       "supported": true,
-      "nodes": 660,
-      "entries": 51
+      "nodes": 694,
+      "entries": 55
     },
     {
       "keyword": "properties",
       "supported": true,
-      "nodes": 2516,
-      "entries": 56
+      "nodes": 2608,
+      "entries": 60
     },
     {
       "keyword": "required",
       "supported": true,
-      "nodes": 2412,
-      "entries": 56
+      "nodes": 2499,
+      "entries": 60
     },
     {
       "keyword": "title",
       "supported": true,
-      "nodes": 57,
-      "entries": 56
+      "nodes": 61,
+      "entries": 60
     },
     {
       "keyword": "type",
       "supported": true,
-      "nodes": 9801,
-      "entries": 56
+      "nodes": 10185,
+      "entries": 60
     },
     {
       "keyword": "uniqueItems",
