@@ -47,7 +47,7 @@ fn likelihood(state_reading: bool) -> Value {
     let z = json!({"op": "divide",
         "numerator": {"op": "subtract", "left": {"op": "observation"}, "right": {"op": "prediction"}},
         "denominator": sd.clone()});
-    json!({"kind": "custom", "parameters": ["SIGMA"], "observed_nll": {"op": "add", "args": [
+    json!({"kind": "custom", "parameters": ["SIGMA"], "support": "continuous", "observed_nll": {"op": "add", "args": [
         {"op": "multiply", "args": [{"op": "constant", "value": 0.5}, z.clone(), z]},
         {"op": "log", "arg": sd},
         {"op": "constant", "value": 0.918_938_533_204_672_7}]}})
