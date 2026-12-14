@@ -14,6 +14,13 @@
 //! `sqrt(b_{k+1}) = sqrt((k+1)/2)`; the weight for node `i` is `mu_0 * v_i[0]^2`, where `v_i` is
 //! node `i`'s normalized eigenvector and `mu_0 = integral of exp(-x^2) dx = sqrt(pi)` (Golub &
 //! Welsch, 1969, *Calculation of Gauss Quadrature Rules*, Math. Comp. 23).
+//!
+//! **The outer weights.** An eigenvector's component is accurate to rounding of the whole vector,
+//! so a weight read from a small one has few digits, and below about `1e-32` none, while the true
+//! weights go on falling as `exp(-xi^2)` (`1e-79` at order 101). A rule that multiplies them by
+//! `exp(xi^2)`, as the adaptive grid does, multiplies that rounding too. A weight the eigenvector
+//! does not resolve is therefore read from the orthonormal polynomials at its node instead
+//! ([`christoffel_weight`]), which loses no digits whatever the weight's size.
 
 use mantra_types::{MantraError, Result};
 use nalgebra::{linalg::SymmetricEigen, DMatrix};
@@ -25,6 +32,26 @@ pub struct GaussHermiteNode {
     pub node: f64,
     /// The probability weight `w_i / sqrt(pi)` — sums to 1 across all `N` nodes.
     pub weight: f64,
+}
+
+/// The smallest weight read from an eigenvector: its component is `1e-8` there and good to about
+/// that relative error. Every weight of a rule of up to 23 nodes is above it.
+const EIGENVECTOR_WEIGHT_FLOOR: f64 = 1e-16;
+
+/// The probability weight of the `order`-node rule at its node `x`: `1 / sum_{k < order} p_k(x)^2`
+/// over the polynomials orthonormal under `exp(-x^2) / sqrt(pi)` (the Christoffel number), a sum of
+/// squares by the recurrence the Jacobi matrix states.
+fn christoffel_weight(order: usize, x: f64) -> f64 {
+    let (mut previous, mut current) = (0.0_f64, 1.0_f64);
+    let mut sum = 1.0;
+    for k in 1..order {
+        let next =
+            (x * current - ((k - 1) as f64 / 2.0).sqrt() * previous) / (k as f64 / 2.0).sqrt();
+        previous = current;
+        current = next;
+        sum += current * current;
+    }
+    1.0 / sum
 }
 
 /// Computes the `N` physicists'-Hermite quadrature nodes/weights via Golub-Welsch, sorted by
@@ -59,9 +86,17 @@ pub fn nodes_and_weights(order: usize) -> Result<Vec<GaussHermiteNode>> {
     // but `sum_i v_i[0]^2 = 1` already, by completeness of the orthonormal eigenbasis applied to
     // the standard basis vector `e_1`.
     let mut nodes: Vec<GaussHermiteNode> = (0..order)
-        .map(|i| GaussHermiteNode {
-            node: eigen.eigenvalues[i],
-            weight: eigen.eigenvectors[(0, i)].powi(2),
+        .map(|i| {
+            let node = eigen.eigenvalues[i];
+            let weight = eigen.eigenvectors[(0, i)].powi(2);
+            GaussHermiteNode {
+                node,
+                weight: if weight < EIGENVECTOR_WEIGHT_FLOOR {
+                    christoffel_weight(order, node)
+                } else {
+                    weight
+                },
+            }
         })
         .collect();
     nodes.sort_by(|a, b| {
@@ -96,6 +131,7 @@ pub fn standard_normal_rule(order: usize) -> Result<(Vec<f64>, Vec<f64>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mantra_types::math;
 
     /// Table S1 values quoted in Krzyzanski (2026) for the symmetric roots of the physicists'-
     /// Hermite polynomial, `N <= 5` (Abramowitz & Stegun Table 25.10 gives the same values):
@@ -156,6 +192,43 @@ mod tests {
                     (nodes[i].node + mirror).abs() < 1e-6,
                     "order {order} not symmetric: node[{i}]={} mirror={mirror}",
                     nodes[i].node
+                );
+            }
+        }
+    }
+    /// `w_i sqrt(pi) exp(xi_i^2)` is about the spacing of the nodes there, at every node of every
+    /// order the adaptive grid accepts. An outer weight that is an eigenvector's rounding is out
+    /// by up to fifty orders of magnitude.
+    #[test]
+    fn every_weight_is_resolved_up_to_the_largest_order() {
+        for order in [5, 23, 24, 40, 60, 80, crate::MAX_NODES_PER_DIMENSION] {
+            let rule = nodes_and_weights(order).unwrap();
+            for i in 1..order - 1 {
+                let spacing = 0.5 * (rule[i + 1].node - rule[i - 1].node);
+                let log_unweighted = math::ln(rule[i].weight)
+                    + rule[i].node * rule[i].node
+                    + 0.5 * math::ln(std::f64::consts::PI);
+                let ratio = math::exp(log_unweighted) / spacing;
+                assert!(
+                    (0.8..1.1).contains(&ratio),
+                    "order {order}, node {i}: {ratio}"
+                );
+            }
+        }
+    }
+
+    /// The two ways of reading a weight agree where both have digits, so the rule does not jump
+    /// where it passes from one to the other.
+    #[test]
+    fn the_polynomials_give_the_eigenvectors_weights_where_those_are_resolved() {
+        for order in [2, 7, 15, 23] {
+            for node in nodes_and_weights(order).unwrap() {
+                let other = christoffel_weight(order, node.node);
+                let digits = 1e-15 / node.weight.sqrt() + 1e-12;
+                assert!(
+                    (other / node.weight - 1.0).abs() < 10.0 * digits,
+                    "order {order}: {other} against {}",
+                    node.weight
                 );
             }
         }

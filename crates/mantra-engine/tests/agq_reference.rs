@@ -388,3 +388,24 @@ fn each_plausible_implementation_error_is_far_from_production() {
         }
     }
 }
+
+/// The production rule against the reference's (Newton on the Hermite polynomials, the weight from
+/// its closed form) at every order class the grid accepts, each weight relative to itself: the
+/// grid multiplies an outer one by `exp(x^2)`, so an absolute agreement there is no agreement.
+#[test]
+fn the_rule_is_the_references_to_relative_accuracy_at_every_weight() {
+    for order in [3, 15, 30, 45, 60, 80, mantra_model::MAX_NODES_PER_DIMENSION] {
+        let production = mantra_model::gauss_hermite::nodes_and_weights(order).unwrap();
+        for (ours, (node, weight)) in production
+            .iter()
+            .zip(mantra_reference::agq::hermite_rule(order))
+        {
+            assert!((ours.node - node).abs() < 1e-12, "order {order}");
+            assert!(
+                (ours.weight / weight - 1.0).abs() < 1e-6,
+                "order {order} at {node}: {} against {weight}",
+                ours.weight
+            );
+        }
+    }
+}
