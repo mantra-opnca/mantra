@@ -895,8 +895,9 @@ pub enum PlotCommand {
     /// curve over one coordinate, held or profiled, a surface over two), or a geometry report's
     /// profile probes along its weak eigendirections beside their quadratic prediction.
     Slice {
-        /// A surface exploration's run bundle (or its report, with `--points`), or a geometry
-        /// report with profile probes (or a run bundle holding one).
+        /// A surface exploration's run bundle (or its report, with `--points`), a `mantra qsp
+        /// profile` result (with `--points`), or a geometry report with profile probes (or a run
+        /// bundle holding one).
         source: PathBuf,
         /// The exploration's point table (`points.ndjson`), where SOURCE is its report.
         #[arg(long)]
@@ -1590,8 +1591,19 @@ fn exploration_points(
     Vec<mantra_api::explore::PointRecord>,
     SourceRef,
 )> {
-    let report: mantra_api::explore::ExplorationReport = serde_json::from_slice(&read.bytes)
-        .with_context(|| format!("{} is not a surface exploration report", source.display()))?;
+    // A `mantra qsp profile` result carries the explorer's report whole (issue #329); its points
+    // are the table the profile wrote beside it.
+    let report: mantra_api::explore::ExplorationReport = if schema_of(&read.bytes)
+        == mantra_api::qsp::profile::QSP_PROFILE_RESULT_SCHEMA
+    {
+        let result: mantra_api::qsp::profile::QspProfileResult =
+            serde_json::from_slice(&read.bytes)
+                .with_context(|| format!("{} is not a QSP profile result", source.display()))?;
+        result.exploration
+    } else {
+        serde_json::from_slice(&read.bytes)
+            .with_context(|| format!("{} is not a surface exploration report", source.display()))?
+    };
     let table = match (points, source.is_dir()) {
         (Some(path), _) => path.clone(),
         (None, true) => source.join(&report.point_table.filename),
@@ -2664,12 +2676,15 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             }
             let request = contour.request()?;
             let mut extra: Vec<SourceRef> = Vec::new();
-            let read = read_source(
+            let mut read = read_source(
                 &source,
                 &["surface_exploration_report", "geometry_report"],
                 "surface exploration or geometry report",
             )?;
             let schema = schema_of(&read.bytes);
+            if schema == mantra_api::qsp::profile::QSP_PROFILE_RESULT_SCHEMA {
+                read.reference.kind = "qsp_profile_result".into();
+            }
             let mut figure = if schema == mantra_api::geometry::GEOMETRY_REPORT_SCHEMA {
                 if points.is_some() {
                     bail!("--points is a surface exploration's point table; a geometry report holds its probes");

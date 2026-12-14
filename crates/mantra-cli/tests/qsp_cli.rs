@@ -228,6 +228,31 @@ fn a_qsp_profile_is_written_under_the_objective_name() {
         .contains("J'WJ"));
     assert_eq!(std::fs::read_to_string(&points).unwrap().lines().count(), 4);
 
+    // `mantra plot slice` draws the result from the exploration it carries, against the points
+    // the profile wrote, and names the result as its source.
+    let figure = dir.join("figure.json");
+    let drawn = mantra(&[
+        "plot",
+        "slice",
+        out.to_str().unwrap(),
+        "--points",
+        points.to_str().unwrap(),
+        "--output",
+        figure.to_str().unwrap(),
+    ]);
+    assert!(
+        drawn.status.success(),
+        "{}",
+        String::from_utf8_lossy(&drawn.stderr)
+    );
+    let spec: serde_json::Value = serde_json::from_slice(&std::fs::read(&figure).unwrap()).unwrap();
+    assert_eq!(spec["analysis"], "exploration_slice");
+    let sources = spec["provenance"]["sources"].as_array().unwrap();
+    assert!(
+        sources.iter().any(|s| s["kind"] == "qsp_profile_result"),
+        "{sources:?}"
+    );
+
     let wilks = dir.join("wilks.json");
     std::fs::write(
         &wilks,
