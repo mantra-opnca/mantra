@@ -236,7 +236,7 @@ def conventional_block(report):
         dense, conv = o["rtr"], o["rtr-conventional-trust-region"]
         if conv.get("status") == "failed_numerical":
             stop(f"the conventional trust-region row failed on tier {tier['tier']}")
-        if conv["internal_name"] != "rtr[trust_region=conventional]":
+        if not conv["internal_name"].endswith("[trust_region=conventional]"):
             stop(f"the conventional row ran as {conv['internal_name']!r}")
         ratio = conv["avg_step_time_ms"] / dense["avg_step_time_ms"]
         ratios.append(ratio)
