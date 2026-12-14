@@ -546,6 +546,14 @@
             "null"
           ]
         },
+        "infusion": {
+          "description": "The order given to an `infusion` or `extravascular_infusion` dose row's record when its\norder cell is blank. Absent, such a record has no order; `dose` never stands in for it.",
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "observation": {
           "default": null,
           "description": "The order given to an observation row's record (observed, censored, missing or excluded)\nwhen its order cell is blank. Absent, such a record has no order.",
@@ -681,6 +689,66 @@
         "source_unit",
         "canonical_unit",
         "factor"
+      ],
+      "type": "object"
+    },
+    "RecordValueColumnBinding": {
+      "additionalProperties": false,
+      "description": "Binds one source column to a declared record value (issue #416): the number an individual\nobservation carries beside its measurement, such as a known standard deviation. The value goes\non the observed, censored, missing or excluded record of the row, where the declaration\napplies to that record's endpoint, and never on a covariate measurement of the same row. Each\nsuch row's cell is a number or a declared missing code; a blank is an error unless `\"\"` is one.\nOn every other row the cell is blank or a declared missing code, and a number there is an\nerror, never dropped.",
+      "properties": {
+        "column": {
+          "description": "The source column holding the values.",
+          "type": "string"
+        },
+        "declaration": {
+          "$ref": "#/$defs/RecordValueDeclaration",
+          "description": "The record value the column supplies, written into the bound event document. Naming\n`endpoints` requires `columns.endpoint`, and each one named must be mapped."
+        },
+        "missing_codes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Source code (including the empty cell, `\"\"`) to declared missing state.",
+          "type": "object"
+        },
+        "unit_conversion": {
+          "$ref": "#/$defs/MultiplicativeUnitConversion",
+          "description": "Converts the values; its canonical unit must equal the declared numeric unit."
+        }
+      },
+      "required": [
+        "column",
+        "declaration",
+        "unit_conversion"
+      ],
+      "type": "object"
+    },
+    "RecordValueDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared value each observation-class record carries beside its observation (issue #329):\nthe known standard deviation of its measurement, a per-record assay scale, anything a\nlikelihood reads of the record that is neither its value nor its censoring limits. The model\npackage only names one (`record_value`, `has_record_value`); the number is data and lives on\nthe record, so a dataset-bound quantity stays out of the model artifact (the rule #206 set for\nsummary statistics).\n\nIt applies to the observed, censored, missing and excluded records of `endpoints` (every\nendpoint where the list is empty), and every such record carries it, as a number or an\nexplicit declared missing state: absence is never read as missing. An aggregate record's\nfurther values are its summary statistics, never record values. `value` must be\n[`DeclaredValueType::Numeric`].",
+      "properties": {
+        "endpoints": {
+          "description": "The endpoints whose records carry it; empty, every observation-class record. A record of\nanother endpoint may not carry it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "The value's id, nonempty, unique, and never also a series, covariate, summary-statistic or\nmeasured-covariate id; a model's `record_value` leaf names it.",
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
       ],
       "type": "object"
     },
@@ -949,6 +1017,13 @@
       "description": "Declared covariate measurement columns (issue #212, Stage 2): one `covariate_measurement`\nrecord per row that carries one.",
       "items": {
         "$ref": "#/$defs/MeasurementColumnBinding"
+      },
+      "type": "array"
+    },
+    "record_value_columns": {
+      "description": "Declared record-value columns (issue #416): each observation row's record carries the\ncolumn's value, or a declared missing state, beside its measurement.",
+      "items": {
+        "$ref": "#/$defs/RecordValueColumnBinding"
       },
       "type": "array"
     },

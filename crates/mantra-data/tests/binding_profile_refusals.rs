@@ -72,7 +72,8 @@ fn identity_roles_and_column_names_are_checked() {
 #[test]
 fn a_previous_schema_profile_may_not_declare_the_newer_column_bindings() {
     assert_refused(
-        "series, dose-tag and covariate column bindings require mantra.data-binding/v1alpha2",
+        "series, dose-tag, covariate, measurement and record-value column bindings and unit \
+         definitions require mantra.data-binding/v1alpha2",
         |v| {
             v["schema_version"] = json!("mantra.data-binding/v1alpha1");
             v["series_columns"] = json!([{

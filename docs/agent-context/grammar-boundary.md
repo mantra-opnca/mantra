@@ -162,7 +162,8 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   contract for individual observations: `record_values` declared in the event document (optionally
   per endpoint), carried by observed, censored, missing and excluded records, read only in a
   likelihood through `record_value`/`has_record_value` (`docs/model-ir.md`), so a known per-record
-  measurement SD is data and never a model parameter. A `custom` likelihood's optional `support`
+  measurement SD is data and never a model parameter; a CSV column binds one through a profile's
+  `record_value_columns` (#416, `docs/data-binding.md`). A `custom` likelihood's optional `support`
   (issue #415) decides whether its density is continuous or integer-valued; undeclared, a density
   that sums to one over the integers and the half-integers alike is refused by name rather than
   classified. A committed scipy/Monte-Carlo grid bounds the truncated

@@ -1993,16 +1993,23 @@ pub struct EventPriorities {
     /// blank. Absent, such a record has no order.
     #[serde(default)]
     pub dose: Option<i32>,
-    #[serde(default, skip_serializing)]
+    /// The order given to an `infusion` or `extravascular_infusion` dose row's record when its
+    /// order cell is blank. Absent, such a record has no order; `dose` never stands in for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub infusion: Option<i32>,
+    // The per-kind priorities of `mantra.data-binding/v1alpha1`. A v1alpha2 profile that carries
+    // one is refused by name (issue #406). They are written where they are set, so a profile read
+    // and written again, or hashed, keeps the orders it declares.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(skip)]
     pub bolus_dose: Option<i32>,
-    #[serde(default, alias = "oral_dose", skip_serializing)]
+    #[serde(default, alias = "oral_dose", skip_serializing_if = "Option::is_none")]
     #[schemars(skip)]
     pub extravascular_dose: Option<i32>,
-    #[serde(default, skip_serializing)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(skip)]
     pub infusion_start: Option<i32>,
-    #[serde(default, skip_serializing)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(skip)]
     pub infusion_stop: Option<i32>,
     /// The order given to an observation row's record (observed, censored, missing or excluded)
@@ -2012,6 +2019,27 @@ pub struct EventPriorities {
 }
 
 impl EventPriorities {
+    /// The order of an infusion row's dose record (issue #406).
+    fn for_infusion(&self) -> Option<i32> {
+        self.infusion.or(self.infusion_start)
+    }
+
+    /// The v1alpha1 priorities this declares, each with the v1alpha2 field that replaces it.
+    fn previous_fields(&self) -> impl Iterator<Item = (&'static str, &'static str)> {
+        [
+            (self.bolus_dose, "bolus_dose", "`dose`"),
+            (self.extravascular_dose, "extravascular_dose", "`dose`"),
+            (self.infusion_start, "infusion_start", "`infusion`"),
+            (
+                self.infusion_stop,
+                "infusion_stop",
+                "nothing: an infusion row binds one dose record, ordered by `infusion`",
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(value, field, replacement)| value.map(|_| (field, replacement)))
+    }
+
     fn for_event(&self, event: &EventKind) -> Option<i32> {
         match event {
             EventKind::Dose { administration, .. } => self.dose.or(match administration {
@@ -2420,6 +2448,109 @@ pub struct MeasurementColumnBinding {
     pub scheduled: Option<ScheduledMeasurementRows>,
 }
 
+/// Binds one source column to a declared record value (issue #416): the number an individual
+/// observation carries beside its measurement, such as a known standard deviation. The value goes
+/// on the observed, censored, missing or excluded record of the row, where the declaration
+/// applies to that record's endpoint, and never on a covariate measurement of the same row. Each
+/// such row's cell is a number or a declared missing code; a blank is an error unless `""` is one.
+/// On every other row the cell is blank or a declared missing code, and a number there is an
+/// error, never dropped.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RecordValueColumnBinding {
+    /// The source column holding the values.
+    pub column: String,
+    /// The record value the column supplies, written into the bound event document. Naming
+    /// `endpoints` requires `columns.endpoint`, and each one named must be mapped.
+    pub declaration: RecordValueDeclaration,
+    /// Source code (including the empty cell, `""`) to declared missing state.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub missing_codes: BTreeMap<String, String>,
+    /// Converts the values; its canonical unit must equal the declared numeric unit.
+    pub unit_conversion: MultiplicativeUnitConversion,
+}
+
+impl RecordValueColumnBinding {
+    fn context(&self) -> String {
+        format!("record value column '{}'", self.column)
+    }
+
+    fn validate(
+        &self,
+        endpoints: &BTreeMap<String, SemanticId>,
+        definitions: &ResolvedUnitDefinitions,
+    ) -> Result<()> {
+        let context = self.context();
+        let DeclaredValueType::Numeric { unit, .. } = &self.declaration.value else {
+            return Err(MantraError::Validation(format!(
+                "{context} binds a record value, which must be numeric"
+            )));
+        };
+        self.unit_conversion.validate(&context, definitions)?;
+        if &self.unit_conversion.canonical_unit != unit {
+            return Err(MantraError::Validation(format!(
+                "{context} conversion canonical unit must equal the declared unit '{unit}'"
+            )));
+        }
+        if let Some(unmapped) = self
+            .declaration
+            .endpoints
+            .iter()
+            .find(|id| !endpoints.values().any(|mapped| mapped.0 == **id))
+        {
+            return Err(MantraError::Validation(format!(
+                "{context} is declared for endpoint '{unmapped}', which no endpoint_mappings \
+code maps to"
+            )));
+        }
+        validate_code_maps(
+            &context,
+            &BTreeMap::new(),
+            &self.missing_codes,
+            &[],
+            &self.declaration.missingness,
+        )
+    }
+
+    /// The value one row's record carries, `None` where the row has no record to carry it.
+    /// `record` is the row's observation-class record, as its endpoint; `None` on any other row.
+    fn parse(&self, raw: &str, record: Option<Option<&str>>) -> Result<Option<RecordValue>> {
+        let raw = raw.trim();
+        let context = self.context();
+        let missing = self.missing_codes.get(raw);
+        let applies = record.is_some_and(|endpoint| self.declaration.applies_to(endpoint));
+        if !applies {
+            if raw.is_empty() || missing.is_some() {
+                return Ok(None);
+            }
+            return Err(MantraError::Validation(match record {
+                None => format!("{context} has a value on a row with no observation record"),
+                Some(endpoint) => format!(
+                    "{context} has a value on a row of endpoint {}, and is declared for \
+endpoints {} only",
+                    endpoint.unwrap_or("(none named)"),
+                    self.declaration.endpoints.join(", ")
+                ),
+            }));
+        }
+        if let Some(state) = missing {
+            return Ok(Some(RecordValue::Missing {
+                missing: state.clone(),
+            }));
+        }
+        if raw.is_empty() {
+            return Err(MantraError::Validation(format!(
+                "{context} is blank on an observation row with no declared missing code for a \
+blank"
+            )));
+        }
+        let value = parse_number(raw, &context, true)?.expect("required value");
+        Ok(Some(RecordValue::Number(
+            self.unit_conversion.apply(value, &context)?,
+        )))
+    }
+}
+
 /// The rows of a measurement column that carry a scheduled measurement: those whose `column`
 /// cell `mapping` reads as true.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -2613,6 +2744,10 @@ pub struct DataBindingProfile {
     /// record per row that carries one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub measurement_columns: Vec<MeasurementColumnBinding>,
+    /// Declared record-value columns (issue #416): each observation row's record carries the
+    /// column's value, or a declared missing state, beside its measurement.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub record_value_columns: Vec<RecordValueColumnBinding>,
     /// What TIME zero means (issue #303), written into the bound document. Without it a negative
     /// TIME is refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2719,7 +2854,11 @@ impl DataBindingProfile {
 
     pub fn declarations(&self) -> EventDeclarations {
         EventDeclarations {
-            record_values: Default::default(),
+            record_values: self
+                .record_value_columns
+                .iter()
+                .map(|binding| binding.declaration.clone())
+                .collect(),
             series: self
                 .series_columns
                 .iter()
@@ -2793,17 +2932,30 @@ bound together or not at all (issue #318)"
             ));
         }
         match self.schema_version.as_str() {
-            DATA_BINDING_SCHEMA => {}
+            DATA_BINDING_SCHEMA => {
+                if let Some((field, replacement)) = self.event_priorities.previous_fields().next() {
+                    return Err(MantraError::Validation(format!(
+                        "event_priorities.{field} is a {PREVIOUS_DATA_BINDING_SCHEMA} field; in \
+{DATA_BINDING_SCHEMA} it is replaced by {replacement} (issue #406)"
+                    )));
+                }
+            }
             PREVIOUS_DATA_BINDING_SCHEMA => {
+                if self.event_priorities.infusion.is_some() {
+                    return Err(MantraError::Validation(format!(
+                        "event_priorities.infusion requires {DATA_BINDING_SCHEMA} (issue #406)"
+                    )));
+                }
                 if !self.series_columns.is_empty()
                     || !self.dose_tag_columns.is_empty()
                     || !self.covariate_columns.is_empty()
                     || !self.measurement_columns.is_empty()
+                    || !self.record_value_columns.is_empty()
                     || self.unit_definitions.is_some()
                 {
                     return Err(MantraError::Validation(
-                        "series, dose-tag and covariate column bindings require \
-mantra.data-binding/v1alpha2"
+                        "series, dose-tag, covariate, measurement and record-value column bindings \
+and unit definitions require mantra.data-binding/v1alpha2"
                             .into(),
                     ));
                 }
@@ -2843,6 +2995,9 @@ mantra.data-binding/v1alpha2"
         for binding in &self.measurement_columns {
             binding.validate(definitions)?;
         }
+        for binding in &self.record_value_columns {
+            binding.validate(&self.endpoint_mappings, definitions)?;
+        }
         if self.id.trim().is_empty() || self.event_codes.is_empty() {
             return Err(MantraError::Validation(
                 "binding id and event_codes cannot be empty".into(),
@@ -2866,6 +3021,11 @@ mantra.data-binding/v1alpha2"
         );
         names.extend(
             self.measurement_columns
+                .iter()
+                .map(|binding| binding.column.as_str()),
+        );
+        names.extend(
+            self.record_value_columns
                 .iter()
                 .map(|binding| binding.column.as_str()),
         );
@@ -3455,6 +3615,12 @@ pub fn bind_csv_with_definitions(
         }))
         .chain(
             profile
+                .record_value_columns
+                .iter()
+                .map(|binding| binding.column.as_str()),
+        )
+        .chain(
+            profile
                 .anchor_columns
                 .iter()
                 .map(|binding| binding.column.as_str()),
@@ -3876,7 +4042,7 @@ are not declared, and a nominal time is never synthesized (issues #303, #318)"
                                 tags: tags.clone(),
                             },
                             time,
-                            order.or(profile.event_priorities.infusion_start),
+                            order.or(profile.event_priorities.for_infusion()),
                             Some("missing dose fields are resolved by the scientific model".into()),
                         ));
                     } else if is_infusion_route || rate.is_some() || duration.is_some() {
@@ -3943,7 +4109,7 @@ are not declared, and a nominal time is never synthesized (issues #303, #318)"
                                 tags: tags.clone(),
                             },
                             time,
-                            order.or(profile.event_priorities.infusion_start),
+                            order.or(profile.event_priorities.for_infusion()),
                             Some(derivation),
                         ));
                     } else {
@@ -4022,6 +4188,31 @@ are not declared, and a nominal time is never synthesized (issues #303, #318)"
             }
         } else {
             None
+        };
+        let carrier = compiled
+            .iter()
+            .any(|(event, _, _, _)| event.is_observation())
+            .then(|| row_endpoint.as_ref().map(|endpoint| endpoint.0.as_str()));
+        let row_values = profile
+            .record_value_columns
+            .iter()
+            .filter_map(|binding| {
+                value_at(&record, &indices, &binding.column)
+                    .and_then(|raw| binding.parse(raw, carrier))
+                    .map(|value| value.map(|value| (binding.declaration.id.clone(), value)))
+                    .transpose()
+            })
+            .collect::<Result<BTreeMap<String, RecordValue>>>();
+        let row_values = match row_values {
+            Ok(values) => values,
+            Err(error) => {
+                return failed_outcome(
+                    profile_hash,
+                    source_hash,
+                    source_count,
+                    format!("data row {source_row}: {error}"),
+                )
+            }
         };
         let row_order = compiled.first().and_then(|(_, _, order, _)| *order);
         for (time, index, cell) in row_series {
@@ -4102,7 +4293,11 @@ column '{}' ({first} and {anchor}); an anchor occurs once (issue #303)",
                 .then_some(row_repeat)
                 .flatten();
             records.push(EventRecord {
-                record_values: Default::default(),
+                record_values: if event.is_observation() {
+                    row_values.clone()
+                } else {
+                    Default::default()
+                },
                 nominal_time: if carries_schedule { nominal_time } else { None },
                 endpoint: if event.is_observation() {
                     row_endpoint.clone()
@@ -4338,7 +4533,17 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
     }
     let declarations = profile.declarations();
     for record in &records {
-        if let Err(error) = validate_declared_values(&declarations, &record.event) {
+        let checked = validate_declared_values(&declarations, &record.event).and_then(|()| {
+            if record.carries_record_values() {
+                declarations.validate_record_values(
+                    record.endpoint.as_ref().map(|endpoint| endpoint.0.as_str()),
+                    &record.record_values,
+                )
+            } else {
+                Ok(())
+            }
+        });
+        if let Err(error) = checked {
             return failed_outcome(
                 profile_hash,
                 source_hash,
@@ -7295,6 +7500,7 @@ s1,1,0,,,0,1,,,1,R\n";
     fn an_event_priority_resolves_by_the_most_specific_declared_order() {
         let priorities = EventPriorities {
             dose: Some(1),
+            infusion: None,
             bolus_dose: Some(2),
             extravascular_dose: Some(3),
             infusion_start: Some(4),
@@ -7736,6 +7942,7 @@ s1,1,0,,,0,1,,,1,R\n";
     fn event_priorities_apply_only_to_the_kinds_a_row_writes() {
         let priorities = EventPriorities {
             dose: None,
+            infusion: None,
             bolus_dose: Some(1),
             extravascular_dose: Some(2),
             infusion_start: Some(3),

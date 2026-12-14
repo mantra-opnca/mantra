@@ -155,8 +155,40 @@ reads them only in a likelihood, through `record_value` and `has_record_value`
 ([`model-ir.md`](model-ir.md)). Both fields are omitted when empty, so a document without them
 keeps its bytes and fingerprint.
 
-CSV binding does not emit record values yet (issue #416): they are authored in the canonical
-event document or written by `mantra qsp compile`.
+CSV binding reads them through `record_value_columns` (issue #416). Each entry has the `column`,
+the `declaration` written into the bound document, a multiplicative `unit_conversion` whose
+canonical unit is the declared one, and optional `missing_codes`:
+
+```json
+"record_value_columns": [{
+  "column": "SD",
+  "declaration": {"id": "sd", "value": {"type": "numeric", "unit": "mg/L", "lower": 0.0},
+                  "missingness": {"policy": "explicit_states", "states": ["not_reported"]},
+                  "endpoints": ["CP"]},
+  "missing_codes": {"NR": "not_reported"},
+  "unit_conversion": {"source_unit": "ug/L", "canonical_unit": "mg/L", "factor": 0.001}
+}]
+```
+
+The value goes on the row's observed, censored, missing or excluded record, where the declaration
+applies to that record's endpoint. Refused by name: a blank cell there unless `""` is a declared
+missing code, a number on any other row (a dose row, or a row of an endpoint the declaration does
+not cover), a value outside the declared bounds, and a declared endpoint no `endpoint_mappings`
+code maps to. A declared missing code on a row that carries no value is read as no value. A
+covariate measurement of the same row never takes it. Aggregate records are still not bound, so a
+summary-statistic column remains separately scoped (above).
+
+## Order of simultaneous records
+
+A row's `order` cell orders records at one time, lower first; a blank cell takes its kind's
+`event_priorities` entry. `dose` orders bolus and extravascular dose rows, `infusion` orders
+`infusion` and `extravascular_infusion` rows (issue #406), and `observation` every observation
+row. `dose` never stands in for `infusion`: an infusion that starts where an observation is taken
+is refused as ambiguous until the profile says which comes first.
+
+The per-kind priorities of `mantra.data-binding/v1alpha1` (`bolus_dose`, `extravascular_dose`,
+`infusion_start`, `infusion_stop`) are still read in that schema and are refused by name in
+v1alpha2, naming the field that replaces them. They are part of the profile's hash where set.
 
 The executable scope is one structural component with one or more continuous endpoints
 (issue #46). A time-invariant covariate is supported (below), and ADDL/II is bound as explicit doses (above); SS, nominal time derivations,
