@@ -93,3 +93,18 @@ tier = "quick"
 description = "The figure drawn as SVG on a canvas tall enough for ten panels (figures/qsp-fit.svg, compared byte for byte)."
 args = ["plot", "render", "{qsp-fit-plot.out}", "--format", "svg", "--width", "960", "--height", "1040", "--output", "{out}"]
 figure = "figures/qsp-fit.svg"
+
+[[workflows]]
+name = "qsp-profile-plot"
+tier = "full"
+description = "The qsp-profile workflow's log_KON profile as a figure specification (`mantra plot slice` reads the QSP profile result's exploration and the points it wrote): the profiled objective, the estimate and the 95% Wilks threshold."
+args = ["plot", "slice", "{qsp-profile.out}", "--points", "{tmp}/qsp-profile.points.ndjson", "--output", "{out}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "qsp-profile-figure"
+tier = "full"
+description = "The profile drawn as SVG (figures/qsp-profile.svg, compared byte for byte)."
+args = ["plot", "render", "{qsp-profile-plot.out}", "--format", "svg", "--output", "{out}"]
+figure = "figures/qsp-profile.svg"

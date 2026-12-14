@@ -1,0 +1,33 @@
+{
+ "analysis": "exploration_slice",
+ "layers": [
+  {
+   "geom": "line",
+   "name": "supplied objective",
+   "role": "predicted"
+  },
+  {
+   "geom": "point",
+   "name": "evaluated",
+   "role": "observed"
+  },
+  {
+   "geom": "reference",
+   "name": "anchor",
+   "role": "reference"
+  },
+  {
+   "geom": "reference",
+   "name": "95% profile set",
+   "role": "reference"
+  }
+ ],
+ "notes": [
+  "95% profile set (wilks_chi_square): the minimum -167.7247 plus 1.9207; crossings -0.2789 and -0.0849",
+  "profiled nuisance coordinates; none: the model declares no random effect; one subject per experiment and replicate",
+  "DeterministicMechanisticLikelihood: L(p) = sum over calibration experiments e, their replicates and their scored records i of -log p(y_ei | h_ei(p)) under endpoint i's declared residual law, fully normalized; the model deterministic given p; evaluated as the FixedEffectsLikelihood of the compiled pair",
+  "7 of 7 points evaluated (0 failed, 0 profiles not converged, 0 at a bound)"
+ ],
+ "schema_version": "mantra.plot-spec/v1alpha2",
+ "title": "Profile of the supplied objective along log_KON"
+}

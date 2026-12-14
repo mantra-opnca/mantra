@@ -96,6 +96,8 @@ against concentrations, and the protocol measures only concentrations). `request
   predictions, and each trajectory on a half-hour grid as well as at the output times.
 - `qsp-fit-plot` and `qsp-fit-figure`: the view drawn (`mantra plot qsp-fit`, then
   `mantra plot render --format svg`), shown below.
+- `qsp-profile-plot` and `qsp-profile-figure`: the `log_KON` profile drawn (`mantra plot slice`
+  reads the profile result and its points), shown below.
 
 ```sh
 mantra qsp compile model.json protocol.json --measurements measurements.json \
@@ -118,6 +120,18 @@ the dose's, so they sit before the jump. The figure is compared byte for byte by
 picture of this fit, not validation evidence.
 
 ![Fitted trajectories of the calibration and the held-out experiment](figures/qsp-fit.svg)
+
+## Profile
+
+The `log_KON` profile from `qsp-fit`'s estimates: seven points 0.3 chart units either side, every
+other coordinate re-fitted at each. The objective is `DeterministicMechanisticLikelihood`, a
+negative log likelihood, so the dotted horizontal line, 1.92 above the minimum, bounds the 95%
+Wilks set. The crossings, interpolated between points, are about -0.28 and -0.085 in `log_KON`,
+or `KON` from about 0.76 to 0.92 L/(nmol·h). The generating value, 0.8, lies inside. The points
+are joined by straight lines; the interval is read from the crossings the report states, not from
+the drawing.
+
+![Profile of the calibration objective along log_KON](figures/qsp-profile.svg)
 
 ## References
 

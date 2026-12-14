@@ -2,10 +2,10 @@
  "anchor": "fit",
  "exploration.denominators.successful": 7,
  "exploration.summaries[*].lower_crossing": [
-  -0.2733175178406215
+  -0.27886176286349085
  ],
  "exploration.summaries[*].upper_crossing": [
-  -0.08941948545610162
+  -0.0849046023958552
  ],
  "likelihood_scale": true,
  "local_rank.spectrum.null_dimension": 0,
