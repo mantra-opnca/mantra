@@ -99,6 +99,18 @@ POLISH_ITERATIONS = 1000
 # this run's step and gradient settings were chosen (issues #413, #414). A polish from it that reaches
 # the optimum is not evidence from an unknown start.
 PROBE_START = 29
+# How often searches from unknown starts reach the optimum, from a scratch comparison recorded on issue
+# #413 (not this study's report): every method tried reaches it rarely, so the README states the rate
+# beside fides's from the same starts instead of calling any routine adequate or inadequate.
+UNKNOWN_START_COMPARISON = (
+    "From unknown starts, this optimum is found rarely by every method tried here and in the published "
+    "benchmarks. In a scratch comparison (#413), a multistart polishing every start under the conventional "
+    "trust-region step reached it in 2 of 250 polishes (2 of 5 runs of 50); fides from the same starts "
+    "reached it in 3 of the 58 it could evaluate, against MANTRA's 2 of the same 100. Population searches "
+    "(GAGE, CMA-ES) did not reach it in 121 polishes. A large multistart with a bound-aware trust-region "
+    "polish is the established practice, and MANTRA's matches it; no method, here or published, makes a "
+    "single fit from an unknown start reliable. "
+)
 # The declared stop test (`predicted_decrease_tolerance`, cost units; `docs/qsp.md`, "When it
 # stops"): a fit is converged where the decrease a full step predicts, g'G^-1 g / 2, is below it.
 # Under these known-variance weights a cost unit is a log-likelihood unit, so this is about 0.5% of
@@ -689,8 +701,8 @@ def shows(report, o):
             found += (
                 f"That one is start {PROBE_START}, the start this run's step and gradient settings were "
                 "chosen from, so it shows the settings work where they were tuned, not that they fit this "
-                "model from an unknown start: no adequate routine for that has been shown yet. "
-            )
+                "model from an unknown start. "
+            ) + UNKNOWN_START_COMPARISON
         elif PROBE_START in hits:
             found += (
                 f"Start {PROBE_START} is the start this run's settings were chosen from; the others were "
@@ -711,9 +723,8 @@ def shows(report, o):
         best = max((f["llh"] for f in wide["polish"] if f["llh"] is not None), default=None)
         found = (
             f"From starts drawn over the collection's box no polish reached it (best polish log L "
-            f"{number(best, 2)} against {number(nominal_llh, 2)}), so scored random starts polished by this "
-            f"trust region are not an adequate routine for fitting this QSP model from unknown starts. "
-        )
+            f"{number(best, 2)} against {number(nominal_llh, 2)}). "
+        ) + UNKNOWN_START_COMPARISON
     near = (
         f"Within {local['box']['decades_either_side']:g} decades of the published values, "
         f"{reached(local, nominal_llh, t)} of {len(local['polish'])} polishes reached it. "
