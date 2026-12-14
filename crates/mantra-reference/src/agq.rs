@@ -59,6 +59,9 @@ pub struct ReferenceAgq {
 /// Physicists' Hermite nodes and probability weights `w_i / sqrt(pi)` (summing to one), by Newton
 /// iteration on `H_n` (`H_n' = 2 n H_(n-1)`) from asymptotic starting values, positive roots
 /// first (largest to smallest), then mirrored.
+///
+/// `H_n` is carried unnormalized and overflows near `n = 180`; a rule whose weights do not sum to
+/// one is refused here, never returned.
 pub fn hermite_rule(n: usize) -> Vec<(f64, f64)> {
     assert!(n >= 1);
     if n == 1 {
@@ -115,14 +118,20 @@ pub fn hermite_rule(n: usize) -> Vec<(f64, f64)> {
     // w_i = 2^(n-1) n! sqrt(pi) / (n H_(n-1)(x_i))^2 ; divide by sqrt(pi) for the probability weight.
     let log_factor =
         ((n - 1) as f64) * math::ln(2.0_f64) + (1..=n).map(|k| math::ln(k as f64)).sum::<f64>();
-    roots
+    let rule: Vec<(f64, f64)> = roots
         .iter()
         .map(|&x| {
             let (_, h_previous) = eval(x);
             let weight = math::exp(log_factor - 2.0 * math::ln(nf * h_previous.abs()));
             (x, weight)
         })
-        .collect()
+        .collect();
+    let total: f64 = rule.iter().map(|r| r.1).sum();
+    assert!(
+        (total - 1.0).abs() < 1e-8,
+        "the reference Hermite rule of {n} nodes lost its weights: they sum to {total}"
+    );
+    rule
 }
 
 pub(crate) fn gauss_jordan_inverse(a: &[Vec<f64>]) -> Vec<Vec<f64>> {
@@ -457,6 +466,12 @@ pub fn frozen_grid_nll<F: Fn(&[f64]) -> f64>(grid: &ReferenceGrid, q: &F) -> f64
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[should_panic(expected = "lost its weights")]
+    fn a_hermite_rule_whose_polynomial_overflows_is_refused() {
+        hermite_rule(200);
+    }
 
     #[test]
     fn hermite_rule_matches_known_values_and_integrates_moments() {

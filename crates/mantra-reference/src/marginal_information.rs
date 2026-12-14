@@ -62,7 +62,15 @@ pub fn jet_log_normal_cdf(z: &Jet2) -> Jet2 {
 }
 
 /// `ln P(Y < limit)`, `Y ~ N(mean, sd^2)`: one record known only to lie below its limit.
+///
+/// Forty or more SDs under the limit the record is certain, and the density that carries every
+/// derivative is zero in floating point. It is returned as zero there, because a mean that
+/// underflowed under a proportional error gives a standardized limit whose own derivatives are
+/// not numbers.
 pub fn jet_left_censored_normal_loglik(limit: f64, mean: &Jet2, sd: &Jet2) -> Jet2 {
+    if (limit - mean.v) / sd.v >= 40.0 {
+        return Jet2::constant(mean.m, 0.0);
+    }
     jet_log_normal_cdf(&mean.neg().add_constant(limit).div(sd))
 }
 
@@ -226,6 +234,9 @@ pub fn reference_quadrature_marginal<F: Fn(&[f64]) -> Jet2>(
     if !largest.is_finite() {
         return None;
     }
+    // A term whose weight underflows adds exactly nothing, and its derivatives need not be
+    // numbers: a prediction far in a tail overflows them before its density.
+    terms.retain(|(w, f)| math::exp(w + f.v - largest) > 0.0);
     let m = terms[0].1.m;
     let mut sum = Jet2::constant(m, 0.0);
     let mut weights = Vec::with_capacity(total);
@@ -296,7 +307,7 @@ pub struct ReferenceImportanceMarginal {
 }
 
 /// A uniform in `(0, 1)` that is a function of `(key, counter)` alone, by SplitMix64's finalizer.
-fn keyed_uniform(key: u64, counter: u64) -> f64 {
+pub fn keyed_uniform(key: u64, counter: u64) -> f64 {
     const GAMMA: u64 = 0x9E37_79B9_7F4A_7C15;
     let mix = |mut z: u64| {
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -366,6 +377,9 @@ pub fn reference_importance_marginal<F: Fn(&[f64]) -> Jet2>(
     if !largest.is_finite() {
         return None;
     }
+    let draws_without_density = draws - kept.len();
+    // As in the quadrature: a weight that underflows adds exactly nothing.
+    kept.retain(|(w, _)| math::exp(w - largest) > 0.0);
     let mut weights: Vec<f64> = kept.iter().map(|(w, _)| math::exp(w - largest)).collect();
     let total: f64 = weights.iter().sum();
     weights.iter_mut().for_each(|w| *w /= total);
@@ -421,7 +435,7 @@ pub fn reference_importance_marginal<F: Fn(&[f64]) -> Jet2>(
         observed_information_error: information_square.iter().map(|row| root(row)).collect(),
         draws,
         effective_draws: 1.0 / square_sum,
-        draws_without_density: draws - kept.len(),
+        draws_without_density,
     })
 }
 

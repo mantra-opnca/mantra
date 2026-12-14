@@ -1,6 +1,8 @@
 use super::*;
 use crate::finite_difference_gradient_hessian;
-use crate::frem_geometry::{jet_cholesky, jet_gaussian_loglik, jet_normal_loglik};
+use crate::frem_geometry::{
+    jet_cholesky, jet_gaussian_loglik, jet_normal_loglik, jet_normal_loglik_sd,
+};
 use crate::marginal_likelihood::reference_marginal_loglik_1d;
 
 fn largest(matrix: &Matrix) -> f64 {
@@ -329,4 +331,41 @@ fn a_unit_with_no_density_has_no_marginal() {
     // `ln int_{-1.5}^{1.5} exp(-x^2 / 2) dx`.
     let exact = math::ln(0.866_385_597_462_283_9 * (2.0 * PI).sqrt());
     assert!((sampled.loglik - exact).abs() < 5.0 * sampled.loglik_error);
+}
+
+/// Two records of `exp(-k t)` under a proportional error, the second below its limit, with an
+/// effect wide enough that the rule's outer nodes and the proposal's tail underflow the mean:
+/// the first record's derivatives overflow there while its density is still a number, and the
+/// second's standardized limit is not one. Neither carries any mass.
+#[test]
+fn a_prediction_that_underflows_in_a_tail_leaves_the_marginal_a_number() {
+    let complete = |x: &[f64]| {
+        let (mu, sd) = (Jet2::variable(2, 0, -0.5), Jet2::variable(2, 1, 0.2).exp());
+        let prior = jet_normal_loglik_sd(-0.5 + x[0], &mu, &sd);
+        let rate = math::exp(-0.5 + x[0]);
+        let mean = |time: f64| Jet2::constant(2, math::exp(-rate * time));
+        let scale = |time: f64| mean(time).mul(&Jet2::variable(2, 1, 0.2).scale(0.5).exp());
+        prior
+            .add(&jet_normal_loglik_sd(0.5, &mean(1.0), &scale(1.0)))
+            .add(&jet_left_censored_normal_loglik(
+                0.2,
+                &mean(6.0),
+                &scale(6.0),
+            ))
+    };
+    let coarse = reference_quadrature_marginal(&complete, 1, 60).expect("a marginal");
+    let fine = reference_quadrature_marginal(&complete, 1, 120).expect("a marginal");
+    let sampled = reference_importance_marginal(&complete, 1, 60_000, 7).expect("a marginal");
+    for a in 0..2 {
+        for b in 0..2 {
+            let exact = fine.observed_information[a][b];
+            assert!(exact.is_finite());
+            assert!((coarse.observed_information[a][b] - exact).abs() < 5e-3);
+            let error = sampled.observed_information_error[a][b];
+            assert!(
+                (sampled.observed_information[a][b] - exact).abs() < 5.0 * error,
+                "{a} {b}"
+            );
+        }
+    }
 }
