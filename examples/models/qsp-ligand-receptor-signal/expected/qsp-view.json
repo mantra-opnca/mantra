@@ -1,0 +1,10 @@
+{
+ "fitted.band.method": "measurement_law_draws",
+ "fitted.objective_name": "DeterministicMechanisticLikelihood",
+ "fitted.records[0].band": [
+  0.2484102798878282,
+  0.34760968819890786
+ ],
+ "fitted.records[0].prediction": 0.29728624121478203,
+ "fitted.records[0].residual": 0.016028728785217994
+}
