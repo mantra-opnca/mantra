@@ -8,7 +8,8 @@ Every tier states, and this script fails otherwise:
 
 - every planned replicate is counted under exactly one outcome at the fit and at the truth;
 - in the linear control every factor is one within `1e-6`, observed and expected;
-- the conditional-only Hessian is told apart from the exact information in every compared fit;
+- the conditional-only Hessian is told apart from the exact information in every compared fit,
+  and is farther from it than the Laplace Hessian in every one of a supported cell's;
 - the two oracles agree within five Monte Carlo errors, and the command's section reads the
   relative eigenvalues the oracle does within `SECTION`;
 - no mean of the exact score over the simulated subjects is away from zero at `SCORE_P`, by a t
@@ -70,6 +71,9 @@ def checks(report, protocol, mode):
         if control["told_apart"] != control["compared"]:
             fail(f"{name}: the conditional-only Hessian was not told apart in "
                  f"{control['compared'] - control['told_apart']} of {control['compared']} fits")
+        if cell["fitted"]["class"] == "supported" and control["farther"] != control["compared"]:
+            fail(f"{name}: the conditional-only Hessian was as near as Laplace's in "
+                 f"{control['compared'] - control['farther']} of {control['compared']} fits")
         second = cell["controls"].get("importance_against_quadrature")
         if second and not second["largest_z"] < 5.0:
             fail(f"{name}: the two oracles are {second['largest_z']:.1f} Monte Carlo errors apart")
@@ -178,13 +182,14 @@ def blocks_of(report, mode):
     for name, cell in cells.items():
         control, found = cell["conditional_only"], cell["controls"]
         second = found.get("importance_against_quadrature")
-        rows.append([name, f"{control['told_apart']}/{control['compared']}", span(control["factor"]),
+        rows.append([name, f"{control['told_apart']}/{control['compared']}",
+                     f"{control['farther']}/{control['compared']}", span(control["factor"]),
                      control["not_positive_definite"],
                      g(second and second["largest_z"], ".1f"), g(found.get("section_against_oracle"), ".1e"),
                      g(max((abs(v) for v in cell["expected"].get("exact_score_t", [])), default=None), ".1f"),
                      g((cell["fitted"].get("reference_resolution") or {}).get("max"), ".1e")])
     blocks["controls"] = table(
-        ["cell", "conditional-only Hessian told apart", "its factor where positive definite", "not positive definite",
+        ["cell", "conditional-only Hessian told apart", "farther than Laplace's", "its factor where positive definite", "not positive definite",
          "two oracles, largest z", "command's section, largest difference", "exact score's mean, largest t",
          "oracle's own resolution, largest"], rows)
     return blocks

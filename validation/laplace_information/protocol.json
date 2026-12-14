@@ -1,7 +1,7 @@
 {
   "schema": "mantra.laplace-information-protocol/v1alpha1",
   "issue": 53,
-  "status": "draft",
+  "status": "frozen",
   "start_factor": 1.15,
   "tiers": {
     "smoke": {
@@ -431,5 +431,8 @@
         }
       }
     }
-  }
+  },
+  "frozen": "2026-12-14",
+  "amendments": [],
+  "frozen_digest": "4878db2f67ffb3d852c8a315279540b4419de79193bc64dc39ae5d991e22a2e9"
 }

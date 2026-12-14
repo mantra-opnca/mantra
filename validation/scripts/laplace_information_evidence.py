@@ -256,8 +256,9 @@ def direction(cell, replicates, expectation):
 
 def conditional_only(replicates, limits):
     """The negative control: the Hessian without the log-determinant term, at the fits whose
-    Laplace comparison stands, beside Laplace's own factor."""
-    told_apart, total, factors = 0, 0, []
+    Laplace comparison stands. Told apart: ten times the reference's resolution from the exact
+    information; farther: at a larger factor than the Laplace Hessian's own."""
+    told_apart, farther, total, factors = 0, 0, 0, []
     for replicate in replicates:
         if "fitted" not in replicate or not replicate["fit"]["converged"]:
             continue
@@ -271,8 +272,9 @@ def conditional_only(replicates, limits):
         size = common.factor(values)
         factors.append(size)
         distance = max(abs(values[-1] - 1.0), abs(values[0] - 1.0))
-        told_apart += distance > 10.0 * own["reference_resolution"] and size > own["factor"]
-    return {"compared": total, "told_apart": told_apart, "factor": summary(factors),
+        told_apart += bool(distance > 10.0 * own["reference_resolution"])
+        farther += size > own["factor"]
+    return {"compared": total, "told_apart": told_apart, "farther": farther, "factor": summary(factors),
             "not_positive_definite": sum(math.isinf(f) for f in factors)}
 
 

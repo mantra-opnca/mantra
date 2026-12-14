@@ -1240,6 +1240,13 @@
    ],
    "seconds": 3171.0
   },
+  "laplace-information-pilot": {
+   "head": "9992a69cfc61ec77ec0fa3898aa9cd2cb2c28883",
+   "reports": [
+    "validation/laplace_information/reports/pilot.json"
+   ],
+   "seconds": 208.9
+  },
   "library-on-bank-study": {
    "head": "d17e46635a8943ca985c82fe3e0f042a1ee9705a",
    "reports": [
