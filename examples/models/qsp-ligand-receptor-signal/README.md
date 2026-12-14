@@ -93,7 +93,9 @@ against concentrations, and the protocol measures only concentrations). `request
 - `qsp-view`: `qsp-fit`'s estimates as a residual and trajectory view
   (`qsp simulate --fit`): each measured record's prediction, residual and 90% band from draws of
   its endpoint's residual law, the validation experiment's records labelled held-out protocol
-  predictions. `mantra plot qsp-fit` draws it.
+  predictions, and each trajectory on a half-hour grid as well as at the output times.
+- `qsp-fit-plot` and `qsp-fit-figure`: the view drawn (`mantra plot qsp-fit`, then
+  `mantra plot render --format svg`), shown below.
 
 ```sh
 mantra qsp compile model.json protocol.json --measurements measurements.json \
@@ -101,6 +103,21 @@ mantra qsp compile model.json protocol.json --measurements measurements.json \
 mantra qsp simulate model.json protocol.json --grid 9 --output trajectories.json
 mantra qsp fit model.json protocol.json measurements.json request.json --output fit.json
 ```
+
+## Fitted view
+
+The QSP counterpart of a predictive check. With no population there are no replicates to simulate:
+the fit is one deterministic trajectory per experiment, and the spread drawn around it is the
+measurement law's. Each panel is one experiment and endpoint. The line is the fitted trajectory on
+a half-hour grid. Open circles are the calibration records, filled circles the held-out `mid`
+experiment's, scored by nothing and drawn as a prediction of the protocol. Each error bar is a
+record's 90% band from 500 keyed draws of its endpoint's proportional residual law at its
+prediction. The missing and the excluded record are drawn at their predictions, each in its own
+layer. The re-challenge panels show the second bolus at 24 h. The 24 h samples carry orders below
+the dose's, so they sit before the jump. The figure is compared byte for byte by `check`; it is a
+picture of this fit, not validation evidence.
+
+![Fitted trajectories of the calibration and the held-out experiment](figures/qsp-fit.svg)
 
 ## References
 

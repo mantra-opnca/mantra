@@ -1,0 +1,40 @@
+{
+ "analysis": "qsp_fit",
+ "layers": [
+  {
+   "geom": "line",
+   "name": "fitted trajectory",
+   "role": "predicted"
+  },
+  {
+   "geom": "error_bar",
+   "name": "90% band under the measurement law",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "point",
+   "name": "observed (calibration)",
+   "role": "observed"
+  },
+  {
+   "geom": "point",
+   "name": "observed (held-out protocol prediction)",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "point",
+   "name": "missing record (at its prediction)",
+   "role": "missing"
+  },
+  {
+   "geom": "point",
+   "name": "excluded record (at its prediction)",
+   "role": "excluded"
+  }
+ ],
+ "notes": [
+  "objective DeterministicMechanisticLikelihood; residuals on the scale y - h, on the observation's scale"
+ ],
+ "schema_version": "mantra.plot-spec/v1alpha2",
+ "title": "ligand-inhibitor-panel: fitted trajectories"
+}

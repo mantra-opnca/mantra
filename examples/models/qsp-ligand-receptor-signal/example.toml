@@ -73,8 +73,23 @@ atol = 1e-6
 [[workflows]]
 name = "qsp-view"
 tier = "quick"
-description = "The qsp-fit workflow's fit as a residual and trajectory view: every measured record's prediction, residual and 90% band under the declared measurement law, the validation experiment's labelled a held-out protocol prediction."
-args = ["qsp", "simulate", "{model}", "{dir}/protocol.json", "--fit", "{qsp-fit.out}", "--measurements", "{dir}/measurements.json", "--request", "{dir}/request.json", "--band-level", "0.9", "--band-draws", "500", "--threads", "1", "--output", "{out}"]
+description = "The qsp-fit workflow's fit as a residual and trajectory view: every measured record's prediction, residual and 90% band under the declared measurement law, the validation experiment's labelled a held-out protocol prediction, and each trajectory on a 97-point grid (every half hour) as well as at the output times."
+args = ["qsp", "simulate", "{model}", "{dir}/protocol.json", "--fit", "{qsp-fit.out}", "--measurements", "{dir}/measurements.json", "--request", "{dir}/request.json", "--band-level", "0.9", "--band-draws", "500", "--grid", "97", "--threads", "1", "--output", "{out}"]
 summary = ["fitted.objective_name", "fitted.band.method", "fitted.records[0].prediction", "fitted.records[0].residual", "fitted.records[0].band"]
 rtol = 1e-4
 atol = 1e-6
+
+[[workflows]]
+name = "qsp-fit-plot"
+tier = "quick"
+description = "The fitted view as a figure specification: a panel per experiment and endpoint with the fitted trajectory, the observed records (the validation experiment's as held-out protocol predictions), each record's 90% band, and the missing and excluded records at their predictions."
+args = ["plot", "qsp-fit", "{qsp-view.out}", "--output", "{out}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "qsp-fit-figure"
+tier = "quick"
+description = "The figure drawn as SVG on a canvas tall enough for ten panels (figures/qsp-fit.svg, compared byte for byte)."
+args = ["plot", "render", "{qsp-fit-plot.out}", "--format", "svg", "--width", "960", "--height", "1040", "--output", "{out}"]
+figure = "figures/qsp-fit.svg"
