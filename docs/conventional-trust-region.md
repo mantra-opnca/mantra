@@ -226,3 +226,14 @@ is the same bytes at any thread count (`crates/mantra-qsp/tests/wrc.rs`, 1, 2 an
   point whose cost solved fine ran out of the step budget, the trial was refused and the radius
   was driven to collapse. `rodas4` and `rodas4_jet`, which already test the state alone, could not
   start: their minimum step underflowed at `t = 0`.
+- Cost and scaling (AGENTS.md's optimizer rule), each a row `rtr-conventional-trust-region` beside
+  `rtr`:
+  - `validation/optimizer_scaling/` (section 5b): four iterations on each of the four dimension
+    tiers (`D = 5` to `13`), a box of three chart units either side of the start, with its peak
+    heap;
+  - `validation/parallel/` and `validation/large_scale/`: one iteration of the 300-subject cohort
+    in a box of one chart unit, on one thread and on fourteen, bitwise identical, with its serial
+    time held to a bound like every other row's (`verify_parallel_scaling.py`).
+- From unknown starts (scratch, issue #413's comments): on Fujita, a multistart polishing every
+  start under the step reached the published optimum about as rarely as fides from the same
+  starts (2 of 100 against 3 of the 58 the scratch objective could evaluate).

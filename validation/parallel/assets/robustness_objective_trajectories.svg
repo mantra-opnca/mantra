@@ -1652,7 +1652,7 @@ L 426.41375 203.096563
      </g>
     </g>
     <g id="text_19">
-     <!-- anisotropic_misleading (ΔNLL: 2018.8) -->
+     <!-- anisotropic_misleading (ΔNLL: 2020.6) -->
      <g transform="translate(434.41375 206.596563) scale(0.1 -0.1)">
       <defs>
        <path id="DejaVuSans-70" d="M 1159 525 
@@ -1714,10 +1714,10 @@ z
       <use xlink:href="#DejaVuSans-20" x="1506.34375"/>
       <use xlink:href="#DejaVuSans-32" x="1538.130859"/>
       <use xlink:href="#DejaVuSans-30" x="1601.753906"/>
-      <use xlink:href="#DejaVuSans-31" x="1665.376953"/>
-      <use xlink:href="#DejaVuSans-38" x="1729"/>
+      <use xlink:href="#DejaVuSans-32" x="1665.376953"/>
+      <use xlink:href="#DejaVuSans-30" x="1729"/>
       <use xlink:href="#DejaVuSans-2e" x="1792.623047"/>
-      <use xlink:href="#DejaVuSans-38" x="1824.410156"/>
+      <use xlink:href="#DejaVuSans-36" x="1824.410156"/>
       <use xlink:href="#DejaVuSans-29" x="1888.033203"/>
      </g>
     </g>

@@ -67,10 +67,10 @@ budget, so the final objectives are trajectory snapshots, not optima:
 | Regime | Initial NLL | Final NLL | Reduction | Iterations | CL (truth 1.0) | V (truth 10.0) | Ka (truth 0.8) | Wall clock at 14 threads (s) |
 |:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | `near_truth` | 1218.38 | 1156.04 | 62.35 | 2 | 1.209 | 9.18 | 0.732 | 0.18 |
-| `overestimated_10x` | 5636.39 | 5520.52 | 115.87 | 2 | 8.700 | 140.20 | 0.174 | 0.53 |
-| `underestimated_0_1x` | 35545.25 | 3358.09 | 32187.16 | 2 | 0.100 | 6.14 | 0.466 | 0.36 |
-| `anisotropic_misleading` | 4342.79 | 2324.03 | 2018.76 | 2 | 4.884 | 1.96 | 0.148 | 0.26 |
-| `extreme_omega` | 2475.75 | 1539.51 | 936.24 | 2 | 1.003 | 10.09 | 0.816 | 0.18 |
+| `overestimated_10x` | 5636.39 | 5520.52 | 115.87 | 2 | 8.700 | 140.20 | 0.174 | 0.55 |
+| `underestimated_0_1x` | 35545.25 | 3358.09 | 32187.16 | 2 | 0.100 | 6.14 | 0.466 | 0.37 |
+| `anisotropic_misleading` | 4342.79 | 2322.17 | 2020.61 | 2 | 4.884 | 1.96 | 0.148 | 0.29 |
+| `extreme_omega` | 2475.75 | 1539.51 | 936.24 | 2 | 1.003 | 10.09 | 0.816 | 0.22 |
 <!-- generated:trajectories:end -->
 
 The wall clocks are machine-specific and are not portable guarantees.
@@ -78,7 +78,7 @@ The wall clocks are machine-specific and are not portable guarantees.
 ### Memory Characterization
 
 <!-- generated:memory:begin -->
-A separate allocator-instrumented single-thread pass measured incremental peak live Rust heap of **12.40 MiB** for population evaluation and **12.17 MiB** for the exact full `LaplaceContinuous` gradient/observed-Hessian closure (**83.14 MiB** when its report, with one entry per source record, is asked for).
+A separate allocator-instrumented single-thread pass measured incremental peak live Rust heap of **13.76 MiB** for population evaluation and **13.46 MiB** for the exact full `LaplaceContinuous` gradient/observed-Hessian closure (**83.14 MiB** when its report, with one entry per source record, is asked for).
 <!-- generated:memory:end -->
 
 Its timings are discarded because allocation accounting adds overhead. The metric excludes thread
@@ -93,11 +93,11 @@ incremental byte counts are in the report.
 | **`near_truth`** | 300 | 300 | 0 | 0 | 62.35 | 0 |
 | **`overestimated_10x`** | 300 | 300 | 0 | 0 | 115.87 | 1 |
 | **`underestimated_0_1x`** | 300 | 300 | 0 | 0 | 32,187.16 | 0 |
-| **`anisotropic_misleading`** | 300 | 300 | 0 | 0 | 2,018.76 | 0 |
+| **`anisotropic_misleading`** | 300 | 300 | 0 | 0 | 2,020.61 | 2 |
 | **`extreme_omega`** | 300 | 300 | 0 | 0 | 936.24 | 0 |
 
 #### Key Observations:
-1. **All 300 subjects stay in every regime's objective denominator**, so the documented NLL reduction is on the complete population; the evaluated, failed and unconverged counts are the fitted point's own population evaluation. What the fitted points' reports name is the boundary diagnostics column: `overestimated_10x`: 1 of 300 subjects has a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: SUBJ-214. None of these is silently converted into an exclusion.
+1. **All 300 subjects stay in every regime's objective denominator**, so the documented NLL reduction is on the complete population; the evaluated, failed and unconverged counts are the fitted point's own population evaluation. What the fitted points' reports name is the boundary diagnostics column: `overestimated_10x`: 1 of 300 subjects has a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: SUBJ-214; `anisotropic_misleading`: 2 of 300 subjects have more than one conditional mode: the searches from the warm start and from the prior mean end at different joint objectives, and the reported point keeps the lower; `anisotropic_misleading`: not converged: at the fitted point the conditional-mode searches started from the prior mean found lower modes than the warm starts the optimizer stopped on, for subject SUBJ-258, and the objective at those modes is 2322.1749966975276 where it stopped at 2324.0317167202247; its stopping test was passed on the warm modes' objective, not this one. None of these is silently converted into an exclusion.
 2. Each regime runs the same two-iteration budget, so the final objectives are trajectory snapshots, not optima.
 <!-- generated:failures:end -->
 
