@@ -864,6 +864,12 @@ fn agq_closure_without_omega_reads(
         }
     }
     let weighted = lse.weighted_mean();
+    if weighted.iter().any(|v| !v.is_finite()) {
+        return Err(MantraError::Numerical(format!(
+            "the derivatives of subject {} are not finite at a quadrature node that carries weight",
+            subject.subject.0
+        )));
+    }
     let gradient: Vec<f64> = (0..theta_dim)
         .map(|c| half_logdet_gradient[c] + weighted[c])
         .collect();

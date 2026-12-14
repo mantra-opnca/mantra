@@ -927,6 +927,11 @@ impl Iterator for GridPoints {
 /// Streaming `ln sum_k exp(g_k)` together with the softmax-weighted sum of per-node vectors
 /// `sum_k softmax_k(g) v_k`. Both are rescaled whenever the running maximum grows, so direct
 /// exponentiation of a raw `g_k` never occurs and the result is order-stable.
+///
+/// A term whose weight underflows to zero adds exactly nothing, whatever its vector holds: the
+/// derivatives at a node far in a tail can overflow where its density has not, and the first node
+/// folded holds all the weight until a larger one arrives. A vector that is not finite and keeps
+/// some weight makes the sum not finite, which the caller reports.
 #[derive(Debug, Clone)]
 pub struct OnlineLogSumExp {
     max: f64,
@@ -961,14 +966,20 @@ impl OnlineLogSumExp {
             };
             self.sum *= scale;
             for a in &mut self.acc {
-                *a *= scale;
+                if scale == 0.0 && !a.is_finite() {
+                    *a = 0.0;
+                } else {
+                    *a *= scale;
+                }
             }
             self.max = g;
         }
         let w = math::exp(g - self.max);
         self.sum += w;
         for (a, p) in self.acc.iter_mut().zip(payload) {
-            *a += w * p;
+            if w != 0.0 || p.is_finite() {
+                *a += w * p;
+            }
         }
     }
 
@@ -996,6 +1007,28 @@ impl OnlineLogSumExp {
 mod tests {
     use super::*;
     use crate::cholesky;
+
+    /// Issue #419: the outermost node of a wide rule is folded first, and its derivatives can
+    /// overflow where its density is still a number.
+    #[test]
+    fn a_term_without_weight_adds_nothing_whatever_its_vector_holds() {
+        let ordinary = [(-3.0, [1.0, 2.0]), (-1.0, [0.5, -4.0]), (-2.0, [7.0, 0.25])];
+        let overflowed = (-1e300, [f64::INFINITY, f64::NAN]);
+        let fold = |terms: &[(f64, [f64; 2])]| {
+            let mut sum = OnlineLogSumExp::new(2);
+            terms.iter().for_each(|(g, v)| sum.push(*g, v));
+            (sum.log_sum_exp(), sum.weighted_mean())
+        };
+        let expected = fold(&ordinary);
+        for place in 0..=ordinary.len() {
+            let mut terms = ordinary.to_vec();
+            terms.insert(place, overflowed);
+            assert_eq!(fold(&terms), expected, "folded at {place}");
+        }
+        // One that keeps some weight is not hidden.
+        let (_, mean) = fold(&[ordinary[0], (-40.0, [f64::INFINITY, 1.0])]);
+        assert!(!mean[0].is_finite() && mean[1].is_finite());
+    }
 
     #[test]
     fn one_node_resolves_to_laplace() {
