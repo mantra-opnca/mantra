@@ -139,8 +139,9 @@ warm-started from the point before, so it can sit below a fresh evaluation of th
 the decrease the model predicts near an optimum. One PPP&D stage of the sequential study sat `3e-7` low with
 `1e-8` to gain, gradient and Hessian exact, and every trial was refused until the iteration cap. Inside the plateau
 gradient bound, a refused trial that evaluated is met by evaluating the current point again from fresh
-conditional-mode searches (`TrustRegionProblem::reevaluate_cold`; `Rtr` implements it, the latent-structure
-fitters do not yet, issue #408), recorded in that iteration's `rejection_detail`. The difference between the two evaluations
+conditional-mode searches (`TrustRegionProblem::reevaluate_cold`; `Rtr` implements it, and the occasion, group,
+group-chain, group-occasion and segmented fitters over their own blocks, issue #408), recorded in that iteration's
+`rejection_detail`. The difference between the two evaluations
 measures what the objective resolves there. The point then takes each subject's fresh search, except where its
 warm mode is resolvably lower (issue #392, below): a fresh search can stop on a higher mode of a multimodal conditional. A later refused trial whose predicted decrease is below it, or a
 radius that collapses with every trial since the last step evaluated, ends the fit as

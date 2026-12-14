@@ -26,6 +26,7 @@ mod recovery;
 mod resolution_stop;
 mod stopping;
 mod stopping_policy;
+mod structured_reevaluation;
 mod structured_two_start;
 mod support;
 mod trust_region;

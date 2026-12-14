@@ -158,12 +158,12 @@ pub struct GroupFitResult {
     pub objective_decomposition: Option<Box<crate::objective_trace::FitObjectiveDecomposition>>,
 }
 
-struct GroupStructure<'a> {
-    population: &'a SegmentedPopulation,
-    policy: &'a RuntimePolicy,
-    logdet_step: f64,
+pub(crate) struct GroupStructure<'a> {
+    pub(crate) population: &'a SegmentedPopulation,
+    pub(crate) policy: &'a RuntimePolicy,
+    pub(crate) logdet_step: f64,
     /// The fit's chart; only its layout is read, which no step changes.
-    chart: &'a JointCoordinates,
+    pub(crate) chart: &'a JointCoordinates,
 }
 
 impl LatentClosure for GroupStructure<'_> {

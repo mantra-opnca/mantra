@@ -78,7 +78,7 @@ fn shown<P: TrustRegionProblem>(problem: &P) -> String {
     )
 }
 
-fn state<P: CommitProbe>(problem: &P) -> (String, String) {
+pub(super) fn state<P: CommitProbe>(problem: &P) -> (String, String) {
     (shown(problem), problem.hidden_state())
 }
 
@@ -95,7 +95,7 @@ fn toward_the_optimum<P: TrustRegionProblem>(problem: &P, fraction: f64) -> Vec<
 
 /// A commit that fails after `stage` leaves everything as a problem that never saw the candidate
 /// has it, and the next trial and the next accepted point are that problem's, bit for bit.
-fn a_failed_commit_changes_nothing<P: CommitProbe>(start: impl Fn() -> P, stage: Stage) {
+pub(super) fn a_failed_commit_changes_nothing<P: CommitProbe>(start: impl Fn() -> P, stage: Stage) {
     let mut failed = start();
     let mut control = start();
     let at_start = state(&control);

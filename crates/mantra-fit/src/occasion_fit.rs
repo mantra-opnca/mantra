@@ -884,10 +884,67 @@ impl<'a> OccasionProblem<'a> {
 }
 
 impl OccasionProblem<'_> {
+    /// The current point evaluated with every search started at `seeds`, or at the prior mean with
+    /// `None`, and its objective with the population prior: an evaluation the fit ran, so counted
+    /// and recorded as a trial's is.
+    fn evaluate_current_from(
+        &mut self,
+        seeds: Option<&OccasionSubjectModeCache>,
+    ) -> Result<(f64, OccasionPopulationEvaluation)> {
+        let (objective, evaluation) = objective_at(
+            &self.model,
+            self.population,
+            self.policy,
+            seeds,
+            &mut self.counters,
+            &mut self.evaluations,
+        )?;
+        let objective = match &self.prior {
+            Some(prior) => objective + prior.value_at(&self.model)?,
+            None => objective,
+        };
+        Ok((objective, evaluation))
+    }
+
+    /// Makes `candidate` the current point, with the derivatives and metric there. `step` is the
+    /// step that reached it, or `None` for the current point evaluated afresh (issue #408): the
+    /// secant estimate of the log-determinant curvature, which reads a step, is then left as it
+    /// is. An error puts back the point and the cache.
+    fn adopt(&mut self, candidate: OccasionCandidate, step: Option<&[f64]>) -> Result<()> {
+        let previous = OccasionCandidate {
+            model: std::mem::replace(&mut self.model, candidate.model),
+            coordinates: std::mem::replace(&mut self.coordinates, candidate.coordinates),
+            point: std::mem::replace(&mut self.point, candidate.point),
+            objective: std::mem::replace(&mut self.objective, candidate.objective),
+            evaluation: std::mem::replace(&mut self.evaluation, candidate.evaluation),
+        };
+        let previous_cache = self.cache.clone();
+        if self.use_cache {
+            self.cache.record_from_evaluation(&self.evaluation);
+        }
+        let refreshed = self.refresh_at_adopted_point(step);
+        if refreshed.is_err() {
+            self.model = previous.model;
+            self.coordinates = previous.coordinates;
+            self.point = previous.point;
+            self.objective = previous.objective;
+            self.evaluation = previous.evaluation;
+            self.cache = previous_cache;
+        } else {
+            if step.is_none() {
+                self.decompositions
+                    .next_is(crate::objective_trace::AcceptanceCause::ColdReevaluation);
+            }
+            let point = self.point_decomposition(false);
+            self.decompositions.accept(point);
+        }
+        refreshed
+    }
+
     /// The derivatives, the log-determinant curvature estimate and the metric at the point
-    /// [`TrustRegionProblem::commit`] just adopted, reached by `step`. Nothing of the previous
-    /// point's is replaced until all of them exist; the mode cache is the caller's to put back.
-    fn refresh_at_adopted_point(&mut self, step: &[f64]) -> Result<()> {
+    /// [`Self::adopt`] just adopted, reached by `step`. Nothing of the previous point's is
+    /// replaced until all of them exist; the mode cache is the caller's to put back.
+    fn refresh_at_adopted_point(&mut self, step: Option<&[f64]>) -> Result<()> {
         let seeds = self.use_cache.then(|| self.cache.clone());
         let (mut next, closure) = derivatives_at(
             &self.model,
@@ -928,14 +985,14 @@ impl OccasionProblem<'_> {
         };
         #[cfg(test)]
         refresh_fault::check(refresh_fault::Stage::Metric)?;
-        let logdet_change: Vec<f64> = next
-            .logdet_gradient
-            .iter()
-            .zip(&self.derivatives.logdet_gradient)
-            .map(|(n, o)| n - o)
-            .collect();
         // Under the exact candidate the Hessian already carries this curvature (issue #293).
-        if !next.exact_logdet_curvature {
+        if let (Some(step), false) = (step, next.exact_logdet_curvature) {
+            let logdet_change: Vec<f64> = next
+                .logdet_gradient
+                .iter()
+                .zip(&self.derivatives.logdet_gradient)
+                .map(|(n, o)| n - o)
+                .collect();
             sr1_update(&mut self.logdet_curvature, step, &logdet_change);
         }
         self.derivatives = next;
@@ -1056,30 +1113,37 @@ impl TrustRegionProblem for OccasionProblem<'_> {
             .zip(&self.point)
             .map(|(c, x)| c - x)
             .collect();
-        let previous = OccasionCandidate {
-            model: std::mem::replace(&mut self.model, candidate.model),
-            coordinates: std::mem::replace(&mut self.coordinates, candidate.coordinates),
-            point: std::mem::replace(&mut self.point, candidate.point),
-            objective: std::mem::replace(&mut self.objective, candidate.objective),
-            evaluation: std::mem::replace(&mut self.evaluation, candidate.evaluation),
-        };
-        let previous_cache = self.cache.clone();
-        if self.use_cache {
-            self.cache.record_from_evaluation(&self.evaluation);
+        self.adopt(candidate, Some(&step_vec))
+    }
+    fn reevaluate_cold(&mut self) -> Result<Option<f64>> {
+        use crate::structured_two_start::{compare, kept_from_warm_start};
+        if self.has_no_latent_vector() {
+            return Ok(None);
         }
-        let refreshed = self.refresh_at_adopted_point(&step_vec);
-        if refreshed.is_err() {
-            self.model = previous.model;
-            self.coordinates = previous.coordinates;
-            self.point = previous.point;
-            self.objective = previous.objective;
-            self.evaluation = previous.evaluation;
-            self.cache = previous_cache;
+        let (fresh, cold) = self.evaluate_current_from(None)?;
+        let modes = compare(
+            &occasion_searches(&self.evaluation),
+            &occasion_searches(&cold),
+        );
+        let kept = kept_from_warm_start(&modes);
+        let (objective, evaluation) = if kept.is_empty() {
+            (fresh, cold)
         } else {
-            let point = self.point_decomposition(false);
-            self.decompositions.accept(point);
-        }
-        refreshed
+            let seeds = modes_with(&cold, &self.evaluation, &kept);
+            self.evaluate_current_from(Some(&seeds))?
+        };
+        let candidate = OccasionCandidate {
+            model: self.model.clone(),
+            coordinates: self.coordinates.clone(),
+            point: self.point.clone(),
+            objective,
+            evaluation,
+        };
+        self.adopt(candidate, None)?;
+        Ok(Some(fresh))
+    }
+    fn reevaluated_block(&self) -> &'static str {
+        crate::structured_two_start::StructuredTwoStart::block_kind(self).noun(1)
     }
     fn record(&mut self, entry: FitIteration) {
         let entry = FitIteration {
@@ -1121,6 +1185,26 @@ fn occasion_searches(
         .collect()
 }
 
+/// `base`'s modes, with `other`'s for the subjects in `kept`.
+fn modes_with(
+    base: &OccasionPopulationEvaluation,
+    other: &OccasionPopulationEvaluation,
+    kept: &std::collections::BTreeSet<(String, Option<String>)>,
+) -> OccasionSubjectModeCache {
+    let mut seeds = OccasionSubjectModeCache::new();
+    seeds.record_from_evaluation(base);
+    for outcome in &other.subjects {
+        if let mantra_engine::occasion_population::OccasionSubjectOutcome::Evaluated(subject) =
+            outcome
+        {
+            if kept.contains(&(subject.subject.0.clone(), None)) {
+                seeds.record(subject.subject.clone(), subject.mode.clone());
+            }
+        }
+    }
+    seeds
+}
+
 impl crate::structured_two_start::StructuredTwoStart for OccasionProblem<'_> {
     fn block_kind(&self) -> crate::BlockKind {
         crate::BlockKind::SubjectWithOccasions
@@ -1129,19 +1213,11 @@ impl crate::structured_two_start::StructuredTwoStart for OccasionProblem<'_> {
         &mut self,
     ) -> Result<crate::structured_two_start::ClosingComparison<OccasionCandidate>> {
         use crate::structured_two_start::{compare, kept_from_prior_mean, ClosingComparison};
-        if self.model.eta_dimension() == 0 && self.model.occasion_block.is_none() {
+        if self.has_no_latent_vector() {
             return Ok(ClosingComparison::unchanged(Vec::new()));
         }
-        // Every subject from the prior mean: an evaluation the fit ran, so counted and recorded
-        // as a rejected trial's is.
-        let Ok((_, cold)) = objective_at(
-            &self.model,
-            self.population,
-            self.policy,
-            None,
-            &mut self.counters,
-            &mut self.evaluations,
-        ) else {
+        // Every subject from the prior mean.
+        let Ok((_, cold)) = self.evaluate_current_from(None) else {
             return Ok(ClosingComparison::unchanged(Vec::new()));
         };
         let modes = compare(
@@ -1152,30 +1228,9 @@ impl crate::structured_two_start::StructuredTwoStart for OccasionProblem<'_> {
         if kept.is_empty() {
             return Ok(ClosingComparison::unchanged(modes));
         }
-        let mut seeds = OccasionSubjectModeCache::new();
-        seeds.record_from_evaluation(&self.evaluation);
-        for outcome in &cold.subjects {
-            if let mantra_engine::occasion_population::OccasionSubjectOutcome::Evaluated(subject) =
-                outcome
-            {
-                if kept.contains(&(subject.subject.0.clone(), None)) {
-                    seeds.record(subject.subject.clone(), subject.mode.clone());
-                }
-            }
-        }
-        let Ok((objective, evaluation)) = objective_at(
-            &self.model,
-            self.population,
-            self.policy,
-            Some(&seeds),
-            &mut self.counters,
-            &mut self.evaluations,
-        ) else {
+        let seeds = modes_with(&self.evaluation, &cold, &kept);
+        let Ok((objective, evaluation)) = self.evaluate_current_from(Some(&seeds)) else {
             return Ok(ClosingComparison::unchanged(modes));
-        };
-        let objective = match &self.prior {
-            Some(prior) => objective + prior.value_at(&self.model)?,
-            None => objective,
         };
         Ok(ClosingComparison {
             modes,
@@ -1235,6 +1290,11 @@ impl crate::structured_two_start::StructuredTwoStart for OccasionProblem<'_> {
 }
 
 impl OccasionProblem<'_> {
+    /// Whether the plan has no random effect at any level, so no mode search to start twice.
+    fn has_no_latent_vector(&self) -> bool {
+        self.model.eta_dimension() == 0 && self.model.occasion_block.is_none()
+    }
+
     /// The current point decomposed, with the population prior's term (issue #225).
     fn point_decomposition(
         &self,

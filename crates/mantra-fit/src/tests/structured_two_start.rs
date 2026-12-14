@@ -14,38 +14,60 @@ use mantra_data::{compile_event_document, load_event_document, SegmentedPopulati
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
 use serde_json::{json, Value};
 
-/// `exp(A)` replaced by `exp(A * A / a - 2 A)` throughout `expression`: the data then hold `A`
-/// near 0 or near `2 a`, each read with twice the slope `exp(A)` has at 0.
-fn two_branches(expression: &mut Value, a: f64) {
+/// `exp(A)` replaced by `exp(exponent(A))` throughout `expression`.
+fn replace_exponents(expression: &mut Value, exponent: &dyn Fn(Value) -> Value) {
     if expression["op"] == "exp" {
-        let arg = expression["arg"].clone();
-        expression["arg"] = json!({"op": "add", "args": [
-            {"op": "multiply", "args": [{"op": "constant", "value": 1.0 / a}, arg.clone(), arg.clone()]},
-            {"op": "multiply", "args": [{"op": "constant", "value": -2.0}, arg]}
-        ]});
+        expression["arg"] = exponent(expression["arg"].clone());
         return;
     }
     if let Some(args) = expression.get_mut("args").and_then(Value::as_array_mut) {
-        args.iter_mut().for_each(|arg| two_branches(arg, a));
+        args.iter_mut()
+            .for_each(|arg| replace_exponents(arg, exponent));
     }
     if let Some(arg) = expression.get_mut("arg") {
-        two_branches(arg, a);
+        replace_exponents(arg, exponent);
     }
 }
 
-/// The fixture with its individual parameters' branches `2 a` apart.
-fn bimodal_plan(bytes: &[u8], a: f64, edit: impl FnOnce(&mut Value)) -> ExecutableModelPlan {
+/// The fixture with its individual parameters' branches `2 a` apart: `exp(A * A / a - 2 A)` in
+/// place of `exp(A)`, so the data hold `A` near 0 or near `2 a`, each read with twice the slope
+/// `exp(A)` has at 0.
+pub(super) fn bimodal_plan(
+    bytes: &[u8],
+    a: f64,
+    edit: impl FnOnce(&mut Value),
+) -> ExecutableModelPlan {
+    branched_plan(
+        bytes,
+        "two-start",
+        &|arg| {
+            json!({"op": "add", "args": [
+                {"op": "multiply", "args": [{"op": "constant", "value": 1.0 / a}, arg.clone(), arg.clone()]},
+                {"op": "multiply", "args": [{"op": "constant", "value": -2.0}, arg]}
+            ]})
+        },
+        edit,
+    )
+}
+
+/// The fixture with `exp(exponent(A))` in place of `exp(A)`, its model's id under `prefix`.
+pub(super) fn branched_plan(
+    bytes: &[u8],
+    prefix: &str,
+    exponent: &dyn Fn(Value) -> Value,
+    edit: impl FnOnce(&mut Value),
+) -> ExecutableModelPlan {
     let mut document: Value = serde_json::from_slice(bytes).unwrap();
     for parameter in document["scientific_model"]["individual_parameters"]
         .as_array_mut()
         .unwrap()
     {
-        two_branches(&mut parameter["expression"], a);
+        replace_exponents(&mut parameter["expression"], exponent);
     }
     edit(&mut document);
     // An id of its own: the seam is keyed by it.
     let id = format!(
-        "two-start-{}",
+        "{prefix}-{}",
         document["scientific_model"]["id"].as_str().unwrap()
     );
     document["scientific_model"]["id"] = json!(id);
@@ -56,7 +78,7 @@ fn bimodal_plan(bytes: &[u8], a: f64, edit: impl FnOnce(&mut Value)) -> Executab
         .unwrap()
 }
 
-fn population(bytes: &[u8]) -> SegmentedPopulation {
+pub(super) fn population(bytes: &[u8]) -> SegmentedPopulation {
     compile_event_document(&load_event_document(bytes).unwrap().document).unwrap()
 }
 
@@ -187,14 +209,14 @@ fn the_occasion_fitter_compares_each_subjects_two_starts() {
     });
 }
 
-const GROUP_CHAIN_MODEL: &[u8] =
+pub(super) const GROUP_CHAIN_MODEL: &[u8] =
     include_bytes!("../../../../validation/r_cli_parity/fixtures/group_chain.model.json");
-const GROUP_CHAIN_EVENTS: &[u8] =
+pub(super) const GROUP_CHAIN_EVENTS: &[u8] =
     include_bytes!("../../../../validation/r_cli_parity/fixtures/group_chain.events.json");
 
 /// The chain's lower tier alone: sites with no parent, under its own `id` (the seam is keyed by
 /// it).
-fn group_only(document: &mut Value, id: &str) {
+pub(super) fn group_only(document: &mut Value, id: &str) {
     let model = &mut document["scientific_model"];
     model["id"] = json!(id);
     let effects = model["random_effects"].as_array_mut().unwrap();
@@ -291,7 +313,7 @@ fn the_segmented_fitter_compares_each_segmentations_two_starts() {
 }
 
 #[path = "../../tests/support/group_occasion_recovery_fixture.rs"]
-mod group_occasion_fixture;
+pub(super) mod group_occasion_fixture;
 
 #[test]
 fn the_group_occasion_fitter_compares_each_groups_two_starts() {

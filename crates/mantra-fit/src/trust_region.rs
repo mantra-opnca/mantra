@@ -67,6 +67,10 @@ pub(crate) trait TrustRegionProblem {
     fn reevaluate_cold(&mut self) -> Result<Option<f64>> {
         Ok(None)
     }
+    /// What one of the blocks [`Self::reevaluate_cold`] compares is called in the trace.
+    fn reevaluated_block(&self) -> &'static str {
+        "subject"
+    }
     /// What the objective cannot resolve at the current point apart from its conditional modes:
     /// `generic_ode` solver error (issue #254). Zero unless the problem says otherwise.
     fn objective_noise_floor(&self) -> f64 {
@@ -567,8 +571,9 @@ pub(crate) fn run_trust_region_for<P: TrustRegionProblem>(
                     } else {
                         format!(
                             "the current point was evaluated again from fresh conditional-mode \
-                             searches (objective {fresh}) and each subject kept the lower of its \
-                             two modes: objective {warm} -> {adopted}"
+                             searches (objective {fresh}) and each {} kept the lower of its \
+                             two modes: objective {warm} -> {adopted}",
+                            problem.reevaluated_block()
                         )
                     });
                 }
@@ -689,10 +694,10 @@ pub(crate) trait LatentClosure {
     fn block_kind(&self) -> crate::BlockKind;
     /// Each block's conditional-mode search, in the closure's order (issue #400).
     fn unit_searches(closure: &Self::Closure) -> Vec<crate::structured_two_start::UnitSearch>;
-    /// The warm starts at `warm`'s modes, except the blocks in `kept`, which start at `cold`'s.
+    /// The warm starts at `base`'s modes, except the blocks in `kept`, which start at `other`'s.
     fn kept_cache(
-        warm: &Self::Closure,
-        cold: &Self::Closure,
+        base: &Self::Closure,
+        other: &Self::Closure,
         kept: &std::collections::BTreeSet<(String, Option<String>)>,
     ) -> Self::Cache;
     /// Test seam: warm starts at `value` in every latent coordinate of every block of `closure`.
@@ -896,6 +901,76 @@ impl<'a, S: LatentClosure> LatentClosureProblem<'a, S> {
         Ok(problem)
     }
 
+    /// The current point evaluated with every search started at `seeds`: an evaluation the fit ran,
+    /// so counted and recorded as a trial's is, adopted or not.
+    fn evaluate_current_from(&mut self, seeds: &S::Cache) -> Result<S::Closure> {
+        self.closure_evaluations += 1;
+        let closure = self.structure.evaluate(&self.model, seeds)?;
+        self.evaluations.record(S::blocks(&closure));
+        Ok(closure)
+    }
+
+    /// Makes the candidate the current point, with the derivatives and metric there. `step` is the
+    /// step that reached it, or `None` for the current point evaluated afresh (issue #408): the
+    /// secant estimate of the log-determinant curvature, which reads a step, is then left as it
+    /// is. Everything that can fail is computed before anything is replaced, so an error leaves
+    /// the problem where it was (issue #270).
+    fn adopt(
+        &mut self,
+        (model, point, closure): (ExecutableModelPlan, Vec<f64>, S::Closure),
+        step: Option<&[f64]>,
+    ) -> Result<()> {
+        let prior_value = match &self.prior {
+            Some(prior) => Some(prior.value(&point)?),
+            None => None,
+        };
+        let next = with_prior(self.structure.derivatives(&closure), &self.prior, &point)?;
+        #[cfg(test)]
+        refresh_fault::check(refresh_fault::Stage::Derivatives)?;
+        let mut cache = self.cache.clone();
+        S::record_modes(&closure, &mut cache);
+        let metric = match self.metric_config {
+            Some(_) => Some(metric_at(
+                self.structure,
+                self.metric_config,
+                &model,
+                &cache,
+                &self.prior,
+                &point,
+            )?),
+            None => None,
+        };
+        #[cfg(test)]
+        refresh_fault::check(refresh_fault::Stage::Metric)?;
+
+        if let Some(value) = prior_value {
+            self.prior_value = value;
+        }
+        (self.model, self.point, self.closure) = (model, point, closure);
+        self.cache = cache;
+        if let Some((metric, factor)) = metric {
+            (self.metric, self.metric_factor) = (metric, factor);
+        }
+        match step {
+            Some(step) => {
+                let logdet_change: Vec<f64> = next
+                    .logdet_gradient
+                    .iter()
+                    .zip(&self.derivatives.logdet_gradient)
+                    .map(|(n, o)| n - o)
+                    .collect();
+                sr1_update(&mut self.logdet_curvature, step, &logdet_change);
+            }
+            None => self
+                .decompositions
+                .next_is(crate::objective_trace::AcceptanceCause::ColdReevaluation),
+        }
+        self.derivatives = next;
+        let point = self.point_decomposition(false);
+        self.decompositions.accept(point);
+        Ok(())
+    }
+
     /// The fit's population-prior record at the current point (issue #202); `None` without one.
     pub(crate) fn population_prior_record(
         &self,
@@ -1032,53 +1107,39 @@ impl<S: LatentClosure> TrustRegionProblem for LatentClosureProblem<'_, S> {
         }
     }
     fn commit(&mut self, candidate: Self::Candidate, _iteration: usize) -> Result<()> {
-        let (model, point, closure) = candidate;
-        let step: Vec<f64> = point.iter().zip(&self.point).map(|(c, x)| c - x).collect();
-        let prior_value = match &self.prior {
-            Some(prior) => Some(prior.value(&point)?),
-            None => None,
-        };
-        // The expected metric is computed before anything is replaced, so a point where it cannot
-        // be computed leaves the problem where it was (issue #270).
-        let metric = match self.metric_config {
-            Some(_) => {
-                let mut cache = self.cache.clone();
-                S::record_modes(&closure, &mut cache);
-                Some(metric_at(
-                    self.structure,
-                    self.metric_config,
-                    &model,
-                    &cache,
-                    &self.prior,
-                    &point,
-                )?)
-            }
-            None => None,
-        };
-        if let Some(value) = prior_value {
-            self.prior_value = value;
-        }
-        (self.model, self.point, self.closure) = (model, point, closure);
-        S::record_modes(&self.closure, &mut self.cache);
-        if let Some((metric, factor)) = metric {
-            (self.metric, self.metric_factor) = (metric, factor);
-        }
-        let next = with_prior(
-            self.structure.derivatives(&self.closure),
-            &self.prior,
-            &self.point,
-        )?;
-        let logdet_change: Vec<f64> = next
-            .logdet_gradient
+        let step: Vec<f64> = candidate
+            .1
             .iter()
-            .zip(&self.derivatives.logdet_gradient)
-            .map(|(n, o)| n - o)
+            .zip(&self.point)
+            .map(|(c, x)| c - x)
             .collect();
-        sr1_update(&mut self.logdet_curvature, &step, &logdet_change);
-        self.derivatives = next;
-        let point = self.point_decomposition(false);
-        self.decompositions.accept(point);
-        Ok(())
+        self.adopt(candidate, Some(&step))
+    }
+    fn reevaluate_cold(&mut self) -> Result<Option<f64>> {
+        use crate::structured_two_start::{compare, kept_from_warm_start};
+        let warm = S::unit_searches(&self.closure);
+        if warm.is_empty() {
+            return Ok(None);
+        }
+        let cold = self.evaluate_current_from(&S::Cache::default())?;
+        let fresh = S::objective(&cold)
+            + if self.prior.is_some() {
+                self.prior_value
+            } else {
+                0.0
+            };
+        let kept = kept_from_warm_start(&compare(&warm, &S::unit_searches(&cold)));
+        let closure = if kept.is_empty() {
+            cold
+        } else {
+            let seeds = S::kept_cache(&cold, &self.closure, &kept);
+            self.evaluate_current_from(&seeds)?
+        };
+        self.adopt((self.model.clone(), self.point.clone(), closure), None)?;
+        Ok(Some(fresh))
+    }
+    fn reevaluated_block(&self) -> &'static str {
+        self.structure.block_kind().noun(1)
     }
     fn record(&mut self, entry: FitIteration) {
         let entry = FitIteration {
@@ -1108,23 +1169,18 @@ impl<S: LatentClosure> crate::structured_two_start::StructuredTwoStart
             return Ok(ClosingComparison::unchanged(Vec::new()));
         }
         // Every block from the prior mean: a closure that fails as a whole leaves the point.
-        self.closure_evaluations += 1;
-        let Ok(cold) = self.structure.evaluate(&self.model, &S::Cache::default()) else {
+        let Ok(cold) = self.evaluate_current_from(&S::Cache::default()) else {
             return Ok(ClosingComparison::unchanged(Vec::new()));
         };
-        self.evaluations.record(S::blocks(&cold));
         let modes = compare(&warm, &S::unit_searches(&cold));
         let kept = kept_from_prior_mean(&modes);
         if kept.is_empty() {
             return Ok(ClosingComparison::unchanged(modes));
         }
         let seeds = S::kept_cache(&self.closure, &cold, &kept);
-        self.closure_evaluations += 1;
-        let Ok(closure) = self.structure.evaluate(&self.model, &seeds) else {
+        let Ok(closure) = self.evaluate_current_from(&seeds) else {
             return Ok(ClosingComparison::unchanged(modes));
         };
-        // Adopted or not, the evaluation is one the fit ran.
-        self.evaluations.record(S::blocks(&closure));
         let objective = S::objective(&closure)
             + if self.prior.is_some() {
                 self.prior_value
@@ -1188,6 +1244,33 @@ pub(crate) trait CommitProbe: TrustRegionProblem {
     /// What a trial evaluation produced.
     fn trial(candidate: &Self::Candidate) -> String;
     fn trace(&self) -> &[FitIteration];
+}
+
+#[cfg(test)]
+impl<S: LatentClosure> CommitProbe for LatentClosureProblem<'_, S>
+where
+    S::Closure: std::fmt::Debug,
+    S::Cache: std::fmt::Debug,
+{
+    fn hidden_state(&self) -> String {
+        format!(
+            "{:?}",
+            (
+                &self.model.model,
+                &self.closure,
+                &self.cache,
+                &self.derivatives.logdet_gradient,
+                &self.logdet_curvature,
+                self.prior_value,
+            )
+        )
+    }
+    fn trial(candidate: &Self::Candidate) -> String {
+        format!("{:?}", candidate.2)
+    }
+    fn trace(&self) -> &[FitIteration] {
+        &self.trace
+    }
 }
 
 /// Test seam for [`TrustRegionProblem::commit`]: makes the next refresh on this thread fail once

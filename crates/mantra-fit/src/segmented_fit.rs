@@ -793,8 +793,21 @@ pub(crate) struct SegmentedCandidate {
     closure: SegmentedPopulationClosure,
 }
 
+#[cfg(test)]
+impl crate::trust_region::CommitProbe for SegmentedProblem<'_> {
+    fn hidden_state(&self) -> String {
+        format!("{:?}", (&self.model.model, &self.cache, &self.support))
+    }
+    fn trial(candidate: &SegmentedCandidate) -> String {
+        format!("{:?}", (&candidate.closure, candidate.objective))
+    }
+    fn trace(&self) -> &[FitIteration] {
+        &self.trace
+    }
+}
+
 impl<'a> SegmentedProblem<'a> {
-    fn start(
+    pub(crate) fn start(
         initial: &ExecutableModelPlan,
         population: &'a SegmentedPopulation,
         policy: &'a RuntimePolicy,
@@ -956,6 +969,10 @@ impl<'a> SegmentedProblem<'a> {
     fn refresh(&mut self) -> Result<()> {
         let closure = self.closure(&self.model, SegmentedDerivatives::Hessian)?;
         let (gradient, hessian) = self.chained(&closure)?;
+        #[cfg(test)]
+        crate::trust_region::refresh_fault::check(
+            crate::trust_region::refresh_fault::Stage::Derivatives,
+        )?;
         self.gradient = gradient;
         self.hessian = hessian;
         Ok(())
@@ -1078,6 +1095,36 @@ impl TrustRegionProblem for SegmentedProblem<'_> {
         }
         refreshed
     }
+    fn reevaluate_cold(&mut self) -> Result<Option<f64>> {
+        use crate::structured_two_start::{compare, kept_from_warm_start};
+        // The problem keeps the point's modes, not its closure: the warm searches are run again
+        // from them, where they stop at once.
+        let warm = self.closure(&self.model, SegmentedDerivatives::Value)?;
+        let cold = self.closure_seeded(&self.model, SegmentedDerivatives::Value, None)?;
+        let fresh = cold.objective;
+        let kept = kept_from_warm_start(&compare(
+            &segmentation_searches(&warm),
+            &segmentation_searches(&cold),
+        ));
+        let closure = if kept.is_empty() {
+            cold
+        } else {
+            let seeds = modes_with(&cold, &warm, &kept);
+            self.closure_seeded(&self.model, SegmentedDerivatives::Value, Some(&seeds))?
+        };
+        // The point is unchanged, so the count law's support is too.
+        let previous = (self.objective, self.cache.clone());
+        self.objective = closure.objective;
+        self.cache.record_from(&closure);
+        if let Err(error) = self.refresh() {
+            (self.objective, self.cache) = previous;
+            return Err(error);
+        }
+        Ok(Some(fresh))
+    }
+    fn reevaluated_block(&self) -> &'static str {
+        crate::structured_two_start::StructuredTwoStart::block_kind(self).noun(1)
+    }
     fn support_changed(&self) -> bool {
         self.support_change.is_some()
     }
@@ -1118,6 +1165,32 @@ fn segmentation_searches(
     searches
 }
 
+/// `base`'s modes, with `other`'s for the blocks in `kept`.
+fn modes_with(
+    base: &SegmentedPopulationClosure,
+    other: &SegmentedPopulationClosure,
+    kept: &BTreeSet<(String, Option<String>)>,
+) -> SegmentationModeCache {
+    let mut seeds = SegmentationModeCache::default();
+    seeds.record_from(base);
+    for subject in &other.subjects {
+        for configuration in &subject.configurations {
+            let block = (
+                subject.subject.0.clone(),
+                Some(configuration.fingerprint.clone()),
+            );
+            if let (true, Some(mode)) = (kept.contains(&block), &configuration.mode) {
+                seeds.record(
+                    subject.subject.clone(),
+                    configuration.fingerprint.clone(),
+                    mode.clone(),
+                );
+            }
+        }
+    }
+    seeds
+}
+
 impl crate::structured_two_start::StructuredTwoStart for SegmentedProblem<'_> {
     fn block_kind(&self) -> crate::BlockKind {
         crate::BlockKind::SubjectSegmentation
@@ -1137,23 +1210,7 @@ impl crate::structured_two_start::StructuredTwoStart for SegmentedProblem<'_> {
         if kept.is_empty() {
             return Ok(ClosingComparison::unchanged(modes));
         }
-        let mut seeds = SegmentationModeCache::default();
-        seeds.record_from(&warm);
-        for subject in &cold.subjects {
-            for configuration in &subject.configurations {
-                let block = (
-                    subject.subject.0.clone(),
-                    Some(configuration.fingerprint.clone()),
-                );
-                if let (true, Some(mode)) = (kept.contains(&block), &configuration.mode) {
-                    seeds.record(
-                        subject.subject.clone(),
-                        configuration.fingerprint.clone(),
-                        mode.clone(),
-                    );
-                }
-            }
-        }
+        let seeds = modes_with(&warm, &cold, &kept);
         let Ok(closure) =
             self.closure_seeded(&self.model, SegmentedDerivatives::Value, Some(&seeds))
         else {

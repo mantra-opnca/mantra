@@ -133,10 +133,10 @@ pub struct GroupChainFitResult {
     pub objective_decomposition: Option<Box<crate::objective_trace::FitObjectiveDecomposition>>,
 }
 
-struct GroupChainStructure<'a> {
-    population: &'a SegmentedPopulation,
-    policy: &'a RuntimePolicy,
-    logdet_step: f64,
+pub(crate) struct GroupChainStructure<'a> {
+    pub(crate) population: &'a SegmentedPopulation,
+    pub(crate) policy: &'a RuntimePolicy,
+    pub(crate) logdet_step: f64,
 }
 
 impl LatentClosure for GroupChainStructure<'_> {

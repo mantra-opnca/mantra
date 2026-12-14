@@ -53,9 +53,24 @@ pub(crate) fn compare(warm: &[UnitSearch], cold: &[UnitSearch]) -> Vec<StartDepe
 pub(crate) fn kept_from_prior_mean(
     modes: &[StartDependentMode],
 ) -> std::collections::BTreeSet<(String, Option<String>)> {
+    kept_from(modes, ModeStart::PriorMean)
+}
+
+/// The blocks whose warm-started mode `modes` keeps, by `(label, class)`: the ones a fresh
+/// re-evaluation of the point (issue #408) does not take its fresh mode for.
+pub(crate) fn kept_from_warm_start(
+    modes: &[StartDependentMode],
+) -> std::collections::BTreeSet<(String, Option<String>)> {
+    kept_from(modes, ModeStart::WarmStart)
+}
+
+fn kept_from(
+    modes: &[StartDependentMode],
+    start: ModeStart,
+) -> std::collections::BTreeSet<(String, Option<String>)> {
     modes
         .iter()
-        .filter(|mode| mode.kept == ModeStart::PriorMean)
+        .filter(|mode| mode.kept == start)
         .map(|mode| (mode.block.clone(), mode.class.clone()))
         .collect()
 }

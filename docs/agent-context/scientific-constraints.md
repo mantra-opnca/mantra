@@ -44,8 +44,11 @@ lower, and measures the resolution from the fresh evaluation. Every fitter compa
 so (#400): a population mixture each class of each subject (named with its `class`, each class's
 warm start re-seeded at the kept mode), the occasion, group-family and segmented fitters each of
 their blocks; a structured fitter whose kept modes lower its objective resumes as the episode
-fitters do (`structured_two_start.rs`). `rtr`'s fresh re-evaluation still reaches only the
-single-level fitters.
+fitters do (`structured_two_start.rs`). `rtr`'s fresh re-evaluation reaches the structured
+fitters' trust regions over the same blocks (#408): each takes its fresh mode except where its warm
+one is resolvably lower, the returned fresh objective measures the resolution, the secant estimate
+of the log-determinant curvature is not updated (there is no step), and an evaluation or refresh
+that fails leaves the problem as it was.
 A record whose residual variance is zero (a
 proportional or power error at a zero prediction: before the first dose, inside a lag) has no density
 and is refused by name on every path that scores or weights it (issue #312,
