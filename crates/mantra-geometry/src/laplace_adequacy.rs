@@ -226,9 +226,13 @@ pub struct LaplaceAdequacyReport {
     /// Subjects that failed evaluation; they stay in the denominators.
     pub failures: Vec<SubjectFailure>,
     pub totals: LaplaceAdequacyTotals,
+    /// What the approximation does to the population information at this point
+    /// (`crate::laplace_information`, issue #53), where it was asked for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub information: Option<crate::laplace_information::LaplaceInformationComparison>,
 }
 
-fn reject_scope(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
+pub(crate) fn reject_scope(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
     mantra_engine::reject_fixed_effects_model(model, entry_point)?;
     mantra_engine::reject_occasion_level_random_effects(model, entry_point)?;
     mantra_engine::reject_group_level_random_effects(model, entry_point)?;
@@ -442,6 +446,7 @@ pub fn analyze_laplace_adequacy(
         subjects,
         failures,
         totals,
+        information: None,
     })
 }
 

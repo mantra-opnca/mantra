@@ -39,10 +39,13 @@ crates/
                        `derived_metrics` (#64, #255; docs/derived-metrics.md): request v1alpha2 (v1alpha1
                        read losslessly), declared series, typed outputs (indicator, count, censored event
                        time, series, episodes), exact tails, EBE sources; `validation/derived_events`
-  mantra-reference     independent scientific oracles; shares contracts, not algorithms
+  mantra-reference     independent scientific oracles; shares contracts, not algorithms;
+                       `marginal_information.rs` (#53) is the exact marginal's value, score and observed
+                       information over any stacked latent vector, by quadrature and by importance sampling
   mantra-manifolds     parameter charts, retractions, transports, manifold primitives
   mantra-information   declared dense/Monte Carlo/matrix-free information operators
-  mantra-geometry      spectra, rank, contribution, boundary and curvature reports
+  mantra-geometry      spectra, rank, contribution, boundary and curvature reports; `laplace_adequacy.rs`
+                       (#252) and its opt-in `laplace_information.rs` (#53)
   mantra-identifiability  pre-/post-fit identifiability (#61): null/weak/informed directions of a
                        *named* information operator, point audit, bounded alternative-solution
                        probe; never an unqualified "identifiable"

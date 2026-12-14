@@ -1087,6 +1087,10 @@ parity_cases <- function() {
     case("laplace-adequacy", "laplace-adequacy",
       function(out) mantra::mantra_laplace_adequacy(simple_model, simple_events, agq_nodes = 5),
       function(out) c("laplace-adequacy", simple_model, simple_events, "--agq-nodes", "5")),
+    case("laplace-adequacy (information)", "laplace-adequacy",
+      function(out) mantra::mantra_laplace_adequacy(simple_model, simple_events, agq_nodes = 5,
+        information = TRUE),
+      function(out) c("laplace-adequacy", simple_model, simple_events, "--agq-nodes", "5", "--information")),
     case("identifiability (pre-fit design)", "identifiability",
       function(out) mantra::mantra_identifiability(
         "validation/identifiability_design/fixtures/amount_one_compartment.model.json",

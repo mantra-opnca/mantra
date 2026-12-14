@@ -11,8 +11,13 @@ use mantra_data::{
     compile_events, DoseAdministration, EventKind, EventRecord, SegmentedPopulation,
 };
 use mantra_geometry::laplace_adequacy::{analyze_laplace_adequacy, CORRECTED_LAPLACE_NAME};
-use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
-use mantra_types::{SemanticId, SubjectId};
+use mantra_geometry::laplace_information::{
+    analyze_laplace_information, LaplaceInformationComparison, LaplaceInformationOutcome,
+};
+use mantra_model::{load_model_package, AgqSpec, ExecutableModelPlan, GridFactor, RuntimePolicy};
+use mantra_reference::frem_geometry::{jet_normal_loglik, Jet2};
+use mantra_reference::marginal_information::reference_quadrature_marginal;
+use mantra_types::{math, SemanticId, SubjectId};
 use serde_json::{json, Value};
 
 fn compile(document: &Value) -> ExecutableModelPlan {
@@ -292,4 +297,165 @@ fn a_population_without_subjects_a_mixture_and_a_held_zero_variance_are_refused_
         message.contains("analyze_laplace_adequacy does not support population_mixture"),
         "{message}"
     );
+}
+
+fn information(
+    plan: &ExecutableModelPlan,
+    people: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    nodes: usize,
+) -> LaplaceInformationComparison {
+    let spec = AgqSpec::new(nodes, GridFactor::default());
+    analyze_laplace_information(plan, people, policy, spec).unwrap()
+}
+
+/// With a linear Gaussian subject model the Laplace term is the marginal, so its information is
+/// the reference's in every direction.
+#[test]
+fn an_exactly_gaussian_posterior_keeps_its_information() {
+    let people = population(
+        &[
+            ("a", &[(1.0, 10.9), (3.0, 12.4)]),
+            ("b", &[(2.0, 11.8), (5.0, 14.9)]),
+            ("c", &[(1.5, 12.9), (4.0, 10.6)]),
+            ("d", &[(1.0, 9.1), (6.0, 17.9)]),
+        ],
+        10.0,
+    );
+    let found = information(&gaussian_plan(), &people, &policy(), 5);
+    assert_eq!(
+        found.outcome,
+        LaplaceInformationOutcome::Compared,
+        "{found:?}"
+    );
+    for ratio in found.relative_eigenvalues.as_ref().unwrap() {
+        assert!((ratio - 1.0).abs() < 1e-6, "{found:?}");
+    }
+    for error in found.standard_errors.as_ref().unwrap() {
+        assert!((error.ratio - 1.0).abs() < 1e-6, "{error:?}");
+    }
+    assert!(found.weakest_direction_angle.unwrap() < 1e-3);
+    assert!(found.reference_resolution.unwrap() < 1e-6);
+}
+
+const SKEWED: [(&str, Observations); 5] = [
+    ("a", &[(2.0, 55.0), (9.0, 22.0)]),
+    ("b", &[(1.0, 88.0), (6.0, 60.0)]),
+    ("c", &[(3.0, 31.0), (12.0, 9.0)]),
+    ("d", &[(2.5, 48.0), (8.0, 30.0)]),
+    ("e", &[(4.0, 12.0), (7.0, 16.0)]),
+];
+
+/// The grid's observed Hessian is the one the independent oracle takes of the integral itself, in
+/// the report's own coordinates, and Laplace's is not.
+#[test]
+fn the_reference_information_is_the_oracles_and_laplaces_is_not() {
+    let (ke, sigma, omega) = (0.25_f64, 10.0_f64, 0.3_f64);
+    let plan = skewed_plan(omega, sigma);
+    let people = population(&SKEWED, 100.0);
+    let found = information(&plan, &people, &policy(), 15);
+    assert_eq!(
+        found.outcome,
+        LaplaceInformationOutcome::Compared,
+        "{found:?}"
+    );
+
+    // ln KE, ln SIGMA and the log of Omega's factor.
+    let mut oracle = vec![vec![0.0; 3]; 3];
+    for (_, observations) in SKEWED {
+        let complete = |x: &[f64]| {
+            let coordinate = |i: usize, v: f64| Jet2::variable(3, i, v);
+            let rate = coordinate(0, math::ln(ke)).add_constant(x[0]).exp();
+            let sd = coordinate(1, math::ln(sigma)).exp();
+            let prior = coordinate(2, 0.5 * math::ln(omega)).scale(2.0).exp();
+            let mut total = jet_normal_loglik(x[0], &Jet2::constant(3, 0.0), &prior);
+            for (time, value) in observations {
+                let mean = rate.scale(-time).exp().scale(100.0);
+                total = total.add(&jet_normal_loglik(*value, &mean, &sd.mul(&sd)));
+            }
+            total
+        };
+        let subject = reference_quadrature_marginal(&complete, 1, 60).unwrap();
+        for (sum, row) in oracle.iter_mut().zip(&subject.observed_information) {
+            for (cell, value) in sum.iter_mut().zip(row) {
+                *cell += value;
+            }
+        }
+    }
+    let scale = oracle.iter().flatten().fold(0.0_f64, |m, v| m.max(v.abs()));
+    let worst = |matrix: &Option<Vec<Vec<f64>>>| {
+        let matrix = matrix.as_ref().unwrap();
+        (0..9)
+            .map(|k| (matrix[k / 3][k % 3] - oracle[k / 3][k % 3]).abs() / scale)
+            .fold(0.0_f64, f64::max)
+    };
+    // The grid's own error is all that is between them: it goes with the nodes.
+    let errors: Vec<f64> = [8, 15, 30, 50]
+        .iter()
+        .map(|nodes| worst(&information(&plan, &people, &policy(), *nodes).reference_information))
+        .collect();
+    assert!(errors[1] < 0.1 * errors[0], "{errors:?}");
+    assert!(errors[2] < 1e-5 && errors[3] < 1e-8, "{errors:?}");
+    assert!(worst(&found.laplace_information) > 1e-3);
+    let furthest = found.most_different_direction.as_ref().unwrap();
+    assert!((furthest.information_ratio - 1.0).abs() > 1e-2);
+
+    for threads in [2, 8] {
+        let policy = RuntimePolicy {
+            num_threads: Some(threads),
+            ..policy()
+        };
+        assert_eq!(found, information(&plan, &people, &policy, 15), "{threads}");
+    }
+}
+
+/// A grid too coarse to be a reference, and a population one of whose subjects has no Laplace
+/// term, give no ratio at all.
+#[test]
+fn an_unresolved_reference_and_a_failed_subject_are_outcomes_not_numbers() {
+    let people = population(&SKEWED, 100.0);
+    let coarse = information(&skewed_plan(1.0, 25.0), &people, &policy(), 2);
+    assert_eq!(
+        coarse.outcome,
+        LaplaceInformationOutcome::ReferenceUnresolved,
+        "{coarse:?}"
+    );
+    assert!(coarse.reference_resolution.unwrap() > coarse.reference_resolution_limit);
+    assert_eq!(coarse.relative_eigenvalues, None);
+    assert_eq!(coarse.standard_errors, None);
+
+    let mut data = SKEWED;
+    data[1].1 = &[(1.0, 1e200), (6.0, 60.0)];
+    let broken = population(&data, 100.0);
+    let captured = RuntimePolicy {
+        capture_subject_failures: true,
+        ..policy()
+    };
+    let partial = information(&skewed_plan(0.3, 10.0), &broken, &captured, 5);
+    assert_eq!(partial.outcome, LaplaceInformationOutcome::Incomplete);
+    let named: Vec<&SubjectId> = partial
+        .failed_subjects
+        .iter()
+        .chain(&partial.unconverged_subjects)
+        .collect();
+    assert!(
+        !named.is_empty() && named.iter().all(|s| s.0 == "b"),
+        "{named:?}"
+    );
+    assert_eq!(partial.laplace_information, None);
+    assert_eq!(partial.reference_resolution, None);
+}
+
+#[test]
+fn an_information_comparison_needs_a_grid_it_can_double() {
+    for (nodes, words) in [(1, "at least 2 nodes"), (51, "at most 50 nodes")] {
+        let error = analyze_laplace_information(
+            &skewed_plan(0.3, 10.0),
+            &population(&SKEWED, 100.0),
+            &policy(),
+            AgqSpec::new(nodes, GridFactor::default()),
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains(words), "{error}");
+    }
 }

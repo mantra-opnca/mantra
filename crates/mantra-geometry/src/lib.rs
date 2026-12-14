@@ -3,6 +3,7 @@
 use mantra_types::math;
 pub mod curvature;
 pub mod laplace_adequacy;
+pub mod laplace_information;
 pub mod profile_probes;
 
 use mantra_data::SegmentedPopulation;

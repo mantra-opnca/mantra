@@ -147,7 +147,7 @@ pub struct WeightedReference {
 
 /// `L^-1 M L^-T` for the lower factor `L` of the efficient information: the matrix whose
 /// eigenvalues are those of `I_eff^-1 M`.
-fn whiten(lower: &[Vec<f64>], matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
+pub fn whiten(lower: &[Vec<f64>], matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
     let n = matrix.len();
     let columns = |m: &[Vec<f64>]| -> Result<Vec<Vec<f64>>> {
         (0..n)

@@ -291,6 +291,44 @@ fn laplace_adequacy_reports_the_prediction_beside_the_measured_grid_gain() {
         .as_str()
         .unwrap()
         .contains("value-only"));
+    // The information comparison is asked for: it is not there otherwise, and it changes nothing
+    // beside it.
+    assert!(report.get("information").is_none());
+    let run = mantra(&["laplace-adequacy", MODEL, EVENTS, "--information"]);
+    assert!(!run.status.success());
+    assert!(String::from_utf8_lossy(&run.stderr).contains("--agq-nodes"));
+    let run = mantra(&[
+        "laplace-adequacy",
+        MODEL,
+        EVENTS,
+        "--agq-nodes",
+        "5",
+        "--information",
+        "--output",
+        output.to_str().unwrap(),
+    ]);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let mut asked = json(&output);
+    let information = asked
+        .as_object_mut()
+        .unwrap()
+        .remove("information")
+        .unwrap();
+    assert_eq!(asked, report);
+    // The package's starting values are no optimum: the grid's own observed Hessian has a negative
+    // direction there, which is said, and nothing is compared in it.
+    assert_eq!(information["outcome"], "reference_not_positive_definite");
+    assert_eq!(information["reference_inertia"]["negative"], 1);
+    let size = |value: &Value| value.as_array().unwrap().len();
+    assert_eq!(
+        size(&information["reference_information"]),
+        size(&information["parameters"])
+    );
+    assert!(information.get("relative_eigenvalues").is_none());
     // One node has no gain to measure over the Laplace term.
     let run = mantra(&["laplace-adequacy", MODEL, EVENTS, "--agq-nodes", "1"]);
     assert!(!run.status.success());

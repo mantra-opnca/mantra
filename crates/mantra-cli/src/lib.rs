@@ -1647,7 +1647,8 @@ enum Command {
     /// conditional posterior (issue #252): the first-order Shun-McCullagh correction built from the
     /// third and fourth derivatives of the conditional objective at each subject's mode, in the
     /// Hessian-whitened chart, with the value-only `LaplaceSecondOrderCorrectedContinuous`
-    /// objective. `--agq-nodes N` adds the measured adaptive-grid gain beside the prediction. A
+    /// objective. `--agq-nodes N` adds the measured adaptive-grid gain beside the prediction, and
+    /// `--information` what the approximation does to the population's observed information. A
     /// diagnostic, not a bound and not a node-count selector.
     LaplaceAdequacy {
         #[command(flatten)]
@@ -1665,6 +1666,12 @@ enum Command {
         /// The anchor of the measured grid (see `fit --agq-anchor`).
         #[arg(long, value_enum, value_name = "ANCHOR")]
         agq_anchor: Option<GridAnchorArg>,
+        /// Also compare the observed information of the Laplace objective with that of the
+        /// `--agq-nodes` grid, itself checked against a grid of twice the nodes (issue #53):
+        /// relative eigenvalues, standard-error ratios and the weakest direction. Observed at
+        /// these records and this point, never an expected information.
+        #[arg(long, requires = "agq_nodes")]
+        information: bool,
         #[arg(long)]
         threads: Option<usize>,
         #[arg(long)]
@@ -7214,6 +7221,7 @@ fn run(
             agq_nodes,
             agq_grid_factor,
             agq_anchor,
+            information,
             threads,
             capture_failures,
             output,
@@ -7247,13 +7255,24 @@ fn run(
             if agq_nodes.is_none() && agq_anchor.is_some() {
                 anyhow::bail!("--agq-anchor needs --agq-nodes");
             }
-            let report = geometry::laplace_adequacy::analyze_laplace_adequacy(
+            let mut report = geometry::laplace_adequacy::analyze_laplace_adequacy(
                 &plan,
                 &population,
                 &policy,
                 measured,
             )
             .map_err(anyhow::Error::msg)?;
+            if let Some(spec) = measured.filter(|_| information) {
+                report.information = Some(
+                    geometry::laplace_information::analyze_laplace_information(
+                        &plan,
+                        &population,
+                        &policy,
+                        spec,
+                    )
+                    .map_err(anyhow::Error::msg)?,
+                );
+            }
             ctx.write_json(&report, output.as_deref())?;
         }
         Command::Identifiability {

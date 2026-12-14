@@ -1,5 +1,66 @@
 {
   "$defs": {
+    "ComparedDirection": {
+      "additionalProperties": false,
+      "description": "A direction of the coordinates, written in the reference's units (each coordinate in the\nreciprocal square root of its own reference information), and the information each side has\nalong it.",
+      "properties": {
+        "information_ratio": {
+          "description": "Laplace's over the reference's.",
+          "format": "double",
+          "type": "number"
+        },
+        "laplace_information": {
+          "format": "double",
+          "type": "number"
+        },
+        "loadings": {
+          "items": {
+            "$ref": "#/$defs/ParameterLoading"
+          },
+          "type": "array"
+        },
+        "reference_information": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "loadings",
+        "reference_information",
+        "laplace_information",
+        "information_ratio"
+      ],
+      "type": "object"
+    },
+    "ComparedStandardError": {
+      "additionalProperties": false,
+      "description": "One coordinate's marginal standard errors, the root of each inverse's diagonal entry.",
+      "properties": {
+        "laplace": {
+          "format": "double",
+          "type": "number"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "ratio": {
+          "description": "Laplace's over the reference's: below one, the approximation claims too much.",
+          "format": "double",
+          "type": "number"
+        },
+        "reference": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "laplace",
+        "reference",
+        "ratio"
+      ],
+      "type": "object"
+    },
     "EvaluationStage": {
       "oneOf": [
         {
@@ -33,6 +94,33 @@
           "type": "string"
         }
       ]
+    },
+    "InformationInertia": {
+      "additionalProperties": false,
+      "description": "Signs of a matrix's eigenvalues in units that give the reference a unit diagonal.",
+      "properties": {
+        "negative": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "numerically_zero": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "positive": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "positive",
+        "numerically_zero",
+        "negative"
+      ],
+      "type": "object"
     },
     "LaplaceAdequacyTotals": {
       "additionalProperties": false,
@@ -79,6 +167,211 @@
         "corrected_objective"
       ],
       "type": "object"
+    },
+    "LaplaceInformationComparison": {
+      "additionalProperties": false,
+      "description": "The `information` section of a Laplace adequacy report.",
+      "properties": {
+        "chart": {
+          "type": "string"
+        },
+        "expectation": {
+          "type": "string"
+        },
+        "failed_subjects": {
+          "description": "Subjects with no contribution under at least one of the three rules; they stay in the\npopulation's count.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "laplace_inertia": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InformationInertia"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "laplace_information": {
+          "description": "The observed Hessians, absent where the comparison is incomplete.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "most_different_direction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComparedDirection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The direction whose relative eigenvalue is the furthest from one, as a ratio."
+        },
+        "non_claims": {
+          "type": "string"
+        },
+        "null_relative_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "outcome": {
+          "$ref": "#/$defs/LaplaceInformationOutcome"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "random_effect_treatment": {
+          "type": "string"
+        },
+        "reference": {
+          "description": "The reference's rule, and the finer one its resolution is read from.",
+          "type": "string"
+        },
+        "reference_check": {
+          "type": "string"
+        },
+        "reference_inertia": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InformationInertia"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reference_information": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "reference_resolution": {
+          "description": "The largest change doubling the reference's nodes makes in any direction, as a fraction of\nthe reference's information there, and the limit above which it is unresolved.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reference_resolution_limit": {
+          "format": "double",
+          "type": "number"
+        },
+        "relative_eigenvalues": {
+          "description": "The eigenvalues of the Laplace information relative to the reference's, descending: one is\nagreement, above one too much information, below one too little.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "standard_errors": {
+          "items": {
+            "$ref": "#/$defs/ComparedStandardError"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "unconverged_subjects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "weakest_direction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComparedDirection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The direction the reference has the least information on."
+        },
+        "weakest_direction_angle": {
+          "description": "The angle, in degrees from 0 to 90, between it and Laplace's own weakest direction.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "outcome",
+        "expectation",
+        "chart",
+        "random_effect_treatment",
+        "non_claims",
+        "reference",
+        "reference_check",
+        "parameters",
+        "failed_subjects",
+        "unconverged_subjects",
+        "null_relative_tolerance",
+        "reference_resolution_limit"
+      ],
+      "type": "object"
+    },
+    "LaplaceInformationOutcome": {
+      "description": "What the comparison found, the first of these that holds.",
+      "oneOf": [
+        {
+          "const": "incomplete",
+          "description": "A subject failed under one of the rules, or its conditional-mode search stopped short: the\nmatrices are not the population's, and nothing is read from them.",
+          "type": "string"
+        },
+        {
+          "const": "reference_not_positive_definite",
+          "description": "The reference has a negative or numerically zero eigenvalue: it is no metric to compare in.",
+          "type": "string"
+        },
+        {
+          "const": "reference_unresolved",
+          "description": "Doubling the reference's nodes moves it by more than `reference_resolution_limit`.",
+          "type": "string"
+        },
+        {
+          "const": "laplace_not_positive_definite",
+          "description": "The Laplace Hessian has a negative or numerically zero eigenvalue where the reference has\nnone. Its eigenvalues relative to the reference are reported; it gives no standard error.",
+          "type": "string"
+        },
+        {
+          "const": "compared",
+          "description": "Both are positive definite and the reference is resolved.",
+          "type": "string"
+        }
+      ]
     },
     "MeasuredGrid": {
       "additionalProperties": false,
@@ -141,6 +434,28 @@
           "type": "string"
         }
       ]
+    },
+    "ParameterLoading": {
+      "additionalProperties": false,
+      "properties": {
+        "loading": {
+          "format": "double",
+          "type": "number"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "squared_loading": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "loading",
+        "squared_loading"
+      ],
+      "type": "object"
     },
     "SubjectErrorKind": {
       "oneOf": [
@@ -353,6 +668,17 @@
         "$ref": "#/$defs/SubjectFailure"
       },
       "type": "array"
+    },
+    "information": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LaplaceInformationComparison"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the approximation does to the population information at this point\n(`crate::laplace_information`, issue #53), where it was asked for."
     },
     "interpretation": {
       "type": "string"

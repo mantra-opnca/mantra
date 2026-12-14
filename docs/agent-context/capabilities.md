@@ -23,7 +23,14 @@ and declared; `n = 1` resolves to `LaplaceContinuous` under the default grid anc
 `prior_floored` raises every prior-whitened eigenvalue below one to one (`PriorFlooredAnchor` in
 `mantra-model`'s `quadrature.rs`, exact first and second differentials through the eigenvector
 rotation), is the default grid bit for bit wherever none is below one, and is a separate declared
-objective, never the default. `LaplaceExpectedCurvatureContinuous` (issue #222, `docs/lower-laplace.md`) is a third
+objective, never the default. A rule's outer weights are read from the orthonormal polynomials where the
+Golub-Welsch eigenvector has no digits for them (#419, `mantra_model::gauss_hermite`), since the grid
+multiplies each by `exp(x^2)`; rules of up to 23 nodes are unchanged. `mantra laplace-adequacy
+--agq-nodes N --information` (#53, `docs/agq.md` "The information section", `mantra-geometry`'s
+`laplace_information.rs`) compares the observed Hessian of `LaplaceContinuous` with the `N`-node grid's,
+itself checked against `2N` nodes, through the eigenvalues of one relative to the other: an observed
+information at the realized records, with named outcomes, never an expected information and never a
+qualification of a fit. `LaplaceExpectedCurvatureContinuous` (issue #222, `docs/lower-laplace.md`) is a third
 marginal approximation: the one-node term at the exact mode with the expected-information
 curvature, exact gradient and Hessian through `mantra-information`'s
 `expected_curvature_closure.rs`; every site that routes by the approximation matches on

@@ -130,7 +130,37 @@ There is no automatic selection. Three tools help you decide, none is a rule:
   fit's audit reads, so a model can be audited at a point without fitting it. It is a diagnostic: it underestimates and can get a
   subject's sign wrong as the posterior departs from Gaussian, which the validation README quantifies. Its corrected objective
   `LaplaceSecondOrderCorrectedContinuous` is **value-only** (its exact gradient needs fifth-order derivatives) and no fit accepts it.
+  With `--information` it also says what the approximation does to the population information ("The information section" below).
 - Every `SubjectQuadrature` records `log_marginal_gain`, the grid's effective number of nodes and the posterior mass on the outermost shell.
+
+## The information section
+
+`mantra laplace-adequacy MODEL EVENTS --agq-nodes N --information` (issue #53) adds an `information` section to the report: the observed
+Hessian of `LaplaceContinuous` against that of the $N$-node grid, at the same point and records, over the same chart coordinates. Without
+the flag the report has no such field.
+
+With $R$ the grid's Hessian and $H$ Laplace's, the `relative_eigenvalues` are those of $R^{-1}H$: the factor by which the approximation
+multiplies the information along each direction, in any units of the coordinates. One is agreement; above one the approximation claims
+information the integral does not have. The section names the direction furthest from one, each coordinate's standard error on both sides,
+and the direction the grid has least information on with the angle to Laplace's own. Each matrix's inertia is read with no ridge, at the
+`1e-10` null cutoff.
+
+The grid is a reference only where it has converged, so it is compared with a grid of $2N$ nodes first (so $N\le 50$, and the second grid is
+the cost: $(2N)^q$ points a subject). `outcome` is the first of these that holds:
+
+| outcome | meaning | ratios reported |
+| --- | --- | --- |
+| `incomplete` | a subject failed, or its mode search stopped short, under one of the three rules; named, never left out | no |
+| `reference_not_positive_definite` | the grid's Hessian has a negative or null direction: no metric to compare in | no |
+| `reference_unresolved` | doubling the nodes changes the grid's information by more than 1% in some direction: ask for more nodes | no |
+| `laplace_not_positive_definite` | Laplace's Hessian has a negative or null direction where the grid's has none | yes, no standard errors |
+| `compared` | both are positive definite and the grid is resolved | yes |
+
+Read it at a fitted point. An observed Hessian is often indefinite away from an optimum (the basic fixture's is, at its starting values and
+at the simulation truth alike), and the outcome there is `reference_not_positive_definite`.
+
+Both matrices are **observed** information at these records and this point. Neither is an expected information, and no outcome qualifies a
+fit or its uncertainty. The scope is the command's: a single-level plan with no mixture.
 
 ## The grid factor
 
