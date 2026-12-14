@@ -2,8 +2,8 @@
 //! $\int p(y_i \mid \eta) \, p(\eta) \, d\eta$, used only to audit the Laplace approximation's
 //! error for low-dimensional (at most 2 random effects) calibration-ladder tiers (issue #10), and
 //! (the 3D oracle) issue #52 Stage 2's IOV latent-treatment audits over one eta and two kappa.
-//! Full importance-sampling/quadrature audits of Laplace-pullback metrics at arbitrary
-//! dimension are issue #53 / G3 scope, not this module's.
+//! The marginal's score and observed information, by quadrature and by importance sampling over a
+//! latent vector of any length, are [`crate::marginal_information`]'s (issue #53).
 //!
 //! Per this crate's "types, not algorithms" contract: the 1D/2D/3D oracles below reuse
 //! [`crate::variability::reference_simpson_normal_expectation_on_interval`] (composite Simpson's

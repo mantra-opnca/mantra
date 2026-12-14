@@ -21,8 +21,8 @@
 
 #![allow(clippy::needless_range_loop)]
 
-use crate::agq::{fd_gradient_hessian, hermite_rule};
 use crate::frem::{cholesky, sweep};
+use crate::marginal_information::{reference_quadrature_marginal, ReferenceMarginal};
 use mantra_types::math;
 use std::f64::consts::PI;
 
@@ -1110,85 +1110,10 @@ pub struct ReferenceFremJoint<'a> {
     pub covariates: &'a [Option<f64>],
 }
 
-/// Where a subject's quadrature is centred: a point near the minimum of `objective` over `q`
-/// coordinates, by damped Newton steps on central differences from the origin.
-///
-/// The rule integrates the same function wherever it is centred, and its error is measured by
-/// doubling the nodes, so the search stops where the differences stop resolving a descent rather
-/// than at a gradient tolerance: on a stiff conditional density a difference step biases the
-/// gradient by more than a tolerance fit for a mode would allow. `None` where no finite point
-/// with a positive definite curvature is reached.
-fn quadrature_centre<F: Fn(&[f64]) -> f64>(objective: &F, q: usize) -> Option<Vec<f64>> {
-    let mut x = vec![0.0; q];
-    let mut value = objective(&x);
-    if !value.is_finite() {
-        return None;
-    }
-    for _ in 0..200 {
-        let (gradient, hessian) = fd_gradient_hessian(objective, &x, 1e-5);
-        if gradient.iter().any(|g| !g.is_finite()) {
-            return None;
-        }
-        // Levenberg damping until the shifted curvature has an inverse that gives a descent.
-        let mut damping = 0.0;
-        let step = loop {
-            let mut shifted = hessian.clone();
-            for (i, row) in shifted.iter_mut().enumerate() {
-                row[i] += damping;
-            }
-            let found = reference_inverse_and_log_det(&shifted).map(|(inverse, _)| {
-                mat_vec(&inverse, &gradient)
-                    .iter()
-                    .map(|v| -v)
-                    .collect::<Vec<f64>>()
-            });
-            match found {
-                Some(step) if dot(&step, &gradient) < 0.0 => break Some(step),
-                _ if damping > 1e12 => break None,
-                _ => damping = if damping == 0.0 { 1e-6 } else { damping * 10.0 },
-            }
-        };
-        let Some(step) = step else { break };
-        let mut length = 1.0;
-        let mut moved = false;
-        while length > 1e-10 {
-            let trial: Vec<f64> = x.iter().zip(&step).map(|(a, s)| a + length * s).collect();
-            let candidate = objective(&trial);
-            if candidate < value {
-                moved = dot(&step, &step).sqrt() * length > 1e-10;
-                x = trial;
-                value = candidate;
-                break;
-            }
-            length *= 0.5;
-        }
-        if !moved {
-            break;
-        }
-    }
-    let (_, hessian) = fd_gradient_hessian(objective, &x, 1e-5);
-    let positive = cholesky(&hessian).iter().flatten().all(|v| v.is_finite());
-    positive.then_some(x)
-}
-
 /// One subject's exact marginal `ln p(y, z_O)` by quadrature over the response effects, with its
-/// derivatives over the caller's coordinates.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ReferenceFremMarginal {
-    pub loglik: f64,
-    pub score: Vec<f64>,
-    /// `-d2 ln p(y, z_O)`.
-    pub observed_information: Matrix,
-    /// Louis' first term with the response effects as the latent vector (missing covariates are
-    /// integrated in closed form): `E[-d2 ln p(y, z_O, eta) | y, z_O]`.
-    pub expected_complete: Matrix,
-    /// Louis' second term, `Cov[d ln p(y, z_O, eta) | y, z_O]`.
-    pub missing: Matrix,
-    pub mode: Vec<f64>,
-    pub nodes_evaluated: usize,
-    /// Nodes left out because the density had no finite value there.
-    pub nodes_without_density: usize,
-}
+/// derivatives over the caller's coordinates. The response effects are the latent vector of its
+/// Louis terms: missing covariates are integrated in closed form.
+pub type ReferenceFremMarginal = ReferenceMarginal;
 
 /// The exact marginal of one subject of a FREM with any response model:
 ///
@@ -1199,11 +1124,8 @@ pub struct ReferenceFremMarginal {
 /// `response(eta)` is `ln p(y | eta)` as a jet of the caller's coordinates at a numeric `eta`.
 /// The covariate factor is the density of the stacked `(eta, z_O)` under the corresponding block
 /// of the joint covariance (no conditional distribution is formed), so a missing covariate is
-/// integrated exactly by leaving its row out. The integral is a tensor Gauss-Hermite rule of
-/// `nodes` points per effect, centred at the integrand's mode and scaled by the factor of its
-/// inverse curvature, both found by finite differences of the value; the nodes are numbers, so
-/// differentiating the sum differentiates the integral to the rule's own error, which doubling
-/// `nodes` measures. `None` where no centre or curvature is found, or no node has a density.
+/// integrated exactly by leaving its row out. The integral over the effects is
+/// [`reference_quadrature_marginal`]'s, with `nodes` points per effect.
 pub fn reference_frem_quadrature_marginal<F: Fn(&[f64]) -> Jet2>(
     response: &F,
     joint: &ReferenceFremJoint<'_>,
@@ -1232,98 +1154,7 @@ pub fn reference_frem_quadrature_marginal<F: Fn(&[f64]) -> Jet2>(
         }
         response(eta).add(&jet_gaussian_loglik(m, &deviation, &lower))
     };
-    // A point where the density has no value (a prediction that underflowed) is no candidate
-    // for the mode: the search is told so, and steps back from it.
-    let objective = |eta: &[f64]| {
-        let value = -complete(eta).v;
-        if value.is_nan() {
-            f64::INFINITY
-        } else {
-            value
-        }
-    };
-    let mode = quadrature_centre(&objective, q)?;
-    let (_, hessian) = fd_gradient_hessian(&objective, &mode, 1e-5);
-    let (inverse, log_det_hessian) = reference_inverse_and_log_det(&hessian)?;
-    let scale = cholesky(&inverse);
-    let rule = hermite_rule(nodes);
-    let total = nodes.pow(q as u32);
-    let mut terms: Vec<(f64, Jet2)> = Vec::with_capacity(total);
-    for index in 0..total {
-        let mut rest = index;
-        let mut t = vec![0.0; q];
-        let mut log_weight = 0.0;
-        for j in 0..q {
-            let (node, weight) = rule[rest % nodes];
-            rest /= nodes;
-            t[j] = node;
-            log_weight += math::ln(weight) + node * node;
-        }
-        let eta: Vec<f64> = (0..q)
-            .map(|i| {
-                mode[i]
-                    + std::f64::consts::SQRT_2 * (0..=i).map(|j| scale[i][j] * t[j]).sum::<f64>()
-            })
-            .collect();
-        let value = complete(&eta);
-        // A node where the density has no value in floating point (a prediction that underflowed
-        // far in a tail) carries no mass the rule could add: it is left out and counted.
-        if value.v.is_finite() {
-            terms.push((log_weight, value));
-        }
-    }
-    let nodes_without_density = total - terms.len();
-    let largest = terms
-        .iter()
-        .map(|(w, f)| w + f.v)
-        .fold(f64::NEG_INFINITY, f64::max);
-    if !largest.is_finite() {
-        return None;
-    }
-    let mut sum = Jet2::constant(m, 0.0);
-    let mut weights = Vec::with_capacity(total);
-    for (log_weight, f) in &terms {
-        let term = f.add_constant(log_weight - largest).exp();
-        weights.push(term.v);
-        sum = sum.add(&term);
-    }
-    let loglik = sum
-        .ln()
-        .add_constant(largest + 0.5 * q as f64 * math::ln(2.0 * PI) - 0.5 * log_det_hessian);
-    let mut mean_gradient = vec![0.0; m];
-    let mut expected_complete = vec![vec![0.0; m]; m];
-    let mut outer = vec![vec![0.0; m]; m];
-    for ((_, f), weight) in terms.iter().zip(&weights) {
-        let share = weight / sum.v;
-        for a in 0..m {
-            mean_gradient[a] += share * f.g[a];
-            for b in 0..m {
-                expected_complete[a][b] -= share * f.h_at(a, b);
-                outer[a][b] += share * f.g[a] * f.g[b];
-            }
-        }
-    }
-    let missing = (0..m)
-        .map(|a| {
-            (0..m)
-                .map(|b| outer[a][b] - mean_gradient[a] * mean_gradient[b])
-                .collect()
-        })
-        .collect();
-    Some(ReferenceFremMarginal {
-        loglik: loglik.v,
-        score: loglik.g.clone(),
-        observed_information: loglik
-            .hessian()
-            .into_iter()
-            .map(|row| row.into_iter().map(|v| -v).collect())
-            .collect(),
-        expected_complete,
-        missing,
-        mode,
-        nodes_evaluated: total,
-        nodes_without_density,
-    })
+    reference_quadrature_marginal(&complete, q, nodes)
 }
 
 #[cfg(test)]

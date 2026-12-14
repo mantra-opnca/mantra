@@ -19,6 +19,7 @@ pub mod jet;
 pub mod likelihood;
 pub mod lower_laplace;
 pub mod manifolds;
+pub mod marginal_information;
 pub mod marginal_likelihood;
 pub mod mie_be;
 pub mod model_events;
