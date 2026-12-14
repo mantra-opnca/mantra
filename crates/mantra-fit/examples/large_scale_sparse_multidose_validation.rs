@@ -525,6 +525,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         0.0,
     )?
     .parameter_names()?;
+    // Issue #413's declared step for rtr: the same one iteration as the `rtr` row, over the box the
+    // searches use, so the row times the dense Hessian and the two-dimensional subproblem.
+    let conventional_config = FitConfig {
+        trust_region_step: mantra_fit::TrustRegionStep::Conventional(
+            mantra_fit::ConventionalTrustRegion {
+                bounds: search_labels
+                    .iter()
+                    .map(|label| mantra_fit::global_search::CoordinateBox {
+                        label: label.clone(),
+                        range: mantra_fit::global_search::CoordinateRange::Offset([-1.0, 1.0]),
+                        scale: None,
+                    })
+                    .collect(),
+                scales: Vec::new(),
+            },
+        ),
+        ..optimizer_config.clone()
+    };
     let search_config = |algorithm: mantra_fit::global_search::SearchAlgorithm| {
         use mantra_fit::global_search::*;
         FitConfig {
@@ -611,6 +629,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ConditionalGaussNewtonMetric,
         NonCenteredLatentCoordinates,
         SaddleAudit,
+        ConventionalTrustRegion,
         GageGeneration,
         CmaEsGeneration,
         MultistartStarts,
@@ -663,6 +682,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             OptimizerKind::Rtr,
             "rtr-saddle-audit",
             PolicyVariant::SaddleAudit,
+        ),
+        // Issue #413: one `rtr` iteration under the declared Coleman-Li step, every coordinate in a
+        // box of one chart unit about the start (the searches' box).
+        (
+            OptimizerKind::Rtr,
+            "rtr-conventional-trust-region",
+            PolicyVariant::ConventionalTrustRegion,
         ),
         (
             OptimizerKind::Gage,
@@ -751,6 +777,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             | PolicyVariant::ConditionalGaussNewtonMetric
             | PolicyVariant::NonCenteredLatentCoordinates
             | PolicyVariant::SaddleAudit
+            | PolicyVariant::ConventionalTrustRegion
             | PolicyVariant::GageGeneration
             | PolicyVariant::CmaEsGeneration
             | PolicyVariant::MultistartStarts
@@ -770,6 +797,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             PolicyVariant::ConditionalGaussNewtonMetric => &conditional_gauss_newton_config,
             PolicyVariant::NonCenteredLatentCoordinates => &non_centered_config,
             PolicyVariant::SaddleAudit => &saddle_audit_config,
+            PolicyVariant::ConventionalTrustRegion => &conventional_config,
             PolicyVariant::GageGeneration => &gage_config,
             PolicyVariant::CmaEsGeneration => &cma_es_config,
             PolicyVariant::MultistartStarts => &multistart_config,

@@ -65,6 +65,10 @@ OPTIMIZER_SERIAL_TIME_WHEN_ADDED_S = {
     # the start, declared converged (the observed Hessian at the fit's modes and at its stationary
     # reference, cold evaluations). The rtr row's `a` in the same run was 0.1125.
     "rtr-saddle-audit": 0.1690,
+    # Issue #413, measured on the tree of 8e105ffd plus this row (14 threads, load average about
+    # four): one rtr iteration under the declared conventional (Coleman-Li) step, every coordinate
+    # in a box of one chart unit about the start. The rtr row's `a` in the same run was 0.1416.
+    "rtr-conventional-trust-region": 0.0798,
     # Issue #306, measured on the tree of 8e9fe28a (14 threads): one generation of each population
     # search, 28 cold candidates in a box of one chart unit about the start, unpolished. The rtr
     # row's `a` in the same run was 0.1081.

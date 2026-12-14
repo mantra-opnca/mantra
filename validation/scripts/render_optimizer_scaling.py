@@ -2,9 +2,10 @@
 """Render validation/optimizer_scaling/README.md's measured numbers from
 `reports/optimizer_scaling_benchmark.json` (`just optimizer-scaling`; issue #174).
 
-Three blocks: the tier hierarchy (counts from the report's tier dimensions), the key observations
+Four blocks: the tier hierarchy (counts from the report's tier dimensions), the key observations
 (ranges, orderings and counts read from the report; a claim the report no longer supports stops the
-render instead of printing), and the `rtr` against `rtr-matrix-free` table. Wall time is the
+render instead of printing), the `rtr` against `rtr-matrix-free` table, and the `rtr` against
+`rtr[trust_region=conventional]` table (issue #413). Wall time is the
 machine's, so it is rendered, and read as a ratio where the page compares optimizers. `--check`
 writes nothing and fails when the page is out of date.
 
@@ -227,6 +228,35 @@ def matrix_free_block(report):
     return body + "\n\n" + text, (min(slowdowns), max(slowdowns))
 
 
+def conventional_block(report):
+    """`rtr` against `rtr[trust_region=conventional]` (issue #413): one step each, same budget."""
+    rows, ratios = [], []
+    for tier in report["tiers"]:
+        o = optimizers(tier)
+        dense, conv = o["rtr"], o["rtr-conventional-trust-region"]
+        if conv.get("status") == "failed_numerical":
+            stop(f"the conventional trust-region row failed on tier {tier['tier']}")
+        if conv["internal_name"] != "rtr[trust_region=conventional]":
+            stop(f"the conventional row ran as {conv['internal_name']!r}")
+        ratio = conv["avg_step_time_ms"] / dense["avg_step_time_ms"]
+        ratios.append(ratio)
+        rows.append([tier["tier"], tier["dimension"]["d_total"],
+                     f"{dense['avg_step_time_ms']:.1f} ms", f"{conv['avg_step_time_ms']:.1f} ms",
+                     f"{ratio:.2f}x", f"{dense['delta_nll']:.2f}", f"{conv['delta_nll']:.2f}",
+                     f"{dense['mean_parameter_rel_error_pct']:.1f}%",
+                     f"{conv['mean_parameter_rel_error_pct']:.1f}%"])
+    body = table(
+        ["Tier", "$D$", "`rtr` step", "conventional step", "ratio", "`rtr` ΔNLL",
+         "conventional ΔNLL", "`rtr` mean parameter error", "conventional mean parameter error"],
+        ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:"],
+        rows,
+    )
+    text = (f"Per step, the conventional row takes {min(ratios):.2f}x to {max(ratios):.2f}x the "
+            "dense `rtr` row's time on these tiers. Both rows stop at the same four-iteration "
+            "budget, so ΔNLL is how far each got from the same start, not a converged comparison.")
+    return body + "\n\n" + text
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -239,7 +269,8 @@ def main():
     render(
         layer / "README.md",
         {"hierarchy": hierarchy_block(report), "observations": observations_block(report),
-         "matrix-free": matrix_free, "matrix-free-slowdown": slowdown},
+         "matrix-free": matrix_free, "matrix-free-slowdown": slowdown,
+         "conventional": conventional_block(report)},
         args.check,
         COMMAND,
     )

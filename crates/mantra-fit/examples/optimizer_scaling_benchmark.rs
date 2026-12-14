@@ -22,7 +22,15 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use mantra_data::compile_events;
-use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
+use mantra_fit::geometric_uncertainty::{ExperimentalMetricKind, PopulationMetricField};
+use mantra_fit::global_search::{CoordinateBox, CoordinateRange};
+use mantra_fit::{
+    fit_with_optimizer, ConventionalTrustRegion, FitConfig, OptimizerKind, TrustRegionStep,
+};
+
+/// Issue #413: half the width of the conventional step's box on every coordinate, in chart units
+/// about the tier's start: wide enough that no tier's four iterations reach a side.
+const CONVENTIONAL_HALF_WIDTH: f64 = 3.0;
 use mantra_model::{load_model_package, RuntimePolicy};
 
 #[cfg(feature = "memory-benchmark")]
@@ -180,6 +188,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Default,
         FisherScoring,
         RtrMatrixFree,
+        ConventionalTrustRegion,
     }
 
     let optimizers = [
@@ -201,6 +210,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             OptimizerKind::Rtr,
             "rtr-matrix-free",
             PolicyVariant::RtrMatrixFree,
+        ),
+        // Issue #413: rtr with its declared Coleman-Li step over a box of CONVENTIONAL_HALF_WIDTH
+        // chart units about the start on every coordinate, the same dense Hessian as `rtr`.
+        (
+            OptimizerKind::Rtr,
+            "rtr-conventional-trust-region",
+            PolicyVariant::ConventionalTrustRegion,
         ),
         (
             OptimizerKind::Euclidean,
@@ -299,6 +315,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
 
+        // Issue #413: the conventional step's box, every coordinate named as `mantra explore`
+        // names it, offset about the tier's start.
+        let conventional_config = FitConfig {
+            trust_region_step: TrustRegionStep::Conventional(ConventionalTrustRegion {
+                bounds: PopulationMetricField::new(
+                    &initial_plan,
+                    &population,
+                    &default_policy,
+                    ExperimentalMetricKind::ObservedLaplaceHessian,
+                    1e-4,
+                    0.0,
+                )?
+                .parameter_names()?
+                .into_iter()
+                .map(|label| CoordinateBox {
+                    label,
+                    range: CoordinateRange::Offset([
+                        -CONVENTIONAL_HALF_WIDTH,
+                        CONVENTIONAL_HALF_WIDTH,
+                    ]),
+                    scale: None,
+                })
+                .collect(),
+                scales: Vec::new(),
+            }),
+            ..config.clone()
+        };
+
         let mut optimizer_results = Vec::new();
 
         for (kind, label, policy_variant) in optimizers {
@@ -306,14 +350,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             io::stdout().flush().unwrap();
 
             let pol = match policy_variant {
-                PolicyVariant::Default => &default_policy,
+                PolicyVariant::Default | PolicyVariant::ConventionalTrustRegion => &default_policy,
                 PolicyVariant::FisherScoring => &fisher_policy,
                 PolicyVariant::RtrMatrixFree => &rtr_matrix_free_policy,
+            };
+            let row_config = match policy_variant {
+                PolicyVariant::ConventionalTrustRegion => &conventional_config,
+                PolicyVariant::Default
+                | PolicyVariant::FisherScoring
+                | PolicyVariant::RtrMatrixFree => &config,
             };
 
             let start = Instant::now();
             let (fit_res, measured_memory) = run_benchmark(|| {
-                fit_with_optimizer(kind, &initial_plan, &population, pol, &config)
+                fit_with_optimizer(kind, &initial_plan, &population, pol, row_config)
             });
             let memory = measured_memory.or_else(|| {
                 previous_memory

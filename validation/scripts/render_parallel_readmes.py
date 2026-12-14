@@ -37,6 +37,7 @@ OPTIMIZER_METRIC = {
     "joint-simultaneous": "Simultaneous joint `(theta, eta_1..N)` Newton step in a block-Jacobi metric (issue #21, opt-in)",
     "joint-simultaneous-non-centered": "The same step with the random effects carried as `w`, `eta = B(theta) w` (issue #282, `--latent-coordinates non-centered`)",
     "rtr-saddle-audit": "One saddle audit of the cohort at the start, declared converged (issue #286, `--saddle-policy audit --saddle-metric unit-reference`): the observed Hessian and its stationary reference, cold evaluations",
+    "rtr-conventional-trust-region": "One `rtr` iteration under the declared conventional (Coleman-Li) trust-region step (issue #413, `--trust-region-step conventional`), every coordinate in a box of one chart unit about the start: the dense Hessian and the two-dimensional subproblem",
     "gage-generation": "One generation of the `gage` population search (issue #306, 28 candidates in a box of one chart unit about the start, unpolished): cold marginal evaluations over `Axis::Candidate`",
     "cma-es-generation": "One generation of the `cma-es` population search (issue #306, 28 candidates in the same box, unpolished): cold marginal evaluations over `Axis::Candidate`",
     "multistart-starts": "Sobol' multistart (issue #306): the package start and 27 Sobol' points in the same box scored cold over `Axis::Candidate`, then one `rtr` iteration from the best",
