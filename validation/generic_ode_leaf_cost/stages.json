@@ -1,0 +1,12 @@
+[
+ {
+  "label": "baseline",
+  "revision": "ee703899e7e4bd2bd2b898de7018b6d52d361614",
+  "change": "the closures hand the tape id-keyed maps, and a time-reading plan clones the fixed map per call"
+ },
+ {
+  "label": "slices",
+  "revision": "c9aae4abc089cd0c89029c7061092368afe7f952",
+  "change": "the leaves resolved once per segment solve as slices in the tape's order (#411)"
+ }
+]

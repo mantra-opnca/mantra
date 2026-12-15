@@ -1371,6 +1371,14 @@ first-order-cost:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/first_order_cost.py . run
     python3 validation/scripts/render_first_order_cost.py .
 
+# Issue #411, on demand: a generic_ode sensitivity solve's per-call leaf bookkeeping at each stage listed in
+# validation/generic_ode_leaf_cost/stages.json, every stage's commit built in a worktree under target/ and
+# run in one sitting, single-threaded: the Fujita QSP local fit (fetched at a pinned commit, needs network
+# access) and a tier-6 Laplace fit. Every stage must write the same bytes. About half an hour.
+generic-ode-leaf-cost:
+    python3 validation/scripts/generic_ode_leaf_cost.py .
+    python3 validation/scripts/render_generic_ode_leaf_cost.py .
+
 # Issue #304, on demand: every proposal policy over ten seeds on both nonlinear fixtures, every seed in the
 # denominators; writes validation/importance_em/reports/recovery.json and assets/recovery.png. The evidence
 # gate GA chooses the default proposal policy from. Estimated half an hour.

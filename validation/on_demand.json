@@ -451,6 +451,10 @@
   "generic-ode-gap-256-report": {
    "class": "record"
   },
+  "generic-ode-leaf-cost": {
+   "class": "record",
+   "external": "network access to github.com (the Fujita files)"
+  },
   "generic-ode-mode-accuracy": {
    "class": "default"
   },

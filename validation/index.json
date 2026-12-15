@@ -402,6 +402,12 @@
     "runs": "`just validation` (the `generic_ode_exponential_backend` test's tables, `generic_ode_affine_evidence.py`); the cost and fit benchmark on demand (`just generic-ode-affine-benchmark`)"
   },
   {
+    "dir": "generic_ode_leaf_cost",
+    "evidence": "A generic_ode forward-sensitivity solve's per-call leaf bookkeeping, stage by stage (issue #411): wall time of the Fujita QSP local fit, whose right-hand side reads the event time, and of a tier-6 Laplace fit, single-threaded, each stage's commit built and run in one sitting; every stage must write the same bytes on both workloads.",
+    "tier": "on demand",
+    "runs": "`just on-demand generic-ode-leaf-cost` (builds and runs each stage's commit, about half an hour; fetches the Fujita files)"
+  },
+  {
     "dir": "generic_ode_solver_comparison",
     "evidence": "Research decision record (issue #137, phases 5-6): TSIT45, ESDIRK34 and Rodas4 against BDF at every `generic_ode` derivative order, a benchmark matrix with typed solver-failure classification; issue #251 later changed the second-order default.",
     "tier": "on demand",
