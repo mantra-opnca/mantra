@@ -230,6 +230,10 @@ pub struct LaplaceAdequacyReport {
     /// (`crate::laplace_information`, issue #53), where it was asked for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub information: Option<crate::laplace_information::LaplaceInformationComparison>,
+    /// The fit whose estimates the report was read at, where it was read at one (`--fit`):
+    /// otherwise the package's own values.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fitted_estimates: Option<mantra_engine::simulate::FittedEstimates>,
 }
 
 pub(crate) fn reject_scope(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
@@ -447,6 +451,7 @@ pub fn analyze_laplace_adequacy(
         failures,
         totals,
         information: None,
+        fitted_estimates: None,
     })
 }
 

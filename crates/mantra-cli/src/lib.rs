@@ -1672,6 +1672,13 @@ enum Command {
         /// these records and this point, never an expected information.
         #[arg(long, requires = "agq_nodes")]
         information: bool,
+        /// Read the report at a fit's estimates: a fit result (`estimates.json`) or a fit's run
+        /// bundle, verified, whose estimates replace the package's values, as `simulate --fit`
+        /// does. A bundle fitted from another package is refused; the report records the
+        /// estimates' digest, bundle and objective. Ask at a `LaplaceContinuous` fit to judge
+        /// the standard errors it reports.
+        #[arg(long, value_name = "FIT")]
+        fit: Option<PathBuf>,
         #[arg(long)]
         threads: Option<usize>,
         #[arg(long)]
@@ -7222,12 +7229,20 @@ fn run(
             agq_grid_factor,
             agq_anchor,
             information,
+            fit: fit_path,
             threads,
             capture_failures,
             output,
             zero_variance: _,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
+            let (package, fitted_estimates) = match &fit_path {
+                Some(path) => {
+                    let (package, record) = fitted::apply_fit(&package, path)?;
+                    (package, Some(record))
+                }
+                None => (package, None),
+            };
             let plan = ctx.compile_checked(&package, &population)?;
             let population = ctx.declared_exclusion(&plan, population, generic_ode_solver)?;
             let _phase = ctx.progress.phase("laplace_adequacy");
@@ -7273,6 +7288,7 @@ fn run(
                     .map_err(anyhow::Error::msg)?,
                 );
             }
+            report.fitted_estimates = fitted_estimates;
             ctx.write_json(&report, output.as_deref())?;
         }
         Command::Identifiability {

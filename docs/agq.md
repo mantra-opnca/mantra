@@ -125,19 +125,52 @@ There is no automatic selection. Three tools help you decide, none is a rule:
   (`validation/laplace_curvature/README.md`). Under the default anchor the finding also offers `--agq-anchor prior-floored`
   ("The grid anchor" below), whose grid is never wider than the prior.
 
-- `mantra laplace-adequacy` reports, per subject, the first-order Tierney-Kass-Kadane / Shun-McCullagh correction from the third and fourth derivatives at the
-  mode in the Hessian-whitened chart, (with `--agq-nodes N`) the measured grid gain beside it, and the same smallest prior-whitened eigenvalue the
-  fit's audit reads, so a model can be audited at a point without fitting it. It is a diagnostic: it underestimates and can get a
-  subject's sign wrong as the posterior departs from Gaussian, which the validation README quantifies. Its corrected objective
-  `LaplaceSecondOrderCorrectedContinuous` is **value-only** (its exact gradient needs fifth-order derivatives) and no fit accepts it.
-  With `--information` it also says what the approximation does to the population information ("The information section" below).
+- `mantra laplace-adequacy` predicts each subject's gain from more nodes without evaluating them, and with `--agq-nodes N` measures it
+  beside the prediction ("Laplace adequacy" below). It is a diagnostic, not a node-count selector.
 - Every `SubjectQuadrature` records `log_marginal_gain`, the grid's effective number of nodes and the posterior mass on the outermost shell.
 
-## The information section
+## Laplace adequacy
 
-`mantra laplace-adequacy MODEL EVENTS --agq-nodes N --information` (issue #53) adds an `information` section to the report: the observed
-Hessian of `LaplaceContinuous` against that of the $N$-node grid, at the same point and records, over the same chart coordinates. Without
-the flag the report has no such field.
+`mantra laplace-adequacy MODEL EVENTS` asks, at one parameter point, how well the one-node Laplace term stands for each subject's
+marginal likelihood. It fits nothing and writes one JSON report, `mantra.laplace-adequacy-report` (`schemas/laplace-adequacy-report.schema.json`),
+to stdout or to `--output`. It reads and writes no run bundle, except that `--fit` reads its estimates from one.
+
+**The point.** By default, the parameter values written in `MODEL`. `--fit FIT` reads them from a fit instead, as `mantra simulate --fit`
+does: a fit result (`estimates.json`) or a fit's run bundle, verified, refused when the bundle was fitted from a package other than
+`MODEL`. The report records which (`fitted_estimates`: the digest, the bundle and the fit's objective). The questions below are about
+`LaplaceContinuous`, so the point to ask them at is a `LaplaceContinuous` fit's estimate: there Laplace's observed Hessian is the one its
+standard errors come from. At an adaptive-quadrature fit's estimate the report still computes; what it says there is whether the fit's
+node count resolves the integral.
+
+**The scope.** A single-level plan: random effects per subject, no occasion or group level, no mixture, no held-zero variance. Other plans
+are refused by name. A subject that fails to evaluate is listed under `failures` and counted in the totals, never dropped.
+
+**Per subject** (`subjects`):
+
+| field | what it is |
+| --- | --- |
+| `eta_hat`, `converged`, `laplace_nll` | the conditional mode, whether its search converged, and the subject's Laplace term there |
+| `kurtosis_term`, `skewness_trace_term`, `skewness_full_term` | the three parts of the first-order Tierney-Kass-Kadane / Shun-McCullagh correction, from the exact third and fourth derivatives at the mode in the Hessian-whitened chart (with the raw contractions beside them) |
+| `predicted_log_marginal_gain` | their sum, $\delta$: the predicted $\ln(L_\text{marginal}/L_\text{Laplace})$ |
+| `corrected_laplace_nll` | $\text{laplace\_nll}-\delta$, the subject's term of `LaplaceSecondOrderCorrectedContinuous` |
+| `measured_log_marginal_gain` | with `--agq-nodes N`: $\ln(L_N/L_1)$ from the adaptive grid, beside the prediction |
+| `smallest_prior_whitened_eigenvalue` | the smallest eigenvalue of $L^\mathsf T H L$, the same number a fit's `conditional_hessian_audit` reads; as it goes to zero the expansion is no longer a correction of anything |
+
+`totals` sums the evaluated subjects (the Laplace objective, the predicted gain, the corrected objective) and, with `--agq-nodes N`, the
+grid's own objective and measured gain over the subjects it evaluated. The report's `expansion`, `chart`, `interpretation` and
+`non_claims` fields state the same contract in words.
+
+**What it is not.** The expansion is first order: it underestimates the gain and can get a subject's sign wrong as the conditional
+posterior departs from a Gaussian (`validation/agq/README.md`, "Laplace adequacy from the geometry of the conditional posterior").
+`LaplaceSecondOrderCorrectedContinuous` is **value-only** (its exact gradient needs fifth-order derivatives) and no fit accepts it. The
+report bounds nothing and selects no node count.
+
+### The information section
+
+With `--agq-nodes N --information` (issue #53) the report also has an `information` field: the observed Hessian of `LaplaceContinuous`
+against that of the $N$-node grid, at the same point and records, over the same chart coordinates. It answers a different question from
+the rows above: not how far Laplace's value is from the integral, but how far its **information**, and so its standard errors, is.
+Without the flag the report has no such field.
 
 With $R$ the grid's Hessian and $H$ Laplace's, the `relative_eigenvalues` are those of $R^{-1}H$: the factor by which the approximation
 multiplies the information along each direction, in any units of the coordinates. One is agreement; above one the approximation claims
@@ -156,11 +189,11 @@ the cost: $(2N)^q$ points a subject). `outcome` is the first of these that holds
 | `laplace_not_positive_definite` | Laplace's Hessian has a negative or null direction where the grid's has none | yes, no standard errors |
 | `compared` | both are positive definite and the grid is resolved | yes |
 
-Read it at a fitted point. An observed Hessian is often indefinite away from an optimum (the basic fixture's is, at its starting values and
-at the simulation truth alike), and the outcome there is `reference_not_positive_definite`.
+Read it at a fitted point (`--fit`). An observed Hessian is often indefinite away from an optimum (the basic fixture's is, at its starting
+values and at the simulation truth alike), and the outcome there is `reference_not_positive_definite`.
 
 Both matrices are **observed** information at these records and this point. Neither is an expected information, and no outcome qualifies a
-fit or its uncertainty. The scope is the command's: a single-level plan with no mixture.
+fit or its uncertainty.
 
 [`validation/laplace_information`](../validation/laplace_information/README.md) is the study behind the section: 100 data sets in each of
 eleven regimes, against an exact oracle that shares no algorithm with production. Laplace's observed information at a fit is within 10% with

@@ -334,6 +334,61 @@ fn laplace_adequacy_reports_the_prediction_beside_the_measured_grid_gain() {
     assert!(!run.status.success());
 }
 
+/// Issue #53: `--fit` reads the report at a fit's estimates and says which fit; there, unlike at
+/// the package's starting values, both observed Hessians are positive definite and compared.
+#[test]
+fn laplace_adequacy_reads_at_a_fit_and_names_it() {
+    let dir = scratch("adequacy-at-fit");
+    let (estimates, output) = (dir.join("estimates.json"), dir.join("adequacy.json"));
+    let fitted = fit(&[], &estimates);
+    assert!(
+        fitted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&fitted.stderr)
+    );
+    let adequacy = |extra: &[&str]| {
+        let mut args = vec![
+            "laplace-adequacy",
+            MODEL,
+            EVENTS,
+            "--agq-nodes",
+            "5",
+            "--information",
+            "--output",
+            output.to_str().unwrap(),
+        ];
+        args.extend_from_slice(extra);
+        let run = mantra(&args);
+        assert!(
+            run.status.success(),
+            "{}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        json(&output)
+    };
+    let at_start = adequacy(&[]);
+    assert!(at_start.get("fitted_estimates").is_none());
+    let at_fit = adequacy(&["--fit", estimates.to_str().unwrap()]);
+    let record = &at_fit["fitted_estimates"];
+    assert_eq!(record["objective"], "LaplaceContinuous");
+    assert!(record["digest"].as_str().unwrap().starts_with("sha256:"));
+    // The fit's own objective is the report's Laplace objective at its estimates.
+    let objective = json(&estimates)["population_evaluation"]["objective"]
+        .as_f64()
+        .unwrap();
+    let laplace = at_fit["totals"]["laplace_objective"].as_f64().unwrap();
+    assert!(
+        (laplace - objective).abs() < 1e-8 * objective.abs(),
+        "{laplace} against the fit's {objective}"
+    );
+    assert_ne!(at_start["totals"], at_fit["totals"]);
+    assert_eq!(
+        at_start["information"]["outcome"],
+        "reference_not_positive_definite"
+    );
+    assert_eq!(at_fit["information"]["outcome"], "compared");
+}
+
 #[test]
 fn geometry_scores_the_adaptive_objective_for_the_adaptive_information_kind() {
     let dir = scratch("geometry-kind");

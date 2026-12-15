@@ -19,7 +19,7 @@
     },
     "FittedEstimates": {
       "additionalProperties": false,
-      "description": "The fit a simulation's package took its values from: the estimates' digest, and the run\nbundle they were read from where they came from one.",
+      "description": "The fit a package took its values from (a simulation's, a Laplace-adequacy report's): the\nestimates' digest, and the run bundle they were read from where they came from one.",
       "properties": {
         "bundle_id": {
           "type": [

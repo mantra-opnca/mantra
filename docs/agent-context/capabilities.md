@@ -26,8 +26,8 @@ rotation), is the default grid bit for bit wherever none is below one, and is a 
 objective, never the default. A rule's outer weights are read from the orthonormal polynomials where the
 Golub-Welsch eigenvector has no digits for them (#419, `mantra_model::gauss_hermite`), since the grid
 multiplies each by `exp(x^2)`; rules of up to 23 nodes are unchanged. `mantra laplace-adequacy
---agq-nodes N --information` (#53, `docs/agq.md` "The information section", `mantra-geometry`'s
-`laplace_information.rs`) compares the observed Hessian of `LaplaceContinuous` with the `N`-node grid's,
+--agq-nodes N --information` (#53, `docs/agq.md` "Laplace adequacy", `mantra-geometry`'s
+`laplace_information.rs`; `--fit` reads it at a fit's estimates, as `simulate --fit` does) compares the observed Hessian of `LaplaceContinuous` with the `N`-node grid's,
 itself checked against `2N` nodes, through the eigenvalues of one relative to the other: an observed
 information at the realized records, with named outcomes, never an expected information and never a
 qualification of a fit. Where Laplace's information can stand for the exact one, by regime, is the

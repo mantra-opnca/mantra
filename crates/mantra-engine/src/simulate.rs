@@ -154,8 +154,8 @@ pub struct SimulationProvenance {
     pub fitted_estimates: Option<FittedEstimates>,
 }
 
-/// The fit a simulation's package took its values from: the estimates' digest, and the run
-/// bundle they were read from where they came from one.
+/// The fit a package took its values from (a simulation's, a Laplace-adequacy report's): the
+/// estimates' digest, and the run bundle they were read from where they came from one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FittedEstimates {
