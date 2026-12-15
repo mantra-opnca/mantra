@@ -7,7 +7,7 @@
     "parameters": [
       {
         "id": "CL",
-        "value": 3.2837137335035838,
+        "value": 3.283715916833062,
         "unit": {
           "symbol": "L/h"
         },
@@ -16,7 +16,7 @@
       },
       {
         "id": "V",
-        "value": 21.00335614085593,
+        "value": 21.003351374510043,
         "unit": {
           "symbol": "L"
         },
@@ -25,7 +25,7 @@
       },
       {
         "id": "SIGMA_ADD",
-        "value": 0.2346211154025826,
+        "value": 0.23462059002996288,
         "unit": {
           "symbol": "mg/L"
         },
@@ -41,12 +41,12 @@
         ],
         "covariance": [
           [
-            0.030157861321071556
+            0.030158195498668803
           ]
         ],
         "covariance_cholesky": [
           [
-            0.17366018922329768
+            0.17366115138011956
           ]
         ]
       },
@@ -57,12 +57,12 @@
         ],
         "covariance": [
           [
-            0.06132036890513794
+            0.06131979100737216
           ]
         ],
         "covariance_cholesky": [
           [
-            0.2476294992627856
+            0.24762833240033774
           ]
         ],
         "level": {
@@ -85,12 +85,12 @@
         ],
         "covariance": [
           [
-            0.012587390059401356
+            0.012587897710226401
           ]
         ],
         "covariance_cholesky": [
           [
-            0.11219353840307095
+            0.1121958007691304
           ]
         ],
         "level": {
@@ -175,7 +175,7 @@
       }
     ]
   },
-  "objective": 18.340973578051212,
+  "objective": 18.34097357366948,
   "converged": true,
   "iterations": [
     {
@@ -385,17 +385,18 @@
     },
     {
       "iteration": 25,
-      "objective": 18.34097358091536,
-      "gradient_norm": 0.00007571340318871345,
+      "objective": 18.340973576465935,
+      "gradient_norm": 0.00007363951110564219,
       "step": 0.0,
       "trust_region_radius": 0.015625,
       "rejection_reason": "poor-model-agreement",
-      "used_curvature_fallback": false
+      "used_curvature_fallback": false,
+      "rejection_detail": "the current point was evaluated again from fresh conditional-mode searches: objective 18.34097358091536 -> 18.340973576465935"
     },
     {
       "iteration": 26,
-      "objective": 18.34097358091536,
-      "gradient_norm": 0.00007571340318871345,
+      "objective": 18.340973576465935,
+      "gradient_norm": 0.00007363951110564219,
       "step": 0.0,
       "trust_region_radius": 0.00390625,
       "rejection_reason": "poor-model-agreement",
@@ -403,8 +404,8 @@
     },
     {
       "iteration": 27,
-      "objective": 18.34097358091536,
-      "gradient_norm": 0.00007571340318871345,
+      "objective": 18.340973576465935,
+      "gradient_norm": 0.00007363951110564219,
       "step": 0.0,
       "trust_region_radius": 0.0009765625,
       "rejection_reason": "poor-model-agreement",
@@ -412,8 +413,8 @@
     },
     {
       "iteration": 28,
-      "objective": 18.34097358091536,
-      "gradient_norm": 0.00007571340318871345,
+      "objective": 18.340973576465935,
+      "gradient_norm": 0.00007363951110564219,
       "step": 0.0,
       "trust_region_radius": 0.000244140625,
       "rejection_reason": "poor-model-agreement",
@@ -421,26 +422,18 @@
     },
     {
       "iteration": 29,
-      "objective": 18.340973578366945,
-      "gradient_norm": 0.000020941628961932312,
-      "step": 0.000061035156249999986,
+      "objective": 18.34097357388232,
+      "gradient_norm": 0.000019275081049440414,
+      "step": 0.00006103515624999999,
       "trust_region_radius": 0.00006103515625,
       "used_curvature_fallback": false
     },
     {
       "iteration": 30,
-      "objective": 18.340973578149153,
-      "gradient_norm": 0.000011590083803630779,
-      "step": 0.000015258789062499998,
+      "objective": 18.34097357366948,
+      "gradient_norm": 9.521442142083173e-6,
+      "step": 0.000015258789062499997,
       "trust_region_radius": 0.0000152587890625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 31,
-      "objective": 18.340973578051212,
-      "gradient_norm": 6.395639654713478e-6,
-      "step": 0.000030517578124999997,
-      "trust_region_radius": 0.000030517578125,
       "used_curvature_fallback": false
     }
   ],
@@ -448,12 +441,12 @@
   "counters": {
     "objective_evaluations": 34,
     "closure_evaluations": 24,
-    "inner_newton_iterations": 908
+    "inner_newton_iterations": 938
   },
   "non_converged_subjects": 0,
   "total_subjects": 8,
   "occasion_population_evaluation": {
-    "objective": 18.340973578051212,
+    "objective": 18.34097357366948,
     "total_subjects": 8,
     "evaluated_subjects": 8,
     "failed_subjects": 0,
@@ -469,22 +462,22 @@
         "subject": "subject-000",
         "group_count": 2,
         "mode": [
-          0.021030503518939977,
-          0.09812257107847948,
-          -0.055360975108476825,
-          0.02499460681523182,
-          -0.004852761790702585,
-          -0.014880500142008802,
-          0.003516422721136233
+          0.021030594269577214,
+          0.09812183462439167,
+          -0.05536093251979285,
+          0.024995629439444274,
+          -0.004852905607986574,
+          -0.01488119353087654,
+          0.0035165469252326446
         ],
         "posterior_variance": [
-          0.01688461615047217,
-          0.02451108327801445,
-          0.024975396820913414,
-          0.011257798609402153,
-          0.011407580116403233,
-          0.01181134615932534,
-          0.01230297135284118
+          0.01688468850751871,
+          0.024511124992898058,
+          0.02497543702224714,
+          0.011258199647013162,
+          0.011407993124416134,
+          0.011811791347634978,
+          0.012303454558015237
         ],
         "kappa_coordinate_provenance": [
           {
@@ -509,17 +502,17 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -8.3646852115122,
-        "laplace_nll": 0.8508807453669416,
-        "hessian_log_determinant": 31.2962713786237,
+        "conditional_nll": -8.36461646832775,
+        "laplace_nll": 0.8508795068890951,
+        "hessian_log_determinant": 31.296131415299108,
         "iterations": 1,
         "converged": true,
         "composed": null,
         "objective_decomposition": {
           "status": "available",
-          "objective_nll": 0.8508807453669416,
-          "objective_ofv": 1.7017614907338832,
-          "conditional_nll": -8.3646852115122,
+          "objective_nll": 0.8508795068890951,
+          "objective_ofv": 1.7017590137781902,
+          "conditional_nll": -8.36461646832775,
           "endpoints": [
             {
               "endpoint": "DV",
@@ -533,50 +526,50 @@
                 "excluded": 0,
                 "scored": 4
               },
-              "data_nll": -1.650704605528094,
-              "data_ofv": -3.301409211056188
+              "data_nll": -1.6507139049825161,
+              "data_ofv": -3.3014278099650323
             }
           ],
           "shared": [
             {
               "term": "random_effect_prior",
               "level": "subject",
-              "nll": -0.8243835089798618,
-              "ofv": -1.6487670179597236,
+              "nll": -0.8243779865072577,
+              "ofv": -1.6487559730145154,
               "dimension": 1,
               "blocks": 1
             },
             {
               "term": "random_effect_prior",
               "level": "occasion",
-              "nll": -0.8502697289593306,
-              "ofv": -1.7005394579186612,
+              "nll": -0.8502793947610938,
+              "ofv": -1.7005587895221876,
               "dimension": 2,
               "blocks": 2
             },
             {
               "term": "random_effect_prior",
               "level": "period",
-              "nll": -5.03932736804491,
-              "ofv": -10.07865473608982,
+              "nll": -5.039245182076878,
+              "ofv": -10.078490364153756,
               "dimension": 4,
               "blocks": 4
             },
             {
               "term": "laplace_correction",
               "level": "subject",
-              "nll": 9.215565956879141,
-              "ofv": 18.431131913758282,
+              "nll": 9.215495975216845,
+              "ofv": 18.43099195043369,
               "dimension": 7,
               "blocks": 1
             }
           ],
           "reconciliation": {
-            "sum_of_terms": 0.8508807453669438,
-            "residual": -2.220446049250313e-15,
+            "sum_of_terms": 0.8508795068890995,
+            "residual": -4.440892098500626e-15,
             "additions": 21,
-            "magnitude": 52.81783046583054,
-            "tolerance": 4.925724005488726e-13,
+            "magnitude": 52.81762429509428,
+            "tolerance": 4.925704778266859e-13,
             "within_tolerance": true
           }
         }
@@ -586,22 +579,22 @@
         "subject": "subject-001",
         "group_count": 2,
         "mode": [
-          -0.20818946846878317,
-          0.04212776523703392,
-          -0.46544209218627497,
-          -0.040663749564921844,
-          0.04931140979519785,
-          -0.07042377432686553,
-          -0.025118594023752244
+          -0.20819145256371038,
+          0.04212883081864662,
+          -0.46543851992817636,
+          -0.0406650435187149,
+          0.04931336739423036,
+          -0.07042681042029005,
+          -0.025119706882419147
         ],
         "posterior_variance": [
-          0.01665400550831608,
-          0.022752213720459206,
-          0.024605349655225726,
-          0.010844522791684063,
-          0.010741846719541589,
-          0.0114797342169349,
-          0.012292542668571294
+          0.01665407727793439,
+          0.022752284854338643,
+          0.02460541035362017,
+          0.010844896207217226,
+          0.010742214219089897,
+          0.011480152861136754,
+          0.012293025738732744
         ],
         "kappa_coordinate_provenance": [
           {
@@ -626,17 +619,17 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -4.711046579909567,
-        "laplace_nll": 4.905616167792287,
-        "hessian_log_determinant": 32.098464960269126,
+        "conditional_nll": -4.7109761535426875,
+        "laplace_nll": 4.905619113357082,
+        "hessian_log_determinant": 32.09832999866496,
         "iterations": 1,
         "converged": true,
         "composed": null,
         "objective_decomposition": {
           "status": "available",
-          "objective_nll": 4.905616167792287,
-          "objective_ofv": 9.811232335584574,
-          "conditional_nll": -4.711046579909567,
+          "objective_nll": 4.905619113357082,
+          "objective_ofv": 9.811238226714163,
+          "conditional_nll": -4.7109761535426875,
           "endpoints": [
             {
               "endpoint": "DV",
@@ -650,50 +643,50 @@
                 "excluded": 0,
                 "scored": 4
               },
-              "data_nll": -0.7350373239849883,
-              "data_ofv": -1.4700746479699767
+              "data_nll": -0.7350553633236289,
+              "data_ofv": -1.4701107266472577
             }
           ],
           "shared": [
             {
               "term": "random_effect_prior",
               "level": "subject",
-              "nll": -0.11311668129736763,
-              "ofv": -0.22623336259473525,
+              "nll": -0.11310540676770087,
+              "ofv": -0.22621081353540173,
               "dimension": 1,
               "blocks": 1
             },
             {
               "term": "random_effect_prior",
               "level": "occasion",
-              "nll": 0.8271354867597328,
-              "ofv": 1.6542709735194656,
+              "nll": 0.8271164635746593,
+              "ofv": 1.6542329271493186,
               "dimension": 2,
               "blocks": 2
             },
             {
               "term": "random_effect_prior",
               "level": "period",
-              "nll": -4.6900280613869425,
-              "ofv": -9.380056122773885,
+              "nll": -4.689931847026014,
+              "ofv": -9.379863694052029,
               "dimension": 4,
               "blocks": 4
             },
             {
               "term": "laplace_correction",
               "level": "subject",
-              "nll": 9.616662747701854,
-              "ofv": 19.233325495403708,
+              "nll": 9.61659526689977,
+              "ofv": 19.23319053379954,
               "dimension": 7,
               "blocks": 1
             }
           ],
           "reconciliation": {
-            "sum_of_terms": 4.905616167792289,
-            "residual": -1.7763568394002505e-15,
+            "sum_of_terms": 4.905619113357085,
+            "residual": -3.552713678800501e-15,
             "additions": 21,
-            "magnitude": 55.83518608517117,
-            "tolerance": 5.207118770782949e-13,
+            "magnitude": 55.83499125837512,
+            "tolerance": 5.207100601482586e-13,
             "within_tolerance": true
           }
         }
@@ -703,22 +696,22 @@
         "subject": "subject-002",
         "group_count": 2,
         "mode": [
-          0.1211547153567904,
-          0.12083789485837583,
-          0.12550754918316678,
-          -0.016210324951588587,
-          0.04101499558720792,
-          0.0154398281125723,
-          0.010323396588536302
+          0.12115560652373986,
+          0.1208364373334323,
+          0.12550577076244795,
+          -0.01621097391511619,
+          0.04101661473388749,
+          0.01544029666114211,
+          0.010323877952151946
         ],
         "posterior_variance": [
-          0.01703588709425664,
-          0.024875446620483167,
-          0.02599674769536397,
-          0.011304610554813537,
-          0.011527606569440478,
-          0.011806658286261469,
-          0.012022462855377489
+          0.017035960525598845,
+          0.02487548179438882,
+          0.025996761949325774,
+          0.011305018074161254,
+          0.011528032610443674,
+          0.011807101906059443,
+          0.012022922423787689
         ],
         "kappa_coordinate_provenance": [
           {
@@ -743,17 +736,17 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -7.305236807326021,
-        "laplace_nll": 1.7696602714608627,
-        "hessian_log_determinant": 31.014933622439184,
+        "conditional_nll": -7.305172033786533,
+        "laplace_nll": 1.769655044253776,
+        "hessian_log_determinant": 31.014793620946037,
         "iterations": 1,
         "converged": true,
         "composed": null,
         "objective_decomposition": {
           "status": "available",
-          "objective_nll": 1.7696602714608627,
-          "objective_ofv": 3.5393205429217254,
-          "conditional_nll": -7.305236807326021,
+          "objective_nll": 1.769655044253776,
+          "objective_ofv": 3.539310088507552,
+          "conditional_nll": -7.305172033786533,
           "endpoints": [
             {
               "endpoint": "DV",
@@ -767,50 +760,50 @@
                 "excluded": 0,
                 "scored": 4
               },
-              "data_nll": -1.0272151083318477,
-              "data_ofv": -2.0544302166636954
+              "data_nll": -1.0272272259480615,
+              "data_ofv": -2.054454451896123
             }
           ],
           "shared": [
             {
               "term": "random_effect_prior",
               "level": "subject",
-              "nll": -0.5883557810292426,
-              "ofv": -1.1767115620584851,
+              "nll": -0.5883493571180739,
+              "ofv": -1.1766987142361478,
               "dimension": 1,
               "blocks": 1
             },
             {
               "term": "random_effect_prior",
               "level": "occasion",
-              "nll": -0.7062632142311023,
-              "ofv": -1.4125264284622046,
+              "nll": -0.7062768181665985,
+              "ofv": -1.412553636333197,
               "dimension": 2,
               "blocks": 2
             },
             {
               "term": "random_effect_prior",
               "level": "period",
-              "nll": -4.983402703733827,
-              "ofv": -9.966805407467653,
+              "nll": -4.983318632553797,
+              "ofv": -9.966637265107593,
               "dimension": 4,
               "blocks": 4
             },
             {
               "term": "laplace_correction",
               "level": "subject",
-              "nll": 9.074897078786883,
-              "ofv": 18.149794157573766,
+              "nll": 9.07482707804031,
+              "ofv": 18.14965415608062,
               "dimension": 7,
               "blocks": 1
             }
           ],
           "reconciliation": {
-            "sum_of_terms": 1.7696602714608634,
-            "residual": -6.661338147750939e-16,
+            "sum_of_terms": 1.769655044253779,
+            "residual": -3.1086244689504383e-15,
             "additions": 21,
-            "magnitude": 52.856854231772246,
-            "tolerance": 4.929363312499035e-13,
+            "magnitude": 52.8566401052634,
+            "tolerance": 4.92934334333189e-13,
             "within_tolerance": true
           }
         }
@@ -820,22 +813,22 @@
         "subject": "subject-003",
         "group_count": 2,
         "mode": [
-          0.05288657185075099,
-          -0.18532578134521352,
-          0.2928607273758071,
-          -0.06870224163337636,
-          0.03065999520442815,
-          0.05252580925861111,
-          0.007590385924264755
+          0.05288665842868267,
+          -0.18532544954783617,
+          0.29285837014022126,
+          -0.06870489103855555,
+          0.03066076594834005,
+          0.05252783468120329,
+          0.007590948224791213
         ],
         "posterior_variance": [
-          0.016807964411998787,
-          0.023886888098872683,
-          0.026604447260302103,
-          0.011063526008281354,
-          0.011217812059659398,
-          0.011888247361855958,
-          0.011924758995402832
+          0.016808035398977204,
+          0.02388694608264726,
+          0.026604456019728304,
+          0.01106391572536542,
+          0.011218216862458892,
+          0.011888698016602459,
+          0.011925212018012108
         ],
         "kappa_coordinate_provenance": [
           {
@@ -860,17 +853,17 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -6.745626610639844,
-        "laplace_nll": 2.534183868029853,
-        "hessian_log_determinant": 31.424760422204812,
+        "conditional_nll": -6.745563745517044,
+        "laplace_nll": 2.5341780000520977,
+        "hessian_log_determinant": 31.424622956003702,
         "iterations": 1,
         "converged": true,
         "composed": null,
         "objective_decomposition": {
           "status": "available",
-          "objective_nll": 2.534183868029853,
-          "objective_ofv": 5.068367736059706,
-          "conditional_nll": -6.745626610639844,
+          "objective_nll": 2.5341780000520977,
+          "objective_ofv": 5.068356000104195,
+          "conditional_nll": -6.745563745517044,
           "endpoints": [
             {
               "endpoint": "DV",
@@ -884,50 +877,50 @@
                 "excluded": 0,
                 "scored": 4
               },
-              "data_nll": -1.2482510821199173,
-              "data_ofv": -2.4965021642398346
+              "data_nll": -1.2482731482783325,
+              "data_ofv": -2.496546296556665
             }
           ],
           "shared": [
             {
               "term": "random_effect_prior",
               "level": "subject",
-              "nll": -0.7853438141753226,
-              "ofv": -1.5706876283506452,
+              "nll": -0.7853386357522611,
+              "ofv": -1.5706772715045223,
               "dimension": 1,
               "blocks": 1
             },
             {
               "term": "random_effect_prior",
               "level": "occasion",
-              "nll": 0.02562335736950494,
-              "ofv": 0.05124671473900988,
+              "nll": 0.025610902376925315,
+              "ofv": 0.05122180475385063,
               "dimension": 2,
               "blocks": 2
             },
             {
               "term": "random_effect_prior",
               "level": "period",
-              "nll": -4.737655071714107,
-              "ofv": -9.475310143428214,
+              "nll": -4.737562863863373,
+              "ofv": -9.475125727726747,
               "dimension": 4,
               "blocks": 4
             },
             {
               "term": "laplace_correction",
               "level": "subject",
-              "nll": 9.279810478669697,
-              "ofv": 18.559620957339394,
+              "nll": 9.279741745569142,
+              "ofv": 18.559483491138284,
               "dimension": 7,
               "blocks": 1
             }
           ],
           "reconciliation": {
-            "sum_of_terms": 2.534183868029855,
+            "sum_of_terms": 2.5341780000521,
             "residual": -2.220446049250313e-15,
             "additions": 21,
-            "magnitude": 53.76047106346765,
-            "tolerance": 5.01363347430595e-13,
+            "magnitude": 53.76028704520121,
+            "tolerance": 5.013616312995376e-13,
             "within_tolerance": true
           }
         }
@@ -937,22 +930,22 @@
         "subject": "subject-004",
         "group_count": 2,
         "mode": [
-          -0.1031873684256274,
-          -0.13329236514461176,
-          -0.07651984017486231,
-          -0.04026131493014781,
-          0.012900084297872344,
-          -0.005504313325667127,
-          -0.010203090606596478
+          -0.10318852742277111,
+          -0.13329113473101914,
+          -0.0765191284935842,
+          -0.04026278283242902,
+          0.012900406994811445,
+          -0.005504560904714907,
+          -0.010203499167254776
         ],
         "posterior_variance": [
-          0.016640478481659265,
-          0.022767541647769663,
-          0.024265748292742036,
-          0.010864854481449745,
-          0.010794015273809993,
-          0.011746016636935608,
-          0.01235055867915374
+          0.016640548999345216,
+          0.02276761108412158,
+          0.024265804250945842,
+          0.010865229330549652,
+          0.010794386105274997,
+          0.011746456148682988,
+          0.01235104687066295
         ],
         "kappa_coordinate_provenance": [
           {
@@ -977,17 +970,17 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -7.4864017467497765,
-        "laplace_nll": 2.095477685738002,
-        "hessian_log_determinant": 32.02889832984098,
+        "conditional_nll": -7.486329018006971,
+        "laplace_nll": 2.0954821807489896,
+        "hessian_log_determinant": 32.02876186237734,
         "iterations": 1,
         "converged": true,
         "composed": null,
         "objective_decomposition": {
           "status": "available",
-          "objective_nll": 2.095477685738002,
-          "objective_ofv": 4.190955371476004,
-          "conditional_nll": -7.4864017467497765,
+          "objective_nll": 2.0954821807489896,
+          "objective_ofv": 4.190964361497979,
+          "conditional_nll": -7.486329018006971,
           "endpoints": [
             {
               "endpoint": "DV",
@@ -1001,50 +994,50 @@
                 "excluded": 0,
                 "scored": 4
               },
-              "data_nll": -1.0720358341138703,
-              "data_ofv": -2.1440716682277405
+              "data_nll": -1.072042528755998,
+              "data_ofv": -2.144085057511996
             }
           ],
           "shared": [
             {
               "term": "random_effect_prior",
               "level": "subject",
-              "nll": -0.6551846587083499,
-              "ofv": -1.3103693174166997,
+              "nll": -0.655177108808874,
+              "ofv": -1.310354217617748,
               "dimension": 1,
               "blocks": 1
             },
             {
               "term": "random_effect_prior",
               "level": "occasion",
-              "nll": -0.7611536308229526,
-              "ofv": -1.5223072616459052,
+              "nll": -0.7611648025206467,
+              "ofv": -1.5223296050412933,
               "dimension": 2,
               "blocks": 2
             },
             {
               "term": "random_effect_prior",
               "level": "period",
-              "nll": -4.998027623104602,
-              "ofv": -9.996055246209204,
+              "nll": -4.997944577921449,
+              "ofv": -9.995889155842898,
               "dimension": 4,
               "blocks": 4
             },
             {
               "term": "laplace_correction",
               "level": "subject",
-              "nll": 9.58187943248778,
-              "ofv": 19.16375886497556,
+              "nll": 9.58181119875596,
+              "ofv": 19.16362239751192,
               "dimension": 7,
               "blocks": 1
             }
           ],
           "reconciliation": {
-            "sum_of_terms": 2.095477685738005,
+            "sum_of_terms": 2.0954821807489923,
             "residual": -2.6645352591003757e-15,
             "additions": 21,
-            "magnitude": 53.271403338981784,
-            "tolerance": 4.968023637446629e-13,
+            "magnitude": 53.27119944004025,
+            "tolerance": 4.968004622089464e-13,
             "within_tolerance": true
           }
         }
@@ -1054,22 +1047,22 @@
         "subject": "subject-005",
         "group_count": 2,
         "mode": [
-          0.13486307594016567,
-          0.22892378419806736,
-          0.04529504662572903,
-          0.04316142426105133,
-          0.0038302848604511814,
-          0.02683925159471076,
-          -0.017541432108713697
+          0.1348641848385063,
+          0.22892172237325603,
+          0.04529374350399213,
+          0.04316339662022052,
+          0.0038302929204322373,
+          0.026840379938807203,
+          -0.017542353967676533
         ],
         "posterior_variance": [
-          0.017240230996596047,
-          0.026126512974975587,
-          0.02642316493393025,
-          0.01169854969123369,
-          0.011415291026946852,
-          0.011937138030415694,
-          0.012073810984624197
+          0.01724030923651828,
+          0.026126538449839646,
+          0.026423183255154362,
+          0.011698982881074797,
+          0.011415703278558077,
+          0.011937592164901645,
+          0.012074274427392446
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1094,17 +1087,17 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -6.07359184180881,
-        "laplace_nll": 2.838225044799591,
-        "hessian_log_determinant": 30.68877323808222,
+        "conditional_nll": -6.073517757456002,
+        "laplace_nll": 2.8382273809173757,
+        "hessian_log_determinant": 30.68862974161217,
         "iterations": 1,
         "converged": true,
         "composed": null,
         "objective_decomposition": {
           "status": "available",
-          "objective_nll": 2.838225044799591,
-          "objective_ofv": 5.676450089599182,
-          "conditional_nll": -6.07359184180881,
+          "objective_nll": 2.8382273809173757,
+          "objective_ofv": 5.676454761834751,
+          "conditional_nll": -6.073517757456002,
           "endpoints": [
             {
               "endpoint": "DV",
@@ -1118,50 +1111,50 @@
                 "excluded": 0,
                 "scored": 4
               },
-              "data_nll": -0.07475242205198451,
-              "data_ofv": -0.14950484410396903
+              "data_nll": -0.07475805612907299,
+              "data_ofv": -0.14951611225814598
             }
           ],
           "shared": [
             {
               "term": "random_effect_prior",
               "level": "subject",
-              "nll": -0.5301688930153069,
-              "ofv": -1.0603377860306138,
+              "nll": -0.5301617351137262,
+              "ofv": -1.0603234702274524,
               "dimension": 1,
               "blocks": 1
             },
             {
               "term": "random_effect_prior",
               "level": "occasion",
-              "nll": -0.509723313093931,
-              "ofv": -1.019446626187862,
+              "nll": -0.5097372124630088,
+              "ofv": -1.0194744249260177,
               "dimension": 2,
               "blocks": 2
             },
             {
               "term": "random_effect_prior",
               "level": "period",
-              "nll": -4.958947213647585,
-              "ofv": -9.91789442729517,
+              "nll": -4.95886075375019,
+              "ofv": -9.91772150750038,
               "dimension": 4,
               "blocks": 4
             },
             {
               "term": "laplace_correction",
               "level": "subject",
-              "nll": 8.9118168866084,
-              "ofv": 17.8236337732168,
+              "nll": 8.911745138373377,
+              "ofv": 17.823490276746753,
               "dimension": 7,
               "blocks": 1
             }
           ],
           "reconciliation": {
-            "sum_of_terms": 2.838225044799593,
-            "residual": -1.7763568394002505e-15,
+            "sum_of_terms": 2.8382273809173784,
+            "residual": -2.6645352591003757e-15,
             "additions": 21,
-            "magnitude": 52.515612763248825,
-            "tolerance": 4.89753956513286e-13,
+            "magnitude": 52.5153912657654,
+            "tolerance": 4.897518908557957e-13,
             "within_tolerance": true
           }
         }
@@ -1171,22 +1164,22 @@
         "subject": "subject-006",
         "group_count": 2,
         "mode": [
-          -0.10165679028376223,
-          0.09591700510242404,
-          -0.30261706259547866,
-          0.028200536832271205,
-          -0.008511435370836894,
-          -0.049215395961380706,
-          -0.012903508054348947
+          -0.10165770530276008,
+          0.09591714768459476,
+          -0.30261483434374303,
+          0.028201717430789416,
+          -0.008511577879347051,
+          -0.04921750956747442,
+          -0.01290410750393711
         ],
         "posterior_variance": [
-          0.016737825225522585,
-          0.023643544557284228,
-          0.02453057822613506,
-          0.011015703562724494,
-          0.011075594197811903,
-          0.011625070754804774,
-          0.01235255802490888
+          0.016737896904654805,
+          0.02364360004262034,
+          0.024530635128386116,
+          0.011016087665142248,
+          0.011075982986626284,
+          0.011625500862604827,
+          0.012353045719589013
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1211,17 +1204,17 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -7.364090469413206,
-        "laplace_nll": 2.0673684656002482,
-        "hessian_log_determinant": 31.728057334892327,
+        "conditional_nll": -7.3640192552321615,
+        "laplace_nll": 2.0673711757214495,
+        "hessian_log_determinant": 31.72792032677264,
         "iterations": 1,
         "converged": true,
         "composed": null,
         "objective_decomposition": {
           "status": "available",
-          "objective_nll": 2.0673684656002482,
-          "objective_ofv": 4.1347369312004965,
-          "conditional_nll": -7.364090469413206,
+          "objective_nll": 2.0673711757214495,
+          "objective_ofv": 4.134742351442899,
+          "conditional_nll": -7.3640192552321615,
           "endpoints": [
             {
               "endpoint": "DV",
@@ -1235,50 +1228,50 @@
                 "excluded": 0,
                 "scored": 4
               },
-              "data_nll": -1.634597723634105,
-              "data_ofv": -3.26919544726821
+              "data_nll": -1.6346075234805202,
+              "data_ofv": -3.2692150469610404
             }
           ],
           "shared": [
             {
               "term": "random_effect_prior",
               "level": "subject",
-              "nll": -0.660382805693499,
-              "ofv": -1.320765611386998,
+              "nll": -0.660376079421539,
+              "ofv": -1.320752158843078,
               "dimension": 1,
               "blocks": 1
             },
             {
               "term": "random_effect_prior",
               "level": "occasion",
-              "nll": -0.1320395267080423,
-              "ofv": -0.2640790534160846,
+              "nll": -0.13205198026507836,
+              "ofv": -0.2641039605301567,
               "dimension": 2,
               "blocks": 2
             },
             {
               "term": "random_effect_prior",
               "level": "period",
-              "nll": -4.937070413377558,
-              "ofv": -9.874140826755117,
+              "nll": -4.936983672065022,
+              "ofv": -9.873967344130044,
               "dimension": 4,
               "blocks": 4
             },
             {
               "term": "laplace_correction",
               "level": "subject",
-              "nll": 9.431458935013454,
-              "ofv": 18.86291787002691,
+              "nll": 9.431390430953611,
+              "ofv": 18.862780861907222,
               "dimension": 7,
               "blocks": 1
             }
           ],
           "reconciliation": {
-            "sum_of_terms": 2.06736846560025,
+            "sum_of_terms": 2.0673711757214512,
             "residual": -1.7763568394002505e-15,
             "additions": 21,
-            "magnitude": 54.21799740041017,
-            "tolerance": 5.056301801292213e-13,
+            "magnitude": 54.2177976566594,
+            "tolerance": 5.056283173442878e-13,
             "within_tolerance": true
           }
         }
@@ -1288,22 +1281,22 @@
         "subject": "subject-007",
         "group_count": 2,
         "mode": [
-          0.06688875880121968,
-          0.07944531188900404,
-          0.056560465551040516,
-          0.036716252044702254,
-          -0.020408330651739373,
-          0.004056357067588697,
-          0.007553936473187219
+          0.06688928892975196,
+          0.07944443763548542,
+          0.05655962858879241,
+          0.0367178282259191,
+          -0.020409252535710014,
+          0.004056519957412814,
+          0.00755419832642177
         ],
         "posterior_variance": [
-          0.016977767420749856,
-          0.025159716507251472,
-          0.025547000505085824,
-          0.011538285240466864,
-          0.011486152370996655,
-          0.011854217279236825,
-          0.01218496356191556
+          0.016977841492970294,
+          0.025159753676461605,
+          0.02554702898826585,
+          0.011538707809711467,
+          0.011486570805283635,
+          0.011854665863549958,
+          0.012185436559885124
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1328,17 +1321,17 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -7.815145361113615,
-        "laplace_nll": 1.2795613292634265,
-        "hessian_log_determinant": 31.0545528456195,
+        "conditional_nll": -7.815074461203716,
+        "laplace_nll": 1.2795611717296165,
+        "hessian_log_determinant": 31.054410730732084,
         "iterations": 1,
         "converged": true,
         "composed": null,
         "objective_decomposition": {
           "status": "available",
-          "objective_nll": 1.2795613292634265,
-          "objective_ofv": 2.559122658526853,
-          "conditional_nll": -7.815145361113615,
+          "objective_nll": 1.2795611717296165,
+          "objective_ofv": 2.559122343459233,
+          "conditional_nll": -7.815074461203716,
           "endpoints": [
             {
               "endpoint": "DV",
@@ -1352,50 +1345,50 @@
                 "excluded": 0,
                 "scored": 4
               },
-              "data_nll": -1.180037982245798,
-              "data_ofv": -2.360075964491596
+              "data_nll": -1.1800463943554829,
+              "data_ofv": -2.3600927887109657
             }
           ],
           "shared": [
             {
               "term": "random_effect_prior",
               "level": "subject",
-              "nll": -0.7575381857524729,
-              "ofv": -1.5150763715049458,
+              "nll": -0.7575322914726488,
+              "ofv": -1.5150645829452976,
               "dimension": 1,
               "blocks": 1
             },
             {
               "term": "random_effect_prior",
               "level": "occasion",
-              "nll": -0.8762173278758013,
-              "ofv": -1.7524346557516026,
+              "nll": -0.8762279259768497,
+              "ofv": -1.7524558519536995,
               "dimension": 2,
               "blocks": 2
             },
             {
               "term": "random_effect_prior",
               "level": "period",
-              "nll": -5.00135186523954,
-              "ofv": -10.00270373047908,
+              "nll": -5.001267849398733,
+              "ofv": -10.002535698797466,
               "dimension": 4,
               "blocks": 4
             },
             {
               "term": "laplace_correction",
               "level": "subject",
-              "nll": 9.094706690377041,
-              "ofv": 18.189413380754083,
+              "nll": 9.094635632933333,
+              "ofv": 18.189271265866665,
               "dimension": 7,
               "blocks": 1
             }
           ],
           "reconciliation": {
-            "sum_of_terms": 1.2795613292634291,
-            "residual": -2.6645352591003757e-15,
+            "sum_of_terms": 1.2795611717296178,
+            "residual": -1.3322676295501878e-15,
             "additions": 21,
-            "magnitude": 52.86740782010839,
-            "tolerance": 4.930347526787144e-13,
+            "magnitude": 52.86719558072783,
+            "tolerance": 4.930327733611194e-13,
             "within_tolerance": true
           }
         }
@@ -1409,8 +1402,8 @@
         "ofv": "two_times_negative_log_likelihood"
       },
       "reduction": "ordered_left_fold",
-      "total_nll": 18.340973578051212,
-      "total_ofv": 36.681947156102424,
+      "total_nll": 18.34097357366948,
+      "total_ofv": 36.68194714733896,
       "endpoints": [
         {
           "endpoint": "DV",
@@ -1424,40 +1417,40 @@
             "excluded": 0,
             "scored": 32
           },
-          "data_nll": -8.622632082010604,
-          "data_ofv": -17.245264164021208
+          "data_nll": -8.622724145253613,
+          "data_ofv": -17.245448290507227
         }
       ],
       "shared": [
         {
           "term": "random_effect_prior",
           "level": "subject",
-          "nll": -4.914474328651424,
-          "ofv": -9.828948657302847,
+          "nll": -4.914418600962081,
+          "ofv": -9.828837201924163,
           "dimension": 8,
           "blocks": 8
         },
         {
           "term": "random_effect_prior",
           "level": "occasion",
-          "nll": -2.982907897561922,
-          "ofv": -5.965815795123844,
+          "nll": -2.9830107682016918,
+          "ofv": -5.9660215364033835,
           "dimension": 16,
           "blocks": 16
         },
         {
           "term": "random_effect_prior",
           "level": "period",
-          "nll": -39.34581032024907,
-          "ofv": -78.69162064049814,
+          "nll": -39.34511537865545,
+          "ofv": -78.6902307573109,
           "dimension": 32,
           "blocks": 32
         },
         {
           "term": "laplace_correction",
           "level": "subject",
-          "nll": 74.20679820652425,
-          "ofv": 148.4135964130485,
+          "nll": 74.20624246674234,
+          "ofv": 148.41248493348468,
           "dimension": 56,
           "blocks": 8
         }
@@ -1466,11 +1459,11 @@
       "total_subjects": 8,
       "failed_subjects": 0,
       "reconciliation": {
-        "sum_of_terms": 18.340973578051234,
+        "sum_of_terms": 18.3409735736695,
         "residual": -2.1316282072803006e-14,
         "additions": 213,
-        "magnitude": 446.483736747042,
-        "tolerance": 4.223334390079911e-11,
+        "magnitude": 446.4821002207964,
+        "tolerance": 4.223318910014223e-11,
         "within_tolerance": true
       }
     }
@@ -1478,7 +1471,7 @@
   "diagnostics": {
     "schema_version": "mantra.diagnostics-report/v1alpha2",
     "model_id": "nested-period-recovery-truth",
-    "model_hash": "9c2afe0467ec03e7bebf252e6104f23ce472871eee3a249fc46e342cb712f575",
+    "model_hash": "dcb2089384f23a9c9c335407e1054fb772bed336ce7b5e5f385d25796c124807",
     "eta_shrinkage": [],
     "epsilon_shrinkage": {
       "sd_shrinkage_fraction": null,
@@ -1497,7 +1490,7 @@
       "geometry_metric": "not computed for an occasion-level model (issue #52 Stage 4)"
     },
     "kappa_shrinkage": {
-      "model_hash": "9c2afe0467ec03e7bebf252e6104f23ce472871eee3a249fc46e342cb712f575",
+      "model_hash": "dcb2089384f23a9c9c335407e1054fb772bed336ce7b5e5f385d25796c124807",
       "candidates": [
         "posterior_variance",
         "pooled",
@@ -1508,9 +1501,9 @@
         {
           "candidate": "posterior_variance",
           "name": "KAPPA_CL",
-          "population_variance": 0.06132036890513794,
+          "population_variance": 0.06131979100737216,
           "estimated_count": 16,
-          "mean_individual_shrinkage_percent": 59.56977796720613,
+          "mean_individual_shrinkage_percent": 59.56932792125591,
           "pinned_count": 0,
           "pinned_mean_shrinkage_percent": null,
           "marginalized_count": 0
@@ -1518,29 +1511,29 @@
         {
           "candidate": "pooled",
           "name": "KAPPA_CL",
-          "population_variance": 0.06132036890513794,
-          "population_sd": 0.2476294992627856,
+          "population_variance": 0.06131979100737216,
+          "population_sd": 0.24762833240033774,
           "estimated_count": 16,
-          "empirical_mean": -0.0020599997159868716,
-          "empirical_sd": 0.19491378339841353,
-          "sd_shrinkage_percent": 21.288140557288738,
-          "var_shrinkage_percent": 38.04443183070866,
+          "empirical_mean": -0.002060129756180695,
+          "empirical_sd": 0.1949122870897932,
+          "sd_shrinkage_percent": 21.28837391083309,
+          "var_shrinkage_percent": 38.0447991839918,
           "pinned_count": 0,
           "marginalized_count": 0
         },
         {
           "candidate": "per_index",
           "name": "KAPPA_CL",
-          "population_variance": 0.06132036890513794,
-          "population_sd": 0.2476294992627856,
+          "population_variance": 0.06131979100737216,
+          "population_sd": 0.24762833240033774,
           "buckets": [
             {
               "index": 0,
               "estimated_count": 8,
-              "empirical_mean": 0.04334452323419492,
-              "empirical_sd": 0.13680268955956018,
-              "sd_shrinkage_percent": 44.75509179365399,
-              "var_shrinkage_percent": 69.48000117272403,
+              "empirical_mean": 0.04334422827386894,
+              "empirical_sd": 0.13680179725212277,
+              "sd_shrinkage_percent": 44.755191812640824,
+              "var_shrinkage_percent": 69.48011168341893,
               "pinned_count": 0,
               "marginalized_count": 0,
               "low_n": false
@@ -1548,10 +1541,10 @@
             {
               "index": 1,
               "estimated_count": 8,
-              "empirical_mean": -0.04746452266616867,
-              "empirical_sd": 0.2407965299986727,
-              "sd_shrinkage_percent": 2.7593518883877843,
-              "var_shrinkage_percent": 5.4425635483360875,
+              "empirical_mean": -0.04746448778623034,
+              "empirical_sd": 0.24079451260619886,
+              "sd_shrinkage_percent": 2.7597083612753703,
+              "var_shrinkage_percent": 5.443256820157805,
               "pinned_count": 0,
               "marginalized_count": 0,
               "low_n": false
@@ -1561,17 +1554,17 @@
         {
           "candidate": "stratified",
           "name": "KAPPA_CL",
-          "population_variance": 0.06132036890513794,
-          "population_sd": 0.2476294992627856,
+          "population_variance": 0.06131979100737216,
+          "population_sd": 0.24762833240033774,
           "cells": [
             {
               "provenance": "estimated",
               "informativeness": "directly_observed",
               "estimated_count": 16,
-              "empirical_mean": -0.0020599997159868716,
-              "empirical_sd": 0.19491378339841353,
-              "sd_shrinkage_percent": 21.288140557288738,
-              "var_shrinkage_percent": 38.04443183070866
+              "empirical_mean": -0.002060129756180695,
+              "empirical_sd": 0.1949122870897932,
+              "sd_shrinkage_percent": 21.28837391083309,
+              "var_shrinkage_percent": 38.0447991839918
             }
           ]
         }
@@ -1589,16 +1582,16 @@
           "shash": {
             "eta_id": "KAPPA_CL",
             "subject_count": 16,
-            "sample_mean": -0.0020599997159868716,
-            "sample_sd": 0.19491378339841353,
-            "sample_skewness": -0.7667067251853956,
-            "sample_excess_kurtosis": -0.10342344530345615,
+            "sample_mean": -0.002060129756180695,
+            "sample_sd": 0.1949122870897932,
+            "sample_skewness": -0.7667067265557767,
+            "sample_excess_kurtosis": -0.10342568369602345,
             "shash_epsilon": 0.0,
             "shash_delta": 1.0,
-            "gaussian_nll": -3.976458911552342,
-            "shash_nll": -3.976458911552342,
-            "score_statistic": 2.811362148577723,
-            "score_p_value": 0.24520000015477497,
+            "gaussian_nll": -3.976581740371337,
+            "shash_nll": -3.976581740371337,
+            "score_statistic": 2.8113652018031905,
+            "score_p_value": 0.24519962582961813,
             "score_rejects_gaussian": false,
             "deviance": 0.0,
             "p_value": 1.0,
@@ -3952,6 +3945,90 @@
       },
       {
         "step": 21,
+        "cause": "cold_reevaluation",
+        "point": {
+          "population": {
+            "status": "available",
+            "objective_name": "LaplaceContinuous",
+            "scale": {
+              "canonical": "negative_log_likelihood",
+              "ofv": "two_times_negative_log_likelihood"
+            },
+            "reduction": "ordered_left_fold",
+            "total_nll": 18.340973576465935,
+            "total_ofv": 36.68194715293187,
+            "endpoints": [
+              {
+                "endpoint": "DV",
+                "likelihood": "additive_normal",
+                "attribution": "per_record",
+                "records": {
+                  "observed": 32,
+                  "censored": 0,
+                  "aggregate": 0,
+                  "missing": 0,
+                  "excluded": 0,
+                  "scored": 32
+                },
+                "data_nll": -8.622696049792642,
+                "data_ofv": -17.245392099585285,
+                "fingerprint": {
+                  "likelihood_digest": "7fab8e4706be33c965ebdc19cc570f48ecbf182fb5b993b85f95a4167b0e0730",
+                  "records_digest": "23f6ac2b0427f3f2876ca855f0c70303889c8a253e8bd69ef16a7a4098454e2a"
+                }
+              }
+            ],
+            "shared": [
+              {
+                "term": "random_effect_prior",
+                "level": "subject",
+                "nll": -4.914412079906907,
+                "ofv": -9.828824159813815,
+                "dimension": 8,
+                "blocks": 8
+              },
+              {
+                "term": "random_effect_prior",
+                "level": "occasion",
+                "nll": -2.983145548233053,
+                "ofv": -5.966291096466106,
+                "dimension": 16,
+                "blocks": 16
+              },
+              {
+                "term": "random_effect_prior",
+                "level": "period",
+                "nll": -39.34440150465311,
+                "ofv": -78.68880300930623,
+                "dimension": 32,
+                "blocks": 32
+              },
+              {
+                "term": "laplace_correction",
+                "level": "subject",
+                "nll": 74.20562875905166,
+                "ofv": 148.41125751810333,
+                "dimension": 56,
+                "blocks": 8
+              }
+            ],
+            "units_in_terms": 8,
+            "total_subjects": 8,
+            "failed_subjects": 0,
+            "reconciliation": {
+              "sum_of_terms": 18.34097357646594,
+              "residual": -7.105427357601002e-15,
+              "additions": 213,
+              "magnitude": 446.4803589509258,
+              "tolerance": 4.223302439168095e-11,
+              "within_tolerance": true
+            }
+          },
+          "unit_set": "407158f84775004d:8"
+        }
+      },
+      {
+        "step": 22,
         "cause": "step",
         "iteration": 29,
         "point": {
@@ -3963,8 +4040,8 @@
               "ofv": "two_times_negative_log_likelihood"
             },
             "reduction": "ordered_left_fold",
-            "total_nll": 18.340973578366945,
-            "total_ofv": 36.68194715673389,
+            "total_nll": 18.34097357388232,
+            "total_ofv": 36.68194714776464,
             "endpoints": [
               {
                 "endpoint": "DV",
@@ -3978,8 +4055,8 @@
                   "excluded": 0,
                   "scored": 32
                 },
-                "data_nll": -8.62271743709157,
-                "data_ofv": -17.24543487418314,
+                "data_nll": -8.622737947789984,
+                "data_ofv": -17.24547589557997,
                 "fingerprint": {
                   "likelihood_digest": "7fab8e4706be33c965ebdc19cc570f48ecbf182fb5b993b85f95a4167b0e0730",
                   "records_digest": "23f6ac2b0427f3f2876ca855f0c70303889c8a253e8bd69ef16a7a4098454e2a"
@@ -3990,32 +4067,32 @@
               {
                 "term": "random_effect_prior",
                 "level": "subject",
-                "nll": -4.914378296319002,
-                "ofv": -9.828756592638005,
+                "nll": -4.914380511055498,
+                "ofv": -9.828761022110996,
                 "dimension": 8,
                 "blocks": 8
               },
               {
                 "term": "random_effect_prior",
                 "level": "occasion",
-                "nll": -2.983028424170948,
-                "ofv": -5.966056848341896,
+                "nll": -2.983036464230291,
+                "ofv": -5.966072928460582,
                 "dimension": 16,
                 "blocks": 16
               },
               {
                 "term": "random_effect_prior",
                 "level": "period",
-                "nll": -39.34527080042876,
-                "ofv": -78.69054160085751,
+                "nll": -39.34507066639138,
+                "ofv": -78.69014133278276,
                 "dimension": 32,
                 "blocks": 32
               },
               {
                 "term": "laplace_correction",
                 "level": "subject",
-                "nll": 74.20636853637724,
-                "ofv": 148.41273707275448,
+                "nll": 74.20619916334945,
+                "ofv": 148.4123983266989,
                 "dimension": 56,
                 "blocks": 8
               }
@@ -4024,11 +4101,11 @@
             "total_subjects": 8,
             "failed_subjects": 0,
             "reconciliation": {
-              "sum_of_terms": 18.340973578366963,
-              "residual": -1.7763568394002505e-14,
+              "sum_of_terms": 18.3409735738823,
+              "residual": 1.7763568394002505e-14,
               "additions": 213,
-              "magnitude": 446.4824929865572,
-              "tolerance": 4.223322625224898e-11,
+              "magnitude": 446.48197445713953,
+              "tolerance": 4.2233177204031954e-11,
               "within_tolerance": true
             }
           },
@@ -4036,7 +4113,7 @@
         }
       },
       {
-        "step": 22,
+        "step": 23,
         "cause": "step",
         "iteration": 30,
         "point": {
@@ -4048,8 +4125,8 @@
               "ofv": "two_times_negative_log_likelihood"
             },
             "reduction": "ordered_left_fold",
-            "total_nll": 18.340973578149153,
-            "total_ofv": 36.68194715629831,
+            "total_nll": 18.34097357366948,
+            "total_ofv": 36.68194714733896,
             "endpoints": [
               {
                 "endpoint": "DV",
@@ -4063,8 +4140,8 @@
                   "excluded": 0,
                   "scored": 32
                 },
-                "data_nll": -8.622694050352404,
-                "data_ofv": -17.245388100704808,
+                "data_nll": -8.622724145253613,
+                "data_ofv": -17.245448290507227,
                 "fingerprint": {
                   "likelihood_digest": "7fab8e4706be33c965ebdc19cc570f48ecbf182fb5b993b85f95a4167b0e0730",
                   "records_digest": "23f6ac2b0427f3f2876ca855f0c70303889c8a253e8bd69ef16a7a4098454e2a"
@@ -4075,32 +4152,32 @@
               {
                 "term": "random_effect_prior",
                 "level": "subject",
-                "nll": -4.914409807916754,
-                "ofv": -9.828819615833508,
+                "nll": -4.914418600962081,
+                "ofv": -9.828837201924163,
                 "dimension": 8,
                 "blocks": 8
               },
               {
                 "term": "random_effect_prior",
                 "level": "occasion",
-                "nll": -2.982995074504658,
-                "ofv": -5.965990149009316,
+                "nll": -2.9830107682016918,
+                "ofv": -5.9660215364033835,
                 "dimension": 16,
                 "blocks": 16
               },
               {
                 "term": "random_effect_prior",
                 "level": "period",
-                "nll": -39.345386293225424,
-                "ofv": -78.69077258645085,
+                "nll": -39.34511537865545,
+                "ofv": -78.6902307573109,
                 "dimension": 32,
                 "blocks": 32
               },
               {
                 "term": "laplace_correction",
                 "level": "subject",
-                "nll": 74.20645880414838,
-                "ofv": 148.41291760829677,
+                "nll": 74.20624246674234,
+                "ofv": 148.41248493348468,
                 "dimension": 56,
                 "blocks": 8
               }
@@ -4109,96 +4186,11 @@
             "total_subjects": 8,
             "failed_subjects": 0,
             "reconciliation": {
-              "sum_of_terms": 18.340973578149146,
-              "residual": 7.105427357601002e-15,
-              "additions": 213,
-              "magnitude": 446.4827452808713,
-              "tolerance": 4.2233250117020874e-11,
-              "within_tolerance": true
-            }
-          },
-          "unit_set": "407158f84775004d:8"
-        }
-      },
-      {
-        "step": 23,
-        "cause": "step",
-        "iteration": 31,
-        "point": {
-          "population": {
-            "status": "available",
-            "objective_name": "LaplaceContinuous",
-            "scale": {
-              "canonical": "negative_log_likelihood",
-              "ofv": "two_times_negative_log_likelihood"
-            },
-            "reduction": "ordered_left_fold",
-            "total_nll": 18.340973578051212,
-            "total_ofv": 36.681947156102424,
-            "endpoints": [
-              {
-                "endpoint": "DV",
-                "likelihood": "additive_normal",
-                "attribution": "per_record",
-                "records": {
-                  "observed": 32,
-                  "censored": 0,
-                  "aggregate": 0,
-                  "missing": 0,
-                  "excluded": 0,
-                  "scored": 32
-                },
-                "data_nll": -8.622632082010604,
-                "data_ofv": -17.245264164021208,
-                "fingerprint": {
-                  "likelihood_digest": "7fab8e4706be33c965ebdc19cc570f48ecbf182fb5b993b85f95a4167b0e0730",
-                  "records_digest": "23f6ac2b0427f3f2876ca855f0c70303889c8a253e8bd69ef16a7a4098454e2a"
-                }
-              }
-            ],
-            "shared": [
-              {
-                "term": "random_effect_prior",
-                "level": "subject",
-                "nll": -4.914474328651424,
-                "ofv": -9.828948657302847,
-                "dimension": 8,
-                "blocks": 8
-              },
-              {
-                "term": "random_effect_prior",
-                "level": "occasion",
-                "nll": -2.982907897561922,
-                "ofv": -5.965815795123844,
-                "dimension": 16,
-                "blocks": 16
-              },
-              {
-                "term": "random_effect_prior",
-                "level": "period",
-                "nll": -39.34581032024907,
-                "ofv": -78.69162064049814,
-                "dimension": 32,
-                "blocks": 32
-              },
-              {
-                "term": "laplace_correction",
-                "level": "subject",
-                "nll": 74.20679820652425,
-                "ofv": 148.4135964130485,
-                "dimension": 56,
-                "blocks": 8
-              }
-            ],
-            "units_in_terms": 8,
-            "total_subjects": 8,
-            "failed_subjects": 0,
-            "reconciliation": {
-              "sum_of_terms": 18.340973578051234,
+              "sum_of_terms": 18.3409735736695,
               "residual": -2.1316282072803006e-14,
               "additions": 213,
-              "magnitude": 446.483736747042,
-              "tolerance": 4.223334390079911e-11,
+              "magnitude": 446.4821002207964,
+              "tolerance": 4.223318910014223e-11,
               "within_tolerance": true
             }
           },
@@ -4215,8 +4207,8 @@
           "ofv": "two_times_negative_log_likelihood"
         },
         "reduction": "ordered_left_fold",
-        "total_nll": 18.340973578051212,
-        "total_ofv": 36.681947156102424,
+        "total_nll": 18.34097357366948,
+        "total_ofv": 36.68194714733896,
         "endpoints": [
           {
             "endpoint": "DV",
@@ -4230,8 +4222,8 @@
               "excluded": 0,
               "scored": 32
             },
-            "data_nll": -8.622632082010604,
-            "data_ofv": -17.245264164021208,
+            "data_nll": -8.622724145253613,
+            "data_ofv": -17.245448290507227,
             "fingerprint": {
               "likelihood_digest": "7fab8e4706be33c965ebdc19cc570f48ecbf182fb5b993b85f95a4167b0e0730",
               "records_digest": "23f6ac2b0427f3f2876ca855f0c70303889c8a253e8bd69ef16a7a4098454e2a"
@@ -4242,32 +4234,32 @@
           {
             "term": "random_effect_prior",
             "level": "subject",
-            "nll": -4.914474328651424,
-            "ofv": -9.828948657302847,
+            "nll": -4.914418600962081,
+            "ofv": -9.828837201924163,
             "dimension": 8,
             "blocks": 8
           },
           {
             "term": "random_effect_prior",
             "level": "occasion",
-            "nll": -2.982907897561922,
-            "ofv": -5.965815795123844,
+            "nll": -2.9830107682016918,
+            "ofv": -5.9660215364033835,
             "dimension": 16,
             "blocks": 16
           },
           {
             "term": "random_effect_prior",
             "level": "period",
-            "nll": -39.34581032024907,
-            "ofv": -78.69162064049814,
+            "nll": -39.34511537865545,
+            "ofv": -78.6902307573109,
             "dimension": 32,
             "blocks": 32
           },
           {
             "term": "laplace_correction",
             "level": "subject",
-            "nll": 74.20679820652425,
-            "ofv": 148.4135964130485,
+            "nll": 74.20624246674234,
+            "ofv": 148.41248493348468,
             "dimension": 56,
             "blocks": 8
           }
@@ -4276,11 +4268,11 @@
         "total_subjects": 8,
         "failed_subjects": 0,
         "reconciliation": {
-          "sum_of_terms": 18.340973578051234,
+          "sum_of_terms": 18.3409735736695,
           "residual": -2.1316282072803006e-14,
           "additions": 213,
-          "magnitude": 446.483736747042,
-          "tolerance": 4.223334390079911e-11,
+          "magnitude": 446.4821002207964,
+          "tolerance": 4.223318910014223e-11,
           "within_tolerance": true
         }
       },
@@ -4289,9 +4281,9 @@
           "unit": "subject-000",
           "decomposition": {
             "status": "available",
-            "objective_nll": 0.8508807453669416,
-            "objective_ofv": 1.7017614907338832,
-            "conditional_nll": -8.3646852115122,
+            "objective_nll": 0.8508795068890951,
+            "objective_ofv": 1.7017590137781902,
+            "conditional_nll": -8.36461646832775,
             "endpoints": [
               {
                 "endpoint": "DV",
@@ -4305,50 +4297,50 @@
                   "excluded": 0,
                   "scored": 4
                 },
-                "data_nll": -1.650704605528094,
-                "data_ofv": -3.301409211056188
+                "data_nll": -1.6507139049825161,
+                "data_ofv": -3.3014278099650323
               }
             ],
             "shared": [
               {
                 "term": "random_effect_prior",
                 "level": "subject",
-                "nll": -0.8243835089798618,
-                "ofv": -1.6487670179597236,
+                "nll": -0.8243779865072577,
+                "ofv": -1.6487559730145154,
                 "dimension": 1,
                 "blocks": 1
               },
               {
                 "term": "random_effect_prior",
                 "level": "occasion",
-                "nll": -0.8502697289593306,
-                "ofv": -1.7005394579186612,
+                "nll": -0.8502793947610938,
+                "ofv": -1.7005587895221876,
                 "dimension": 2,
                 "blocks": 2
               },
               {
                 "term": "random_effect_prior",
                 "level": "period",
-                "nll": -5.03932736804491,
-                "ofv": -10.07865473608982,
+                "nll": -5.039245182076878,
+                "ofv": -10.078490364153756,
                 "dimension": 4,
                 "blocks": 4
               },
               {
                 "term": "laplace_correction",
                 "level": "subject",
-                "nll": 9.215565956879141,
-                "ofv": 18.431131913758282,
+                "nll": 9.215495975216845,
+                "ofv": 18.43099195043369,
                 "dimension": 7,
                 "blocks": 1
               }
             ],
             "reconciliation": {
-              "sum_of_terms": 0.8508807453669438,
-              "residual": -2.220446049250313e-15,
+              "sum_of_terms": 0.8508795068890995,
+              "residual": -4.440892098500626e-15,
               "additions": 21,
-              "magnitude": 52.81783046583054,
-              "tolerance": 4.925724005488726e-13,
+              "magnitude": 52.81762429509428,
+              "tolerance": 4.925704778266859e-13,
               "within_tolerance": true
             }
           }
@@ -4357,9 +4349,9 @@
           "unit": "subject-001",
           "decomposition": {
             "status": "available",
-            "objective_nll": 4.905616167792287,
-            "objective_ofv": 9.811232335584574,
-            "conditional_nll": -4.711046579909567,
+            "objective_nll": 4.905619113357082,
+            "objective_ofv": 9.811238226714163,
+            "conditional_nll": -4.7109761535426875,
             "endpoints": [
               {
                 "endpoint": "DV",
@@ -4373,50 +4365,50 @@
                   "excluded": 0,
                   "scored": 4
                 },
-                "data_nll": -0.7350373239849883,
-                "data_ofv": -1.4700746479699767
+                "data_nll": -0.7350553633236289,
+                "data_ofv": -1.4701107266472577
               }
             ],
             "shared": [
               {
                 "term": "random_effect_prior",
                 "level": "subject",
-                "nll": -0.11311668129736763,
-                "ofv": -0.22623336259473525,
+                "nll": -0.11310540676770087,
+                "ofv": -0.22621081353540173,
                 "dimension": 1,
                 "blocks": 1
               },
               {
                 "term": "random_effect_prior",
                 "level": "occasion",
-                "nll": 0.8271354867597328,
-                "ofv": 1.6542709735194656,
+                "nll": 0.8271164635746593,
+                "ofv": 1.6542329271493186,
                 "dimension": 2,
                 "blocks": 2
               },
               {
                 "term": "random_effect_prior",
                 "level": "period",
-                "nll": -4.6900280613869425,
-                "ofv": -9.380056122773885,
+                "nll": -4.689931847026014,
+                "ofv": -9.379863694052029,
                 "dimension": 4,
                 "blocks": 4
               },
               {
                 "term": "laplace_correction",
                 "level": "subject",
-                "nll": 9.616662747701854,
-                "ofv": 19.233325495403708,
+                "nll": 9.61659526689977,
+                "ofv": 19.23319053379954,
                 "dimension": 7,
                 "blocks": 1
               }
             ],
             "reconciliation": {
-              "sum_of_terms": 4.905616167792289,
-              "residual": -1.7763568394002505e-15,
+              "sum_of_terms": 4.905619113357085,
+              "residual": -3.552713678800501e-15,
               "additions": 21,
-              "magnitude": 55.83518608517117,
-              "tolerance": 5.207118770782949e-13,
+              "magnitude": 55.83499125837512,
+              "tolerance": 5.207100601482586e-13,
               "within_tolerance": true
             }
           }
@@ -4425,9 +4417,9 @@
           "unit": "subject-002",
           "decomposition": {
             "status": "available",
-            "objective_nll": 1.7696602714608627,
-            "objective_ofv": 3.5393205429217254,
-            "conditional_nll": -7.305236807326021,
+            "objective_nll": 1.769655044253776,
+            "objective_ofv": 3.539310088507552,
+            "conditional_nll": -7.305172033786533,
             "endpoints": [
               {
                 "endpoint": "DV",
@@ -4441,50 +4433,50 @@
                   "excluded": 0,
                   "scored": 4
                 },
-                "data_nll": -1.0272151083318477,
-                "data_ofv": -2.0544302166636954
+                "data_nll": -1.0272272259480615,
+                "data_ofv": -2.054454451896123
               }
             ],
             "shared": [
               {
                 "term": "random_effect_prior",
                 "level": "subject",
-                "nll": -0.5883557810292426,
-                "ofv": -1.1767115620584851,
+                "nll": -0.5883493571180739,
+                "ofv": -1.1766987142361478,
                 "dimension": 1,
                 "blocks": 1
               },
               {
                 "term": "random_effect_prior",
                 "level": "occasion",
-                "nll": -0.7062632142311023,
-                "ofv": -1.4125264284622046,
+                "nll": -0.7062768181665985,
+                "ofv": -1.412553636333197,
                 "dimension": 2,
                 "blocks": 2
               },
               {
                 "term": "random_effect_prior",
                 "level": "period",
-                "nll": -4.983402703733827,
-                "ofv": -9.966805407467653,
+                "nll": -4.983318632553797,
+                "ofv": -9.966637265107593,
                 "dimension": 4,
                 "blocks": 4
               },
               {
                 "term": "laplace_correction",
                 "level": "subject",
-                "nll": 9.074897078786883,
-                "ofv": 18.149794157573766,
+                "nll": 9.07482707804031,
+                "ofv": 18.14965415608062,
                 "dimension": 7,
                 "blocks": 1
               }
             ],
             "reconciliation": {
-              "sum_of_terms": 1.7696602714608634,
-              "residual": -6.661338147750939e-16,
+              "sum_of_terms": 1.769655044253779,
+              "residual": -3.1086244689504383e-15,
               "additions": 21,
-              "magnitude": 52.856854231772246,
-              "tolerance": 4.929363312499035e-13,
+              "magnitude": 52.8566401052634,
+              "tolerance": 4.92934334333189e-13,
               "within_tolerance": true
             }
           }
@@ -4493,9 +4485,9 @@
           "unit": "subject-003",
           "decomposition": {
             "status": "available",
-            "objective_nll": 2.534183868029853,
-            "objective_ofv": 5.068367736059706,
-            "conditional_nll": -6.745626610639844,
+            "objective_nll": 2.5341780000520977,
+            "objective_ofv": 5.068356000104195,
+            "conditional_nll": -6.745563745517044,
             "endpoints": [
               {
                 "endpoint": "DV",
@@ -4509,50 +4501,50 @@
                   "excluded": 0,
                   "scored": 4
                 },
-                "data_nll": -1.2482510821199173,
-                "data_ofv": -2.4965021642398346
+                "data_nll": -1.2482731482783325,
+                "data_ofv": -2.496546296556665
               }
             ],
             "shared": [
               {
                 "term": "random_effect_prior",
                 "level": "subject",
-                "nll": -0.7853438141753226,
-                "ofv": -1.5706876283506452,
+                "nll": -0.7853386357522611,
+                "ofv": -1.5706772715045223,
                 "dimension": 1,
                 "blocks": 1
               },
               {
                 "term": "random_effect_prior",
                 "level": "occasion",
-                "nll": 0.02562335736950494,
-                "ofv": 0.05124671473900988,
+                "nll": 0.025610902376925315,
+                "ofv": 0.05122180475385063,
                 "dimension": 2,
                 "blocks": 2
               },
               {
                 "term": "random_effect_prior",
                 "level": "period",
-                "nll": -4.737655071714107,
-                "ofv": -9.475310143428214,
+                "nll": -4.737562863863373,
+                "ofv": -9.475125727726747,
                 "dimension": 4,
                 "blocks": 4
               },
               {
                 "term": "laplace_correction",
                 "level": "subject",
-                "nll": 9.279810478669697,
-                "ofv": 18.559620957339394,
+                "nll": 9.279741745569142,
+                "ofv": 18.559483491138284,
                 "dimension": 7,
                 "blocks": 1
               }
             ],
             "reconciliation": {
-              "sum_of_terms": 2.534183868029855,
+              "sum_of_terms": 2.5341780000521,
               "residual": -2.220446049250313e-15,
               "additions": 21,
-              "magnitude": 53.76047106346765,
-              "tolerance": 5.01363347430595e-13,
+              "magnitude": 53.76028704520121,
+              "tolerance": 5.013616312995376e-13,
               "within_tolerance": true
             }
           }
@@ -4561,9 +4553,9 @@
           "unit": "subject-004",
           "decomposition": {
             "status": "available",
-            "objective_nll": 2.095477685738002,
-            "objective_ofv": 4.190955371476004,
-            "conditional_nll": -7.4864017467497765,
+            "objective_nll": 2.0954821807489896,
+            "objective_ofv": 4.190964361497979,
+            "conditional_nll": -7.486329018006971,
             "endpoints": [
               {
                 "endpoint": "DV",
@@ -4577,50 +4569,50 @@
                   "excluded": 0,
                   "scored": 4
                 },
-                "data_nll": -1.0720358341138703,
-                "data_ofv": -2.1440716682277405
+                "data_nll": -1.072042528755998,
+                "data_ofv": -2.144085057511996
               }
             ],
             "shared": [
               {
                 "term": "random_effect_prior",
                 "level": "subject",
-                "nll": -0.6551846587083499,
-                "ofv": -1.3103693174166997,
+                "nll": -0.655177108808874,
+                "ofv": -1.310354217617748,
                 "dimension": 1,
                 "blocks": 1
               },
               {
                 "term": "random_effect_prior",
                 "level": "occasion",
-                "nll": -0.7611536308229526,
-                "ofv": -1.5223072616459052,
+                "nll": -0.7611648025206467,
+                "ofv": -1.5223296050412933,
                 "dimension": 2,
                 "blocks": 2
               },
               {
                 "term": "random_effect_prior",
                 "level": "period",
-                "nll": -4.998027623104602,
-                "ofv": -9.996055246209204,
+                "nll": -4.997944577921449,
+                "ofv": -9.995889155842898,
                 "dimension": 4,
                 "blocks": 4
               },
               {
                 "term": "laplace_correction",
                 "level": "subject",
-                "nll": 9.58187943248778,
-                "ofv": 19.16375886497556,
+                "nll": 9.58181119875596,
+                "ofv": 19.16362239751192,
                 "dimension": 7,
                 "blocks": 1
               }
             ],
             "reconciliation": {
-              "sum_of_terms": 2.095477685738005,
+              "sum_of_terms": 2.0954821807489923,
               "residual": -2.6645352591003757e-15,
               "additions": 21,
-              "magnitude": 53.271403338981784,
-              "tolerance": 4.968023637446629e-13,
+              "magnitude": 53.27119944004025,
+              "tolerance": 4.968004622089464e-13,
               "within_tolerance": true
             }
           }
@@ -4629,9 +4621,9 @@
           "unit": "subject-005",
           "decomposition": {
             "status": "available",
-            "objective_nll": 2.838225044799591,
-            "objective_ofv": 5.676450089599182,
-            "conditional_nll": -6.07359184180881,
+            "objective_nll": 2.8382273809173757,
+            "objective_ofv": 5.676454761834751,
+            "conditional_nll": -6.073517757456002,
             "endpoints": [
               {
                 "endpoint": "DV",
@@ -4645,50 +4637,50 @@
                   "excluded": 0,
                   "scored": 4
                 },
-                "data_nll": -0.07475242205198451,
-                "data_ofv": -0.14950484410396903
+                "data_nll": -0.07475805612907299,
+                "data_ofv": -0.14951611225814598
               }
             ],
             "shared": [
               {
                 "term": "random_effect_prior",
                 "level": "subject",
-                "nll": -0.5301688930153069,
-                "ofv": -1.0603377860306138,
+                "nll": -0.5301617351137262,
+                "ofv": -1.0603234702274524,
                 "dimension": 1,
                 "blocks": 1
               },
               {
                 "term": "random_effect_prior",
                 "level": "occasion",
-                "nll": -0.509723313093931,
-                "ofv": -1.019446626187862,
+                "nll": -0.5097372124630088,
+                "ofv": -1.0194744249260177,
                 "dimension": 2,
                 "blocks": 2
               },
               {
                 "term": "random_effect_prior",
                 "level": "period",
-                "nll": -4.958947213647585,
-                "ofv": -9.91789442729517,
+                "nll": -4.95886075375019,
+                "ofv": -9.91772150750038,
                 "dimension": 4,
                 "blocks": 4
               },
               {
                 "term": "laplace_correction",
                 "level": "subject",
-                "nll": 8.9118168866084,
-                "ofv": 17.8236337732168,
+                "nll": 8.911745138373377,
+                "ofv": 17.823490276746753,
                 "dimension": 7,
                 "blocks": 1
               }
             ],
             "reconciliation": {
-              "sum_of_terms": 2.838225044799593,
-              "residual": -1.7763568394002505e-15,
+              "sum_of_terms": 2.8382273809173784,
+              "residual": -2.6645352591003757e-15,
               "additions": 21,
-              "magnitude": 52.515612763248825,
-              "tolerance": 4.89753956513286e-13,
+              "magnitude": 52.5153912657654,
+              "tolerance": 4.897518908557957e-13,
               "within_tolerance": true
             }
           }
@@ -4697,9 +4689,9 @@
           "unit": "subject-006",
           "decomposition": {
             "status": "available",
-            "objective_nll": 2.0673684656002482,
-            "objective_ofv": 4.1347369312004965,
-            "conditional_nll": -7.364090469413206,
+            "objective_nll": 2.0673711757214495,
+            "objective_ofv": 4.134742351442899,
+            "conditional_nll": -7.3640192552321615,
             "endpoints": [
               {
                 "endpoint": "DV",
@@ -4713,50 +4705,50 @@
                   "excluded": 0,
                   "scored": 4
                 },
-                "data_nll": -1.634597723634105,
-                "data_ofv": -3.26919544726821
+                "data_nll": -1.6346075234805202,
+                "data_ofv": -3.2692150469610404
               }
             ],
             "shared": [
               {
                 "term": "random_effect_prior",
                 "level": "subject",
-                "nll": -0.660382805693499,
-                "ofv": -1.320765611386998,
+                "nll": -0.660376079421539,
+                "ofv": -1.320752158843078,
                 "dimension": 1,
                 "blocks": 1
               },
               {
                 "term": "random_effect_prior",
                 "level": "occasion",
-                "nll": -0.1320395267080423,
-                "ofv": -0.2640790534160846,
+                "nll": -0.13205198026507836,
+                "ofv": -0.2641039605301567,
                 "dimension": 2,
                 "blocks": 2
               },
               {
                 "term": "random_effect_prior",
                 "level": "period",
-                "nll": -4.937070413377558,
-                "ofv": -9.874140826755117,
+                "nll": -4.936983672065022,
+                "ofv": -9.873967344130044,
                 "dimension": 4,
                 "blocks": 4
               },
               {
                 "term": "laplace_correction",
                 "level": "subject",
-                "nll": 9.431458935013454,
-                "ofv": 18.86291787002691,
+                "nll": 9.431390430953611,
+                "ofv": 18.862780861907222,
                 "dimension": 7,
                 "blocks": 1
               }
             ],
             "reconciliation": {
-              "sum_of_terms": 2.06736846560025,
+              "sum_of_terms": 2.0673711757214512,
               "residual": -1.7763568394002505e-15,
               "additions": 21,
-              "magnitude": 54.21799740041017,
-              "tolerance": 5.056301801292213e-13,
+              "magnitude": 54.2177976566594,
+              "tolerance": 5.056283173442878e-13,
               "within_tolerance": true
             }
           }
@@ -4765,9 +4757,9 @@
           "unit": "subject-007",
           "decomposition": {
             "status": "available",
-            "objective_nll": 1.2795613292634265,
-            "objective_ofv": 2.559122658526853,
-            "conditional_nll": -7.815145361113615,
+            "objective_nll": 1.2795611717296165,
+            "objective_ofv": 2.559122343459233,
+            "conditional_nll": -7.815074461203716,
             "endpoints": [
               {
                 "endpoint": "DV",
@@ -4781,50 +4773,50 @@
                   "excluded": 0,
                   "scored": 4
                 },
-                "data_nll": -1.180037982245798,
-                "data_ofv": -2.360075964491596
+                "data_nll": -1.1800463943554829,
+                "data_ofv": -2.3600927887109657
               }
             ],
             "shared": [
               {
                 "term": "random_effect_prior",
                 "level": "subject",
-                "nll": -0.7575381857524729,
-                "ofv": -1.5150763715049458,
+                "nll": -0.7575322914726488,
+                "ofv": -1.5150645829452976,
                 "dimension": 1,
                 "blocks": 1
               },
               {
                 "term": "random_effect_prior",
                 "level": "occasion",
-                "nll": -0.8762173278758013,
-                "ofv": -1.7524346557516026,
+                "nll": -0.8762279259768497,
+                "ofv": -1.7524558519536995,
                 "dimension": 2,
                 "blocks": 2
               },
               {
                 "term": "random_effect_prior",
                 "level": "period",
-                "nll": -5.00135186523954,
-                "ofv": -10.00270373047908,
+                "nll": -5.001267849398733,
+                "ofv": -10.002535698797466,
                 "dimension": 4,
                 "blocks": 4
               },
               {
                 "term": "laplace_correction",
                 "level": "subject",
-                "nll": 9.094706690377041,
-                "ofv": 18.189413380754083,
+                "nll": 9.094635632933333,
+                "ofv": 18.189271265866665,
                 "dimension": 7,
                 "blocks": 1
               }
             ],
             "reconciliation": {
-              "sum_of_terms": 1.2795613292634291,
-              "residual": -2.6645352591003757e-15,
+              "sum_of_terms": 1.2795611717296178,
+              "residual": -1.3322676295501878e-15,
               "additions": 21,
-              "magnitude": 52.86740782010839,
-              "tolerance": 4.930347526787144e-13,
+              "magnitude": 52.86719558072783,
+              "tolerance": 4.930327733611194e-13,
               "within_tolerance": true
             }
           }
@@ -5881,44 +5873,44 @@
           }
         },
         "comparable": true,
-        "delta_total_nll": -2.5484148125087813e-9,
-        "delta_total_ofv": -5.096829625017563e-9,
+        "delta_total_nll": -4.449425716757105e-9,
+        "delta_total_ofv": -8.89885143351421e-9,
         "endpoints": [
           {
             "endpoint": "DV",
-            "delta_nll": -0.000022846371573237434,
-            "delta_ofv": -0.00004569274314647487
+            "delta_nll": -1.4590726458152403e-6,
+            "delta_ofv": -2.9181452916304806e-6
           }
         ],
         "shared": [
           {
             "term": "random_effect_prior",
             "level": "subject",
-            "delta_nll": 0.000033520836631772966,
-            "delta_ofv": 0.00006704167326354593
+            "delta_nll": -2.6275127318342584e-7,
+            "delta_ofv": -5.255025463668517e-7
           },
           {
             "term": "random_effect_prior",
             "level": "occasion",
-            "delta_nll": 0.00011617442215250406,
-            "delta_ofv": 0.00023234884430500813
+            "delta_nll": -9.496399524522303e-7,
+            "delta_ofv": -1.8992799049044606e-6
           },
           {
             "term": "random_effect_prior",
             "level": "period",
-            "delta_nll": -0.0008666243134598517,
-            "delta_ofv": -0.0017332486269197034
+            "delta_nll": 2.671462183911899e-6,
+            "delta_ofv": 5.342924367823798e-6
           },
           {
             "term": "laplace_correction",
             "level": "subject",
-            "delta_nll": 0.0007397728778357759,
-            "delta_ofv": 0.0014795457556715519
+            "delta_nll": -4.4477417304733535e-9,
+            "delta_ofv": -8.895483460946707e-9
           }
         ],
-        "sum_of_deltas": -2.548413036151942e-9,
-        "residual": -1.7763568394002505e-15,
-        "tolerance": 8.568457191297234e-11,
+        "sum_of_deltas": -4.449429269470784e-9,
+        "residual": 3.552713678800501e-15,
+        "tolerance": 8.56737059978796e-11,
         "within_tolerance": true
       },
       {
@@ -5933,44 +5925,44 @@
           }
         },
         "comparable": true,
-        "delta_total_nll": -2.177920066515071e-10,
-        "delta_total_ofv": -4.355840133030142e-10,
+        "delta_total_nll": -2.5836150996383367e-9,
+        "delta_total_ofv": -5.167230199276673e-9,
         "endpoints": [
           {
             "endpoint": "DV",
-            "delta_nll": 0.00002338673916568723,
-            "delta_ofv": 0.00004677347833137446
+            "delta_nll": -0.00004189799734177768,
+            "delta_ofv": -0.00008379599468355536
           }
         ],
         "shared": [
           {
             "term": "random_effect_prior",
             "level": "subject",
-            "delta_nll": -0.000031511597751610054,
-            "delta_ofv": -0.00006302319550322011
+            "delta_nll": 0.00003156885140942478,
+            "delta_ofv": 0.00006313770281884956
           },
           {
             "term": "random_effect_prior",
             "level": "occasion",
-            "delta_nll": 0.00003334966629031655,
-            "delta_ofv": 0.0000666993325806331
+            "delta_nll": 0.00010908400276221641,
+            "delta_ofv": 0.00021816800552443283
           },
           {
             "term": "random_effect_prior",
             "level": "period",
-            "delta_nll": -0.00011549279666667189,
-            "delta_ofv": -0.00023098559333334379
+            "delta_nll": -0.0006691617382657,
+            "delta_ofv": -0.0013383234765314
           },
           {
             "term": "laplace_correction",
             "level": "subject",
-            "delta_nll": 0.0000902677711422939,
-            "delta_ofv": 0.0001805355422845878
+            "delta_nll": 0.0005704042977896506,
+            "delta_ofv": 0.0011408085955793013
           }
         ],
-        "sum_of_deltas": -2.1781998427172766e-10,
-        "residual": 2.7977620220553945e-14,
-        "tolerance": 8.567769899907628e-11,
+        "sum_of_deltas": -2.583646185883026e-9,
+        "residual": 3.108624468950438e-14,
+        "tolerance": 8.567741623656483e-11,
         "within_tolerance": true
       },
       {
@@ -5985,44 +5977,44 @@
           }
         },
         "comparable": true,
-        "delta_total_nll": -9.794121069717221e-11,
-        "delta_total_ofv": -1.9588242139434442e-10,
+        "delta_total_nll": -2.128395237832592e-10,
+        "delta_total_ofv": -4.256790475665184e-10,
         "endpoints": [
           {
             "endpoint": "DV",
-            "delta_nll": 0.00006196834180016708,
-            "delta_ofv": 0.00012393668360033416
+            "delta_nll": 0.00001380253637073281,
+            "delta_ofv": 0.00002760507274146562
           }
         ],
         "shared": [
           {
             "term": "random_effect_prior",
             "level": "subject",
-            "delta_nll": -0.00006452073466967079,
-            "delta_ofv": -0.00012904146933934157
+            "delta_nll": -0.00003808990658349387,
+            "delta_ofv": -0.00007617981316698774
           },
           {
             "term": "random_effect_prior",
             "level": "occasion",
-            "delta_nll": 0.00008717694273574494,
-            "delta_ofv": 0.0001743538854714899
+            "delta_nll": 0.00002569602859914255,
+            "delta_ofv": 0.0000513920571982851
           },
           {
             "term": "random_effect_prior",
             "level": "period",
-            "delta_nll": -0.00042402702364796596,
-            "delta_ofv": -0.0008480540472959319
+            "delta_nll": -0.00004471226407076756,
+            "delta_ofv": -0.00008942452814153512
           },
           {
             "term": "laplace_correction",
             "level": "subject",
-            "delta_nll": 0.00033940237587160027,
-            "delta_ofv": 0.0006788047517432005
+            "delta_nll": 0.000043303392885718495,
+            "delta_ofv": 0.00008660678577143699
           }
         ],
-        "sum_of_deltas": -9.79101244524827e-11,
-        "residual": -3.108624468950438e-14,
-        "tolerance": 8.568137279591897e-11,
+        "sum_of_deltas": -2.12798667575953e-10,
+        "residual": -4.085620730620576e-14,
+        "tolerance": 8.569179670547867e-11,
         "within_tolerance": true
       },
       {
@@ -6070,7 +6062,7 @@
         ],
         "sum_of_deltas": 0.0,
         "residual": 0.0,
-        "tolerance": 8.56956801474612e-11,
+        "tolerance": 8.569536166141799e-11,
         "within_tolerance": true
       }
     ],
@@ -6078,44 +6070,44 @@
       "from": "initial",
       "to": "final",
       "comparable": true,
-      "delta_total_nll": -5.912671457368148,
-      "delta_total_ofv": -11.825342914736297,
+      "delta_total_nll": -5.912671461749881,
+      "delta_total_ofv": -11.825342923499761,
       "endpoints": [
         {
           "endpoint": "DV",
-          "delta_nll": -18.96447902527907,
-          "delta_ofv": -37.92895805055814
+          "delta_nll": -18.964571088522078,
+          "delta_ofv": -37.929142177044156
         }
       ],
       "shared": [
         {
           "term": "random_effect_prior",
           "level": "subject",
-          "delta_nll": -2.3558709886274842,
-          "delta_ofv": -4.7117419772549685
+          "delta_nll": -2.355815260938142,
+          "delta_ofv": -4.711630521876284
         },
         {
           "term": "random_effect_prior",
           "level": "occasion",
-          "delta_nll": 17.958201062252844,
-          "delta_ofv": 35.91640212450569
+          "delta_nll": 17.958098191613075,
+          "delta_ofv": 35.91619638322615
         },
         {
           "term": "random_effect_prior",
           "level": "period",
-          "delta_nll": 4.0046386967297,
-          "delta_ofv": 8.0092773934594
+          "delta_nll": 4.005333638323322,
+          "delta_ofv": 8.010667276646643
         },
         {
           "term": "laplace_correction",
           "level": "subject",
-          "delta_nll": -6.555161202444111,
-          "delta_ofv": -13.110322404888223
+          "delta_nll": -6.555716942226027,
+          "delta_ofv": -13.111433884452055
         }
       ],
-      "sum_of_deltas": -5.91267145736812,
+      "sum_of_deltas": -5.912671461749852,
       "residual": -2.842170943040401e-14,
-      "tolerance": 8.889129387396464e-11,
+      "tolerance": 8.889113463094304e-11,
       "within_tolerance": true
     }
   }

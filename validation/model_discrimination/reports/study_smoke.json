@@ -6593,7 +6593,7 @@
        {
         "name": "reject_a_above",
         "provider": "empirical",
-        "value": 1.8376578030054327,
+        "value": 1.8376578037003832,
         "level": 0.05,
         "scenario": "null",
         "composite": "plug_in",
@@ -6605,7 +6605,7 @@
           "point": "declared",
           "requested": 12,
           "valid": 9,
-          "quantile": 1.8376578030054327,
+          "quantile": 1.8376578037003832,
           "lower": 0.43420692890468615
          }
         ]
@@ -6665,10 +6665,10 @@
         "indeterminate_reasons": {
          "neither_rejected": 8
         },
-        "iterations": 224,
+        "iterations": 215,
         "boundary": [
          0,
-         0
+         1
         ],
         "hypothesis": {
          "name": "type_one_error",
@@ -6680,19 +6680,19 @@
         },
         "statistic": {
          "valid": 8,
-         "mean": 0.4301565442073141,
-         "sd": 0.5593997493814657,
+         "mean": 0.43015654377368584,
+         "sd": 0.5593997495597707,
          "quantiles": [
           0.008278706963483986,
           0.04786040759855226,
-          0.20275261015896717,
+          0.2027526083805853,
           0.5452219060432562,
-          1.355562796553986
+          1.3555627966110158
          ]
         },
         "endpoints": {
          "DV": {
-          "mean_delta": -0.008282919184667392,
+          "mean_delta": -0.008293084233911507,
           "favours_a": 5,
           "favours_b": 3,
           "of": 8
@@ -6757,7 +6757,7 @@
         "indeterminate_reasons": {
          "neither_rejected": 1
         },
-        "iterations": 280,
+        "iterations": 263,
         "boundary": [
          1,
          0
@@ -6772,19 +6772,19 @@
         },
         "statistic": {
          "valid": 7,
-         "mean": 3.849494360671841,
-         "sd": 2.076645432723408,
+         "mean": 3.8494943594898245,
+         "sd": 2.0766454346589276,
          "quantiles": [
-          1.396666313196853,
+          1.3966663074129515,
           2.772943859246709,
           3.893393870242903,
-          4.501835189928819,
-          6.7322527910841945
+          4.501835189923121,
+          6.732252791080776
          ]
         },
         "endpoints": {
          "DV": {
-          "mean_delta": -0.04476132491574652,
+          "mean_delta": -0.044754316381195834,
           "favours_a": 4,
           "favours_b": 3,
           "of": 7
@@ -9868,47 +9868,47 @@
   }
  },
  "wall_seconds": {
-  "simple.study": 2.2,
-  "nested.study": 3.2,
+  "simple.study": 1.9,
+  "nested.study": 2.8,
   "nested_chi_square.study": 0.0,
-  "boundary.study": 2.5,
+  "boundary.study": 2.2,
   "boundary_chi_square_1.study": 0.0,
   "boundary_mixture_0_1.study": 0.0,
   "boundary_chi_square_2.study": 0.0,
   "boundary_mixture_1_2.study": 0.0,
-  "error_vuong.study": 2.1,
+  "error_vuong.study": 1.8,
   "error_aic.study": 0.0,
   "error_bic.study": 0.0,
-  "overlap.study": 4.0,
-  "endpoint_joint.study": 3.0,
+  "overlap.study": 3.6,
+  "endpoint_joint.study": 2.7,
   "endpoint_parent_only.study": 0.0,
   "endpoint_parent_3_to_1.study": 0.0,
   "endpoint_equal.study": 0.0,
   "endpoint_metabolite_3_to_1.study": 0.0,
   "endpoint_metabolite_only.study": 0.0,
-  "endpoint_without_parent.study": 35.3,
-  "endpoint_without_metabolite.study": 2.3,
-  "site.study": 15.0,
+  "endpoint_without_parent.study": 33.7,
+  "endpoint_without_metabolite.study": 2.1,
+  "site.study": 12.7,
   "site_mapped.mapped": 0.0,
-  "nested_acc.mapped": 1.3,
-  "nested_acc.parametric": 1.0,
-  "error_acc.mapped": 1.7,
-  "error_acc.parametric": 0.0,
-  "boundary_acc.mapped": 0.4,
-  "boundary_acc.parametric": 0.5,
-  "audit_nested.study": 7.0,
+  "nested_acc.mapped": 0.9,
+  "nested_acc.parametric": 0.8,
+  "error_acc.mapped": 1.1,
+  "error_acc.parametric": 0.1,
+  "boundary_acc.mapped": 0.3,
+  "boundary_acc.parametric": 0.4,
+  "audit_nested.study": 6.5,
   "audit_nested.geometry": 0.0,
-  "audit_nested_mapped.mapped": 1.3,
-  "audit_error.study": 3.7,
+  "audit_nested_mapped.mapped": 1.0,
+  "audit_error.study": 3.4,
   "audit_error.geometry": 0.0,
-  "audit_error_mapped.mapped": 2.6,
+  "audit_error_mapped.mapped": 1.8,
   "invariance_t1.study": 1.4,
   "invariance_t2.study": 0.9,
   "invariance_t8.study": 0.4,
   "invariance_first.study": 0.9,
-  "invariance_resumed.study": 0.5,
-  "total": 93.3
+  "invariance_resumed.study": 0.4,
+  "total": 84.0
  },
- "head": "0e92378b4d9bdc721146a9627e49c5de75cbea32",
+ "head": "8313f916999e92dbe58ab567302e4f2d779903ec",
  "working_tree_dirty": false
 }

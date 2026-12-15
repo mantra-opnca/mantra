@@ -365,7 +365,7 @@ The matrix comes from `mantra document schemas --format json`.
 <!-- coverage-summary:end -->
 
 <!-- descriptions:start -->
-Of the 65 contracts built here, 14 describe every field. Over all 206 contracts, 21122 of 38875 fields carry a description.
+Of the 65 contracts built here, 14 describe every field. Over all 206 contracts, 21151 of 38936 fields carry a description.
 <!-- descriptions:end -->
 
 The contracts that are inputs. "Owner layers" lists the checks the contract's owner adds after
@@ -386,7 +386,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `model-composition` | input | generic | typed | none | `* --composition` | 243 of 324 |
 | `composition-stage` | input | generic | typed | none | `compose-stage --request` | 3 of 4 |
 | `events` | both | generic | typed, owner_reader, standalone | none | `* --events`; `vpc --reference-events`; `mie-be --scenario` | 73 of 114 |
-| `data-binding` | input | generic | typed, standalone, context | data, unit_definitions | `bind-data --binding`; `project add-data --binding` | 134 of 134 |
+| `data-binding` | input | generic | typed, standalone, context | data, unit_definitions | `bind-data --binding`; `project add-data --binding` | 147 of 147 |
 | `identifiability-request` | input | generic | typed | none | `identifiability --request` | 50 of 74 |
 | `effect-sample-request` | input | generic | typed | none | `propose-effect sample --request` | 26 of 44 |
 | `effect-proposal-request` | input | generic | typed | none | `propose-effect propose --request` | 26 of 54 |
@@ -497,7 +497,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `mie-bioequivalence-design-report` | output | a command writes it | typed | 338 of 469 |
 | `fit-benchmark-report` | output | a command writes it | typed | 84 of 188 |
 | `geometry-report` | output | a command writes it | typed | 96 of 386 |
-| `laplace-adequacy-report` | output | a command writes it | typed | 15 of 46 |
+| `laplace-adequacy-report` | output | a command writes it | typed | 31 of 94 |
 | `derived-metric-report` | output | a command writes it | typed | 368 of 510 |
 | `model-event-trace` | output | a command writes it | typed | 29 of 70 |
 | `output-trace-report` | output | a command writes it | typed | 81 of 184 |
@@ -607,35 +607,35 @@ keyword would make its contract `refused`, with the keyword and its pointer name
 |---|---|---:|---:|
 | `$defs` | yes | 203 | 203 |
 | `$id` | yes | 206 | 206 |
-| `$ref` | yes | 10651 | 203 |
+| `$ref` | yes | 10665 | 203 |
 | `$schema` | yes | 206 | 206 |
-| `additionalProperties` | yes | 8529 | 201 |
-| `anyOf` | yes | 2272 | 141 |
-| `const` | yes | 8509 | 203 |
+| `additionalProperties` | yes | 8538 | 201 |
+| `anyOf` | yes | 2278 | 141 |
+| `const` | yes | 8514 | 203 |
 | `default` | yes | 1249 | 97 |
-| `description` | yes | 21777 | 206 |
+| `description` | yes | 21812 | 206 |
 | `enum` | yes | 909 | 144 |
-| `format` | yes | 9037 | 187 |
-| `format:double` | yes | 5813 | 158 |
-| `format:int32` | yes | 49 | 35 |
+| `format` | yes | 9056 | 187 |
+| `format:double` | yes | 5828 | 158 |
+| `format:int32` | yes | 50 | 35 |
 | `format:int64` | yes | 2 | 2 |
 | `format:int8` | yes | 7 | 4 |
-| `format:uint` | yes | 2542 | 148 |
+| `format:uint` | yes | 2545 | 148 |
 | `format:uint32` | yes | 147 | 40 |
 | `format:uint64` | yes | 466 | 103 |
 | `format:uint8` | yes | 11 | 8 |
-| `items` | yes | 4124 | 192 |
+| `items` | yes | 4136 | 192 |
 | `maxItems` | yes | 117 | 42 |
 | `maximum` | yes | 18 | 10 |
 | `minItems` | yes | 117 | 42 |
-| `minimum` | yes | 3173 | 174 |
-| `oneOf` | yes | 2162 | 180 |
+| `minimum` | yes | 3176 | 174 |
+| `oneOf` | yes | 2163 | 180 |
 | `patternProperties` | yes | 9 | 5 |
 | `prefixItems` | yes | 49 | 19 |
-| `properties` | yes | 9224 | 206 |
-| `required` | yes | 8938 | 206 |
+| `properties` | yes | 9232 | 206 |
+| `required` | yes | 8946 | 206 |
 | `title` | yes | 221 | 206 |
-| `type` | yes | 42707 | 206 |
+| `type` | yes | 42776 | 206 |
 | `unevaluatedProperties` | yes | 2 | 2 |
 | `uniqueItems` | yes | 1 | 1 |
 <!-- vocabulary:end -->

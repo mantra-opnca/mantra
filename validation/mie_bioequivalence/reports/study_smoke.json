@@ -2740,13 +2740,13 @@
   ]
  },
  "cost": {
-  "seconds_fit_and_geometric_uncertainty": 1.686,
-  "seconds_mie_typical": 0.528,
-  "seconds_sir": 4.235,
-  "seconds_design_smoke": 14.903,
+  "seconds_fit_and_geometric_uncertainty": 1.528,
+  "seconds_mie_typical": 0.614,
+  "seconds_sir": 4.64,
+  "seconds_design_smoke": 15.908,
   "design_smoke_studies": 12
  },
- "seconds": 97.6,
- "head": "0f44dd0970d4f7e6f698be9786685662855d3390",
- "working_tree_dirty": true
+ "seconds": 106.5,
+ "head": "8313f916999e92dbe58ab567302e4f2d779903ec",
+ "working_tree_dirty": false
 }

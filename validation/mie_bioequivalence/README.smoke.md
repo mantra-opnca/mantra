@@ -106,10 +106,10 @@ the evaluator says so and selects nothing.
 
 Measured here on one machine, these numbers are its timing fields and not evidence:
 
-- fit plus geometric uncertainty: 1.69 s;
-- typical analysis: 0.53 s;
-- SIR at this tier's schedule: 4.24 s;
-- the design smoke (12 studies): 14.90 s.
+- fit plus geometric uncertainty: 1.53 s;
+- typical analysis: 0.61 s;
+- SIR at this tier's schedule: 4.64 s;
+- the design smoke (12 studies): 15.91 s.
 
 Each calibration arm runs on its own (`just mie-be-calibration-<arm>`, the paper's grid at 500
 studies a cell, or `-<arm>-reduced`: two designs at 100), resumable from its checkpoint, and is not

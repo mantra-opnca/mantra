@@ -365,8 +365,8 @@
     }
    ],
    "mean_effect_estimates": {
-    "LF_TRT": -0.22219510024771238,
-    "LKA_TRT": 0.0058829387601851725
+    "LF_TRT": -0.2221950325287855,
+    "LKA_TRT": 0.005882932584067618
    }
   },
   {
@@ -419,8 +419,8 @@
     }
    ],
    "mean_effect_estimates": {
-    "LF_TRT": -0.104411838512051,
-    "LKA_TRT": 0.005883142816680314
+    "LF_TRT": -0.10441183548245074,
+    "LKA_TRT": 0.0058831245333762945
    }
   },
   {
@@ -693,8 +693,8 @@
     "fit": {
      "all_subjects_evaluated": true,
      "boundary_diagnostics": [
-      "Omega is near-singular: eigenvalue ratio 6.893e6 exceeds 1e4 (min 6.774e-9, max 4.669e-2)",
-      "the Omega expected-information metric block had a coordinate with negligible information in 9 of 22 metric assemblies: the data, as the expected information reads them, do not inform that coordinate (a variance going to zero is the usual cause; an effect that enters only through a residual-effect binding, which the mean-sensitivity sandwich cannot see, is the other); its metric entry is the information the random effects themselves would carry if observed, an upper bound (issues #280, #278)"
+      "Omega is near-singular: eigenvalue ratio 2.747e7 exceeds 1e4 (min 1.700e-9, max 4.669e-2)",
+      "the Omega expected-information metric block had a coordinate with negligible information in 17 of 30 metric assemblies: the data, as the expected information reads them, do not inform that coordinate (a variance going to zero is the usual cause; an effect that enters only through a residual-effect binding, which the mean-sensitivity sandwich cannot see, is the other); its metric entry is the information the random effects themselves would carry if observed, an upper bound (issues #280, #278)"
      ],
      "converged": true,
      "evaluated_subjects": 12,
@@ -710,8 +710,8 @@
     "qualified": false
    },
    "estimates": {
-    "LF_TRT": -0.18635167019879775,
-    "LKA_TRT": -0.023835255272654125
+    "LF_TRT": -0.1863514670420172,
+    "LKA_TRT": -0.02383527380100679
    }
   },
   {
@@ -806,8 +806,8 @@
     "fit": {
      "all_subjects_evaluated": true,
      "boundary_diagnostics": [
-      "Omega is near-singular: eigenvalue ratio 1.836e7 exceeds 1e4 (min 2.543e-9, max 4.669e-2)",
-      "the Omega expected-information metric block had a coordinate with negligible information in 10 of 29 metric assemblies: the data, as the expected information reads them, do not inform that coordinate (a variance going to zero is the usual cause; an effect that enters only through a residual-effect binding, which the mean-sensitivity sandwich cannot see, is the other); its metric entry is the information the random effects themselves would carry if observed, an upper bound (issues #280, #278)"
+      "Omega is near-singular: eigenvalue ratio 1.835e7 exceeds 1e4 (min 2.545e-9, max 4.669e-2)",
+      "the Omega expected-information metric block had a coordinate with negligible information in 11 of 30 metric assemblies: the data, as the expected information reads them, do not inform that coordinate (a variance going to zero is the usual cause; an effect that enters only through a residual-effect binding, which the mean-sensitivity sandwich cannot see, is the other); its metric entry is the information the random effects themselves would carry if observed, an upper bound (issues #280, #278)"
      ],
      "converged": true,
      "evaluated_subjects": 12,
@@ -823,8 +823,8 @@
     "qualified": false
    },
    "estimates": {
-    "LF_TRT": -0.06856840042797888,
-    "LKA_TRT": -0.02383515820520231
+    "LF_TRT": -0.068568391339178,
+    "LKA_TRT": -0.023835213055114365
    }
   },
   {

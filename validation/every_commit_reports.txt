@@ -444,6 +444,7 @@ validation/iov/reports/shrinkage_smoke.json
 validation/iov/reports/structural_marginalization_evidence.json
 validation/iov/reports/variance_components_smoke.json
 validation/iterative_two_stage/reports/evidence.json
+validation/laplace_information/reports/study_smoke.json
 validation/large_scale/reports/large_scale_verification_summary.json
 validation/library_on_bank/reports/study_smoke.json
 validation/likelihood/reports/evidence.json

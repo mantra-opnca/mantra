@@ -1638,8 +1638,8 @@
           "bind-data --binding",
           "project add-data --binding"
         ],
-        "fields": 134,
-        "described_fields": 134
+        "fields": 147,
+        "described_fields": 147
       },
       {
         "key": "data-binding-report",
@@ -2470,8 +2470,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 46,
-        "described_fields": 15
+        "fields": 94,
+        "described_fields": 31
       },
       {
         "key": "derived-metric-request",
@@ -4444,7 +4444,7 @@
       {
         "keyword": "$ref",
         "supported": true,
-        "nodes": 10651,
+        "nodes": 10665,
         "entries": 203
       },
       {
@@ -4456,19 +4456,19 @@
       {
         "keyword": "additionalProperties",
         "supported": true,
-        "nodes": 8529,
+        "nodes": 8538,
         "entries": 201
       },
       {
         "keyword": "anyOf",
         "supported": true,
-        "nodes": 2272,
+        "nodes": 2278,
         "entries": 141
       },
       {
         "keyword": "const",
         "supported": true,
-        "nodes": 8509,
+        "nodes": 8514,
         "entries": 203
       },
       {
@@ -4480,7 +4480,7 @@
       {
         "keyword": "description",
         "supported": true,
-        "nodes": 21777,
+        "nodes": 21812,
         "entries": 206
       },
       {
@@ -4492,19 +4492,19 @@
       {
         "keyword": "format",
         "supported": true,
-        "nodes": 9037,
+        "nodes": 9056,
         "entries": 187
       },
       {
         "keyword": "format:double",
         "supported": true,
-        "nodes": 5813,
+        "nodes": 5828,
         "entries": 158
       },
       {
         "keyword": "format:int32",
         "supported": true,
-        "nodes": 49,
+        "nodes": 50,
         "entries": 35
       },
       {
@@ -4522,7 +4522,7 @@
       {
         "keyword": "format:uint",
         "supported": true,
-        "nodes": 2542,
+        "nodes": 2545,
         "entries": 148
       },
       {
@@ -4546,7 +4546,7 @@
       {
         "keyword": "items",
         "supported": true,
-        "nodes": 4124,
+        "nodes": 4136,
         "entries": 192
       },
       {
@@ -4570,13 +4570,13 @@
       {
         "keyword": "minimum",
         "supported": true,
-        "nodes": 3173,
+        "nodes": 3176,
         "entries": 174
       },
       {
         "keyword": "oneOf",
         "supported": true,
-        "nodes": 2162,
+        "nodes": 2163,
         "entries": 180
       },
       {
@@ -4594,13 +4594,13 @@
       {
         "keyword": "properties",
         "supported": true,
-        "nodes": 9224,
+        "nodes": 9232,
         "entries": 206
       },
       {
         "keyword": "required",
         "supported": true,
-        "nodes": 8938,
+        "nodes": 8946,
         "entries": 206
       },
       {
@@ -4612,7 +4612,7 @@
       {
         "keyword": "type",
         "supported": true,
-        "nodes": 42707,
+        "nodes": 42776,
         "entries": 206
       },
       {

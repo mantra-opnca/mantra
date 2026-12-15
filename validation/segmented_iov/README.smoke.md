@@ -51,7 +51,7 @@
 | beyond Kmax | segmented, law fitted | 2 / 2 | +8% | +1% | +7% | +5% | 0 | 0 | – | – |
 | beyond Kmax | no IOV | 2 / 2 | -2% | +154% | +244% | – | – | 2 | 1.00 | – |
 | beyond Kmax | Kmax 3, law fitted | 2 / 2 | +7% | -6% | +17% | +5% | 0 | 0 | – | – |
-| censored | true cuts | 2 / 2 | +4% | +3% | -44% | -18% | – | 2 | 1.00 | 1.00 |
+| censored | true cuts | 2 / 2 | +4% | +3% | -44% | -18% | – | 0 | – | – |
 | censored | segmented, law fixed | 2 / 2 | +3% | +1% | -31% | -24% | – | 2 | 1.00 | 1.00 |
 | censored | segmented, law fitted | 2 / 2 | +3% | +1% | -25% | -30% | 0 | 0 | – | – |
 | censored | no IOV | 2 / 2 | +4% | +41% | +13% | – | – | 2 | 1.00 | – |

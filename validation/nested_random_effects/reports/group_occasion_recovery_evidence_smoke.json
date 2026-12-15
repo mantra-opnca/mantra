@@ -130,8 +130,8 @@
       "occasion_variance_relative_error": 0.3176524359617907
     },
     "naive_occasion_period_control": {
-      "subject_variance_median": 0.12326527502561549,
-      "subject_variance_relative_error": 2.081631875640387
+      "subject_variance_median": 0.12326527502555737,
+      "subject_variance_relative_error": 2.081631875638934
     },
     "subjects_per_group": 6,
     "truth": {

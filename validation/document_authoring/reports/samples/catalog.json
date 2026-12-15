@@ -96,8 +96,8 @@
           "argument": "binding"
         }
       ],
-      "fields": 134,
-      "described_fields": 134
+      "fields": 147,
+      "described_fields": 147
     },
     {
       "key": "identifiability-request",
@@ -1732,7 +1732,7 @@
     {
       "keyword": "$ref",
       "supported": true,
-      "nodes": 2829,
+      "nodes": 2834,
       "entries": 58
     },
     {
@@ -1744,7 +1744,7 @@
     {
       "keyword": "additionalProperties",
       "supported": true,
-      "nodes": 2283,
+      "nodes": 2286,
       "entries": 60
     },
     {
@@ -1768,7 +1768,7 @@
     {
       "keyword": "description",
       "supported": true,
-      "nodes": 6059,
+      "nodes": 6069,
       "entries": 60
     },
     {
@@ -1780,7 +1780,7 @@
     {
       "keyword": "format",
       "supported": true,
-      "nodes": 1901,
+      "nodes": 1902,
       "entries": 55
     },
     {
@@ -1792,7 +1792,7 @@
     {
       "keyword": "format:int32",
       "supported": true,
-      "nodes": 18,
+      "nodes": 19,
       "entries": 11
     },
     {
@@ -1822,7 +1822,7 @@
     {
       "keyword": "items",
       "supported": true,
-      "nodes": 702,
+      "nodes": 704,
       "entries": 55
     },
     {
@@ -1858,13 +1858,13 @@
     {
       "keyword": "properties",
       "supported": true,
-      "nodes": 2608,
+      "nodes": 2610,
       "entries": 60
     },
     {
       "keyword": "required",
       "supported": true,
-      "nodes": 2499,
+      "nodes": 2501,
       "entries": 60
     },
     {
@@ -1876,7 +1876,7 @@
     {
       "keyword": "type",
       "supported": true,
-      "nodes": 10185,
+      "nodes": 10195,
       "entries": 60
     },
     {
