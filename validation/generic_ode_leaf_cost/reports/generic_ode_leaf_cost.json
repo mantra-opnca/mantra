@@ -1,0 +1,70 @@
+{
+ "issue": 411,
+ "threads": 1,
+ "repeats": 5,
+ "fujita_iterations": 40,
+ "tier6_iterations": 5,
+ "fujita_commit": "49900951a5594a757ad5e651684c7f0a59272881",
+ "stages": [
+  {
+   "label": "baseline",
+   "revision": "ee703899e7e4bd2bd2b898de7018b6d52d361614",
+   "change": "the closures hand the tape id-keyed maps, and a time-reading plan clones the fixed map per call",
+   "workloads": {
+    "fujita": {
+     "seconds": [
+      18.4847,
+      18.5526,
+      18.1906,
+      18.1082,
+      18.1537
+     ],
+     "median_seconds": 18.1906,
+     "bits": "9ee9ac91f8b46061e66d84f27a183ed4b90739208260e37ef4ce9553b72c0b94"
+    },
+    "tier6": {
+     "seconds": [
+      1.3072,
+      1.2526,
+      1.2701,
+      1.2489,
+      1.2716
+     ],
+     "median_seconds": 1.2701,
+     "bits": "3271fbdcc3e5f59def8e25d74abe234aca2acedf09d7cf613e69c4fdc6899811"
+    }
+   }
+  },
+  {
+   "label": "slices",
+   "revision": "c9aae4abc089cd0c89029c7061092368afe7f952",
+   "change": "the leaves resolved once per segment solve as slices in the tape's order (#411)",
+   "workloads": {
+    "fujita": {
+     "seconds": [
+      9.0199,
+      8.9964,
+      8.9839,
+      8.9835,
+      9.043
+     ],
+     "median_seconds": 8.9964,
+     "bits": "9ee9ac91f8b46061e66d84f27a183ed4b90739208260e37ef4ce9553b72c0b94"
+    },
+    "tier6": {
+     "seconds": [
+      1.293,
+      1.2677,
+      1.2661,
+      1.2677,
+      1.2767
+     ],
+     "median_seconds": 1.2677,
+     "bits": "3271fbdcc3e5f59def8e25d74abe234aca2acedf09d7cf613e69c4fdc6899811"
+    }
+   }
+  }
+ ],
+ "head": "a44db8dd0f0e0b023661608cfa669fb9d898b4ab",
+ "working_tree_dirty": false
+}

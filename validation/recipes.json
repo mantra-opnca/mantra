@@ -925,6 +925,13 @@
    ],
    "seconds": 97.5
   },
+  "generic-ode-leaf-cost": {
+   "head": "a44db8dd0f0e0b023661608cfa669fb9d898b4ab",
+   "reports": [
+    "validation/generic_ode_leaf_cost/reports/generic_ode_leaf_cost.json"
+   ],
+   "seconds": 2441.7
+  },
   "generic-ode-mode-accuracy": {
    "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
    "reports": [

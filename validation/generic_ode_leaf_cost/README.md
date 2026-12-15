@@ -41,15 +41,22 @@ then the runs. It needs network access to github.com for the Fujita files.
 ## Result
 
 <!-- provenance:start -->
+Run at `a44db8dd`, every stage on 1 thread in one sitting, 5 runs of each workload per stage, interleaved.
 <!-- provenance:end -->
 
 <!-- cost:start -->
+| stage | commit | change | Fujita local fit: median s | fastest s | speed-up (median) | Tier-6 Laplace fit: median s | fastest s | speed-up (median) |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| baseline | `ee703899` | the closures hand the tape id-keyed maps, and a time-reading plan clones the fixed map per call | 18.19 | 18.11 | 1.00x | 1.27 | 1.25 | 1.00x |
+| slices | `c9aae4ab` | the leaves resolved once per segment solve as slices in the tape's order (#411) | 9.00 | 8.98 | 2.02x | 1.27 | 1.27 | 1.00x |
 <!-- cost:end -->
 
 <!-- bits:start -->
+Every stage writes the same bytes: sha256 `9ee9ac91f8b46061` on the Fujita fit and `3271fbdcc3e5f59d` on the tier-6 fit, which this page's renderer checks for each stage.
 <!-- bits:end -->
 
 <!-- reading:start -->
+The Fujita fit's 40 iterations take 18.19 s before and 9.00 s after (2.02x); the tier-6 Laplace fit's 5 take 1.27 s and 1.27 s (1.00x).
 <!-- reading:end -->
 
 The question the issue asked was whether the closures can read dense slices resolved once, with the
@@ -57,3 +64,5 @@ id maps kept at the boundary, without changing a bit of any result. They can, an
 issue profiled the bookkeeping was a large share of the cost: the renderer fails unless the Fujita
 fit's median time falls by at least a quarter. What the closures do now is mostly the tape's own
 arithmetic on dual numbers. The population Laplace path was mostly on slices already.
+
+<!-- evidence-tier: full -->
