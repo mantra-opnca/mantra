@@ -47,7 +47,8 @@ import surfaces_evidence as sx  # noqa: E402
 DPI = sx.DPI
 GALLERY = ["lift.hill_low", "lift.bowl_hidden", "lift.bowl_biased", "lift.real_grid", "lift.real_grid_failed"]
 SAMPLES = 200
-# The real explorations' figures carry a dozen notes: drawn on a larger page, so the box keeps room.
+# The real explorations' figures carry a dozen notes: drawn on a larger page, so every note is printed
+# on the figure (the default page keeps the scene's minimum and moves the rest to metadata, issue #373).
 LARGE = ("--width", "900", "--height", "760")
 
 

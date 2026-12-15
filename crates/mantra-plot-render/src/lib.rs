@@ -19,7 +19,9 @@ pub mod text;
 mod ticks;
 
 pub use html::{render_html, viewer_digest, RenderedHtml, VIEWER_NAME, VIEWER_PAYLOAD_SCHEMA};
-pub use layout::{footer_text, ExtensionDrawer, PanelGeometry, SUPPORTED_CAPABILITIES};
+pub use layout::{
+    footer_text, ExtensionDrawer, PanelGeometry, MIN_SCENE_HEIGHT_SHARE, SUPPORTED_CAPABILITIES,
+};
 pub use mantra_plot_spec::{short_figure_id, SHORT_FIGURE_ID_HEX};
 
 use mantra_plot_spec::theme::ResolvedTheme;

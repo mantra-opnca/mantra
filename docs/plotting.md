@@ -954,7 +954,9 @@ The notes under the panels are the theme's `notes` setting: `full` (the default)
 many notes the metadata holds) or `hidden`; a figure meant only to be traced back to its source can take
 `{"notes": "hidden"}` and a footer of `figure_id` alone as patches. Every note is in the SVG's metadata
 (`notes`, beside `rendered_notes`) whatever is printed, and an unqualified interval stays dashed on the
-mark itself.
+mark itself. A 3-D scene keeps at least `MIN_SCENE_HEIGHT_SHARE` (0.6) of the page's height (issue
+#373): the notes that do not fit under it are printed as one line, "N more note lines in the figure's
+metadata", as they are on a 2-D figure.
 Display aliases replace an id on the caption only (`RenderSettings::aliases`); the metadata keeps the
 exact id. A watermark (`--watermark DRAFT`) is a presentation status drawn over the panels, never
 evidence of qualification. Where no watermark text is given (by the rendering, then the theme's

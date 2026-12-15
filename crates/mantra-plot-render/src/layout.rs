@@ -20,6 +20,13 @@ use std::collections::BTreeMap;
 /// [`ExtensionDrawer`].
 pub const SUPPORTED_CAPABILITIES: &[&str] = &[];
 
+/// The least share of the page's height a 3-D scene's panel keeps (issue #373). A scene fits its
+/// box into its panel, and its glyphs' lengths and biases are declared in pixels, so a panel the
+/// notes squeeze shrinks the box under arrows of a fixed length. The note lines past the space
+/// this leaves are counted in a last line and kept whole in the figure's metadata, as a 2-D
+/// figure's overflow is.
+pub const MIN_SCENE_HEIGHT_SHARE: f64 = 0.6;
+
 /// A panel's place on the canvas and its scales, for an extension drawer.
 #[derive(Debug, Clone)]
 pub struct PanelGeometry {
@@ -3031,7 +3038,24 @@ pub fn layout(
         rendered.extend(drawn.glyph_notes);
     }
     let notes_preview = figure_notes(figure, &rendered);
-    let note_lines = printed_notes(theme.notes, &notes_preview, ty.note, inner_w);
+    let mut note_lines = printed_notes(theme.notes, &notes_preview, ty.note, inner_w);
+    if figure.scene.is_some() {
+        // Issue #373: the notes take what the scene's minimum leaves, the last line counting the
+        // rest; at least that line is printed.
+        let room = height
+            - 2.0 * margin
+            - title_h
+            - footer_h
+            - legend_bottom_h
+            - MIN_SCENE_HEIGHT_SHARE * height;
+        let fit = ((room - ty.note * 0.6) / (ty.note * 1.35)).floor().max(1.0) as usize;
+        if note_lines.len() > fit {
+            let keep = fit - 1;
+            let extra = note_lines.len() - keep;
+            note_lines.truncate(keep);
+            note_lines.push(format!("{extra} more note lines in the figure's metadata"));
+        }
+    }
     let notes_h = if note_lines.is_empty() {
         0.0
     } else {

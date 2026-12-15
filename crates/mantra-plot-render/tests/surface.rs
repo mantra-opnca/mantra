@@ -877,3 +877,58 @@ fn a_triangle_without_three_fill_values_or_off_a_clipped_scale_is_left_unfilled(
         .collect();
     assert_eq!(colours.len(), 1, "{colours:?}");
 }
+
+/// The painted triangles' vertical extent on the page.
+fn painted_height(svg: &str) -> f64 {
+    let ys: Vec<f64> = painted(svg)
+        .iter()
+        .flat_map(|(_, _, t)| t.iter().map(|p| p.1))
+        .collect();
+    ys.iter().cloned().fold(f64::NEG_INFINITY, f64::max)
+        - ys.iter().cloned().fold(f64::INFINITY, f64::min)
+}
+
+/// Issue #373: a dozen notes at the default page size leave the scene's panel at least its
+/// minimum share of the page; the note lines past the space it leaves are counted in a last line
+/// and every note is kept whole in the figure's metadata. A figure with few notes draws as it
+/// did. Fails under: the notes given all the height they ask for (the scene's drawn height falls
+/// to 0.004 of its height without notes, against 0.58 with the minimum), or the overflowed notes
+/// dropped from the metadata.
+#[test]
+fn a_scene_keeps_its_minimum_height_under_a_dozen_notes() {
+    let (xs, ys) = (grid(6, 0.0, 5.0), grid(6, 0.0, 5.0));
+    let base = figure(
+        &xs,
+        &ys,
+        |x, y| Some(x * y),
+        Scale::continuous("x"),
+        Scale::continuous("y"),
+        Scale::continuous("z"),
+        camera(-60.0, 30.0, Projection::Orthographic),
+    );
+    let mut noted = base.clone();
+    noted.notes = (1..=12)
+        .map(|k| {
+            format!(
+                "note {k}: a sentence long enough to wrap once at the default width of the page, \
+as the notes of an exploration about its evaluand, grid and differentials do"
+            )
+        })
+        .collect();
+    let (plain, many) = (render(&base), render(&noted));
+    let ratio = painted_height(&many.svg) / painted_height(&plain.svg);
+    assert!(ratio > 0.5, "the scene shrank to {ratio:.3} of its height");
+    let printed: Vec<&str> = many
+        .svg
+        .lines()
+        .filter(|l| l.contains("more note lines in the figure"))
+        .collect();
+    assert_eq!(printed.len(), 1, "{printed:?}");
+    for note in &noted.notes {
+        assert!(many.svg.contains(note.as_str()), "{note}");
+    }
+    // A figure whose notes fit is unchanged by the minimum.
+    let mut few = base.clone();
+    few.notes = vec!["one note".into()];
+    assert!(!render(&few).svg.contains("more note lines in the figure"));
+}
