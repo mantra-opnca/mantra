@@ -33,7 +33,8 @@ pub use problem::{LaplaceTotals, TermEvaluation, WorldEvaluation};
 pub use report::*;
 pub use request::*;
 pub use search::{
-    BoundaryConstraint, BoundaryDiagnostics, BranchResult, GridComparison, StartResult,
+    BoundaryConstraint, BoundaryDiagnostics, BranchResult, GridComparison, SamplingGridCandidate,
+    SamplingGridState, SamplingTimeAxis, SamplingTimeGrid, StartResult,
 };
 pub use space::{Branch, DesignSpace, RecordLineage, RemovedRecord};
 pub use worlds::WorldDescription;
@@ -851,6 +852,7 @@ fn run_inner(
                     &exact,
                     search_spec.comparators.grid_points,
                     search_spec.comparators.grid_limit,
+                    search_spec.comparators.retain_grid,
                 )
             });
             comparator_seconds = comparator_started.elapsed().as_secs_f64();

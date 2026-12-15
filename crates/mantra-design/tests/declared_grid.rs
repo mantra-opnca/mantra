@@ -1,7 +1,8 @@
 //! A declared grid (issue #361): an `enumerate` request that asks for it writes the axes its
 //! candidates span, each candidate's assignment is the value at its grid coordinates, a banded
 //! decision has one axis per band, a separable enumeration refuses it by name, and a request that
-//! does not ask writes the report it always did.
+//! does not ask writes the report it always did. A tensor-grid `scan` declares its grid the same
+//! way (issue #372), and a Sobol' scan refuses it by name.
 
 use mantra_data::CanonicalEventDocument;
 use mantra_design::{run_decision, DecisionReport, DecisionRequest, DECISION_GRID_ORDER};
@@ -148,6 +149,64 @@ fn a_separable_enumeration_refuses_a_declared_grid_by_name() {
     .to_string();
     assert!(
         error.contains("`declare_grid` writes the candidates' grid, and a `separable` enumeration has per-band tables instead"),
+        "{error}"
+    );
+}
+
+/// A continuous dose scanned at four nodes by a discrete interval and second amount (issue #372).
+/// Fails under: continuous axes listed before the discrete ones (the scan's outer product), a node
+/// computed by another expression than the scan's (an assignment off its axis value by a bit), or
+/// a flag that moves the candidates.
+#[test]
+fn a_tensor_grid_scan_declares_the_grid_its_candidates_span() {
+    let mut scanned = request(json!({"kind": "scan", "points_per_axis": 4, "declare_grid": true}));
+    scanned["decisions"][0]["domain"] =
+        json!({"kind": "continuous", "lower": 20.0, "upper": 110.0});
+    // The interval is listed between the scanned dose and the second amount on purpose.
+    let report = run(scanned.clone()).unwrap();
+    let grid = report.grid.as_ref().expect("a declared grid");
+    assert_eq!(grid.order, DECISION_GRID_ORDER);
+    let axes: Vec<(&str, Vec<f64>)> = grid
+        .axes
+        .iter()
+        .map(|a| (a.decision.as_str(), a.values.clone()))
+        .collect();
+    assert_eq!(
+        axes,
+        [
+            ("interval", vec![8.0, 12.0]),
+            ("heavy", vec![50.0, 200.0]),
+            ("dose", vec![20.0, 50.0, 80.0, 110.0]),
+        ]
+    );
+    assert_eq!(report.candidates.len(), 16);
+    for candidate in &report.candidates {
+        let at = grid.coordinates(candidate.index);
+        for (axis, k) in grid.axes.iter().zip(&at) {
+            assert_eq!(
+                candidate.assignment[&axis.decision][axis.slot].to_bits(),
+                axis.values[*k].to_bits(),
+                "candidate {} on {}",
+                candidate.index,
+                axis.decision
+            );
+        }
+    }
+    scanned["strategy"] = json!({"kind": "scan", "points_per_axis": 4});
+    let plain = run(scanned.clone()).unwrap();
+    assert!(plain.grid.is_none());
+    assert_eq!(plain.candidates, report.candidates);
+    assert!(!serde_json::to_string(&plain)
+        .unwrap()
+        .contains("declare_grid"));
+
+    scanned["strategy"] = json!({"kind": "scan", "declare_grid": true,
+        "scrambled_sobol": {"log2_points": 3, "seed": 1}});
+    let error = run(scanned).unwrap_err().to_string();
+    assert!(
+        error.contains(
+            "a `scrambled_sobol` scan's points are not a grid: declare `points_per_axis`"
+        ),
         "{error}"
     );
 }

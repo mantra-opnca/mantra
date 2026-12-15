@@ -643,6 +643,6 @@ fn a_grid_s_differentials_are_lifted_onto_its_surface_and_their_flags_need_vecto
     )
     .unwrap();
     assert!(refused(&["plot", "surface", &s(&decision), "--vectors"])
-        .contains("a decision report holds none"));
+        .contains("a decision or design report holds none"));
     let _ = fs::remove_dir_all(dir);
 }

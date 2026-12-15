@@ -46,7 +46,8 @@ pub struct DecisionReport {
     /// `pareto` combination only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pareto: Option<ParetoFront>,
-    /// `enumerate` with `declare_grid` only (issue #361): the axes the candidates span.
+    /// `enumerate` (issue #361) or a tensor-grid `scan` (issue #372) with `declare_grid` only:
+    /// the axes the candidates span.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid: Option<DecisionGrid>,
 }
@@ -56,7 +57,9 @@ pub struct DecisionReport {
 pub const DECISION_GRID_ORDER: &str = "row_major_last_axis_fastest";
 
 /// The grid an `enumerate` request's candidates span (issue #361): one axis per decision slot (a
-/// banded decision has a slot per band), each with every value its domain declares.
+/// banded decision has a slot per band), each with every value its domain declares. A tensor-grid
+/// `scan`'s (issue #372): the discrete decisions' slots, then each continuous slot at its
+/// `points_per_axis` nodes over its box, endpoints included.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DecisionGrid {

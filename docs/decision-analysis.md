@@ -202,6 +202,11 @@ explicit rejection until the mixed search of stage 6).
   decision-vector coordinates assembled by this crate's own `assemble`, and nothing from `mantra-explore`'s
   parameter-space request or report types enters a decision (a decision still never becomes a model parameter).
   A scan names exactly one of `points_per_axis` and `scrambled_sobol`; at most 20 continuous coordinates.
+* `declare_grid: true` on a `points_per_axis` scan (issue #372) writes `DecisionReport::grid` as an
+  `enumerate` request's does: the discrete decisions' slots (the scan's outer product), then each
+  continuous slot at its nodes, endpoints included, row-major with the last axis fastest, each node
+  the scan's own value to the bit. A Sobol' scan refuses it by name (its points are not a grid); a
+  covariate policy's coefficients never appear, since a scan refuses them for want of a box.
 
 Evidence: `validation/decision_optimize/README.md`.
 

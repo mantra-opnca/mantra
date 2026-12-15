@@ -1,10 +1,12 @@
 //! The reports that hold a quantity on a complete rectilinear grid, read as
 //! [`SurfaceGridSource`]s (issue #361): a surface exploration's tensor grid over two coordinates,
-//! and a decision report's declared grid of candidates. Each adapter names the exact quantity and
-//! keeps every grid point with its state; none evaluates, interpolates or fills anything.
+//! a decision report's declared grid of candidates, and (issue #372) the candidates a sampling
+//! design's grid comparator kept. Each adapter names the exact quantity and keeps every grid point
+//! with its state; none evaluates, interpolates or fills anything.
 
 use crate::surface::{SampleState, SurfaceAxes, SurfaceGridSource, SurfaceSample};
 use crate::{Frame, FrameAxis, FrameValue, Scale, SourceRef};
+use mantra_design::sampling::{ExperimentalDesignReport, SamplingGridState, SamplingTimeGrid};
 use mantra_design::{CandidateStatus, DecisionReport};
 use mantra_explore::{ExplorationReport, PointRecord, PointStatus};
 
@@ -194,7 +196,7 @@ pub fn exploration_surface(
 /// One axis of a decision grid, by its decision and slot (`dose` or `dose[1]`).
 fn axis_index(report: &DecisionReport, name: &str) -> Result<usize, String> {
     let grid = report.grid.as_ref().ok_or(
-        "the decision report declares no grid: run the `enumerate` request with `declare_grid`",
+        "the decision report declares no grid: run an `enumerate` or `points_per_axis` `scan` request with `declare_grid`",
     )?;
     let (decision, slot) = match name.split_once('[') {
         Some((d, rest)) => (
@@ -400,6 +402,191 @@ pub fn decision_surface(
                 playback: Default::default(),
             }
         }),
+    })
+}
+
+/// One searched time of a kept sampling grid, by `group:sample`, or by `sample` where no other
+/// group has a sample of that id.
+fn sampling_axis(grid: &SamplingTimeGrid, name: &str) -> Result<usize, String> {
+    let matches: Vec<usize> = (0..grid.axes.len())
+        .filter(|&k| {
+            let a = &grid.axes[k];
+            match name.split_once(':') {
+                Some((group, sample)) => a.group == group && a.sample == sample,
+                None => a.sample == name,
+            }
+        })
+        .collect();
+    let names = || {
+        grid.axes
+            .iter()
+            .map(|a| format!("{}:{}", a.group, a.sample))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    match matches.as_slice() {
+        [k] => Ok(*k),
+        [] => Err(format!(
+            "the grid has no searched time `{name}` (it has {})",
+            names()
+        )),
+        _ => Err(format!(
+            "`{name}` is a sample of more than one group: name it `group:sample` ({})",
+            names()
+        )),
+    }
+}
+
+/// The criterion of a sampling design's grid comparator over two of its searched times (issue
+/// #372), every other searched time held at the value `fixed` names for it. A selection out of
+/// order is not a design and is drawn as a hole saying so; an infeasible design is a hole with the
+/// constraint it breaks, and a design with no value a failed hole with its reason.
+pub fn sampling_surface(
+    report: &ExperimentalDesignReport,
+    x: &str,
+    y: &str,
+    fixed: &[(String, f64)],
+) -> Result<GridSurface, String> {
+    let comparison = report
+        .search
+        .as_ref()
+        .and_then(|s| s.grid_comparator.as_ref())
+        .ok_or("the design report has no grid comparator: run its search with `comparators.grid_points`")?;
+    let grid = comparison.grid.as_ref().ok_or_else(|| {
+        comparison.skipped.as_ref().map_or_else(
+            || {
+                "the grid comparator kept no grid: run the search with `comparators.retain_grid`"
+                    .to_string()
+            },
+            |why| format!("the grid comparator was skipped ({why}), so it kept no grid"),
+        )
+    })?;
+    let (ix, iy) = (sampling_axis(grid, x)?, sampling_axis(grid, y)?);
+    if ix == iy {
+        return Err(format!("`{x}` is named for both axes"));
+    }
+    let mut held = vec![None; grid.axes.len()];
+    for (name, value) in fixed {
+        let k = sampling_axis(grid, name)?;
+        if k == ix || k == iy {
+            return Err(format!("`{name}` is a plotted axis; it is not held"));
+        }
+        held[k] = Some(
+            grid.axes[k]
+                .values
+                .iter()
+                .position(|v| v == value)
+                .ok_or_else(|| {
+                    format!(
+                        "{value} is not a time of `{name}` ({:?})",
+                        grid.axes[k].values
+                    )
+                })?,
+        );
+    }
+    for (k, axis) in grid.axes.iter().enumerate() {
+        if k != ix && k != iy && held[k].is_none() {
+            return Err(format!(
+                "the grid's searched time `{}:{}` is neither plotted nor held: hold it at one of {:?}",
+                axis.group, axis.sample, axis.values
+            ));
+        }
+    }
+    let kept: std::collections::BTreeMap<usize, &SamplingGridState> = grid
+        .candidates
+        .iter()
+        .map(|c| (c.index, &c.state))
+        .collect();
+    let (nx, ny) = (grid.axes[ix].values.len(), grid.axes[iy].values.len());
+    let mut samples = Vec::with_capacity(nx * ny);
+    let mut unordered = 0;
+    for i in 0..nx {
+        for j in 0..ny {
+            let mut at: Vec<usize> = held.iter().map(|h| h.unwrap_or(0)).collect();
+            at[ix] = i;
+            at[iy] = j;
+            let index = grid
+                .axes
+                .iter()
+                .zip(&at)
+                .fold(0, |index, (axis, k)| index * axis.values.len() + k);
+            let state = match kept.get(&index) {
+                Some(SamplingGridState::Evaluated { value }) if value.is_finite() => {
+                    SampleState::Finite(*value)
+                }
+                Some(SamplingGridState::Evaluated { value }) => {
+                    SampleState::Failed(format!("the criterion is {value}"))
+                }
+                Some(SamplingGridState::Infeasible { reason }) => {
+                    SampleState::Excluded(format!("infeasible: {reason}"))
+                }
+                Some(SamplingGridState::NotEvaluable { reason }) => {
+                    SampleState::Failed(reason.clone())
+                }
+                None => {
+                    unordered += 1;
+                    SampleState::Excluded(
+                        "not a design: the times of one endpoint's samples increase".into(),
+                    )
+                }
+            };
+            samples.push(SurfaceSample {
+                id: format!("candidate {index}"),
+                x: grid.axes[ix].values[i],
+                y: grid.axes[iy].values[j],
+                state,
+                producer_state: None,
+                frame: None,
+            });
+        }
+    }
+    let label = |k: usize| {
+        let a = &grid.axes[k];
+        let unique = grid.axes.iter().filter(|b| b.sample == a.sample).count() == 1;
+        Scale::continuous(if unique {
+            a.sample.clone()
+        } else {
+            format!("{}:{}", a.group, a.sample)
+        })
+    };
+    let criterion = &report.criterion.name;
+    let mut notes = vec![format!(
+        "criterion {criterion} ({}) at the grid comparator's {} interior times of the horizon, \
+the other searched times held; the design request {}",
+        report.criterion.direction, comparison.grid_points, report.request_hash
+    )];
+    if !fixed.is_empty() {
+        notes.push(format!(
+            "held: {}",
+            fixed
+                .iter()
+                .map(|(n, v)| format!("{n} = {v}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    if unordered > 0 {
+        notes.push(format!(
+            "{unordered} grid points are selections out of order, not designs"
+        ));
+    }
+    Ok(GridSurface {
+        axes: SurfaceAxes {
+            x: label(ix),
+            y: label(iy),
+            z: Scale::continuous(criterion.clone()),
+            quantity: criterion.clone(),
+            objective: None,
+        },
+        samples,
+        notes,
+        source: None,
+        title: format!(
+            "Criterion {criterion} over {} and {}",
+            label(ix).label(),
+            label(iy).label()
+        ),
+        frame: None,
     })
 }
 

@@ -182,7 +182,10 @@ pub fn run_decision_with(
             (candidates, selection, "optimize")
         }
         Strategy::Scan(spec) => {
+            // Refused before any candidate runs (a Sobol' scan's points are not a grid).
+            let declared = spec.declare_grid.then(|| ctx.scan_grid(spec)).transpose()?;
             let (candidates, selection) = ctx.scan(spec)?;
+            grid = declared;
             (candidates, selection, "scan")
         }
     };

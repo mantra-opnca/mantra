@@ -699,6 +699,11 @@ pub struct ComparatorSpec {
     /// A Euclidean search in the natural times (projected nothing: infeasible trials are refused),
     /// from the same starts.
     pub euclidean: bool,
+    /// Keep every candidate the grid comparator met, with its criterion or the reason it has
+    /// none, over the searched times as axes (`GridComparison::grid`, issue #372), so a reader can
+    /// draw the criterion over two searched times. Changes nothing else.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub retain_grid: bool,
 }
 
 impl Default for ComparatorSpec {
@@ -707,6 +712,7 @@ impl Default for ComparatorSpec {
             grid_points: 30,
             grid_limit: 20_000,
             euclidean: false,
+            retain_grid: false,
         }
     }
 }

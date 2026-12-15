@@ -138,7 +138,8 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `vector_sources::geodesic_tangents`, `weak_direction_displacements`, `eigenaxes` | a geometry report's geodesic probes, weak-direction probes or spectrum | `vectors GEOMETRY --from tangents\|natural-tangents\|displacements\|eigenaxes --axes A,B` |
 | `surface::surface` | any `SurfaceGridSource` (issue #361, "Surfaces") | through `surface` |
 | `surface_sources::exploration_surface` | a surface exploration over a tensor grid of two coordinates | `surface BUNDLE` or `surface REPORT --points POINTS` |
-| `surface_sources::decision_surface` | a decision report whose `enumerate` request declared its grid (`declare_grid`) | `surface REPORT --criterion C --x A --y B [--hold D=V]` |
+| `surface_sources::decision_surface` | a decision report whose `enumerate` or `points_per_axis` `scan` request declared its grid (`declare_grid`) | `surface REPORT --criterion C --x A --y B [--hold D=V]` |
+| `surface_sources::sampling_surface` | an experimental design report whose grid comparator kept its candidates (`comparators.retain_grid`) | `surface REPORT --x S --y T [--hold U=V]` |
 | `sensitivity::trajectory_figure`, `tornado_figure` | a local sensitivity report (`mantra explore-sensitivity`) | `sensitivity S [--view trajectory\|tornado]` |
 | `model_map::figure` | a model package's map, or a map or tables document of either version (`docs/model-map.md`, issue #334) | `model-map MODEL [--tile-columns N --tile K]` |
 | `covariate_effects::effects_figure`, `profile_figure` | a FREM report bundle (with its retained contrast draws), a PostRe full model, a PostRe selection's reference draws (issue #380, "Covariate analyses") | `covariate-effects SOURCE... [--view forest\|ridgeline\|combined\|profile] [--scale ratio\|shift]` |
@@ -352,7 +353,14 @@ bound drawn at its value and named). `decision_surface` reads a decision report 
 request declared its grid (`declare_grid: true` writes `DecisionReport::grid`, one axis per decision
 slot, candidates row-major with the last axis fastest; refused with `separable`): a criterion over
 two axes, every other axis held at a declared value, a failed candidate or unevaluable criterion a
-hole, an infeasible candidate drawn and named. A `scan`'s grid and a sampling design's candidate grid are not declared yet (#372).
+hole, an infeasible candidate drawn and named; a `points_per_axis` `scan` declares its grid the same
+way (#372). `sampling_surface` (#372) reads an experimental design report whose search kept its grid
+comparator's candidates (`comparators.retain_grid: true` writes `GridComparison::grid`: one axis per
+searched time at the comparator's interior times, each ordered selection at its row-major index with
+its criterion, the constraint it breaks or why it has no value): the criterion over two searched
+times (`--x`, `--y` as `sample` or `group:sample`), every other searched time held (`--hold`), a
+selection out of order a hole saying it is not a design, an infeasible one a hole with its
+constraint.
 
 **Frames.** A figure may declare a `frame` axis (`FrameAxis`): a fourth coordinate as ordered frames,
 each with a stable id and an exact value (a number with the axis's unit, or a level), an optional

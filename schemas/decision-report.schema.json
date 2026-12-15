@@ -842,7 +842,7 @@
     },
     "DecisionGrid": {
       "additionalProperties": false,
-      "description": "The grid an `enumerate` request's candidates span (issue #361): one axis per decision slot (a\nbanded decision has a slot per band), each with every value its domain declares.",
+      "description": "The grid an `enumerate` request's candidates span (issue #361): one axis per decision slot (a\nbanded decision has a slot per band), each with every value its domain declares. A tensor-grid\n`scan`'s (issue #372): the discrete decisions' slots, then each continuous slot at its\n`points_per_axis` nodes over its box, endpoints included.",
       "properties": {
         "axes": {
           "items": {
@@ -4039,6 +4039,10 @@
     "ScanSpec": {
       "additionalProperties": false,
       "properties": {
+        "declare_grid": {
+          "description": "Write the grid the candidates span into the report (`DecisionReport::grid`, issue #372):\nthe discrete decisions' slots, then the continuous ones at their nodes, row-major with the\nlast axis fastest, so a reader draws a criterion over them without rebuilding the product.\nA tensor grid only: refused with `scrambled_sobol`, whose points are not a grid.",
+          "type": "boolean"
+        },
         "max_candidates": {
           "default": 100000,
           "format": "uint",
@@ -4992,6 +4996,10 @@
           "additionalProperties": false,
           "description": "A structured tensor-grid scan of the continuous box through the same candidate evaluator\n(the comparator an optimizer result is checked against; issue #65's surface is larger).",
           "properties": {
+            "declare_grid": {
+              "description": "Write the grid the candidates span into the report (`DecisionReport::grid`, issue #372):\nthe discrete decisions' slots, then the continuous ones at their nodes, row-major with the\nlast axis fastest, so a reader draws a criterion over them without rebuilding the product.\nA tensor grid only: refused with `scrambled_sobol`, whose points are not a grid.",
+              "type": "boolean"
+            },
             "kind": {
               "const": "scan",
               "type": "string"
@@ -5365,7 +5373,7 @@
           "type": "null"
         }
       ],
-      "description": "`enumerate` with `declare_grid` only (issue #361): the axes the candidates span."
+      "description": "`enumerate` (issue #361) or a tensor-grid `scan` (issue #372) with `declare_grid` only:\nthe axes the candidates span."
     },
     "group_tables": {
       "description": "`enumerate` with `separable`: per-band value tables.",

@@ -400,7 +400,9 @@ pub struct FramesArgs {
 #[derive(Debug, Clone, clap::Args)]
 pub struct SurfaceArgs {
     /// A surface exploration's run bundle (or its report, with `--points`) over a tensor grid of
-    /// two coordinates, or a decision report whose `enumerate` request declared its grid.
+    /// two coordinates, a decision report whose `enumerate` or `points_per_axis` `scan` request
+    /// declared its grid, or an experimental design report whose grid comparator kept its
+    /// candidates (`comparators.retain_grid`).
     source: PathBuf,
     /// The exploration's point table (`points.ndjson`), where SOURCE is its report.
     #[arg(long)]
@@ -408,13 +410,14 @@ pub struct SurfaceArgs {
     /// A decision report's criterion drawn as the height.
     #[arg(long)]
     criterion: Option<String>,
-    /// A decision grid's axis on x: `decision` or `decision[slot]`.
+    /// A decision grid's axis on x (`decision` or `decision[slot]`), or a design grid's searched
+    /// time (`sample` or `group:sample`).
     #[arg(long)]
     x: Option<String>,
-    /// A decision grid's axis on y.
+    /// A decision or design grid's axis on y.
     #[arg(long)]
     y: Option<String>,
-    /// Hold a decision grid's other axis at one of its values: `decision=value` (repeatable).
+    /// Hold a grid's other axis at one of its values: `axis=value` (repeatable).
     #[arg(long)]
     hold: Vec<String>,
     /// A decision grid's axis drawn as the frames (a fourth coordinate) rather than held.
@@ -1873,10 +1876,16 @@ fn surface_figure(args: SurfaceArgs) -> Result<(Figure, Option<PathBuf>)> {
     use plot::surface_sources as sources;
     let read = read_source(
         &args.source,
-        &["surface_exploration_report", "decision_report"],
-        "surface exploration or decision report",
+        &[
+            "surface_exploration_report",
+            "decision_report",
+            "experimental_design_report",
+        ],
+        "surface exploration, decision or experimental design report",
     )?;
-    let decision = schema_of(&read.bytes) == mantra_api::design::DECISION_REPORT_SCHEMA;
+    let schema = schema_of(&read.bytes);
+    let sampling = schema == mantra_api::design::sampling::EXPERIMENTAL_DESIGN_REPORT_SCHEMA;
+    let decision = sampling || schema == mantra_api::design::DECISION_REPORT_SCHEMA;
     if !args.vectors {
         let mut given = args.draw.given();
         if args.bias_px.is_some() {
@@ -1889,31 +1898,49 @@ fn surface_figure(args: SurfaceArgs) -> Result<(Figure, Option<PathBuf>)> {
             );
         }
     } else if decision {
-        bail!("--vectors draws the differentials a surface exploration retained; a decision report holds none");
+        bail!("--vectors draws the differentials a surface exploration retained; a decision or design report holds none");
     }
     let mut extra = Vec::new();
     let mut exploration = None;
     let source = if decision {
         if args.points.is_some() {
-            bail!("--points is an exploration's point table; a decision report holds its candidates");
+            bail!("--points is an exploration's point table; a decision or design report holds its candidates");
         }
-        let report: mantra_api::design::DecisionReport = serde_json::from_slice(&read.bytes)
-            .with_context(|| format!("{} is not a decision report", args.source.display()))?;
-        let (Some(criterion), Some(x), Some(y)) = (&args.criterion, &args.x, &args.y) else {
-            bail!("a decision report's surface is a criterion over two axes of its grid: give --criterion, --x and --y");
-        };
         let mut held = Vec::new();
         for hold in &args.hold {
             let (name, value) = hold
                 .split_once('=')
-                .ok_or_else(|| anyhow!("--hold takes `decision=value`; `{hold}` is not that"))?;
+                .ok_or_else(|| anyhow!("--hold takes `axis=value`; `{hold}` is not that"))?;
             let value: f64 = value
                 .trim()
                 .parse()
-                .map_err(|_| anyhow!("--hold takes `decision=value`; `{hold}` is not that"))?;
+                .map_err(|_| anyhow!("--hold takes `axis=value`; `{hold}` is not that"))?;
             held.push((name.trim().to_string(), value));
         }
-        sources::decision_surface(&report, criterion, x, y, args.frame_axis.as_deref(), &held)
+        if sampling {
+            // Issue #372: the candidates a design search's grid comparator kept.
+            let report: mantra_api::design::sampling::ExperimentalDesignReport =
+                serde_json::from_slice(&read.bytes).with_context(|| {
+                    format!("{} is not an experimental design report", args.source.display())
+                })?;
+            if args.criterion.is_some() {
+                bail!("--criterion chooses a decision report's criterion; a design report's grid holds its one criterion");
+            }
+            if args.frame_axis.is_some() {
+                bail!("--frame-axis steps a decision grid's axis; hold a design grid's other searched times with --hold");
+            }
+            let (Some(x), Some(y)) = (&args.x, &args.y) else {
+                bail!("a design report's surface is its criterion over two searched times: give --x and --y (`sample` or `group:sample`)");
+            };
+            sources::sampling_surface(&report, x, y, &held)
+        } else {
+            let report: mantra_api::design::DecisionReport = serde_json::from_slice(&read.bytes)
+                .with_context(|| format!("{} is not a decision report", args.source.display()))?;
+            let (Some(criterion), Some(x), Some(y)) = (&args.criterion, &args.x, &args.y) else {
+                bail!("a decision report's surface is a criterion over two axes of its grid: give --criterion, --x and --y");
+            };
+            sources::decision_surface(&report, criterion, x, y, args.frame_axis.as_deref(), &held)
+        }
     } else {
         for (given, flag) in [
             (args.criterion.is_some(), "--criterion"),

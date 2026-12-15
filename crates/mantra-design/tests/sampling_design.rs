@@ -680,3 +680,113 @@ fn an_independent_generator_reproduces_the_recovery_mantra_simulated() {
     }
     assert!(sd[&("baseline", "Ka")].0 > 3.0 * sd[&("optimum", "Ka")].0);
 }
+
+/// Issue #372: asked to, the grid comparator keeps every candidate it met over the searched times,
+/// each at its row-major index, and each one's value is the criterion of that design evaluated on
+/// its own (`evaluate_only`), to the bit. Fails under: an index off its times (the odometer's
+/// digits read in the wrong order), a value from another candidate, a candidate dropped, or a flag
+/// that moves anything but the kept grid.
+#[test]
+fn a_retained_sampling_grid_holds_each_candidate_at_its_own_times() {
+    let (package, template) = load("oral");
+    let policy = RuntimePolicy::default();
+    let mut req = oral_request();
+    req.search.starts = 2;
+    req.search.comparators.grid_points = 5;
+    let plain = run_experimental_design(&package, &template, &req, &policy).unwrap();
+    req.search.comparators.retain_grid = true;
+    let report = run_experimental_design(&package, &template, &req, &policy).unwrap();
+    let comparison = report
+        .search
+        .as_ref()
+        .unwrap()
+        .grid_comparator
+        .as_ref()
+        .unwrap();
+    let grid = comparison.grid.as_ref().expect("a kept grid");
+    assert_eq!(grid.order, mantra_design::DECISION_GRID_ORDER);
+    let nodes: Vec<f64> = (1..=5).map(|i| 24.0 * i as f64 / 6.0).collect();
+    let axes: Vec<(&str, &str, &[f64])> = grid
+        .axes
+        .iter()
+        .map(|a| (a.group.as_str(), a.sample.as_str(), a.values.as_slice()))
+        .collect();
+    assert_eq!(
+        axes,
+        [
+            ("all", "slot_1", nodes.as_slice()),
+            ("all", "slot_2", nodes.as_slice()),
+            ("all", "slot_3", nodes.as_slice())
+        ]
+    );
+    // Five times choose three in order: every ordered selection is a candidate, and only those.
+    assert_eq!(grid.candidates.len(), 10);
+    assert_eq!(comparison.combinations, 10);
+    for pair in grid.candidates.windows(2) {
+        assert!(pair[0].index < pair[1].index);
+    }
+    for candidate in &grid.candidates {
+        let at = grid.coordinates(candidate.index);
+        assert!(at[0] < at[1] && at[1] < at[2], "{at:?}");
+    }
+    let value = |c: &SamplingGridCandidate| match &c.state {
+        SamplingGridState::Evaluated { value } => Some(*value),
+        _ => None,
+    };
+    let best = grid
+        .candidates
+        .iter()
+        .filter_map(value)
+        .fold(f64::NEG_INFINITY, f64::max);
+    assert_eq!(
+        Some(best.to_bits()),
+        comparison.best_value.map(f64::to_bits)
+    );
+    // Each candidate evaluated alone.
+    let size = comparison.best.as_ref().unwrap().groups[0].size;
+    let designs: Vec<Value> = grid
+        .candidates
+        .iter()
+        .map(|c| {
+            let at = grid.coordinates(c.index);
+            let times: serde_json::Map<String, Value> = grid
+                .axes
+                .iter()
+                .zip(&at)
+                .map(|(a, k)| (a.sample.clone(), json!(a.values[*k])))
+                .collect();
+            json!({"id": format!("candidate {}", c.index),
+                   "groups": [{"group": "all", "times": times, "size": size}]})
+        })
+        .collect();
+    let mut alone = oral_request();
+    alone.search.mode =
+        serde_json::from_value(json!({"kind": "evaluate_only", "designs": designs})).unwrap();
+    let alone = run_experimental_design(&package, &template, &alone, &policy).unwrap();
+    assert_eq!(alone.evaluated.len(), 10);
+    for (candidate, evaluation) in grid.candidates.iter().zip(&alone.evaluated) {
+        assert_eq!(
+            value(candidate).map(f64::to_bits),
+            evaluation.value.map(f64::to_bits),
+            "candidate {}",
+            candidate.index
+        );
+    }
+    // Nothing but the kept grid moves.
+    let strip = |r: &ExperimentalDesignReport| {
+        let mut v = serde_json::to_value(r).unwrap();
+        v.as_object_mut().unwrap().remove("runtime");
+        v.as_object_mut().unwrap().remove("request_hash");
+        v["search"]["grid_comparator"]
+            .as_object_mut()
+            .unwrap()
+            .remove("grid");
+        v
+    };
+    assert_eq!(strip(&plain), strip(&report));
+    assert!(
+        serde_json::to_value(&plain).unwrap()["search"]["grid_comparator"]
+            .get("grid")
+            .is_none()
+    );
+}

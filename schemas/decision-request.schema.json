@@ -2608,6 +2608,10 @@
     "ScanSpec": {
       "additionalProperties": false,
       "properties": {
+        "declare_grid": {
+          "description": "Write the grid the candidates span into the report (`DecisionReport::grid`, issue #372):\nthe discrete decisions' slots, then the continuous ones at their nodes, row-major with the\nlast axis fastest, so a reader draws a criterion over them without rebuilding the product.\nA tensor grid only: refused with `scrambled_sobol`, whose points are not a grid.",
+          "type": "boolean"
+        },
         "max_candidates": {
           "default": 100000,
           "format": "uint",
@@ -3297,6 +3301,10 @@
           "additionalProperties": false,
           "description": "A structured tensor-grid scan of the continuous box through the same candidate evaluator\n(the comparator an optimizer result is checked against; issue #65's surface is larger).",
           "properties": {
+            "declare_grid": {
+              "description": "Write the grid the candidates span into the report (`DecisionReport::grid`, issue #372):\nthe discrete decisions' slots, then the continuous ones at their nodes, row-major with the\nlast axis fastest, so a reader draws a criterion over them without rebuilding the product.\nA tensor grid only: refused with `scrambled_sobol`, whose points are not a grid.",
+              "type": "boolean"
+            },
             "kind": {
               "const": "scan",
               "type": "string"

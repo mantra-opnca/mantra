@@ -147,7 +147,9 @@ subjects, and every record's lineage is kept. That document is compiled before i
 The evidence of a global optimum is several things together:
 * agreement across starts (the baseline, its projection into a branch, the chart centre, keyed random
   starts), every start reported with its trace;
-* a grid and a Euclidean comparator on the same criterion;
+* a grid and a Euclidean comparator on the same criterion (`comparators.retain_grid` keeps every
+  grid candidate with its criterion or the reason it has none, `GridComparison::grid`, which
+  `mantra plot surface` draws over two searched times, issue #372);
 * declared references (`analytical`, `poped`, `pfim`), each re-evaluated by mantra with the gap to its
   declared value.
 

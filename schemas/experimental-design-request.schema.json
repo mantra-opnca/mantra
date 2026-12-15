@@ -232,6 +232,10 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "retain_grid": {
+          "description": "Keep every candidate the grid comparator met, with its criterion or the reason it has\nnone, over the searched times as axes (`GridComparison::grid`, issue #372), so a reader can\ndraw the criterion over two searched times. Changes nothing else.",
+          "type": "boolean"
         }
       },
       "required": [

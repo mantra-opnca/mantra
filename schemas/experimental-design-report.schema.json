@@ -1528,6 +1528,17 @@
           "minimum": 0,
           "type": "integer"
         },
+        "grid": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SamplingTimeGrid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`comparators.retain_grid` only (issue #372): every candidate the comparator met."
+        },
         "grid_points": {
           "format": "uint",
           "minimum": 0,
@@ -2804,6 +2815,127 @@
         "windows",
         "cost",
         "lineage"
+      ],
+      "type": "object"
+    },
+    "SamplingGridCandidate": {
+      "description": "A candidate's criterion (the design's aggregate value, the one the comparator ranks), or why\nit has none.",
+      "oneOf": [
+        {
+          "properties": {
+            "state": {
+              "const": "evaluated",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "state",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The design breaks a window, spacing, horizon or budget constraint; never evaluated.",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "state": {
+              "const": "infeasible",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "state": {
+              "const": "not_evaluable",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "index": {
+          "description": "The candidate's row-major index over the axes.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "index"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "SamplingTimeAxis": {
+      "additionalProperties": false,
+      "description": "A searched time: its group and sample, and the times it takes.",
+      "properties": {
+        "group": {
+          "type": "string"
+        },
+        "sample": {
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "group",
+        "sample",
+        "values"
+      ],
+      "type": "object"
+    },
+    "SamplingTimeGrid": {
+      "additionalProperties": false,
+      "description": "The grid comparator's candidates, kept (issue #372): one axis per searched time, each at the\ncomparator's interior times, and every candidate at its row-major index over the axes (the last\naxis fastest, [`crate::DECISION_GRID_ORDER`]). Only ordered selections are candidates (times\nwithin one endpoint sequence strictly increase), so an index the list does not hold is not a\ndesign; each candidate held is a value or a named reason it has none.",
+      "properties": {
+        "axes": {
+          "items": {
+            "$ref": "#/$defs/SamplingTimeAxis"
+          },
+          "type": "array"
+        },
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/SamplingGridCandidate"
+          },
+          "type": "array"
+        },
+        "order": {
+          "description": "Always [`crate::DECISION_GRID_ORDER`].",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order",
+        "axes",
+        "candidates"
       ],
       "type": "object"
     },

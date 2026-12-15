@@ -11,8 +11,9 @@
 
 use crate::evaluate::{enumerate_assignments, select, CStat, Context};
 use crate::report::{
-    ActiveDecisionBound, Assignment, CandidateResult, CandidateStatus, LevelResult,
-    OptimizationResult, ScanCheck, Selection, StartResult,
+    ActiveDecisionBound, Assignment, CandidateResult, CandidateStatus, DecisionGrid,
+    DecisionGridAxis, LevelResult, OptimizationResult, ScanCheck, Selection, StartResult,
+    DECISION_GRID_ORDER,
 };
 use crate::request::{
     Combination, DesignMetric, Direction, ErrorKind, ErrorReduction, HessianModel, OptimizeSpec,
@@ -659,6 +660,72 @@ its curvature."
                 ),
             },
         ))
+    }
+
+    /// The grid a tensor-grid `scan` with `declare_grid` spans (issue #372), in the order `scan`
+    /// builds its candidates: the discrete assignments are the outer product (their slots first,
+    /// the last fastest) and the continuous coordinates the inner one, each node computed by the
+    /// same expression, so an axis value is its candidates' assignment to the bit. A covariate
+    /// policy's coefficients never appear: `scan` refuses them, having no box to scan.
+    pub(crate) fn scan_grid(&self, spec: &ScanSpec) -> Result<DecisionGrid> {
+        let per_axis = match (spec.points_per_axis, &spec.scrambled_sobol) {
+            (Some(n), None) => n,
+            (_, Some(_)) => {
+                return Err(MantraError::Validation(
+                    "`declare_grid` writes a tensor grid's axes, and a `scrambled_sobol` scan's \
+points are not a grid: declare `points_per_axis`"
+                        .into(),
+                ))
+            }
+            (None, None) => {
+                return Err(MantraError::Validation(
+                    "a scan names exactly one of `points_per_axis` and `scrambled_sobol`".into(),
+                ))
+            }
+        };
+        let declared = |id: &str| {
+            self.request
+                .decisions
+                .iter()
+                .find(|d| d.id == id)
+                .expect("a bound decision is declared")
+        };
+        let mut axes = Vec::new();
+        for (id, arity, values) in self.discrete_arities() {
+            let decision = declared(&id);
+            axes.extend((0..arity).map(|slot| DecisionGridAxis {
+                decision: id.clone(),
+                slot,
+                kind: decision.kind,
+                unit: Some(decision.unit.clone()),
+                values: values.clone(),
+            }));
+        }
+        for decision in &self.binding.decisions {
+            let Some((l, u, _)) = decision.continuous else {
+                continue;
+            };
+            if decision.policy.is_some() {
+                return Err(unsupported(
+                    "a covariate policy's coefficients have no declared box to scan",
+                ));
+            }
+            let declared = declared(&decision.id);
+            let values: Vec<f64> = (0..per_axis)
+                .map(|k| l + (u - l) * k as f64 / (per_axis - 1) as f64)
+                .collect();
+            axes.extend((0..decision.arity).map(|slot| DecisionGridAxis {
+                decision: decision.id.clone(),
+                slot,
+                kind: declared.kind,
+                unit: Some(declared.unit.clone()),
+                values: values.clone(),
+            }));
+        }
+        Ok(DecisionGrid {
+            order: DECISION_GRID_ORDER.to_string(),
+            axes,
+        })
     }
 
     /// A tensor-grid scan of the continuous box (times every discrete assignment) through the

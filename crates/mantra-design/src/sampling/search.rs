@@ -462,6 +462,71 @@ pub struct GridComparison {
     pub selected_minus_best: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skipped: Option<String>,
+    /// `comparators.retain_grid` only (issue #372): every candidate the comparator met.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid: Option<SamplingTimeGrid>,
+}
+
+/// The grid comparator's candidates, kept (issue #372): one axis per searched time, each at the
+/// comparator's interior times, and every candidate at its row-major index over the axes (the last
+/// axis fastest, [`crate::DECISION_GRID_ORDER`]). Only ordered selections are candidates (times
+/// within one endpoint sequence strictly increase), so an index the list does not hold is not a
+/// design; each candidate held is a value or a named reason it has none.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SamplingTimeGrid {
+    /// Always [`crate::DECISION_GRID_ORDER`].
+    pub order: String,
+    pub axes: Vec<SamplingTimeAxis>,
+    pub candidates: Vec<SamplingGridCandidate>,
+}
+
+/// A searched time: its group and sample, and the times it takes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SamplingTimeAxis {
+    pub group: String,
+    pub sample: String,
+    pub values: Vec<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SamplingGridCandidate {
+    /// The candidate's row-major index over the axes.
+    pub index: usize,
+    #[serde(flatten)]
+    pub state: SamplingGridState,
+}
+
+/// A candidate's criterion (the design's aggregate value, the one the comparator ranks), or why
+/// it has none.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum SamplingGridState {
+    Evaluated {
+        value: f64,
+    },
+    /// The design breaks a window, spacing, horizon or budget constraint; never evaluated.
+    Infeasible {
+        reason: String,
+    },
+    NotEvaluable {
+        reason: String,
+    },
+}
+
+impl SamplingTimeGrid {
+    /// The value index on each axis of candidate `index`.
+    pub fn coordinates(&self, index: usize) -> Vec<usize> {
+        let mut rest = index;
+        let mut out = vec![0; self.axes.len()];
+        for (k, axis) in self.axes.iter().enumerate().rev() {
+            out[k] = rest % axis.values.len();
+            rest /= axis.values.len();
+        }
+        out
+    }
 }
 
 /// Exhaustive search over `grid_points` equally spaced interior times of the horizon for every
@@ -473,6 +538,7 @@ pub(crate) fn grid_comparator(
     sizes: &DesignPoint,
     grid_points: usize,
     limit: usize,
+    retain: bool,
 ) -> GridComparison {
     let mut out = GridComparison {
         grid_points,
@@ -484,6 +550,7 @@ pub(crate) fn grid_comparator(
         best_value: None,
         selected_minus_best: None,
         skipped: None,
+        grid: None,
     };
     let Ok(chart) = space.chart(branch) else {
         out.skipped = Some("the branch has no chart".into());
@@ -514,6 +581,18 @@ pub(crate) fn grid_comparator(
     let mut best: Option<(f64, DesignPoint)> = None;
     let mut index = vec![0usize; searched.len()];
     let n = axis.len();
+    let mut grid = retain.then(|| SamplingTimeGrid {
+        order: crate::DECISION_GRID_ORDER.to_string(),
+        axes: searched
+            .iter()
+            .map(|&(g, s)| SamplingTimeAxis {
+                group: space.groups[g].id.clone(),
+                sample: space.groups[g].samples[s].id.clone(),
+                values: axis.clone(),
+            })
+            .collect(),
+        candidates: Vec::new(),
+    });
     loop {
         // Only strictly increasing selections within a group's endpoint sequence are candidates.
         let mut point = template.clone();
@@ -536,15 +615,35 @@ pub(crate) fn grid_comparator(
                 out.best_value = None;
                 return out;
             }
-            if space.check(&point, false).is_err() {
+            let state = if let Err(error) = space.check(&point, false) {
                 out.infeasible += 1;
+                SamplingGridState::Infeasible {
+                    reason: error.to_string(),
+                }
             } else {
                 out.evaluated += 1;
-                match problem.evaluate(&point, &[], false).value {
-                    Some(v) if best.as_ref().is_none_or(|b| v > b.0) => best = Some((v, point)),
-                    Some(_) => {}
-                    None => out.not_evaluable += 1,
+                let evaluation = problem.evaluate(&point, &[], false);
+                match evaluation.value {
+                    Some(v) => {
+                        if best.as_ref().is_none_or(|b| v > b.0) {
+                            best = Some((v, point));
+                        }
+                        SamplingGridState::Evaluated { value: v }
+                    }
+                    None => {
+                        out.not_evaluable += 1;
+                        SamplingGridState::NotEvaluable {
+                            reason: evaluation
+                                .message
+                                .unwrap_or_else(|| "the design is not evaluable".into()),
+                        }
+                    }
                 }
+            };
+            if let Some(grid) = grid.as_mut() {
+                let at = index.iter().fold(0, |at, &i| at * n + i);
+                grid.candidates
+                    .push(SamplingGridCandidate { index: at, state });
             }
         }
         // Next index (odometer).
@@ -555,6 +654,7 @@ pub(crate) fn grid_comparator(
                     out.best_value = Some(v);
                     out.best = Some(space.to_named(&p, "grid_best"));
                 }
+                out.grid = grid;
                 return out;
             }
             k -= 1;

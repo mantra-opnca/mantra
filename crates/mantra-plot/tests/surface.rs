@@ -8,7 +8,7 @@ use mantra_explore::{ExplorationReport, PointRecord};
 use mantra_plot::surface::{
     surface, SampleState, SurfaceAxes, SurfaceGridSource, SurfaceRequest, SurfaceSample,
 };
-use mantra_plot::surface_sources::{decision_surface, exploration_surface};
+use mantra_plot::surface_sources::{decision_surface, exploration_surface, sampling_surface};
 use mantra_plot::*;
 use mantra_plot_render::{render_svg, RenderSettings};
 use mantra_plot_spec::theme::resolve;
@@ -412,7 +412,7 @@ fn a_decision_criterion_over_its_declared_grid_is_the_same_kind_of_surface() {
     bare.grid = None;
     assert_eq!(
         decision_surface(&bare, "auc", "dose", "interval", None, &[]).unwrap_err(),
-        "the decision report declares no grid: run the `enumerate` request with `declare_grid`"
+        "the decision report declares no grid: run an `enumerate` or `points_per_axis` `scan` request with `declare_grid`"
     );
 }
 
@@ -621,4 +621,112 @@ fn a_source_s_defaults_add_nothing_and_a_frame_is_named_only_where_declared() {
     )
     .unwrap_err();
     assert!(moved.contains("frame"), "{moved}");
+}
+
+/// The oral design fixture's three sampling times, searched with the grid comparator's candidates
+/// kept (issue #372).
+fn sampling_design(retain: bool) -> mantra_design::sampling::ExperimentalDesignReport {
+    let root = format!(
+        "{}/../../validation/design_sampling/fixtures",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let package: mantra_model::ModelPackage =
+        serde_json::from_slice(&std::fs::read(format!("{root}/oral.model.json")).unwrap()).unwrap();
+    let template: mantra_data::CanonicalEventDocument =
+        serde_json::from_slice(&std::fs::read(format!("{root}/oral.events.json")).unwrap())
+            .unwrap();
+    let subjects: Vec<String> = (1..=24).map(|i| format!("subject-{i}")).collect();
+    let request: mantra_design::sampling::ExperimentalDesignRequest =
+        serde_json::from_value(json!({
+            "schema_version": mantra_design::sampling::EXPERIMENTAL_DESIGN_REQUEST_SCHEMA,
+            "information": {"operator": {"kind": "individual_expected_fim_at_eta_zero", "step": 1e-6},
+                            "local_point": {"coordinates": [
+                                {"label": "log_CL", "natural_value": 4.0},
+                                {"label": "log_V", "natural_value": 20.0},
+                                {"label": "log_Ka", "natural_value": 1.2}]}},
+            "design": {"horizon": {"start": 0.0, "end": 24.0},
+                       "groups": [{"id": "all", "subjects": subjects, "samples": [
+                           {"id": "early", "time": 2.0}, {"id": "mid", "time": 6.0},
+                           {"id": "late", "time": 12.0}]}]},
+            "search": {"starts": 1, "seed": 7, "max_iterations": 40, "gradient_tolerance": 1e-6,
+                       "start_spread": 1.0,
+                       "comparators": {"grid_points": 7, "grid_limit": 20000, "euclidean": false,
+                                       "retain_grid": retain}}
+        }))
+        .unwrap();
+    mantra_design::sampling::run_experimental_design(
+        &package,
+        &template,
+        &request,
+        &mantra_model::RuntimePolicy::default(),
+    )
+    .unwrap()
+}
+
+/// Issue #372: a design's criterion over two searched times, the third held, each sample its
+/// kept candidate's value at that candidate's times, and a selection out of order a hole that
+/// says it is not a design. Fails under: an index read with the axes' digits reversed (a value
+/// at another candidate's times), an out-of-order cell drawn or filled, or a missing hold accepted.
+#[test]
+fn a_design_grid_s_criterion_over_two_searched_times_is_a_surface() {
+    let report = sampling_design(true);
+    let comparison = report
+        .search
+        .as_ref()
+        .unwrap()
+        .grid_comparator
+        .as_ref()
+        .unwrap();
+    let grid = comparison.grid.as_ref().unwrap();
+    let mid = grid.axes[1].values[3];
+    let source = sampling_surface(&report, "early", "all:late", &[("mid".into(), mid)]).unwrap();
+    assert_eq!(source.samples.len(), 49);
+    assert_eq!(source.axes.x.label(), "early");
+    assert_eq!(source.axes.y.label(), "late");
+    let mut finite = 0;
+    for s in &source.samples {
+        let index: usize = s.id.trim_start_matches("candidate ").parse().unwrap();
+        let at = grid.coordinates(index);
+        assert_eq!(grid.axes[0].values[at[0]], s.x);
+        assert_eq!(grid.axes[1].values[at[1]], mid);
+        assert_eq!(grid.axes[2].values[at[2]], s.y);
+        let kept = grid.candidates.iter().find(|c| c.index == index);
+        match (&s.state, kept.map(|c| &c.state)) {
+            (
+                SampleState::Finite(v),
+                Some(mantra_design::sampling::SamplingGridState::Evaluated { value }),
+            ) => {
+                assert_eq!(v.to_bits(), value.to_bits());
+                finite += 1;
+            }
+            (SampleState::Excluded(reason), None) => {
+                assert!(!(s.x < mid && mid < s.y), "{index} is ordered");
+                assert!(reason.starts_with("not a design"), "{reason}");
+            }
+            (state, kept) => panic!("candidate {index}: {state:?} for {kept:?}"),
+        }
+    }
+    // Three interior times below the held one and three above: nine designs.
+    assert_eq!(finite, 9);
+    let figure = surface(&source.title, &source, &SurfaceRequest::default()).unwrap();
+    assert!(
+        figure.problems(&[]).is_empty(),
+        "{:?}",
+        figure.problems(&[])
+    );
+    assert!(figure
+        .notes
+        .iter()
+        .any(|n| n == "40 grid points are selections out of order, not designs"));
+    assert_eq!(
+        sampling_surface(&report, "early", "late", &[]).unwrap_err(),
+        format!(
+            "the grid's searched time `all:mid` is neither plotted nor held: hold it at one of {:?}",
+            grid.axes[1].values
+        )
+    );
+    assert_eq!(
+        sampling_surface(&sampling_design(false), "early", "late", &[]).unwrap_err(),
+        "the grid comparator kept no grid: run the search with `comparators.retain_grid`"
+    );
 }

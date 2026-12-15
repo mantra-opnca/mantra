@@ -902,7 +902,7 @@ fn an_exploration_s_objective_and_a_decision_criterion_are_drawn_as_surfaces() {
                 "--hold",
                 "heavy",
             ],
-            "--hold takes `decision=value`",
+            "--hold takes `axis=value`",
         ),
     ] {
         let mut all = vec!["plot", "surface", report.as_str()];

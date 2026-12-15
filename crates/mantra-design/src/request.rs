@@ -708,6 +708,12 @@ pub struct ScanSpec {
     pub scrambled_sobol: Option<SobolScanSpec>,
     #[serde(default = "default_max_candidates")]
     pub max_candidates: usize,
+    /// Write the grid the candidates span into the report (`DecisionReport::grid`, issue #372):
+    /// the discrete decisions' slots, then the continuous ones at their nodes, row-major with the
+    /// last axis fastest, so a reader draws a criterion over them without rebuilding the product.
+    /// A tensor grid only: refused with `scrambled_sobol`, whose points are not a grid.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub declare_grid: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
