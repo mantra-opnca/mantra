@@ -35,7 +35,8 @@ pub struct RunTrace {
 type SharedError = Box<dyn FnMut(f64) -> f64>;
 
 /// One accepted step of a diffsol-driven `generic_ode` solve (issue #34): the absolute time it
-/// reached and the step size it took to reach it.
+/// reached and the length of the step that reached it (that time less the previous accepted
+/// time, or less the restart point after a rollback), never the solver's proposal for the next.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OdeStep {
     pub time: f64,

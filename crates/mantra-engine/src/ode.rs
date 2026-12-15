@@ -1094,7 +1094,12 @@ where
         };
         match stopped {
             diffsol::OdeSolverStopReason::TstopReached => {
-                crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
+                // The step taken, never `h`: unarmed (#424), `h` is the next step's proposal
+                // before a stop time shortens it.
+                crate::step_trace::record_ode_step(
+                    base_time + solver.state().t,
+                    solver.state().t - previous,
+                );
                 let y = solver.solution()?;
                 watch_accepted(&*y, base_time + solver.state().t);
                 require_finite_step(&*y, base_time + solver.state().t)?;
@@ -1108,7 +1113,12 @@ where
                 break;
             }
             diffsol::OdeSolverStopReason::InternalTimestep => {
-                crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
+                // The step taken, never `h`: unarmed (#424), `h` is the next step's proposal
+                // before a stop time shortens it.
+                crate::step_trace::record_ode_step(
+                    base_time + solver.state().t,
+                    solver.state().t - previous,
+                );
                 let y = solver.solution()?;
                 watch_accepted(&*y, base_time + solver.state().t);
                 require_finite_step(&*y, base_time + solver.state().t)?;
@@ -1223,7 +1233,12 @@ where
         };
         match stopped {
             diffsol::OdeSolverStopReason::TstopReached => {
-                crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
+                // The step taken, never `h`: unarmed (#424), `h` is the next step's proposal
+                // before a stop time shortens it.
+                crate::step_trace::record_ode_step(
+                    base_time + solver.state().t,
+                    solver.state().t - previous,
+                );
                 let y_step = solver.solution()?;
                 watch_accepted(&*y_step, base_time + solver.state().t);
                 require_finite_step(&*y_step, base_time + solver.state().t)?;
@@ -1261,7 +1276,12 @@ where
                 break;
             }
             diffsol::OdeSolverStopReason::InternalTimestep => {
-                crate::step_trace::record_ode_step(base_time + solver.state().t, solver.state().h);
+                // The step taken, never `h`: unarmed (#424), `h` is the next step's proposal
+                // before a stop time shortens it.
+                crate::step_trace::record_ode_step(
+                    base_time + solver.state().t,
+                    solver.state().t - previous,
+                );
                 let y_step = solver.solution()?;
                 watch_accepted(&*y_step, base_time + solver.state().t);
                 require_finite_step(&*y_step, base_time + solver.state().t)?;

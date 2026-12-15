@@ -46,6 +46,19 @@ fn collecting_steps_changes_no_prediction_and_sees_every_step_in_time_order() {
     assert!(steps.len() > 10);
     assert!(steps.windows(2).all(|w| w[0].time <= w[1].time));
     assert!(steps.iter().all(|s| s.step > 0.0));
+    // Each step is the one taken, the gap from the time before (issue #424: unarmed, the solver's
+    // `h` after the step before a dose is its proposal before the dose shortens it, up to forty
+    // times longer). Fails under: the record reading `h` again.
+    for w in steps.windows(2) {
+        let gap = w[1].time - w[0].time;
+        assert!(
+            (w[1].step - gap).abs() <= 1e-9 * w[1].time.max(1.0),
+            "a step of {} recorded at {} after {}",
+            w[1].step,
+            w[1].time,
+            w[0].time
+        );
+    }
     // Off outside the collector.
     let ((), outside) = traced_ode_steps(|| ());
     assert!(outside.is_empty());
