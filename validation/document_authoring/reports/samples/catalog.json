@@ -798,8 +798,8 @@
           "argument": "request"
         }
       ],
-      "fields": 456,
-      "described_fields": 372
+      "fields": 458,
+      "described_fields": 374
     },
     {
       "key": "surface-exploration-request",
@@ -927,8 +927,8 @@
           "argument": "request"
         }
       ],
-      "fields": 480,
-      "described_fields": 367
+      "fields": 481,
+      "described_fields": 368
     },
     {
       "key": "parameter-uncertainty-request",
@@ -1768,7 +1768,7 @@
     {
       "keyword": "description",
       "supported": true,
-      "nodes": 6069,
+      "nodes": 6072,
       "entries": 60
     },
     {
@@ -1876,7 +1876,7 @@
     {
       "keyword": "type",
       "supported": true,
-      "nodes": 10195,
+      "nodes": 10198,
       "entries": 60
     },
     {

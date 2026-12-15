@@ -358,14 +358,14 @@ The matrix comes from `mantra document schemas --format json`.
 | input | 60 | 0 | 0 | 0 | 60 |
 | legacy | 0 | 0 | 2 | 0 | 2 |
 | output | 0 | 0 | 111 | 0 | 111 |
-| record | 0 | 0 | 21 | 0 | 21 |
+| record | 0 | 0 | 22 | 0 | 22 |
 | stream_header | 0 | 0 | 2 | 0 | 2 |
 | stream_row | 0 | 0 | 3 | 0 | 3 |
-| all | 65 | 1 | 140 | 0 | 206 |
+| all | 65 | 1 | 141 | 0 | 207 |
 <!-- coverage-summary:end -->
 
 <!-- descriptions:start -->
-Of the 65 contracts built here, 14 describe every field. Over all 206 contracts, 21151 of 38936 fields carry a description.
+Of the 65 contracts built here, 14 describe every field. Over all 207 contracts, 21220 of 39050 fields carry a description.
 <!-- descriptions:end -->
 
 The contracts that are inputs. "Owner layers" lists the checks the contract's owner adds after
@@ -409,13 +409,13 @@ The `execution` layer is never run here; only the consumer runs.
 | `derived-metric-request` | input | generic | typed | none | `metrics --request` | 243 of 277 |
 | `simulation-draws` | input | generic | typed | none | `simulate --supplied-draws` | 1 of 9 |
 | `output-trace-request` | input | generic | typed | none | `outputs --request`; `fit --output-trace-request` | 57 of 114 |
-| `decision-request` | input | generic | typed | none | `design --request` | 372 of 456 |
+| `decision-request` | input | generic | typed | none | `design --request` | 374 of 458 |
 | `surface-exploration-request` | input | generic | typed | none | `explore --request`; `qsp profile --exploration` | 296 of 377 |
 | `unit-definitions` | input | generic | typed | none | `* --unit-definitions` | 13 of 16 |
 | `population-prior` | both | generic | typed, context | model | `fit --population-prior`; `prior check --request`; `prior predictive --request` | 74 of 149 |
 | `global-search-request` | input | generic | typed | none | `fit --search-request` | 72 of 116 |
 | `local-sensitivity-request` | input | generic | typed | none | `explore-sensitivity --request` | 308 of 408 |
-| `experimental-design-request` | input | generic | typed | none | `design-sampling --request` | 367 of 480 |
+| `experimental-design-request` | input | generic | typed | none | `design-sampling --request` | 368 of 481 |
 | `parameter-uncertainty-request` | input | generic | typed | none | `uncertainty --request`; `fit --uncertainty-request` | 4 of 24 |
 | `sir-request` | input | generic | typed | none | `sir --request` | 19 of 43 |
 | `held-parameter-request` | input | generic | typed | none | `* --held-request` | 5 of 13 |
@@ -451,11 +451,11 @@ The `execution` layer is never run here; only the consumer runs.
 <!-- coverage-authorable:end -->
 
 <!-- coverage-rest:start -->
-<details><summary>The 140 read-only contracts</summary>
+<details><summary>The 141 read-only contracts</summary>
 
 | Contract | Role | Why it is not built here | Owner layers | Described fields |
 |---|---|---|---|---:|
-| `progress-event` | stream_row | a line of a stream a command writes | typed | 18 of 26 |
+| `progress-event` | stream_row | a line of a stream a command writes | typed | 26 of 36 |
 | `composition-stage-record` | output | a command writes it | typed | 8 of 11 |
 | `composition-record` | output | a command writes it | typed | 232 of 300 |
 | `data-binding-report` | output | a command writes it | typed | 19 of 65 |
@@ -501,7 +501,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `derived-metric-report` | output | a command writes it | typed | 368 of 510 |
 | `model-event-trace` | output | a command writes it | typed | 29 of 70 |
 | `output-trace-report` | output | a command writes it | typed | 81 of 184 |
-| `decision-report` | output | a command writes it | typed | 450 of 669 |
+| `decision-report` | output | a command writes it | typed | 458 of 683 |
 | `decision-sensitivity-report` | output | a command writes it | typed | 12 of 28 |
 | `surface-exploration-report` | output | a command writes it | typed | 68 of 200 |
 | `surface-exploration-point` | stream_row | a line of a stream a command writes | typed | 15 of 33 |
@@ -513,11 +513,11 @@ The `execution` layer is never run here; only the consumer runs.
 | `global-search-stream` | stream_header | a line of a stream a command writes | typed | 2 of 6 |
 | `local-sensitivity-report` | output | a command writes it | typed | 18 of 54 |
 | `output-trace-sensitivity-report` | output | a command writes it | typed | 66 of 151 |
-| `experimental-design-report` | output | a command writes it | typed | 207 of 545 |
+| `experimental-design-report` | output | a command writes it | typed | 213 of 559 |
 | `design-comparison-certificate` | output | a command writes it | typed | 21 of 50 |
 | `simulation-report` | output | a command writes it | typed | 38 of 92 |
-| `parameter-uncertainty-report` | output | a command writes it | typed | 105 of 313 |
-| `sir-report` | output | a command writes it | typed | 248 of 809 |
+| `parameter-uncertainty-report` | output | a command writes it | typed | 110 of 327 |
+| `sir-report` | output | a command writes it | typed | 253 of 823 |
 | `occasion-parameter-uncertainty-report` | output | a command writes it | typed | 100 of 291 |
 | `simulation-report-with-parameter-uncertainty` | output | a command writes it | typed | 38 of 113 |
 | `group-parameter-uncertainty-report` | output | a command writes it | typed | 101 of 285 |
@@ -587,6 +587,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `model-map-v1alpha1` | legacy | a read-only migration input | typed | 28 of 44 |
 | `model-map-tables-v1alpha1` | legacy | a read-only migration input | typed | 9 of 62 |
 | `model-review` | output | a command writes it | typed | 57 of 112 |
+| `status-snapshot` | record | a command keeps it | typed | 34 of 45 |
 | `document-check` | output | a command writes it | typed | 25 of 30 |
 | `document-view` | output | a command writes it | typed | 91 of 175 |
 | `document-catalog` | output | a command writes it | typed | 19 of 36 |
@@ -605,37 +606,37 @@ keyword would make its contract `refused`, with the keyword and its pointer name
 <!-- vocabulary:start -->
 | Keyword | Supported | Schema nodes | Contracts |
 |---|---|---:|---:|
-| `$defs` | yes | 203 | 203 |
-| `$id` | yes | 206 | 206 |
-| `$ref` | yes | 10665 | 203 |
-| `$schema` | yes | 206 | 206 |
-| `additionalProperties` | yes | 8538 | 201 |
-| `anyOf` | yes | 2278 | 141 |
-| `const` | yes | 8514 | 203 |
+| `$defs` | yes | 204 | 204 |
+| `$id` | yes | 207 | 207 |
+| `$ref` | yes | 10681 | 204 |
+| `$schema` | yes | 207 | 207 |
+| `additionalProperties` | yes | 8558 | 202 |
+| `anyOf` | yes | 2285 | 142 |
+| `const` | yes | 8554 | 204 |
 | `default` | yes | 1249 | 97 |
-| `description` | yes | 21812 | 206 |
-| `enum` | yes | 909 | 144 |
-| `format` | yes | 9056 | 187 |
-| `format:double` | yes | 5828 | 158 |
+| `description` | yes | 21918 | 207 |
+| `enum` | yes | 913 | 145 |
+| `format` | yes | 9095 | 188 |
+| `format:double` | yes | 5840 | 159 |
 | `format:int32` | yes | 50 | 35 |
 | `format:int64` | yes | 2 | 2 |
 | `format:int8` | yes | 7 | 4 |
-| `format:uint` | yes | 2545 | 148 |
-| `format:uint32` | yes | 147 | 40 |
-| `format:uint64` | yes | 466 | 103 |
+| `format:uint` | yes | 2549 | 148 |
+| `format:uint32` | yes | 148 | 41 |
+| `format:uint64` | yes | 488 | 104 |
 | `format:uint8` | yes | 11 | 8 |
-| `items` | yes | 4136 | 192 |
-| `maxItems` | yes | 117 | 42 |
+| `items` | yes | 4150 | 193 |
+| `maxItems` | yes | 121 | 44 |
 | `maximum` | yes | 18 | 10 |
-| `minItems` | yes | 117 | 42 |
-| `minimum` | yes | 3176 | 174 |
-| `oneOf` | yes | 2163 | 180 |
+| `minItems` | yes | 121 | 44 |
+| `minimum` | yes | 3203 | 175 |
+| `oneOf` | yes | 2168 | 181 |
 | `patternProperties` | yes | 9 | 5 |
 | `prefixItems` | yes | 49 | 19 |
-| `properties` | yes | 9232 | 206 |
-| `required` | yes | 8946 | 206 |
-| `title` | yes | 221 | 206 |
-| `type` | yes | 42776 | 206 |
+| `properties` | yes | 9254 | 207 |
+| `required` | yes | 8965 | 207 |
+| `title` | yes | 223 | 207 |
+| `type` | yes | 42950 | 207 |
 | `unevaluatedProperties` | yes | 2 | 2 |
 | `uniqueItems` | yes | 1 | 1 |
 <!-- vocabulary:end -->

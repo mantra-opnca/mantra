@@ -5509,6 +5509,22 @@
       "metric": "positive_definite",
       "draws": null,
       "d_ofv": null
+    },
+    "held": {
+      "schema_version": "mantra.held-parameter-request/v1alpha1",
+      "held": [
+        {
+          "kind": "random_effect_group",
+          "block": "IIV",
+          "effects": [
+            "BM1",
+            "BM2",
+            "BM3",
+            "PROG",
+            "SEV"
+          ]
+        }
+      ]
     }
   },
   "boundary_diagnostics": [],
@@ -17935,11 +17951,11 @@
         "typical_value": 4.295793594243001,
         "omega": 0.4472135954999579,
         "intrinsic_riemannian_dispersion": 0.4472135954999579,
-        "conventional_integration_cv_percent": 47.05345451294407,
+        "conventional_integration_cv_percent": 47.05345451294411,
         "conventional_delta_cv_percent": 44.721359549995796,
-        "natural_mean": 4.747586150413025,
-        "natural_variance": 4.990323907944369,
-        "natural_standard_deviation": 2.2339032897474254,
+        "natural_mean": 4.747586150413024,
+        "natural_variance": 4.990323907944376,
+        "natural_standard_deviation": 2.2339032897474267,
         "provenance": {
           "chart": "log_positive",
           "quadrature_method": "Gauss-Hermite (Golub-Welsch)",
@@ -17954,9 +17970,9 @@
         "typical_value": 4.295793594243001,
         "omega": 0.4,
         "intrinsic_riemannian_dispersion": 0.4,
-        "conventional_integration_cv_percent": 41.6546361155406,
+        "conventional_integration_cv_percent": 41.654636115540605,
         "conventional_delta_cv_percent": 40.0,
-        "natural_mean": 4.653577646044374,
+        "natural_mean": 4.653577646044373,
         "natural_variance": 3.7575141013574047,
         "natural_standard_deviation": 1.9384308348139236,
         "provenance": {
@@ -17973,11 +17989,11 @@
         "typical_value": 4.295793594243001,
         "omega": 0.37416573867739417,
         "intrinsic_riemannian_dispersion": 0.37416573867739417,
-        "conventional_integration_cv_percent": 38.7651646271786,
+        "conventional_integration_cv_percent": 38.7651646271787,
         "conventional_delta_cv_percent": 37.416573867739416,
-        "natural_mean": 4.607273774805078,
-        "natural_variance": 3.1898576659773,
-        "natural_standard_deviation": 1.7860172636280143,
+        "natural_mean": 4.607273774805076,
+        "natural_variance": 3.189857665977314,
+        "natural_standard_deviation": 1.7860172636280183,
         "provenance": {
           "chart": "log_positive",
           "quadrature_method": "Gauss-Hermite (Golub-Welsch)",
@@ -17992,9 +18008,9 @@
         "typical_value": 4.295793594243001,
         "omega": 0.5263838903310016,
         "intrinsic_riemannian_dispersion": 0.5263838903310016,
-        "conventional_integration_cv_percent": 56.5041510480501,
+        "conventional_integration_cv_percent": 56.50415104805011,
         "conventional_delta_cv_percent": 52.63838903310016,
-        "natural_mean": 4.934129726000803,
+        "natural_mean": 4.934129726000802,
         "natural_variance": 7.772877719825335,
         "natural_standard_deviation": 2.787988113286234,
         "provenance": {
@@ -18014,7 +18030,7 @@
         "conventional_integration_cv_percent": 76.66867403148613,
         "conventional_delta_cv_percent": 67.9966763893648,
         "natural_mean": 5.413055441337716,
-        "natural_variance": 17.22347801502579,
+        "natural_variance": 17.223478015025798,
         "natural_standard_deviation": 4.150117831462836,
         "provenance": {
           "chart": "log_positive",
@@ -18030,11 +18046,11 @@
         "typical_value": 21.130852618987106,
         "omega": 0.30545497996759186,
         "intrinsic_riemannian_dispersion": 0.30545497996759186,
-        "conventional_integration_cv_percent": 31.272038050956212,
+        "conventional_integration_cv_percent": 31.272038050956315,
         "conventional_delta_cv_percent": 30.545497996759185,
-        "natural_mean": 22.1399917426327,
-        "natural_variance": 47.93660588106161,
-        "natural_standard_deviation": 6.9236266422346615,
+        "natural_mean": 22.139991742632695,
+        "natural_variance": 47.936605881061894,
+        "natural_standard_deviation": 6.923626642234682,
         "provenance": {
           "chart": "log_positive",
           "quadrature_method": "Gauss-Hermite (Golub-Welsch)",

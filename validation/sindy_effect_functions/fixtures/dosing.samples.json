@@ -27,7 +27,7 @@
  "teacher": {
   "kind": "rational_polynomial_expansion",
   "model_hash": "006a1a4a3242622e4db35905a289844725ab5c653d7784de5e7aa27f8f03ace2",
-  "fit_digest": "sha256:fe88e79152007fca7b51b25ef51a7ec05ff3cea2a86f072f27b730e9d886fc4d",
+  "fit_digest": "sha256:188ef592b416423e43a7a9a31465562367ce9bd709bb9490edb0de1f3241f0fa",
   "events_digest": "4f629082a8d2f0e6fdb4f94490660d7a3b92c06d95f5806ab32e4cf0e4aaa053",
   "latent": "typical",
   "cross_fitting": {

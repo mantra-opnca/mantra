@@ -27,11 +27,11 @@
      "status": "completed",
      "failure": null,
      "seconds": {
-      "teacher_fits": 1.006,
-      "sample": 0.054,
-      "propose": 1.613,
-      "refit": 1.82,
-      "total": 4.526
+      "teacher_fits": 1.598,
+      "sample": 0.126,
+      "propose": 2.012,
+      "refit": 2.397,
+      "total": 6.24
      },
      "fits": {
       "planned": 27,
@@ -441,11 +441,11 @@
      "status": "completed",
      "failure": null,
      "seconds": {
-      "teacher_fits": 1.113,
-      "sample": 0.056,
-      "propose": 4.916,
-      "refit": 1.4,
-      "total": 7.517
+      "teacher_fits": 1.694,
+      "sample": 0.09,
+      "propose": 5.767,
+      "refit": 2.01,
+      "total": 9.667
      },
      "fits": {
       "planned": 24,
@@ -826,13 +826,13 @@
   "supports": 5811,
   "sampled": 6,
   "sampled_failed": 0,
-  "sampled_seconds": 1.346,
-  "seconds_per_refit": 0.2244023264987239,
-  "enumeration_seconds": 1304.0019192840846,
+  "sampled_seconds": 1.669,
+  "seconds_per_refit": 0.27812321519013494,
+  "enumeration_seconds": 1616.1740034698742,
   "extrapolated": true,
   "threads": 4
  },
  "mode": "smoke",
- "head": "e6de0f13d68a2f1b85cc2c2957784d4e1decd2d2",
- "working_tree_dirty": true
+ "head": "242057fc9d1c3f19ea0b7fb542df4110791a9936",
+ "working_tree_dirty": false
 }

@@ -1542,8 +1542,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 26,
-        "described_fields": 18
+        "fields": 36,
+        "described_fields": 26
       },
       {
         "key": "model-composition",
@@ -2570,8 +2570,8 @@
         "consumers": [
           "design --request"
         ],
-        "fields": 456,
-        "described_fields": 372
+        "fields": 458,
+        "described_fields": 374
       },
       {
         "key": "decision-report",
@@ -2583,8 +2583,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 669,
-        "described_fields": 450
+        "fields": 683,
+        "described_fields": 458
       },
       {
         "key": "decision-sensitivity-report",
@@ -2822,8 +2822,8 @@
         "consumers": [
           "design-sampling --request"
         ],
-        "fields": 480,
-        "described_fields": 367
+        "fields": 481,
+        "described_fields": 368
       },
       {
         "key": "experimental-design-report",
@@ -2835,8 +2835,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 545,
-        "described_fields": 207
+        "fields": 559,
+        "described_fields": 213
       },
       {
         "key": "design-comparison-certificate",
@@ -2892,8 +2892,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 313,
-        "described_fields": 105
+        "fields": 327,
+        "described_fields": 110
       },
       {
         "key": "sir-request",
@@ -2920,8 +2920,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 809,
-        "described_fields": 248
+        "fields": 823,
+        "described_fields": 253
       },
       {
         "key": "held-parameter-request",
@@ -4303,6 +4303,19 @@
         "described_fields": 57
       },
       {
+        "key": "status-snapshot",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 45,
+        "described_fields": 34
+      },
+      {
         "key": "document-check",
         "role": "output",
         "authoring": "read_only",
@@ -4432,44 +4445,44 @@
       {
         "keyword": "$defs",
         "supported": true,
-        "nodes": 203,
-        "entries": 203
+        "nodes": 204,
+        "entries": 204
       },
       {
         "keyword": "$id",
         "supported": true,
-        "nodes": 206,
-        "entries": 206
+        "nodes": 207,
+        "entries": 207
       },
       {
         "keyword": "$ref",
         "supported": true,
-        "nodes": 10665,
-        "entries": 203
+        "nodes": 10681,
+        "entries": 204
       },
       {
         "keyword": "$schema",
         "supported": true,
-        "nodes": 206,
-        "entries": 206
+        "nodes": 207,
+        "entries": 207
       },
       {
         "keyword": "additionalProperties",
         "supported": true,
-        "nodes": 8538,
-        "entries": 201
+        "nodes": 8558,
+        "entries": 202
       },
       {
         "keyword": "anyOf",
         "supported": true,
-        "nodes": 2278,
-        "entries": 141
+        "nodes": 2285,
+        "entries": 142
       },
       {
         "keyword": "const",
         "supported": true,
-        "nodes": 8514,
-        "entries": 203
+        "nodes": 8554,
+        "entries": 204
       },
       {
         "keyword": "default",
@@ -4480,26 +4493,26 @@
       {
         "keyword": "description",
         "supported": true,
-        "nodes": 21812,
-        "entries": 206
+        "nodes": 21918,
+        "entries": 207
       },
       {
         "keyword": "enum",
         "supported": true,
-        "nodes": 909,
-        "entries": 144
+        "nodes": 913,
+        "entries": 145
       },
       {
         "keyword": "format",
         "supported": true,
-        "nodes": 9056,
-        "entries": 187
+        "nodes": 9095,
+        "entries": 188
       },
       {
         "keyword": "format:double",
         "supported": true,
-        "nodes": 5828,
-        "entries": 158
+        "nodes": 5840,
+        "entries": 159
       },
       {
         "keyword": "format:int32",
@@ -4522,20 +4535,20 @@
       {
         "keyword": "format:uint",
         "supported": true,
-        "nodes": 2545,
+        "nodes": 2549,
         "entries": 148
       },
       {
         "keyword": "format:uint32",
         "supported": true,
-        "nodes": 147,
-        "entries": 40
+        "nodes": 148,
+        "entries": 41
       },
       {
         "keyword": "format:uint64",
         "supported": true,
-        "nodes": 466,
-        "entries": 103
+        "nodes": 488,
+        "entries": 104
       },
       {
         "keyword": "format:uint8",
@@ -4546,14 +4559,14 @@
       {
         "keyword": "items",
         "supported": true,
-        "nodes": 4136,
-        "entries": 192
+        "nodes": 4150,
+        "entries": 193
       },
       {
         "keyword": "maxItems",
         "supported": true,
-        "nodes": 117,
-        "entries": 42
+        "nodes": 121,
+        "entries": 44
       },
       {
         "keyword": "maximum",
@@ -4564,20 +4577,20 @@
       {
         "keyword": "minItems",
         "supported": true,
-        "nodes": 117,
-        "entries": 42
+        "nodes": 121,
+        "entries": 44
       },
       {
         "keyword": "minimum",
         "supported": true,
-        "nodes": 3176,
-        "entries": 174
+        "nodes": 3203,
+        "entries": 175
       },
       {
         "keyword": "oneOf",
         "supported": true,
-        "nodes": 2163,
-        "entries": 180
+        "nodes": 2168,
+        "entries": 181
       },
       {
         "keyword": "patternProperties",
@@ -4594,26 +4607,26 @@
       {
         "keyword": "properties",
         "supported": true,
-        "nodes": 9232,
-        "entries": 206
+        "nodes": 9254,
+        "entries": 207
       },
       {
         "keyword": "required",
         "supported": true,
-        "nodes": 8946,
-        "entries": 206
+        "nodes": 8965,
+        "entries": 207
       },
       {
         "keyword": "title",
         "supported": true,
-        "nodes": 221,
-        "entries": 206
+        "nodes": 223,
+        "entries": 207
       },
       {
         "keyword": "type",
         "supported": true,
-        "nodes": 42776,
-        "entries": 206
+        "nodes": 42950,
+        "entries": 207
       },
       {
         "keyword": "unevaluatedProperties",
