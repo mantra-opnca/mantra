@@ -10,12 +10,15 @@
 //! whose Hessians keeps its factor, read under searches capped at one step; the fit itself runs
 //! with its searches let run, so the fit is quiet and only the reader has anything to say. The
 //! single-level case is the checked-in `validation/geometric_uncertainty` fit, read the same way.
+//!
+//! The same reports say when their expected-information metric counted a censored record as a
+//! reported value (issue #53).
 
 #[path = "../../support/indefinite_start.rs"]
 mod indefinite_start;
 
 use indefinite_start::{capped, Layout, LAYOUTS};
-use mantra_data::{compile_events, load_event_document, SegmentedPopulation};
+use mantra_data::{compile_events, load_event_document, EventKind, SegmentedPopulation};
 use mantra_fit::group_chain_fit::{fit_trust_region_group_chain, GroupChainFitConfig};
 use mantra_fit::group_chain_uncertainty::{
     estimate_group_chain_parameter_uncertainty, GroupChainParameterUncertaintyRequest,
@@ -25,7 +28,8 @@ use mantra_fit::group_occasion_fit::{fit_trust_region_group_occasion, GroupOccas
 use mantra_fit::occasion_fit::{
     fit_trust_region_occasion, OccasionFitConfig, OccasionInnerTreatment,
 };
-use mantra_fit::uncertainty::{DofvQualificationPolicy, UncertaintyDrawRequest};
+use mantra_fit::uncertainty::{DofvQualificationPolicy, MetricOperator, UncertaintyDrawRequest};
+use mantra_fit::OptimizerKind;
 use mantra_fit::{
     estimate_group_occasion_parameter_uncertainty, estimate_group_parameter_uncertainty,
     estimate_occasion_parameter_uncertainty, estimate_parameter_uncertainty,
@@ -52,12 +56,25 @@ fn draws() -> Option<UncertaintyDrawRequest> {
 /// The uncertainty report of `layout`'s ordinary blocks, fitted with searches let run and read
 /// under `policy`.
 fn structured_report(layout: Layout, policy: &RuntimePolicy) -> Value {
+    structured_report_of(
+        layout,
+        &indefinite_start::ordinary_population(layout),
+        policy,
+        8,
+    )
+}
+
+fn structured_report_of(
+    layout: Layout,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    max_iterations: usize,
+) -> Value {
     let package = indefinite_start::package(layout);
     let plan = package.compile().unwrap();
-    let population = indefinite_start::ordinary_population(layout);
     let fit_policy = capped(400);
     let fit = FitConfig {
-        max_iterations: 8,
+        max_iterations,
         ..FitConfig::default()
     };
     let d_ofv = Some(DofvQualificationPolicy::default());
@@ -66,7 +83,7 @@ fn structured_report(layout: Layout, policy: &RuntimePolicy) -> Value {
         Layout::Occasion => value(
             fit_trust_region_occasion(
                 &plan,
-                &population,
+                population,
                 &fit_policy,
                 &OccasionFitConfig {
                     fit,
@@ -81,7 +98,7 @@ fn structured_report(layout: Layout, policy: &RuntimePolicy) -> Value {
                 estimate_occasion_parameter_uncertainty(
                     &package,
                     &fit,
-                    &population,
+                    population,
                     policy,
                     &OccasionParameterUncertaintyRequest {
                         draws: draws(),
@@ -95,7 +112,7 @@ fn structured_report(layout: Layout, policy: &RuntimePolicy) -> Value {
         Layout::Group => value(
             fit_trust_region_group(
                 &plan,
-                &population,
+                population,
                 &fit_policy,
                 &GroupFitConfig {
                     fit,
@@ -106,7 +123,7 @@ fn structured_report(layout: Layout, policy: &RuntimePolicy) -> Value {
                 estimate_group_parameter_uncertainty(
                     &package,
                     &fit,
-                    &population,
+                    population,
                     policy,
                     &GroupParameterUncertaintyRequest {
                         draws: draws(),
@@ -120,7 +137,7 @@ fn structured_report(layout: Layout, policy: &RuntimePolicy) -> Value {
         Layout::GroupOccasion => value(
             fit_trust_region_group_occasion(
                 &plan,
-                &population,
+                population,
                 &fit_policy,
                 &GroupOccasionFitConfig {
                     fit,
@@ -131,7 +148,7 @@ fn structured_report(layout: Layout, policy: &RuntimePolicy) -> Value {
                 estimate_group_occasion_parameter_uncertainty(
                     &package,
                     &fit,
-                    &population,
+                    population,
                     policy,
                     &GroupOccasionParameterUncertaintyRequest {
                         draws: draws(),
@@ -145,7 +162,7 @@ fn structured_report(layout: Layout, policy: &RuntimePolicy) -> Value {
         Layout::GroupChain => value(
             fit_trust_region_group_chain(
                 &plan,
-                &population,
+                population,
                 &fit_policy,
                 &GroupChainFitConfig {
                     fit,
@@ -156,7 +173,7 @@ fn structured_report(layout: Layout, policy: &RuntimePolicy) -> Value {
                 estimate_group_chain_parameter_uncertainty(
                     &package,
                     &fit,
-                    &population,
+                    population,
                     policy,
                     &GroupChainParameterUncertaintyRequest {
                         draws: draws(),
@@ -279,6 +296,99 @@ fn structured_uncertainty_draws_whose_searches_converge_say_nothing_new() {
         let report = structured_report(layout, &capped(400));
         assert_quiet(&report, &format!("{layout:?}"));
     }
+}
+
+const CENSORED: &str = "censored_records_counted_as_reported";
+
+/// The first `count` observations of `population`, each now known only to lie below its value.
+fn censor(mut population: SegmentedPopulation, count: usize) -> SegmentedPopulation {
+    let observed = population
+        .subjects
+        .iter_mut()
+        .flat_map(|subject| &mut subject.events)
+        .filter_map(|record| match record.event {
+            EventKind::Observation { value } => Some((&mut record.event, value)),
+            _ => None,
+        });
+    let mut changed = 0;
+    for (event, value) in observed.take(count) {
+        *event = EventKind::left_censored(value);
+        changed += 1;
+    }
+    assert_eq!(changed, count);
+    population
+}
+
+fn finding<'a>(report: &'a Value, code: &str) -> Option<&'a Value> {
+    report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|diagnostic| diagnostic["code"] == code)
+}
+
+/// Issue #53: every structured report's metric weights a censored record as a reported value, so
+/// the report names how many it did that to; without one it says nothing. These fits are not
+/// qualified anyway; that the finding unqualifies a report is held by the occasion and group
+/// fitters' heavy round trips.
+#[test]
+fn a_structured_report_over_censored_records_counts_them() {
+    for layout in LAYOUTS {
+        let population = indefinite_start::ordinary_population(layout);
+        let quiet = structured_report_of(layout, &population, &capped(400), 8);
+        assert!(finding(&quiet, CENSORED).is_none(), "{layout:?}");
+        let report = structured_report_of(layout, &censor(population, 2), &capped(400), 8);
+        let named = finding(&report, CENSORED).unwrap_or_else(|| panic!("{layout:?}"));
+        assert_eq!(named["context"]["censored_records"], "2", "{layout:?}");
+        assert_eq!(named["status"], "warning", "{layout:?}");
+    }
+}
+
+/// The single-level operators differ: the expected blocks count a censored record as reported,
+/// the observed Hessian (the default) reads the censored likelihood itself.
+#[test]
+fn only_the_expected_single_level_metric_is_unqualified_by_a_censored_record() {
+    let (package, _, population) = single_level();
+    let policy = RuntimePolicy::default();
+    let report = |population: &SegmentedPopulation, metric_operator| {
+        let fit = mantra_fit::fit_with_optimizer(
+            OptimizerKind::Rtr,
+            &package.compile().unwrap(),
+            population,
+            &policy,
+            &FitConfig::default(),
+        )
+        .unwrap();
+        serde_json::to_value(
+            estimate_parameter_uncertainty(
+                &package,
+                &fit,
+                population,
+                &policy,
+                &ParameterUncertaintyRequest {
+                    metric_operator,
+                    ..ParameterUncertaintyRequest::default()
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap()
+    };
+    let expected = MetricOperator::ExpectedBlockProductInformation;
+    let control = report(&population, expected);
+    assert_eq!(control["qualification"]["qualified"], true);
+    assert!(finding(&control, CENSORED).is_none());
+
+    let censored = censor(population, 1);
+    let named = report(&censored, expected);
+    assert_eq!(named["qualification"]["qualified"], false);
+    let context = &finding(&named, CENSORED).unwrap()["context"];
+    assert_eq!(context["censored_records"], "1");
+    assert_eq!(context["subjects_with_censored_records"], "1");
+
+    let observed = report(&censored, MetricOperator::FullObservedLaplaceHessian);
+    assert_eq!(observed["qualification"]["qualified"], true);
+    assert!(finding(&observed, CENSORED).is_none());
 }
 
 #[test]

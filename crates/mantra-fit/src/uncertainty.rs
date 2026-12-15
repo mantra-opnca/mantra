@@ -13,9 +13,9 @@ use crate::geometric_uncertainty::{
 };
 use crate::metric_spectrum::{MetricOutcome, MetricSpectrum};
 use crate::uncertainty_pipeline::{
-    d_ofv_assessment_for, draw_approximation, draw_qualification, matrix_summaries, qualified,
-    sampling_stream, simulate_draws, unqualified_diagnostics, RegularizedField,
-    COVARIANCE_APPROXIMATION,
+    censored_records_finding, d_ofv_assessment_for, draw_approximation, draw_qualification,
+    matrix_summaries, qualified, sampling_stream, simulate_draws, unqualified_diagnostics,
+    RegularizedField, COVARIANCE_APPROXIMATION,
 };
 use crate::FitResult;
 use mantra_data::SegmentedPopulation;
@@ -1514,7 +1514,16 @@ pub fn estimate_parameter_uncertainty(
         });
     // A Monte Carlo metric (issue #54) qualifies nothing: its spectrum is an estimate's.
     let monte_carlo = request.metric_operator.is_monte_carlo();
+    // An observed Hessian reads the censored likelihood itself.
+    let censored = match request.metric_operator {
+        MetricOperator::ExpectedBlockProductInformation => {
+            censored_records_finding(&model, population)
+        }
+        MetricOperator::FullObservedLaplaceHessian
+        | MetricOperator::CompleteDataLouisInformation { .. } => None,
+    };
     let qualified = !monte_carlo
+        && censored.is_none()
         && conditional_on_network_weights.is_none()
         && qualified(
             fit_qualified,
@@ -1530,6 +1539,7 @@ pub fn estimate_parameter_uncertainty(
         &spectrum,
         block_evaluations.as_ref(),
     );
+    diagnostics.extend(censored);
     if let Some(condition) = &conditional_on_network_weights {
         diagnostics.push(Diagnostic {
             code: "conditional_on_network_weights".into(),

@@ -176,6 +176,13 @@ joint conditional mode through the same factor of `V` as the variance blocks
 `variance_component_and_mean_information_contribution`; the reduced, block-diagonal Fisher
 information), never `J^T R^-1 J` at latent = 0, which is conditional on the effects and reported
 `CL` up to fifteen times too precise; the fit's own metric (`FixedEffectMetric`) keeps that block.
+That metric weights a censored record as a reported value, so over censored records its covariance is too
+small (standard errors about half the exact ones at 60% below the limit, issue #53's
+`validation/laplace_information`): every report built on it, which is every structured fit's and the
+single-level `ExpectedBlockProductInformation` operator's, names the count
+(`censored_records_counted_as_reported`, `uncertainty_pipeline::censored_records_finding`) and is not
+qualified. The single-level default, the observed Hessian, reads the censored likelihood itself, and SIR
+weights by it. A censoring-aware expected information is #51, whose arrival removes the finding.
 The occasion report covers a period-level block too (Rho one more covariance tier, where it
 refused one before). `validation/group_uncertainty`, `validation/iov_uncertainty` and
 `validation/model_events/structured` are the evidence.

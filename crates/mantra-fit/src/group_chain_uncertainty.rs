@@ -17,9 +17,9 @@ use crate::uncertainty::{
     UncertaintyProvider,
 };
 use crate::uncertainty_pipeline::{
-    compile_unheld_fit, d_ofv_assessment, draw_approximation, escalate_ridge, matrix_summaries,
-    run_uncertainty, sampling_stream, unqualified_diagnostics, RegularizedField, UncertaintyRun,
-    COVARIANCE_APPROXIMATION,
+    censored_records_finding, compile_unheld_fit, d_ofv_assessment, draw_approximation,
+    escalate_ridge, matrix_summaries, run_uncertainty, sampling_stream, unqualified_diagnostics,
+    RegularizedField, UncertaintyRun, COVARIANCE_APPROXIMATION,
 };
 use mantra_data::SegmentedPopulation;
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
@@ -309,21 +309,23 @@ fn estimate_group_chain_parameter_uncertainty_in_region(
         }
         None => None,
     };
+    let censored = censored_records_finding(&model, population);
     let qualified = run.qualified(
-        fit_qualified,
+        fit_qualified && censored.is_none(),
         posterior_local
             .as_ref()
             .map_or(spectrum.outcome, |posterior| {
                 posterior.metric_spectrum.outcome
             }),
     );
-    let diagnostics = unqualified_diagnostics(
+    let mut diagnostics = unqualified_diagnostics(
         qualified,
         "group_chain_parameter_uncertainty_unqualified",
         "group-chain parameter uncertainty did not satisfy every enabled fit, draw, and dOFV qualification condition",
         &spectrum,
         run.block_evaluations.as_ref(),
     );
+    diagnostics.extend(censored);
     let metric_provenance = field.provenance()?;
     let UncertaintyRun {
         fitted_point,

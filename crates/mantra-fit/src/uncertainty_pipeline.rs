@@ -21,11 +21,12 @@ use crate::uncertainty::{
     DofvQualificationPolicy, DrawConstruction, DrawCounts, DrawQualification, MatrixSummary,
     MetricRegularizationPolicy, ScaleSummary, UncertaintyDraw, UncertaintyDrawRequest,
 };
-use mantra_data::SegmentedPopulation;
+use mantra_data::{EventKind, SegmentedPopulation};
 use mantra_information::block_evaluations::{
     BlockEvaluation, BlockEvaluationReport, BlockEvaluations, BlockKind, BlockReader,
     ObjectiveEvaluation,
 };
+use mantra_information::classify_record_state;
 use mantra_manifolds::{LeviCivitaConnection, MetricTensor};
 use mantra_model::{ExecutableModelPlan, ModelPackage, ScientificModel};
 use mantra_types::{Diagnostic, Result, Status};
@@ -555,6 +556,56 @@ pub(crate) fn unqualified_diagnostics(
         diagnostics.extend(mantra_information::block_evaluations::diagnostics(&record));
     }
     diagnostics
+}
+
+/// The finding that an expected-information metric counted censored records as if their values
+/// had been reported, or `None` when it counted none.
+///
+/// The metric weights a record by its likelihood's `E[-d2 log f / d pred2]` over every value the
+/// record could have taken, whatever its limits, so a record below its limit carries a reported
+/// value's information and the covariance is too small. A report built on such a metric is not
+/// qualified. A plan whose metric is a Monte Carlo score outer product reads no such weight. SIR
+/// only proposes from the metric and weights by the censored likelihood, so it does not ask.
+pub(crate) fn censored_records_finding(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+) -> Option<Diagnostic> {
+    if model.uses_monte_carlo_information() {
+        return None;
+    }
+    let (mut scored, mut censored, mut subjects) = (0_usize, 0_usize, 0_usize);
+    for subject in &population.subjects {
+        let before = censored;
+        for record in &subject.events {
+            let (_, informative) = classify_record_state(&record.event);
+            scored += usize::from(informative);
+            censored += usize::from(matches!(
+                record.event,
+                EventKind::CensoredObservation { .. }
+                    | EventKind::AggregateObservation { value: None, .. }
+            ));
+        }
+        subjects += usize::from(censored > before);
+    }
+    (censored > 0).then(|| Diagnostic {
+        code: "censored_records_counted_as_reported".into(),
+        status: Status::Warning,
+        message: format!(
+            "the metric is an expected information that gives a censored record the weight of a \
+             reported value: {censored} of {scored} scored records, in {subjects} subject(s), are \
+             censored, so the covariance is too small, by more the larger that share, and the \
+             report is not qualified; no censoring-aware expected information is implemented \
+             (issue #51)"
+        ),
+        context: BTreeMap::from([
+            ("censored_records".into(), censored.to_string()),
+            ("scored_records".into(), scored.to_string()),
+            (
+                "subjects_with_censored_records".into(),
+                subjects.to_string(),
+            ),
+        ]),
+    })
 }
 
 pub(crate) fn draw_approximation(draw_request: Option<&UncertaintyDrawRequest>) -> Option<String> {

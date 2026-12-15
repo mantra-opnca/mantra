@@ -143,7 +143,8 @@ Numerical rules that have each cost a defect (issue; evidence under `validation/
   never a rank decision.
 - **Chart units** (#278): every chart coordinate has a unit, metric floors are applied in those
   units, and a collapsed variance is reported from the metric, never from a threshold on its number.
-- **Expected-information metrics** carry the random effects' variance in the fixed block (#330).
+- **Expected-information metrics** carry the random effects' variance in the fixed block (#330) and
+  count a censored record as a reported value: such a report names it and is unqualified (#53, #51).
 - **Uncertainty** (#106, #297, `uncertainty_failure`): every provider factors its metric with no
   ridge first and reports `metric_spectrum`; only a full-rank metric is qualified. A fit is never
   lost to its uncertainty (#323): the fit is kept with `uncertainty_unavailable`.

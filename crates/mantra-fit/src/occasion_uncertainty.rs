@@ -18,9 +18,9 @@ use crate::uncertainty::{
     UncertaintyProvider,
 };
 use crate::uncertainty_pipeline::{
-    compile_unheld_fit, d_ofv_assessment, draw_approximation, escalate_ridge, matrix_summaries,
-    run_uncertainty, sampling_stream, unqualified_diagnostics, RegularizedField, UncertaintyRun,
-    COVARIANCE_APPROXIMATION,
+    censored_records_finding, compile_unheld_fit, d_ofv_assessment, draw_approximation,
+    escalate_ridge, matrix_summaries, run_uncertainty, sampling_stream, unqualified_diagnostics,
+    RegularizedField, UncertaintyRun, COVARIANCE_APPROXIMATION,
 };
 use mantra_data::SegmentedPopulation;
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
@@ -317,21 +317,23 @@ fn estimate_occasion_parameter_uncertainty_in_region(
         }
         None => None,
     };
+    let censored = censored_records_finding(&model, population);
     let qualified = run.qualified(
-        fit_qualified,
+        fit_qualified && censored.is_none(),
         posterior_local
             .as_ref()
             .map_or(spectrum.outcome, |posterior| {
                 posterior.metric_spectrum.outcome
             }),
     );
-    let diagnostics = unqualified_diagnostics(
+    let mut diagnostics = unqualified_diagnostics(
         qualified,
         "occasion_parameter_uncertainty_unqualified",
         "occasion-aware parameter uncertainty did not satisfy every enabled fit, draw, and dOFV qualification condition",
         &spectrum,
         run.block_evaluations.as_ref(),
     );
+    diagnostics.extend(censored);
     let metric_provenance = field.provenance()?;
     let UncertaintyRun {
         fitted_point,
@@ -519,6 +521,32 @@ mod tests {
         assert_eq!(report.status, Status::Ok, "{:?}", report.diagnostics);
         assert!(report.qualification.qualified);
         assert!(report.qualification.d_ofv.as_ref().unwrap().cdf_adequate);
+
+        // Issue #53: the same fit read over one record known only to lie below its value. The
+        // metric weights it as a reported value, so the report says so and is not qualified.
+        let mut censored = population.clone();
+        let record = censored
+            .subjects
+            .iter_mut()
+            .flat_map(|subject| &mut subject.events)
+            .find(|record| matches!(record.event, mantra_data::EventKind::Observation { .. }))
+            .unwrap();
+        if let mantra_data::EventKind::Observation { value } = record.event {
+            record.event = mantra_data::EventKind::left_censored(value);
+        }
+        let unqualified = estimate_occasion_parameter_uncertainty(
+            &package,
+            &fit,
+            &censored,
+            &policy,
+            &OccasionParameterUncertaintyRequest::default(),
+        )
+        .unwrap();
+        assert!(!unqualified.qualification.qualified);
+        assert!(unqualified
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "censored_records_counted_as_reported"));
 
         let omega_index = report
             .parameters
