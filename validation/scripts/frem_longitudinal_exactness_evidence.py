@@ -26,7 +26,7 @@ REPORT = DIR / "reports/exactness.json"
 (DIR / "assets").mkdir(parents=True, exist_ok=True)
 REPORT.parent.mkdir(parents=True, exist_ok=True)
 subprocess.run(
-    ["cargo", "run", "-q", "--release", "-p", "mantra-frem", "--example",
+    [sys.executable, str(ROOT / "validation/scripts/release.py"), "run", "-p", "mantra-frem", "--example",
      "frem_longitudinal_exactness", "--", str(REPORT)],
     cwd=ROOT, check=True,
 )

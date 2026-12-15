@@ -21,6 +21,12 @@ beside what, and `--check-plan` (in `just check`) fails when the recipe gained, 
 until the plan is made again. `--serial` runs the recipe in its own order (the same evidence: the
 gate holds both to the committed reports).
 
+A study never calls cargo (issue #374): a package selection other than the prologue's is its own
+build of the engine, and a relink of `target/release/mantra` mid-run removes it while another study
+runs it. The prologue builds every binary, example and release test the studies name and writes their
+paths to a manifest; studies run them through `release.py`, which reads it from
+`MANTRA_VALIDATION_PREBUILT`. `--check-plan` fails on a cargo line in any study, recipe or script.
+
 Commands share the machine: each gets `RAYON_NUM_THREADS = cores // jobs`, and a thread count never
 changes a result (the execution layer's contract). Output goes to `target/validation-logs/NNN.log`, one
 per command; the first failing command stops new ones and the run exits non-zero naming it, with the
@@ -41,6 +47,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import evidence_provenance  # noqa: E402
+import release  # noqa: E402
 
 PLAN = "validation/dag.json"
 # Lines that bracket the run and run alone, in order: before the lanes, after them.
@@ -114,6 +121,46 @@ def unordered_hidden_reads(root, dumped, plan):
             earlier = [j for j in range(index) if layer in layers_of(nodes[j]["command"])]
             if earlier and earlier[-1] not in node["after"]:
                 out.append((node["command"], layer, nodes[earlier[-1]]["command"]))
+    return out
+
+
+# A cargo build, run or test in a study's command line or a script's argument list.
+CARGO_LINE = re.compile(r"\bcargo\s+(?:\+\S+\s+)?(?:-\S+\s+)*(?:build|run|test)\b")
+CARGO_LIST = re.compile(r"[\"']cargo[\"']\s*,\s*[\"'](?:build|run|test)[\"']")
+SCRIPT = re.compile(r"validation/[A-Za-z0-9_/]+\.py")
+JUST = re.compile(r"just ([a-z0-9-]+)")
+# The scripts that build or wrap cargo on the studies' behalf.
+CARGO_OWNERS = {"validation/scripts/build_validation_examples.py", "validation/scripts/release.py"}
+
+
+def raw_cargo(root, dumped, lines):
+    """(where, text) of each cargo build, run or test a study reaches: in its line, a recipe its line
+    calls (`just X`, transitively) or a script any of those lines runs (issue #374)."""
+    out, seen, scripts = [], set(), set()
+
+    def visit(where, text):
+        if CARGO_LINE.search(text):
+            out.append((where, text))
+        scripts.update(SCRIPT.findall(text))
+        for called in JUST.findall(text):
+            if called in seen or called not in dumped["recipes"]:
+                continue
+            seen.add(called)
+            try:
+                body = lines_of(dumped, called)
+            except SystemExit:
+                continue
+            for line in body:
+                visit(f"recipe `{called}`", line)
+
+    for line in lines:
+        visit("validation-serial", line)
+    for script in sorted(scripts - CARGO_OWNERS):
+        path = root / script
+        if path.is_file():
+            for number, text in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if CARGO_LIST.search(text):
+                    out.append((f"{script}:{number}", text.strip()))
     return out
 
 
@@ -297,6 +344,10 @@ def main():
     if unordered:
         sys.exit("\n".join(f"{PLAN}: `{line}` reads {layer} (its recipe or example names it) but does not wait for `{writer}`"
                            for line, layer, writer in unordered))
+    cargo = raw_cargo(root, dumped, [node["command"] for node in plan["nodes"]])
+    if cargo:
+        sys.exit("\n".join(f"run_validation: {where} calls cargo; run it through validation/scripts/release.py "
+                           f"(issue #374): {text}" for where, text in cargo))
     if arguments.check_plan:
         print(f"run_validation: {PLAN} matches the {len(lines)} lines of `{arguments.recipe}`")
         return
@@ -318,6 +369,10 @@ def main():
     try:
         took = run_sequence(root, shell, env, plan["prologue"], logs, stop, "prologue")
         print(f"prologue: {took / 60:.1f} min", flush=True)
+        manifest = root / release.MANIFEST
+        if not manifest.is_file():
+            sys.exit(f"run_validation: the prologue wrote no {release.MANIFEST}")
+        env[release.PREBUILT] = str(manifest)
         studies = time.monotonic()
         nodes = plan["nodes"]
         failures = [] if arguments.keep_going else None

@@ -93,7 +93,8 @@ def main():
         simulation_path = pathlib.Path(scratch) / "simulation.json"
         template_path.write_bytes((json.dumps(template, indent=2) + "\n").encode())
         subprocess.run([
-            "cargo", "run", "-q", "--release", "-p", "mantra-cli", "--", "simulate",
+            sys.executable, str(ROOT / "validation/scripts/release.py"), "run", "-p", "mantra-cli", "--bin", "mantra",
+            "--", "simulate",
             str(FIXTURES / "truth.model.json"), str(template_path), "--replicates", "1",
             "--seed", str(SEED), "--with-variability", "--output", str(simulation_path),
         ], cwd=ROOT, check=True)

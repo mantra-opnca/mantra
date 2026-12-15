@@ -62,6 +62,7 @@ check:
     python3 validation/scripts/test_check_denominator_conservation.py
     python3 validation/scripts/test_render_all.py
     python3 validation/scripts/test_run_on_demand.py
+    python3 validation/scripts/test_release.py
     python3 validation/scripts/test_coverage_ratchet.py
     python3 validation/scripts/coverage_ratchet.py . --check-crates
     python3 validation/scripts/test_code_harmonization_census.py
@@ -1051,7 +1052,7 @@ optimizer-invariance:
 # Writes only smoke-marked files (README.smoke.md, `*_smoke.json`, `*-smoke.png`), never the full
 # study's (issue #273, validation/scripts/evidence_tier.py).
 optimizer-invariance-smoke:
-    cargo build -q --release -p mantra-fit --example optimizer_invariance
+    python3 validation/scripts/release.py build -p mantra-fit --example optimizer_invariance
     python3 validation/scripts/optimizer_invariance_oracle.py .
     python3 validation/scripts/run_optimizer_invariance.py . smoke
     python3 validation/scripts/verify_optimizer_invariance.py . smoke
@@ -1262,7 +1263,7 @@ posterior-sampling-smoke:
 # an independent NumPy oracle recomputes the draw selection, every prediction, the effects' and
 # residuals' laws and every VPC statistic. Writes validation/posterior_predictive/. About a minute.
 posterior-predictive:
-    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/release.py build -p mantra-cli
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/posterior_predictive_evidence.py .
     python3 validation/scripts/render_posterior_predictive.py .
 
@@ -1272,7 +1273,7 @@ posterior-predictive:
 # the residual scale shared, and a fixed-support bootstrap. Writes validation/nonparametric/. About
 # half a minute.
 nonparametric:
-    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/release.py build -p mantra-cli
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/nonparametric_evidence.py .
     python3 validation/scripts/render_nonparametric.py .
 
@@ -1299,7 +1300,7 @@ nonparametric-pmetrics:
 # from the prior in NumPy and SciPy, every fit through `mantra fit`; writes the smoke-marked files of
 # validation/posterior_sbc/. Too small to test uniformity; about a minute.
 posterior-sbc-smoke:
-    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/release.py build -p mantra-cli
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/posterior_sbc.py . --mode smoke --workers 4
     python3 validation/scripts/render_posterior_sbc.py . --mode smoke
 
@@ -1309,7 +1310,7 @@ posterior-sbc-smoke:
 # predictive sparsity grid, and the calibration pipeline at eight replicates; writes the smoke-marked
 # files of validation/covariates_bayesian/. About four minutes.
 covariates-bayesian-smoke:
-    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/release.py build -p mantra-cli
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/covariates_bayesian_prior_grid.py .
     python3 validation/scripts/covariates_bayesian_study.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/covariates_bayesian_sbc.py . --mode smoke --workers 4
@@ -1536,7 +1537,7 @@ frem-longitudinal-exactness:
 # validation/frem/longitudinal/README.smoke.md. The full study is `just frem-longitudinal-recovery`
 # (on demand).
 frem-longitudinal-recovery-smoke:
-    cargo build --release -p mantra-cli
+    python3 validation/scripts/release.py build -p mantra-cli
     python3 validation/scripts/frem_weight_pk.py . --check
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_longitudinal_evidence.py . --mode smoke
     python3 validation/scripts/render_frem_longitudinal.py . --page recovery --mode smoke
@@ -1555,7 +1556,7 @@ frem-longitudinal-recovery:
 # identification of a sparse trajectory over every coordinate, and the overlap check in the
 # identifiability report. About 2 s. validation/covariate_trajectories/exactness/README.md.
 covariate-trajectories-exactness:
-    cargo build --release -p mantra-cli
+    python3 validation/scripts/release.py build -p mantra-cli
     python3 validation/scripts/covariate_trajectories_evidence.py . --page exactness
     python3 validation/scripts/render_covariate_trajectories.py . --page exactness
 
@@ -1565,7 +1566,7 @@ covariate-trajectories-exactness:
 # validation/covariate_trajectories/README.smoke.md. The full study is
 # `just covariate-trajectories-recovery` (on demand).
 covariate-trajectories-recovery-smoke:
-    cargo build --release -p mantra-cli
+    python3 validation/scripts/release.py build -p mantra-cli
     python3 validation/scripts/covariate_trajectories_data.py . --check
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/covariate_trajectories_evidence.py . --page recovery --mode smoke
     python3 validation/scripts/render_covariate_trajectories.py . --page recovery --mode smoke
@@ -1574,7 +1575,7 @@ covariate-trajectories-recovery-smoke:
 # scenarios, fitted through `mantra fit`. About 10 s. validation/parameter_relations/README.smoke.md;
 # the full study is `just parameter-relations` (on demand).
 parameter-relations-smoke:
-    cargo build --release -p mantra-cli
+    python3 validation/scripts/release.py build -p mantra-cli
     python3 validation/scripts/parameter_relations_evidence.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_parameter_relations.py . --mode smoke
     python3 validation/scripts/verify_parameter_relations.py . --mode smoke
@@ -1621,7 +1622,7 @@ model-events-objectives:
 # Replicated recovery of a switch instant that moves with the parameters (issue #303, Stage 7),
 # the smoke tier: one replicate per arm, validation/clocks/replicates/README.smoke.md. About 70 s.
 clocks-replicates-smoke:
-    cargo build --release -p mantra-cli
+    python3 validation/scripts/release.py build -p mantra-cli
     python3 validation/scripts/clocks_switch_replicates.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_clocks_replicates.py . --mode smoke
 
@@ -1646,7 +1647,7 @@ frem-categorical-exactness:
 # validation/frem/categorical/README.smoke.md. The full study is `just frem-categorical-recovery`
 # (on demand). About 20 s.
 frem-categorical-recovery-smoke:
-    cargo build --release -p mantra-cli
+    python3 validation/scripts/release.py build -p mantra-cli
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_categorical_evidence.py . --mode smoke
     python3 validation/scripts/render_frem_categorical.py . --page recovery --mode smoke
 
@@ -2023,7 +2024,7 @@ causal-er-gformula:
 # a short SIR uncertainty, `mantra mie-be` under each target against a NumPy closed form, the adversarial
 # table and the design evaluator's thread invariance and resume. About a minute; needs the release binary.
 mie-be-smoke:
-    cargo build --release -p mantra-cli
+    python3 validation/scripts/release.py build -p mantra-cli
     python3 validation/scripts/mie_bioequivalence_evidence.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mie_bioequivalence.py . --mode smoke
     python3 validation/scripts/render_mie_bioequivalence.py . --mode smoke
@@ -2071,7 +2072,7 @@ mie-be-nca:
     python3 validation/scripts/mie_bioequivalence_nca.py .
 
 causal-er-smoke:
-    cargo build --release -p mantra-cli
+    python3 validation/scripts/release.py build -p mantra-cli
     python3 validation/scripts/causal_er_evidence.py . --mode smoke
     python3 validation/scripts/causal_er_summary.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_causal_er.py . --mode smoke
@@ -2081,7 +2082,7 @@ causal-er-smoke:
 # Issue #195, the every-commit slice: the oracle's smaller tier and four replicates of one cell; writes
 # only the smoke-marked files and validation/critical_values/README.smoke.md. About 40 s.
 critical-values-smoke:
-    cargo build -q --release -p mantra-information --example critical_values_oracle
+    python3 validation/scripts/release.py build -p mantra-information --example critical_values_oracle
     python3 validation/scripts/critical_values_oracle.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/critical_values_evidence.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_critical_values.py . --mode smoke
@@ -2107,9 +2108,9 @@ identifiability-design:
 # scrambled-Sobol' convergence vs MC/LHS/SciPy, Sobol'-index calibration, gradient activity and the Fisher-radial audit; regenerates validation/explore/README.md, space_filling.md, sensitivity.md radial.md, projections.md, confounded.md, failures.md, two_axis.md, profile_oracle.md, evaluands.md, followups.md and local_sensitivity.md (parametric sensitivity curves and metric bars; eFAST comparator row in sensitivity.md). Under a minute; needs the release binary.
 explore:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_evidence.py .
-    cargo build --release -p mantra-explore --example sobol_points
+    python3 validation/scripts/release.py build -p mantra-explore --example sobol_points
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_space_filling.py .
-    cargo build --release -p mantra-explore --example sensitivity_calibration
+    python3 validation/scripts/release.py build -p mantra-explore --example sensitivity_calibration
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_sensitivity.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_radial.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/explore_projections.py .
@@ -2222,8 +2223,8 @@ validation-serial:
     # Issue #92: the matrix-exponential backend of mammillary_linear. The tests write the tables
     # they assert on; the CLI runs the four-peripheral fixture; the script asserts the README's
     # claims, renders its tables (the cost sweep from its on-demand report) and draws the figure.
-    MANTRA_MAMMILLARY_BACKEND_TABLE_DIR=$PWD/validation/mammillary/reports/matrix_exponential_backend cargo test -q --release -p mantra-engine --test mammillary_matrix_exponential_backend
-    MANTRA_MAMMILLARY_BACKEND_TABLE_DIR=$PWD/validation/mammillary/reports/matrix_exponential_backend cargo test -q --release -p mantra-engine --lib mammillary_exponential::tests
+    MANTRA_MAMMILLARY_BACKEND_TABLE_DIR=$PWD/validation/mammillary/reports/matrix_exponential_backend python3 validation/scripts/release.py test -p mantra-engine --test mammillary_matrix_exponential_backend
+    MANTRA_MAMMILLARY_BACKEND_TABLE_DIR=$PWD/validation/mammillary/reports/matrix_exponential_backend python3 validation/scripts/release.py test -p mantra-engine --lib -- mammillary_exponential::tests
     ./target/release/mantra inspect-model fixtures/mammillary_five_compartment.model.json --output validation/mammillary/reports/five_compartment_inspect.json
     ./target/release/mantra fit fixtures/mammillary_five_compartment.model.json fixtures/mammillary_five_compartment.events.json --max-iterations 100 --output validation/mammillary/reports/five_compartment_fit.json
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/mammillary_matrix_exponential_evidence.py .
@@ -2238,12 +2239,12 @@ validation-serial:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/mammillary_complex_evidence.py .
     # Issue #139: which checked-in generic_ode packages compilation proves affine in their state,
     # and why each of the rest is not; the README's survey tables and figure are rendered from it.
-    MANTRA_GENERIC_ODE_AFFINE_TABLE_DIR=$PWD/validation/generic_ode_affine/reports/backend cargo test -q --release -p mantra-engine --test generic_ode_exponential_backend
+    MANTRA_GENERIC_ODE_AFFINE_TABLE_DIR=$PWD/validation/generic_ode_affine/reports/backend python3 validation/scripts/release.py test -p mantra-engine --test generic_ode_exponential_backend
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_affine_evidence.py .
     ./target/release/mantra simulate fixtures/one_compartment_iv_initial_state.model.json fixtures/one_compartment_iv_initial_state.events.json --output validation/initial_state/reports/iv_initial_state_predictions.json
     ./target/release/examples/initial_state_occasion_baseline_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/verify_initial_state_occasion_baseline.py .
-    MANTRA_INITIAL_STATE_TABLE_DIR=$PWD/validation/initial_state/reports cargo test -q --release -p mantra-engine --test initial_state_error_table
+    MANTRA_INITIAL_STATE_TABLE_DIR=$PWD/validation/initial_state/reports python3 validation/scripts/release.py test -p mantra-engine --test initial_state_error_table
     python3 validation/scripts/verify_initial_state_error_tables.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_initial_state.py .
     python3 validation/scripts/generate_initial_state_population.py .
@@ -2266,8 +2267,8 @@ validation-serial:
     ./target/release/mantra uncertainty validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --fit-result validation/multi_endpoint/reports/fit.json --output validation/multi_endpoint/reports/uncertainty.json
     python3 validation/scripts/verify_multi_endpoint_stage2.py .
     ./target/release/mantra simulate validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.model.json validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.events.json --output validation/state_dependent_dosing/reports/predictions.json
-    MANTRA_STATE_DEPENDENT_TABLE_DIR=$PWD/validation/state_dependent_dosing/reports cargo test -q --release -p mantra-engine --test state_dependent_dosing_kernels --test state_dependent_dosing_occasion --test state_dependent_dosing_absorption --test state_dependent_dosing_occasion_timing
-    MANTRA_STATE_DEPENDENT_TABLE_DIR=$PWD/validation/state_dependent_dosing/reports cargo test -q --release -p mantra-fit --test state_reading_likelihood_recovery -- --ignored
+    MANTRA_STATE_DEPENDENT_TABLE_DIR=$PWD/validation/state_dependent_dosing/reports python3 validation/scripts/release.py test -p mantra-engine --test state_dependent_dosing_kernels --test state_dependent_dosing_occasion --test state_dependent_dosing_absorption --test state_dependent_dosing_occasion_timing
+    MANTRA_STATE_DEPENDENT_TABLE_DIR=$PWD/validation/state_dependent_dosing/reports python3 validation/scripts/release.py test -p mantra-fit --test state_reading_likelihood_recovery -- --ignored
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_state_dependent_dosing.py .
     ./target/release/mantra simulate fixtures/mammillary_k0ka.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_predictions.json
     ./target/release/mantra simulate fixtures/mammillary_k0ka_linked.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_linked_predictions.json
@@ -2293,7 +2294,7 @@ validation-serial:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_bounded_variability_declared.py .
     ./target/release/examples/multi_route_acceptance_matrix
     ./target/release/examples/multi_route_recovery_evidence
-    MANTRA_MULTI_ROUTE_TABLE_DIR=$PWD/validation/multi_route/reports cargo test -q --release -p mantra-identifiability --test design_ablations
+    MANTRA_MULTI_ROUTE_TABLE_DIR=$PWD/validation/multi_route/reports python3 validation/scripts/release.py test -p mantra-identifiability --test design_ablations
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_multi_route.py .
     # Issue #34: model composition. The block-diagonal Omega smoke slice (a few seconds), its
     # claims, and the README rendered from the committed on-demand reports.
@@ -2436,7 +2437,7 @@ validation-serial:
     ./target/release/mantra geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/curvature_geometry/fixtures/oral.curvature-request.json --output validation/curvature_geometry/reports/oral_curvature_report.json
     ./target/release/mantra geometry fixtures/one_compartment_michaelis_menten_multi_dose.model.json fixtures/one_compartment_michaelis_menten_multi_dose.events.json --request validation/curvature_geometry/fixtures/mm.curvature-request.json --output validation/curvature_geometry/reports/mm_curvature_report.json
     ./target/release/mantra geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/curvature_geometry/fixtures/oral.curvature-request.monte-carlo.json --output validation/curvature_geometry/reports/oral_curvature_report.monte_carlo.json
-    cargo run -q --release -p mantra-manifolds --example curvature_evidence > validation/curvature_geometry/reports/analytic_fixtures.json
+    python3 validation/scripts/release.py run -p mantra-manifolds --example curvature_evidence > validation/curvature_geometry/reports/analytic_fixtures.json
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/curvature_geometry_evidence.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/weak_direction_probes_evidence.py .
     python3 validation/scripts/plot_adjoint_laplace.py . --mode smoke
@@ -2710,7 +2711,7 @@ plotsets-evidence:
 # analysed by FREM and by a covariate search with base and refit, both starters rendered in a project and
 # every plotted value read back against the reports. About 10 s; part of `just validation`.
 covariate-plotset:
-    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/release.py build -p mantra-cli
     python3 validation/scripts/covariate_plotset_evidence.py .
     python3 validation/scripts/render_covariate_plotset.py .
 

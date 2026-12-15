@@ -133,14 +133,14 @@
    ]
   },
   {
-   "command": "MANTRA_MAMMILLARY_BACKEND_TABLE_DIR=$PWD/validation/mammillary/reports/matrix_exponential_backend cargo test -q --release -p mantra-engine --test mammillary_matrix_exponential_backend",
+   "command": "MANTRA_MAMMILLARY_BACKEND_TABLE_DIR=$PWD/validation/mammillary/reports/matrix_exponential_backend python3 validation/scripts/release.py test -p mantra-engine --test mammillary_matrix_exponential_backend",
    "seconds": 5.6,
    "after": [
     18
    ]
   },
   {
-   "command": "MANTRA_MAMMILLARY_BACKEND_TABLE_DIR=$PWD/validation/mammillary/reports/matrix_exponential_backend cargo test -q --release -p mantra-engine --lib mammillary_exponential::tests",
+   "command": "MANTRA_MAMMILLARY_BACKEND_TABLE_DIR=$PWD/validation/mammillary/reports/matrix_exponential_backend python3 validation/scripts/release.py test -p mantra-engine --lib -- mammillary_exponential::tests",
    "seconds": 448.4,
    "after": [
     19
@@ -168,7 +168,7 @@
    ]
   },
   {
-   "command": "MANTRA_GENERIC_ODE_AFFINE_TABLE_DIR=$PWD/validation/generic_ode_affine/reports/backend cargo test -q --release -p mantra-engine --test generic_ode_exponential_backend",
+   "command": "MANTRA_GENERIC_ODE_AFFINE_TABLE_DIR=$PWD/validation/generic_ode_affine/reports/backend python3 validation/scripts/release.py test -p mantra-engine --test generic_ode_exponential_backend",
    "seconds": 10.5,
    "after": []
   },
@@ -199,7 +199,7 @@
    ]
   },
   {
-   "command": "MANTRA_INITIAL_STATE_TABLE_DIR=$PWD/validation/initial_state/reports cargo test -q --release -p mantra-engine --test initial_state_error_table",
+   "command": "MANTRA_INITIAL_STATE_TABLE_DIR=$PWD/validation/initial_state/reports python3 validation/scripts/release.py test -p mantra-engine --test initial_state_error_table",
    "seconds": 0.3,
    "after": [
     28
@@ -354,14 +354,14 @@
    "after": []
   },
   {
-   "command": "MANTRA_STATE_DEPENDENT_TABLE_DIR=$PWD/validation/state_dependent_dosing/reports cargo test -q --release -p mantra-engine --test state_dependent_dosing_kernels --test state_dependent_dosing_occasion --test state_dependent_dosing_absorption --test state_dependent_dosing_occasion_timing",
+   "command": "MANTRA_STATE_DEPENDENT_TABLE_DIR=$PWD/validation/state_dependent_dosing/reports python3 validation/scripts/release.py test -p mantra-engine --test state_dependent_dosing_kernels --test state_dependent_dosing_occasion --test state_dependent_dosing_absorption --test state_dependent_dosing_occasion_timing",
    "seconds": 3.0,
    "after": [
     51
    ]
   },
   {
-   "command": "MANTRA_STATE_DEPENDENT_TABLE_DIR=$PWD/validation/state_dependent_dosing/reports cargo test -q --release -p mantra-fit --test state_reading_likelihood_recovery -- --ignored",
+   "command": "MANTRA_STATE_DEPENDENT_TABLE_DIR=$PWD/validation/state_dependent_dosing/reports python3 validation/scripts/release.py test -p mantra-fit --test state_reading_likelihood_recovery -- --ignored",
    "seconds": 75.0,
    "after": [
     51
@@ -530,7 +530,7 @@
    ]
   },
   {
-   "command": "MANTRA_MULTI_ROUTE_TABLE_DIR=$PWD/validation/multi_route/reports cargo test -q --release -p mantra-identifiability --test design_ablations",
+   "command": "MANTRA_MULTI_ROUTE_TABLE_DIR=$PWD/validation/multi_route/reports python3 validation/scripts/release.py test -p mantra-identifiability --test design_ablations",
    "seconds": 119.2,
    "after": [
     78
@@ -1237,7 +1237,7 @@
    ]
   },
   {
-   "command": "cargo run -q --release -p mantra-manifolds --example curvature_evidence > validation/curvature_geometry/reports/analytic_fixtures.json",
+   "command": "python3 validation/scripts/release.py run -p mantra-manifolds --example curvature_evidence > validation/curvature_geometry/reports/analytic_fixtures.json",
    "seconds": 0.1,
    "after": [
     191

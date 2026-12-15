@@ -33,8 +33,8 @@ oracle = json.loads((REP / "oracle.json").read_text())
 
 # Independent numpy generator -> replicate datasets, then the mantra fits of them (heavy test).
 subprocess.run([sys.executable, str(HERE / "design_sampling_independent_generator.py"), str(ROOT)], check=True)
-subprocess.run(["cargo", "test", "-q", "--release", "-p", "mantra-design", "--test", "sampling_design",
-                "an_independent_generator", "--", "--ignored"],
+subprocess.run([sys.executable, str(HERE / "release.py"), "test", "-p", "mantra-design", "--test", "sampling_design",
+                "--", "an_independent_generator", "--ignored"],
                check=True, cwd=ROOT, env={**__import__("os").environ, "MANTRA_WRITE_EVIDENCE": "1"})
 indep = json.loads((REP / "independent_generator_recovery.json").read_text())
 

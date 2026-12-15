@@ -60,7 +60,8 @@ def verify_fixture(pkg_name: str, events_name: str | None = None) -> dict[str, A
             mantra_cli = (
                 [str(prebuilt)]
                 if prebuilt.exists()
-                else ["cargo", "run", "-q", "--release", "-p", "mantra-cli", "--"]
+                else [sys.executable, str(repo_root / "validation/scripts/release.py"), "run", "-p", "mantra-cli",
+                      "--bin", "mantra", "--"]
             )
             sim_res = subprocess.run(
                 [
