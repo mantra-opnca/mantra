@@ -252,6 +252,21 @@ does not change what it computes: every stage gives the same bits (`validation/f
 `crates/mantra-fit/tests/first_order_allocations.rs` (in `just check`) counts the heap allocations
 of one sampler gradient on the calibration posterior and fails above the recorded count.
 
+## A `generic_ode` sensitivity solve's leaves (issue #411)
+
+A forward-sensitivity segment solve (`ode.rs`'s `solve_ode_segment`) calls its right-hand-side,
+Jacobian and sensitivity closures many times per step. Each call used to hand the tape its leaves
+as id-keyed maps. A plan whose right-hand side reads the event time or a smooth-imputed covariate
+also cloned the fixed map on every call, and such a plan takes its sensitivity products one
+parameter at a time, because #256's batched columns do not apply to it. The leaves are now resolved
+once per solve as slices in the tape's order (`IndexedLeaves`). A call writes the state, any
+time-dependent leaf and the seeded tangents in place and walks the tape through
+`ode_tape_forward_indexed`, which reads the same value from a slice as from a map, so no result
+moves. A tape leaf the maps lack keeps the map path, which names it on each call, and so does the
+sensitivity closure under transit dosing, whose forcing reads the maps.
+`indexed_leaves_walk_the_maps_bits` holds the slices to the maps' bits, and
+`validation/generic_ode_leaf_cost/` records the cost before and after.
+
 ## Model-triggered events (issue #194)
 
 A generated schedule is a function of the plan, the subject's canonical events and the parameters

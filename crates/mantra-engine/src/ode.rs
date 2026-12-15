@@ -2301,7 +2301,50 @@ fn solve_ode_segment(
     let rhs_state = RefCell::new(state_leaf_template(&rhs_compartments, 0));
     let rhs_smooth = smooth.clone();
     let rhs_infusion_rates = infusion_rates.clone();
+    // Issue #411: the same leaves as slices, written in place per call.
+    let rhs_leaves = RefCell::new(IndexedLeaves::new(
+        plan,
+        &compartment_ids,
+        &fixed_values,
+        &random_values,
+        smooth,
+        0,
+    ));
     let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
+        let forcing_at = |time: f64| {
+            sum_transit_forcing(
+                &rhs_transit_values,
+                0,
+                &rhs_transit_history,
+                dt_cutoff,
+                time,
+            )
+            .map(|value| value.value)
+            .unwrap_or(f64::NAN)
+        };
+        if let Some(leaves) = rhs_leaves.borrow_mut().as_mut() {
+            leaves.set_point(x, None, segment_start + t);
+            let ok = leaves.forward(&rhs_plan, x, None, n);
+            let forcing = forcing_at(segment_start + t);
+            for i in 0..n {
+                let base = if ok {
+                    rhs_plan
+                        .ode_tape_compartment(&leaves.scratch, i)
+                        .map(|value| value.value)
+                        .unwrap_or(f64::NAN)
+                } else {
+                    f64::NAN
+                };
+                y[i] = base
+                    + (rhs_infusion_rates[i]
+                        + if Some(i) == transit_index {
+                            forcing
+                        } else {
+                            0.0
+                        });
+            }
+            return;
+        }
         let mut state_map = rhs_state.borrow_mut();
         for (i, id) in rhs_compartments.iter().enumerate() {
             set_state_leaf(&mut state_map, id, x[i], None);
@@ -2327,15 +2370,7 @@ fn solve_ode_segment(
                 smooth_covariate_fixed_map(&fixed_map, &rhs_smooth, segment_start + t, 0);
             tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok()
         };
-        let forcing = sum_transit_forcing(
-            &rhs_transit_values,
-            0,
-            &rhs_transit_history,
-            dt_cutoff,
-            segment_start + t,
-        )
-        .map(|value| value.value)
-        .unwrap_or(f64::NAN);
+        let forcing = forcing_at(segment_start + t);
         for i in 0..n {
             let base = if ok {
                 rhs_plan
@@ -2388,11 +2423,34 @@ fn solve_ode_segment(
     });
     let jac_columns = sens_columns.clone();
     let jac_smooth = smooth.clone();
+    let jac_leaves = RefCell::new(IndexedLeaves::new(
+        plan,
+        &compartment_ids,
+        &fixed_values,
+        &random_values,
+        smooth,
+        1,
+    ));
     let jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
         if let Some(columns) = &jac_columns {
             if columns.try_jvp(x, v, y) {
                 return;
             }
+        }
+        if let Some(leaves) = jac_leaves.borrow_mut().as_mut() {
+            leaves.set_point(x, Some(v), segment_start + t);
+            let ok = leaves.forward(&jac_plan, x, Some(v), n);
+            for i in 0..n {
+                y[i] = if ok {
+                    jac_plan
+                        .ode_tape_compartment(&leaves.scratch, i)
+                        .map(|value| value.derivatives[0])
+                        .unwrap_or(f64::NAN)
+                } else {
+                    f64::NAN
+                };
+            }
+            return;
         }
         let mut state_map = jac_state.borrow_mut();
         for (i, id) in jac_compartments.iter().enumerate() {
@@ -2464,12 +2522,52 @@ fn solve_ode_segment(
     let sens_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let sens_transit_plan = plan.clone();
     let sens_transit_history = transit_history.clone();
+    // Issue #411: the same leaves as slices, seeded in place per call. A transit forcing resolves its parameters from the maps
+    // on every call, so that dosing keeps them.
+    let sens_leaves = RefCell::new(
+        (!matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. }))
+            .then(|| {
+                IndexedLeaves::new(
+                    plan,
+                    &compartment_ids,
+                    &fixed_values,
+                    &random_values,
+                    smooth,
+                    1,
+                )?
+                .with_seeds(
+                    plan,
+                    coordinate_of,
+                    &fixed_chart_derivative,
+                    &data_tangents,
+                )
+            })
+            .flatten(),
+    );
     let sens = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
         telemetry::record_native_sens_closure_call();
         if let Some(columns) = &sens_columns {
             if columns.try_column(x, v, y) {
                 return;
             }
+        }
+        if let Some(leaves) = sens_leaves.borrow_mut().as_mut() {
+            leaves.set_point(x, None, segment_start + t);
+            leaves.seed(v);
+            let ok = leaves.forward(&sens_plan, x, None, n);
+            // The map path adds a zero forcing outside transit dosing, which turns a `-0.0` into `+0.0`.
+            let no_forcing = 0.0;
+            for i in 0..n {
+                y[i] = if ok {
+                    sens_plan
+                        .ode_tape_compartment(&leaves.scratch, i)
+                        .map(|value| value.derivatives[0])
+                        .unwrap_or(f64::NAN)
+                } else {
+                    f64::NAN
+                } + no_forcing;
+            }
+            return;
         }
         let state_map: BTreeMap<SemanticId, ForwardValue> = sens_compartments
             .iter()
@@ -4762,6 +4860,174 @@ fn sens_pass(
             scratch: RefCell::new(Vec::new()),
         })
     })
+}
+
+/// How the sensitivity closure seeds one fixed leaf's tangent from a parameter direction `v`: the same expression the map path
+/// evaluates per id, resolved once.
+enum LeafSeed {
+    /// An optimization coordinate: `v[idx] * dp/dtheta`.
+    Coordinate(usize, f64),
+    /// A data slot that carries derivatives (issue #303, Stage 5): `sum_k tangent[k] * v[k]`.
+    Data(Vec<f64>),
+    /// No tangent, or a smooth leaf whose value is set at each call's time.
+    None,
+}
+
+/// The right-hand-side tape's leaves of one segment solve as slices in [`ExecutableModelPlan::ode_tape_leaf_ids`]'s order
+/// (issue #411), resolved once from the id maps the closures are handed. A call writes the state, the time-dependent leaves and
+/// the seeded tangents in place and looks up no id; the tape reads the same value from a slice as from a map
+/// (`ode_tape_forward_indexed`, issue #256), so every result keeps its bits. A smooth-imputed covariate or the event time takes
+/// its interpolated value at each call's time with a zero tangent, as `smooth_covariate_fixed_map` writes it.
+struct IndexedLeaves {
+    fixed: Vec<ForwardValue>,
+    random: Vec<ForwardValue>,
+    state: Vec<ForwardValue>,
+    /// The compartment each entry of `state` is the leaf of.
+    state_compartment: Vec<usize>,
+    /// Each smooth leaf of `fixed`, with its interpolator.
+    smooth: Vec<(usize, crate::covariates::SeriesInterpolator)>,
+    fixed_seed: Vec<LeafSeed>,
+    /// The coordinate of each entry of `random`, if it has one.
+    random_coordinate: Vec<Option<usize>>,
+    scratch: Vec<ForwardValue>,
+}
+
+impl IndexedLeaves {
+    /// `None` when the tape reads a leaf the maps do not hold: the map path then reports it per call, as it always has.
+    fn new(
+        plan: &ExecutableModelPlan,
+        compartments: &[SemanticId],
+        fixed: &BTreeMap<SemanticId, f64>,
+        random: &BTreeMap<SemanticId, f64>,
+        smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+        dimension: usize,
+    ) -> Option<Self> {
+        let (fixed_ids, random_ids, state_ids) = plan.ode_tape_leaf_ids()?;
+        let mut smooth_leaves = Vec::new();
+        let fixed_leaves = fixed_ids
+            .iter()
+            .enumerate()
+            .map(|(index, id)| {
+                if let Some(interpolator) = smooth.get(id) {
+                    smooth_leaves.push((index, interpolator.clone()));
+                    return Some(ForwardValue::constant(0.0, dimension));
+                }
+                fixed
+                    .get(id)
+                    .map(|value| ForwardValue::constant(*value, dimension))
+                    .or_else(|| {
+                        // An unset dose-input slot is no input (issue #197), as the map path reads it.
+                        mantra_model::is_dose_input_slot(id)
+                            .then(|| ForwardValue::constant(0.0, dimension))
+                    })
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let random_leaves = random_ids
+            .iter()
+            .map(|id| {
+                random
+                    .get(id)
+                    .map(|value| ForwardValue::constant(*value, dimension))
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let state_compartment = state_ids
+            .iter()
+            .map(|id| compartments.iter().position(|c| c == id))
+            .collect::<Option<Vec<_>>>()?;
+        Some(Self {
+            fixed: fixed_leaves,
+            random: random_leaves,
+            state: vec![ForwardValue::constant(0.0, dimension); state_compartment.len()],
+            state_compartment,
+            smooth: smooth_leaves,
+            fixed_seed: Vec::new(),
+            random_coordinate: Vec::new(),
+            scratch: Vec::new(),
+        })
+    }
+
+    /// Resolves how the sensitivity closure seeds each leaf's tangent, from the maps it seeds them from per call.
+    fn with_seeds(
+        mut self,
+        plan: &ExecutableModelPlan,
+        coordinate_of: &BTreeMap<SemanticId, usize>,
+        chart_derivative: &BTreeMap<SemanticId, f64>,
+        data_tangents: &BTreeMap<SemanticId, Vec<f64>>,
+    ) -> Option<Self> {
+        let (fixed_ids, random_ids, _) = plan.ode_tape_leaf_ids()?;
+        self.fixed_seed = fixed_ids
+            .iter()
+            .enumerate()
+            .map(|(index, id)| {
+                if self.smooth.iter().any(|(leaf, _)| *leaf == index) {
+                    return LeafSeed::None;
+                }
+                match coordinate_of.get(id) {
+                    Some(&idx) => {
+                        LeafSeed::Coordinate(idx, chart_derivative.get(id).copied().unwrap_or(1.0))
+                    }
+                    None => data_tangents
+                        .get(id)
+                        .map_or(LeafSeed::None, |tangent| LeafSeed::Data(tangent.clone())),
+                }
+            })
+            .collect();
+        self.random_coordinate = random_ids
+            .iter()
+            .map(|id| coordinate_of.get(id).copied())
+            .collect();
+        Some(self)
+    }
+
+    /// Writes the state `x` (and, for a directional pass, its tangent `v`) into the state leaves and every smooth leaf's value at
+    /// `t`.
+    fn set_point(&mut self, x: &V, tangent: Option<&V>, t: f64) {
+        for (leaf, &compartment) in self.state.iter_mut().zip(&self.state_compartment) {
+            leaf.value = x[compartment];
+            if let Some(v) = tangent {
+                leaf.derivatives[0] = v[compartment];
+            }
+        }
+        for (index, interpolator) in &self.smooth {
+            self.fixed[*index].value = interpolator.value_at(t);
+        }
+    }
+
+    /// Seeds every fixed and random leaf's tangent along the parameter direction `v`.
+    fn seed(&mut self, v: &V) {
+        for (leaf, seed) in self.fixed.iter_mut().zip(&self.fixed_seed) {
+            match seed {
+                LeafSeed::Coordinate(idx, chart) => leaf.derivatives[0] = v[*idx] * chart,
+                LeafSeed::Data(tangent) => {
+                    leaf.derivatives[0] = tangent.iter().enumerate().map(|(k, t)| t * v[k]).sum()
+                }
+                LeafSeed::None => leaf.derivatives[0] = 0.0,
+            }
+        }
+        for (leaf, coordinate) in self.random.iter_mut().zip(&self.random_coordinate) {
+            leaf.derivatives[0] = coordinate.map_or(0.0, |idx| v[idx]);
+        }
+    }
+
+    /// Walks the tape at the leaves as set. A state watch (issue #14) sees the point as [`tape_forward`] shows it: every
+    /// compartment's amount, when each compartment's leaf (the state `x`, with its tangent `v` if any) is finite.
+    fn forward(
+        &mut self,
+        plan: &ExecutableModelPlan,
+        x: &V,
+        tangent: Option<&V>,
+        n: usize,
+    ) -> bool {
+        let ok = plan
+            .ode_tape_forward_indexed(&self.fixed, &self.random, &self.state, &mut self.scratch)
+            .is_ok();
+        if crate::step_trace::is_watching()
+            && (0..n).all(|i| x[i].is_finite() && tangent.is_none_or(|v| v[i].is_finite()))
+        {
+            crate::step_trace::record_tape_evaluation((0..n).map(|i| x[i]), !ok);
+        }
+        ok
+    }
 }
 
 impl FirstOrderSensColumns {
@@ -14649,6 +14915,195 @@ mod tests {
     /// (`dCentral/dt = -(CL_i/V_i) * Central`), physically identical to
     /// `fixtures/one_compartment_iv_bolus`-style analytical fixtures, so the diffsol-backed
     /// prediction has a known closed form (`Dose * exp(-(CL/V) * t)`) to check against.
+    /// Issue #411: the segment closures' slices hold the maps' leaves. On a right-hand side that reads the event time, a walk
+    /// through [`IndexedLeaves`] gives the map walk's bits at every point: the value pass, a Jacobian direction, and the
+    /// sensitivity seeding of a parameter direction with a chart derivative, the time leaf set where the map path's clone sets
+    /// it with a zero tangent.
+    #[test]
+    fn indexed_leaves_walk_the_maps_bits() {
+        let plan = mantra_model::load_model_package(include_bytes!(
+            "../../../validation/clocks/fixtures/sine_elimination.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let compartments = generic_ode_kernel(&plan).unwrap().compartments.clone();
+        let n = compartments.len();
+        let (fixed_ids, random_ids, _) = plan.ode_tape_leaf_ids().unwrap();
+        let time = mantra_model::time_leaf_synthetic_id();
+        assert!(
+            fixed_ids.contains(&time),
+            "the fixture's right-hand side reads the time"
+        );
+        let smooth: BTreeMap<SemanticId, crate::covariates::SeriesInterpolator> = [(
+            time.clone(),
+            crate::covariates::SeriesInterpolator::event_time(),
+        )]
+        .into();
+        let fixed_values: BTreeMap<SemanticId, f64> = fixed_ids
+            .iter()
+            .filter(|id| **id != time)
+            .enumerate()
+            .map(|(i, id)| (id.clone(), 0.3 + 0.17 * i as f64))
+            .collect();
+        let random_values: BTreeMap<SemanticId, f64> =
+            random_ids.iter().map(|id| (id.clone(), -0.11)).collect();
+        let coordinate_of: BTreeMap<SemanticId, usize> = fixed_values
+            .keys()
+            .chain(random_values.keys())
+            .enumerate()
+            .map(|(i, id)| (id.clone(), i))
+            .collect();
+        let chart_derivative: BTreeMap<SemanticId, f64> = fixed_values
+            .iter()
+            .map(|(id, value)| (id.clone(), math::exp(*value)))
+            .collect();
+        let data_tangents = BTreeMap::new();
+        let d = coordinate_of.len();
+        let vector =
+            |values: Vec<f64>| <V as diffsol::Vector>::from_vec(values, Default::default());
+        let map_of = |values: &BTreeMap<SemanticId, f64>,
+                      width: usize|
+         -> BTreeMap<SemanticId, ForwardValue> {
+            values
+                .iter()
+                .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, width)))
+                .collect()
+        };
+        let bits = |values: Vec<f64>| values.into_iter().map(f64::to_bits).collect::<Vec<_>>();
+        let read = |scratch: &[ForwardValue], derivative: bool| {
+            (0..n)
+                .map(|i| {
+                    let value = plan.ode_tape_compartment(scratch, i).unwrap();
+                    if derivative {
+                        value.derivatives[0]
+                    } else {
+                        value.value
+                    }
+                })
+                .collect::<Vec<_>>()
+        };
+        let new = |width| {
+            IndexedLeaves::new(
+                &plan,
+                &compartments,
+                &fixed_values,
+                &random_values,
+                &smooth,
+                width,
+            )
+            .unwrap()
+        };
+        let mut value_pass = new(0);
+        let mut jacobian_pass = new(1);
+        let mut sensitivity_pass = new(1)
+            .with_seeds(&plan, &coordinate_of, &chart_derivative, &data_tangents)
+            .unwrap();
+        for (k, t) in [0.0, 0.7, 3.25, 11.0].into_iter().enumerate() {
+            let x = vector((0..n).map(|i| 40.0 / (1.0 + i as f64 + k as f64)).collect());
+            let v = vector((0..n).map(|i| 0.5 - 0.3 * i as f64).collect());
+            let w = vector(
+                (0..d)
+                    .map(|i| if i == k % d { 1.0 } else { 0.25 * i as f64 })
+                    .collect(),
+            );
+            let mut scratch = Vec::new();
+
+            let mut state = state_leaf_template(&compartments, 0);
+            for (i, id) in compartments.iter().enumerate() {
+                set_state_leaf(&mut state, id, x[i], None);
+            }
+            let fixed = smooth_covariate_fixed_map(&map_of(&fixed_values, 0), &smooth, t, 0);
+            tape_forward(
+                &plan,
+                &fixed,
+                &map_of(&random_values, 0),
+                &state,
+                &mut scratch,
+            )
+            .unwrap();
+            value_pass.set_point(&x, None, t);
+            assert!(value_pass.forward(&plan, &x, None, n));
+            assert_eq!(
+                bits(read(&scratch, false)),
+                bits(read(&value_pass.scratch, false))
+            );
+
+            let mut state = state_leaf_template(&compartments, 1);
+            for (i, id) in compartments.iter().enumerate() {
+                set_state_leaf(&mut state, id, x[i], Some(v[i]));
+            }
+            let fixed = smooth_covariate_fixed_map(&map_of(&fixed_values, 1), &smooth, t, 1);
+            tape_forward(
+                &plan,
+                &fixed,
+                &map_of(&random_values, 1),
+                &state,
+                &mut scratch,
+            )
+            .unwrap();
+            jacobian_pass.set_point(&x, Some(&v), t);
+            assert!(jacobian_pass.forward(&plan, &x, Some(&v), n));
+            assert_eq!(
+                bits(read(&scratch, true)),
+                bits(read(&jacobian_pass.scratch, true))
+            );
+
+            // The sensitivity closure's map path: every fixed and random entry seeded by its coordinate, the time inserted.
+            let mut fixed = map_of(&fixed_values, 1);
+            for (id, entry) in fixed.iter_mut() {
+                entry.derivatives[0] = w[coordinate_of[id]] * chart_derivative[id];
+            }
+            fixed.insert(time.clone(), ForwardValue::constant(t, 1));
+            let mut random = map_of(&random_values, 1);
+            for (id, entry) in random.iter_mut() {
+                entry.derivatives[0] = w[coordinate_of[id]];
+            }
+            let state: BTreeMap<SemanticId, ForwardValue> = compartments
+                .iter()
+                .enumerate()
+                .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 1)))
+                .collect();
+            tape_forward(&plan, &fixed, &random, &state, &mut scratch).unwrap();
+            sensitivity_pass.set_point(&x, None, t);
+            sensitivity_pass.seed(&w);
+            assert!(sensitivity_pass.forward(&plan, &x, None, n));
+            let expected = read(&scratch, true);
+            assert!(
+                expected.iter().any(|value| *value != 0.0),
+                "the direction moves the right-hand side"
+            );
+            assert_eq!(bits(expected), bits(read(&sensitivity_pass.scratch, true)));
+        }
+    }
+
+    /// Issue #411: a tape leaf the maps do not hold leaves the closures on the map path, which names it on each call.
+    #[test]
+    fn indexed_leaves_refuse_a_leaf_the_maps_lack() {
+        let plan = mantra_model::load_model_package(include_bytes!(
+            "../../../validation/clocks/fixtures/sine_elimination.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let compartments = generic_ode_kernel(&plan).unwrap().compartments.clone();
+        let (_, random_ids, _) = plan.ode_tape_leaf_ids().unwrap();
+        let random: BTreeMap<SemanticId, f64> =
+            random_ids.iter().map(|id| (id.clone(), 0.0)).collect();
+        // No smooth time leaf and no fixed values: the time and the parameters are missing.
+        assert!(IndexedLeaves::new(
+            &plan,
+            &compartments,
+            &BTreeMap::new(),
+            &random,
+            &BTreeMap::new(),
+            0
+        )
+        .is_none());
+    }
+
     fn one_compartment_generic_ode_model(cl: f64, v: f64) -> ExecutableModelPlan {
         one_compartment_generic_ode_scientific_model(cl, v)
             .compile()

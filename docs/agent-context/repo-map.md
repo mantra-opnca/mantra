@@ -23,7 +23,7 @@ crates/
                        or flattened loops tick a `Counter`; nothing reads it back, so no result moves.
                        A population search reports its generations, run stops and polishes
                        (`SearchEvent`), a library call its stages (`stage`), and a shared core
-                       names its iterations by its caller's `named_loop` (#417)
+                       names its iterations by its caller's `named_loop` (#417).
                        `recording` counts one run's work (#174): a `Recording` (and the engine's
                        `telemetry::Recorder`, `record`) is task context, so it reaches every worker the
                        run fans out to and nothing else; there is no process-global counting switch,
