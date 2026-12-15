@@ -280,3 +280,97 @@ fn fit_rejects_an_unresolvable_held_request() {
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("NOT_A_PARAMETER"));
 }
+
+/// Issue #421: a held fit's uncertainty report draws one coordinate per free parameter of the held
+/// plan and records its held request. `mantra design` reads those draws only under the same
+/// `--held-request`; without it the decision is refused once, naming the held parameters, before
+/// any world runs (it used to fail every world with a bare dimension mismatch and exit 0).
+#[test]
+fn design_reads_a_held_fits_uncertainty_draws_under_its_held_request() {
+    let dir = temp_dir("design");
+    std::fs::create_dir_all(&dir).unwrap();
+    let bundle = dir.join("fit");
+    let fitted = run(&[
+        "fit",
+        MODEL,
+        EVENTS,
+        "--held-request",
+        HELD_REQUEST,
+        "--max-iterations",
+        "2",
+        "--uncertainty-draws",
+        "3",
+        "--bundle",
+        bundle.to_str().unwrap(),
+    ]);
+    assert!(
+        fitted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&fitted.stderr)
+    );
+    let report_path = bundle.join("parameter-uncertainty.json");
+    let report: Value = serde_json::from_slice(&std::fs::read(&report_path).unwrap()).unwrap();
+    let held: Value =
+        serde_json::from_slice(&std::fs::read(PathBuf::from("../..").join(HELD_REQUEST)).unwrap())
+            .unwrap();
+    assert_eq!(
+        report["held"], held,
+        "the report records the fit's held request"
+    );
+
+    let request = dir.join("decision.json");
+    std::fs::write(
+        &request,
+        serde_json::to_vec_pretty(&serde_json::json!({
+            "schema_version": "mantra.decision-request/v1alpha1",
+            "decisions": [{"id": "dose", "kind": "event_amount", "selector": {"kind": "all_doses"},
+                           "domain": {"kind": "discrete", "values": [50.0, 100.0]}, "unit": "mg"}],
+            "criteria": [{"id": "auc", "role": "objective", "direction": "maximize",
+                          "statistic": {"kind": "metric_summary", "summary": "mean",
+                           "metric": {"target": {"endpoint": "DV"},
+                            "trajectory": {"kind": "continuous_prediction",
+                                           "window": {"start": 0.0, "end": 24.0},
+                                           "event_side": "after"},
+                            "metric": {"kind": "integral"}}}}],
+            "parameter_treatment": "expected_over_parameter_draws",
+            "robustness": {},
+            "strategy": {"kind": "enumerate"},
+            "population": {"kind": "typical"}
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let design = |extra: &[&str]| {
+        let mut args = vec![
+            "design",
+            MODEL,
+            EVENTS,
+            request.to_str().unwrap(),
+            "--parameter-uncertainty-report",
+            report_path.to_str().unwrap(),
+            "--allow-unqualified-parameter-uncertainty",
+        ];
+        args.extend_from_slice(extra);
+        run(&args)
+    };
+    let refused = design(&[]);
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(!refused.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("held Ka, block IIV (ETA_KA)") && stderr.contains("--held-request"),
+        "{stderr}"
+    );
+
+    let read = design(&["--held-request", HELD_REQUEST]);
+    assert!(
+        read.status.success(),
+        "{}",
+        String::from_utf8_lossy(&read.stderr)
+    );
+    let decision: Value = serde_json::from_slice(&read.stdout).unwrap();
+    assert_ne!(
+        decision["selection"]["status"], "no_evaluable_candidate",
+        "{decision}"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

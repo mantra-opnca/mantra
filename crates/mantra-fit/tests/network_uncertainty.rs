@@ -178,9 +178,10 @@ fn a_reader_that_applies_every_coordinate_refuses_a_conditional_report_by_name()
         &population,
         NetworkWeightTreatment::Conditional,
     );
-    let error = parameter_draws_from_uncertainty_report(&package, &population, &conditional, true)
-        .unwrap_err()
-        .to_string();
+    let error =
+        parameter_draws_from_uncertainty_report(&package, &population, &conditional, None, true)
+            .unwrap_err()
+            .to_string();
     assert!(error.contains("conditional on"), "{error}");
     assert!(error.contains("network_weights: included"), "{error}");
 }

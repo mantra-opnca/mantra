@@ -370,6 +370,7 @@ fn resample_drives_simulation_one_draw_per_replicate() {
         &RuntimePolicy::default(),
         &config,
         &report.uncertainty,
+        None,
     )
     .unwrap();
     assert_eq!(simulated.consumed_draws.len(), replicates);
@@ -399,6 +400,7 @@ fn resample_drives_simulation_one_draw_per_replicate() {
         &RuntimePolicy::default(),
         &wrong,
         &report.uncertainty,
+        None,
     )
     .is_err());
 }

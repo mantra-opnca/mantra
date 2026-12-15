@@ -1329,6 +1329,11 @@ enum Command {
         parameter_uncertainty_report: Option<PathBuf>,
         #[arg(long)]
         allow_unqualified_parameter_uncertainty: bool,
+        /// A held-parameter request (issue #199) applied to the model and to every
+        /// `--scenario` model: the request a held fit used, so its `--parameter-uncertainty-report`
+        /// draws are read on the plan they were drawn on (issue #421).
+        #[arg(long)]
+        held_request: Option<PathBuf>,
         /// A structural scenario for a `scenario_set` treatment: `ID=MODEL.json` (repeatable); the
         /// weights are declared in the request's `robustness.scenarios`.
         #[arg(long = "scenario", value_name = "ID=MODEL")]
@@ -4531,7 +4536,8 @@ generic_ode for an exact continuous evaluation.",
 }
 
 /// Loads and applies a `--held-request` flag (issue #199), shared by every CLI entry point that
-/// accepts one (`fit`, `simulate`, `evaluate-population`, `diagnostics`): resolves the request
+/// accepts one (`fit`, `simulate`, `evaluate-population`, `diagnostics`, `metrics`, and `design`
+/// since issue #421, which hand the request on to a parameter-uncertainty report's draws): resolves the request
 /// against `package`'s own declared model, then applies it to `plan`. A `None` path is a no-op
 /// (`plan` returned unchanged), so every existing caller without the flag is unaffected.
 fn apply_held_request(
@@ -5398,10 +5404,6 @@ fn run(
                 sample_grid.is_some() || sample_grid_endpoint.is_none(),
                 "--sample-grid-endpoint names the endpoint of a --sample-grid"
             );
-            anyhow::ensure!(
-                held_request.is_none() || parameter_uncertainty_report.is_none(),
-                "--held-request is not yet supported together with --parameter-uncertainty-report"
-            );
             let (package, population) = ctx.load(&source, &events)?;
             let (package, fitted_estimates) = match &fit_path {
                 Some(path) => {
@@ -5412,13 +5414,20 @@ fn run(
             };
             let plan = ctx.compile_checked(&package, &population)?;
             let _phase = ctx.progress.phase("simulation");
-            let (plan, _held_request_document) =
+            let (plan, held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
             // Issue #184: an occasion-block model runs through the occasion-aware sibling of
             // every branch below instead of being rejected outright; every other CLI arg is
             // unchanged either way.
             let occasion_aware = plan.occasion_block.is_some();
+            // Issue #421: a single-level report records the held set its draws were made under;
+            // an occasion-level one does not, so the two flags stay apart there.
+            anyhow::ensure!(
+                !occasion_aware || held_request.is_none() || parameter_uncertainty_report.is_none(),
+                "--held-request is not supported together with an occasion-level \
+                 --parameter-uncertainty-report"
+            );
             if let Some(uncertainty_path) = parameter_uncertainty_report {
                 let policy = model::RuntimePolicy {
                     num_threads: threads,
@@ -5511,6 +5520,7 @@ fn run(
                         &policy,
                         &config,
                         &uncertainty,
+                        held_request_document.as_ref(),
                     )
                     .map_err(anyhow::Error::msg)?;
                     report.simulation.provenance.fitted_estimates = fitted_estimates.clone();
@@ -5846,14 +5856,10 @@ fn run(
             held_request,
             output,
         } => {
-            anyhow::ensure!(
-                held_request.is_none() || parameter_uncertainty_report.is_none(),
-                "--held-request is not yet supported together with --parameter-uncertainty-report"
-            );
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
             let _phase = ctx.progress.phase("derived_metrics");
-            let (plan, _held_request_document) =
+            let (plan, held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
             let metric_request: engine::derived_metrics::DerivedMetricRequest =
@@ -5871,6 +5877,7 @@ fn run(
                     &package,
                     &population,
                     &uncertainty,
+                    held_request_document.as_ref(),
                     allow_unqualified_parameter_uncertainty,
                 )
                 .map_err(anyhow::Error::msg)?;
@@ -6045,11 +6052,14 @@ fn run(
             point,
             parameter_uncertainty_report,
             allow_unqualified_parameter_uncertainty,
+            held_request,
             scenarios,
             output,
         } => {
             let (package, population) = ctx.load(&source, &events)?;
             let plan = ctx.compile_checked(&package, &population)?;
+            let (plan, held_request_document) =
+                apply_held_request(plan, &package, held_request.as_deref())?;
             let _phase = ctx.progress.phase("design_search");
             let template = load_events(&events)?.document;
             let mut inputs = design::UncertaintyInputs::default();
@@ -6060,6 +6070,7 @@ fn run(
                         &package,
                         &population,
                         &uncertainty,
+                        held_request_document.as_ref(),
                         allow_unqualified_parameter_uncertainty,
                     )
                     .map_err(anyhow::Error::msg)?,
@@ -6071,10 +6082,10 @@ fn run(
                     .ok_or_else(|| anyhow::anyhow!("--scenario expects ID=MODEL.json"))?;
                 let (scenario_package, scenario_population) =
                     ctx.load(&PathBuf::from(path), &events)?;
-                inputs.scenarios.push((
-                    id.to_string(),
-                    ctx.compile_checked(&scenario_package, &scenario_population)?,
-                ));
+                let scenario_plan = ctx.compile_checked(&scenario_package, &scenario_population)?;
+                let (scenario_plan, _) =
+                    apply_held_request(scenario_plan, &scenario_package, held_request.as_deref())?;
+                inputs.scenarios.push((id.to_string(), scenario_plan));
             }
             let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
             let decision_request: design::DecisionRequest = read_json(&request)?;

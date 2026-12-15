@@ -81,7 +81,8 @@ fn a_report_draw_becomes_a_plan_at_that_draws_point_and_a_failed_draw_stays_fail
     report.draws[2].status = Status::Failed;
     report.draws[2].error = None;
     let draws =
-        parameter_draws_from_uncertainty_report(&package, &population(), &report, false).unwrap();
+        parameter_draws_from_uncertainty_report(&package, &population(), &report, None, false)
+            .unwrap();
     assert_eq!(draws.draws.len(), 3);
     assert_eq!(
         draws
@@ -139,19 +140,21 @@ fn an_unqualified_report_is_consumed_only_when_the_caller_says_so_and_it_is_reco
     report.qualification.qualified = false;
     assert_eq!(
         validation_message(
-            parameter_draws_from_uncertainty_report(&package, &population, &report, false)
+            parameter_draws_from_uncertainty_report(&package, &population, &report, None, false)
                 .unwrap_err()
         ),
         "parameter uncertainty report is unqualified; explicit caller opt-in is required"
     );
     let accepted =
-        parameter_draws_from_uncertainty_report(&package, &population, &report, true).unwrap();
+        parameter_draws_from_uncertainty_report(&package, &population, &report, None, true)
+            .unwrap();
     assert_eq!(accepted.source["qualified"], "false");
     assert_eq!(accepted.source["accepted_unqualified"], "true");
     // Opting in on a qualified report accepts nothing unqualified.
     let qualified = self::report(2);
     let qualified_draws =
-        parameter_draws_from_uncertainty_report(&package, &population, &qualified, true).unwrap();
+        parameter_draws_from_uncertainty_report(&package, &population, &qualified, None, true)
+            .unwrap();
     assert_eq!(qualified_draws.source["accepted_unqualified"], "false");
 }
 
@@ -164,8 +167,14 @@ fn a_report_that_is_not_for_this_model_or_has_no_draws_to_consume_is_refused_by_
     wrong_schema.schema_version = "mantra.parameter-uncertainty-report/v0".into();
     assert_eq!(
         validation_message(
-            parameter_draws_from_uncertainty_report(&package, &population, &wrong_schema, false)
-                .unwrap_err()
+            parameter_draws_from_uncertainty_report(
+                &package,
+                &population,
+                &wrong_schema,
+                None,
+                false
+            )
+            .unwrap_err()
         ),
         "unsupported parameter uncertainty report schema mantra.parameter-uncertainty-report/v0"
     );
@@ -174,8 +183,14 @@ fn a_report_that_is_not_for_this_model_or_has_no_draws_to_consume_is_refused_by_
     other_model.source_model_hash = "0".repeat(64);
     assert_eq!(
         validation_message(
-            parameter_draws_from_uncertainty_report(&package, &population, &other_model, false)
-                .unwrap_err()
+            parameter_draws_from_uncertainty_report(
+                &package,
+                &population,
+                &other_model,
+                None,
+                false
+            )
+            .unwrap_err()
         ),
         "parameter uncertainty report does not match the supplied model package"
     );
@@ -184,8 +199,14 @@ fn a_report_that_is_not_for_this_model_or_has_no_draws_to_consume_is_refused_by_
     covariance_only.request.draws = None;
     assert_eq!(
         validation_message(
-            parameter_draws_from_uncertainty_report(&package, &population, &covariance_only, false)
-                .unwrap_err()
+            parameter_draws_from_uncertainty_report(
+                &package,
+                &population,
+                &covariance_only,
+                None,
+                false
+            )
+            .unwrap_err()
         ),
         "parameter uncertainty report contains covariance only; derived metrics need draws"
     );
@@ -194,7 +215,7 @@ fn a_report_that_is_not_for_this_model_or_has_no_draws_to_consume_is_refused_by_
     empty.draws.clear();
     assert_eq!(
         validation_message(
-            parameter_draws_from_uncertainty_report(&package, &population, &empty, false)
+            parameter_draws_from_uncertainty_report(&package, &population, &empty, None, false)
                 .unwrap_err()
         ),
         "parameter uncertainty report has no draw records"
@@ -207,7 +228,8 @@ fn a_draw_with_coordinates_of_the_wrong_length_is_a_failed_draw_not_a_truncated_
     let mut report = report(2);
     report.draws[0].coordinates.as_mut().unwrap().pop();
     let draws =
-        parameter_draws_from_uncertainty_report(&package, &population(), &report, false).unwrap();
+        parameter_draws_from_uncertainty_report(&package, &population(), &report, None, false)
+            .unwrap();
     assert_eq!(
         draws.draws[0].model.as_ref().err().unwrap(),
         "validation error: uncertainty draw coordinate dimension mismatch: expected 8, got 7"
@@ -225,6 +247,7 @@ fn simulation_consumes_one_report_draw_per_replicate_at_that_draws_fixed_effects
         &RuntimePolicy::default(),
         &simulation_config(2),
         &report,
+        None,
     )
     .unwrap();
     assert_eq!(
@@ -273,8 +296,15 @@ fn simulation_refuses_a_report_whose_draws_are_not_exactly_the_replicates_asked_
     let population = population();
     let policy = RuntimePolicy::default();
     let run = |report: &ParameterUncertaintyReport, config: &UncertaintySimulationConfig| {
-        simulate_population_with_uncertainty_report(&package, &population, &policy, config, report)
-            .unwrap_err()
+        simulate_population_with_uncertainty_report(
+            &package,
+            &population,
+            &policy,
+            config,
+            report,
+            None,
+        )
+        .unwrap_err()
     };
     let config = simulation_config(2);
 
@@ -333,6 +363,7 @@ fn simulation_refuses_a_draw_record_that_is_out_of_order_unsuccessful_or_incompl
                 &policy,
                 &config,
                 report,
+                None,
             )
             .unwrap_err(),
         )
@@ -391,4 +422,103 @@ fn simulation_refuses_a_draw_record_that_is_out_of_order_unsuccessful_or_incompl
         run(&short_coordinates),
         "uncertainty draw coordinate dimension mismatch: expected 8, got 7"
     );
+}
+
+fn held(ids: &[&str]) -> mantra_model::held::HeldParameterRequest {
+    mantra_model::held::HeldParameterRequest {
+        schema_version: "mantra.held-parameter-request/v1alpha1".into(),
+        held: ids
+            .iter()
+            .map(|id| mantra_model::held::HeldTarget::Parameter {
+                id: mantra_model::SemanticId((*id).into()),
+            })
+            .collect(),
+    }
+}
+
+/// Issue #421: a fit that held a parameter draws one coordinate per free parameter of its held
+/// plan, and its report records the request. A reader applies the same request and reads each draw
+/// on the held plan; without it, or with another, it is refused once, by name, before any draw is
+/// read, never draw by draw as a dimension mismatch.
+#[test]
+fn a_report_from_a_held_fit_is_read_on_its_held_plan_and_refused_without_its_request() {
+    use mantra_fit::geometric_uncertainty::coordinates_of;
+    let package = package();
+    let population = population();
+    let ka = held(&["Ka"]);
+    let held_plan = mantra_fit::compile_with_held(&package, Some(&ka), &population).unwrap();
+    let free = coordinates_of(&held_plan).unwrap();
+    let full = coordinates_of(&mantra_fit::compile_with_held(&package, None, &population).unwrap())
+        .unwrap()
+        .len();
+    assert_eq!(free.len() + 1, full);
+    let mut report = report(2);
+    for (index, draw) in report.draws.iter_mut().enumerate() {
+        let mut point = free.clone();
+        point[0] += 0.01 * (index as f64 + 1.0);
+        draw.coordinates = Some(point);
+    }
+    report.held = Some(ka.clone());
+    let read = |report: &ParameterUncertaintyReport,
+                request: Option<&mantra_model::held::HeldParameterRequest>| {
+        parameter_draws_from_uncertainty_report(&package, &population, report, request, false)
+    };
+
+    let refused = validation_message(read(&report, None).unwrap_err());
+    assert!(
+        refused.contains("held Ka, and no held-parameter request was given")
+            && refused.contains("--held-request"),
+        "{refused}"
+    );
+    let cl = held(&["CL"]);
+    let other = validation_message(read(&report, Some(&cl)).unwrap_err());
+    assert!(
+        other.contains("the held-parameter request given holds CL"),
+        "{other}"
+    );
+
+    let draws = read(&report, Some(&ka)).unwrap();
+    assert_eq!(draws.draws.len(), 2);
+    for (draw, source) in draws.draws.iter().zip(&report.draws) {
+        let model = draw.model.as_ref().expect("every draw is read");
+        let read_back = coordinates_of(model).unwrap();
+        let drawn = source.coordinates.as_ref().unwrap();
+        assert_eq!(read_back.len(), drawn.len(), "the held plan's coordinates");
+        // The point round-trips through the plan to its last bits (a log-Cholesky coordinate).
+        for (got, want) in read_back.iter().zip(drawn) {
+            assert!(
+                (got - want).abs() <= 1e-14 * want.abs().max(1.0),
+                "{got} != {want}"
+            );
+        }
+    }
+
+    // A report written before the field existed does not record the held set: the dimension then
+    // tells it apart, once and by name, and the request reads it.
+    report.held = None;
+    let unrecorded = validation_message(read(&report, None).unwrap_err());
+    assert!(
+        unrecorded.contains(&format!(
+            "draws have {} coordinates, and the model with nothing held has {full}",
+            free.len()
+        )) && unrecorded.contains("--held-request"),
+        "{unrecorded}"
+    );
+    assert!(read(&report, Some(&ka)).is_ok());
+
+    // The simulation reads it the same way.
+    report.held = Some(ka.clone());
+    let simulate = |request| {
+        simulate_population_with_uncertainty_report(
+            &package,
+            &population,
+            &RuntimePolicy::default(),
+            &simulation_config(2),
+            &report,
+            request,
+        )
+    };
+    assert!(validation_message(simulate(None).unwrap_err()).contains("held Ka"));
+    let simulated = simulate(Some(&ka)).unwrap();
+    assert_eq!(simulated.consumed_draws.len(), 2);
 }

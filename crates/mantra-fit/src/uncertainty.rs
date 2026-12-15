@@ -572,6 +572,13 @@ pub struct ParameterUncertaintyReport {
     /// report that includes them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conditional_on_network_weights: Option<ConditionalOnNetworkWeights>,
+    /// The held-parameter request of the fit this report was estimated from (issue #421): its
+    /// coordinates and draws are the held plan's, one per free coordinate. A reader applies the
+    /// same request before it reads a draw (`--held-request`) and is refused, before any work,
+    /// where its request differs. Absent for a fit that held nothing, and in a report written
+    /// before the field existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<mantra_model::held::HeldParameterRequest>,
 }
 
 impl ParameterUncertaintyReport {
@@ -1625,6 +1632,7 @@ pub fn estimate_parameter_uncertainty(
         block_evaluations,
         posterior_local,
         conditional_on_network_weights,
+        held: fit.held.clone(),
     }
     .with_likelihood_block_named())
 }

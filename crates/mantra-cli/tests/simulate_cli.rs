@@ -446,7 +446,8 @@ fn simulate_keeps_its_paths_apart_by_refusing_options_that_belong_to_another() {
     assert!(report.valid, "{:?}", report.errors);
     fs::remove_dir_all(&bundle).unwrap();
 
-    // A held-parameter request and a parameter uncertainty report are not yet combined.
+    // A held-parameter request and a parameter uncertainty report are read together (issue
+    // #421): the report is checked against the held plan, here a report of another model.
     let stderr = failure_of(&[
         "simulate",
         oral[0],
@@ -457,9 +458,8 @@ fn simulate_keeps_its_paths_apart_by_refusing_options_that_belong_to_another() {
         "validation/simulation/reports/parameter_uncertainty_source.json",
     ]);
     assert!(
-        stderr.contains(
-            "--held-request is not yet supported together with --parameter-uncertainty-report"
-        ),
+        stderr.contains("parameter uncertainty report does not match the supplied model package")
+            && !stderr.contains("not yet supported"),
         "{stderr}"
     );
 

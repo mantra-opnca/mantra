@@ -1099,7 +1099,10 @@ pub fn estimate_sir_uncertainty(
         fitted_model_hash,
         policy,
     };
-    run_sir(&target, &metric, effective_ridge, spectrum, policy, request)
+    let mut report = run_sir(&target, &metric, effective_ridge, spectrum, policy, request)?;
+    // Its resample's coordinates are the held plan's, as the report's of the same fit (#421).
+    report.uncertainty.held = fit.held.clone();
+    Ok(report)
 }
 
 /// SIR of an occasion-level fit (issue #237): the proposal is the occasion-aware field's
@@ -2245,6 +2248,8 @@ impl SirField for SingleLevelSir<'_> {
             block_evaluations: parts.block_record,
             posterior_local: None,
             conditional_on_network_weights: None,
+            // The single-level entry point sets the fit's held request (issue #421).
+            held: None,
         })
     }
 }

@@ -19,6 +19,7 @@ use mantra_engine::{
     solve_cholesky_transpose_back_substitution, KeyedRng, SimulationConfig, SimulationReport,
 };
 use mantra_information::population_observed_hessian_decomposition;
+use mantra_model::held::{HeldParameterRequest, HeldTarget};
 use mantra_model::MarginalApproximation;
 use mantra_model::{cholesky, ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result, Status};
@@ -77,6 +78,100 @@ fn apply_uncertainty_coordinates(
     crate::uncertainty_ensemble::apply_draw(crate::LatentStructure::SingleLevel, base, coordinates)
 }
 
+/// The plan each draw of `uncertainty` is applied to (issue #421): `package` compiled with the
+/// caller's held-parameter request applied, as the fit behind the report held it. Refused before
+/// any draw is read where the request differs from the one the report records, and where the
+/// draws' coordinates are not the plan's: a report written before the field existed does not
+/// record its held set, and the dimension is then what tells a held fit's report apart.
+fn draw_base_plan(
+    package: &ModelPackage,
+    population: &SegmentedPopulation,
+    uncertainty: &ParameterUncertaintyReport,
+    held: Option<&HeldParameterRequest>,
+    reader: &str,
+) -> Result<ExecutableModelPlan> {
+    if let Some(recorded) = &uncertainty.held {
+        if held != Some(recorded) {
+            return Err(MantraError::Validation(format!(
+                "{reader}: the parameter uncertainty report was estimated from a fit that held \
+                 {}, and {}; pass the fit's held-parameter request with --held-request, so the \
+                 draws are applied to the plan they were drawn on (issue #421)",
+                held_targets(recorded),
+                held.map_or_else(
+                    || "no held-parameter request was given".to_string(),
+                    |given| format!(
+                        "the held-parameter request given holds {}",
+                        held_targets(given)
+                    ),
+                ),
+            )));
+        }
+    }
+    let base = crate::uncertainty::compile_with_held(package, held, population)?;
+    let expected = crate::geometric_uncertainty::coordinates_of(&base)?.len();
+    // Every drawn point at one other dimension is a report of another plan. One draw of the wrong
+    // length among the rest stays that draw's failure, in the denominator.
+    let mut lengths = uncertainty
+        .draws
+        .iter()
+        .filter_map(|draw| draw.coordinates.as_ref().map(Vec::len));
+    let drawn = lengths.next();
+    let uniform = drawn.is_some_and(|first| lengths.all(|length| length == first));
+    if let Some(drawn) = drawn.filter(|&drawn| uniform && drawn != expected) {
+        return Err(MantraError::Validation(format!(
+            "{reader}: the parameter uncertainty report's draws have {drawn} coordinates, and the \
+             model {} has {expected}. A fit that held parameters draws one coordinate per free \
+             parameter of its held plan: pass its held-parameter request with --held-request \
+             (a report written before issue #421 does not record which parameters were held)",
+            held.map_or_else(
+                || "with nothing held".to_string(),
+                |given| format!("with {} held", held_targets(given)),
+            ),
+        )));
+    }
+    Ok(base)
+}
+
+/// The targets of a held-parameter request as a reader names them.
+fn held_targets(request: &HeldParameterRequest) -> String {
+    let names: Vec<String> = request
+        .held
+        .iter()
+        .map(|target| match target {
+            HeldTarget::Parameter { id } => id.0.clone(),
+            HeldTarget::RandomEffectGroup { block, effects } if effects.is_empty() => {
+                format!("block {}", block.0)
+            }
+            HeldTarget::RandomEffectGroup { block, effects } => format!(
+                "block {} ({})",
+                block.0,
+                effects
+                    .iter()
+                    .map(|e| e.0.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            HeldTarget::CovarianceCell { block, effects } => {
+                format!(
+                    "Cov({}, {}) of block {}",
+                    effects[0].0, effects[1].0, block.0
+                )
+            }
+            HeldTarget::CorrelationCell { block, effects } => {
+                format!(
+                    "Corr({}, {}) of block {}",
+                    effects[0].0, effects[1].0, block.0
+                )
+            }
+        })
+        .collect();
+    if names.is_empty() {
+        "nothing".into()
+    } else {
+        names.join(", ")
+    }
+}
+
 /// The outer parameter-draw axis of a derived-metrics `parameter_uncertainty` request (issue #64
 /// stage 2) from a supported uncertainty report: each report draw becomes one plan with that
 /// draw's complete fixed/Omega/residual point applied, exactly as the simulation consumer above
@@ -86,6 +181,7 @@ pub fn parameter_draws_from_uncertainty_report(
     package: &ModelPackage,
     population: &SegmentedPopulation,
     uncertainty: &ParameterUncertaintyReport,
+    held: Option<&HeldParameterRequest>,
     allow_unqualified_parameter_uncertainty: bool,
 ) -> Result<mantra_engine::derived_metrics::ParameterDraws> {
     use mantra_engine::derived_metrics::{ParameterDraw, ParameterDraws};
@@ -119,9 +215,13 @@ pub fn parameter_draws_from_uncertainty_report(
             "parameter uncertainty report has no draw records".into(),
         ));
     }
-    let base = package.compile()?;
-    let base =
-        mantra_engine::covariates::bind_series_backed_covariates(base, &population.declarations)?;
+    let base = draw_base_plan(
+        package,
+        population,
+        uncertainty,
+        held,
+        "parameter draws for derived metrics",
+    )?;
     let mut draws = Vec::with_capacity(uncertainty.draws.len());
     for draw in &uncertainty.draws {
         let model = match (&draw.status, &draw.coordinates) {
@@ -181,6 +281,7 @@ pub fn simulate_population_with_uncertainty_report(
     policy: &RuntimePolicy,
     config: &UncertaintySimulationConfig,
     uncertainty: &ParameterUncertaintyReport,
+    held: Option<&HeldParameterRequest>,
 ) -> Result<UncertaintySimulationReport> {
     if uncertainty.schema_version != PARAMETER_UNCERTAINTY_REPORT_SCHEMA {
         return Err(MantraError::Validation(format!(
@@ -224,12 +325,15 @@ pub fn simulate_population_with_uncertainty_report(
             uncertainty.draws.len()
         )));
     }
-    let base = package.compile()?;
-    // Issue #60, Stage 2: see `estimate_parameter_uncertainty`'s identical comment — this
-    // recompiled plan needs its own classify-then-bind pass, a provable no-op for every model
-    // that reads no covariate.
-    let base =
-        mantra_engine::covariates::bind_series_backed_covariates(base, &population.declarations)?;
+    // Issue #60, Stage 2: the recompiled plan is classified and bound as the fit's was, and issue
+    // #421: the fit's held set is re-applied.
+    let base = draw_base_plan(
+        package,
+        population,
+        uncertainty,
+        held,
+        "simulation with parameter uncertainty",
+    )?;
     let mut replicate_models = Vec::with_capacity(replicate_count);
     let mut consumed_draws = Vec::with_capacity(replicate_count);
     for (replicate, draw) in uncertainty.draws.iter().enumerate() {
@@ -938,6 +1042,7 @@ mod tests {
             &RuntimePolicy::default(),
             &config,
             &uncertainty,
+            None,
         )
         .unwrap();
         assert_eq!(report.consumed_draws.len(), 2);
@@ -961,6 +1066,7 @@ mod tests {
             &RuntimePolicy::default(),
             &config,
             &uncertainty,
+            None,
         )
         .is_err());
         config.allow_unqualified_parameter_uncertainty = true;
@@ -970,6 +1076,7 @@ mod tests {
             &RuntimePolicy::default(),
             &config,
             &uncertainty,
+            None,
         )
         .unwrap();
         assert!(accepted.source.accepted_unqualified);

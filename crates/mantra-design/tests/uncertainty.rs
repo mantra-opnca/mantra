@@ -78,6 +78,7 @@ fn draws(
         &package(MODEL),
         &population,
         &report,
+        None,
         false,
     )
     .unwrap();

@@ -685,6 +685,127 @@
       },
       "type": "object"
     },
+    "HeldParameterRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "held": {
+          "items": {
+            "$ref": "#/$defs/HeldTarget"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "held"
+      ],
+      "type": "object"
+    },
+    "HeldTarget": {
+      "description": "One declared hold target. `RandomEffectGroup` is restricted to a whole block or a diagonal\nsub-block (the named `effects`' own covariance among themselves); a single interior covariance\ncell independent of its row/column is the separate `CovarianceCell` target (issue #209), on its\nown chart (`mantra_manifolds::CholeskyPattern::with_held_cells`).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A structural or residual population parameter, held at `PopulationParameter.value`.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A whole random-effect block, or a diagonal sub-block of one (a subset of its own\n`effects`), held at the block's declared `covariance` entries. Covers both subject-level\n(Omega) and occasion-level (Pi) blocks.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "random_effect_group",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One interior covariance cell of a subject-, occasion- or period-level block (issues #209,\n#325): `Cov(effects[0],\neffects[1])` held at the block's declared `covariance` entry while the variances of the two\neffects, and every other cell of their rows and columns, are fit. Always a *covariance*,\nthe model's own number: a held correlation is refused (`docs/model-ir.md`, \"Held\nparameters\"). Not a group: the effects are one pair, never a sub-block.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance_cell",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The correlation of one interior cell of a subject-level block (issue #325): `Corr(effects[0],\neffects[1])` held at the value the block's declared covariance has, `Omega_ij / sqrt(Omega_ii\nOmega_jj)`, while both variances and the covariance they make are fit. A global chart\nexists only between an effect and the *first* effect of its group (declare that one first,\nor hold the covariance), and not beside a held covariance cell; anything else is refused by\nname at resolution (`docs/model-ir.md`, \"Held parameters\").",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "correlation_cell",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "LaplaceGradientBackend": {
       "description": "Selects the exact algorithm used when only the population `LaplaceContinuous` gradient is\nrequired. The concrete variants differentiate the same objective and retain the conditional\nmode's dependence on population parameters. `ImplicitAdjoint` uses the mode equation's adjoint\nlinear solve and does not form `d(eta_hat)/d(theta)` or the population Hessian.\n\n`Auto` (the default, issue #253) is not a third algorithm but a request to pick one when a fit\nstarts: `mantra_fit::fit_with_optimizer` resolves it to `ImplicitAdjoint` for a `generic_ode`\nplan under `bfgs`/`lbfgs`/`rbfgs` (measured 2.5-6x faster there, `validation/generic_ode_speed`)\nand to `FullImplicitClosure` everywhere else — `rtr` (whose matrix-free Hessian action makes\nthe adjoint 3.5-4x slower), the other optimizers, `eta_predictor != off`, `population_mixture`\nplans, and every analytical or matrix-exponential kernel, which therefore run exactly as\nbefore. The concrete choice is reported in `FitResult::laplace_gradient_backend`. Every other\nconsumer (information, uncertainty, geometry) treats `Auto` as `FullImplicitClosure`; an\nexplicit `FullImplicitClosure` or `ImplicitAdjoint` is never overridden.",
       "enum": [
@@ -2096,6 +2217,17 @@
         },
         "fitted_point": {
           "$ref": "#/$defs/ParameterPoint"
+        },
+        "held": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeldParameterRequest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The held-parameter request of the fit this report was estimated from (issue #421): its\ncoordinates and draws are the held plan's, one per free coordinate. A reader applies the\nsame request before it reads a draw (`--held-request`) and is refused, before any work,\nwhere its request differs. Absent for a fit that held nothing, and in a report written\nbefore the field existed."
         },
         "metric": {
           "$ref": "#/$defs/MetricReport"
