@@ -1,0 +1,25 @@
+# A research spike (issue #88): outside the workspace on purpose, so no device dependency
+# reaches `just check`.
+[package]
+name = "accelerator_spike"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+mantra-types = { path = "../../crates/mantra-types" }
+mantra-exec = { path = "../../crates/mantra-exec" }
+mantra-data = { path = "../../crates/mantra-data" }
+mantra-model = { path = "../../crates/mantra-model" }
+mantra-engine = { path = "../../crates/mantra-engine" }
+serde_json = "1"
+cudarc = { version = "=0.19.10", default-features = false, features = ["std", "driver", "nvrtc", "dynamic-loading", "cuda-11070"] }
+
+[features]
+# The engine's first-order lane pass over points of one subject (issue #362's later stage).
+first_order_node_lanes = []
+
+[profile.release]
+debug = false

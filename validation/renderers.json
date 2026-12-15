@@ -1421,5 +1421,13 @@
   "needs": [
    "validation/laplace_information/reports/study.json"
   ]
+ },
+ {
+  "script": "render_accelerator_spike.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/accelerator_spike/reports/accelerator_spike.json"
+  ]
  }
 ]

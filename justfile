@@ -4050,3 +4050,12 @@ tui-terminal:
     cargo build --release -p mantra-cli -p mantra-tui
     python3 validation/scripts/tui_terminal_matrix.py .
     python3 validation/scripts/render_tui.py .
+
+# Issue #88 Phase 1 (tier X, research): the accelerator spike's one-compartment timings, a
+# hand-lowered kernel on a CUDA device and on the CPU against the engine. Needs an NVIDIA device,
+# the CUDA toolkit and its NVRTC library; the crate is outside the workspace, so nothing else
+# builds it. It prints its report and does not rewrite reports/accelerator_spike.json, which was
+# assembled on the machine its stamp names (validation/accelerator_spike/README.md, "Reproducing").
+accelerator-spike:
+    cd validation/accelerator_spike && cargo run -q --release --features first_order_node_lanes -- ../..
+    python3 validation/scripts/render_accelerator_spike.py . --check
