@@ -162,6 +162,12 @@ at the simulation truth alike), and the outcome there is `reference_not_positive
 Both matrices are **observed** information at these records and this point. Neither is an expected information, and no outcome qualifies a
 fit or its uncertainty. The scope is the command's: a single-level plan with no mixture.
 
+[`validation/laplace_information`](../validation/laplace_information/README.md) is the study behind the section: 100 data sets in each of
+eleven regimes, against an exact oracle that shares no algorithm with production. Laplace's observed information at a fit is within 10% with
+rich sampling, two endpoints and occasion effects. It is not with two or fewer records a subject, or with 30% or more of records below the
+limit, where one data set in ten is off by a factor of about 2.4. The section reproduces the oracle's relative eigenvalues to within `1e-3`
+at the first fit of each single-level cell where it could compare.
+
 ## The grid factor
 
 The grid is \(\eta_k=\hat\eta+\sqrt2\,A x_k\) with \(AA^\mathsf T=H^{-1}\), and two factors satisfy that: the default, the **lower Cholesky factor of \(H^{-1}\)**

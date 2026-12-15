@@ -142,7 +142,7 @@ def consequences():
                 entry = cell["expected"]["bias"][index]
                 axes[1].errorbar(entry["value"], row + offset, xerr=1.96 * entry["error"], fmt="o",
                                  color=color, markersize=4, linewidth=1.2)
-    log_axis(axes[0], [0.5, 0.7, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 2.0])
+    log_axis(axes[0], [0.33, 0.5, 0.7, 1.0, 1.4, 2.0, 3.0])
     axes[0].axvline(1.0, color=style.TEXT_MUTED, linewidth=0.8)
     axes[0].set_xlabel("Laplace SE over the exact one (median and range over fits)")
     axes[0].set_title("Standard errors at the Laplace fits")
@@ -160,12 +160,14 @@ def consequences():
 def prediction():
     figure, axis = plt.subplots(figsize=(9, 5.2), constrained_layout=True)
     markers = "osD^vP*Xhp<"
-    for index, name in enumerate(NAMES):
+    # One colour and one marker per cell: the shared series has five colours, these cells eight.
+    colors = [*style.SERIES, "#facc15", "#4ade80", "#f87171", "#e2e8f0"]
+    shown = [name for name in NAMES if CELLS[name]["adequacy"] and name != "linear"]
+    for index, name in enumerate(shown):
         rows = CELLS[name]["adequacy"]
-        if rows and name != "linear":
-            axis.scatter([r["mean_absolute_gain"] for r in rows], [r["factor"] - 1.0 for r in rows],
-                         marker=markers[index % len(markers)], color=style.SERIES[index % len(style.SERIES)],
-                         s=26, alpha=0.8, label=name)
+        axis.scatter([r["mean_absolute_gain"] for r in rows], [r["factor"] - 1.0 for r in rows],
+                     marker=markers[index % len(markers)], color=colors[index % len(colors)],
+                     s=26, alpha=0.8, label=name)
     axis.set_xscale("log")
     axis.set_yscale("log")
     for name, line in (("supported", "--"), ("degraded", ":")):

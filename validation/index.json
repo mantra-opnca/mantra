@@ -570,6 +570,12 @@
     "runs": "Correctness as `cargo test -p mantra-information` unit tests (`laplace_hessian_vector`) in `just check`; benchmarks on demand (`just laplace-hessian-vector-spike`, `just laplace-hessian-vector-uncertainty-spike`)"
   },
   {
+    "dir": "laplace_information",
+    "evidence": "Issue #53: where the Laplace information can stand for the exact marginal's. The observed Hessian at `LaplaceContinuous` fits and the simulated expected information at the truth, each against an exact marginal by dense quadrature with second-order jets or, with four effects, by importance sampling, over a linear-Gaussian control, rich and sparse sampling, 10%, 30% and 60% below the limit, two endpoints and two or three occasions, under a classification frozen from a pilot; with the fitter's own metric, the natural-gradient direction, the standard errors and bias the difference costs, each endpoint's records alone, the per-subject adequacy prediction, and the conditional-only Hessian as the negative control.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`-p mantra-reference marginal_information`, `-p mantra-geometry --test laplace_adequacy`, `-p mantra-cli --test agq_cli`); `just laplace-information-smoke` in `just validation`; `just on-demand laplace-information-pilot`, `just on-demand laplace-information-study`"
+  },
+  {
     "dir": "laplace_joint_hessian_vector_spike",
     "evidence": "Research (issue #153): the matrix-free Laplace Hessian-vector product extended to the joint `[fixed; omega; residual]` coordinate at no extra ODE cost (a joint product costs about what the fixed-block one does), with a p/q/r sweep against the dense closure.",
     "tier": "on demand",

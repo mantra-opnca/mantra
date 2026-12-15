@@ -94,6 +94,34 @@ def checks(report, protocol, mode):
             fail("the report was computed on a dirty tree")
 
 
+def claims(report):
+    """What the full page's prose says of the recorded study."""
+    cells = report["cells"]
+    weak = {"sparse1", "saturated"}
+    for name, cell in cells.items():
+        expected = cell["expected"]["factor"]
+        if (expected > 1.1) != (name in weak):
+            fail(f"{name}: the prose says its expected factor is {'above' if name in weak else 'within'} 1.1")
+        kept = (cell["direction"] or {}).get("decrease_ratio")
+        if kept and kept["median"] < 0.9:
+            fail(f"{name}: the natural-gradient step keeps less than 90% of the exact decrease")
+    for name in ("rich", "two_endpoints", "iov2", "iov3"):
+        if cells[name]["fitted"]["class"] != "supported":
+            fail(f"{name}: the prose calls its observed information at the fit supported")
+    for name in ("blq30", "blq60"):
+        if cells[name]["fitted"]["class"] != "unsupported":
+            fail(f"{name}: the prose calls its observed information at the fit unsupported")
+    metric = cells["blq60"]["metric"]
+    below = sum(entry["value"] < 0.6 for entry in metric["standard_error_ratio"])
+    if metric["mean_largest"]["value"] < 5 or below < 5:
+        fail("blq60: the prose says the fitter's metric claims several times the information")
+    largest = [cells[n]["metric"]["mean_largest"]["value"] for n in ("blq10", "blq30", "blq60")]
+    if largest != sorted(largest):
+        fail("the prose says the metric's largest eigenvalue grows with the censored share")
+    if (association(report)[1] or 0) > 0.5:
+        fail("the prose says the predicted gain does not track the factor across cells")
+
+
 def association(report):
     """Over the data sets of the cells the decision is open in: does a larger predicted gain go
     with a larger factor? Between the cells' medians, and within each cell."""
@@ -205,6 +233,8 @@ def main():
     report = json.loads(report_path(directory / "reports", "study", args.mode).read_text())
     protocol = common.load_protocol(directory)
     checks(report, protocol, args.mode)
+    if args.mode == "full":
+        claims(report)
     blocks = blocks_of(report, args.mode)
     if args.check:
         check_readme_blocks(directory, args.mode, blocks, TITLE, FULL_RECIPE, Path(__file__).name)
