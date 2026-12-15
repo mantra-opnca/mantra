@@ -1,5 +1,11 @@
 [
   {
+    "dir": "accelerator_spike",
+    "evidence": "Research (issue #88 Phase 1, tier X): a hand-lowered one-compartment kernel on a CUDA device and on the CPU against `mantra-engine` (values, gradients, Hessians, simulation), the batch boundary's three operations on the device as bitwise pairwise-tree reductions, Fisher's and Louis' identities on a linear-Gaussian fixture, a matrix-exponential fixture, and CubeCL as a second back end. Outside the workspace; no production path dispatches to a device. Report: `reports/accelerator_spike.json`, rendered into the README.",
+    "tier": "on demand",
+    "runs": "`just accelerator-spike` on a machine with an NVIDIA device; the README renders anywhere"
+  },
+  {
     "dir": "adjoint_laplace",
     "evidence": "Exact gradient-only implicit adjoint vs. full IFT closure, solve residual, STOP correction geometry, and derivative-storage/timing evidence; the adjoint-gradient/optimizer pairing study of issue #89 (README sections 6a and 6b).",
     "tier": "every commit",

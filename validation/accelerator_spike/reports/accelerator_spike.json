@@ -1,0 +1,593 @@
+{
+ "batch_boundary": {
+  "all_pass": true,
+  "capabilities": "Capabilities { backend: \"cuda (cudarc 0.19.10, NVRTC, fmad=false)\", device: \"NVIDIA GeForce RTX 4070 SUPER\", runtime: \"CUDA 11.7\", operations: [ColumnSum, WeightedGram, ImportanceWeights], reductions: [PairwiseTree], precisions: [F64], max_items: 33554431, max_width: 64, repeatability: Tolerance { relative: 1e-12 } }",
+  "cases_run": 90,
+  "failed": [],
+  "sample": [
+   {
+    "case": "column_sum n=1 width=1",
+    "detail": {
+     "accepted": 1,
+     "bitwise": true,
+     "items": 1,
+     "statuses_equal": true
+    },
+    "pass": true
+   },
+   {
+    "case": "gram n=2 width=1",
+    "detail": {
+     "accepted": 2,
+     "bitwise": true,
+     "items": 2,
+     "statuses_equal": true
+    },
+    "pass": true
+   },
+   {
+    "case": "weighted_gram n=3 width=3",
+    "detail": {
+     "accepted": 3,
+     "bitwise": true,
+     "items": 3,
+     "statuses_equal": true
+    },
+    "pass": true
+   },
+   {
+    "case": "column_sum n=5 width=8",
+    "detail": {
+     "accepted": 2,
+     "bitwise": true,
+     "items": 5,
+     "statuses_equal": true
+    },
+    "pass": true
+   },
+   {
+    "case": "gram n=7 width=8",
+    "detail": {
+     "accepted": 4,
+     "bitwise": true,
+     "items": 7,
+     "statuses_equal": true
+    },
+    "pass": true
+   },
+   {
+    "case": "weighted_gram n=131 width=1",
+    "detail": {
+     "accepted": 128,
+     "bitwise": true,
+     "items": 131,
+     "statuses_equal": true
+    },
+    "pass": true
+   },
+   {
+    "case": "column_sum n=1000 width=3",
+    "detail": {
+     "accepted": 997,
+     "bitwise": true,
+     "items": 1000,
+     "statuses_equal": true
+    },
+    "pass": true
+   },
+   {
+    "case": "gram n=100003 width=3",
+    "detail": {
+     "accepted": 100000,
+     "bitwise": true,
+     "items": 100003,
+     "statuses_equal": true
+    },
+    "pass": true
+   },
+   {
+    "case": "f32 refused",
+    "detail": {
+     "error": "unsupported feature: backend cuda (cudarc 0.19.10, NVRTC, fmad=false) on NVIDIA GeForce RTX 4070 SUPER cannot run this request: precision F32 is not supported"
+    },
+    "pass": true
+   }
+  ],
+  "timings": [
+   {
+    "bitwise": true,
+    "device_seconds": 0.0004539,
+    "host_seconds_1_thread": 0.0008641,
+    "items": 10000,
+    "operation": "weighted_gram width 8"
+   },
+   {
+    "bitwise": true,
+    "device_seconds": 0.0203385,
+    "host_seconds_1_thread": 0.0881442,
+    "items": 1000000,
+    "operation": "weighted_gram width 8"
+   }
+  ]
+ },
+ "cubecl_candidate": {
+  "candidate": "CubeCL 0.11.4, value kernel, f64, 76,800 items",
+  "cudarc_same_kernel_same_items_seconds_windows": 0.00337,
+  "runs": [
+   {
+    "bitwise_equal_fraction": 0.5050911458333334,
+    "cold_first_launch_seconds": 1.072901843,
+    "host": "WSL2 Ubuntu, CUDA 12.9",
+    "max_relative_error_vs_lowered_cpu": 1.3855583347321954e-13,
+    "notes": [
+     "builds only with llvm-sys pinned to 231.0.0 (231.0.6 breaks pliron-llvm 0.19.0), on Windows and Linux alike",
+     "compiles kernels with fast_math on and passes no fmad option to NVRTC",
+     "needed LD_LIBRARY_PATH=/usr/lib/wsl/lib to find the device"
+    ],
+    "ran": true,
+    "runtime": "cuda",
+    "warm_end_to_end_seconds": 0.006718015
+   },
+   {
+    "host": "Windows MSVC",
+    "ran": false,
+    "refused": "not attempted with the llvm-sys pin; the unpinned build fails in pliron-llvm",
+    "runtime": "cuda"
+   },
+   {
+    "host": "Windows",
+    "ran": false,
+    "refused": "Using `f64` values requires the `naga::valid::Capabilities::FLOAT64` flag",
+    "runtime": "wgpu dx12"
+   },
+   {
+    "host": "Windows, over SSH",
+    "ran": false,
+    "refused": "process exits with access violation 0xC0000005 before any output",
+    "runtime": "wgpu vulkan (WGSL and SPIR-V compilers)"
+   }
+  ]
+ },
+ "issue": 88,
+ "linear_gaussian": {
+  "device_reductions_bitwise_equal_to_host": true,
+  "device_reductions_compared": 360,
+  "draws_per_subject": 4096,
+  "information": [
+   {
+    "entry": "mu,mu",
+    "louis_identity": {
+     "exact": 575.1134125375756,
+     "monte_carlo": 576.6741460047436,
+     "standard_error": 1.7794480238446178,
+     "z": 0.8770885388357319
+    }
+   },
+   {
+    "entry": "mu,omega",
+    "louis_identity": {
+     "exact": 11.560086932149716,
+     "monte_carlo": 11.934903499970796,
+     "standard_error": 0.44117006355867094,
+     "z": 0.8495965587457258
+    }
+   },
+   {
+    "entry": "mu,sigma",
+    "louis_identity": {
+     "exact": -5.507817490979505,
+     "monte_carlo": -4.172724003951679,
+     "standard_error": 1.8051020867966026,
+     "z": 0.7396221503444884
+    }
+   },
+   {
+    "entry": "omega,omega",
+    "louis_identity": {
+     "exact": 871.1372544212281,
+     "monte_carlo": 870.8680573319294,
+     "standard_error": 0.568004748131994,
+     "z": -0.47393457569503206
+    }
+   },
+   {
+    "entry": "omega,sigma",
+    "louis_identity": {
+     "exact": 220.68311693601572,
+     "monte_carlo": 220.43586534879003,
+     "standard_error": 0.4153936294016376,
+     "z": -0.5952223860097453
+    }
+   },
+   {
+    "entry": "sigma,sigma",
+    "louis_identity": {
+     "exact": 10499.156141463573,
+     "monte_carlo": 10499.794301103695,
+     "standard_error": 2.5379266012375563,
+     "z": 0.25144921047412655
+    }
+   }
+  ],
+  "largest_absolute_z": 0.8770885388357319,
+  "records": 994,
+  "repeats": 12,
+  "score": [
+   {
+    "coordinate": "mu",
+    "fisher_identity": {
+     "exact": 2.366458501228408,
+     "monte_carlo": 2.296078422166129,
+     "standard_error": 0.2075994564966869,
+     "z": -0.33901860944131257
+    }
+   },
+   {
+    "coordinate": "omega",
+    "fisher_identity": {
+     "exact": 8.960490958429546,
+     "monte_carlo": 8.919221033899039,
+     "standard_error": 0.1001026673676497,
+     "z": -0.41227597241673797
+    }
+   },
+   {
+    "coordinate": "sigma",
+    "fisher_identity": {
+     "exact": 56.18440165790162,
+     "monte_carlo": 56.313265749004394,
+     "standard_error": 0.20677711309962346,
+     "z": 0.623202873717902
+    }
+   }
+  ],
+  "subjects": 200,
+  "what": "linear-Gaussian fixture: Fisher's and Louis' identities from device draws against the exact marginal law",
+  "within_4_standard_errors": true
+ },
+ "matrix_exponential": {
+  "coordinates": 6,
+  "device_method": "Pade [6/6], scaling to a 1-norm of 0.25, closed-form 2x2 solve, squaring",
+  "engine_method": "Pade [6/6] scaling and squaring with LU (mantra_engine::matrix_exponential)",
+  "fixture": "fixtures/two_compartment_matrix_exponential.model.json",
+  "not_compared": "no lowered CPU kernel was written for this family, so lowering and device gains are not separated here",
+  "records": 7,
+  "sizes": [
+   {
+    "device_gradient_seconds": 0.0010603,
+    "device_gradient_speedup_vs_engine_n_threads": 85.10176365179667,
+    "device_value_seconds": 0.000168,
+    "engine_gradient_seconds_1_thread": 0.6956233,
+    "engine_gradient_seconds_n_threads": 0.0902334,
+    "host_failure": "numerical failure: individual-parameter expression or derivative produced a non-finite value",
+    "host_items_run": 4096,
+    "items": 4096,
+    "max_relative_gradient_error": 9.141633764511073e-12,
+    "max_relative_value_error": 5.363252243014767e-13,
+    "rejected_on_device": 1,
+    "rejected_on_host": 1,
+    "status_disagreements": 0
+   },
+   {
+    "device_gradient_seconds": 0.0228496,
+    "device_gradient_speedup_vs_engine_n_threads": 243.74287514879907,
+    "device_value_seconds": 0.0032736,
+    "engine_gradient_seconds_1_thread": 50.8191104,
+    "engine_gradient_seconds_n_threads": 5.5694272,
+    "host_failure": null,
+    "host_items_run": 8192,
+    "items": 262144,
+    "max_relative_gradient_error": 1.4134105546704072e-11,
+    "max_relative_value_error": 5.363252243014767e-13,
+    "rejected_on_device": 1,
+    "rejected_on_host": 0,
+    "status_disagreements": 0
+   }
+  ],
+  "threads": 20,
+  "what": "matrix_exponential fixture: observation NLL and its gradient per draw, device against mantra-engine"
+ },
+ "one_compartment": {
+  "cold_start_seconds": {
+   "compile_kernel": 1.6352324999999999,
+   "context": 0.1155819,
+   "load_module_and_columns": 0.0067666,
+   "pack_columns": 0.0013723
+  },
+  "device": {
+   "backend": "cudarc 0.19.10, NVRTC, fmad=false",
+   "memory_bytes": 12878086144,
+   "name": "NVIDIA GeForce RTX 4070 SUPER"
+  },
+  "dispatch_overhead": [
+   {
+    "doubles": 1,
+    "round_trip_seconds": 3.25e-05
+   },
+   {
+    "doubles": 1000,
+    "round_trip_seconds": 3.37e-05
+   },
+   {
+    "doubles": 100000,
+    "round_trip_seconds": 0.0002908
+   },
+   {
+    "doubles": 1000000,
+    "round_trip_seconds": 0.0024143
+   },
+   {
+    "doubles": 10000000,
+    "round_trip_seconds": 0.0265283
+   }
+  ],
+  "events": "validation/large_scale/fixtures/sparse_multidose_study.events.json",
+  "host_threads": 20,
+  "model": "validation/large_scale/fixtures/sparse_multidose_study.model.json",
+  "orders": {
+   "fourth_order_hessian_grading": {
+    "engine_seconds_1_thread": 17.6604554,
+    "engine_seconds_n_threads": 1.4850142,
+    "microseconds_per_item_1_thread": 3679.2615416666663,
+    "ratio_to_engine_second_order": 39.641332408243116
+   },
+   "items": 4800,
+   "second_order": {
+    "device_max_relative_error_vs_engine": 9.954321193353868e-15,
+    "device_seconds": 0.0072771,
+    "device_vs_engine_n_threads": 7.333621909826716,
+    "device_vs_lowered_n_threads": 2.2603509639829054,
+    "engine_seconds_1_thread": 0.4455061,
+    "engine_seconds_n_threads": 0.0533675,
+    "lowered_seconds_1_thread": 0.1729369,
+    "lowered_seconds_n_threads": 0.0164488,
+    "lowering_gain_1_thread": 2.5761193822718
+   }
+  },
+  "records": 56401,
+  "simulations": [
+   {
+    "device_plus_draws_vs_engine_n_threads": 1.213660134110552,
+    "device_seconds": 0.0226354,
+    "device_vs_engine_n_threads": 2.789824787721887,
+    "device_vs_lowered_n_threads": 0.5080405029290403,
+    "engine_items_timed": 30000,
+    "engine_seconds_1_thread": 0.8176875,
+    "engine_seconds_n_threads": 0.0631488,
+    "host_draw_seconds_1_thread": 0.0293963,
+    "items": 30000,
+    "lowered_seconds_1_thread": 0.1198304,
+    "lowered_seconds_n_threads": 0.0114997,
+    "lowering_gain_1_thread": 6.823706672096563,
+    "observations_compared": 210100,
+    "prediction_max_relative_error": 4.370825466321012e-15,
+    "replicates": 100,
+    "simulated_value_max_relative_error": 2.4424906541753444e-15
+   },
+   {
+    "device_plus_draws_vs_engine_n_threads": 2.0762210148536324,
+    "device_seconds": 0.0395651,
+    "device_vs_engine_n_threads": 16.332495052457848,
+    "device_vs_lowered_n_threads": 2.704307584209316,
+    "engine_items_timed": 75000,
+    "engine_seconds_1_thread": 7.2797592,
+    "engine_seconds_n_threads": 0.6461968,
+    "host_draw_seconds_1_thread": 0.2716719,
+    "items": 300000,
+    "lowered_seconds_1_thread": 1.1916856,
+    "lowered_seconds_n_threads": 0.1069962,
+    "lowering_gain_1_thread": 6.108791781993506,
+    "observations_compared": 528000,
+    "prediction_max_relative_error": 4.370825466321012e-15,
+    "replicates": 1000,
+    "simulated_value_max_relative_error": 2.4424906541753444e-15
+   }
+  ],
+  "sizes": [
+   {
+    "agreement": {
+     "gradient_max_relative_error": 6.28945418456582e-13,
+     "poisoned_item": 2400,
+     "status_disagreements": 0,
+     "value_max_relative_error": 1.0835776720341528e-13,
+     "values_bitwise_equal": 540
+    },
+    "device": {
+     "accepted_sum": 5250842.204907318,
+     "gradient_compute": 0.0009693,
+     "gradient_download": 9e-05,
+     "gradient_seconds": 0.0011397,
+     "gradient_upload": 6.49e-05,
+     "rejected": 1,
+     "value_compute": 0.0002751,
+     "value_download": 2.65e-05,
+     "value_seconds": 0.0003845,
+     "value_upload": 6.35e-05
+    },
+    "draws_per_subject": 16,
+    "host": {
+     "extrapolated_from_items": null,
+     "failed": 1,
+     "failure_example": "numerical failure: generic_ode tape produced a non-finite value",
+     "gradient_seconds_1_thread": 0.3582951,
+     "gradient_seconds_n_threads": 0.040965,
+     "gradient_seconds_n_threads_8_lanes": 0.0399479,
+     "threads": 20,
+     "value_seconds_1_thread": 0.1279232,
+     "value_seconds_n_threads": 0.015633
+    },
+    "host_items_compared": 4800,
+    "host_lowered": {
+     "device_gradient_speedup_vs_1_thread": 32.42186540317627,
+     "device_gradient_speedup_vs_n_threads": 2.7338773361410897,
+     "device_max_relative_error": 7.971401316808624e-14,
+     "device_value_speedup_vs_1_thread": 50.07126137841352,
+     "device_value_speedup_vs_n_threads": 5.476202860858257,
+     "device_values_bitwise_equal": 2741,
+     "gradient_seconds_1_thread": 0.0369512,
+     "gradient_seconds_n_threads": 0.0031158,
+     "lowering_gain_gradient_1_thread": 9.696440169737384,
+     "value_seconds_1_thread": 0.0192524,
+     "value_seconds_n_threads": 0.0021056,
+     "what": "the device kernel's arithmetic in Rust on the host, every item"
+    },
+    "items": 4800,
+    "records_stepped": 902416,
+    "speedup_end_to_end": {
+     "gradient_vs_1_thread": 314.3766780731771,
+     "gradient_vs_n_threads": 35.9436693866807,
+     "gradient_vs_n_threads_8_lanes": 35.05124155479512,
+     "value_vs_1_thread": 332.70013003901164,
+     "value_vs_n_threads": 40.65799739921977
+    }
+   },
+   {
+    "agreement": {
+     "gradient_max_relative_error": 1.2061229288440961e-12,
+     "poisoned_item": 38400,
+     "status_disagreements": 0,
+     "value_max_relative_error": 1.7708057242771247e-13,
+     "values_bitwise_equal": 8185
+    },
+    "device": {
+     "accepted_sum": 91647976.28911743,
+     "gradient_compute": 0.0107582,
+     "gradient_download": 0.0011965,
+     "gradient_seconds": 0.0122794,
+     "gradient_upload": 0.0003671,
+     "rejected": 1,
+     "value_compute": 0.0028293,
+     "value_download": 0.0001759,
+     "value_seconds": 0.0033683,
+     "value_upload": 0.0003008
+    },
+    "draws_per_subject": 256,
+    "host": {
+     "extrapolated_from_items": null,
+     "failed": 1,
+     "failure_example": "numerical failure: generic_ode tape produced a non-finite value",
+     "gradient_seconds_1_thread": 5.6511695,
+     "gradient_seconds_n_threads": 0.5622669,
+     "gradient_seconds_n_threads_8_lanes": 0.5788042,
+     "threads": 20,
+     "value_seconds_1_thread": 1.8410221,
+     "value_seconds_n_threads": 0.1469559
+    },
+    "host_items_compared": 76800,
+    "host_lowered": {
+     "device_gradient_speedup_vs_1_thread": 48.312881736892685,
+     "device_gradient_speedup_vs_n_threads": 3.772741339153379,
+     "device_max_relative_error": 5.773159728050814e-13,
+     "device_value_speedup_vs_1_thread": 92.98975744440816,
+     "device_value_speedup_vs_n_threads": 9.377133865748302,
+     "device_values_bitwise_equal": 44806,
+     "gradient_seconds_1_thread": 0.5932532,
+     "gradient_seconds_n_threads": 0.046327,
+     "lowering_gain_gradient_1_thread": 9.525729486162064,
+     "value_seconds_1_thread": 0.3132174,
+     "value_seconds_n_threads": 0.031585,
+     "what": "the device kernel's arithmetic in Rust on the host, every item"
+    },
+    "items": 76800,
+    "records_stepped": 14438656,
+    "speedup_end_to_end": {
+     "gradient_vs_1_thread": 460.2154421225793,
+     "gradient_vs_n_threads": 45.78944410964706,
+     "gradient_vs_n_threads_8_lanes": 47.13619557958858,
+     "value_vs_1_thread": 546.5730784075052,
+     "value_vs_n_threads": 43.6291007333076
+    }
+   },
+   {
+    "agreement": {
+     "gradient_max_relative_error": 1.2063201428958697e-12,
+     "poisoned_item": 614400,
+     "status_disagreements": 0,
+     "value_max_relative_error": 1.2424052002073555e-13,
+     "values_bitwise_equal": 8096
+    },
+    "device": {
+     "accepted_sum": 1434416411.0744262,
+     "gradient_compute": 0.1451705,
+     "gradient_download": 0.0178173,
+     "gradient_seconds": 0.1717125,
+     "gradient_upload": 0.004813,
+     "rejected": 1,
+     "value_compute": 0.0434937,
+     "value_download": 0.0030182,
+     "value_seconds": 0.0516374,
+     "value_upload": 0.0041734
+    },
+    "draws_per_subject": 4096,
+    "host": {
+     "extrapolated_from_items": 76800,
+     "failed": 1,
+     "failure_example": "numerical failure: generic_ode tape produced a non-finite value",
+     "gradient_seconds_1_thread": 88.77650080000001,
+     "gradient_seconds_n_threads": 9.1358816,
+     "gradient_seconds_n_threads_8_lanes": null,
+     "threads": 20,
+     "value_seconds_1_thread": 29.2675312,
+     "value_seconds_n_threads": 2.3843808
+    },
+    "host_items_compared": 76800,
+    "host_lowered": {
+     "device_gradient_speedup_vs_1_thread": 55.152594598529525,
+     "device_gradient_speedup_vs_n_threads": 4.286805561621897,
+     "device_max_relative_error": 1.1672786187735165e-12,
+     "device_value_speedup_vs_1_thread": 95.87901598453834,
+     "device_value_speedup_vs_n_threads": 8.764930070065494,
+     "device_values_bitwise_equal": 717565,
+     "gradient_seconds_1_thread": 9.4703899,
+     "gradient_seconds_n_threads": 0.7360981,
+     "lowering_gain_gradient_1_thread": 9.374112548417886,
+     "value_seconds_1_thread": 4.9509431,
+     "value_seconds_n_threads": 0.4525982,
+     "what": "the device kernel's arithmetic in Rust on the host, every item"
+    },
+    "items": 1228800,
+    "records_stepped": 231018496,
+    "speedup_end_to_end": {
+     "gradient_vs_1_thread": 517.0066291038801,
+     "gradient_vs_n_threads": 53.20452267598456,
+     "gradient_vs_n_threads_8_lanes": null,
+     "value_vs_1_thread": 566.7894045788518,
+     "value_vs_n_threads": 46.17546197136185
+    }
+   }
+  ],
+  "subjects": 300,
+  "what": "observation NLL and first-order gradient per (subject, draw): CUDA f64 against mantra-engine"
+ },
+ "qsp": {
+  "benchmark": "Fujita_SciSignal2010 (validation/qsp_calibration)",
+  "experiments": 6,
+  "fit_seconds_per_iteration": {
+   "threads_1": 1.0416347799997312,
+   "threads_20": 0.24955352333296713,
+   "threads_6": 0.24770017000070463
+  },
+  "parameters": 19,
+  "records": 144,
+  "simulate_seconds_1_thread": 0.07485819997964427
+ },
+ "stamp": {
+  "cuda": "toolkit 11.7 (NVRTC); WSL2 Ubuntu with CUDA 12.9 for the CubeCL run",
+  "date": "2026-12-15",
+  "dirty_note": "the checkout was clean at this head; the spike's own sources were untracked files beside it when it ran",
+  "gpu": "NVIDIA GeForce RTX 4070 SUPER, 12 GiB, driver 617.42",
+  "head": "6862c97cc4e18d33b0f05678d02825938ff39d36",
+  "idle": "one_compartment, matrix_exponential: no compiler running; whole_fit, qsp, batch_boundary timings: a compiler process was running",
+  "machine": "Windows 11 desktop, 20 logical CPUs, older than the development machine",
+  "rustc": "1.98.0 (Windows), 1.99.1 (WSL)",
+  "working_tree_dirty": true
+ },
+ "whole_fit": {
+  "note": "timed before the idle rerun",
+  "whole_laplace_fit_seconds": {
+   "threads_1": 33.04,
+   "threads_20": 4.63,
+   "threads_20_lanes_8": 3.64
+  }
+ }
+}
