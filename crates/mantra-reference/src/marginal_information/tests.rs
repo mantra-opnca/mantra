@@ -369,3 +369,31 @@ fn a_prediction_that_underflows_in_a_tail_leaves_the_marginal_a_number() {
         }
     }
 }
+
+/// Each way the placement can fail is a refusal, never a marginal from a point that is no mode:
+/// a density with a value at the origin alone has no gradient there; one that grows without end
+/// has no curvature to scale a rule by; and one whose only mass is narrower than every node and
+/// every draw leaves nothing to sum.
+#[test]
+fn a_unit_with_no_mode_or_no_mass_at_its_nodes_has_no_marginal() {
+    let a_point = |x: &[f64]| Jet2::constant(1, if x[0] == 0.0 { 0.0 } else { f64::NAN });
+    assert!(reference_quadrature_marginal(&a_point, 1, 5).is_none());
+    assert!(reference_importance_marginal(&a_point, 1, 100, 1).is_none());
+
+    let growing = |x: &[f64]| Jet2::constant(1, 0.5 * x[0] * x[0]);
+    assert!(reference_quadrature_marginal(&growing, 1, 5).is_none());
+    assert!(reference_importance_marginal(&growing, 1, 100, 1).is_none());
+
+    let a_needle = |x: &[f64]| {
+        Jet2::constant(
+            1,
+            if x[0].abs() < 1e-4 {
+                -0.5 * x[0] * x[0]
+            } else {
+                f64::NAN
+            },
+        )
+    };
+    assert!(reference_quadrature_marginal(&a_needle, 1, 4).is_none());
+    assert!(reference_importance_marginal(&a_needle, 1, 10, 1).is_none());
+}
