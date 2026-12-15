@@ -477,6 +477,16 @@ SUITE = {
     "after": control,
 }
 
+def declared_flags(argv):
+    """The declared differences hold against `BASELINE` alone: a later baseline already has them,
+    so there they would be patterns that match nothing, and the gate would fail on its own list."""
+    if len(argv) < 3:
+        return []
+    revision = base.sh(["git", "rev-parse", f"{argv[2]}^{{commit}}"], argv[1], capture=True)
+    if revision != BASELINE:
+        return []
+    return [flag for pattern in DECLARED_DIFFERENCES for flag in ("--expect", pattern)]
+
+
 if __name__ == "__main__":
-    base.run(SUITE, sys.argv[1:] + [flag for pattern in DECLARED_DIFFERENCES
-                                    for flag in ("--expect", pattern)])
+    base.run(SUITE, sys.argv[1:] + declared_flags(sys.argv))
