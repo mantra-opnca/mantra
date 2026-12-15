@@ -166,7 +166,8 @@ crates/
                        surface by `plot slice --vectors`, joined by point id), a geometry report's tangents,
                        steps and eigenaxes; `mantra plot vectors`, `validation/vectors`); surfaces (#361, `surface.rs`:
                        `SurfaceGridSource` with typed sample states, a hole never filled; `surface_sources.rs`:
-                       an exploration's tensor grid, a decision report's declared grid; `mantra plot surface`,
+                       an exploration's tensor grid, a decision report's declared grid, a sampling design's kept
+                       grid (#372); `mantra plot surface`,
                        `validation/surfaces`); covariate analyses (#380, docs/plotting.md "Covariate
                        analyses"): `covariate_effects.rs` (FREM, PostRe full-model and selection contrasts as
                        one row type; series by method and estimand, a shared row only where covariate, value,

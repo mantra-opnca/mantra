@@ -490,8 +490,9 @@ pub struct SamplingTimeAxis {
     pub values: Vec<f64>,
 }
 
+/// A kept candidate. (Not `deny_unknown_fields`: serde cannot combine it with the flattened
+/// state, which then reads its own tag as unknown; the state itself denies unknown fields.)
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
 pub struct SamplingGridCandidate {
     /// The candidate's row-major index over the axes.
     pub index: usize,
@@ -502,7 +503,7 @@ pub struct SamplingGridCandidate {
 /// A candidate's criterion (the design's aggregate value, the one the comparator ranks), or why
 /// it has none.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "state", rename_all = "snake_case")]
+#[serde(tag = "state", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SamplingGridState {
     Evaluated {
         value: f64,

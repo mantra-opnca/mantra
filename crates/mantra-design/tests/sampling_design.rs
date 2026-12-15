@@ -684,8 +684,8 @@ fn an_independent_generator_reproduces_the_recovery_mantra_simulated() {
 /// Issue #372: asked to, the grid comparator keeps every candidate it met over the searched times,
 /// each at its row-major index, and each one's value is the criterion of that design evaluated on
 /// its own (`evaluate_only`), to the bit. Fails under: an index off its times (the odometer's
-/// digits read in the wrong order), a value from another candidate, a candidate dropped, or a flag
-/// that moves anything but the kept grid.
+/// digits read in the wrong order), a value from another candidate, a candidate dropped, a flag
+/// that moves anything but the kept grid, or a written report that does not read back.
 #[test]
 fn a_retained_sampling_grid_holds_each_candidate_at_its_own_times() {
     let (package, template) = load("oral");
@@ -705,6 +705,13 @@ fn a_retained_sampling_grid_holds_each_candidate_at_its_own_times() {
         .unwrap();
     let grid = comparison.grid.as_ref().expect("a kept grid");
     assert_eq!(grid.order, mantra_design::DECISION_GRID_ORDER);
+    // The written report reads back: a kept candidate's flattened state is not an unknown field.
+    let text = serde_json::to_string(&report).unwrap();
+    let read: ExperimentalDesignReport = serde_json::from_str(&text).unwrap();
+    assert_eq!(read.search, report.search);
+    let mut extra: Value = serde_json::to_value(grid.candidates[0].clone()).unwrap();
+    extra["stray"] = json!(1);
+    assert!(serde_json::from_value::<SamplingGridCandidate>(extra).is_err());
     let nodes: Vec<f64> = (1..=5).map(|i| 24.0 * i as f64 / 6.0).collect();
     let axes: Vec<(&str, &str, &[f64])> = grid
         .axes

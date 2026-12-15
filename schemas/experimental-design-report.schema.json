@@ -2819,7 +2819,7 @@
       "type": "object"
     },
     "SamplingGridCandidate": {
-      "description": "A candidate's criterion (the design's aggregate value, the one the comparator ranks), or why\nit has none.",
+      "description": "A kept candidate. (Not `deny_unknown_fields`: serde cannot combine it with the flattened\nstate, which then reads its own tag as unknown; the state itself denies unknown fields.)",
       "oneOf": [
         {
           "properties": {
@@ -2883,8 +2883,7 @@
       "required": [
         "index"
       ],
-      "type": "object",
-      "unevaluatedProperties": false
+      "type": "object"
     },
     "SamplingTimeAxis": {
       "additionalProperties": false,

@@ -526,7 +526,8 @@ pub fn sampling_surface(
                 None => {
                     unordered += 1;
                     SampleState::Excluded(
-                        "not a design: the times of one endpoint's samples increase".into(),
+                        "not a design: the times in one endpoint's sequence must strictly increase"
+                            .into(),
                     )
                 }
             };
