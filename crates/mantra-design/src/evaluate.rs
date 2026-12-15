@@ -149,7 +149,25 @@ pub(crate) struct Context<'a> {
 pub(crate) struct RawCriterion {
     pub value: Option<f64>,
     pub denominators: Denominators,
+    /// Issue #420: the not-ok realisations, named up to [`NOT_OK_REALISATIONS_NAMED`].
+    pub not_ok_realisations: Vec<NotOkRealisation>,
     pub not_evaluable: Option<String>,
+}
+
+/// The not-ok realisations a criterion counts and the first of them it names (issue #420).
+#[derive(Default)]
+struct NotOkTally {
+    count: usize,
+    named: Vec<NotOkRealisation>,
+}
+
+impl NotOkTally {
+    fn note(&mut self, realisation: impl FnOnce() -> NotOkRealisation) {
+        self.count += 1;
+        if self.named.len() < NOT_OK_REALISATIONS_NAMED {
+            self.named.push(realisation());
+        }
+    }
 }
 
 #[derive(Default)]
@@ -164,6 +182,20 @@ pub(crate) struct GroupOutput {
     /// a decision-seeded plan (issue #66 stage 3).
     pub sensitivities:
         BTreeMap<Key, BTreeMap<String, mantra_engine::derived_metrics::MetricSensitivity>>,
+    /// Issue #420: metric id -> what the evaluation said of a metric with no usable value.
+    pub not_ok: BTreeMap<Key, BTreeMap<String, NotOkRealisation>>,
+}
+
+/// A metric as a report names it (issue #420): its kind and what it reads, e.g. `integral of DV`.
+fn metric_label(group: &MetricGroup, spec: &MetricSpec) -> String {
+    let kind = serde_json::to_value(&spec.kind)
+        .ok()
+        .and_then(|value| value.get("kind")?.as_str().map(str::to_owned))
+        .unwrap_or_else(|| "metric".into());
+    match &spec.series {
+        Some(series) => format!("{kind} of series {series}"),
+        None => format!("{kind} of {}", group.target.endpoint.0),
+    }
 }
 
 fn unsupported(message: impl Into<String>) -> MantraError {
@@ -663,7 +695,32 @@ scenarios needs `enumerate` or `optimize`",
                             .or_default()
                             .insert(spec.id.clone(), *observation);
                     }
-                    metrics.insert(spec.id.clone(), value.filter(|v| v.is_finite()));
+                    let value = value.filter(|v| v.is_finite());
+                    let event = output
+                        .events
+                        .get(&key)
+                        .is_some_and(|events| events.contains_key(&spec.id));
+                    if value.is_none() && !event {
+                        output.not_ok.entry(key.clone()).or_default().insert(
+                            spec.id.clone(),
+                            NotOkRealisation {
+                                world: None,
+                                subject: key.0.clone(),
+                                parameter_draw: key.1,
+                                variability_draw: key.2,
+                                noise_draw: key.3,
+                                metric: metric_label(group, spec),
+                                status: found.map(|metric| metric.status),
+                                estimated_error: found
+                                    .and_then(|metric| metric.certificate.estimated_error),
+                                tolerance: found.map(|metric| metric.certificate.tolerance),
+                                termination_reason: found
+                                    .map(|metric| metric.certificate.termination_reason.clone()),
+                                reason: None,
+                            },
+                        );
+                    }
+                    metrics.insert(spec.id.clone(), value);
                     if let Some(sensitivity) = found.and_then(|m| m.sensitivity.clone()) {
                         output
                             .sensitivities
@@ -765,7 +822,7 @@ scenarios needs `enumerate` or `optimize`",
             .iter()
             .filter(|k| slots.iter().any(|s| outputs[s.group].failed.contains(*k)))
             .count();
-        let mut not_ok = 0usize;
+        let mut not_ok = NotOkTally::default();
         let mut values: Vec<f64> = Vec::new();
         let mut attained = 0usize;
         let mut value: Option<f64> = None;
@@ -775,18 +832,20 @@ scenarios needs `enumerate` or `optimize`",
             CStat::Attainment { conditions } => {
                 for key in &keys {
                     let mut all = true;
-                    let mut any_missing = false;
+                    let mut missing = None;
                     for (slot, relation, bound) in conditions {
                         match self.slot_value(outputs, *slot, key) {
                             Some(v) => all &= relation.holds(v, *bound),
                             None => {
-                                any_missing = true;
+                                missing = missing.or(Some(*slot));
                                 all = false;
                             }
                         }
                     }
-                    if any_missing && !slots.iter().any(|s| outputs[s.group].failed.contains(key)) {
-                        not_ok += 1;
+                    if let Some(slot) = missing {
+                        if !slots.iter().any(|s| outputs[s.group].failed.contains(key)) {
+                            not_ok.note(|| self.not_ok_realisation(outputs, slot, key));
+                        }
                     }
                     if all {
                         attained += 1;
@@ -808,20 +867,27 @@ scenarios needs `enumerate` or `optimize`",
                     if outputs[slot.group].failed.contains(key) {
                         continue;
                     }
-                    match self
-                        .slot_value(outputs, *slot, key)
-                        .and_then(|m| error_of(*error, m, *target))
-                    {
-                        Some(e) => values.push(e),
-                        None => not_ok += 1,
+                    match self.slot_value(outputs, *slot, key) {
+                        Some(m) => match error_of(*error, m, *target) {
+                            Some(e) => values.push(e),
+                            None => not_ok.note(|| NotOkRealisation {
+                                status: Some(MetricStatus::Ok),
+                                reason: Some(format!(
+                                    "the target loss is not defined at the metric's value {m}"
+                                )),
+                                ..self.not_ok_realisation(outputs, *slot, key)
+                            }),
+                        },
+                        None => not_ok.note(|| self.not_ok_realisation(outputs, *slot, key)),
                     }
                 }
                 if requested == 0 {
                     not_evaluable = Some("the scope has no realisations".into());
-                } else if failed + not_ok > 0 {
+                } else if failed + not_ok.count > 0 {
                     not_evaluable = Some(format!(
-                        "{failed} failed and {not_ok} not-ok realisation(s) of {requested}: a loss \
-over a partial set would silently drop them"
+                        "{failed} failed and {} not-ok realisation(s) of {requested}: a loss \
+over a partial set would silently drop them",
+                        not_ok.count
                     ));
                 } else {
                     value = Some(reduce_errors(*reduction, &values));
@@ -834,14 +900,15 @@ over a partial set would silently drop them"
                     }
                     match self.slot_value(outputs, *slot, key) {
                         Some(m) => values.push(m),
-                        None => not_ok += 1,
+                        None => not_ok.note(|| self.not_ok_realisation(outputs, *slot, key)),
                     }
                 }
                 if requested == 0 {
                     not_evaluable = Some("the scope has no realisations".into());
-                } else if failed + not_ok > 0 {
+                } else if failed + not_ok.count > 0 {
                     not_evaluable = Some(format!(
-                        "{failed} failed and {not_ok} not-ok realisation(s) of {requested}"
+                        "{failed} failed and {} not-ok realisation(s) of {requested}",
+                        not_ok.count
                     ));
                 } else {
                     value = Some(summarise(*summary, &mut values));
@@ -858,7 +925,7 @@ over a partial set would silently drop them"
                         }
                         None => {
                             if !outputs[slot.group].failed.contains(key) {
-                                not_ok += 1;
+                                not_ok.note(|| self.not_ok_realisation(outputs, *slot, key));
                             }
                         }
                     }
@@ -876,14 +943,15 @@ over a partial set would silently drop them"
                     }
                     match self.slot_value(outputs, *slot, key) {
                         Some(m) => values.push(m),
-                        None => not_ok += 1,
+                        None => not_ok.note(|| self.not_ok_realisation(outputs, *slot, key)),
                     }
                 }
                 if requested == 0 {
                     not_evaluable = Some("the scope has no realisations".into());
-                } else if failed + not_ok > 0 {
+                } else if failed + not_ok.count > 0 {
                     not_evaluable = Some(format!(
-                        "{failed} failed and {not_ok} not-ok realisation(s) of {requested}"
+                        "{failed} failed and {} not-ok realisation(s) of {requested}",
+                        not_ok.count
                     ));
                 } else {
                     values.sort_by(f64::total_cmp);
@@ -916,15 +984,16 @@ over a partial set would silently drop them"
                             Some(false) => values.push(0.0),
                             None => undecided += 1,
                         },
-                        None => not_ok += 1,
+                        None => not_ok.note(|| self.not_ok_realisation(outputs, *slot, key)),
                     }
                 }
                 if requested == 0 {
                     not_evaluable = Some("the scope has no realisations".into());
-                } else if failed + not_ok + undecided > 0 {
+                } else if failed + not_ok.count + undecided > 0 {
                     not_evaluable = Some(format!(
-                        "{failed} failed, {not_ok} not-ok and {undecided} censored realisation(s) \
-                         of {requested} do not decide whether the event happened by {time}"
+                        "{failed} failed, {} not-ok and {undecided} censored realisation(s) \
+                         of {requested} do not decide whether the event happened by {time}",
+                        not_ok.count
                     ));
                 } else {
                     value = Some(attained as f64 / requested as f64);
@@ -941,16 +1010,17 @@ over a partial set would silently drop them"
                             Some(v) => values.push(v),
                             None => undecided += 1,
                         },
-                        None => not_ok += 1,
+                        None => not_ok.note(|| self.not_ok_realisation(outputs, *slot, key)),
                     }
                 }
                 if requested == 0 {
                     not_evaluable = Some("the scope has no realisations".into());
-                } else if failed + not_ok + undecided > 0 {
+                } else if failed + not_ok.count + undecided > 0 {
                     not_evaluable = Some(format!(
-                        "{failed} failed, {not_ok} not-ok and {undecided} interval- or \
+                        "{failed} failed, {} not-ok and {undecided} interval- or \
                          left-censored realisation(s) of {requested}: the restricted time is \
-                         not determined"
+                         not determined",
+                        not_ok.count
                     ));
                 } else {
                     value = Some(values.iter().sum::<f64>() / values.len() as f64);
@@ -963,7 +1033,7 @@ over a partial set would silently drop them"
                 requested,
                 evaluated: requested - failed,
                 failed,
-                not_ok,
+                not_ok: not_ok.count,
                 summarised: if matches!(
                     criterion.stat,
                     CStat::Attainment { .. } | CStat::IndicatorRate { .. }
@@ -973,8 +1043,41 @@ over a partial set would silently drop them"
                     values.len()
                 },
             },
+            not_ok_realisations: not_ok.named,
             not_evaluable,
         }
+    }
+
+    /// What the evaluation said of `key`'s metric in `slot`, which has no usable value
+    /// (issue #420).
+    fn not_ok_realisation(
+        &self,
+        outputs: &[GroupOutput],
+        slot: Slot,
+        key: &Key,
+    ) -> NotOkRealisation {
+        let (group, spec) = (
+            &self.groups[slot.group],
+            &self.groups[slot.group].specs[slot.index],
+        );
+        outputs[slot.group]
+            .not_ok
+            .get(key)
+            .and_then(|metrics| metrics.get(&spec.id))
+            .cloned()
+            .unwrap_or_else(|| NotOkRealisation {
+                world: None,
+                subject: key.0.clone(),
+                parameter_draw: key.1,
+                variability_draw: key.2,
+                noise_draw: key.3,
+                metric: metric_label(group, spec),
+                status: None,
+                estimated_error: None,
+                tolerance: None,
+                termination_reason: None,
+                reason: None,
+            })
     }
 
     /// Margin, feasibility and penalty of an (already aggregated) criterion value.
@@ -982,6 +1085,7 @@ over a partial set would silently drop them"
         let RawCriterion {
             value,
             denominators,
+            not_ok_realisations,
             not_evaluable,
         } = raw;
         let spec = &criterion.spec;
@@ -995,6 +1099,7 @@ over a partial set would silently drop them"
             satisfied: None,
             penalty: None,
             denominators,
+            not_ok_realisations,
             not_evaluable,
             by_world: Vec::new(),
             aggregation: None,

@@ -1670,6 +1670,59 @@ fn ode_output_integral_matches_the_michaelis_menten_closed_form_across_a_second_
     assert_eq!(metric(&output, 0, "auc").certificate.evaluations, 2);
 }
 
+/// Issue #420: an endpoint that observes a declared output, a nonlinear function of the state, is
+/// integrated by diffsol's output integration of the output itself. The output here is the
+/// Michaelis-Menten elimination rate `Vmax A / (Km + A)`, whose integral over a stretch with no dose
+/// is exactly the amount eliminated, `A(start) - A(end)`.
+#[test]
+fn ode_output_integral_integrates_a_declared_output() {
+    let mut package: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../fixtures/one_compartment_iv_bolus_michaelis_menten.model.json"
+    ))
+    .unwrap();
+    let model = &mut package["scientific_model"];
+    model["parameters"][2]["unit"] = serde_json::json!({"symbol": "mg/h"});
+    model["interface"] = serde_json::json!({"outputs": [{
+        "id": "ELIMINATION", "unit": {"symbol": "mg/h"},
+        "expression": {"op": "divide",
+            "numerator": {"op": "multiply", "args": [
+                {"op": "individual", "id": "Vmax_i"}, {"op": "state", "id": "Central"}]},
+            "denominator": {"op": "add", "args": [
+                {"op": "individual", "id": "Km_i"}, {"op": "state", "id": "Central"}]}}}]});
+    model["endpoints"][0]["prediction"] = serde_json::json!({"output": {"id": "ELIMINATION"}});
+    let package = load_model_package(&serde_json::to_vec(&package).unwrap())
+        .unwrap()
+        .package;
+    let hash = package.semantic_hash().unwrap();
+    let plan = package.compile().unwrap();
+    let (_, population, _) = mm_setup(&[(0.0, 100.0), (6.0, 60.0)]);
+    let before_second = mm_amount(100.0, 6.0);
+    let at_end = mm_amount(before_second + 60.0, 6.0);
+    let exact = (100.0 - before_second) + (before_second + 60.0 - at_end);
+    let metrics = || vec![("auc", MetricKind::Integral)];
+    let at = |method| {
+        compute_derived_metrics(
+            &plan,
+            &population,
+            &mm_request(0.0, 12.0, Some(EventSide::After), method, metrics()),
+            &RuntimePolicy::default(),
+            &hash,
+        )
+        .unwrap()
+    };
+    let (output, reason) = auc_of(&at(IntegrationMethod::OdeOutputIntegral), "auc");
+    let (probe, _) = auc_of(&at(IntegrationMethod::AdaptiveProbe), "auc");
+    assert_eq!(reason, "ode_output_integral");
+    assert!(
+        (output - exact).abs() < 1e-6 * exact,
+        "output integral {output} vs the amount eliminated {exact}"
+    );
+    assert!(
+        (output - probe).abs() < 1e-5 * exact,
+        "output integral {output} vs adaptive probe {probe}"
+    );
+}
+
 #[test]
 fn ode_output_integral_over_an_interior_window_and_time_weighted_average() {
     let doses = [(0.0, 100.0), (6.0, 60.0)];

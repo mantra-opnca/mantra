@@ -15,12 +15,33 @@ use mantra_types::SemanticId;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
+/// A fixture's bytes, or for `michaelis_menten_elimination_output` (issue #420) the
+/// Michaelis-Menten fixture with its endpoint observing a declared output, the elimination rate
+/// `Vmax A / (Km + A)`, a nonlinear function of the state.
 fn model_bytes(name: &str) -> Vec<u8> {
-    std::fs::read(format!(
-        "{}/../../fixtures/{name}.model.json",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .unwrap()
+    let read = |name: &str| {
+        std::fs::read(format!(
+            "{}/../../fixtures/{name}.model.json",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap()
+    };
+    if name != "michaelis_menten_elimination_output" {
+        return read(name);
+    }
+    let mut package: Value =
+        serde_json::from_slice(&read("one_compartment_iv_bolus_michaelis_menten")).unwrap();
+    let model = &mut package["scientific_model"];
+    model["parameters"][2]["unit"] = json!({"symbol": "mg/h"});
+    model["interface"] = json!({"outputs": [{
+        "id": "ELIMINATION", "unit": {"symbol": "mg/h"},
+        "expression": {"op": "divide",
+            "numerator": {"op": "multiply", "args": [
+                {"op": "individual", "id": "Vmax_i"}, {"op": "state", "id": "Central"}]},
+            "denominator": {"op": "add", "args": [
+                {"op": "individual", "id": "Km_i"}, {"op": "state", "id": "Central"}]}}}]});
+    model["endpoints"][0]["prediction"] = json!({"output": {"id": "ELIMINATION"}});
+    serde_json::to_vec(&package).unwrap()
 }
 
 fn events(dose: Value) -> String {
@@ -1291,7 +1312,8 @@ fn transit_dosed_generic_ode_refusals_are_explicit() {
 
 /// `ode_output_integral` (issue #66): the value is diffsol's own output integral, the decision
 /// gradient of the same functional the adaptive quadrature of each gradient component. Against
-/// central differences of the value the same method reports, on the `generic_ode` kernels.
+/// central differences of the value the same method reports, on the `generic_ode` kernels, and on
+/// an endpoint that observes a declared output (issue #420).
 #[test]
 fn ode_output_integral_decision_gradients_match_finite_differences() {
     use mantra_engine::derived_metrics::IntegrationMethod;
@@ -1308,6 +1330,7 @@ fn ode_output_integral_decision_gradients_match_finite_differences() {
     for model in [
         "two_compartment_iv_bolus",
         "one_compartment_iv_bolus_michaelis_menten",
+        "michaelis_menten_elimination_output",
     ] {
         for (field, seed, base) in [
             (

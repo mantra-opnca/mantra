@@ -663,6 +663,13 @@
             "null"
           ]
         },
+        "not_ok_realisations": {
+          "description": "The first [`NOT_OK_REALISATIONS_NAMED`] realisations counted in `denominators.not_ok`, in\nrealisation order (world by world), each with its metric's status and error estimate.",
+          "items": {
+            "$ref": "#/$defs/NotOkRealisation"
+          },
+          "type": "array"
+        },
         "penalty": {
           "description": "Soft constraints: the penalty added to the objective.",
           "format": "double",
@@ -2967,6 +2974,150 @@
       "required": [
         "target",
         "trajectory",
+        "metric"
+      ],
+      "type": "object"
+    },
+    "MetricStatus": {
+      "description": "Typed metric outcomes — never `NaN` or a silently missing value.",
+      "oneOf": [
+        {
+          "enum": [
+            "ok",
+            "no_crossing",
+            "flat_plateau",
+            "empty_window",
+            "non_finite",
+            "not_converged"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "censored_realisation",
+          "description": "`observed_outcome` with `fail_realisation`: a simulated sample fell outside the reporting\nlimits. Typed, never a silent drop; stays in every denominator.",
+          "type": "string"
+        },
+        {
+          "const": "reference_zero",
+          "description": "Issue #255: a relative or percent change from a reference of exactly zero.",
+          "type": "string"
+        },
+        {
+          "const": "reference_non_finite",
+          "description": "A reference that is not finite.",
+          "type": "string"
+        },
+        {
+          "const": "reference_missing",
+          "description": "A declared reference with no value for this subject (or at this time).",
+          "type": "string"
+        },
+        {
+          "const": "reference_censored",
+          "description": "An observed reference sample outside the reporting limits, removed under `drop_flagged`.",
+          "type": "string"
+        },
+        {
+          "const": "incomplete_window",
+          "description": "A reading where a moving window is not fully available under `non_evaluable`.",
+          "type": "string"
+        },
+        {
+          "const": "indeterminate",
+          "description": "A condition state the data cannot decide (a censored sample the limit does not settle)\nthat the metric depends on.",
+          "type": "string"
+        },
+        {
+          "const": "tail_not_certified",
+          "description": "Issue #237: an `integral_to_infinity` whose tail could not be certified in this\nrealisation (a later state action or covariate change, an active input, a read-out not\nlinear in the state, an eigenvalue that is not negative). Typed, never replaced by a finite\nintegral; stays in every denominator. The reason is the certificate's\n`termination_reason`.",
+          "type": "string"
+        }
+      ]
+    },
+    "NotOkRealisation": {
+      "additionalProperties": false,
+      "description": "One realisation a criterion counts in `denominators.not_ok` (issue #420), named with what its\nmetric's evaluation said.",
+      "properties": {
+        "estimated_error": {
+          "description": "The metric's own error estimate and the tolerance it was held to.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "metric": {
+          "description": "The metric that has no value: its kind and what it reads (`integral of DV`).",
+          "type": "string"
+        },
+        "noise_draw": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "parameter_draw": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reason": {
+          "description": "Why the statistic cannot read a metric whose status is `ok`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetricStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its status; absent where the evaluation returned no such metric. An `ok` status here is a\nvalue the statistic cannot read (an indicator left unknown, a value that is not finite)."
+        },
+        "subject": {
+          "type": "string"
+        },
+        "termination_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tolerance": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "variability_draw": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "world": {
+          "description": "The world it was evaluated in, where the criterion is aggregated over several.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "subject",
         "metric"
       ],
       "type": "object"

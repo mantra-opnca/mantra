@@ -403,6 +403,43 @@ pub struct Denominators {
     pub summarised: usize,
 }
 
+/// How many of a criterion's not-ok realisations it names (issue #420); `denominators.not_ok`
+/// counts them all.
+pub const NOT_OK_REALISATIONS_NAMED: usize = 50;
+
+/// One realisation a criterion counts in `denominators.not_ok` (issue #420), named with what its
+/// metric's evaluation said.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NotOkRealisation {
+    /// The world it was evaluated in, where the criterion is aggregated over several.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub world: Option<String>,
+    pub subject: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parameter_draw: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variability_draw: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub noise_draw: Option<usize>,
+    /// The metric that has no value: its kind and what it reads (`integral of DV`).
+    pub metric: String,
+    /// Its status; absent where the evaluation returned no such metric. An `ok` status here is a
+    /// value the statistic cannot read (an indicator left unknown, a value that is not finite).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<mantra_engine::derived_metrics::MetricStatus>,
+    /// The metric's own error estimate and the tolerance it was held to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estimated_error: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tolerance: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub termination_reason: Option<String>,
+    /// Why the statistic cannot read a metric whose status is `ok`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CriterionResult {
@@ -424,6 +461,10 @@ pub struct CriterionResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub penalty: Option<f64>,
     pub denominators: Denominators,
+    /// The first [`NOT_OK_REALISATIONS_NAMED`] realisations counted in `denominators.not_ok`, in
+    /// realisation order (world by world), each with its metric's status and error estimate.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_ok_realisations: Vec<NotOkRealisation>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub not_evaluable: Option<String>,
     /// Under an epistemic treatment: the criterion in each world and how they were aggregated.

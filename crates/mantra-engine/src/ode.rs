@@ -840,6 +840,90 @@ fn read_at_stop(target: f64, reached: f64, step: f64) -> Result<bool> {
     }
 }
 
+/// A drive's stop time, handed to diffsol only before the step that can reach it (issue #420).
+///
+/// diffsol checks its stop time at the end of every step (`handle_tstop`). Where the next step
+/// would pass it, the step is shortened to land on it, and BDF rescales its history to the new
+/// step (`_update_step_size`), whose length can be any small fraction of the one just taken. The
+/// targets inside the step just taken are read after that, through BDF's interpolant, which takes
+/// the rescaled history up to the k-th power of `(t - t_n) / h` at order k. Between a step of
+/// 0.086 h and a remainder of 1.2e-5 h, at order 5, a concentration was read 2.6e-5 off, at
+/// rtol 1e-8; an adaptive integral whose node read it could not converge.
+///
+/// So the stop time is armed once the step about to be taken reaches it, by diffsol's own
+/// allowance, after the targets of the step before were read. Until then `handle_tstop` changes
+/// nothing, so the steps are diffsol's, bit for bit; only the reads in the step before the shortened
+/// one move, to the history before its rescaling. A step that lands on the stop time unarmed is
+/// reported as reaching it, as diffsol would have. A drive that restarts from a rollback point once
+/// armed arms again at once, as before. A Runge-Kutta stepper interpolates from the step it took,
+/// which the stop time does not touch.
+struct StopTime {
+    stop: f64,
+    armed: bool,
+}
+
+impl StopTime {
+    fn new(stop: f64) -> Self {
+        Self { stop, armed: false }
+    }
+
+    /// diffsol's allowance for having reached a stop time (`handle_tstop`).
+    fn allowance(t: f64, h: f64) -> f64 {
+        100.0 * f64::EPSILON * (t.abs() + h.abs())
+    }
+
+    /// Before a step: hands diffsol the stop time if the step can reach it.
+    fn arm<'a, Eqn, S>(&mut self, solver: &mut S) -> std::result::Result<(), diffsol::DiffsolError>
+    where
+        Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
+        S: diffsol::OdeSolverMethod<'a, Eqn>,
+    {
+        let (t, h) = (solver.state().t, solver.state().h);
+        if !self.armed && t + h > self.stop - Self::allowance(t, h) {
+            solver.set_stop_time(self.stop)?;
+            self.armed = true;
+        }
+        Ok(())
+    }
+
+    /// After a step: what diffsol reported, or that the stop time was reached where a step landed
+    /// on it unarmed.
+    fn stopped<'a, Eqn, S>(
+        &mut self,
+        solver: &S,
+        stopped: diffsol::OdeSolverStopReason<f64>,
+    ) -> diffsol::OdeSolverStopReason<f64>
+    where
+        Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
+        S: diffsol::OdeSolverMethod<'a, Eqn>,
+    {
+        let (t, h) = (solver.state().t, solver.state().h);
+        if !self.armed
+            && matches!(stopped, diffsol::OdeSolverStopReason::InternalTimestep)
+            && (t - self.stop).abs() <= Self::allowance(t, h)
+        {
+            self.armed = true;
+            return diffsol::OdeSolverStopReason::TstopReached;
+        }
+        stopped
+    }
+
+    /// After a restart from a rollback point: the stop time again, if it was armed.
+    fn rearm<'a, Eqn, S>(
+        &mut self,
+        solver: &mut S,
+    ) -> std::result::Result<(), diffsol::DiffsolError>
+    where
+        Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
+        S: diffsol::OdeSolverMethod<'a, Eqn>,
+    {
+        if self.armed {
+            solver.set_stop_time(self.stop)?;
+        }
+        Ok(())
+    }
+}
+
 /// Drives `solver` from its current state to `dt` via diffsol's manual step loop, shared across
 /// every `GenericOdeSolverMethod` whose concrete diffsol type differs (`Bdf<LS>`/`Sdirk<LS>`/
 /// `ExplicitRk`) but which all implement `OdeSolverMethod` (issue #137 phase 2). Used by the
@@ -971,8 +1055,9 @@ where
     if reads_time {
         keep_first_probe_inside(solver, dt);
     }
-    solver
-        .set_stop_time(dt)
+    let mut stop_time = StopTime::new(dt);
+    stop_time
+        .arm(solver)
         .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
     let mut steps = StepCount::start(budget);
     let mut rollback = DomainRollback::start(solver, false)?;
@@ -980,11 +1065,17 @@ where
     let mut previous = solver.state().t;
     loop {
         // Either a step to restart with from the rollback's restart point, or the step taken.
+        stop_time
+            .arm(solver)
+            .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?;
         let next = match solver.step() {
-            Ok(stopped) => match rollback.judge(solver)? {
-                Some(step) => ControlFlow::Break(step),
-                None => ControlFlow::Continue(stopped),
-            },
+            Ok(stopped) => {
+                let stopped = stop_time.stopped(solver, stopped);
+                match rollback.judge(solver)? {
+                    Some(step) => ControlFlow::Break(step),
+                    None => ControlFlow::Continue(stopped),
+                }
+            }
             Err(error) => {
                 steps = StepCount::start(budget);
                 ControlFlow::Break(rollback.failed(solver, error)?)
@@ -994,8 +1085,8 @@ where
             ControlFlow::Break(step) => {
                 rollback.restart(solver, step);
                 previous = rollback.restart_point().time;
-                solver
-                    .set_stop_time(dt)
+                stop_time
+                    .rearm(solver)
                     .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?;
                 continue;
             }
@@ -1090,8 +1181,9 @@ where
 {
     let mut results = Vec::with_capacity(remaining_targets.len());
     let mut next_idx = 0usize;
-    solver
-        .set_stop_time(last_dt)
+    let mut stop_time = StopTime::new(last_dt);
+    stop_time
+        .arm(solver)
         .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
     let mut steps = StepCount::start(budget);
     let mut rollback = DomainRollback::start(solver, false)?;
@@ -1099,11 +1191,17 @@ where
     let mut previous = solver.state().t;
     loop {
         // Either a step to restart with from the rollback's restart point, or the step taken.
+        stop_time
+            .arm(solver)
+            .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?;
         let next = match solver.step() {
-            Ok(stopped) => match rollback.judge(solver)? {
-                Some(step) => ControlFlow::Break(step),
-                None => ControlFlow::Continue(stopped),
-            },
+            Ok(stopped) => {
+                let stopped = stop_time.stopped(solver, stopped);
+                match rollback.judge(solver)? {
+                    Some(step) => ControlFlow::Break(step),
+                    None => ControlFlow::Continue(stopped),
+                }
+            }
             Err(error) => {
                 steps = StepCount::start(budget);
                 ControlFlow::Break(rollback.failed(solver, error)?)
@@ -1113,8 +1211,8 @@ where
             ControlFlow::Break(step) => {
                 rollback.restart(solver, step);
                 previous = rollback.restart_point().time;
-                solver
-                    .set_stop_time(last_dt)
+                stop_time
+                    .rearm(solver)
                     .map_err(|e| ode_solver_failure("generic_ode solve failed", e))?;
                 // What was written out after the restart point is written again.
                 next_idx = rollback.restart_point().written;
@@ -1206,8 +1304,9 @@ where
 /// The state and forward sensitivities at each of `t_eval` (sorted ascending, none before the
 /// solver's time), one column per time: diffsol's own `solve_dense_sensitivities` as this file's
 /// loop (issue #14), so that a step can be rejected after diffsol accepted it (see
-/// [`DomainRollback`]). Same stop time, same steps, same interpolated write-outs: a drive with no
-/// rollback returns what diffsol's returned, bit for bit.
+/// [`DomainRollback`]). Same stop time and same steps; a drive with no rollback returns what
+/// diffsol's returned, bit for bit, except at a time inside the step before one shortened to the
+/// stop time, which is read before diffsol rescales its history for it ([`StopTime`]).
 #[allow(clippy::type_complexity)]
 fn drive_generic_ode_sensitivity_run<'a, Eqn, S>(
     solver: &mut S,
@@ -1239,7 +1338,8 @@ where
     if reads_time {
         keep_first_probe_inside(solver, stop);
     }
-    solver.set_stop_time(stop).map_err(failure)?;
+    let mut stop_time = StopTime::new(stop);
+    stop_time.arm(solver).map_err(failure)?;
     // The same step budget as every other drive (`GENERIC_ODE_STEP_BUDGET`): diffsol's own
     // loop, which this one ports, has none, and a residual cost's polish from a wide start once
     // spent hours in one such solve.
@@ -1248,11 +1348,15 @@ where
     let mut col = 0;
     loop {
         // Either a step to restart with from the rollback's restart point, or the step taken.
+        stop_time.arm(solver).map_err(failure)?;
         let next = match solver.step() {
-            Ok(stopped) => match rollback.judge(solver)? {
-                Some(step) => ControlFlow::Break(step),
-                None => ControlFlow::Continue(stopped),
-            },
+            Ok(stopped) => {
+                let stopped = stop_time.stopped(solver, stopped);
+                match rollback.judge(solver)? {
+                    Some(step) => ControlFlow::Break(step),
+                    None => ControlFlow::Continue(stopped),
+                }
+            }
             Err(error) => {
                 steps = StepCount::start(budget);
                 ControlFlow::Break(rollback.failed(solver, error)?)
@@ -1261,7 +1365,7 @@ where
         let stopped = match next {
             ControlFlow::Break(step) => {
                 rollback.restart_with_sensitivities(solver, step);
-                solver.set_stop_time(stop).map_err(failure)?;
+                stop_time.rearm(solver).map_err(failure)?;
                 col = rollback.restart_point().written;
                 continue;
             }
@@ -1310,7 +1414,8 @@ where
 /// every 500 steps as diffsol's default, with the samples since the last one for the final
 /// segment's Hermite interpolant, and writes the same columns, the problem's outputs at each of
 /// `times` (sorted ascending, none before the solver's time). A drive whose stop time is reached
-/// exactly returns what diffsol's returned, bit for bit.
+/// exactly returns what diffsol's returned, bit for bit, except at a time inside the step before one
+/// shortened to the stop time ([`StopTime`]); its checkpoints are diffsol's.
 ///
 /// It differs where the solver stops a rounding short of the stop time (`read_at_stop`): a target
 /// there is read where it stopped. diffsol's loop asserts no target is left and panics, which a
@@ -1356,7 +1461,8 @@ outputs read from the state"
         .map(|out| Eqn::V::zeros(out.nout(), ctx));
     let mut columns: Vec<Vec<f64>> = Vec::with_capacity(times.len());
 
-    solver.set_stop_time(stop).map_err(failure)?;
+    let mut stop_time = StopTime::new(stop);
+    stop_time.arm(solver).map_err(failure)?;
     // The samples since the last checkpoint: `(t, y, dy)` at each accepted step.
     let sample = |solver: &S, ts: &mut Vec<f64>, ys: &mut Vec<Eqn::V>, ydots: &mut Vec<Eqn::V>| {
         ts.push(solver.state().t);
@@ -1370,24 +1476,10 @@ outputs read from the state"
     let mut steps = StepCount::start(budget);
     loop {
         let stopped = solver.step().map_err(failure)?;
-        match stopped {
-            diffsol::OdeSolverStopReason::InternalTimestep => {
-                steps.take(solver.state().t, stop)?;
-                sample(solver, &mut ts, &mut ys, &mut ydots);
-                steps_since_checkpoint += 1;
-                if steps_since_checkpoint > STEPS_BETWEEN_CHECKPOINTS {
-                    checkpoints.push(solver.checkpoint());
-                    (ts, ys, ydots) = (Vec::new(), Vec::new(), Vec::new());
-                    sample(solver, &mut ts, &mut ys, &mut ydots);
-                    steps_since_checkpoint = 0;
-                }
-            }
-            diffsol::OdeSolverStopReason::TstopReached => {}
-            diffsol::OdeSolverStopReason::RootFound(..) => {
-                unreachable!("the checkpointed adjoint's forward problem has no root")
-            }
-        }
+        let stopped = stop_time.stopped(solver, stopped);
         let at_stop = matches!(stopped, diffsol::OdeSolverStopReason::TstopReached);
+        // The targets in the step just taken are read before the stop time is armed for the next
+        // ([`StopTime`]); the sample and any checkpoint after, as diffsol held them before.
         while columns.len() < times.len() {
             let state = solver.state();
             let target = times[columns.len()];
@@ -1407,6 +1499,24 @@ outputs read from the state"
                 _ => &y,
             };
             columns.push((0..read.len()).map(|i| read.get_index(i)).collect());
+        }
+        match stopped {
+            diffsol::OdeSolverStopReason::InternalTimestep => {
+                steps.take(solver.state().t, stop)?;
+                stop_time.arm(solver).map_err(failure)?;
+                sample(solver, &mut ts, &mut ys, &mut ydots);
+                steps_since_checkpoint += 1;
+                if steps_since_checkpoint > STEPS_BETWEEN_CHECKPOINTS {
+                    checkpoints.push(solver.checkpoint());
+                    (ts, ys, ydots) = (Vec::new(), Vec::new(), Vec::new());
+                    sample(solver, &mut ts, &mut ys, &mut ydots);
+                    steps_since_checkpoint = 0;
+                }
+            }
+            diffsol::OdeSolverStopReason::TstopReached => {}
+            diffsol::OdeSolverStopReason::RootFound(..) => {
+                unreachable!("the checkpointed adjoint's forward problem has no root")
+            }
         }
         if at_stop {
             break;
@@ -3705,16 +3815,41 @@ fn solve_ode_segment_value_only(
     })
 }
 
+/// What an endpoint's window integral integrates: the compartment it observes, or the declared
+/// output it observes (issue #420), a function of the state, the parameters and time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum IntegralReadout {
+    Compartment(usize),
+    /// An index into the plan's outputs.
+    Output(usize),
+}
+
+impl IntegralReadout {
+    /// What endpoint `endpoint` observes, as [`endpoint_prediction`] reads it.
+    fn of(model: &ExecutableModelPlan, endpoint: usize) -> Result<Self> {
+        let compiled = &model.endpoints[endpoint];
+        match (compiled.compartment_index, compiled.output) {
+            (Some(index), _) => Ok(Self::Compartment(index)),
+            (None, Some(output)) => Ok(Self::Output(output)),
+            (None, None) => Err(central_concentration_unsupported()),
+        }
+    }
+}
+
 /// One segment of the residual-free endpoint trajectory *and* its integral (issue #64 stage 4):
 /// the same vector field, initial state, solver and tolerances as
 /// [`solve_ode_segment_value_only`] (both build their system through
-/// [`value_only_segment_system`]), plus a single output equation `g(x) = x[compartment]` that
-/// diffsol integrates and error-controls itself (`integrate_out`, `out_atol`, `out_rtol`).
+/// [`value_only_segment_system`]), plus a single output equation `g(x, t)` that diffsol integrates
+/// and error-controls itself (`integrate_out`, `out_atol`, `out_rtol`): `x[compartment]`, or a
+/// declared output evaluated on the state (issue #420), with the parameters the right-hand side
+/// reads at `t` (a smooth covariate, the event time) and its state-direction derivative for
+/// `out_jac` from a one-tangent jet.
 ///
-/// Returns the state at `target` and `∫ x[compartment] dt` over `[state.time, target]`. Only the
+/// Returns the state at `target` and `∫ g dt` over `[state.time, target]`. Only the
 /// diffsol-backed methods (`Bdf`, `Esdirk34`, `Tsit45`) carry output integration; MANTRA's own
 /// `Rodas4` steppers have none, so they are an explicit `Unsupported` rather than a silent
-/// fallback to a different quadrature.
+/// fallback to a different quadrature. An output that cannot be evaluated at a state the solver
+/// asks about makes the integral non-finite, which is refused.
 #[allow(clippy::too_many_arguments)]
 fn solve_ode_segment_output_integral(
     ode: &CompiledOdeComponent,
@@ -3726,7 +3861,7 @@ fn solve_ode_segment_output_integral(
     method: GenericOdeSolverMethod,
     tolerances: GenericOdeTolerances,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
-    compartment: usize,
+    readout: IntegralReadout,
     out_atol: f64,
     out_rtol: f64,
 ) -> Result<(OdeState, f64)> {
@@ -3770,11 +3905,56 @@ fn solve_ode_segment_output_integral(
             y[i] = *value;
         }
     };
-    let out = move |x: &V, _p: &V, _t: f64, y: &mut V| {
-        y[0] = x[compartment];
+    // A declared output's value (width 0) and state-direction derivative (width 1), read with the
+    // parameters the right-hand side reads at the same time.
+    let output_reader = |width: usize| {
+        let plan = plan.clone();
+        let ids = ode.compartments.clone();
+        let constant =
+            |map: &BTreeMap<SemanticId, ForwardValue>| -> BTreeMap<SemanticId, ForwardValue> {
+                map.iter()
+                    .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, width)))
+                    .collect()
+            };
+        let (fixed, random) = (constant(fixed), constant(random));
+        let leaves = RefCell::new(state_leaf_template(&ids, width));
+        let smooth = smooth.clone();
+        let segment_start = state.time;
+        move |output: usize, x: &V, tangent: Option<&V>, t: f64| -> f64 {
+            let mut leaves = leaves.borrow_mut();
+            for (i, id) in ids.iter().enumerate() {
+                set_state_leaf(&mut leaves, id, x[i], tangent.map(|v| v[i]));
+            }
+            let fixed = if smooth.is_empty() {
+                std::borrow::Cow::Borrowed(&fixed)
+            } else {
+                std::borrow::Cow::Owned(smooth_covariate_fixed_map(
+                    &fixed,
+                    &smooth,
+                    segment_start + t,
+                    width,
+                ))
+            };
+            match plan.evaluate_output_with_state(output, &fixed, &random, &leaves) {
+                Ok(value) if tangent.is_some() => value.derivatives[0],
+                Ok(value) => value.value,
+                Err(_) => f64::NAN,
+            }
+        }
     };
-    let out_jac = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
-        y[0] = v[compartment];
+    let output_value = output_reader(0);
+    let output_derivative = output_reader(1);
+    let out = move |x: &V, _p: &V, t: f64, y: &mut V| {
+        y[0] = match readout {
+            IntegralReadout::Compartment(compartment) => x[compartment],
+            IntegralReadout::Output(output) => output_value(output, x, None, t),
+        };
+    };
+    let out_jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
+        y[0] = match readout {
+            IntegralReadout::Compartment(compartment) => v[compartment],
+            IntegralReadout::Output(output) => output_derivative(output, x, Some(v), t),
+        };
     };
     let dimension = fixed
         .values()
@@ -4885,7 +5065,7 @@ fn solve_value_only_segment_or_window_integral(
         method,
         tolerances,
         smooth,
-        linear_endpoint_compartment(model, window.endpoint, "a generic_ode output integral")?,
+        IntegralReadout::of(model, window.endpoint)?,
         window.absolute_tolerance,
         window.relative_tolerance,
     )?;
@@ -4894,9 +5074,10 @@ fn solve_value_only_segment_or_window_integral(
     Ok(next)
 }
 
-/// An error-controlled integral of one endpoint's compartment over a closed window (issue #64
-/// stage 4), accumulated by [`simulate_subject_ode_forward_integrating`] from diffsol's own output
-/// integration, one segment at a time.
+/// An error-controlled integral of what one endpoint observes, its compartment or its declared
+/// output (issue #420), over a closed window (issue #64 stage 4), accumulated by
+/// [`simulate_subject_ode_forward_integrating`] from diffsol's own output integration, one segment
+/// at a time.
 ///
 /// The window edges must be records of the event stream (the caller injects `analysis_probe`
 /// records there), so every segment lies wholly inside or wholly outside the window; a segment that
@@ -15714,6 +15895,144 @@ mod tests {
             (dropped - truth).abs() > 0.5 * truth.abs(),
             "{dropped} vs {truth}"
         );
+    }
+
+    /// Issue #420: a target inside the step before one diffsol shortens to land on its stop time is
+    /// read before BDF rescales its history to the shortened step ([`StopTime`]). Read after, the
+    /// interpolant takes the history rescaled by `(remainder / h)^k` back up by its inverse: with
+    /// the stop a hundred-thousandth of a step past an accepted one, at BDF's high orders, the
+    /// read lost every digit. Each drive that reads targets is held to the solution at its
+    /// tolerances, and to the steps diffsol takes with its stop time armed throughout.
+    #[test]
+    fn a_target_in_the_step_before_a_shortened_last_step_keeps_its_digits() {
+        let problem = OdeBuilder::<M>::new()
+            .rtol(1e-8)
+            .atol(vec![1e-10])
+            .p(vec![0.003])
+            .rhs_sens_implicit(
+                |x: &V, p: &V, _t: f64, y: &mut V| y[0] = -p[0] * x[0],
+                |_x: &V, p: &V, _t: f64, v: &V, y: &mut V| y[0] = -p[0] * v[0],
+                |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| y[0] = -x[0] * v[0],
+            )
+            .sens_rtol(1e-8)
+            .sens_atol(vec![1e-10])
+            .init_sens(
+                |_p: &V, _t: f64, y: &mut V| y[0] = 2.0,
+                |_p: &V, _t: f64, _v: &V, y: &mut V| y[0] = 0.0,
+                1,
+            )
+            .build()
+            .unwrap();
+        let adjoint = OdeBuilder::<M>::new()
+            .rtol(1e-8)
+            .atol(vec![1e-10])
+            .p(vec![0.003])
+            .rhs_adjoint_implicit(
+                |x: &V, p: &V, _t: f64, y: &mut V| y[0] = -p[0] * x[0],
+                |_x: &V, p: &V, _t: f64, v: &V, y: &mut V| y[0] = -p[0] * v[0],
+                |_x: &V, p: &V, _t: f64, v: &V, y: &mut V| y[0] = p[0] * v[0],
+                |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| y[0] = x[0] * v[0],
+            )
+            .init_adjoint(
+                |_p: &V, _t: f64, y: &mut V| y[0] = 2.0,
+                |_p: &V, _t: f64, _v: &V, y: &mut V| y[0] = 0.0,
+                1,
+            )
+            .build()
+            .unwrap();
+        let exact = |t: f64| 2.0 * math::exp(-0.003 * t);
+        // A solver's accepted steps with no stop time, to its first long one at order five, BDF's
+        // highest:
+        // the steps, the midpoint of that step and a stop a hundred-thousandth of it past its end.
+        fn long_step<'a, Eqn, S>(mut free: S) -> (Vec<f64>, f64, f64)
+        where
+            Eqn: diffsol::OdeEquations<T = f64> + 'a,
+            S: OdeSolverMethod<'a, Eqn>,
+        {
+            let mut steps = vec![free.state().t];
+            loop {
+                free.step().unwrap();
+                let (left, right) = (*steps.last().unwrap(), free.state().t);
+                steps.push(right);
+                if free.order() == 5 && right - left > 0.5 {
+                    return (steps, 0.5 * (left + right), right + 1e-5 * (right - left));
+                }
+                assert!(right < 200.0, "BDF never took a long step at order five");
+            }
+        }
+
+        let (steps, target, stop) = long_step(problem.bdf::<LS>().unwrap());
+        let values = drive_generic_ode_run(
+            &mut problem.bdf::<LS>().unwrap(),
+            GENERIC_ODE_STEP_BUDGET,
+            &[target, stop],
+            0.0,
+            stop,
+            |y: &V, _t: f64| y[0],
+        )
+        .unwrap();
+        for (value, t) in values.iter().zip([target, stop]) {
+            assert!((value / exact(t) - 1.0).abs() < 1e-6, "{value} at {t}");
+        }
+
+        // The steps are diffsol's own with the stop time armed from the start.
+        let mut armed = problem.bdf::<LS>().unwrap();
+        armed.set_stop_time(stop).unwrap();
+        let mut armed_steps = vec![armed.state().t];
+        while !matches!(
+            armed.step().unwrap(),
+            diffsol::OdeSolverStopReason::TstopReached
+        ) {
+            armed_steps.push(armed.state().t);
+        }
+        armed_steps.push(armed.state().t);
+        let mut drive = problem.bdf::<LS>().unwrap();
+        let mut drive_steps = vec![drive.state().t];
+        drive_generic_ode_run_watched(
+            &mut drive,
+            GENERIC_ODE_STEP_BUDGET,
+            &[stop],
+            0.0,
+            stop,
+            |y: &V, _t: f64| y[0],
+            |solver: &_| drive_steps.push(solver.state().t),
+            None,
+        )
+        .unwrap();
+        drive_steps.push(drive.state().t);
+        assert_eq!(drive_steps, armed_steps);
+        assert_eq!(&armed_steps[..steps.len()], &steps[..]);
+
+        let (_, target, stop) = long_step(problem.bdf_sens::<LS>().unwrap());
+        let (y, s) = drive_generic_ode_sensitivity_run(
+            &mut problem.bdf_sens::<LS>().unwrap(),
+            GENERIC_ODE_STEP_BUDGET,
+            &[target, stop],
+            false,
+        )
+        .unwrap();
+        for (col, t) in [target, stop].into_iter().enumerate() {
+            let value = y.get_index(0, col);
+            assert!((value / exact(t) - 1.0).abs() < 1e-6, "{value} at {t}");
+            let sensitivity = s[0].get_index(0, col);
+            assert!(
+                (sensitivity / (-t * exact(t)) - 1.0).abs() < 1e-5,
+                "{sensitivity} at {t}"
+            );
+        }
+
+        let (_, target, stop) = long_step(adjoint.bdf::<LS>().unwrap());
+        let mut solver = adjoint.bdf::<LS>().unwrap();
+        let (_, columns, reached) =
+            drive_checkpointed_forward_run(&mut solver, GENERIC_ODE_STEP_BUDGET, &[target, stop])
+                .unwrap();
+        assert_eq!(reached, stop);
+        for (column, t) in columns.iter().zip([target, stop]) {
+            assert!(
+                (column[0] / exact(t) - 1.0).abs() < 1e-6,
+                "{column:?} at {t}"
+            );
+        }
     }
 
     /// Issue #14: a restart rebuilds the sensitivity rates `J s + f_p` exactly as diffsol builds

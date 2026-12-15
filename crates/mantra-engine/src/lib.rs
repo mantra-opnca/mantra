@@ -5013,8 +5013,9 @@ pub(crate) fn evaluate_probes(
     }
 }
 
-/// The error-controlled integral of one endpoint's compartment over `integral`'s window, through
-/// diffsol's output integration (issue #64 stage 4). `subject` must already carry the
+/// The error-controlled integral of what one endpoint observes (its compartment, or its declared
+/// output, issue #420) over `integral`'s window, through diffsol's output integration (issue #64
+/// stage 4). `subject` must already carry the
 /// `analysis_probe` records that put the window edges in the event stream. `generic_ode` only:
 /// every other kernel's trajectory is answered by `evaluate_probes` and integrated by the common
 /// adaptive-probe path.

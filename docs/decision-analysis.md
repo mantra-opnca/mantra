@@ -58,7 +58,10 @@ evaluation error for that scenario, never a silent coercion to a declared route.
 * Every metric is a #64 primitive on the candidate's own scenario; criteria sharing a trajectory
   share one evaluation. Population reduction is applied to per-realisation errors — never to a
   mean curve. Failed and not-ok realisations stay in the denominators; a loss or summary that
-  would silently drop them makes the candidate `failed` with the reason.
+  would silently drop them makes the candidate `failed` with the reason. Each criterion names its
+  first 50 not-ok realisations in `not_ok_realisations` (issue #420): subject, draws, world, the
+  metric, its status and its own error estimate against its tolerance, or why the statistic cannot
+  read an `ok` value (a log-ratio loss at zero), so they can be found and rerun alone.
 * Infeasibility is an explicit result: least-infeasible candidates and every constraint's value,
   margin and satisfaction. `tightest_constraint` names the smallest relative margin (a discrete
   grid rarely lands exactly on a bound); `active_constraints` lists margins within 1e-6.

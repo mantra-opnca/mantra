@@ -24,8 +24,9 @@ mod worlds;
 pub use report::{
     ActiveDecisionBound, Assignment, BandDpResult, BindingSummary, CandidateResult,
     CandidateStatus, CriterionResult, DecisionGrid, DecisionGridAxis, DecisionProvenance,
-    DecisionReport, Denominators, GroupTable, OptimizationResult, ScanCheck, Selection,
-    SelectionStatus, StartResult, DECISION_GRID_ORDER, DECISION_REPORT_SCHEMA,
+    DecisionReport, Denominators, GroupTable, NotOkRealisation, OptimizationResult, ScanCheck,
+    Selection, SelectionStatus, StartResult, DECISION_GRID_ORDER, DECISION_REPORT_SCHEMA,
+    NOT_OK_REALISATIONS_NAMED,
 };
 pub use request::{
     BandDpSpec, Combination, Condition, Criterion, DecisionDomain, DecisionKind, DecisionPolicy,

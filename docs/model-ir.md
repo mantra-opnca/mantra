@@ -1985,8 +1985,8 @@ integrator's loop. The runtime policy chooses the integrator for any component w
 default, takes the backend compilation resolved. The checkpointed adjoint and the directional
 research primitives (issues #128/#129) integrate the right-hand side and refuse, by name, a
 component the exponential executes, as every other exact kernel does; the `ode_output_integral`
-of a compartment is exact on the exponential (an output's integral is refused on either
-backend).
+of a compartment is exact on the exponential, and a declared output's, a nonlinear function of the
+state, is diffsol's output integration of the output itself on either backend (issue #420).
 
 The existing `mantra.model-package/v1alpha1` one-compartment representation and
 v1alpha2/v1alpha3/v1alpha4 graphs are supported read-only migration inputs. Loading them

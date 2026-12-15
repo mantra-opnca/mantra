@@ -9,7 +9,9 @@
 //! run) stays in the denominator and makes the criterion not evaluable — it is never dropped.
 
 use crate::evaluate::{Aggregation, CCriterion, Context, GroupOutput, RawCriterion};
-use crate::report::{CriterionResult, Denominators, WorldValue};
+use crate::report::{
+    CriterionResult, Denominators, NotOkRealisation, WorldValue, NOT_OK_REALISATIONS_NAMED,
+};
 use crate::request::{Criterion, Direction, Relation, Role};
 
 /// The aggregate of per-world values and which worlds it drew on.
@@ -121,6 +123,7 @@ impl Context<'_> {
                             not_ok: 0,
                             summarised: 0,
                         },
+                        not_ok_realisations: Vec::new(),
                         not_evaluable: Some(message.clone()),
                     },
                 ),
@@ -136,6 +139,7 @@ impl Context<'_> {
             summarised: 0,
         };
         let mut by_world = Vec::new();
+        let mut not_ok_realisations = Vec::new();
         for (world, outputs) in self.worlds.iter().zip(worlds) {
             let raw = match outputs {
                 Ok(outputs) => Ok(self.raw_criterion(criterion, outputs)),
@@ -148,6 +152,13 @@ impl Context<'_> {
                     totals.failed += raw.denominators.failed;
                     totals.not_ok += raw.denominators.not_ok;
                     totals.summarised += raw.denominators.summarised;
+                    let room = NOT_OK_REALISATIONS_NAMED.saturating_sub(not_ok_realisations.len());
+                    not_ok_realisations.extend(raw.not_ok_realisations.into_iter().take(room).map(
+                        |realisation| NotOkRealisation {
+                            world: Some(world.id.clone()),
+                            ..realisation
+                        },
+                    ));
                     match (raw.value, raw.not_evaluable) {
                         (Some(value), None) => {
                             per_world.push((per_world.len(), world.weight, value));
@@ -190,6 +201,7 @@ impl Context<'_> {
                 RawCriterion {
                     value: None,
                     denominators: totals,
+                    not_ok_realisations,
                     not_evaluable: Some(format!(
                         "{} of {} worlds not evaluable (a failed world stays in the denominator, \
 never dropped): {}",
@@ -212,6 +224,7 @@ never dropped): {}",
             RawCriterion {
                 value: Some(aggregate.value),
                 denominators: totals,
+                not_ok_realisations,
                 not_evaluable: None,
             },
         );

@@ -388,6 +388,78 @@ fn moving_two_doses_onto_one_instant_without_explicit_order_fails_the_candidate_
         failure.starts_with("criterion `auc` not evaluable: 0 failed and 12 not-ok"),
         "{failure}"
     );
+    // Issue #420: each not-ok realisation is named, here with the loss that cannot read its value.
+    let named = &candidate.criteria[0].not_ok_realisations;
+    assert_eq!(named.len(), 12);
+    for realisation in named {
+        assert!(realisation.world.is_none());
+        assert_eq!(realisation.metric, "integral of DV");
+        assert_eq!(
+            realisation.status,
+            Some(mantra_engine::derived_metrics::MetricStatus::Ok)
+        );
+        assert_eq!(
+            realisation.reason.as_deref(),
+            Some("the target loss is not defined at the metric's value 0")
+        );
+    }
+    let subjects: std::collections::BTreeSet<_> =
+        named.iter().map(|r| r.subject.as_str()).collect();
+    assert_eq!(subjects.len(), 12);
+}
+
+/// Issue #420: a criterion over realisations whose metric did not converge names each one with
+/// its subject, draw, status and the metric's own error estimate against its tolerance, so the
+/// realisations can be found and rerun alone.
+#[test]
+fn a_criterion_names_each_realisation_whose_metric_did_not_converge() {
+    let mut request = base();
+    request["criteria"] = json!([summary(
+        "auc",
+        "objective",
+        json!({"direction": "minimize"})
+    )]);
+    request["numerics"] = json!({"maximum_refinements": 1});
+    let report = attempt(&parse(request), |_| {}, &UncertaintyInputs::default()).unwrap();
+    let criterion = &report.candidates[0].criteria[0];
+    let reason = criterion.not_evaluable.as_ref().unwrap();
+    let count = criterion.denominators.not_ok;
+    assert!(count > 0, "{reason}");
+    assert!(
+        reason.starts_with(&format!("0 failed and {count} not-ok realisation(s) of")),
+        "{reason}"
+    );
+    let named = &criterion.not_ok_realisations;
+    assert_eq!(
+        named.len(),
+        count.min(mantra_design::NOT_OK_REALISATIONS_NAMED)
+    );
+    for realisation in named {
+        assert_eq!(realisation.metric, "integral of DV");
+        assert_eq!(
+            realisation.status,
+            Some(mantra_engine::derived_metrics::MetricStatus::NotConverged)
+        );
+        assert_eq!(
+            realisation.termination_reason.as_deref(),
+            Some("maximum_refinements_reached")
+        );
+        let (error, tolerance) = (
+            realisation.estimated_error.unwrap(),
+            realisation.tolerance.unwrap(),
+        );
+        assert!(error > tolerance, "{realisation:?}");
+        assert!(realisation.reason.is_none());
+    }
+    // In realisation order, and every realisation once.
+    let keys: Vec<_> = named
+        .iter()
+        .map(|r| (r.subject.clone(), r.variability_draw))
+        .collect();
+    let mut sorted = keys.clone();
+    sorted.sort();
+    sorted.dedup();
+    assert_eq!(keys, sorted);
 }
 
 // ---- strategy guards ----------------------------------------------------------------------------------
@@ -940,4 +1012,13 @@ fn every_world_not_evaluable_inside_stays_a_named_failure_of_the_aggregate() {
     // Both worlds' denominators are summed.
     assert_eq!(criterion.denominators.requested, 24);
     assert_eq!(criterion.denominators.not_ok, 24);
+    // And each world's not-ok realisations are named under the world (issue #420).
+    let worlds: Vec<_> = criterion
+        .not_ok_realisations
+        .iter()
+        .map(|r| r.world.as_deref().unwrap())
+        .collect();
+    assert_eq!(worlds.len(), 24);
+    assert!(worlds[..12].iter().all(|w| *w == "draw_0"));
+    assert!(worlds[12..].iter().all(|w| *w == "draw_1"));
 }
