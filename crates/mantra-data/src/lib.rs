@@ -7443,6 +7443,69 @@ s1,1,0,,,0,1,,,1,R\n";
         }
     }
 
+    /// A record that is not an individual observation carries no record values. A document's
+    /// deserializer refuses the field first; the record's own check holds for a record built in
+    /// code (issue #376).
+    #[test]
+    fn a_reset_record_built_with_record_values_is_refused() {
+        let mut record = event(
+            1.0,
+            None,
+            7,
+            EventKind::Reset {
+                compartments: Vec::new(),
+            },
+        );
+        record.validate().unwrap();
+        record
+            .record_values
+            .insert("sd".into(), RecordValue::Number(0.25));
+        assert!(message(record.validate()).contains(
+            "source row 7: only an observed, censored, missing or excluded observation carries record values"
+        ));
+    }
+
+    /// A binding refuses a non-numeric declaration on its own, though `declarations().validate()`
+    /// refuses it first on the binding document's path: each binding's contract holds for any
+    /// caller (issue #376).
+    #[test]
+    fn a_measurement_or_record_value_binding_refuses_a_categorical_declaration() {
+        let categorical = DeclaredValueType::Categorical {
+            levels: strings(&["low", "high"]),
+        };
+        let measurement = MeasurementColumnBinding {
+            column: "CRP".into(),
+            declaration: MeasuredCovariateDeclaration {
+                id: "crp".into(),
+                value: categorical.clone(),
+                missingness: MissingnessDeclaration::Forbidden,
+            },
+            missing_codes: BTreeMap::new(),
+            unit_conversion: conversion("mg/L", "mg/L", 1.0),
+            scheduled: None,
+        };
+        assert!(
+            message(measurement.validate(&ResolvedUnitDefinitions::none())).contains(
+                "measurement column 'CRP' binds a measured covariate, which must be numeric"
+            )
+        );
+        let record_value = RecordValueColumnBinding {
+            column: "SD".into(),
+            declaration: RecordValueDeclaration {
+                id: "sd".into(),
+                value: categorical,
+                missingness: MissingnessDeclaration::Forbidden,
+                endpoints: Vec::new(),
+            },
+            missing_codes: BTreeMap::new(),
+            unit_conversion: conversion("mg/L", "mg/L", 1.0),
+        };
+        assert!(
+            message(record_value.validate(&BTreeMap::new(), &ResolvedUnitDefinitions::none()))
+                .contains("record value column 'SD' binds a record value, which must be numeric")
+        );
+    }
+
     #[test]
     fn a_unit_conversion_factor_must_be_the_one_its_units_imply() {
         conversion("mg", "ug", 1000.0)

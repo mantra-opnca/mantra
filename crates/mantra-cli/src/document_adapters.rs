@@ -999,68 +999,71 @@ fn population_prior(entry: &mut Entry) {
 
 /// The service's own contracts.
 pub(crate) fn service_entries() -> Result<Vec<Entry>> {
-    Ok([
+    // Collected once, as `registrations` collects its own.
+    [
         document_catalog_reg::<CheckReport>(
             Role::Output,
             "document-check",
             DOCUMENT_CHECK_SCHEMA,
             "MANTRA document check",
-        )?,
+        ),
         document_catalog_reg::<mantra_document::view::View>(
             Role::Output,
             "document-view",
             mantra_document::view::DOCUMENT_VIEW_SCHEMA,
             "MANTRA document view",
-        )?,
+        ),
         document_catalog_reg::<mantra_document::catalog::CatalogListing>(
             Role::Output,
             "document-catalog",
             mantra_document::catalog::DOCUMENT_CATALOG_SCHEMA,
             "MANTRA document catalog",
-        )?,
-        {
-            let mut entry = document_catalog_reg::<mantra_document::draft::Draft>(
-                Role::Both,
-                "document-draft",
-                mantra_document::draft::DOCUMENT_DRAFT_SCHEMA,
-                "MANTRA document draft",
-            )?;
+        ),
+        document_catalog_reg::<mantra_document::draft::Draft>(
+            Role::Both,
+            "document-draft",
+            mantra_document::draft::DOCUMENT_DRAFT_SCHEMA,
+            "MANTRA document draft",
+        )
+        .map(|mut entry| {
             entry.declared = Declared::ReadOnly(
                 "written by `mantra document new` or `open` and changed by its operations",
             );
             entry
-        },
+        }),
         document_catalog_reg::<mantra_document::status::EditReport>(
             Role::Output,
             "document-edit",
             mantra_document::status::DOCUMENT_EDIT_SCHEMA,
             "MANTRA document edit",
-        )?,
+        ),
         document_catalog_reg::<mantra_document::status::Status>(
             Role::Output,
             "document-status",
             mantra_document::status::DOCUMENT_STATUS_SCHEMA,
             "MANTRA document status",
-        )?,
+        ),
         document_catalog_reg::<mantra_document::guided::Prompt>(
             Role::Output,
             "document-prompt",
             mantra_document::guided::DOCUMENT_PROMPT_SCHEMA,
             "MANTRA document guided-entry step",
-        )?,
+        ),
         document_catalog_reg::<mantra_document::status::ExportReport>(
             Role::Output,
             "document-export",
             mantra_document::status::DOCUMENT_EXPORT_SCHEMA,
             "MANTRA document export",
-        )?,
+        ),
     ]
     .into_iter()
-    .map(|mut entry| {
-        attach(&mut entry);
-        entry
+    .map(|entry| {
+        entry.map(|mut entry| {
+            attach(&mut entry);
+            entry
+        })
     })
-    .collect())
+    .collect()
 }
 
 fn document_catalog_reg<T: JsonSchema + serde::de::DeserializeOwned + 'static>(

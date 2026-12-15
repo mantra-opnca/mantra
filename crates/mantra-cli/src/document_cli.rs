@@ -1588,3 +1588,244 @@ mod tests {
         );
     }
 }
+
+/// `mantra document build` driven in process by a frontend that answers from a script, as a person
+/// at a terminal would (issue #384's guided loop, under #376's coverage).
+#[cfg(test)]
+mod guided_build {
+    use crate::{bundle, run_args, Exit, Frontend};
+    use serde_json::Value;
+    use std::cell::RefCell;
+    use std::collections::VecDeque;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    /// The answers in order, then end of input; what the command prints and notes is kept.
+    struct Scripted {
+        answers: RefCell<VecDeque<String>>,
+        prompts: RefCell<Vec<String>>,
+        stdout: RefCell<Vec<String>>,
+        notes: RefCell<Vec<String>>,
+    }
+
+    impl Scripted {
+        fn new(answers: &[&str]) -> Self {
+            Self {
+                answers: RefCell::new(answers.iter().map(|a| a.to_string()).collect()),
+                prompts: RefCell::new(Vec::new()),
+                stdout: RefCell::new(Vec::new()),
+                notes: RefCell::new(Vec::new()),
+            }
+        }
+
+        fn noted(&self, text: &str) -> bool {
+            self.notes.borrow().iter().any(|note| note.contains(text))
+        }
+    }
+
+    impl Frontend for Scripted {
+        fn stdout(&self, text: &str) {
+            self.stdout.borrow_mut().push(text.to_string());
+        }
+
+        fn warning(&self, message: &str) {
+            self.notes.borrow_mut().push(message.to_string());
+        }
+
+        fn note(&self, text: &str) {
+            self.notes.borrow_mut().push(text.to_string());
+        }
+
+        fn environment(&self) -> bundle::BundleEnvironment {
+            bundle::BundleEnvironment::capture(vec!["in-process".into()])
+        }
+
+        fn prompt_line(&self, prompt: &str) -> anyhow::Result<Option<String>> {
+            self.prompts.borrow_mut().push(prompt.to_string());
+            Ok(self.answers.borrow_mut().pop_front())
+        }
+    }
+
+    fn scratch(label: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "mantra-guided-build-{label}-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn s(path: &Path) -> &str {
+        path.to_str().unwrap()
+    }
+
+    fn build(frontend: &Scripted, extra: &[&str]) -> Exit {
+        let mut args = vec!["mantra", "document", "build", "--interactive"];
+        args.extend_from_slice(extra);
+        run_args(args, frontend).unwrap()
+    }
+
+    /// The committed binless request's answers, in the order its prompts ask them (as
+    /// `guided_entry_reproduces_a_committed_request_from_plain_answers` gives them one at a time).
+    const VPC_ANSWERS: [&str; 17] = [
+        "1",
+        "binless",
+        "kernel_quantile",
+        "silverman",
+        "49",
+        "0.05",
+        "0.5",
+        "0.95",
+        ":done",
+        "type7",
+        "0.9",
+        "none",
+        "5",
+        "dosing and sampling as recorded; no dropout; no adaptive dosing",
+        "keep_in_denominator",
+        ":include /simulated_lloq",
+        "0.05",
+    ];
+
+    #[test]
+    fn a_session_that_ends_or_quits_writes_nothing() {
+        let dir = scratch("ends");
+        let out = dir.join("theme.json");
+        // End of input at the first question.
+        let frontend = Scripted::new(&[]);
+        assert_eq!(
+            build(&frontend, &["--schema", "plot-theme", "--output", s(&out)]),
+            Exit::Failure
+        );
+        assert!(frontend.noted("end of input: nothing was written"));
+        assert!(frontend.prompts.borrow()[0].ends_with("\n> "));
+        // A refused answer is noted and asked again; then :quit.
+        let frontend = Scripted::new(&[":frobnicate", ":quit"]);
+        assert_eq!(
+            build(&frontend, &["--schema", "plot-theme", "--output", s(&out)]),
+            Exit::Failure
+        );
+        assert!(frontend.noted("quit: nothing was written"));
+        assert_eq!(frontend.prompts.borrow().len(), 2);
+        assert!(!out.exists());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_save_writes_the_draft_only_where_one_was_given() {
+        let dir = scratch("save");
+        let out = dir.join("request.json");
+        let frontend = Scripted::new(&["1", ":save", ":quit"]);
+        assert_eq!(
+            build(&frontend, &["--schema", "vpc-request", "--output", s(&out)]),
+            Exit::Failure
+        );
+        assert!(frontend.noted("there is nowhere to save: give --draft PATH"));
+
+        let draft = dir.join("request.draft.json");
+        let frontend = Scripted::new(&["1", ":save", ":quit"]);
+        let args = [
+            "--schema",
+            "vpc-request",
+            "--output",
+            s(&out),
+            "--draft",
+            s(&draft),
+        ];
+        assert_eq!(build(&frontend, &args), Exit::Failure);
+        assert!(frontend.noted("draft saved to"));
+        let saved: Value = serde_json::from_slice(&fs::read(&draft).unwrap()).unwrap();
+        assert_eq!(saved["key"], "vpc-request");
+        assert!(!out.exists());
+
+        // Resumed from the draft, the remaining answers complete it and :done writes it.
+        let frontend = Scripted::new(
+            &VPC_ANSWERS[1..]
+                .iter()
+                .copied()
+                .chain([":done"])
+                .collect::<Vec<_>>(),
+        );
+        assert_eq!(
+            build(&frontend, &["--draft", s(&draft), "--output", s(&out)]),
+            Exit::Success
+        );
+        let report: Value = serde_json::from_str(&frontend.stdout.borrow()[0]).unwrap();
+        assert_eq!(report["written"], true);
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let expected: Value = serde_json::from_slice(
+            &fs::read(root.join("validation/vpc/fixtures/requests/binless_kernel.json")).unwrap(),
+        )
+        .unwrap();
+        let written: Value = serde_json::from_slice(&fs::read(&out).unwrap()).unwrap();
+        assert_eq!(written, expected);
+
+        // The output now exists: refused without --force, before any question.
+        let frontend = Scripted::new(&[]);
+        let error = run_args(
+            [
+                "mantra",
+                "document",
+                "build",
+                "--interactive",
+                "--draft",
+                s(&draft),
+                "--output",
+                s(&out),
+            ],
+            &frontend,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("give --force"), "{error}");
+        assert!(frontend.prompts.borrow().is_empty());
+    }
+
+    #[test]
+    fn done_on_an_incomplete_document_shows_its_check_and_asks_again() {
+        let dir = scratch("incomplete");
+        let out = dir.join("request.json");
+        let frontend = Scripted::new(&[":done", ":quit"]);
+        assert_eq!(
+            build(&frontend, &["--schema", "vpc-request", "--output", s(&out)]),
+            Exit::Failure
+        );
+        assert!(!out.exists());
+        assert!(
+            frontend.notes.borrow().len() >= 2,
+            "{:?}",
+            frontend.notes.borrow()
+        );
+    }
+
+    #[test]
+    fn an_existing_document_is_opened_and_rewritten_with_force() {
+        let dir = scratch("file");
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let source = root.join("validation/vpc/fixtures/requests/binless_kernel.json");
+        let out = dir.join("request.json");
+        fs::write(&out, b"{}").unwrap();
+        let frontend = Scripted::new(&[":done"]);
+        let args = ["--file", s(&source), "--output", s(&out), "--force"];
+        assert_eq!(build(&frontend, &args), Exit::Success);
+        let written: Value = serde_json::from_slice(&fs::read(&out).unwrap()).unwrap();
+        let expected: Value = serde_json::from_slice(&fs::read(&source).unwrap()).unwrap();
+        assert_eq!(written, expected);
+
+        // Neither a schema, a file nor a draft.
+        let frontend = Scripted::new(&[]);
+        let error = run_args(
+            [
+                "mantra",
+                "document",
+                "build",
+                "--interactive",
+                "--output",
+                s(&out),
+            ],
+            &frontend,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("give --schema KEY"), "{error}");
+    }
+}

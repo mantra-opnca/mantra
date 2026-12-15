@@ -273,6 +273,53 @@ fn the_floored_closure_hessian_matches_differences_of_its_gradient() {
     }
 }
 
+/// The quick-tier form of the test above (issue #376): one column of the floored Hessian against
+/// the same five-point difference of the gradient. Fails under a second differential that reads the
+/// conditional Hessian's second derivatives in place of the floored ones, or that is not symmetric.
+#[test]
+fn one_column_of_the_floored_closure_hessian_matches_its_gradient() {
+    let base = plan();
+    let population = population(Some("s17"));
+    let hessian = population_agq_nll_observed_hessian_cached(
+        &base,
+        &population,
+        &policy(),
+        spec(3, GridAnchor::PriorFloored),
+        None,
+    )
+    .unwrap()
+    .hessian
+    .unwrap()
+    .information
+    .values;
+    let theta = theta_of(&base);
+    let n = theta.len();
+    for i in 0..n {
+        for j in 0..i {
+            assert_eq!(
+                hessian[i][j].to_bits(),
+                hessian[j][i].to_bits(),
+                "[{i}][{j}]"
+            );
+        }
+    }
+    let i = 0;
+    let column =
+        five_point(|step| floored_gradient_at(&base, &population, &shifted(&theta, i, step)));
+    for j in 0..n {
+        let fd = column[j];
+        let scale = fd
+            .abs()
+            .max((hessian[i][i].abs() * hessian[j][j].abs()).sqrt())
+            .max(1.0);
+        assert!(
+            (hessian[j][i] - fd).abs() <= 1e-3 * scale,
+            "hessian[{j}][{i}]: {} against {fd}",
+            hessian[j][i]
+        );
+    }
+}
+
 /// Fails under a floor that never acts: the default three-node objective's forward and backward
 /// differences along the first coordinate differ by over a thousand at a step of 1e-5 (a
 /// near-cusp, the kink the stalled fit sat in), the floored one's by a few units.

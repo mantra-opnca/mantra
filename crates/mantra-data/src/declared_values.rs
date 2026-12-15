@@ -1356,6 +1356,40 @@ mod tests {
         }
     }
 
+    /// A record value is a finite number: a NaN, which no JSON document carries but a record
+    /// built in code can, is refused by name (issue #376).
+    #[test]
+    fn a_non_finite_record_value_is_refused() {
+        let declarations = EventDeclarations {
+            record_values: vec![RecordValueDeclaration {
+                id: "sd".into(),
+                value: DeclaredValueType::Numeric {
+                    unit: "mg/L".into(),
+                    lower: None,
+                    upper: None,
+                },
+                missingness: MissingnessDeclaration::Forbidden,
+                endpoints: Vec::new(),
+            }],
+            ..EventDeclarations::default()
+        };
+        let values =
+            |x: f64| std::collections::BTreeMap::from([("sd".to_string(), RecordValue::Number(x))]);
+        declarations
+            .validate_record_values(None, &values(0.25))
+            .unwrap();
+        for x in [f64::NAN, f64::INFINITY] {
+            let error = declarations
+                .validate_record_values(None, &values(x))
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains("record value 'sd' value must be finite"),
+                "{error}"
+            );
+        }
+    }
+
     fn covariate_error(
         declarations: &EventDeclarations,
         id: &str,
