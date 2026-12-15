@@ -6,13 +6,17 @@
 //! lifecycle message is a `try_send` into a small bounded queue. Memory is O(1) in subjects,
 //! records, iterations, candidates and replicates. Only the reporter thread writes, and the first
 //! failed write turns status off for the rest of the run without touching its result.
+//!
+//! The same thread keeps the run's status snapshot (issue #417, `snapshot.rs`) where the run keeps
+//! one, whether status is shown or not: a run with no status and no snapshot starts no thread.
 
-use super::controller::{Controller, Lifecycle, Outcome, Snapshot};
-use super::event::Metrics;
+use super::controller::{Controller, Lifecycle, Milestone, Outcome, Snapshot};
+use super::event::{Metrics, SearchState};
 use super::options::{ProgressFormat, Verbosity};
 use super::render::{self, Line, Style};
 use super::resolve::{Resolved, Sink};
-use mantra_api::exec::progress::{IterationSnapshot, Loop, Observer, Unit};
+use super::snapshot::{self, SnapshotWriter};
+use mantra_api::exec::progress::{IterationSnapshot, Loop, Observer, SearchEvent, Unit};
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -22,6 +26,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Lifecycle messages a stalled sink lets queue before more are dropped.
 const LIFECYCLE_QUEUE: usize = 256;
+/// Search milestones and stages queued between two wake-ups before more are dropped.
+const MILESTONE_QUEUE: usize = 64;
 /// How often the reporter thread wakes when nothing arrives.
 const POLL: Duration = Duration::from_millis(50);
 /// How long the end of a run waits for the reporter to write its last lines.
@@ -50,10 +56,15 @@ pub struct Shared {
     units: [UnitSlot; Unit::ALL.len()],
     iteration: Mutex<Option<IterationState>>,
     iteration_stamp: AtomicU64,
+    /// A population search's latest generation (issue #417), coalesced like an iteration.
+    generation: Mutex<Option<SearchState>>,
+    generation_stamp: AtomicU64,
+    /// Rare producer events: a search run's stop, a polish, a stage.
+    milestones: SyncSender<Milestone>,
 }
 
 impl Shared {
-    fn new(verbose: bool) -> Self {
+    fn new(verbose: bool, milestones: SyncSender<Milestone>) -> Self {
         Self {
             verbose,
             updates: AtomicU64::new(0),
@@ -64,6 +75,9 @@ impl Shared {
             }),
             iteration: Mutex::new(None),
             iteration_stamp: AtomicU64::new(0),
+            generation: Mutex::new(None),
+            generation_stamp: AtomicU64::new(0),
+            milestones,
         }
     }
 
@@ -74,6 +88,7 @@ impl Shared {
             return None;
         }
         let coalesced = updates - *taken - 1;
+        let previous = *taken;
         *taken = updates;
         let (index, unit_stamp) = self
             .units
@@ -81,7 +96,18 @@ impl Shared {
             .enumerate()
             .map(|(index, slot)| (index, slot.stamp.load(Ordering::Acquire)))
             .max_by_key(|&(_, stamp)| stamp)?;
-        if self.iteration_stamp.load(Ordering::Acquire) > unit_stamp {
+        let iteration_stamp = self.iteration_stamp.load(Ordering::Acquire);
+        let generation_stamp = self.generation_stamp.load(Ordering::Acquire);
+        // A generation not yet shown wins over the candidate counts that followed it (issue
+        // #417): it is rare, and says more than the next generation's first candidates.
+        if generation_stamp > previous {
+            if let Ok(slot) = self.generation.lock() {
+                if let Some(state) = slot.as_ref() {
+                    return Some((Snapshot::Generation(state.clone()), coalesced));
+                }
+            }
+        }
+        if iteration_stamp > unit_stamp {
             if let Ok(slot) = self.iteration.lock() {
                 if let Some(state) = slot.as_ref() {
                     return Some((
@@ -150,6 +176,50 @@ impl Observer for Shared {
             .store(total.unwrap_or(UNKNOWN_TOTAL), Ordering::Relaxed);
         let stamp = self.updates.fetch_add(1, Ordering::AcqRel) + 1;
         slot.stamp.fetch_max(stamp, Ordering::AcqRel);
+    }
+
+    fn search(&self, event: &SearchEvent<'_>) {
+        match *event {
+            SearchEvent::Generation {
+                restart,
+                generation,
+                best,
+                best_ever,
+                finite,
+                failed,
+            } => {
+                let stamp = self.updates.fetch_add(1, Ordering::AcqRel) + 1;
+                // Contended: the reporter is reading the previous one, and this one is coalesced.
+                if let Ok(mut slot) = self.generation.try_lock() {
+                    *slot = Some(SearchState {
+                        restart: Some(restart as u64),
+                        generation: Some(generation as u64),
+                        best: Metrics::finite(best),
+                        best_ever: Metrics::finite(best_ever),
+                        finite: Some(finite as u64),
+                        failed: Some(failed as u64),
+                        ..SearchState::default()
+                    });
+                    self.generation_stamp.store(stamp, Ordering::Release);
+                }
+            }
+            SearchEvent::RunStopped { restart, reason } => {
+                let _ = self.milestones.try_send(Milestone::RunStopped {
+                    restart: restart as u64,
+                    reason: reason.to_string(),
+                });
+            }
+            SearchEvent::Polish { index, of } => {
+                let _ = self.milestones.try_send(Milestone::Polish {
+                    index: index as u64,
+                    of: of as u64,
+                });
+            }
+        }
+    }
+
+    fn stage(&self, name: &'static str) {
+        let _ = self.milestones.try_send(Milestone::Stage(name));
     }
 }
 
@@ -268,8 +338,16 @@ struct Running {
     sender: SyncSender<Message>,
     shared: Arc<Shared>,
     output: Arc<Mutex<Output>>,
-    sink: Sink,
+    /// `None` when only the snapshot is kept.
+    sink: Option<Sink>,
     finished: Receiver<()>,
+}
+
+/// Where a run keeps its status snapshot (issue #417), and how often it rewrites it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SnapshotTarget {
+    pub dir: std::path::PathBuf,
+    pub interval: Duration,
 }
 
 /// The status reporter of one invocation; inert when status is off.
@@ -288,14 +366,20 @@ impl Reporter {
         }
     }
 
-    /// Opens the sink (a progress file is created here, before any work) and starts the thread.
+    /// Opens the sink (a progress file is created here, before any work) and starts the thread,
+    /// which also keeps the run's snapshot where `snapshot` names one. With neither, no thread
+    /// starts.
     pub fn start(
         resolved: Option<Resolved>,
         command: &str,
         host: Option<SyncSender<String>>,
+        snapshot: Option<SnapshotTarget>,
     ) -> std::io::Result<Self> {
         let Some(resolved) = resolved else {
-            return Ok(Self::off());
+            return Ok(match snapshot {
+                Some(target) => Self::snapshot_only(command, target),
+                None => Self::off(),
+            });
         };
         let writer = match &resolved.sink {
             Sink::Stdout => Writer::Stdout,
@@ -310,24 +394,68 @@ impl Reporter {
             }
             Sink::Host => Writer::Host(host.expect("a host sink is resolved only with a host")),
         };
-        Ok(Self::with_writer(resolved, command, writer))
+        Ok(Self::with_writer_and_snapshot(
+            resolved, command, writer, snapshot,
+        ))
     }
 
     /// [`Reporter::start`] on a given writer.
     pub fn with_writer(resolved: Resolved, command: &str, writer: Writer) -> Self {
+        Self::with_writer_and_snapshot(resolved, command, writer, None)
+    }
+
+    fn with_writer_and_snapshot(
+        resolved: Resolved,
+        command: &str,
+        writer: Writer,
+        snapshot: Option<SnapshotTarget>,
+    ) -> Self {
         let started = Instant::now();
         Self::with_clock(
-            resolved,
+            Some(resolved),
             command,
             writer,
+            snapshot,
             Arc::new(move || started.elapsed()),
         )
     }
 
-    /// [`Reporter::with_writer`] reading the time from `clock`.
-    fn with_clock(resolved: Resolved, command: &str, writer: Writer, clock: Clock) -> Self {
+    /// A run with no status shown that keeps its snapshot.
+    fn snapshot_only(command: &str, target: SnapshotTarget) -> Self {
+        let started = Instant::now();
+        Self::with_clock(
+            None,
+            command,
+            Writer::Stderr,
+            Some(target),
+            Arc::new(move || started.elapsed()),
+        )
+    }
+
+    /// [`Reporter::with_writer`] reading the time from `clock`; with `resolved` `None` the status
+    /// lines are off and only the snapshot is kept.
+    fn with_clock(
+        resolved: Option<Resolved>,
+        command: &str,
+        writer: Writer,
+        target: Option<SnapshotTarget>,
+        clock: Clock,
+    ) -> Self {
+        let shows = resolved.is_some();
+        let resolved = resolved.unwrap_or(Resolved {
+            sink: Sink::Stderr,
+            format: ProgressFormat::Human,
+            verbosity: Verbosity::Quiet,
+            interval: target
+                .as_ref()
+                .map_or(super::options::DEFAULT_INTERVAL, |t| t.interval),
+            in_place: false,
+            color: false,
+            columns: None,
+        });
         let verbose = resolved.verbosity == Verbosity::Verbose;
-        let shared = Arc::new(Shared::new(verbose));
+        let (milestone_sender, milestones) = mpsc::sync_channel(MILESTONE_QUEUE);
+        let shared = Arc::new(Shared::new(verbose, milestone_sender));
         let output = Arc::new(Mutex::new(Output {
             writer,
             format: resolved.format,
@@ -337,7 +465,7 @@ impl Reporter {
             },
             in_place: resolved.in_place,
             line_open: false,
-            disabled: false,
+            disabled: !shows,
         }));
         let (sender, receiver) = mpsc::sync_channel(LIFECYCLE_QUEUE);
         let (finished_sender, finished) = mpsc::sync_channel(1);
@@ -345,11 +473,15 @@ impl Reporter {
             command,
             resolved.verbosity,
             resolved.interval,
-            resolved.format == ProgressFormat::Jsonl,
+            // Status off: the controller is quiet and emits nothing, `run_failed` included.
+            shows && resolved.format == ProgressFormat::Jsonl,
         );
         let started_unix_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_millis() as u64);
+        let mut keeper = target.and_then(|target| {
+            SnapshotWriter::create(&target.dir, command, target.interval, started_unix_ms)
+        });
         let thread_shared = Arc::clone(&shared);
         let thread_output = Arc::clone(&output);
         let spawned = std::thread::Builder::new()
@@ -366,6 +498,11 @@ impl Reporter {
                     }
                 };
                 write(controller.start(started_unix_ms, BTreeMap::new()));
+                if let Some(keeper) = keeper.as_mut() {
+                    keeper.start(started_unix_ms);
+                    keeper.write(Duration::ZERO, true);
+                    keeper.prune_others();
+                }
                 let mut taken = 0;
                 loop {
                     let message = receiver.recv_timeout(POLL);
@@ -373,8 +510,30 @@ impl Reporter {
                     let mut events = Vec::new();
                     #[cfg(test)]
                     let mut settled = None;
+                    let mut ended = false;
+                    let arrived: Vec<Milestone> = milestones.try_iter().collect();
+                    if !arrived.is_empty() {
+                        // What the producer reported before the milestone is shown before it: a
+                        // run's last generation before its stop.
+                        if let Some((snapshot, coalesced)) = thread_shared.take(&mut taken) {
+                            events.extend(controller.snapshot(now, snapshot, coalesced));
+                        }
+                        if let Some(keeper) = keeper.as_mut() {
+                            keeper.flush(now, |cursor| thread_shared.take(cursor));
+                        }
+                    }
+                    for milestone in arrived {
+                        if let Some(keeper) = keeper.as_mut() {
+                            keeper.milestone(now, milestone.clone());
+                        }
+                        events.extend(controller.milestone(now, milestone));
+                    }
                     let stop = match message {
                         Ok(Message::Lifecycle(lifecycle)) => {
+                            ended = matches!(lifecycle, Lifecycle::Finished(_));
+                            if let Some(keeper) = keeper.as_mut() {
+                                keeper.lifecycle(now, lifecycle.clone());
+                            }
                             events.extend(controller.lifecycle(now, lifecycle));
                             false
                         }
@@ -393,8 +552,18 @@ impl Reporter {
                                 events.extend(controller.snapshot(now, snapshot, coalesced));
                             }
                         }
+                        if let Some(keeper) = keeper.as_mut() {
+                            keeper.tick(now, |cursor| thread_shared.take(cursor));
+                        }
                     }
                     write(events);
+                    if let Some(keeper) = keeper.as_mut() {
+                        let dump = snapshot::dump_requested();
+                        keeper.write(now, dump || ended || stop);
+                        if dump {
+                            dump_to_terminal(&thread_output, &keeper.snapshot(now));
+                        }
+                    }
                     #[cfg(test)]
                     if let Some(acknowledge) = settled {
                         let _ = acknowledge.send(());
@@ -417,16 +586,22 @@ impl Reporter {
                 sender,
                 shared,
                 output,
-                sink: resolved.sink,
+                sink: shows.then_some(resolved.sink),
                 finished,
             })),
             failures: Mutex::new(BTreeMap::new()),
-            on: true,
+            on: shows,
         }
     }
 
+    /// Whether status is shown.
     pub fn is_on(&self) -> bool {
         self.on
+    }
+
+    /// Whether the reporter thread runs: status is shown, a snapshot is kept, or both.
+    pub fn is_running(&self) -> bool {
+        self.running.lock().is_ok_and(|running| running.is_some())
     }
 
     /// What library code reports to, when status is on.
@@ -438,9 +613,6 @@ impl Reporter {
     }
 
     fn send(&self, lifecycle: Lifecycle) {
-        if !self.on {
-            return;
-        }
         if let Ok(running) = self.running.lock() {
             if let Some(running) = running.as_ref() {
                 // A full queue means a stalled sink: the message is dropped, the run goes on.
@@ -525,7 +697,7 @@ impl Reporter {
             return;
         };
         assert!(
-            !(stdout && running.sink == Sink::Stdout),
+            !(stdout && running.sink == Some(Sink::Stdout)),
             "internal error: a command printed its result on stdout, which carries its status"
         );
         let output = Arc::clone(&running.output);
@@ -540,6 +712,32 @@ impl Drop for Reporter {
         // A run that never said how it ended (a panic) still closes its stream.
         self.finish(Outcome::Failed("the run did not finish".into()));
     }
+}
+
+/// A dump asked for by signal (issue #417), shown on stderr when stderr is a terminal: a redrawn
+/// status line there is erased first.
+fn dump_to_terminal(output: &Arc<Mutex<Output>>, snapshot: &snapshot::StatusSnapshot) {
+    use std::io::IsTerminal;
+    if !std::io::stderr().is_terminal() {
+        return;
+    }
+    let style = Style {
+        color: false,
+        columns: None,
+    };
+    let mut text = format!(
+        "status of pid {} (mantra {}):\n",
+        snapshot.pid, snapshot.command
+    );
+    for event in &snapshot.events {
+        text.push_str("  ");
+        text.push_str(&render::human(event, style).text);
+        text.push('\n');
+    }
+    if let Ok(mut output) = output.lock() {
+        output.clear_line();
+    }
+    let _ = std::io::stderr().lock().write_all(text.as_bytes());
 }
 
 /// An open phase: completed when dropped.
@@ -664,13 +862,14 @@ mod tests {
         let collect = Collect::default();
         let time = ManualClock::default();
         let reporter = Reporter::with_clock(
-            resolved(
+            Some(resolved(
                 ProgressFormat::Jsonl,
                 Verbosity::Normal,
                 Duration::from_millis(250),
-            ),
+            )),
             "fit",
             Writer::Stream(Box::new(collect.clone())),
+            None,
             time.clock(),
         );
         let observer = reporter.observer().unwrap();
@@ -816,9 +1015,10 @@ mod tests {
         resolved.sink = Sink::Stderr;
         let time = ManualClock::default();
         let reporter = Reporter::with_clock(
-            resolved,
+            Some(resolved),
             "fit",
             Writer::Stream(Box::new(collect.clone())),
+            None,
             time.clock(),
         );
         let observer = reporter.observer().unwrap();

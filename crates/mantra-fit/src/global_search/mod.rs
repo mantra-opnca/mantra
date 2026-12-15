@@ -606,8 +606,14 @@ pub(crate) fn run(
         ..config.clone()
     };
     let representatives = polish_representatives(request, &report, &polish);
+    let of = representatives.len();
     let mut fits = Vec::new();
     for (basin, representative) in representatives.into_iter().enumerate() {
+        // Live status only (issue #417).
+        mantra_exec::progress::search(&mantra_exec::progress::SearchEvent::Polish {
+            index: basin,
+            of,
+        });
         let start = field.apply_coordinates(&space.full(&representative.point))?;
         let fitted = crate::fit_with_optimizer(
             polish.optimizer,

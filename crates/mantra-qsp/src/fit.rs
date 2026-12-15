@@ -265,8 +265,14 @@ fn fit_likelihood(
     }
     config.global_search = request.global_search.clone().map(Box::new);
     config.trust_region_step = request.trust_region_step.clone();
+    mantra_exec::progress::stage(if config.global_search.is_some() {
+        "search"
+    } else {
+        "fit"
+    });
     let mut fitted =
         mantra_fit::fit_with_optimizer(optimizer, &compiled.plan, calibration, policy, &config)?;
+    mantra_exec::progress::stage("uncertainty and ledger");
     stamp(&mut fitted, package, &compiled, calibration)?;
     mantra_fit::uncertainty::record_parameter_uncertainty(
         package,
@@ -406,17 +412,35 @@ fn fit_residual_cost(
         predicted_decrease_tolerance: request.predicted_decrease_tolerance,
     };
     let geometry = crate::wrc::conventional_geometry(&cost, &request.trust_region_step)?;
-    let (optimum, search) = match &request.global_search {
-        None => (
-            crate::wrc::minimize(&cost, &start_point, &stopping, local, geometry.as_ref())?,
-            None,
-        ),
-        Some(search_request) => {
-            let (optimum, search) =
-                crate::wrc::search(&cost, search_request, &stopping, geometry.as_ref())?;
-            (optimum, Some(Box::new(search)))
-        }
-    };
+    // Live status (issue #417): the cost's trust-region iterations report as a calibration's,
+    // and each stage is named; nothing here reaches the result.
+    let (optimum, search) = mantra_exec::progress::named_loop(
+        mantra_exec::progress::Loop::CalibrationFit,
+        || -> Result<_> {
+            Ok(match &request.global_search {
+                None => {
+                    mantra_exec::progress::stage("local fit");
+                    (
+                        crate::wrc::minimize(
+                            &cost,
+                            &start_point,
+                            &stopping,
+                            local,
+                            geometry.as_ref(),
+                        )?,
+                        None,
+                    )
+                }
+                Some(search_request) => {
+                    mantra_exec::progress::stage("search");
+                    let (optimum, search) =
+                        crate::wrc::search(&cost, search_request, &stopping, geometry.as_ref())?;
+                    (optimum, Some(Box::new(search)))
+                }
+            })
+        },
+    )?;
+    mantra_exec::progress::stage("ledger and uncertainty");
     let reported_plan = compiled.plan.with_fixed_coordinates(&optimum.coordinates)?;
     let reported = cost_ledger(
         &compiled,

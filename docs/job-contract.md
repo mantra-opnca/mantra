@@ -142,7 +142,10 @@ audit trail; every iteration and failure is in the result. `mantra_jobs::Progres
 bounded reader a monitor uses: the phases, a window of the last iterations, the latest count, the
 warnings, the artifacts written and the terminal event. A line split across two reads is joined;
 an unparsable line is counted, not fatal; a truncated file starts the tail over. The type of a
-line, `ProgressEvent`, lives in `mantra-jobs` so a reader of a job needs nothing of the CLI.
+line, `ProgressEvent`, lives in `mantra-jobs` so a reader of a job needs nothing of the CLI. The
+tail also keeps a population search's latest event and the latest stage (issue #417). A job's
+command also keeps a status snapshot (`mantra status`, `docs/cli-output.md`), a second view of
+the same events; `progress.jsonl` stays the job's authoritative feed.
 
 ## 6. The commands
 

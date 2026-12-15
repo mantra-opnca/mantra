@@ -140,7 +140,9 @@ The event kinds:
 - `progress` and `fit_iteration`, both coalesced: `coalesced` counts the updates a snapshot
   replaced;
 - `warning_summary`, `artifact_written`;
-- `run_completed`, `run_partial`, `run_failed`.
+- `run_completed`, `run_partial`, `run_failed`;
+- `search_generation` (coalesced), `search_stopped`, `polish_started` and `stage_started`
+  (issue #417; "Search events" below).
 
 The stream is a live operational view, not a result and not an audit trail: it is rate-limited and
 coalesced, and every iteration and failure is kept in the result instead.
@@ -158,7 +160,74 @@ Status cannot fill a pipe the caller is not draining, and cannot stall the run:
   This includes a closed pipe.
 
 A caller that forces status onto stdout or stderr is responsible for draining that pipe. To
-monitor a run from another program, use `--progress-file`.
+monitor a run from another program, use `--progress-file`, or read its snapshot.
+
+### Status snapshots and `mantra status`
+
+Issue #417. A run whose status is captured, discarded or off can still be probed from another
+terminal. Every run of the `mantra` binary keeps its latest status in a **snapshot**: one file per
+process, `<pid>.json`, in a local runtime directory:
+- `MANTRA_STATUS_DIR` when it is set;
+- else `$XDG_RUNTIME_DIR/mantra/runs`;
+- else the temporary directory's `mantra-runs-<uid>`.
+
+The directory is created user-only (0700) and the file is user-only (0600); `mantra status` finds
+only the user's own runs. The file is a `mantra.status-snapshot/v1alpha1` object
+([`schemas/status-snapshot.schema.json`](../schemas/status-snapshot.schema.json)). It holds the
+command, pid, host and wall-clock start, and the run's events in the vocabulary above, at normal
+verbosity whatever status shows:
+- `run_started`;
+- the latest phase event;
+- the latest count, iteration or search event;
+- the latest stage;
+- the warning summary;
+- the end (`run_completed`, `run_partial` or `run_failed`), after which `ended` is true.
+
+The reporter thread replaces the file by an atomic rename, at most once per `--progress-interval`
+and at once when the run ends. It holds nothing a status event does not carry: no record values and
+no file contents. Nothing is sent anywhere.
+
+`--status-snapshot auto|on|off` (global; default `auto`) controls it. `auto` keeps a snapshot in the
+`mantra` binary and not in a language binding (R runs commands in process and detaches only through
+`mantra job submit`, whose `progress.jsonl` its `mantra_job_status` reads). `MANTRA_STATUS_SNAPSHOT=off`
+(or `on`) sets what `auto` means for a script that starts many short commands. `mantra status` and
+`mantra ui` keep none.
+
+**Signals.** On a POSIX system, `SIGUSR1` (and `SIGINFO`, Ctrl-T in a BSD or macOS terminal) asks
+for the snapshot now. It is rewritten within one wake-up of the reporter (50 ms), and printed on
+stderr when stderr is a terminal. The handler only sets a flag; the reporter thread writes. Windows
+has no such signal and relies on the periodic snapshot.
+
+**`mantra status`** lists the runs that keep a snapshot: pid, command, elapsed time, phase and the
+latest event. A run that has ended, or whose process is gone (a stale snapshot), is listed once
+marked as such and its file removed. `mantra status PID` prints one run's snapshot, and `--follow`
+prints it again at each rewrite until the run ends. A process that is gone without an ended snapshot
+is reported as having stopped without finishing. `--format jsonl` prints the snapshot objects.
+So that a script or test suite that starts many commands does not fill the directory, each run
+removes, once at its start, the snapshots others left: ended ones last written more than 10
+minutes ago, and those of this host's processes that are gone, last written more than a day ago.
+`mantra status` is interactive: it reads the user's local runtime directory, so it has no R function.
+
+Under `mantra job`, the job directory's `progress.jsonl` stays authoritative
+(`docs/job-contract.md`); a job's supervised run also keeps a snapshot, a second view of the same
+events.
+
+**Search events.** A population search (`gage`, `cma-es`, `multistart`; `docs/global-start.md`)
+reports:
+- each generation as a coalesced `search_generation` event (restart, generation, the generation's
+  best, the best so far, finite and failed counts);
+- each run's stop as `search_stopped`, naming its stop test (`objective_flat`, `sigma_collapsed`,
+  ...);
+- each polish fit as `polish_started` (k of n), after which the polish fit's own iterations
+  report as usual.
+
+The shared trust-region core (`rtr_core`) reports its iterations under the loop its caller names:
+`calibration_iteration` for `mantra qsp fit`'s `WeightedResidualCost`, `nuisance_iteration` for
+`mantra causal-er`'s nuisance models, and `design_iteration` otherwise. `mantra qsp fit` marks the
+stages of its fit with `stage_started`: `fit` or `search` and then `uncertainty and ledger` under
+`DeterministicMechanisticLikelihood`; `local fit` or `search` and then `ledger and uncertainty`
+under `WeightedResidualCost`. A milestone is written at once; the coalesced generation before it
+is written first, so a run's last generation comes before its stop.
 
 `mantra objective-decomposition` (issue #225, `docs/objective-decomposition.md`) is the one
 command whose default result is a table, not JSON: it writes the decomposition's tables to stdout,

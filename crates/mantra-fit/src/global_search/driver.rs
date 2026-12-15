@@ -148,6 +148,26 @@ fn mean_pairwise_distance(space: &SearchSpace, points: &[&[f64]]) -> Option<f64>
     Some(total / pairs as f64)
 }
 
+/// Live status of a generation (issue #417): read from its record, reaching no result.
+fn generation_reported(record: &GenerationRecord) {
+    mantra_exec::progress::search(&mantra_exec::progress::SearchEvent::Generation {
+        restart: record.restart,
+        generation: record.generation,
+        best: record.best.unwrap_or(f64::NAN),
+        best_ever: record.best_ever.unwrap_or(f64::NAN),
+        finite: record.finite,
+        failed: record.failed.values().sum(),
+    });
+}
+
+/// Live status of a run's stop (issue #417), by its report's label.
+fn run_stopped(context: &SearchContext<'_>, stop: SearchStop) {
+    mantra_exec::progress::search(&mantra_exec::progress::SearchEvent::RunStopped {
+        restart: context.restart,
+        reason: stop.label(),
+    });
+}
+
 /// Runs `algorithm` until a stop, charging at most `run_budget` evaluations from what is left of
 /// the search's budget.
 pub(crate) fn drive(
@@ -165,6 +185,7 @@ pub(crate) fn drive(
     loop {
         let remaining = run_end - context.spent;
         if remaining == 0 {
+            run_stopped(context, SearchStop::BudgetExhausted);
             run_stops.push(SearchStop::BudgetExhausted);
             return Ok(RunEnd {
                 stop: SearchStop::BudgetExhausted,
@@ -293,7 +314,9 @@ pub(crate) fn drive(
             .collect();
         record.diversity = mean_pairwise_distance(context.space, &finite_points);
         if partial {
+            generation_reported(&record);
             context.generations.push(record);
+            run_stopped(context, SearchStop::BudgetExhausted);
             run_stops.push(SearchStop::BudgetExhausted);
             return Ok(RunEnd {
                 stop: SearchStop::BudgetExhausted,
@@ -324,6 +347,7 @@ pub(crate) fn drive(
             let min = values.iter().copied().fold(f64::INFINITY, f64::min);
             max - min <= stops.flat_resolution
         };
+        generation_reported(&record);
         context.generations.push(record);
         generation += 1;
         let local = if refusals >= stops.max_consecutive_refusals {
@@ -339,6 +363,7 @@ pub(crate) fn drive(
             None
         };
         if let Some(stop) = local {
+            run_stopped(context, stop);
             run_stops.push(stop);
             // A restart is only taken while budget is left; a run that ends on its own test with
             // nothing left to spend ends the search on that test.

@@ -33,6 +33,26 @@
           "const": "run_partial",
           "description": "The run finished and wrote its result, but the result records captured failures.",
           "type": "string"
+        },
+        {
+          "const": "search_generation",
+          "description": "A coalesced snapshot of a population search's latest generation (issue #417).",
+          "type": "string"
+        },
+        {
+          "const": "search_stopped",
+          "description": "A run of a population search stopped; `message` names its stop test.",
+          "type": "string"
+        },
+        {
+          "const": "polish_started",
+          "description": "A population search's polish fit starts.",
+          "type": "string"
+        },
+        {
+          "const": "stage_started",
+          "description": "A library call starts a named stage of its work (`stage`) inside the phase.",
+          "type": "string"
         }
       ]
     },
@@ -74,6 +94,81 @@
           "format": "double",
           "type": [
             "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "SearchState": {
+      "additionalProperties": false,
+      "description": "The numbers of a population search's event (issue #417). A value that is not finite is\nomitted.",
+      "properties": {
+        "best": {
+          "description": "The generation's best finite value.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "best_ever": {
+          "description": "The search's best finite value so far.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "failed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "finite": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "generation": {
+          "description": "The generation within its run, from 0.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "polish": {
+          "description": "The polish fit that starts, from 1.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "polishes": {
+          "description": "How many polish fits the search runs.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "restart": {
+          "description": "The run's restart, 0 for the first run.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
             "null"
           ]
         }
@@ -197,6 +292,17 @@
     "schema_version": {
       "const": "mantra.progress-event/v1alpha1"
     },
+    "search": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SearchState"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A population search's numbers (issue #417)."
+    },
     "sequence": {
       "description": "Increases by one per emitted event; an update that was coalesced takes no number.",
       "format": "uint64",
@@ -210,6 +316,13 @@
       "description": "Execution choices, at `verbose`.",
       "type": [
         "object",
+        "null"
+      ]
+    },
+    "stage": {
+      "description": "The stage a `stage_started` names.",
+      "type": [
+        "string",
         "null"
       ]
     },

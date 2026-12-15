@@ -300,7 +300,11 @@ pub fn fit(
                 order,
                 metric,
             };
-            let result = minimize_on_manifold(&manifold, &mut objective, &start, &config)?;
+            // Its iterations report as a nuisance fit's, not a design search's (issue #417).
+            let result = mantra_exec::progress::named_loop(
+                mantra_exec::progress::Loop::NuisanceFit,
+                || minimize_on_manifold(&manifold, &mut objective, &start, &config),
+            )?;
             (
                 result.natural.clone(),
                 result.converged,

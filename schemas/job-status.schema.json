@@ -33,6 +33,26 @@
           "const": "run_partial",
           "description": "The run finished and wrote its result, but the result records captured failures.",
           "type": "string"
+        },
+        {
+          "const": "search_generation",
+          "description": "A coalesced snapshot of a population search's latest generation (issue #417).",
+          "type": "string"
+        },
+        {
+          "const": "search_stopped",
+          "description": "A run of a population search stopped; `message` names its stop test.",
+          "type": "string"
+        },
+        {
+          "const": "polish_started",
+          "description": "A population search's polish fit starts.",
+          "type": "string"
+        },
+        {
+          "const": "stage_started",
+          "description": "A library call starts a named stage of its work (`stage`) inside the phase.",
+          "type": "string"
         }
       ]
     },

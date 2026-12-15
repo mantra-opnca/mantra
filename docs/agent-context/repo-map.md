@@ -21,6 +21,9 @@ crates/
                        task context: a finalized `FitIteration` reports through `run_context::stamped`,
                        `map_outer` counts its tasks and silences what they report, and a few long serial
                        or flattened loops tick a `Counter`; nothing reads it back, so no result moves.
+                       A population search reports its generations, run stops and polishes
+                       (`SearchEvent`), a library call its stages (`stage`), and a shared core
+                       names its iterations by its caller's `named_loop` (#417)
                        `recording` counts one run's work (#174): a `Recording` (and the engine's
                        `telemetry::Recorder`, `record`) is task context, so it reaches every worker the
                        run fans out to and nothing else; there is no process-global counting switch,
@@ -412,6 +415,10 @@ crates/
                        whether stdout carries the result and which streams are terminals (`Frontend::
                        streams`; R renders the `mantra.progress-event/v1alpha1` lines it gets through
                        `Frontend::progress_host` with cli); off a terminal the default is silent.
+                       The reporter thread also keeps each binary run's status snapshot
+                       (`progress/snapshot.rs`, #417: `mantra.status-snapshot/v1alpha1`, user-only
+                       runtime directory, `SIGUSR1`/`SIGINFO` rewrite it, `--status-snapshot`), which
+                       the interactive `mantra status` (`status_cli.rs`) lists and follows.
                        `mantra project` (#288, `src/project_cli.rs`) is a command group whose leaves the spec
                        names `project init` etc.; `Ctx::write_bundle` is the one bundle-writing site and, under the
                        hidden `--record-run PROJECT --attempt ID` a submission injects, publishes the run as a

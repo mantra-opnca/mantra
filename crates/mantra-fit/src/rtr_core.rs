@@ -839,7 +839,7 @@ pub fn minimize_on_manifold_with(
         };
         // Issue #76: the finalized iteration, as the trace stores it.
         mantra_exec::progress::iteration(
-            mantra_exec::progress::Loop::DesignSearch,
+            mantra_exec::progress::loop_named_or(mantra_exec::progress::Loop::DesignSearch),
             &mantra_exec::progress::IterationSnapshot {
                 iteration: entry.iteration,
                 objective: entry.value,

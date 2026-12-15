@@ -27,6 +27,14 @@ pub enum EventKind {
     /// The run finished and wrote its result, but the result records captured failures.
     RunPartial,
     RunFailed,
+    /// A coalesced snapshot of a population search's latest generation (issue #417).
+    SearchGeneration,
+    /// A run of a population search stopped; `message` names its stop test.
+    SearchStopped,
+    /// A population search's polish fit starts.
+    PolishStarted,
+    /// A library call starts a named stage of its work (`stage`) inside the phase.
+    StageStarted,
 }
 
 /// The least verbosity at which an event is emitted.
@@ -69,6 +77,35 @@ impl Metrics {
     pub fn finite(value: f64) -> Option<f64> {
         value.is_finite().then_some(value)
     }
+}
+
+/// The numbers of a population search's event (issue #417). A value that is not finite is
+/// omitted.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SearchState {
+    /// The run's restart, 0 for the first run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restart: Option<u64>,
+    /// The generation within its run, from 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generation: Option<u64>,
+    /// The generation's best finite value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best: Option<f64>,
+    /// The search's best finite value so far.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best_ever: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finite: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failed: Option<u64>,
+    /// The polish fit that starts, from 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub polish: Option<u64>,
+    /// How many polish fits the search runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub polishes: Option<u64>,
 }
 
 /// One line of the progress stream.
@@ -128,6 +165,12 @@ pub struct ProgressEvent {
     /// True when free text was cut to keep the line within its bound.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub truncated: Option<bool>,
+    /// A population search's numbers (issue #417).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search: Option<SearchState>,
+    /// The stage a `stage_started` names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage: Option<String>,
 }
 
 impl ProgressEvent {
@@ -156,6 +199,8 @@ impl ProgressEvent {
             representatives: None,
             path: None,
             truncated: None,
+            search: None,
+            stage: None,
         }
     }
 }

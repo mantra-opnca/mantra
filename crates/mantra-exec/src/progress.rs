@@ -9,7 +9,10 @@
 //!
 //! An observer sees *outer* progress only:
 //!
-//! * an optimizer's finalized iteration, with the values its trace stores;
+//! * an optimizer's finalized iteration, with the values its trace stores, under the loop its
+//!   caller names ([`named_loop`], issue #417);
+//! * a population search's generations, the stop of each run and each polish fit
+//!   ([`SearchEvent`], issue #417), and a named stage of a long library call ([`stage`]);
 //! * the tasks of an outer axis ([`map_outer`](crate::map_outer) counts them itself), and of the
 //!   few serial or flattened loops that are the long part of a command (Monte Carlo replicates,
 //!   uncertainty draws, simulated subjects).
@@ -89,6 +92,10 @@ pub enum Loop {
     Fit,
     /// An iteration of a design or decision search on a manifold.
     DesignSearch,
+    /// An iteration of a calibration fit of a deterministic model (issue #417: `mantra qsp fit`).
+    CalibrationFit,
+    /// An iteration of a nuisance model's fit (issue #417: `mantra causal-er`).
+    NuisanceFit,
 }
 
 impl Loop {
@@ -96,8 +103,45 @@ impl Loop {
         match self {
             Loop::Fit => "outer_iteration",
             Loop::DesignSearch => "design_iteration",
+            Loop::CalibrationFit => "calibration_iteration",
+            Loop::NuisanceFit => "nuisance_iteration",
         }
     }
+}
+
+/// The loop a shared optimizer core reports its iterations as, named by its caller.
+struct NamedLoop(Loop);
+
+/// Runs `work` with the iterations a shared core reports (`mantra-fit`'s `rtr_core`) named `kind`
+/// (issue #417): a calibration fit says it is one, not a design search.
+pub fn named_loop<R>(kind: Loop, work: impl FnOnce() -> R) -> R {
+    with_context(Arc::new(NamedLoop(kind)), work)
+}
+
+/// The loop the calling task's caller named, or `default`.
+pub fn loop_named_or(default: Loop) -> Loop {
+    crate::context::<NamedLoop>().map_or(default, |named| named.0)
+}
+
+/// A milestone of a population search (issue #417). Rare beside the candidates it summarizes: a
+/// generation, a run's end, a polish fit's start.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SearchEvent<'a> {
+    /// A generation of a run: its restart (0 for the first run), its index within the run, its
+    /// best finite value and the search's best so far (`NAN` where there is none), and how many
+    /// of its candidates were finite and how many failed.
+    Generation {
+        restart: usize,
+        generation: usize,
+        best: f64,
+        best_ever: f64,
+        finite: usize,
+        failed: usize,
+    },
+    /// A run of the search stopped, on the stop test the search report names.
+    RunStopped { restart: usize, reason: &'a str },
+    /// The polish fit of representative `index` (from 0) of `of` starts.
+    Polish { index: usize, of: usize },
 }
 
 /// One finalized iteration, as its trace stores it.
@@ -126,6 +170,13 @@ pub trait Observer: Send + Sync {
     /// setup before the first attempt from the attempts themselves. The default does nothing, and
     /// a loop's result never depends on it.
     fn attempt_started(&self, _kind: Loop) {}
+
+    /// A population search's milestone (issue #417). The default ignores it.
+    fn search(&self, _event: &SearchEvent<'_>) {}
+
+    /// A library call names the stage of its work it starts (issue #417: a calibration's
+    /// objective, search, polishes, re-check and uncertainty). The default ignores it.
+    fn stage(&self, _name: &'static str) {}
 }
 
 struct Installed(Arc<dyn Observer>);
@@ -165,6 +216,20 @@ pub fn iteration(kind: Loop, snapshot: &IterationSnapshot<'_>) {
 pub fn attempt_started(kind: Loop) {
     if let Some(observer) = observer() {
         observer.attempt_started(kind);
+    }
+}
+
+/// Reports a population search's milestone to the observer of the calling task, if any.
+pub fn search(event: &SearchEvent<'_>) {
+    if let Some(observer) = observer() {
+        observer.search(event);
+    }
+}
+
+/// Reports that the calling task's library work starts the stage `name`, if an observer listens.
+pub fn stage(name: &'static str) {
+    if let Some(observer) = observer() {
+        observer.stage(name);
     }
 }
 
@@ -281,6 +346,22 @@ mod tests {
 
     fn nested_work() {
         crate::progress::nested(|| attempt_started(Loop::Fit));
+    }
+
+    #[test]
+    fn a_named_loop_reaches_the_core_it_calls_and_the_default_stays_outside() {
+        assert_eq!(super::loop_named_or(Loop::DesignSearch), Loop::DesignSearch);
+        let inside = super::named_loop(Loop::CalibrationFit, || {
+            // A task of an outer axis started inside the call is named too.
+            crate::map_outer(Axis::Candidate, Some(2), 3, |_| {
+                super::loop_named_or(Loop::DesignSearch)
+            })
+            .unwrap()
+        });
+        assert_eq!(inside, vec![Loop::CalibrationFit; 3]);
+        assert_eq!(super::loop_named_or(Loop::DesignSearch), Loop::DesignSearch);
+        assert_eq!(Loop::CalibrationFit.name(), "calibration_iteration");
+        assert_eq!(Loop::NuisanceFit.name(), "nuisance_iteration");
     }
 
     #[test]

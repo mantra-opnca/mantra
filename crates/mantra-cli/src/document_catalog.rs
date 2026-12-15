@@ -1262,6 +1262,12 @@ PFIM; issue #49)",
             mantra_api::authoring::review::MODEL_REVIEW_SCHEMA,
             "MANTRA model intent review",
         )?,
+        reg::<progress::snapshot::StatusSnapshot>(
+            Role::Record,
+            "status-snapshot",
+            progress::snapshot::STATUS_SNAPSHOT_SCHEMA,
+            "MANTRA status snapshot",
+        )?,
     ];
     for entry in &mut entries {
         crate::document_adapters::attach(entry);

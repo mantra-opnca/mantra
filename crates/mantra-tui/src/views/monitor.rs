@@ -147,6 +147,32 @@ fn stepper(app: &App, tail: &ProgressTail) -> Line<'static> {
     Line::from(spans)
 }
 
+/// A population search's event in words (issue #417).
+fn search_line(event: &ProgressEvent) -> String {
+    let search = event.search.clone().unwrap_or_default();
+    match event.event {
+        EventKind::SearchStopped => format!(
+            "run {} stopped: {}",
+            search.restart.unwrap_or(0) + 1,
+            event.message.clone().unwrap_or_default()
+        ),
+        EventKind::PolishStarted => format!(
+            "polish {} of {}",
+            search.polish.unwrap_or(0),
+            search.polishes.unwrap_or(0)
+        ),
+        _ => format!(
+            "run {} generation {} best {} best ever {} ({} finite, {} failed)",
+            search.restart.unwrap_or(0) + 1,
+            search.generation.unwrap_or(0),
+            search.best.map(fmt_num).unwrap_or_else(|| "—".into()),
+            search.best_ever.map(fmt_num).unwrap_or_else(|| "—".into()),
+            search.finite.unwrap_or(0),
+            search.failed.unwrap_or(0)
+        ),
+    }
+}
+
 fn record_row<'a>(app: &App, event: &ProgressEvent) -> Row<'a> {
     let theme = &app.theme;
     let kind_word = match event.event {
@@ -166,6 +192,10 @@ fn record_row<'a>(app: &App, event: &ProgressEvent) -> Row<'a> {
         EventKind::RunCompleted => "run completed",
         EventKind::RunPartial => "run partial",
         EventKind::RunFailed => "run failed",
+        EventKind::SearchGeneration => "generation",
+        EventKind::SearchStopped => "search run stopped",
+        EventKind::PolishStarted => "polish started",
+        EventKind::StageStarted => "stage",
     };
     let kind = match event.event {
         EventKind::FitIteration if event.rejection.is_some() => StateKind::Warn,
@@ -194,6 +224,10 @@ fn record_row<'a>(app: &App, event: &ProgressEvent) -> Row<'a> {
             event.unit.clone().unwrap_or_default(),
             event.total.map(|t| format!(" of {t}")).unwrap_or_default()
         ),
+        EventKind::SearchGeneration | EventKind::SearchStopped | EventKind::PolishStarted => {
+            search_line(event)
+        }
+        EventKind::StageStarted => event.stage.clone().unwrap_or_default(),
         _ => event
             .message
             .clone()
@@ -429,6 +463,12 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
     ));
     if let Some(phase) = tail.current_phase() {
         out.push(kv("phase", phase.name.clone(), KEY, theme));
+    }
+    if let Some(stage) = &tail.latest_stage {
+        out.push(kv("stage", stage.clone(), KEY, theme));
+    }
+    if let Some(search) = &tail.latest_search {
+        out.push(kv("search", search_line(search), KEY, theme));
     }
     if let Some(count) = &tail.latest_count {
         out.push(kv(

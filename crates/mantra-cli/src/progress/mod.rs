@@ -10,15 +10,17 @@
 mod controller;
 pub mod event;
 mod options;
-mod render;
+pub(crate) mod render;
 mod reporter;
 mod resolve;
+pub mod snapshot;
 
 pub use controller::Outcome;
 pub use options::{
-    ColorChoice, Destination, ProgressArgs, ProgressFormat, ProgressMode, Verbosity,
+    ColorChoice, Destination, ProgressArgs, ProgressFormat, ProgressMode, StatusSnapshotMode,
+    Verbosity,
 };
-pub use reporter::{Phase, Reporter};
+pub use reporter::{Phase, Reporter, SnapshotTarget};
 pub use resolve::{resolve, Resolved, Sink, Streams};
 
 use crate::Frontend;
@@ -54,5 +56,22 @@ impl Frontend for Guarded<'_> {
 
     fn streams(&self) -> Streams {
         self.inner.streams()
+    }
+
+    fn progress_host(&self) -> Option<std::sync::mpsc::SyncSender<String>> {
+        self.inner.progress_host()
+    }
+
+    fn owns_process(&self) -> bool {
+        self.inner.owns_process()
+    }
+
+    fn launch_interactive(&self, program: &str, args: &[String]) -> anyhow::Result<crate::Exit> {
+        self.inner.launch_interactive(program, args)
+    }
+
+    fn prompt_line(&self, prompt: &str) -> anyhow::Result<Option<String>> {
+        self.reporter.before_print(false);
+        self.inner.prompt_line(prompt)
     }
 }

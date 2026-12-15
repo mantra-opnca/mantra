@@ -33,6 +33,10 @@ pub struct ProgressTail {
     /// Every iteration seen, counted (the window drops the oldest events, not the count).
     pub iterations_seen: u64,
     pub latest_count: Option<ProgressEvent>,
+    /// The latest population-search event: a generation, a run's stop or a polish (issue #417).
+    pub latest_search: Option<ProgressEvent>,
+    /// The latest stage a library call named inside its phase (issue #417).
+    pub latest_stage: Option<String>,
     pub warnings: Vec<ProgressEvent>,
     pub artifacts: Vec<String>,
     pub last_event: Option<ProgressEvent>,
@@ -54,6 +58,8 @@ impl ProgressTail {
             iterations: VecDeque::new(),
             iterations_seen: 0,
             latest_count: None,
+            latest_search: None,
+            latest_stage: None,
             warnings: Vec::new(),
             artifacts: Vec::new(),
             last_event: None,
@@ -137,6 +143,10 @@ impl ProgressTail {
                 }
             }
             EventKind::Progress => self.latest_count = Some(event.clone()),
+            EventKind::SearchGeneration | EventKind::SearchStopped | EventKind::PolishStarted => {
+                self.latest_search = Some(event.clone())
+            }
+            EventKind::StageStarted => self.latest_stage = event.stage.clone(),
             EventKind::FitIteration => {
                 self.iterations_seen += 1;
                 if self.iterations.len() == self.window {

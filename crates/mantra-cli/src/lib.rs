@@ -36,6 +36,7 @@ pub mod prior_cli;
 pub mod progress;
 pub mod project_cli;
 pub mod qsp_cli;
+mod status_cli;
 mod tuning_cli;
 mod vpc_cli;
 
@@ -227,6 +228,7 @@ impl Command {
             }
             Command::Schema { .. } => ("schema", false),
             Command::Ui { .. } => ("ui", false),
+            Command::Status { .. } => ("status", true),
             Command::Project { action } => (action.name(), true),
             Command::Model { action } => (action.name(), true),
             Command::Frem { action } => (action.name(), true),
@@ -2284,6 +2286,21 @@ enum Command {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
     },
+    /// The runs of this user that keep a status snapshot (issue #417, `docs/cli-output.md`):
+    /// pid, command, elapsed time, phase and latest event, a run that ended or whose process is
+    /// gone listed once and its snapshot removed. With PID, that run's snapshot; with
+    /// `--follow`, again at each rewrite until it ends. Interactive: it reads this machine's
+    /// runtime directory, so a language binding has no function for it.
+    Status {
+        /// The process id of one run.
+        pid: Option<u32>,
+        /// Print the snapshot again at each rewrite until the run ends.
+        #[arg(long)]
+        follow: bool,
+        /// `human` (default) or `jsonl`: one `mantra.status-snapshot/v1alpha1` object per line.
+        #[arg(long, value_enum, default_value = "human")]
+        format: progress::ProgressFormat,
+    },
     /// A modeling project (issue #274, `docs/project-contract.md`): immutable model revisions,
     /// shared data artifacts and views, analyses, attempts and run records in a local store,
     /// and the copyable step directory an external manager duplicates.
@@ -3852,6 +3869,12 @@ pub trait Frontend {
     fn progress_host(&self) -> Option<std::sync::mpsc::SyncSender<String>> {
         None
     }
+    /// Whether the frontend is the `mantra` process itself, not a binding inside a host's
+    /// process (issue #417): such a run keeps a status snapshot by default and takes the signals
+    /// that ask for it. The default is a binding's: no.
+    fn owns_process(&self) -> bool {
+        false
+    }
     /// Runs an interactive program (`mantra ui`, issue #189) in the frontend's own terminal.
     /// Only the `mantra` binary's frontend can: a language binding runs commands on a worker
     /// thread of a process that is not a terminal, so the default refuses by name.
@@ -3950,6 +3973,10 @@ impl Frontend for Terminal {
 
     fn streams(&self) -> progress::Streams {
         progress::Streams::of_process()
+    }
+
+    fn owns_process(&self) -> bool {
+        true
     }
 
     fn prompt_line(&self, prompt: &str) -> Result<Option<String>> {
@@ -4585,6 +4612,17 @@ pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
     if let Command::Ui { args } = &cli.command {
         return frontend.launch_interactive("ui", args);
     }
+    // `mantra status` reads other runs' snapshots (issue #417): it shows no status of its own
+    // and keeps no snapshot.
+    if let Command::Status {
+        pid,
+        follow,
+        format,
+    } = &cli.command
+    {
+        status_cli::status(frontend, *pid, *follow, *format)?;
+        return Ok(Exit::Success);
+    }
     let (command, stdout_payload) = cli.command.invocation();
     let host = frontend.progress_host();
     let resolved = progress::resolve(
@@ -4594,12 +4632,28 @@ pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
         host.is_some(),
     )
     .map_err(anyhow::Error::msg)?;
-    let reporter = progress::Reporter::start(resolved, command, host)?;
+    // Issue #417: the run's latest status, kept where `mantra status` reads it. `mantra status`
+    // itself keeps none.
+    let snapshot = cli
+        .progress
+        .keeps_status_snapshot(frontend.owns_process())
+        .then(|| progress::SnapshotTarget {
+            dir: progress::snapshot::status_dir(),
+            interval: cli.progress.interval(),
+        });
+    if snapshot.is_some() && frontend.owns_process() {
+        progress::snapshot::install_dump_signals();
+    }
+    let reporter = progress::Reporter::start(resolved, command, host, snapshot)?;
     let guarded = progress::Guarded {
         inner: frontend,
         reporter: &reporter,
     };
-    let frontend: &dyn Frontend = if reporter.is_on() { &guarded } else { frontend };
+    let frontend: &dyn Frontend = if reporter.is_running() {
+        &guarded
+    } else {
+        frontend
+    };
     let solver_telemetry = cli.solver_telemetry.clone();
     // The command's own work is what `--solver-telemetry` counts, on every thread it fans out to.
     let recorder = solver_telemetry
@@ -9317,6 +9371,7 @@ fn run(
         }
         Command::Schema { output_dir, check } => write_or_check_schemas(&output_dir, check)?,
         Command::Ui { .. } => anyhow::bail!("`mantra ui` is launched before a run starts"),
+        Command::Status { .. } => anyhow::bail!("`mantra status` runs before a run starts"),
         Command::Project { action } => return project_cli::run(ctx, action),
         Command::Model { action } => return model_cli::run(ctx, action),
         Command::Frem { action } => return frem_cli::run(ctx, action),
@@ -9623,7 +9678,9 @@ pub fn command_spec() -> Value {
             // `document build` asks a person at a terminal (issue #384); a binding drives
             // guided entry through `document prompt` instead.
             "interactive": INTERACTIVE_COMMANDS.iter().any(|(interactive, _)| *interactive == name)
-                || name == "document build",
+                || name == "document build"
+                // `status` reads this machine's runs (issue #417).
+                || name == "status",
             // What stdout is (issue #59): `report` (one JSON document), `model` (an editing arm
             // of `mantra model`, whose report names the package it wrote) or `text`.
             "result": model_cli::result_kind(&name),
@@ -10029,7 +10086,10 @@ mod tests {
             .expect("ui is listed");
         assert_eq!(ui["interactive"], true);
         for command in commands {
-            let interactive = command["name"] == "ui" || command["name"] == "document build";
+            // `status` reads this machine's runs (issue #417).
+            let interactive = command["name"] == "ui"
+                || command["name"] == "document build"
+                || command["name"] == "status";
             assert_eq!(command["interactive"], interactive, "{}", command["name"]);
         }
         use clap::CommandFactory;

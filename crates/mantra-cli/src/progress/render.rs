@@ -232,6 +232,58 @@ pub fn human(event: &ProgressEvent, style: Style) -> Line {
             ),
             false,
         ),
+        EventKind::SearchGeneration => {
+            let search = event.search.clone().unwrap_or_default();
+            let mut text = format!("{} {phase}", paint(style, "2", "....."));
+            if let Some(restart) = search.restart.filter(|&r| r > 0) {
+                text.push_str(&format!(" restart {restart}"));
+            }
+            if let Some(generation) = search.generation {
+                text.push_str(&format!(" generation {generation}"));
+            }
+            for (name, value) in [("best", search.best), ("best ever", search.best_ever)] {
+                if let Some(value) = value {
+                    text.push_str(&format!(" {name} {}", number(value)));
+                }
+            }
+            if let (Some(finite), Some(failed)) = (search.finite, search.failed) {
+                text.push_str(&format!(" ({finite} finite, {failed} failed)"));
+            }
+            text.push_str(&coalesced());
+            (text, true)
+        }
+        EventKind::SearchStopped => {
+            let restart = event.search.as_ref().and_then(|s| s.restart).unwrap_or(0);
+            (
+                format!(
+                    "{} {phase} run {} stopped: {}",
+                    paint(style, "36", "stop "),
+                    restart + 1,
+                    event.message.as_deref().map(sanitize).unwrap_or_default()
+                ),
+                false,
+            )
+        }
+        EventKind::PolishStarted => {
+            let search = event.search.clone().unwrap_or_default();
+            (
+                format!(
+                    "{} {phase} polish {} of {}",
+                    paint(style, "36", "fit  "),
+                    search.polish.unwrap_or(0),
+                    search.polishes.unwrap_or(0)
+                ),
+                false,
+            )
+        }
+        EventKind::StageStarted => (
+            format!(
+                "{} {phase}: {}",
+                paint(style, "36", "stage"),
+                event.stage.as_deref().map(sanitize).unwrap_or_default()
+            ),
+            false,
+        ),
         EventKind::RunCompleted | EventKind::RunPartial | EventKind::RunFailed => {
             let elapsed = format_seconds(Duration::from_millis(event.elapsed_ms));
             let (word, code) = match event.status {

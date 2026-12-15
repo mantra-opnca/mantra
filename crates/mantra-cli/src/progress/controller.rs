@@ -2,7 +2,7 @@
 //! rules, as a pure function of the messages it is given and the time they arrive. It formats no
 //! text and owns no stream; the reporter thread drives it and renders what it returns.
 
-use super::event::{EventKind, Level, Metrics, ProgressEvent, Status};
+use super::event::{EventKind, Level, Metrics, ProgressEvent, SearchState, Status};
 use super::options::Verbosity;
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -52,6 +52,8 @@ pub enum Snapshot {
         completed: usize,
         total: Option<usize>,
     },
+    /// A population search's latest generation (issue #417).
+    Generation(SearchState),
 }
 
 struct OpenPhase {
@@ -318,6 +320,12 @@ impl Controller {
                 event.total = total.map(|total| total as u64);
                 event
             }
+            Snapshot::Generation(search) => {
+                let mut event =
+                    self.event(EventKind::SearchGeneration, Level::Normal, Status::Running);
+                event.search = Some(search);
+                event
+            }
         };
         let mut event = event;
         event.coalesced = (coalesced > 0).then_some(coalesced);
@@ -325,6 +333,55 @@ impl Controller {
         self.last_snapshot_at = now;
         out
     }
+}
+
+impl Controller {
+    /// A population search's run stop or polish, or a library stage (issue #417): emitted at
+    /// once, inside the open phase.
+    pub fn milestone(&mut self, now: Duration, milestone: Milestone) -> Vec<ProgressEvent> {
+        let mut out = Vec::new();
+        if self.finished {
+            return out;
+        }
+        self.flush_pending_phase(now, &mut out);
+        let event = match milestone {
+            Milestone::RunStopped { restart, reason } => {
+                let mut event =
+                    self.event(EventKind::SearchStopped, Level::Normal, Status::Running);
+                event.search = Some(SearchState {
+                    restart: Some(restart),
+                    ..SearchState::default()
+                });
+                event.message = Some(reason);
+                event
+            }
+            Milestone::Polish { index, of } => {
+                let mut event =
+                    self.event(EventKind::PolishStarted, Level::Normal, Status::Running);
+                event.search = Some(SearchState {
+                    polish: Some(index + 1),
+                    polishes: Some(of),
+                    ..SearchState::default()
+                });
+                event
+            }
+            Milestone::Stage(name) => {
+                let mut event = self.event(EventKind::StageStarted, Level::Normal, Status::Running);
+                event.stage = Some(name.to_string());
+                event
+            }
+        };
+        self.emit(event, now, &mut out);
+        out
+    }
+}
+
+/// A rare event a producer sends the reporter (issue #417).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Milestone {
+    RunStopped { restart: u64, reason: String },
+    Polish { index: u64, of: u64 },
+    Stage(&'static str),
 }
 
 /// `0.4s`, `12.3s`, `4m 05s`.

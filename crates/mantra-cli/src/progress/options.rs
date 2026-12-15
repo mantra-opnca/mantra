@@ -44,6 +44,16 @@ pub enum Destination {
     Stderr,
 }
 
+/// Whether a run keeps a status snapshot another process can read (issue #417, `mantra status`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum StatusSnapshotMode {
+    /// In the `mantra` binary, unless `MANTRA_STATUS_SNAPSHOT=off`; in a language binding only
+    /// with `MANTRA_STATUS_SNAPSHOT=on`.
+    Auto,
+    On,
+    Off,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum ColorChoice {
     /// On a capable terminal, unless `NO_COLOR` is set.
@@ -96,6 +106,12 @@ pub struct ProgressArgs {
     /// Color of human status: `auto` (default), `always` or `never`. `jsonl` is never colored.
     #[arg(long, global = true, value_enum, value_name = "WHEN")]
     pub color: Option<ColorChoice>,
+    /// Keep this run's latest status in a snapshot file `mantra status` reads (issue #417):
+    /// `auto` (default: on in the `mantra` binary, off in a language binding; the environment
+    /// variable `MANTRA_STATUS_SNAPSHOT=on|off` changes what `auto` means), `on` or `off`. Like
+    /// all status, it changes no result.
+    #[arg(long, global = true, value_enum, value_name = "WHEN")]
+    pub status_snapshot: Option<StatusSnapshotMode>,
 }
 
 pub const DEFAULT_INTERVAL: Duration = Duration::from_secs(2);
@@ -129,6 +145,22 @@ impl ProgressArgs {
 
     pub fn color(&self) -> ColorChoice {
         self.color.unwrap_or(ColorChoice::Auto)
+    }
+
+    /// Whether this run keeps a status snapshot (issue #417): the flag, else the environment
+    /// variable, else the frontend's default (`owns_process`: the `mantra` binary).
+    pub fn keeps_status_snapshot(&self, owns_process: bool) -> bool {
+        match self.status_snapshot.unwrap_or(StatusSnapshotMode::Auto) {
+            StatusSnapshotMode::On => true,
+            StatusSnapshotMode::Off => false,
+            StatusSnapshotMode::Auto => {
+                match std::env::var(super::snapshot::STATUS_SNAPSHOT_ENV).as_deref() {
+                    Ok("on") => true,
+                    Ok("off") => false,
+                    _ => owns_process,
+                }
+            }
+        }
     }
 }
 

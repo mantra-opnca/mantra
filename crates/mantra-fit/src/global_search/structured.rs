@@ -495,10 +495,14 @@ pub(crate) fn run_structured(
         },
     );
     let mut fits = Vec::new();
-    for (basin, representative) in polish_representatives(request, &report, &polish)
-        .into_iter()
-        .enumerate()
-    {
+    let representatives = polish_representatives(request, &report, &polish);
+    let of = representatives.len();
+    for (basin, representative) in representatives.into_iter().enumerate() {
+        // Live status only (issue #417).
+        mantra_exec::progress::search(&mantra_exec::progress::SearchEvent::Polish {
+            index: basin,
+            of,
+        });
         let start = chart.apply_coordinates(&space.full(&representative.point))?;
         let fitted = crate::any_fit::fit_resolved(&start, population, policy, &polish_resolved);
         fits.push(match fitted {
