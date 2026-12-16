@@ -3120,17 +3120,36 @@ fn solve_ode_run(
     let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let rhs_state = RefCell::new(state_leaf_template(&rhs_compartments, 0));
     let rhs_infusion_rates = infusion_rates.clone();
-    let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+    // The same leaves as slices, written in place per call, as `solve_ode_segment` holds them
+    // (issue #411): the tape reads the same value from a slice as from a map. A run reads no
+    // leaf that moves with time.
+    let rhs_leaves = RefCell::new(IndexedLeaves::new(
+        plan,
+        &compartment_ids,
+        &fixed_values,
+        &random_values,
+        &BTreeMap::new(),
+        0,
+    ));
+    let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
+        let mut leaves = rhs_leaves.borrow_mut();
         let mut state_map = rhs_state.borrow_mut();
-        for (i, id) in rhs_compartments.iter().enumerate() {
-            set_state_leaf(&mut state_map, id, x[i], None);
-        }
         let mut scratch = rhs_scratch.borrow_mut();
-        let ok = tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
+        let (ok, scratch) = if let Some(leaves) = leaves.as_mut() {
+            leaves.set_point(x, None, t);
+            (leaves.forward(&rhs_plan, x, None, n), &leaves.scratch)
+        } else {
+            for (i, id) in rhs_compartments.iter().enumerate() {
+                set_state_leaf(&mut state_map, id, x[i], None);
+            }
+            let ok =
+                tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
+            (ok, &*scratch)
+        };
         for i in 0..n {
             let base = if ok {
                 rhs_plan
-                    .ode_tape_compartment(&scratch, i)
+                    .ode_tape_compartment(scratch, i)
                     .map(|value| value.value)
                     .unwrap_or(f64::NAN)
             } else {
@@ -3168,20 +3187,36 @@ fn solve_ode_run(
     ));
     let jac_columns = sens_columns.clone();
     let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
-    let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+    let jac_leaves = RefCell::new(IndexedLeaves::new(
+        plan,
+        &compartment_ids,
+        &fixed_values,
+        &random_values,
+        &BTreeMap::new(),
+        1,
+    ));
+    let jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
         if jac_columns.try_jvp(x, v, y) {
             return;
         }
+        let mut leaves = jac_leaves.borrow_mut();
         let mut state_map = jac_state.borrow_mut();
-        for (i, id) in jac_compartments.iter().enumerate() {
-            set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
-        }
         let mut scratch = jac_scratch.borrow_mut();
-        let ok = tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
+        let (ok, scratch) = if let Some(leaves) = leaves.as_mut() {
+            leaves.set_point(x, Some(v), t);
+            (leaves.forward(&jac_plan, x, Some(v), n), &leaves.scratch)
+        } else {
+            for (i, id) in jac_compartments.iter().enumerate() {
+                set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
+            }
+            let ok =
+                tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
+            (ok, &*scratch)
+        };
         for i in 0..n {
             y[i] = if ok {
                 jac_plan
-                    .ode_tape_compartment(&scratch, i)
+                    .ode_tape_compartment(scratch, i)
                     .map(|value| value.derivatives[0])
                     .unwrap_or(f64::NAN)
             } else {
@@ -3617,18 +3652,35 @@ fn value_only_segment_system(
     let rhs_state = RefCell::new(state_leaf_template(&rhs_compartments, 0));
     let rhs_smooth = smooth.clone();
     let rhs_infusion_rates = infusion_rates.clone();
+    // The same leaves as slices, written in place per call, as `solve_ode_segment` holds them
+    // (issue #411): the tape reads the same value from a slice as from a map.
+    let rhs_leaves = RefCell::new(IndexedLeaves::new(
+        plan,
+        &compartment_ids,
+        &fixed_values,
+        &random_values,
+        smooth,
+        0,
+    ));
     let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
+        let mut leaves = rhs_leaves.borrow_mut();
         let mut state_map = rhs_state.borrow_mut();
-        for (i, id) in rhs_compartments.iter().enumerate() {
-            set_state_leaf(&mut state_map, id, x[i], None);
-        }
         let mut scratch = rhs_scratch.borrow_mut();
-        let ok = if rhs_smooth.is_empty() {
-            tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok()
+        let (ok, scratch) = if let Some(leaves) = leaves.as_mut() {
+            leaves.set_point(x, None, segment_start + t);
+            (leaves.forward(&rhs_plan, x, None, n), &leaves.scratch)
         } else {
-            let fixed_map =
-                smooth_covariate_fixed_map(&fixed_map, &rhs_smooth, segment_start + t, 0);
-            tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok()
+            for (i, id) in rhs_compartments.iter().enumerate() {
+                set_state_leaf(&mut state_map, id, x[i], None);
+            }
+            let ok = if rhs_smooth.is_empty() {
+                tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok()
+            } else {
+                let fixed_map =
+                    smooth_covariate_fixed_map(&fixed_map, &rhs_smooth, segment_start + t, 0);
+                tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok()
+            };
+            (ok, &*scratch)
         };
         let forcing = sum_transit_forcing(
             &rhs_transit_values,
@@ -3642,7 +3694,7 @@ fn value_only_segment_system(
         for i in 0..n {
             let base = if ok {
                 rhs_plan
-                    .ode_tape_compartment(&scratch, i)
+                    .ode_tape_compartment(scratch, i)
                     .map(|value| value.value)
                     .unwrap_or(f64::NAN)
             } else {
@@ -3673,23 +3725,38 @@ fn value_only_segment_system(
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
     let jac_smooth = smooth.clone();
+    let jac_leaves = RefCell::new(IndexedLeaves::new(
+        plan,
+        &compartment_ids,
+        &fixed_values,
+        &random_values,
+        smooth,
+        1,
+    ));
     let jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
+        let mut leaves = jac_leaves.borrow_mut();
         let mut state_map = jac_state.borrow_mut();
-        for (i, id) in jac_compartments.iter().enumerate() {
-            set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
-        }
         let mut scratch = jac_scratch.borrow_mut();
-        let ok = if jac_smooth.is_empty() {
-            tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok()
+        let (ok, scratch) = if let Some(leaves) = leaves.as_mut() {
+            leaves.set_point(x, Some(v), segment_start + t);
+            (leaves.forward(&jac_plan, x, Some(v), n), &leaves.scratch)
         } else {
-            let fixed_map =
-                smooth_covariate_fixed_map(&fixed_map, &jac_smooth, segment_start + t, 1);
-            tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok()
+            for (i, id) in jac_compartments.iter().enumerate() {
+                set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
+            }
+            let ok = if jac_smooth.is_empty() {
+                tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok()
+            } else {
+                let fixed_map =
+                    smooth_covariate_fixed_map(&fixed_map, &jac_smooth, segment_start + t, 1);
+                tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok()
+            };
+            (ok, &*scratch)
         };
         for i in 0..n {
             y[i] = if ok {
                 jac_plan
-                    .ode_tape_compartment(&scratch, i)
+                    .ode_tape_compartment(scratch, i)
                     .map(|value| value.derivatives[0])
                     .unwrap_or(f64::NAN)
             } else {
@@ -4252,17 +4319,36 @@ fn solve_ode_run_value_only(
     let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let rhs_state = RefCell::new(state_leaf_template(&rhs_compartments, 0));
     let rhs_infusion_rates = infusion_rates.clone();
-    let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+    // The same leaves as slices, written in place per call, as `solve_ode_segment` holds them
+    // (issue #411): the tape reads the same value from a slice as from a map. A run reads no
+    // leaf that moves with time.
+    let rhs_leaves = RefCell::new(IndexedLeaves::new(
+        plan,
+        &compartment_ids,
+        &fixed_values,
+        &random_values,
+        &BTreeMap::new(),
+        0,
+    ));
+    let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
+        let mut leaves = rhs_leaves.borrow_mut();
         let mut state_map = rhs_state.borrow_mut();
-        for (i, id) in rhs_compartments.iter().enumerate() {
-            set_state_leaf(&mut state_map, id, x[i], None);
-        }
         let mut scratch = rhs_scratch.borrow_mut();
-        let ok = tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
+        let (ok, scratch) = if let Some(leaves) = leaves.as_mut() {
+            leaves.set_point(x, None, t);
+            (leaves.forward(&rhs_plan, x, None, n), &leaves.scratch)
+        } else {
+            for (i, id) in rhs_compartments.iter().enumerate() {
+                set_state_leaf(&mut state_map, id, x[i], None);
+            }
+            let ok =
+                tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
+            (ok, &*scratch)
+        };
         for i in 0..n {
             let base = if ok {
                 rhs_plan
-                    .ode_tape_compartment(&scratch, i)
+                    .ode_tape_compartment(scratch, i)
                     .map(|value| value.value)
                     .unwrap_or(f64::NAN)
             } else {
@@ -4286,17 +4372,33 @@ fn solve_ode_run_value_only(
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
-    let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+    let jac_leaves = RefCell::new(IndexedLeaves::new(
+        plan,
+        &compartment_ids,
+        &fixed_values,
+        &random_values,
+        &BTreeMap::new(),
+        1,
+    ));
+    let jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
+        let mut leaves = jac_leaves.borrow_mut();
         let mut state_map = jac_state.borrow_mut();
-        for (i, id) in jac_compartments.iter().enumerate() {
-            set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
-        }
         let mut scratch = jac_scratch.borrow_mut();
-        let ok = tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
+        let (ok, scratch) = if let Some(leaves) = leaves.as_mut() {
+            leaves.set_point(x, Some(v), t);
+            (leaves.forward(&jac_plan, x, Some(v), n), &leaves.scratch)
+        } else {
+            for (i, id) in jac_compartments.iter().enumerate() {
+                set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
+            }
+            let ok =
+                tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
+            (ok, &*scratch)
+        };
         for i in 0..n {
             y[i] = if ok {
                 jac_plan
-                    .ode_tape_compartment(&scratch, i)
+                    .ode_tape_compartment(scratch, i)
                     .map(|value| value.derivatives[0])
                     .unwrap_or(f64::NAN)
             } else {
@@ -4780,6 +4882,8 @@ struct FixedSensPass<const W: usize> {
     /// The compartment each entry of `state` is the leaf of.
     state_compartment: Vec<usize>,
     scratch: RefCell<Vec<FirstOrderFixed<W>>>,
+    /// The tape as a recorded program, where a back end is installed (issue #425).
+    program: RefCell<Option<crate::kernel_program::tape_program::TapeProgram>>,
 }
 
 impl<const W: usize> FixedSensPass<W> {
@@ -4815,7 +4919,48 @@ impl<const W: usize> FixedSensPass<W> {
             state: RefCell::new(slice(state, state_ids)?),
             state_compartment,
             scratch: RefCell::new(Vec::new()),
+            program: RefCell::new(crate::kernel_program::tape_program::TapeProgram::for_plan(
+                plan, W,
+            )),
         })
+    }
+
+    /// The tape at the leaves as set, by its recorded program (issue #425), written where the
+    /// walk writes it; `false` where the walk must run.
+    fn run_in_program(
+        &self,
+        plan: &ExecutableModelPlan,
+        state: &[FirstOrderFixed<W>],
+        scratch: &mut Vec<FirstOrderFixed<W>>,
+    ) -> bool {
+        let mut program = self.program.borrow_mut();
+        let Some(program) = program.as_mut() else {
+            return false;
+        };
+        program.inputs.clear();
+        for leaf in self.fixed.iter().chain(&self.random).chain(state) {
+            program.inputs.push(leaf.value);
+            program.inputs.extend_from_slice(&leaf.derivatives);
+        }
+        if !program.run(plan) {
+            return false;
+        }
+        if scratch.len() != program.slots {
+            *scratch = vec![FirstOrderFixed::<W>::constant(0.0, W); program.slots];
+        }
+        // `as_chunks::<{W + 1}>` needs an expression in a const argument, which is not stable.
+        #[allow(clippy::chunks_exact_to_as_chunks)]
+        for (&slot, output) in program
+            .output_slots
+            .iter()
+            .zip(program.outputs.chunks_exact(W + 1))
+        {
+            scratch[slot] = FirstOrderFixed {
+                value: output[0],
+                derivatives: std::array::from_fn(|coordinate| output[1 + coordinate]),
+            };
+        }
+        true
     }
 }
 
@@ -4833,9 +4978,10 @@ impl<const W: usize> SensPass for FixedSensPass<W> {
             leaf.value = x[compartment];
         }
         let mut scratch = self.scratch.borrow_mut();
-        let ok = plan
-            .ode_tape_forward_indexed(&self.fixed, &self.random, &state, &mut scratch)
-            .is_ok();
+        let ok = self.run_in_program(plan, &state, &mut scratch)
+            || plan
+                .ode_tape_forward_indexed(&self.fixed, &self.random, &state, &mut scratch)
+                .is_ok();
         if (0..x.len()).all(|i| x[i].is_finite()) {
             crate::step_trace::record_tape_evaluation((0..n).map(|i| x[i]), !ok);
         }
@@ -4910,6 +5056,8 @@ struct IndexedLeaves {
     /// The coordinate of each entry of `random`, if it has one.
     random_coordinate: Vec<Option<usize>>,
     scratch: Vec<ForwardValue>,
+    /// The tape as a recorded program, where a back end is installed (issue #425).
+    program: Option<crate::kernel_program::tape_program::TapeProgram>,
 }
 
 impl IndexedLeaves {
@@ -4963,6 +5111,7 @@ impl IndexedLeaves {
             fixed_seed: Vec::new(),
             random_coordinate: Vec::new(),
             scratch: Vec::new(),
+            program: crate::kernel_program::tape_program::TapeProgram::for_plan(plan, dimension),
         })
     }
 
@@ -5038,15 +5187,50 @@ impl IndexedLeaves {
         tangent: Option<&V>,
         n: usize,
     ) -> bool {
-        let ok = plan
-            .ode_tape_forward_indexed(&self.fixed, &self.random, &self.state, &mut self.scratch)
-            .is_ok();
+        let ok = self.forward_in_program(plan)
+            || plan
+                .ode_tape_forward_indexed(&self.fixed, &self.random, &self.state, &mut self.scratch)
+                .is_ok();
         if crate::step_trace::is_watching()
             && (0..n).all(|i| x[i].is_finite() && tangent.is_none_or(|v| v[i].is_finite()))
         {
             crate::step_trace::record_tape_evaluation((0..n).map(|i| x[i]), !ok);
         }
         ok
+    }
+}
+
+impl IndexedLeaves {
+    /// The tape at the leaves as set, by its recorded program (issue #425): each compartment's
+    /// derivative written where the walk writes it, with the walk's bits. `false` with no
+    /// program, or where none answers at this point; the walk then runs.
+    fn forward_in_program(&mut self, plan: &ExecutableModelPlan) -> bool {
+        let Some(program) = self.program.as_mut() else {
+            return false;
+        };
+        program.inputs.clear();
+        for leaf in self.fixed.iter().chain(&self.random).chain(&self.state) {
+            program.inputs.push(leaf.value);
+            program.inputs.extend_from_slice(&leaf.derivatives);
+        }
+        let dimension = self.state.first().map_or(0, |leaf| leaf.derivatives.len());
+        if !program.run(plan) {
+            return false;
+        }
+        if self.scratch.len() != program.slots {
+            self.scratch = vec![ForwardValue::constant(0.0, dimension); program.slots];
+        }
+        for (&slot, output) in program
+            .output_slots
+            .iter()
+            .zip(program.outputs.chunks_exact(dimension + 1))
+        {
+            let written = &mut self.scratch[slot];
+            written.value = output[0];
+            written.derivatives.clear();
+            written.derivatives.extend_from_slice(&output[1..]);
+        }
+        true
     }
 }
 

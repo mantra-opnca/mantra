@@ -24,6 +24,7 @@
 pub mod compiled;
 pub mod staging;
 pub mod step_program;
+pub mod tape_program;
 
 use mantra_data::SubjectEvents;
 use mantra_model::{

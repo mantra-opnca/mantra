@@ -12674,6 +12674,14 @@ state"
 
     /// The slot of a `generic_ode` tape's scratch buffer that holds each compartment's derivative,
     /// in compartment order. `None` for any other component kind.
+    /// The `generic_ode` tape's [`TapeIdentity`]; `None` for any other component kind.
+    pub fn ode_tape_identity(&self) -> Option<TapeIdentity> {
+        match &self.kernel {
+            CompiledComponent::GenericOde(kernel) => Some(kernel.tape.identity()),
+            _ => None,
+        }
+    }
+
     pub fn ode_tape_output_slots(&self) -> Option<&[usize]> {
         match &self.kernel {
             CompiledComponent::GenericOde(kernel) => Some(&kernel.tape.output_slot),
@@ -15267,6 +15275,66 @@ pub(crate) struct GenericOdeTape {
     /// The network calls lowered into the tape, each where a carrier that evaluates a call in
     /// one step can (issue #103, `network_fusion`); attached once the plan's networks are known.
     network_calls: Vec<network_fusion::TapeNetworkCall>,
+    /// [`TapeIdentity`], formed the first time it is asked for.
+    identity: LazyIdentity,
+}
+
+/// What a `generic_ode` tape computes, as a key: two tapes with one identity hold the same
+/// operations in the same order with the same constants and outputs, so a program recorded from
+/// one (issue #425) is the other's. A property of the tape alone: the values of its leaves are
+/// no part of it. 128 bits of a hash of the operations, with their count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TapeIdentity {
+    hash: [u64; 2],
+    slots: usize,
+}
+
+impl TapeIdentity {
+    /// The tape's slot count: one per operation.
+    pub fn slots(&self) -> usize {
+        self.slots
+    }
+}
+
+/// A tape's identity once formed. No part of what the tape is: two tapes compare, and print,
+/// by their operations whether or not either has formed it.
+#[derive(Clone, Default)]
+struct LazyIdentity(std::sync::OnceLock<TapeIdentity>);
+
+impl std::fmt::Debug for LazyIdentity {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("LazyIdentity")
+    }
+}
+
+impl PartialEq for LazyIdentity {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl GenericOdeTape {
+    /// A finished tape is never changed in place, so the identity formed at the first call holds.
+    fn identity(&self) -> TapeIdentity {
+        *self.identity.0.get_or_init(|| {
+            use std::fmt::Write as _;
+            use std::hash::{Hash as _, Hasher as _};
+            // The operations' own text: every operand, constant bit pattern (a float's `Debug`
+            // is its shortest round-trip form, and `-0.0` and `NaN` are spelled out) and leaf.
+            let mut text = String::new();
+            write!(text, "{:?}{:?}", self.ops, self.output_slot).expect("writing to a string");
+            let hash = [0u8, 1].map(|salt| {
+                let mut hasher = std::collections::hash_map::DefaultHasher::new();
+                salt.hash(&mut hasher);
+                text.hash(&mut hasher);
+                hasher.finish()
+            });
+            TapeIdentity {
+                hash,
+                slots: self.ops.len(),
+            }
+        })
+    }
 }
 
 /// [`ExecutableModelPlan::ode_tape_record`] of a tape.
@@ -15554,6 +15622,7 @@ fn build_generic_ode_tape(
         state_leaves,
         individual_slots: individual_slot,
         network_calls: Vec::new(),
+        identity: LazyIdentity::default(),
     })
 }
 

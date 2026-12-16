@@ -1,0 +1,15 @@
+//! `generic_ode` solves whose tape runs as its recorded program (issue #425), interpreted,
+//! against the same solves walking the tape: on every `generic_ode` package of the repository,
+//! bit for bit and error for error.
+
+#[path = "../../support/tape_program_sweep.rs"]
+mod tape_program_sweep;
+
+use std::sync::Arc;
+
+use mantra_engine::kernel_program::compiled::Interpreter;
+
+#[test]
+fn a_solve_through_recorded_tape_programs_is_the_solve_through_the_tape_walk() {
+    tape_program_sweep::sweep(Arc::new(Interpreter));
+}

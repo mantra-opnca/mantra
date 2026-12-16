@@ -10,7 +10,10 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use mantra_kernel_jit::CompiledProgram;
-use mantra_model::{load_model_package, DualNumber, ExecutableModelPlan, FirstOrderFixed};
+use mantra_model::lanes::recorded::ScalarScratch;
+use mantra_model::{
+    load_model_package, DualNumber, ExecutableModelPlan, FirstOrderFixed, ForwardValue,
+};
 
 fn packages(root: &Path) -> Vec<PathBuf> {
     let mut directories: Vec<_> = std::fs::read_dir(root.join("validation"))
@@ -131,15 +134,62 @@ fn time_width<const N: usize>(
     }
     let compiled_seconds = begun.elapsed().as_secs_f64();
     black_box(sum);
+    // The recorded program run by the engine's interpreter: no generated code.
+    let mut inputs = all.clone();
+    let mut program_scratch = ScalarScratch::default();
+    let begun = Instant::now();
+    let mut sum = 0.0;
+    for call in 0..calls {
+        if state_at < inputs.len() {
+            inputs[state_at] += 1.0e-9 * (call % 3) as f64;
+        }
+        assert!(program.evaluate(black_box(&inputs), &mut outputs, &mut program_scratch));
+        sum += outputs[0];
+    }
+    let interpreted_seconds = begun.elapsed().as_secs_f64();
+    black_box(sum);
+    // The walk on the heap carrier, which the solver's value and directional closures use.
+    let heap = |entries: &[f64]| -> Vec<ForwardValue> {
+        #[allow(clippy::chunks_exact_to_as_chunks)]
+        entries
+            .chunks_exact(N + 1)
+            .map(|leaf| ForwardValue {
+                value: leaf[0],
+                derivatives: leaf[1..].to_vec(),
+            })
+            .collect()
+    };
+    let (heap_fixed, heap_random, mut heap_state) = (heap(fixed), heap(random), heap(state));
+    let mut heap_scratch = Vec::new();
+    let begun = Instant::now();
+    let mut sum = 0.0;
+    for call in 0..calls {
+        if let Some(first) = heap_state.first_mut() {
+            first.value += 1.0e-9 * (call % 3) as f64;
+        }
+        plan.ode_tape_forward_indexed(
+            black_box(&heap_fixed),
+            &heap_random,
+            &heap_state,
+            &mut heap_scratch,
+        )
+        .unwrap();
+        sum += heap_scratch[slots[0]].value;
+    }
+    let heap_seconds = begun.elapsed().as_secs_f64();
+    black_box(sum);
     Some(format!(
         "{{\"model\":\"{name}\",\"width\":{N},\"tape_operations\":{},\"program_operations\":{},\
          \"guards\":{},\"walk_nanoseconds\":{:.2},\"compiled_nanoseconds\":{:.2},\
+         \"interpreted_nanoseconds\":{:.2},\"heap_walk_nanoseconds\":{:.2},\
          \"compile_milliseconds\":{:.3}}}",
         scratch.len(),
         program.ops.len(),
         program.guards(),
         walk_seconds / calls as f64 * 1e9,
         compiled_seconds / calls as f64 * 1e9,
+        interpreted_seconds / calls as f64 * 1e9,
+        heap_seconds / calls as f64 * 1e9,
         compile_seconds * 1e3
     ))
 }
@@ -165,6 +215,7 @@ fn main() {
             .to_string_lossy()
             .replace('\\', "/");
         rows.extend(time_width::<0>(&plan, &name, salt as u64, calls));
+        rows.extend(time_width::<1>(&plan, &name, salt as u64, calls));
         rows.extend(time_width::<3>(&plan, &name, salt as u64, calls));
         rows.extend(time_width::<7>(&plan, &name, salt as u64, calls));
     }
