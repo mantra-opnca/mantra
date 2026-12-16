@@ -1233,6 +1233,13 @@
    ],
    "seconds": 2.9
   },
+  "kernel-program-cost": {
+   "head": "1f26f80ec55eb540b71f0b99ae04ad56e291ba31",
+   "reports": [
+    "validation/kernel_program/reports/kernel_program_cost.json"
+   ],
+   "seconds": 664.2
+  },
   "laplace-curvature-mutations": {
    "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
    "reports": [

@@ -34,6 +34,13 @@ The short answer, for the stepped closed-form kernels:
 ## What was measured
 
 <!-- environment:start -->
+|  |  |
+|---|---|
+| Revision | `1f26f80e` |
+| Date | 2026-12-16 |
+| Processor | Apple M4 Pro, 14 logical cores |
+| Machine state | a personal machine, not idle; the fastest of the repeats is kept |
+| Workload | 300 subjects, 56,401 records |
 <!-- environment:end -->
 
 Every program result in every timed run, with compiled steps and without, is compared with the
@@ -51,6 +58,14 @@ with the engine's own `exp` and `ln`: the same arithmetic for one model form, wi
 lane step's generality (masks in place of branches, the kept factors).
 
 <!-- gates:start -->
+| Operation | Items | Engine | Program | Program over engine | Gate | Bit-held hand-written kernel | Hand-written over program |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Observation term | 4,800 | 38 ms | 8.33 ms | 4.6x | >= 2x | 6.72 ms | 1.2x |
+| Term and gradient | 4,800 | 87 ms | 20 ms | 4.3x | >= 3x | 12 ms | 1.6x |
+| Predictions | 4,800 | 37 ms | 7.47 ms | 4.9x | >= 2x | 6.30 ms | 1.2x |
+| Observation term | 76,800 | 572 ms | 128 ms | 4.5x | >= 2x | 109 ms | 1.2x |
+| Term and gradient | 76,800 | 1.31 s | 312 ms | 4.2x | >= 3x | 198 ms | 1.6x |
+| Predictions | 76,800 | 554 ms | 115 ms | 4.8x | >= 2x | 100 ms | 1.1x |
 <!-- gates:end -->
 
 The program passes its gate at every operation and size. The hand-written kernel exists for one
@@ -88,6 +103,15 @@ recording, the staging and the driver are held without a code generator.
 One thread, the program against the same program with its steps compiled:
 
 <!-- jit:start -->
+| Operation | Items | Engine | Program | Program, steps compiled | Compiled over program | Arms compiled | Compile time | Steps on kept factors |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Observation term | 4,800 | 38 ms | 8.33 ms | 14 ms | 0.59x | 2 | 1.3 ms | 91% |
+| Term and gradient | 4,800 | 87 ms | 20 ms | 38 ms | 0.53x | 2 | 5.9 ms | 91% |
+| Term, gradient and Hessian | 4,800 | 224 ms | 159 ms | 225 ms | 0.71x | 2 | 30.6 ms | 91% |
+| Predictions | 4,800 | 37 ms | 7.47 ms | 13 ms | 0.56x | 2 | 1.3 ms | 91% |
+| Observation term | 76,800 | 572 ms | 128 ms | 219 ms | 0.59x | 2 | 0.6 ms | 91% |
+| Term and gradient | 76,800 | 1.31 s | 312 ms | 589 ms | 0.53x | 2 | 2.3 ms | 91% |
+| Predictions | 76,800 | 554 ms | 115 ms | 204 ms | 0.56x | 2 | 0.6 ms | 91% |
 <!-- jit:end -->
 
 Compiled steps are slower than the program at every operation, so by the rule no operation
@@ -98,6 +122,23 @@ Why, one step at a time (one thread, 200,000 steps, the whole step as one compil
 against the engine's step on its fixed carrier):
 
 <!-- steps:start -->
+| Carrier | Intervals | Operations | Engine's step | Compiled step | Compiled over engine | Interpreted | Compile time |
+|---|---|---:|---:|---:|---:|---:|---:|
+| value | no interval recurs | 44 | 8.5 ns | 11.1 ns | 0.77x | 53 ns | 0.3 ms |
+| value | every interval recurs | 44 | 2.5 ns | 11.1 ns | 0.23x | 52 ns | 0.2 ms |
+| value | series arm | 126 | 63.4 ns | 11.9 ns | 5.33x | 168 ns | 0.3 ms |
+| first order, 3 coordinates | no interval recurs | 158 | 20.6 ns | 20.7 ns | 1.00x | 173 ns | 0.4 ms |
+| first order, 3 coordinates | every interval recurs | 158 | 4.4 ns | 20.8 ns | 0.21x | 173 ns | 0.4 ms |
+| first order, 3 coordinates | series arm | 462 | 69.1 ns | 38.2 ns | 1.81x | 538 ns | 0.8 ms |
+| first order, 6 coordinates | no interval recurs | 272 | 38.1 ns | 26.0 ns | 1.47x | 330 ns | 0.6 ms |
+| first order, 6 coordinates | every interval recurs | 272 | 5.3 ns | 26.1 ns | 0.20x | 329 ns | 0.6 ms |
+| first order, 6 coordinates | series arm | 798 | 94.9 ns | 62.4 ns | 1.52x | 845 ns | 1.3 ms |
+| second order, 3 coordinates | no interval recurs | 692 | 73.6 ns | 57.2 ns | 1.29x | 887 ns | 1.4 ms |
+| second order, 3 coordinates | every interval recurs | 692 | 23.5 ns | 56.4 ns | 0.42x | 889 ns | 1.4 ms |
+| second order, 3 coordinates | series arm | 2,390 | 172.7 ns | 261.6 ns | 0.66x | 2818 ns | 5.0 ms |
+| second order, 6 coordinates | no interval recurs | 2,420 | 234.6 ns | 171.4 ns | 1.37x | 3075 ns | 5.2 ms |
+| second order, 6 coordinates | every interval recurs | 2,420 | 125.8 ns | 172.8 ns | 0.73x | 3072 ns | 5.1 ms |
+| second order, 6 coordinates | series arm | 8,450 | 845.6 ns | 910.8 ns | 0.93x | 10163 ns | 21.6 ms |
 <!-- steps:end -->
 
 - Where an interval recurs the engine's step reads the factors it kept and is a handful of
@@ -109,14 +150,28 @@ against the engine's step on its fixed carrier):
 - Where no interval recurs the compiled step is faster than the engine's at six coordinates and
   at second order: the engine's step pays for keeping factors it will not read again.
 - On the series arm (rates within the band where the two exponentials cancel) the compiled step
-  is several times the engine's at value and about one and a half times at first order.
+  is several times the engine's at value and one and a half to two times at first order.
 - The interpreter is several times behind the compiled step everywhere. It is a test device,
   never a route.
 
-So the answer to question 1 for these kernels is the fused pass. What a JIT has that a fused
-pass has not is a program that is not known when MANTRA is compiled: a `generic_ode` right-hand
-side. That is where this back end is aimed next, and nothing in it is specific to the
-one-compartment step.
+So on the CPU the answer to question 1 for these kernels is the fused pass.
+
+That is not the whole of what the recording is for. The fused pass is the engine's Rust source
+compiled ahead of time for the host: no device can run it. The recorded program is a flat list
+of `f64` operations with no Rust in it, and Cranelift is one emitter for it. Device source is
+another emitter over the same list, and the tests above are what show the list is complete:
+a pass stepped only by it returns the engine's bits on every package. So the recording, the
+staging and the driver are kept as the front end of the issue's device question, whatever the
+CPU timing of one back end. Two things are also where a CPU JIT has something a fused pass has
+not, and both are needed before a device kernel is broad:
+
+- a program that is not known when MANTRA is compiled, which is a `generic_ode` right-hand
+  side (105 of the 362 packages below);
+- a form of the step with every arm in one program (masks and selections in place of guards),
+  since a recorded program is one arm and a device runs many items at once.
+
+A device's `exp` and `ln` are not the engine's, so a device result is not held to these bits;
+that contract is the #88 spike's question and is not answered here.
 
 ## First order against the lane passes
 
@@ -124,6 +179,12 @@ The first-order lane passes of issue #362 batch subjects, one per lane, and stil
 record. The program on one subject at a time is faster than any lane count on one thread.
 
 <!-- lanes:start -->
+| Threads | Items | Engine, per subject | Engine, 2 lanes | 4 lanes | 8 lanes | Program |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 4,800 | 87 ms | 36 ms | 36 ms | 49 ms | 20 ms |
+| 14 | 4,800 | 17 ms | 16 ms | 14 ms | 16 ms | 2.21 ms |
+| 1 | 76,800 | 1.31 s | 502 ms | 508 ms | 668 ms | 312 ms |
+| 14 | 76,800 | 149 ms | 166 ms | 169 ms | 189 ms | 31 ms |
 <!-- lanes:end -->
 
 ## Second order
@@ -134,6 +195,12 @@ that part of the change (`SecondOrderJoint::begin`) also made the per-subject fu
 which is the engine column here.
 
 <!-- second-order:start -->
+| Threads | Items | Engine | Program | Program over engine | Hand-written kernel, packed Hessian |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 4,800 | 224 ms | 159 ms | 1.4x | 86 ms |
+| 14 | 4,800 | 26 ms | 17 ms | 1.5x | 8.47 ms |
+| 1 | 4,800 | 223 ms | 157 ms | 1.4x | 95 ms |
+| 14 | 4,800 | 25 ms | 17 ms | 1.5x | 9.91 ms |
 <!-- second-order:end -->
 
 The hand-written kernel stores a symmetric Hessian packed. The engine's second-order carriers
@@ -144,6 +211,14 @@ lever left at this order and is a decision for the owner, not a cost change.
 ## All threads
 
 <!-- threads:start -->
+| Operation | Threads | Items | Engine | Program | Program over engine |
+|---|---:|---:|---:|---:|---:|
+| Observation term | 14 | 4,800 | 4.96 ms | 0.99 ms | 5.0x |
+| Term and gradient | 14 | 4,800 | 17 ms | 2.21 ms | 7.8x |
+| Predictions | 14 | 4,800 | 4.61 ms | 0.94 ms | 4.9x |
+| Observation term | 14 | 76,800 | 61 ms | 14 ms | 4.5x |
+| Term and gradient | 14 | 76,800 | 149 ms | 31 ms | 4.8x |
+| Predictions | 14 | 76,800 | 60 ms | 11 ms | 5.2x |
 <!-- threads:end -->
 
 ## Which packages have a program
@@ -154,6 +229,16 @@ decided from the plan's shape, never from a numerical failure, and is named
 resolved at execution, a series-backed covariate).
 
 <!-- breadth:start -->
+|  | Observation term and predictions | Gradient | Gradient and Hessian |
+|---|---:|---:|---:|
+| **In a program** | **208** | **194** | **185** |
+| No program: a plan the per-subject function refuses or runs another way | 31 | 40 | 40 |
+| No program: `generic_ode` kernel | 105 | 105 | 105 |
+| No program: `matrix_exponential` kernel | 13 | 13 | 13 |
+| No program: more coordinates than the widest fixed-width carrier | 0 | 4 | 13 |
+| No program: the structural model reads a residual parameter | 0 | 1 | 1 |
+| No program: `transit_absorption_linear` kernel | 5 | 5 | 5 |
+| Compiling packages | 362 | 362 | 362 |
 <!-- breadth:end -->
 
 `crates/mantra-engine/tests/kernel_program.rs` holds every one of these, paired with every event

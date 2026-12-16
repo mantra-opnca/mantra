@@ -140,9 +140,14 @@ def ratio(value):
 
 def jit_block(report):
     rows = []
+    seen = set()
     for run in single(report):
         for operation in OPERATIONS:
             best = run["best_seconds"][operation]
+            # The second-order pass runs at one size, whatever the run's.
+            if (operation, best["items"]) in seen:
+                continue
+            seen.add((operation, best["items"]))
             jit = best["jit"]
             rows.append([
                 NAMES[operation], f"{best['items']:,}", seconds(best["engine_seconds"]), seconds(best["fused_seconds"]),
