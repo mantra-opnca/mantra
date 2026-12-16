@@ -8,7 +8,7 @@
       "name": "tier0_normal_intercept",
       "source": "exact closed-form oracle (audit_calibration_optimum_tier0.py)",
       "truth_nll_below_fit_minimum": 0,
-      "mantra_nll_gap_to_exact_minimum_max": 9.521272659185342e-11,
+      "mantra_nll_gap_to_exact_minimum_max": 9.515588317299262e-11,
       "lr_at_minimum": {
         "n": 500,
         "p": 3,
@@ -53,13 +53,13 @@
       "dataset_identity": {
         "evaluated": 500,
         "evaluation_failures": 0,
-        "max_abs_objective_difference": 3.597646127673215e-07,
+        "max_abs_objective_difference": 3.5976464118903095e-07,
         "count_above_tolerance": 0,
         "tolerance": 1e-05
       },
       "minimum_check_rtr_from_harness_point": {
         "failures": 0,
-        "max_improvement": 3.597646127673215e-07,
+        "max_improvement": 3.5976464118903095e-07,
         "median_improvement": -2.970269008528703e-08,
         "count_gt_1e-3": 0,
         "count_gt_1e-2": 0,
@@ -149,14 +149,14 @@
       "dataset_identity": {
         "evaluated": 500,
         "evaluation_failures": 0,
-        "max_abs_objective_difference": 0.07433587551309984,
+        "max_abs_objective_difference": 0.07433525139158803,
         "count_above_tolerance": 2,
         "tolerance": 1e-05
       },
       "minimum_check_rtr_from_harness_point": {
         "failures": 0,
-        "max_improvement": 0.14297440399391803,
-        "median_improvement": -2.307948783197844e-07,
+        "max_improvement": 0.1429739829741834,
+        "median_improvement": -2.3079484989807497e-07,
         "count_gt_1e-3": 3,
         "count_gt_1e-2": 3,
         "count_gt_0.1": 1
@@ -169,7 +169,7 @@
         "mean": 8.8792,
         "expected_mean": 8,
         "mean_ratio_to_p": 1.1099,
-        "ks_pvalue_vs_chi2_p": 3.2404378685334836e-05,
+        "ks_pvalue_vs_chi2_p": 3.2404378685345455e-05,
         "quantiles": {
           "0.5": {
             "observed": 8.091,
@@ -202,7 +202,7 @@
         "mean": 8.8784,
         "expected_mean": 8,
         "mean_ratio_to_p": 1.1098,
-        "ks_pvalue_vs_chi2_p": 3.2404378685334836e-05,
+        "ks_pvalue_vs_chi2_p": 3.2404378685345455e-05,
         "quantiles": {
           "0.5": {
             "observed": 8.091,
@@ -245,14 +245,14 @@
       "dataset_identity": {
         "evaluated": 30,
         "evaluation_failures": 0,
-        "max_abs_objective_difference": 4.0982959248481166e-09,
+        "max_abs_objective_difference": 4.0982990334725855e-09,
         "count_above_tolerance": 0,
         "tolerance": 1e-05
       },
       "minimum_check_rtr_from_harness_point": {
         "failures": 0,
-        "max_improvement": 4.0982959248481166e-09,
-        "median_improvement": -2.726756598292468e-10,
+        "max_improvement": 4.0982990334725855e-09,
+        "median_improvement": -2.7284929871029817e-10,
         "count_gt_1e-3": 0,
         "count_gt_1e-2": 0,
         "count_gt_0.1": 0
@@ -265,7 +265,7 @@
         "mean": 6.4226,
         "expected_mean": 6,
         "mean_ratio_to_p": 1.0704,
-        "ks_pvalue_vs_chi2_p": 0.37791609314196983,
+        "ks_pvalue_vs_chi2_p": 0.37791609314298513,
         "quantiles": {
           "0.5": {
             "observed": 6.001,
@@ -298,7 +298,7 @@
         "mean": 6.4226,
         "expected_mean": 6,
         "mean_ratio_to_p": 1.0704,
-        "ks_pvalue_vs_chi2_p": 0.37791609314196983,
+        "ks_pvalue_vs_chi2_p": 0.37791609314298513,
         "quantiles": {
           "0.5": {
             "observed": 6.001,

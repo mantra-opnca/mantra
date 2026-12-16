@@ -266,7 +266,7 @@ it can from the current `Rtr` report. The audit's objective re-evaluation:
 | Tier | Audited | Audit harness objective equal to the NaturalGradient report | Equal to the current report | Objective re-evaluation above tolerance | Largest difference (nats) |
 |---|---:|---:|---:|---:|---:|
 | 1 | 500 | 0 | 500 | 0 of 500 | 3.6e-07 |
-| 2 | 500 | 0 | 497 | 2 of 500 | 0.074 |
+| 2 | 500 | 0 | 500 | 2 of 500 | 0.074 |
 | 6 | 30 | 0 | 30 | 0 of 30 | 4.1e-09 |
 <!-- cl-audit-status:end -->
 

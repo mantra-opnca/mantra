@@ -157,20 +157,20 @@
    "working_tree_dirty": false
   },
   "validation/calibration_ladder/reports/optimum_audit_full.json": {
-   "finished": "2026-10-17T09:41:03Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-12-16T23:22:53Z",
+   "head": "8e9f304a65c8f8c5949ff8b8624a84ec8cb36aab",
    "recipe": "calibration-ladder-optimum-audit",
    "working_tree_dirty": false
   },
   "validation/calibration_ladder/reports/optimum_audit_full_summary.json": {
-   "finished": "2026-10-17T09:41:03Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-12-16T23:22:53Z",
+   "head": "8e9f304a65c8f8c5949ff8b8624a84ec8cb36aab",
    "recipe": "calibration-ladder-optimum-audit",
    "working_tree_dirty": false
   },
   "validation/calibration_ladder/reports/optimum_audit_tier0_exact.json": {
-   "finished": "2026-10-17T09:41:03Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-12-16T23:22:53Z",
+   "head": "8e9f304a65c8f8c5949ff8b8624a84ec8cb36aab",
    "recipe": "calibration-ladder-optimum-audit",
    "working_tree_dirty": false
   },

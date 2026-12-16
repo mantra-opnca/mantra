@@ -151,13 +151,13 @@
    "seconds": 23.8
   },
   "calibration-ladder-optimum-audit": {
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "head": "8e9f304a65c8f8c5949ff8b8624a84ec8cb36aab",
    "reports": [
     "validation/calibration_ladder/reports/optimum_audit_full.json",
     "validation/calibration_ladder/reports/optimum_audit_full_summary.json",
     "validation/calibration_ladder/reports/optimum_audit_tier0_exact.json"
    ],
-   "seconds": 114.7
+   "seconds": 231.7
   },
   "calibration-ladder-smoke": {
    "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
