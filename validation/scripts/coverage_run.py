@@ -166,7 +166,7 @@ def main():
         "wall_seconds": wall,
         "binaries": sorted(records, key=lambda r: (-r["seconds"], r["name"])),
     }
-    out.write_text(json.dumps(document, indent=1) + "\n")
+    out.write_bytes((json.dumps(document, indent=1) + "\n").encode())
     print(f"coverage_run: {len(records)} binaries in {wall:.0f} s wall", flush=True)
     for name, output in failures:
         print(f"\n==== {name} failed ====\n{output[-4000:]}", file=sys.stderr)

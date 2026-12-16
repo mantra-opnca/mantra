@@ -5,7 +5,7 @@ layered structure used successfully in `opnca` while targeting MANTRA's differen
 scientific invariants.
 
 <!-- index:start -->
-203 layers: 122 every commit, 73 on demand, 7 tests, 1 fixed record. Rendered from [`index.json`](index.json) by `validation/scripts/render_validation_index.py`.
+204 layers: 122 every commit, 74 on demand, 7 tests, 1 fixed record. Rendered from [`index.json`](index.json) by `validation/scripts/render_validation_index.py`.
 
 | Layer | Evidence | Tier | Run by |
 |---|---|---|---|

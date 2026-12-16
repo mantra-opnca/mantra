@@ -7,6 +7,7 @@
  },
  "not_studies": [
   "check",
+  "check-agents",
   "check-heavy",
   "check-pharmpy",
   "check-r",

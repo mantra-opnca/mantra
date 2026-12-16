@@ -72,11 +72,11 @@ class Runner(unittest.TestCase):
             self.assertEqual(run.previous_times(root), {})
             report = root / run.REPORT
             report.parent.mkdir(parents=True)
-            report.write_text(json.dumps({"binaries": [{"name": "a", "seconds": 3.0, "status": 0}]}))
+            report.write_bytes(json.dumps({"binaries": [{"name": "a", "seconds": 3.0, "status": 0}]}).encode())
             self.assertEqual(run.previous_times(root), {"a": 3.0})
             times = root / run.TIMES
             times.parent.mkdir(parents=True)
-            times.write_text(json.dumps({"binaries": [{"name": "a", "seconds": 7.5, "status": 0}]}))
+            times.write_bytes(json.dumps({"binaries": [{"name": "a", "seconds": 7.5, "status": 0}]}).encode())
             self.assertEqual(run.previous_times(root), {"a": 7.5})
 
     def test_the_build_is_the_workspace_s_unless_packages_are_named(self):
@@ -90,7 +90,7 @@ class Runner(unittest.TestCase):
     def test_a_failing_binary_is_reported_with_its_status(self):
         with tempfile.TemporaryDirectory() as directory:
             script = Path(directory) / "fails.sh"
-            script.write_text("#!/bin/sh\necho \"$@\" $RAYON_NUM_THREADS $CARGO_MANIFEST_DIR\nexit 3\n")
+            script.write_bytes(b"#!/bin/sh\necho \"$@\" $RAYON_NUM_THREADS $CARGO_MANIFEST_DIR\nexit 3\n")
             script.chmod(0o755)
             record, output = run.run_one(
                 {"name": "x::y", "executable": str(script), "cwd": directory},
