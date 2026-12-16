@@ -27,6 +27,10 @@ pub enum Action {
     Resize(u16, u16),
     /// Time passed: the monitor reads its feed, nothing else moves.
     Tick,
+    /// A script waits for the agent being asked to answer, fail or be stopped, at most this many
+    /// seconds (default: the agent's own time limit), so `accept:N` can follow it (`wait-agent`,
+    /// `wait-agent:SECONDS`; issue #430). No key produces it.
+    WaitAgent(Option<u64>),
 }
 
 impl Action {
@@ -56,6 +60,8 @@ impl Action {
             Self::Paste(text) if text.contains(',') => return None,
             Self::Paste(text) => format!("type:{text}"),
             Self::Resize(w, h) => format!("resize:{w}x{h}"),
+            Self::WaitAgent(None) => "wait-agent".into(),
+            Self::WaitAgent(Some(seconds)) => format!("wait-agent:{seconds}"),
         })
     }
 
@@ -79,9 +85,12 @@ impl Action {
             "backspace" => Self::Backspace,
             "delete" => Self::Delete,
             "tick" => Self::Tick,
+            "wait-agent" => Self::WaitAgent(None),
             other => {
                 if let Some(rest) = other.strip_prefix("char:") {
                     Self::Char(rest.chars().next()?)
+                } else if let Some(rest) = other.strip_prefix("wait-agent:") {
+                    Self::WaitAgent(Some(rest.parse().ok()?))
                 } else if let Some(rest) = other.strip_prefix("type:") {
                     Self::Paste(rest.to_string())
                 } else {

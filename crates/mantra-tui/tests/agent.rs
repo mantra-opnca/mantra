@@ -37,6 +37,17 @@ fn workspace(agent: Option<&str>) -> App {
     app
 }
 
+/// `value` holds to the committed, generated schema `schemas/{name}.schema.json` (issue #335).
+fn assert_valid(name: &str, value: &serde_json::Value) {
+    let path = root().join(format!("schemas/{name}.schema.json"));
+    let schema: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let validator = jsonschema::draft202012::new(&schema).unwrap();
+    if let Err(error) = validator.validate(value) {
+        panic!("{name}: {error}\n{value:#}");
+    }
+}
+
 fn ask(app: &mut App, question: &str) {
     app.handle(Action::FocusPalette);
     for c in format!("@{question}").chars() {
@@ -80,8 +91,18 @@ fn an_agent_sees_the_redacted_screen_and_the_commands_and_proposes_only_what_is_
     let request: serde_json::Value = serde_json::from_str(&exchange.message).unwrap();
     assert_eq!(
         request["schema_version"],
-        "mantra.ui-agent-request/v1alpha1"
+        "mantra.ui-agent-request/v1alpha2"
     );
+    assert_valid("ui-agent-request", &request);
+    assert_valid("ui-diagnostic", &request["screen"]);
+    assert!(request["history"].as_array().unwrap().is_empty());
+    assert_eq!(request["history_dropped"], 0);
+    let session = request["session_id"].as_str().unwrap().to_string();
+    assert_eq!(session.len(), 16);
+    // What each artifact reports: the model and events carry their status, and no fit.
+    let reported = request["reported"].as_array().unwrap();
+    assert_eq!(reported.len(), request["screen"]["artifacts"].as_array().unwrap().len());
+    assert!(reported.iter().all(|r| r.get("fit").is_none()));
     assert_eq!(request["question"], "echo what do you see");
     assert_eq!(
         request["screen"]["schema_version"],
@@ -250,16 +271,18 @@ fn the_agent_page_says_what_it_waits_for_and_shows_the_answer_with_each_proposal
     );
 }
 
-/// One question to a real model through `agents/claude-sonnet` (`just on-demand tui-agent`):
-/// the exchange is written to `validation/tui/reports/agent_session.json`, stamped.
+/// One question to a real model through the hub's `navigator` (the `agents/` submodule, issue
+/// #335; `just on-demand tui-agent`): the exchange is written to
+/// `validation/tui/reports/agent_session.json`, stamped.
 #[test]
 #[ignore = "on demand: run with just tui-agent"]
-fn on_demand_a_sonnet_agent_answers_through_the_contract() {
-    let wrapper = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("agents/claude-sonnet")
-        .display()
-        .to_string();
-    let mut app = workspace(Some(&wrapper));
+fn on_demand_a_hub_agent_answers_through_the_contract() {
+    let navigator = root().join("agents/packages/agents/bin/mantra-agent-navigator.ts");
+    assert!(
+        navigator.exists(),
+        "the agents/ submodule is not checked out (git submodule update --init agents)"
+    );
+    let mut app = workspace(Some(&format!("bun {}", navigator.display())));
     let question = "Fit this model to these data with at most 5 iterations, then submit it.";
     ask(&mut app, question);
     answered(&mut app, Duration::from_secs(300));
@@ -280,7 +303,7 @@ fn on_demand_a_sonnet_agent_answers_through_the_contract() {
     }
     let report = serde_json::json!({
         "schema_version": "mantra.validation-report/tui-agent",
-        "agent": "agents/claude-sonnet (claude -p --model sonnet, no tools)",
+        "agent": "agents/ navigator (the mantra-agents hub, its default provider)",
         "question": question,
         "message": exchange.message,
         "proposals": exchange.proposals,
@@ -310,4 +333,112 @@ fn on_demand_a_sonnet_agent_answers_through_the_contract() {
         "{:?}",
         exchange.proposals
     );
+}
+
+#[test]
+fn a_later_request_carries_the_sessions_earlier_exchanges_and_what_became_of_them() {
+    let mut app = workspace(Some(&fake_agent()));
+    ask(&mut app, "propose a fit");
+    answered(&mut app, Duration::from_secs(30));
+    assert!(app.dispatch("accept", "2", "palette"), "{}", app.status);
+    assert!(app.dispatch("reject", "1", "palette"), "{}", app.status);
+    ask(&mut app, "echo what happened");
+    answered(&mut app, Duration::from_secs(30));
+    let first: serde_json::Value =
+        serde_json::from_str(&app.exchange.clone().unwrap().message).unwrap();
+    assert_valid("ui-agent-request", &first);
+    let history = first["history"].as_array().unwrap();
+    assert_eq!(history.len(), 1, "{history:?}");
+    assert_eq!(history[0]["question"], "propose a fit");
+    assert_eq!(history[0]["agent"], "fake-agent");
+    let proposals = history[0]["proposals"].as_array().unwrap();
+    let statuses: Vec<&str> = proposals.iter().map(|p| p["status"].as_str().unwrap()).collect();
+    assert_eq!(
+        statuses,
+        ["rejected", "accepted", "pending", "refused", "refused"]
+    );
+    assert_eq!(proposals[1]["ok"], true);
+    assert!(proposals[0].get("ok").is_none());
+    // The next request carries both, the echo's own answer last, under one session id.
+    ask(&mut app, "echo again");
+    answered(&mut app, Duration::from_secs(30));
+    let second: serde_json::Value =
+        serde_json::from_str(&app.exchange.clone().unwrap().message).unwrap();
+    assert_eq!(second["session_id"], first["session_id"]);
+    let history = second["history"].as_array().unwrap();
+    assert_eq!(history.len(), 2);
+    assert_eq!(history[1]["question"], "echo what happened");
+    assert_eq!(history[1]["truncated"], true, "the echoed request is longer than the limit");
+    assert_eq!(
+        history[1]["message"].as_str().unwrap().chars().count(),
+        mantra_cli::ui_contract::HISTORY_TEXT_LIMIT
+    );
+}
+
+#[test]
+fn a_request_reports_a_fits_own_convergence_flag_never_its_run_status() {
+    // The golden bundle: a completed run whose fit states its own flag.
+    let mut app = App::open(
+        vec![root().join("validation/run-bundle/golden_bundle")],
+        Theme::plain(),
+    );
+    app.agent = Some(AgentConfig::parse(&fake_agent()).unwrap());
+    ask(&mut app, "echo is it converged");
+    answered(&mut app, Duration::from_secs(30));
+    let request: serde_json::Value =
+        serde_json::from_str(&app.exchange.clone().unwrap().message).unwrap();
+    assert_valid("ui-agent-request", &request);
+    let reported = &request["reported"][0];
+    let fit = &reported["fit"];
+    let flag = app.opened[0].fit().unwrap().converged;
+    assert_eq!(fit["converged"], flag);
+    assert_eq!(fit["objective"], app.opened[0].fit().unwrap().objective_name());
+    assert_eq!(reported["status"], app.opened[0].status_word());
+}
+
+#[test]
+fn a_scripted_wait_lets_a_headless_run_accept_a_proposal_after_it_arrives() {
+    // Waits for the answer, then accepts: the proposal runs as the agent's.
+    let mut app = workspace(Some(&fake_agent()));
+    ask(&mut app, "propose a fit");
+    assert!(app.agent_waiting.is_some());
+    app.handle(Action::WaitAgent(Some(30)));
+    assert!(app.agent_waiting.is_none(), "{}", app.status);
+    assert!(app.exchange.is_some());
+    assert!(app.dispatch("accept", "2", "palette"), "{}", app.status);
+    assert!(app.journal.iter().any(|e| e.source == "agent" && e.command == "plot"));
+    // A hung agent: the wait ends at its limit and says so, the agent still being asked.
+    ask(&mut app, "hang forever");
+    assert!(app.agent_waiting.is_some(), "{}", app.status);
+    let started = Instant::now();
+    app.handle(Action::WaitAgent(Some(1)));
+    assert!(started.elapsed() < Duration::from_secs(10));
+    assert!(app.agent_waiting.is_some());
+    assert!(app.status.contains("had not answered within 1 s"), "{}", app.status);
+    app.handle(Action::Escape);
+    // A failing agent: the wait ends with its failure on the status line.
+    ask(&mut app, "fail now");
+    app.handle(Action::WaitAgent(None));
+    assert!(app.status.contains("agent crashed"), "{}", app.status);
+    // No agent asked: said so.
+    app.handle(Action::WaitAgent(None));
+    assert!(app.status.contains("no agent is being asked"), "{}", app.status);
+    // The script form reads back.
+    for text in ["wait-agent", "wait-agent:30"] {
+        let action = Action::parse(text).unwrap();
+        assert_eq!(action.script().unwrap(), text);
+    }
+    assert!(Action::parse("wait-agent:soon").is_none());
+}
+
+#[test]
+fn an_agents_answer_holds_to_the_published_response_schema() {
+    for answer in [
+        serde_json::json!({"schema_version": "mantra.ui-agent-response/v1alpha1", "message": "m",
+            "proposals": [{"command": "fit", "argument": "", "rationale": "r"}]}),
+        serde_json::json!({"message": "m"}),
+    ] {
+        assert_valid("ui-agent-response", &answer);
+        assert!(mantra_tui::agent::parse_response(answer.to_string().as_bytes(), "q", "a").is_ok());
+    }
 }

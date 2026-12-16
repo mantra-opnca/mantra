@@ -1,9 +1,11 @@
 #!/bin/sh
 # A deterministic agent for the workspace's tests (issue #189, Stage 6). It reads the request on
-# stdin and answers by the first word of the question.
+# stdin and answers by the first word of the question (the request's own, never one its history
+# holds).
 request=$(cat)
-case "$request" in
-  *'"question":"propose'*)
+word=$(printf '%s' "$request" | python3 -c 'import json,sys; print(json.load(sys.stdin)["question"].split()[0])')
+case "$word" in
+  propose)
     cat <<'JSON'
 Here is my plan.
 {"schema_version": "mantra.ui-agent-response/v1alpha1",
@@ -17,13 +19,13 @@ Here is my plan.
  ]}
 JSON
     ;;
-  *'"question":"echo'*)
+  echo)
     # Answers with what it was sent, so a test can read the request.
     printf '{"message": %s, "proposals": []}\n' "$(printf '%s' "$request" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))')"
     ;;
-  *'"question":"garbage'*) echo "I cannot help with that." ;;
-  *'"question":"wrong'*) echo '{"schema_version": "mantra.ui-agent-response/v9", "message": "x"}' ;;
-  *'"question":"fail'*) echo "agent crashed" >&2; exit 4 ;;
-  *'"question":"hang'*) sleep 600 ;;
+  garbage) echo "I cannot help with that." ;;
+  wrong) echo '{"schema_version": "mantra.ui-agent-response/v9", "message": "x"}' ;;
+  fail) echo "agent crashed" >&2; exit 4 ;;
+  hang) sleep 597 ;; # a length no other test uses, so a leftover is found by it
   *) echo '{"message": "I do not know.", "proposals": []}' ;;
 esac

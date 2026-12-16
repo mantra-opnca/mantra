@@ -1270,6 +1270,24 @@ PFIM; issue #49)",
             progress::snapshot::STATUS_SNAPSHOT_SCHEMA,
             "MANTRA status snapshot",
         ),
+        reg::<ui_contract::UiDiagnostic>(
+            Role::Record,
+            "ui-diagnostic",
+            ui_contract::UI_DIAGNOSTIC_SCHEMA,
+            "MANTRA ui diagnostic record",
+        ),
+        reg::<ui_contract::UiAgentRequest>(
+            Role::Output,
+            "ui-agent-request",
+            ui_contract::UI_AGENT_REQUEST_SCHEMA,
+            "MANTRA ui agent request",
+        ),
+        reg::<ui_contract::UiAgentResponse>(
+            Role::Input,
+            "ui-agent-response",
+            ui_contract::UI_AGENT_RESPONSE_SCHEMA,
+            "MANTRA ui agent response",
+        ),
     ];
     let mut entries = entries.into_iter().collect::<Result<Vec<_>>>()?;
     for entry in &mut entries {

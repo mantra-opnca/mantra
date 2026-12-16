@@ -250,6 +250,21 @@ jobs-windows-evidence:
 # and runs the package's tests, including the parity tests that compare each R function's
 # report and run bundle with the binary's for the same arguments. Not part of `check`: the
 # package's release build of the whole engine takes minutes.
+# Issue #335: the workspace agents' hub (`agents/`, the private mantra-agents repo, a submodule) against
+# this tree's `mantra` and `mantra-ui`: its offline tests, the contract held to the published
+# `schemas/ui-*.schema.json`. No model is called. Skips with a note when the submodule is not checked out.
+check-agents:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ ! -f agents/package.json ]; then
+        echo "check-agents: agents/ is not checked out (git submodule update --init agents); skipped"
+        exit 0
+    fi
+    cargo build -p mantra-cli --bin mantra -p mantra-tui --bin mantra-ui
+    cd agents
+    bun install --frozen-lockfile
+    MANTRA_CLI="$PWD/../target/debug/mantra" MANTRA_UI="$PWD/../target/debug/mantra-ui" MANTRA_SCHEMAS="$PWD/../schemas" bun test
+
 check-r:
     cargo build --release -p mantra-cli
     R CMD INSTALL --no-test-load bindings/r
@@ -4050,8 +4065,9 @@ remote-slurm:
     python3 validation/scripts/remote_slurm.py .
     python3 validation/scripts/render_remote_execution.py .
 
-# Issue #189, Stage 6: one question to a real agent (the Claude Code CLI on Sonnet, no tools) through
-# `crates/mantra-tui/agents/claude-sonnet`; writes validation/tui/reports/agent_session.json. Needs `claude`.
+# Issue #189, Stage 6: one question to a real agent, the hub's `navigator` (the `agents/` submodule, issue
+# #335) on its default provider; writes validation/tui/reports/agent_session.json. Needs `bun`, the
+# submodule's packages (`just check-agents` installs them) and the provider's own CLI or key.
 tui-agent:
     cargo test -p mantra-tui --test agent -- --ignored --nocapture
 

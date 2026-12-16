@@ -2319,6 +2319,8 @@ dependencies = [
  "anyhow",
  "clap",
  "crossterm",
+ "jsonschema",
+ "libc",
  "mantra-api",
  "mantra-cli",
  "mantra-types",

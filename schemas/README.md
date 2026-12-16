@@ -29,7 +29,9 @@ model intent review (issue #336; `docs/model-authoring.md`, `mantra model review
 `validation/model_authoring/reports/review_*.json`), and the document service's own contracts
 (issue #384; `docs/document-authoring.md`): the catalog listing, check, view, draft, edit,
 status, guided-entry step and export reports (`document-*.schema.json`), and the status snapshot a
-run keeps for `mantra status` (issue #417; `docs/cli-output.md`). Every schema here is an
+run keeps for `mantra status` (issue #417; `docs/cli-output.md`), and the terminal workspace's
+diagnostic record, agent request (`v1alpha2`) and agent response (issue #335; `docs/agents.md`).
+Every schema here is an
 entry of the one document catalog `mantra schema` writes from; `mantra document schemas` lists
 them with their roles and the commands that read them. Legacy
 v1alpha1-v1alpha3 event inputs migrate to the

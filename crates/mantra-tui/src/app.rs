@@ -329,6 +329,19 @@ struct Kept {
 }
 
 /// A status with what fell back appended, each with its reason.
+/// A session id: sixteen hex digits from the process's random hasher keys and the clock, so it
+/// differs between runs and says nothing about the user or the machine.
+fn session_id() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or_default();
+    hasher.write_u128(now);
+    format!("{:016x}", hasher.finish())
+}
+
 fn with_notes(status: String, notes: &[String]) -> String {
     if notes.is_empty() {
         status
@@ -432,6 +445,12 @@ pub struct App {
     /// The agent being asked, and its last answer under review.
     pub agent_waiting: Option<crate::agent::Waiting>,
     pub exchange: Option<crate::agent::Exchange>,
+    /// The session's earlier exchanges, oldest first: a request carries the latest of them
+    /// (issue #335).
+    pub agent_history: Vec<crate::agent::Exchange>,
+    /// The session's id, the same for every question of one run; it carries nothing about the
+    /// user or the machine.
+    pub session_id: String,
     /// The analysis request being prepared (`fit`, `set`, `submit`).
     pub request: Option<crate::request::Request>,
     /// The `mantra` executable a submission runs and its job's supervisor is: `MANTRA_CLI`,
@@ -504,6 +523,8 @@ impl App {
             agent: None,
             agent_waiting: None,
             exchange: None,
+            agent_history: Vec::new(),
+            session_id: session_id(),
             request: None,
             revision_drafts: HashMap::new(),
             committed: None,
@@ -2341,7 +2362,15 @@ impl App {
                     return Err("ask: a question is needed (`@TEXT`)".into());
                 }
                 let config = self.agent.clone().expect("available only with an agent");
-                let screen = crate::diagnostic::record(self, false);
+                let screen = crate::diagnostic::typed(self, false);
+                let reported = crate::diagnostic::reported(self);
+                // Earlier exchanges, the one under review last.
+                let history: Vec<crate::agent::Exchange> = self
+                    .agent_history
+                    .iter()
+                    .chain(self.exchange.iter())
+                    .cloned()
+                    .collect();
                 let table: Vec<(&'static str, Availability)> = COMMANDS
                     .iter()
                     .map(|c| (c.id, self.availability(c.id)))
@@ -2353,7 +2382,14 @@ impl App {
                         .map(|(_, a)| a.clone())
                         .unwrap_or(Availability::Available)
                 };
-                let request = crate::agent::AgentRequest::new(question, screen, &availability);
+                let request = crate::agent::request(
+                    &self.session_id,
+                    question,
+                    screen,
+                    &history,
+                    reported,
+                    &availability,
+                );
                 self.agent_waiting = Some(
                     crate::agent::Waiting::start(&config, &request)
                         .map_err(|e| format!("ask: {e}"))?,
@@ -4327,7 +4363,9 @@ impl App {
                             ),
                             StateKind::Ok,
                         );
-                        self.exchange = Some(exchange);
+                        if let Some(previous) = self.exchange.replace(exchange) {
+                            self.agent_history.push(previous);
+                        }
                         self.view = MainView::Agent;
                     }
                     Err(error) => self.set_status(format!("ask: {error}"), StateKind::Fail),
@@ -4355,6 +4393,38 @@ impl App {
         changed
     }
 
+    /// A script's `wait-agent`: ticks until the agent being asked has answered, failed or been
+    /// stopped, or `limit` (default the agent's own time limit) has passed, which is said on the
+    /// status line and leaves the agent running. With no agent being asked it says so.
+    pub fn wait_for_agent(&mut self, limit: Option<std::time::Duration>) {
+        if self.agent_waiting.is_none() {
+            self.set_status(
+                "wait-agent: no agent is being asked".to_string(),
+                StateKind::Warn,
+            );
+            return;
+        }
+        let limit = limit.unwrap_or(crate::agent::AGENT_TIME_LIMIT);
+        let start = std::time::Instant::now();
+        while self.agent_waiting.is_some() {
+            self.tick();
+            if self.agent_waiting.is_none() {
+                break;
+            }
+            if start.elapsed() >= limit {
+                self.set_status(
+                    format!(
+                        "wait-agent: the agent had not answered within {} s; it is still being asked (Esc stops it)",
+                        limit.as_secs()
+                    ),
+                    StateKind::Warn,
+                );
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+
     pub fn handle(&mut self, action: Action) {
         // A tick redraws only when a feed moved; everything else is a change to show.
         if action == Action::Tick {
@@ -4378,12 +4448,16 @@ impl App {
             }
             return;
         }
+        if let Action::WaitAgent(limit) = action {
+            self.wait_for_agent(limit.map(std::time::Duration::from_secs));
+            return;
+        }
         if self.report.is_some() && !matches!(action, Action::Quit | Action::Resize(..)) {
             self.handle_report(action);
             return;
         }
         match action {
-            Action::Tick => unreachable!("handled above"),
+            Action::Tick | Action::WaitAgent(_) => unreachable!("handled above"),
             Action::Quit => {
                 self.quit = true;
                 return;

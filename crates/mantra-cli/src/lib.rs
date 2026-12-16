@@ -38,6 +38,7 @@ pub mod project_cli;
 pub mod qsp_cli;
 mod status_cli;
 mod tuning_cli;
+pub mod ui_contract;
 mod vpc_cli;
 
 #[derive(Debug, Parser)]
@@ -3140,6 +3141,22 @@ fn contract_schema<T: JsonSchema>(id: &str, title: &str) -> Result<Value> {
             .and_then(Value::as_object_mut)
         {
             event_record.insert("unevaluatedProperties".into(), Value::Bool(false));
+        }
+    }
+    if id == ui_contract::UI_AGENT_REQUEST_SCHEMA {
+        // The screen the request embeds is a diagnostic record of its own version.
+        if let Some(screen) = object
+            .get_mut("$defs")
+            .and_then(Value::as_object_mut)
+            .and_then(|definitions| definitions.get_mut("UiDiagnostic"))
+            .and_then(Value::as_object_mut)
+            .and_then(|screen| screen.get_mut("properties"))
+            .and_then(Value::as_object_mut)
+        {
+            screen.insert(
+                "schema_version".into(),
+                json!({"const": ui_contract::UI_DIAGNOSTIC_SCHEMA}),
+            );
         }
     }
     if id == geometry::GEOMETRY_REPORT_SCHEMA {

@@ -237,6 +237,7 @@ crates/
   mantra-tui               the mantra-ui executable (#189, docs/tui.md); depends on mantra-cli, never the reverse
   support                  shared test source included by tests, not a crate
 adapters/pharmpy/    git submodule (private repo mantra-pharmpy): PharmPy adapter (`just check-pharmpy`)
+agents/              git submodule (private repo mantra-agents): the workspace agents and mantra-mcp (#335, #311; `just check-agents`)
 bindings/r/          git submodule (private repo mantra-r): R package, one function per CLI subcommand
 publication/         git submodule (private repo mantra-pub): manuscript scaffold
 schemas/             generated Draft 2020-12 JSON schemas
@@ -264,6 +265,7 @@ just render           # re-render every README table from its reports (`just che
 just coverage         # per-crate coverage and its ratchet (#174; slow, not in check)
 just check-heavy      # recovery/uncertainty tests over ~10 s (the `heavy` profile, #313)
 just examples-check   # the example library's quick regression tier (#236; not in check)
+just check-agents     # the agents hub's offline tests against this tree's binaries and schemas (#335)
 ```
 
 Try the CLI directly:
@@ -352,7 +354,7 @@ evidence for a scientific kernel. Evidence lives under `validation/`, layered by
 
 ## Conventions
 
-- `adapters/pharmpy`, `bindings/r` and `publication` are git submodules pointing at private repos.
+- `adapters/pharmpy`, `agents`, `bindings/r` and `publication` are git submodules pointing at private repos.
   Don't assume they are checked out or current; change them in their own working trees.
 - Commit messages are short, imperative-mood subjects with no body padding (e.g. `Introduce
   executable v1alpha2 model grammar`).

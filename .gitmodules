@@ -7,3 +7,6 @@
 [submodule "adapters/pharmpy"]
 	path = adapters/pharmpy
 	url = https://github.com/jprybylski/mantra-pharmpy.git
+[submodule "agents"]
+	path = agents
+	url = https://github.com/jprybylski/mantra-agents.git

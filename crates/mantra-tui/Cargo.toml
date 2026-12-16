@@ -25,3 +25,9 @@ nucleo-matcher.workspace = true
 ratatui.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+jsonschema = { version = "0.61", default-features = false }

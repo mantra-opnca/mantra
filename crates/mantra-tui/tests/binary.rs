@@ -148,3 +148,58 @@ fn a_forced_panic_in_a_headless_run_is_reported_and_exits_nonzero() {
         stderr(&output)
     );
 }
+
+#[test]
+fn a_headless_script_waits_for_the_agent_then_accepts_its_proposal() {
+    // Issue #430 item 7: `wait-agent` holds the script until the answer is in, so `accept` finds it.
+    let agent = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/fake-agent")
+        .display()
+        .to_string();
+    let model = root().join("validation/basic/fixtures/simple_initial.model.json");
+    let events = root().join("validation/basic/fixtures/simple_population.events.json");
+    let output = ui(&[
+        &model.display().to_string(),
+        &events.display().to_string(),
+        "--agent",
+        &agent,
+        "--headless",
+        "160x50",
+        "--script",
+        "palette,type:@propose a fit,enter,wait-agent:30,palette,type:accept 2,enter,palette,type:agent,enter",
+        "--dump",
+        "--theme",
+        "none",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let dumped = stdout(&output);
+    assert!(dumped.contains("2. plot timeline"), "{dumped}");
+    assert!(dumped.contains("accepted"), "{dumped}");
+    // Without the wait the accept comes before any answer, and is refused.
+    let output = ui(&[
+        &model.display().to_string(),
+        &events.display().to_string(),
+        "--agent",
+        &agent,
+        "--headless",
+        "160x50",
+        "--script",
+        "palette,type:@hang on,enter,palette,type:accept 1,enter",
+        "--dump",
+        "--theme",
+        "none",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(!stdout(&output).contains("accepted"), "{}", stdout(&output));
+    // The hung agent did not outlive the workspace.
+    // A killed process can stay listed until it is reaped: allow it a moment.
+    let gone = (0..50).any(|_| {
+        let ps = Command::new("pgrep").args(["-f", "sleep 597"]).output().unwrap();
+        let running = !String::from_utf8_lossy(&ps.stdout).trim().is_empty();
+        if running {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        !running
+    });
+    assert!(gone, "a hung fake agent is still running");
+}

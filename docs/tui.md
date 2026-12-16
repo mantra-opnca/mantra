@@ -469,16 +469,27 @@ and `compare revise B`.
 A coding agent can sit behind the palette. None is configured by default, and without one the
 workspace is the same workspace (`@` and `ask` say no agent is configured and how to start one).
 `--agent CMD` (or `MANTRA_UI_AGENT`) names a command; `@TEXT` (or `ask TEXT`) starts it with a
-`mantra.ui-agent-request/v1alpha1` on its standard input:
+`mantra.ui-agent-request/v1alpha2` on its standard input (issue #335; `docs/agents.md` is the guide
+for an agent's author, `schemas/ui-agent-request.schema.json` the contract):
 
-- the question;
+- the question, and the session's id (the same for every question of one run);
 - the rules it answers by;
 - every workspace command with whether it can run now and why not;
+- the session's earlier questions, oldest first (at most eight, each text cut at 1000
+  characters), with what became of each proposal;
+- what each opened artifact's own records report (`reported`): a fit's declared objective, its
+  own convergence flag, its failed subjects, its conditional-Hessian audit and its uncertainty's
+  qualification, read and never derived, so an agent need not take a `completed` run for a
+  converged fit;
 - the screen's diagnostic record in its redacted form, with no directory, subject id or typed
   text.
 
 The request and the answer pass through files, never a thread, and the tick loop polls the
 agent: the workspace stays live while it thinks, `Esc` stops it, and past 300 s it is stopped.
+The agent runs in its own process group, and stopping it (or leaving the workspace while it
+runs) stops every process it started. A `--script` waits for an answer with `wait-agent` (or
+`wait-agent:SECONDS`; issue #430), so a headless run can `accept` a proposal once it is in; past
+its limit the wait says so and the agent is still being asked.
 
 It answers with `mantra.ui-agent-response/v1alpha1`: a message and proposed palette commands,
 each with its argument and rationale. The answer opens the **agent page**, the review:
@@ -494,11 +505,12 @@ typed command, journaled with the source `agent`, so `report` names what the age
 commands did. `reject N|all` sets proposals aside. The agent never reaches a file, a job or a
 model except through the commands the user accepts.
 
-`crates/mantra-tui/agents/claude-sonnet` is one such agent: the Claude Code CLI on Sonnet with
-no tools, asked once per question, its answer held to the response's JSON schema.
-`tests/agent.rs` holds the contract with a deterministic stand-in agent
-(`tests/fixtures/fake-agent`), and `just on-demand tui-agent` records one real session in
-`validation/tui/reports/agent_session.json`.
+The agents themselves live in the `mantra-agents` hub, the `agents/` submodule (issue #335): six
+specialists and an orchestrator, each speaking this contract (`just check-agents` runs the hub's
+offline tests against this tree's binaries and schemas). `tests/agent.rs` holds the contract with
+a deterministic stand-in agent (`tests/fixtures/fake-agent`), each request and answer validated
+against the published schemas, and `just on-demand tui-agent` records one real session through
+the hub's `navigator` in `validation/tui/reports/agent_session.json`.
 
 ## The diagnostic record
 
@@ -516,8 +528,9 @@ text, and no record value in either form. `report --full` adds paths, subject id
 them, which replay to the same focus, view, pair and status
 (`the_full_record_replays_to_the_same_focus_view_pair_and_status`). Where they cannot be written
 as a script (typed text holding a comma, more than 2000 actions) the record says why. It is the
-workspace's own JSON (`mantra.ui-diagnostic/v1alpha1`, `crates/mantra-tui/src/diagnostic.rs`),
-not one of the generated schemas: the CLI library cannot depend on this crate.
+workspace's own record (`mantra.ui-diagnostic/v1alpha1`, `crates/mantra-tui/src/diagnostic.rs`),
+typed in the CLI library's `ui_contract` so that `mantra schema` publishes it
+(`schemas/ui-diagnostic.schema.json`, issue #335); the CLI library cannot depend on this crate.
 
 ## Project figures (issue #87)
 

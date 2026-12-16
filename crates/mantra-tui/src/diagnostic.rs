@@ -4,16 +4,21 @@
 //! that replay it headlessly. By default it carries no directory, no subject id and no typed
 //! text; `report --full` includes them, and the overlay shows exactly what will be written.
 //!
-//! The record is the workspace's own (`mantra.ui-diagnostic/v1alpha1`), not one of the CLI's
-//! generated schemas: the CLI library cannot depend on this crate.
+//! The record is the workspace's own (`mantra.ui-diagnostic/v1alpha1`). Its types are the CLI
+//! library's `ui_contract`, so `mantra schema` publishes it beside every other contract (issue
+//! #335); the CLI library cannot depend on this crate.
 
 use crate::action::Action;
 use crate::app::{App, JournalEntry};
 use crate::open::Opened;
-use serde_json::{json, Value};
+use mantra_cli::ui_contract::{
+    UiArtifact, UiArtifactIdentity, UiCommandRecord, UiComparison, UiComparisonCandidate,
+    UiDiagnostic, UiSelection, UiStatusLine, UiTerminal,
+};
+use serde_json::Value;
 use std::collections::BTreeSet;
 
-pub const SCHEMA_VERSION: &str = "mantra.ui-diagnostic/v1alpha1";
+pub const SCHEMA_VERSION: &str = mantra_cli::ui_contract::UI_DIAGNOSTIC_SCHEMA;
 
 /// A path reduced to its file name, and a subject id after the word `subject` withheld.
 pub fn redact(text: &str, subjects: &BTreeSet<String>) -> String {
@@ -58,44 +63,46 @@ fn subject_ids(app: &App) -> BTreeSet<String> {
     out
 }
 
-fn artifact(entry: &Opened, index: usize, selected: bool, full: bool) -> Value {
-    let mut out = json!({
-        "index": index + 1,
-        "kind": entry.kind_word(),
-        "name": entry.name(),
-        "status": entry.status_word(),
-        "selected": selected,
-    });
-    let digests = match entry {
-        Opened::Bundle(b) => json!({
-            "bundle_id": b.manifest.bundle_id,
-            "command": b.manifest.command,
-            "model_semantic_hash": b.manifest.model.semantic_hash,
-            "verified": b.verification.valid,
+fn artifact(entry: &Opened, index: usize, selected: bool, full: bool) -> UiArtifact {
+    let identity = match entry {
+        Opened::Bundle(b) => Some(UiArtifactIdentity {
+            bundle_id: Some(b.manifest.bundle_id.clone()),
+            command: Some(b.manifest.command.clone()),
+            model_semantic_hash: Some(Some(b.manifest.model.semantic_hash.clone())),
+            verified: Some(b.verification.valid),
+            ..UiArtifactIdentity::default()
         }),
-        Opened::ModelEvents(m) => json!({ "model_semantic_hash": m.model_semantic_hash }),
-        Opened::Binding(b) => json!({
-            "source_hash": b.report.source_hash,
-            "profile_hash": b.report.profile_hash,
-            "semantic_event_fingerprint": b.report.semantic_event_fingerprint,
+        Opened::ModelEvents(m) => Some(UiArtifactIdentity {
+            model_semantic_hash: Some(m.model_semantic_hash.clone()),
+            ..UiArtifactIdentity::default()
         }),
-        Opened::Model(m) => json!({
-            "model_semantic_hash": m.model_semantic_hash,
-            "compiles": m.compile_error.is_none(),
+        Opened::Binding(b) => Some(UiArtifactIdentity {
+            source_hash: Some(b.report.source_hash.clone()),
+            profile_hash: Some(b.report.profile_hash.clone()),
+            semantic_event_fingerprint: Some(b.report.semantic_event_fingerprint.clone()),
+            ..UiArtifactIdentity::default()
         }),
-        Opened::Invalid { reason, .. } => json!({ "reason": reason }),
-        _ => Value::Null,
+        Opened::Model(m) => Some(UiArtifactIdentity {
+            model_semantic_hash: Some(m.model_semantic_hash.clone()),
+            compiles: Some(m.compile_error.is_none()),
+            ..UiArtifactIdentity::default()
+        }),
+        Opened::Invalid { reason, .. } => Some(UiArtifactIdentity {
+            reason: Some(reason.clone()),
+            ..UiArtifactIdentity::default()
+        }),
+        _ => None,
     };
-    if !digests.is_null() {
-        out["identity"] = digests;
+    UiArtifact {
+        index: index + 1,
+        kind: entry.kind_word().to_string(),
+        name: entry.name(),
+        status: entry.status_word(),
+        selected,
+        identity,
+        attempt: entry.project_run().map(|(_, attempt)| attempt.to_string()),
+        path: full.then(|| entry.path().display().to_string()),
     }
-    if let Some((_, attempt)) = entry.project_run() {
-        out["attempt"] = json!(attempt);
-    }
-    if full {
-        out["path"] = json!(entry.path().display().to_string());
-    }
-    out
 }
 
 /// Every path the workspace was given or opened, longest first, each with its file name: a
@@ -126,7 +133,7 @@ fn command(
     full: bool,
     subjects: &BTreeSet<String>,
     known: &[(String, String)],
-) -> Value {
+) -> UiCommandRecord {
     let text = |value: &str| {
         if full {
             value.to_string()
@@ -145,13 +152,13 @@ fn command(
     } else {
         "<subject>".to_string()
     };
-    json!({
-        "source": entry.source,
-        "command": entry.command,
-        "argument": argument,
-        "ok": entry.ok,
-        "message": text(&entry.message),
-    })
+    UiCommandRecord {
+        source: entry.source.to_string(),
+        command: entry.command.clone(),
+        argument,
+        ok: entry.ok,
+        message: text(&entry.message),
+    }
 }
 
 /// The actions as a `--script`, or why they cannot be written as one.
@@ -173,8 +180,13 @@ pub fn script(app: &App) -> Result<String, String> {
         .map(|tokens| tokens.join(","))
 }
 
-/// The record of the workspace as it stands.
+/// The record of the workspace as it stands, as JSON.
 pub fn record(app: &App, full: bool) -> Value {
+    serde_json::to_value(typed(app, full)).expect("the diagnostic record serializes")
+}
+
+/// The record of the workspace as it stands.
+pub fn typed(app: &App, full: bool) -> UiDiagnostic {
     let subjects = subject_ids(app);
     let known = known_paths(app);
     let text = |value: &str| {
@@ -184,29 +196,32 @@ pub fn record(app: &App, full: bool) -> Value {
             redact(&replace_known(value, &known), &subjects)
         }
     };
-    let comparison = match &app.comparison {
-        Some(state) => json!({
-            "shown": matches!(app.view, crate::app::MainView::Compare(_)),
-            "reference": state.comparison.reference,
-            "candidate": state.candidate_result().map(|c| c.attempt_id.clone()),
-            "candidate_letter": state.candidate_letter().to_string(),
-            "candidate_position": state.candidate.max(1),
-            "compared_candidates": state.compared_candidates(),
-            "pair": state.pair(),
-            "candidates": state.comparison.candidates.iter().map(|c| json!({
-                "attempt": c.attempt_id,
-                "letter": state.letter_of(&c.attempt_id).map(|l| l.to_string()),
-                "standing": c.standing.word(),
-            })).collect::<Vec<_>>(),
-            "ranking": crate::views::compare::verdict_word(&state.comparison.ranking),
-            "uncertainty": crate::views::compare::uncertainty_word(&state.comparison.uncertainty),
-            "comparison_id": state.comparison.comparison_id,
-            "recorded": state.recorded,
-            "decided": state.decided,
-        }),
-        None => Value::Null,
-    };
-    let commands: Vec<Value> = app
+    let comparison = app.comparison.as_ref().map(|state| UiComparison {
+        shown: matches!(app.view, crate::app::MainView::Compare(_)),
+        reference: state.comparison.reference.clone(),
+        candidate: state.candidate_result().map(|c| c.attempt_id.clone()),
+        candidate_letter: state.candidate_letter().to_string(),
+        candidate_position: state.candidate.max(1),
+        compared_candidates: state.compared_candidates(),
+        pair: state.pair(),
+        candidates: state
+            .comparison
+            .candidates
+            .iter()
+            .map(|c| UiComparisonCandidate {
+                attempt: c.attempt_id.clone(),
+                letter: state.letter_of(&c.attempt_id).map(|l| l.to_string()),
+                standing: c.standing.word().to_string(),
+            })
+            .collect(),
+        ranking: crate::views::compare::verdict_word(&state.comparison.ranking).to_string(),
+        uncertainty: crate::views::compare::uncertainty_word(&state.comparison.uncertainty)
+            .to_string(),
+        comparison_id: state.comparison.comparison_id.clone(),
+        recorded: state.recorded.clone(),
+        decided: state.decided.clone(),
+    });
+    let commands: Vec<UiCommandRecord> = app
         .journal
         .iter()
         .map(|entry| command(entry, full, &subjects, &known))
@@ -219,66 +234,70 @@ pub fn record(app: &App, full: bool) -> Value {
         .map(|entry| command(entry, full, &subjects, &known));
     let (script, script_note) = if full {
         match script(app) {
-            Ok(script) => (json!(script), Value::Null),
-            Err(reason) => (Value::Null, json!(reason)),
+            Ok(script) => (Some(script), None),
+            Err(reason) => (None, Some(reason)),
         }
     } else {
         (
-            Value::Null,
-            json!("withheld: typed text may hold paths or subject ids; `report --full` includes the script"),
+            None,
+            Some("withheld: typed text may hold paths or subject ids; `report --full` includes the script".to_string()),
         )
     };
-    json!({
-        "schema_version": SCHEMA_VERSION,
-        "workspace_version": app.version,
-        "full": full,
-        "redaction": if full {
+    UiDiagnostic {
+        schema_version: SCHEMA_VERSION.to_string(),
+        workspace_version: app.version.to_string(),
+        full,
+        redaction: if full {
             "none: paths, subject ids and typed text are included"
         } else {
             "paths are file names, subject ids and typed text are withheld; no record value is included"
+        }
+        .to_string(),
+        terminal: UiTerminal {
+            columns: app.size.0,
+            rows: app.size.1,
+            color: format!("{:?}", app.theme.depth).to_lowercase(),
+            glyphs: app.theme.glyphs,
         },
-        "terminal": {
-            "columns": app.size.0,
-            "rows": app.size.1,
-            "color": format!("{:?}", app.theme.depth).to_lowercase(),
-            "glyphs": app.theme.glyphs,
-        },
-        "focus": app.focus.word(),
-        "view": app.view.word(),
-        "help_shown": app.help,
-        "artifacts": app.opened.iter().enumerate()
+        focus: app.focus.word().to_string(),
+        view: app.view.word().to_string(),
+        help_shown: app.help,
+        artifacts: app
+            .opened
+            .iter()
+            .enumerate()
             .map(|(i, entry)| artifact(entry, i, i == app.selected, full))
-            .collect::<Vec<_>>(),
-        "selection": {
-            "artifact": app.selected_entry().map(|e| e.name()),
-            "subject": match (&app.subject, full) {
-                (Some(subject), true) => json!(subject),
-                (Some(_), false) => json!("<subject>"),
-                (None, _) => Value::Null,
+            .collect(),
+        selection: UiSelection {
+            artifact: app.selected_entry().map(|e| e.name()),
+            subject: match (&app.subject, full) {
+                (Some(subject), true) => Some(subject.clone()),
+                (Some(_), false) => Some("<subject>".to_string()),
+                (None, _) => None,
             },
-            "replicate": app.replicate,
-            "time_window": app.x_window.map(|(lo, hi)| json!([lo, hi])),
-            "runs_filter": text(&app.runs_filter),
-            "strip_row": app.events_cursor,
-            "plot_cursor": app.plot_cursor,
-            "residual": app.residual.name(),
-            "log_y": app.log_y,
-            "labels": app.labels,
-            "monitor_held_record": app.monitor_hold,
+            replicate: app.replicate,
+            time_window: app.x_window.map(|(lo, hi)| [lo, hi]),
+            runs_filter: text(&app.runs_filter),
+            strip_row: app.events_cursor,
+            plot_cursor: app.plot_cursor,
+            residual: app.residual.name().to_string(),
+            log_y: app.log_y,
+            labels: app.labels,
+            monitor_held_record: app.monitor_hold,
         },
-        "marks": app.marks.iter().map(|(_, attempt)| attempt.clone()).collect::<Vec<_>>(),
-        "comparison": comparison,
-        "draft": app.draft_word(),
-        "status": {
-            "text": text(&app.status),
-            "kind": format!("{:?}", app.status_kind).to_lowercase(),
+        marks: app.marks.iter().map(|(_, attempt)| attempt.clone()).collect(),
+        comparison,
+        draft: app.draft_word(),
+        status: UiStatusLine {
+            text: text(&app.status),
+            kind: format!("{:?}", app.status_kind).to_lowercase(),
         },
-        "latest_error": latest_error,
-        "commands": commands,
-        "actions": app.actions.len() + app.actions_dropped,
-        "script": script,
-        "script_note": script_note,
-    })
+        latest_error,
+        commands,
+        actions: app.actions.len() + app.actions_dropped,
+        script,
+        script_note,
+    }
 }
 
 /// The record as the text the overlay shows and `report PATH` writes.
@@ -365,4 +384,37 @@ pub fn base64(bytes: &[u8]) -> String {
 /// The terminal sequence that sets the system clipboard where the terminal accepts it.
 pub fn osc52(text: &str) -> String {
     format!("\x1b]52;c;{}\x07", base64(text.as_bytes()))
+}
+
+/// What each opened artifact's own records report about its run (issue #335): a fit's declared
+/// objective, convergence flag, failed subjects and audit, and its uncertainty's qualification.
+/// Read from the records, never derived; an artifact with neither carries its status alone.
+pub fn reported(app: &App) -> Vec<mantra_cli::ui_contract::UiReportedStatus> {
+    use mantra_cli::ui_contract::{UiReportedFit, UiReportedStatus, UiReportedUncertainty};
+    app.opened
+        .iter()
+        .enumerate()
+        .map(|(index, entry)| UiReportedStatus {
+            artifact: index + 1,
+            status: entry.status_word(),
+            fit: entry.fit().map(|fit| UiReportedFit {
+                objective: fit.objective_name(),
+                converged: fit.converged,
+                stopped_at_noise_floor: fit.stopped_at_noise_floor,
+                optimizer: fit.optimizer.clone(),
+                total_subjects: fit.population_evaluation.as_ref().map(|p| p.total_subjects),
+                failed_subjects: fit.population_evaluation.as_ref().map(|p| p.failed_subjects),
+                conditional_hessian_audit: fit.audit_message(),
+                uncertainty_unavailable: fit.uncertainty_unavailable.clone(),
+            }),
+            uncertainty: match entry {
+                Opened::Bundle(b) => b.uncertainty.as_ref().map(|u| UiReportedUncertainty {
+                    status: u.status.clone(),
+                    qualified: u.qualified,
+                    metric_outcome: u.metric_outcome.clone(),
+                }),
+                _ => None,
+            },
+        })
+        .collect()
 }

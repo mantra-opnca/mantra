@@ -436,12 +436,19 @@ crates/
                        (the dry-run preview, defaults named) and `submit` runs it as a job or project step
                        (a one-off job may run `--profile` at a site); `model revise|commit` and `fit revision` make project
                        revisions; `@text` asks a configured agent (`--agent`, JSON over stdio) whose proposals
-                       run only when accepted. `validation/tui/` holds the walkthroughs, the cold-user defect
+                       run only when accepted; the request (`mantra.ui-agent-request/v1alpha2`, #335: session id,
+                       bounded history, each artifact's reported status), the response and the diagnostic
+                       record are typed in `mantra-cli`'s `ui_contract.rs` and published under `schemas/`
+                       (docs/agents.md); a `--script` waits for an answer with `wait-agent` (#430).
+                       `validation/tui/` holds the walkthroughs, the cold-user defect
                        tables and the terminal matrix (`just tui-terminal`)
   support              shared test source included by tests (`evidence_provenance.rs`,
                        `indefinite_start.rs`), not a crate
 adapters/pharmpy/    git submodule (private repo mantra-pharmpy) — bounded, certificate-producing
                        PharmPy model-object adapter (`just adapter-check` / `just check-pharmpy`)
+agents/              git submodule (private repo mantra-agents, #335, #311): the workspace agents, their
+                       orchestrator and evals, and `mantra-mcp` (Bun, TypeScript); `just check-agents` runs
+                       its offline tests against this tree's `mantra`, `mantra-ui` and `schemas/`
 bindings/r/          git submodule (private repo mantra-r) — native extendr R package; one function per
                        CLI subcommand, generated from `command_spec()` (`tools/generate-commands.R`),
                        running the command in process (`validation/r_cli_parity/` is the evidence)

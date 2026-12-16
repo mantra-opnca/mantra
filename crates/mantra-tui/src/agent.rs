@@ -1,21 +1,29 @@
 //! An optional coding agent behind the palette (issue #189, Stage 6). `@TEXT` sends the agent a
-//! request (`mantra.ui-agent-request/v1alpha1`): the question, the screen's diagnostic record in
-//! its redacted form, and every workspace command with whether it can run now. The agent is a
+//! request (`mantra.ui-agent-request/v1alpha2`, issue #335): the question, the screen's diagnostic
+//! record in its redacted form, every workspace command with whether it can run now, the
+//! session's earlier exchanges and what each opened artifact's own records report. The agent is a
 //! command the user configured (`--agent CMD` or `MANTRA_UI_AGENT`; none by default), read on its
 //! standard input and answering on its standard output with a message and proposed palette
 //! commands (`mantra.ui-agent-response/v1alpha1`). Nothing it proposes runs until the user accepts
 //! it, one at a time, and an accepted proposal runs through the same dispatch as a typed command,
 //! journaled with the source `agent`. The agent never reaches a file, a job or a model except
-//! through those commands, and the workspace works the same without one.
+//! through those commands, and the workspace works the same without one. The wire types are the
+//! CLI library's `ui_contract` (`schemas/ui-agent-*.schema.json`; `docs/agents.md`).
 
 use crate::command::{split_arguments, Availability, COMMANDS};
-use serde::{Deserialize, Serialize};
+use mantra_cli::ui_contract::{
+    UiAgentRequest, UiAgentResponse, UiCommandOffer, UiDiagnostic, UiExchangeSummary,
+    UiProposalOutcome, UiReportedStatus, HISTORY_LIMIT, HISTORY_TEXT_LIMIT,
+};
+use serde::Serialize;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-pub const AGENT_REQUEST_SCHEMA: &str = "mantra.ui-agent-request/v1alpha1";
-pub const AGENT_RESPONSE_SCHEMA: &str = "mantra.ui-agent-response/v1alpha1";
+pub use mantra_cli::ui_contract::{
+    UI_AGENT_REQUEST_SCHEMA as AGENT_REQUEST_SCHEMA,
+    UI_AGENT_RESPONSE_SCHEMA as AGENT_RESPONSE_SCHEMA,
+};
 /// How long an agent may take to answer before it is stopped.
 pub const AGENT_TIME_LIMIT: Duration = Duration::from_secs(300);
 
@@ -23,86 +31,64 @@ pub const AGENT_TIME_LIMIT: Duration = Duration::from_secs(300);
 const NOT_PROPOSABLE: [&str; 4] = ["ask", "accept", "reject", "quit"];
 
 /// The rules a request states to the agent, as data it can read.
-pub const RULES: [&str; 6] = [
+pub const RULES: [&str; 8] = [
     "Answer with one JSON object: {\"schema_version\": \"mantra.ui-agent-response/v1alpha1\", \"message\": TEXT, \"proposals\": [{\"command\": ID, \"argument\": TEXT, \"rationale\": TEXT}]}.",
     "A proposal is one workspace command from `commands`, by its id, with its argument as it would be typed after the id in the palette.",
     "Nothing runs until the user accepts a proposal; propose the smallest sequence that answers the question, in order.",
     "A command marked unavailable says why; propose what makes it available first, or say so in the message.",
     "MANTRA's objectives are named (LaplaceContinuous, ...); never call a fit NONMEM- or FOCEI-compatible, and never call an information matrix 'the FIM' without its definition.",
     "The screen record omits paths, subject ids and typed text; ask the user rather than guess them.",
+    "`reported` holds what each artifact's own records state; a `completed` run is not a converged fit, and a fit is converged only where its own `converged` flag says so.",
+    "`history` holds this session's earlier questions and what became of the proposals; an accepted proposal has already run.",
 ];
 
-#[derive(Debug, Clone, Serialize)]
-pub struct CommandOffer {
-    pub id: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub argument: Option<&'static str>,
-    pub description: &'static str,
-    pub available: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub unavailable_because: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct AgentRequest {
-    pub schema_version: &'static str,
-    pub question: String,
-    pub rules: Vec<&'static str>,
-    pub commands: Vec<CommandOffer>,
-    /// The screen's diagnostic record, redacted (`mantra.ui-diagnostic/v1alpha1`).
-    pub screen: serde_json::Value,
-}
-
-impl AgentRequest {
-    pub fn new(
-        question: &str,
-        screen: serde_json::Value,
-        availability: &dyn Fn(&str) -> Availability,
-    ) -> Self {
-        Self {
-            schema_version: AGENT_REQUEST_SCHEMA,
-            question: question.to_string(),
-            rules: RULES.to_vec(),
-            commands: COMMANDS
-                .iter()
-                .filter(|c| !NOT_PROPOSABLE.contains(&c.id))
-                .map(|c| {
-                    let availability = availability(c.id);
-                    CommandOffer {
-                        id: c.id,
-                        argument: c.argument,
-                        description: c.description,
-                        available: availability == Availability::Available,
-                        unavailable_because: match availability {
-                            Availability::Unavailable(why) => Some(why),
-                            Availability::Available => None,
-                        },
-                    }
-                })
-                .collect(),
-            screen,
-        }
+/// The request for one question: the screen, the commands and their availability, the session's
+/// earlier exchanges (at most [`HISTORY_LIMIT`], each text cut at [`HISTORY_TEXT_LIMIT`]
+/// characters) and what each opened artifact reports.
+pub fn request(
+    session_id: &str,
+    question: &str,
+    screen: UiDiagnostic,
+    history: &[Exchange],
+    reported: Vec<UiReportedStatus>,
+    availability: &dyn Fn(&str) -> Availability,
+) -> UiAgentRequest {
+    let kept = history.len().saturating_sub(HISTORY_LIMIT);
+    UiAgentRequest {
+        schema_version: AGENT_REQUEST_SCHEMA.to_string(),
+        session_id: session_id.to_string(),
+        question: question.to_string(),
+        rules: RULES.iter().map(|r| r.to_string()).collect(),
+        commands: COMMANDS
+            .iter()
+            .filter(|c| !NOT_PROPOSABLE.contains(&c.id))
+            .map(|c| {
+                let availability = availability(c.id);
+                UiCommandOffer {
+                    id: c.id.to_string(),
+                    argument: c.argument.map(str::to_string),
+                    description: c.description.to_string(),
+                    available: availability == Availability::Available,
+                    unavailable_because: match availability {
+                        Availability::Unavailable(why) => Some(why),
+                        Availability::Available => None,
+                    },
+                }
+            })
+            .collect(),
+        history: history[kept..].iter().map(Exchange::summary).collect(),
+        history_dropped: kept,
+        reported,
+        screen,
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Response {
-    #[serde(default)]
-    schema_version: Option<String>,
-    message: String,
-    #[serde(default)]
-    proposals: Vec<RawProposal>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawProposal {
-    command: String,
-    #[serde(default)]
-    argument: String,
-    #[serde(default)]
-    rationale: String,
+/// `text` cut at `limit` characters, and whether it was.
+fn cut(text: &str, limit: usize) -> (String, bool) {
+    match text.char_indices().nth(limit) {
+        Some((at, _)) => (text[..at].to_string(), true),
+        None => (text.to_string(), false),
+    }
 }
 
 /// Where a proposal stands.
@@ -197,16 +183,36 @@ pub struct Waiting {
     directory: PathBuf,
 }
 
+/// Stops an agent and every process it started: it runs in its own process group on Unix, so a
+/// wrapper script's children (a model's CLI, a `sleep`) end with it.
+fn stop(child: &mut Child) {
+    #[cfg(unix)]
+    {
+        // SAFETY: `kill` with a negative pid signals the process group the agent leads; it
+        // touches no memory.
+        unsafe {
+            libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL);
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 static ASKED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 impl Drop for Waiting {
+    /// An agent still running when the workspace lets it go (it ends, or the question is
+    /// dropped) is stopped: it never outlives the workspace.
     fn drop(&mut self) {
+        if matches!(self.child.try_wait(), Ok(None)) {
+            stop(&mut self.child);
+        }
         let _ = std::fs::remove_dir_all(&self.directory);
     }
 }
 
 impl Waiting {
-    pub fn start(config: &AgentConfig, request: &AgentRequest) -> Result<Self, String> {
+    pub fn start(config: &AgentConfig, request: &UiAgentRequest) -> Result<Self, String> {
         let directory = std::env::temp_dir().join(format!(
             "mantra-ui-agent-{}-{}",
             std::process::id(),
@@ -219,7 +225,13 @@ impl Waiting {
         let input = std::fs::File::open(directory.join("request.json")).map_err(io)?;
         let output = std::fs::File::create(directory.join("answer")).map_err(io)?;
         let errors = std::fs::File::create(directory.join("errors")).map_err(io)?;
-        let child = Command::new(&config.argv[0])
+        let mut command = Command::new(&config.argv[0]);
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            command.process_group(0);
+        }
+        let child = command
             .args(&config.argv[1..])
             .stdin(Stdio::from(input))
             .stdout(Stdio::from(output))
@@ -254,8 +266,7 @@ impl Waiting {
                 Some(parse_response(&out, &self.question, &self.agent))
             }
             Ok(None) if self.started.elapsed() > AGENT_TIME_LIMIT => {
-                let _ = self.child.kill();
-                let _ = self.child.wait();
+                stop(&mut self.child);
                 Some(Err(format!(
                     "the agent did not answer within {} s and was stopped",
                     AGENT_TIME_LIMIT.as_secs()
@@ -268,8 +279,7 @@ impl Waiting {
 
     /// Stops the agent; nothing it would have said is read.
     pub fn abandon(mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        stop(&mut self.child);
     }
 }
 
@@ -283,7 +293,7 @@ pub fn parse_response(bytes: &[u8], question: &str, agent: &str) -> Result<Excha
             text.chars().take(120).collect::<String>()
         ));
     };
-    let response: Response = serde_json::from_str(&text[start..=end])
+    let response: UiAgentResponse = serde_json::from_str(&text[start..=end])
         .map_err(|e| format!("the agent's answer is not a {AGENT_RESPONSE_SCHEMA}: {e}"))?;
     if let Some(version) = &response.schema_version {
         if version != AGENT_RESPONSE_SCHEMA {
@@ -324,6 +334,36 @@ pub fn parse_response(bytes: &[u8], question: &str, agent: &str) -> Result<Excha
 }
 
 impl Exchange {
+    /// The exchange as a later request's history carries it.
+    pub fn summary(&self) -> UiExchangeSummary {
+        let (question, cut_question) = cut(&self.question, HISTORY_TEXT_LIMIT);
+        let (message, cut_message) = cut(&self.message, HISTORY_TEXT_LIMIT);
+        UiExchangeSummary {
+            agent: self.agent.clone(),
+            question,
+            message,
+            truncated: cut_question || cut_message,
+            proposals: self
+                .proposals
+                .iter()
+                .map(|p| {
+                    let (status, ok) = match &p.status {
+                        ProposalStatus::Pending => ("pending", None),
+                        ProposalStatus::Accepted { ok, .. } => ("accepted", Some(*ok)),
+                        ProposalStatus::Rejected => ("rejected", None),
+                        ProposalStatus::Refused { .. } => ("refused", None),
+                    };
+                    UiProposalOutcome {
+                        command: p.command.clone(),
+                        argument: p.argument.clone(),
+                        status: status.to_string(),
+                        ok,
+                    }
+                })
+                .collect(),
+        }
+    }
+
     /// The review page.
     pub fn text(&self, availability: &dyn Fn(&str) -> Availability) -> String {
         let mut out = vec![
