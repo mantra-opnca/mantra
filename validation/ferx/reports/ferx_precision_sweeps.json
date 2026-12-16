@@ -4,197 +4,197 @@
    "case": "warfarin_laplace",
    "point": "perturbed_mode",
    "step_scale": 0.05,
-   "max_rel_hessian_error": 2.768333142743384e-07,
-   "max_abs_score_error": 1.6228547059883963e-10
+   "max_rel_hessian_error": 8.838834571659831e-07,
+   "max_abs_score_error": 2.1949740546370818e-10
   },
   {
    "case": "warfarin_laplace",
    "point": "perturbed_mode",
    "step_scale": 0.1,
-   "max_rel_hessian_error": 1.025730251795835e-07,
-   "max_abs_score_error": 7.528478720891071e-11
+   "max_rel_hessian_error": 5.424826189051154e-08,
+   "max_abs_score_error": 6.191159197079844e-11
   },
   {
    "case": "warfarin_laplace",
    "point": "perturbed_mode",
    "step_scale": 0.25,
-   "max_rel_hessian_error": 2.5109855039924648e-08,
-   "max_abs_score_error": 1.8194013027932054e-10
+   "max_rel_hessian_error": 6.493650610206065e-09,
+   "max_abs_score_error": 1.784400712404187e-10
   },
   {
    "case": "warfarin_laplace",
    "point": "perturbed_mode",
    "step_scale": 0.5,
-   "max_rel_hessian_error": 1.0034776479912817e-08,
-   "max_abs_score_error": 3.165740518398325e-09
+   "max_rel_hessian_error": 6.999525671602508e-09,
+   "max_abs_score_error": 3.1580403882236485e-09
   },
   {
    "case": "warfarin_laplace",
    "point": "perturbed_mode",
    "step_scale": 1.0,
-   "max_rel_hessian_error": 2.4932798680449562e-08,
-   "max_abs_score_error": 5.0552340745182083e-08
+   "max_rel_hessian_error": 2.41739860883549e-08,
+   "max_abs_score_error": 5.054936569557725e-08
   },
   {
    "case": "warfarin_laplace",
    "point": "perturbed_mode",
    "step_scale": 2.0,
-   "max_rel_hessian_error": 3.9315929786972877e-07,
-   "max_abs_score_error": 8.08849071253411e-07
+   "max_rel_hessian_error": 3.929759182259623e-07,
+   "max_abs_score_error": 8.088496837588277e-07
   },
   {
    "case": "warfarin_laplace",
    "point": "perturbed_mode",
    "step_scale": 4.0,
-   "max_rel_hessian_error": 6.2887907645692584e-06,
-   "max_abs_score_error": 1.2942629670535203e-05
+   "max_rel_hessian_error": 6.288702236536165e-06,
+   "max_abs_score_error": 1.294262988930465e-05
   },
   {
    "case": "warfarin_block_omega_laplace",
    "point": "perturbed_mode",
    "step_scale": 0.05,
-   "max_rel_hessian_error": 6.69404384324907e-08,
-   "max_abs_score_error": 1.2225107698033834e-10
+   "max_rel_hessian_error": 8.317045924218634e-08,
+   "max_abs_score_error": 1.3580522090749238e-10
   },
   {
    "case": "warfarin_block_omega_laplace",
    "point": "perturbed_mode",
    "step_scale": 0.1,
    "max_rel_hessian_error": 2.485496197797633e-08,
-   "max_abs_score_error": 8.617921327797842e-11
+   "max_abs_score_error": 5.42905470155067e-11
   },
   {
    "case": "warfarin_block_omega_laplace",
    "point": "perturbed_mode",
    "step_scale": 0.25,
-   "max_rel_hessian_error": 3.222892434428971e-09,
-   "max_abs_score_error": 1.85381854832245e-10
+   "max_rel_hessian_error": 2.91405184317699e-09,
+   "max_abs_score_error": 1.7908799060326516e-10
   },
   {
    "case": "warfarin_block_omega_laplace",
    "point": "perturbed_mode",
    "step_scale": 0.5,
-   "max_rel_hessian_error": 6.926137298663772e-10,
-   "max_abs_score_error": 3.2053877026608224e-09
+   "max_rel_hessian_error": 1.5065474674016156e-09,
+   "max_abs_score_error": 3.2074856575724695e-09
   },
   {
    "case": "warfarin_block_omega_laplace",
    "point": "perturbed_mode",
    "step_scale": 1.0,
-   "max_rel_hessian_error": 5.338708623745452e-09,
-   "max_abs_score_error": 5.1349078242918234e-08
+   "max_rel_hessian_error": 5.344262383729493e-09,
+   "max_abs_score_error": 5.135170068569043e-08
   },
   {
    "case": "warfarin_block_omega_laplace",
    "point": "perturbed_mode",
    "step_scale": 2.0,
-   "max_rel_hessian_error": 8.777460651818175e-08,
-   "max_abs_score_error": 8.216469904777831e-07
+   "max_rel_hessian_error": 8.775377972564345e-08,
+   "max_abs_score_error": 8.216479520419447e-07
   },
   {
    "case": "warfarin_block_omega_laplace",
    "point": "perturbed_mode",
    "step_scale": 4.0,
-   "max_rel_hessian_error": 1.4031663884326064e-06,
-   "max_abs_score_error": 1.3147454390368315e-05
+   "max_rel_hessian_error": 1.4031615287963213e-06,
+   "max_abs_score_error": 1.3147453428822656e-05
   },
   {
    "case": "three_cpt_iv",
    "point": "init_eta0",
    "step_scale": 0.05,
-   "max_rel_hessian_error": 0.03642215399257068,
-   "max_abs_score_error": 2.034840349551814e-06
+   "max_rel_hessian_error": 0.00013804772735659387,
+   "max_abs_score_error": 7.715118499618256e-08
   },
   {
    "case": "three_cpt_iv",
    "point": "init_eta0",
    "step_scale": 0.1,
-   "max_rel_hessian_error": 0.006174791711499207,
-   "max_abs_score_error": 1.7709623989503598e-06
+   "max_rel_hessian_error": 0.0001243793897174328,
+   "max_abs_score_error": 3.779518920055125e-08
   },
   {
    "case": "three_cpt_iv",
    "point": "init_eta0",
    "step_scale": 0.25,
-   "max_rel_hessian_error": 0.0018654175181987975,
-   "max_abs_score_error": 6.517533392980113e-07
+   "max_rel_hessian_error": 3.657525538380835e-05,
+   "max_abs_score_error": 8.918732419260778e-09
   },
   {
    "case": "three_cpt_iv",
    "point": "init_eta0",
    "step_scale": 0.5,
-   "max_rel_hessian_error": 0.00021801944838750753,
-   "max_abs_score_error": 1.8688461977944826e-07
+   "max_rel_hessian_error": 8.456710853921301e-06,
+   "max_abs_score_error": 5.416609383246396e-09
   },
   {
    "case": "three_cpt_iv",
    "point": "init_eta0",
    "step_scale": 1.0,
-   "max_rel_hessian_error": 5.662112176727061e-05,
-   "max_abs_score_error": 8.485068292429787e-08
+   "max_rel_hessian_error": 7.639015014992978e-07,
+   "max_abs_score_error": 1.2724740372505039e-08
   },
   {
    "case": "three_cpt_iv",
    "point": "init_eta0",
    "step_scale": 2.0,
-   "max_rel_hessian_error": 6.8115540290190186e-06,
-   "max_abs_score_error": 1.4797478797845542e-07
+   "max_rel_hessian_error": 7.25869767848053e-07,
+   "max_abs_score_error": 1.7867932911030948e-07
   },
   {
    "case": "three_cpt_iv",
    "point": "init_eta0",
    "step_scale": 4.0,
-   "max_rel_hessian_error": 6.7229865786666565e-06,
-   "max_abs_score_error": 2.867544026230462e-06
+   "max_rel_hessian_error": 3.466030368356609e-08,
+   "max_abs_score_error": 2.834271981555503e-06
   },
   {
    "case": "two_cpt_oral_cov",
    "point": "init_eta0",
    "step_scale": 0.05,
-   "max_rel_hessian_error": 0.00022670395104489727,
-   "max_abs_score_error": 2.6501197680772748e-08
+   "max_rel_hessian_error": 0.0002708871302026024,
+   "max_abs_score_error": 1.4545861404258176e-08
   },
   {
    "case": "two_cpt_oral_cov",
    "point": "init_eta0",
    "step_scale": 0.1,
-   "max_rel_hessian_error": 5.4417562256224344e-05,
-   "max_abs_score_error": 2.0566176317515783e-08
+   "max_rel_hessian_error": 9.967731096649504e-05,
+   "max_abs_score_error": 8.988308763946407e-09
   },
   {
    "case": "two_cpt_oral_cov",
    "point": "init_eta0",
    "step_scale": 0.25,
-   "max_rel_hessian_error": 1.0239628224884001e-05,
-   "max_abs_score_error": 7.049635541989119e-09
+   "max_rel_hessian_error": 2.1693999753145484e-05,
+   "max_abs_score_error": 5.156152838026173e-09
   },
   {
    "case": "two_cpt_oral_cov",
    "point": "init_eta0",
    "step_scale": 0.5,
-   "max_rel_hessian_error": 3.2891054950745513e-06,
-   "max_abs_score_error": 5.774609235231765e-09
+   "max_rel_hessian_error": 6.303525679806284e-06,
+   "max_abs_score_error": 1.8728769646259025e-09
   },
   {
    "case": "two_cpt_oral_cov",
    "point": "init_eta0",
    "step_scale": 1.0,
-   "max_rel_hessian_error": 1.3881469985115883e-06,
-   "max_abs_score_error": 2.982687874464318e-09
+   "max_rel_hessian_error": 2.041689856814064e-06,
+   "max_abs_score_error": 2.996102921315469e-09
   },
   {
    "case": "two_cpt_oral_cov",
    "point": "init_eta0",
    "step_scale": 2.0,
-   "max_rel_hessian_error": 2.0957206003924256e-07,
-   "max_abs_score_error": 4.2165765989921056e-08
+   "max_rel_hessian_error": 3.894230530395414e-07,
+   "max_abs_score_error": 4.2028432289953344e-08
   },
   {
    "case": "two_cpt_oral_cov",
    "point": "init_eta0",
    "step_scale": 4.0,
-   "max_rel_hessian_error": 1.2025064256984639e-08,
-   "max_abs_score_error": 6.787815891584614e-07
+   "max_rel_hessian_error": 3.618774035885463e-08,
+   "max_abs_score_error": 6.787411166442325e-07
   }
  ],
  "ode_solver_error": [
@@ -230,29 +230,29 @@
    "arm": "ode_tight",
    "tool": "ferx",
    "quantity": "q_at_eta",
-   "max_abs_vs_analytical": 3.5447010304778814e-07,
-   "max_rel_vs_analytical": 2.2692959855206232e-11
+   "max_abs_vs_analytical": 2.1827872842550278e-11,
+   "max_rel_vs_analytical": 6.305685227505324e-15
   },
   {
    "arm": "ode_tight",
    "tool": "ferx",
    "quantity": "score",
-   "max_abs_vs_analytical": 4.116536346949103e-06,
-   "max_rel_vs_analytical": 4.116536346949103e-06
+   "max_abs_vs_analytical": 4.188475713041752e-06,
+   "max_rel_vs_analytical": 4.188475713041752e-06
   },
   {
    "arm": "ode_tight",
    "tool": "ferx",
    "quantity": "hessian",
-   "max_abs_vs_analytical": 0.02820754161803052,
-   "max_rel_vs_analytical": 0.00025752325276103314
+   "max_abs_vs_analytical": 0.0011734279105439782,
+   "max_rel_vs_analytical": 1.7190567978086143e-05
   },
   {
    "arm": "ode_tight",
    "tool": "ferx",
    "quantity": "laplace_subject",
-   "max_abs_vs_analytical": 8.500757875395948e-09,
-   "max_rel_vs_analytical": 2.715783626027029e-09
+   "max_abs_vs_analytical": 7.716412397940076e-09,
+   "max_rel_vs_analytical": 1.202661985200704e-09
   },
   {
    "arm": "ode_as_shipped",
@@ -286,29 +286,29 @@
    "arm": "ode_as_shipped",
    "tool": "ferx",
    "quantity": "q_at_eta",
-   "max_abs_vs_analytical": 0.028632696640670474,
-   "max_rel_vs_analytical": 6.591051571147588e-05
+   "max_abs_vs_analytical": 2.1827872842550278e-11,
+   "max_rel_vs_analytical": 6.305685227505324e-15
   },
   {
    "arm": "ode_as_shipped",
    "tool": "ferx",
    "quantity": "score",
-   "max_abs_vs_analytical": 0.1176245151027615,
-   "max_rel_vs_analytical": 0.04754415936479044
+   "max_abs_vs_analytical": 4.188475713041752e-06,
+   "max_rel_vs_analytical": 4.188475713041752e-06
   },
   {
    "arm": "ode_as_shipped",
    "tool": "ferx",
    "quantity": "hessian",
-   "max_abs_vs_analytical": 124.46808174411888,
-   "max_rel_vs_analytical": 0.2057875379160496
+   "max_abs_vs_analytical": 0.0011734279105439782,
+   "max_rel_vs_analytical": 1.7190567978086143e-05
   },
   {
    "arm": "ode_as_shipped",
    "tool": "ferx",
    "quantity": "laplace_subject",
-   "max_abs_vs_analytical": 0.009932580050950435,
-   "max_rel_vs_analytical": 0.0021887709842063206
+   "max_abs_vs_analytical": 7.716412397940076e-09,
+   "max_rel_vs_analytical": 1.202661985200704e-09
   }
  ],
  "chart_fd_scatter": [
@@ -318,10 +318,10 @@
    "coordinate": "log_TVV3",
    "mantra_exact": 2.084208438120118,
    "ferx_fd_by_step": {
-    "0.0005": 2.0841792409243,
-    "0.001": 2.08421090747161,
-    "0.0025": 2.0842013451148964,
-    "0.005": 2.0841911238453767
+    "0.0005": 2.0842098902799457,
+    "0.001": 2.0842098914570784,
+    "0.0025": 2.084209890823748,
+    "0.005": 2.0842098795540664
    }
   },
   {
@@ -330,10 +330,10 @@
    "coordinate": "log_TVV1",
    "mantra_exact": -5.1779533425689115,
    "ferx_fd_by_step": {
-    "0.0005": -5.177893879936353,
-    "0.001": -5.177958302783263,
-    "0.0025": -5.177945039060698,
-    "0.005": -5.17794641055455
+    "0.0005": -5.177952823634276,
+    "0.001": -5.177952823485062,
+    "0.0025": -5.177952823410692,
+    "0.005": -5.177952823227372
    }
   }
  ]

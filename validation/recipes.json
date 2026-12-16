@@ -85,13 +85,13 @@
    "seconds": 167.9
   },
   "agq-ferx": {
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "reports": [
     "validation/agq/reports/factor_audit.json",
     "validation/agq/reports/factor_convention.json",
     "validation/ferx/reports/agq_audit.json"
    ],
-   "seconds": 283.2
+   "seconds": 161.9
   },
   "agq-first-order-nodes": {
    "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
@@ -697,14 +697,14 @@
    "seconds": 8.9
   },
   "ferx-efficiency": {
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "reports": [
     "validation/ferx/reports/efficiency.json"
    ],
-   "seconds": 33.2
+   "seconds": 48.3
   },
   "ferx-fixed-point": {
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "reports": [
     "validation/agq/reports/factor_convention.json",
     "validation/ferx/reports/agq_audit.json",
@@ -743,7 +743,7 @@
     "validation/ferx/reports/warfarin_ode_laplace_as_shipped.rows.jsonl",
     "validation/ferx/reports/warfarin_ss_prehistory.rows.jsonl"
    ],
-   "seconds": 1637.2
+   "seconds": 699.9
   },
   "ferx-lower-laplace-calibration": {
    "head": "59ba9e6d75f8316ea1ad3f40855017f5eef6a5e1",
@@ -771,11 +771,11 @@
    "seconds": 18.3
   },
   "ferx-lower-laplace-timing": {
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "reports": [
     "validation/ferx/reports/lower_laplace_timing.json"
    ],
-   "seconds": 269.5
+   "seconds": 827.8
   },
   "ferx-objective-decomposition": {
    "head": "3aa2c619b16794739ec4cb77c7fda2b6ab065c6f",
@@ -786,18 +786,18 @@
    "seconds": 2.2
   },
   "ferx-optimizer-benchmark": {
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "reports": [
     "validation/ferx/reports/optimizer_benchmark.json"
    ],
-   "seconds": 860.5
+   "seconds": 846.4
   },
   "ferx-parallel-benchmark": {
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "reports": [
     "validation/ferx/reports/parallel_efficiency.json"
    ],
-   "seconds": 435.8
+   "seconds": 1317.2
   },
   "first-order-cost": {
    "head": "55b4c22c948f809b5b9e688af28308838789cc30",

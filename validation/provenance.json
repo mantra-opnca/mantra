@@ -85,15 +85,15 @@
    "working_tree_dirty": false
   },
   "validation/agq/reports/factor_audit.json": {
-   "finished": "2026-10-17T08:40:11Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-12-16T22:51:24Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "agq-ferx",
    "working_tree_dirty": false
   },
   "validation/agq/reports/factor_convention.json": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
-   "recipe": "ferx-fixed-point",
+   "finished": "2026-12-16T22:51:24Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
+   "recipe": "agq-ferx",
    "working_tree_dirty": false
   },
   "validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_smoke.json": {
@@ -835,14 +835,14 @@
    "working_tree_dirty": false
   },
   "validation/ferx/reports/agq_audit.json": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
-   "recipe": "ferx-fixed-point",
+   "finished": "2026-12-16T22:51:24Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
+   "recipe": "agq-ferx",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/bloq_oracle.json": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
@@ -1027,26 +1027,26 @@
    "working_tree_dirty": false
   },
   "validation/ferx/reports/dose_rate_mixed.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/efficiency.json": {
-   "finished": "2026-10-17T13:19:58Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "finished": "2026-12-16T21:58:49Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-efficiency",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/ferx_fixed_point_report.json": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/ferx_precision_sweeps.json": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
@@ -1057,200 +1057,200 @@
    "working_tree_dirty": false
   },
   "validation/ferx/reports/iov_gradient_diagnostic.json": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/lower_laplace_timing.json": {
-   "finished": "2026-10-28T22:38:08Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T22:12:37Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-lower-laplace-timing",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/mm_ode_oracle.json": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/mm_oral_ode.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/mm_oral_ode_default_solver.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/one_cpt_infusion.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/one_cpt_iv_bolus.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/optimizer_benchmark.json": {
-   "finished": "2026-10-17T12:31:52Z",
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "finished": "2026-12-16T22:26:44Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-optimizer-benchmark",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/oral_with_lagtime.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/oral_with_lagtime_additive.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/oral_with_lagtime_excluded.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/parallel_efficiency.json": {
-   "finished": "2026-10-17T12:39:08Z",
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "finished": "2026-12-16T22:48:41Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-parallel-benchmark",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/pkpd_two_endpoint.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/reset_iv_washout.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/ss_oral_q24_prehistory.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/ss_oral_q24_prehistory_upstream_init.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/three_cpt_iv.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/tier0_random_slope.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/two_cpt_iv.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/two_cpt_oral_cov.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/warfarin_addl.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/warfarin_block_omega_laplace.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/warfarin_bloq.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/warfarin_bloq_f25.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/warfarin_bloq_f40.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/warfarin_iov.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/warfarin_iov_block_kappa.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/warfarin_iov_bloq.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/warfarin_iov_uneven.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/warfarin_laplace.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/warfarin_ode_laplace.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/warfarin_ode_laplace_as_shipped.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/warfarin_ss_prehistory.rows.jsonl": {
-   "finished": "2026-10-28T23:05:26Z",
-   "head": "c28d942ab1f7eae9f21d5016331aa5eb93f3c803",
+   "finished": "2026-12-16T21:58:01Z",
+   "head": "5eeefbeb3ea87b60963241a85153da25e458e4a0",
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },

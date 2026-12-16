@@ -13,7 +13,7 @@
      "max_abs_subject_error": 0.0005861891453982082,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.001407583,
+     "seconds": 0.001101584,
      "subject_errors": {
       "1": 0.0004463623551771434,
       "10": 0.0005861891453982082,
@@ -36,7 +36,7 @@
      "max_abs_subject_error": 0.00036707326465545975,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.004211792,
+     "seconds": 0.006017875,
      "subject_errors": {
       "1": 0.0001065184165973676,
       "10": 0.00036707326465545975,
@@ -59,7 +59,7 @@
      "max_abs_subject_error": 1.8333646032431261e-06,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.003980042,
+     "seconds": 0.00309975,
      "subject_errors": {
       "1": 2.5655531388224517e-07,
       "10": 1.8333646032431261e-06,
@@ -82,7 +82,7 @@
      "max_abs_subject_error": 8.667200290801702e-10,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.003286916,
+     "seconds": 0.003230459,
      "subject_errors": {
       "1": 2.4055424319158192e-11,
       "10": 8.667200290801702e-10,
@@ -110,11 +110,11 @@
    "mantra_laplace_total": 1.7075431303224171,
    "mantra_total_error": 0.004706297601506648,
    "ferx_total_error": {
-    "laplace_exact_hessian_n1": 0.004717724996320172,
-    "agq_exact_hessian_n3": 0.0035614749930577005,
-    "agq_exact_hessian_n5": 1.4027746553679776e-05,
-    "agq_exact_hessian_n9": 6.983066569432594e-09,
-    "laplace_exact_hessian_n1_jitter_removed": 0.004706297143679095
+    "laplace_exact_hessian_n1": 0.0047062968976891995,
+    "agq_exact_hessian_n3": 0.0035614685165032967,
+    "agq_exact_hessian_n5": 1.4027732200716514e-05,
+    "agq_exact_hessian_n9": 6.982981304304303e-09,
+    "laplace_exact_hessian_n1_jitter_removed": 0.0047062968976891995
    },
    "max_abs_subject_laplace_error": 0.0005861891453982082,
    "subjects": [
@@ -202,7 +202,7 @@
      "max_abs_subject_error": 0.0005882918428348205,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.00136025,
+     "seconds": 0.001134209,
      "subject_errors": {
       "1": 0.00044698742689419646,
       "10": 0.0005882918428348205,
@@ -225,7 +225,7 @@
      "max_abs_subject_error": 0.0003689278690792719,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.004300583,
+     "seconds": 0.002215208,
      "subject_errors": {
       "1": 0.00010661679475632013,
       "10": 0.0003689278690792719,
@@ -248,7 +248,7 @@
      "max_abs_subject_error": 1.8486274360185462e-06,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.002976917,
+     "seconds": 0.002788459,
      "subject_errors": {
       "1": 2.5713610085631444e-07,
       "10": 1.8486274360185462e-06,
@@ -271,7 +271,7 @@
      "max_abs_subject_error": 8.793463734946272e-10,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.003539458,
+     "seconds": 0.00396325,
      "subject_errors": {
       "1": 2.4165558443201007e-11,
       "10": 8.793463734946272e-10,
@@ -299,11 +299,11 @@
    "mantra_laplace_total": 6.06482496703359,
    "mantra_total_error": 0.004715214645313104,
    "ferx_total_error": {
-    "laplace_exact_hessian_n1": 0.0047266377764803025,
-    "agq_exact_hessian_n3": 0.003566506336364128,
-    "agq_exact_hessian_n5": 1.4069754053380734e-05,
-    "agq_exact_hessian_n9": 7.014273606387178e-09,
-    "laplace_exact_hessian_n1_jitter_removed": 0.004715211256177909
+    "laplace_exact_hessian_n1": 0.004715213798002438,
+    "agq_exact_hessian_n3": 0.0035664998533011527,
+    "agq_exact_hessian_n5": 1.4069741093081234e-05,
+    "agq_exact_hessian_n9": 7.014131497840026e-09,
+    "laplace_exact_hessian_n1_jitter_removed": 0.004715213798002438
    },
    "max_abs_subject_laplace_error": 0.0005882918428348205,
    "subjects": [
@@ -391,7 +391,7 @@
      "max_abs_subject_error": 0.048993031592151404,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.001427416,
+     "seconds": 0.001120583,
      "subject_errors": {
       "1": 0.03880335283418379,
       "10": 0.048993031592151404,
@@ -414,7 +414,7 @@
      "max_abs_subject_error": 0.032731558152324425,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.003672708,
+     "seconds": 0.002519875,
      "subject_errors": {
       "1": 0.015079882404169354,
       "10": 0.032731558152324425,
@@ -437,7 +437,7 @@
      "max_abs_subject_error": 0.00959182408390813,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.004035333,
+     "seconds": 0.002995833,
      "subject_errors": {
       "1": 0.0030686281683101058,
       "10": 0.00959182408390813,
@@ -460,7 +460,7 @@
      "max_abs_subject_error": 0.0015957347669806055,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.003291209,
+     "seconds": 0.002859791,
      "subject_errors": {
       "1": 0.0003266515724691388,
       "10": 0.0015957347669806055,
@@ -488,11 +488,11 @@
    "mantra_laplace_total": -16.849236313158315,
    "mantra_total_error": 0.40521755384785507,
    "ferx_total_error": {
-    "laplace_exact_hessian_n1": 0.4052289446711299,
-    "agq_exact_hessian_n3": 0.31211614610372607,
-    "agq_exact_hessian_n5": 0.07750700300532998,
-    "agq_exact_hessian_n9": 0.010117452477324207,
-    "laplace_exact_hessian_n1_jitter_removed": 0.405217466396671
+    "laplace_exact_hessian_n1": 0.40521748438471406,
+    "agq_exact_hessian_n3": 0.3121156650626844,
+    "agq_exact_hessian_n5": 0.0775069308869476,
+    "agq_exact_hessian_n9": 0.010117419604064537,
+    "laplace_exact_hessian_n1_jitter_removed": 0.40521748438471406
    },
    "max_abs_subject_laplace_error": 0.048993031592151404,
    "subjects": [
@@ -580,7 +580,7 @@
      "max_abs_subject_error": 0.004735733461533886,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.001310584,
+     "seconds": 0.0014725,
      "subject_errors": {
       "1": 0.0010894837174757477,
       "10": 0.0006942603203428099,
@@ -603,7 +603,7 @@
      "max_abs_subject_error": 0.0027279208230819307,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.009050834,
+     "seconds": 0.006530292,
      "subject_errors": {
       "1": 0.0005530584138639938,
       "10": 0.0002991848373348205,
@@ -626,7 +626,7 @@
      "max_abs_subject_error": 8.554628638357542e-05,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.005340292,
+     "seconds": 0.006739292,
      "subject_errors": {
       "1": 2.797445466384829e-06,
       "10": 6.79101681555494e-07,
@@ -649,7 +649,7 @@
      "max_abs_subject_error": 5.753612146719433e-07,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.013534,
+     "seconds": 0.007964,
      "subject_errors": {
       "1": 2.160451373356409e-09,
       "10": 1.667253002324287e-10,
@@ -677,11 +677,11 @@
    "mantra_laplace_total": 9.78506649211516,
    "mantra_total_error": 0.012251102738227715,
    "ferx_total_error": {
-    "laplace_exact_hessian_n1": 0.012278409232491683,
-    "agq_exact_hessian_n3": 0.005941856651274335,
-    "agq_exact_hessian_n5": 8.055107886484336e-05,
-    "agq_exact_hessian_n9": 3.9632354109642165e-07,
-    "laplace_exact_hessian_n1_jitter_removed": 0.0122511041245712
+    "laplace_exact_hessian_n1": 0.012251102494330368,
+    "agq_exact_hessian_n3": 0.0059418243963857975,
+    "agq_exact_hessian_n5": 8.055073234736199e-05,
+    "agq_exact_hessian_n9": 3.963135082329927e-07,
+    "laplace_exact_hessian_n1_jitter_removed": 0.012251102494330368
    },
    "max_abs_subject_laplace_error": 0.004735733461533886,
    "subjects": [
@@ -769,7 +769,7 @@
      "max_abs_subject_error": 0.004928615223752875,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.001045625,
+     "seconds": 0.001265125,
      "subject_errors": {
       "1": 0.0010927054111289358,
       "10": 0.0006956573508856145,
@@ -792,7 +792,7 @@
      "max_abs_subject_error": 0.0028187459167092754,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.007916208,
+     "seconds": 0.006312917,
      "subject_errors": {
       "1": 0.0005532660363325448,
       "10": 0.0002979839258916428,
@@ -815,7 +815,7 @@
      "max_abs_subject_error": 9.220657041630886e-05,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.004924625,
+     "seconds": 0.006017875,
      "subject_errors": {
       "1": 2.8068397277536405e-06,
       "10": 6.751248537995025e-07,
@@ -838,7 +838,7 @@
      "max_abs_subject_error": 6.558602567707794e-07,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.017043042,
+     "seconds": 0.009358125,
      "subject_errors": {
       "1": 2.167388046814267e-09,
       "10": 1.652686876241205e-10,
@@ -866,11 +866,11 @@
    "mantra_laplace_total": 6.453173112878267,
    "mantra_total_error": 0.012462195509818308,
    "ferx_total_error": {
-    "laplace_exact_hessian_n1": 0.012489614617422262,
-    "agq_exact_hessian_n3": 0.006041219805084097,
-    "agq_exact_hessian_n5": 8.658484163959201e-05,
-    "agq_exact_hessian_n9": 4.5926302050247614e-07,
-    "laplace_exact_hessian_n1_jitter_removed": 0.012462191696627656
+    "laplace_exact_hessian_n1": 0.012462195009064203,
+    "agq_exact_hessian_n3": 0.006041187003262394,
+    "agq_exact_hessian_n5": 8.658446793674557e-05,
+    "agq_exact_hessian_n9": 4.5925163760784926e-07,
+    "laplace_exact_hessian_n1_jitter_removed": 0.012462195009064203
    },
    "max_abs_subject_laplace_error": 0.004928615223752875,
    "subjects": [
@@ -958,7 +958,7 @@
      "max_abs_subject_error": 0.20811005636335622,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.000908875,
+     "seconds": 0.0014365,
      "subject_errors": {
       "1": 0.10591685052241928,
       "10": 0.06085957812453202,
@@ -981,7 +981,7 @@
      "max_abs_subject_error": 0.1519808998413268,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.008775208,
+     "seconds": 0.005567333,
      "subject_errors": {
       "1": 0.06973820186634683,
       "10": 0.03580427139378628,
@@ -1004,7 +1004,7 @@
      "max_abs_subject_error": 0.07533577661761726,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.005227667,
+     "seconds": 0.005671917,
      "subject_errors": {
       "1": 0.026260699944860022,
       "10": 0.006955155175916161,
@@ -1027,7 +1027,7 @@
      "max_abs_subject_error": 0.021813190352542478,
      "evaluated_subjects": 10,
      "failed_subjects": 0,
-     "seconds": 0.01223075,
+     "seconds": 0.00826825,
      "subject_errors": {
       "1": 0.008821596474408722,
       "10": 0.0007133216916699325,
@@ -1055,11 +1055,11 @@
    "mantra_laplace_total": 178.51901207636175,
    "mantra_total_error": 0.9051640621999297,
    "ferx_total_error": {
-    "laplace_exact_hessian_n1": 0.9051886444069055,
-    "agq_exact_hessian_n3": 0.5401255947598429,
-    "agq_exact_hessian_n5": 0.17045501240266958,
-    "agq_exact_hessian_n9": 0.0395200691816342,
-    "laplace_exact_hessian_n1_jitter_removed": 0.905163836472866
+    "laplace_exact_hessian_n1": 0.9051638326660623,
+    "agq_exact_hessian_n3": 0.5401238039790144,
+    "agq_exact_hessian_n5": 0.1704545861097415,
+    "agq_exact_hessian_n9": 0.03951991152192136,
+    "laplace_exact_hessian_n1_jitter_removed": 0.9051638326660623
    },
    "max_abs_subject_laplace_error": 0.20811005636335622,
    "subjects": [
@@ -1147,7 +1147,7 @@
      "max_abs_subject_error": 0.0016583849342026724,
      "evaluated_subjects": 20,
      "failed_subjects": 0,
-     "seconds": 0.023959834,
+     "seconds": 0.020749,
      "subject_errors": {
       "1": 0.00160654492535528,
       "10": 0.0009268121310137545,
@@ -1180,7 +1180,7 @@
      "max_abs_subject_error": 0.0003266159715487049,
      "evaluated_subjects": 20,
      "failed_subjects": 0,
-     "seconds": 0.093503583,
+     "seconds": 0.080505166,
      "subject_errors": {
       "1": 0.00029435034140945504,
       "10": 0.00014351426209469054,
@@ -1213,7 +1213,7 @@
      "max_abs_subject_error": 2.792544650631612e-06,
      "evaluated_subjects": 20,
      "failed_subjects": 0,
-     "seconds": 0.144564334,
+     "seconds": 0.132207208,
      "subject_errors": {
       "1": 1.9421073531589172e-06,
       "10": -2.942435752828487e-07,
@@ -1246,7 +1246,7 @@
      "max_abs_subject_error": 3.082308776214404e-06,
      "evaluated_subjects": 20,
      "failed_subjects": 0,
-     "seconds": 0.363164875,
+     "seconds": 0.329795083,
      "subject_errors": {
       "1": 8.787112726338364e-08,
       "10": -7.786414712995793e-07,
@@ -1284,11 +1284,11 @@
    "mantra_laplace_total": 243.68768265837528,
    "mantra_total_error": 0.027198136977119702,
    "ferx_total_error": {
-    "laplace_exact_hessian_n1": 0.02729568804195992,
-    "agq_exact_hessian_n3": 0.018140983807512612,
-    "agq_exact_hessian_n5": 0.0001689580234085497,
-    "agq_exact_hessian_n9": 2.5472698439443775e-07,
-    "laplace_exact_hessian_n1_jitter_removed": 0.02720248066296449
+    "laplace_exact_hessian_n1": 0.027202288031446642,
+    "agq_exact_hessian_n3": 0.018140885947275365,
+    "agq_exact_hessian_n5": 0.00016895697146424027,
+    "agq_exact_hessian_n9": 2.5471968001511414e-07,
+    "laplace_exact_hessian_n1_jitter_removed": 0.027202288031446642
    },
    "max_abs_subject_laplace_error": 0.0016583849342026724,
    "subjects": [
@@ -1446,7 +1446,7 @@
      "max_abs_subject_error": 0.001658879936190516,
      "evaluated_subjects": 20,
      "failed_subjects": 0,
-     "seconds": 0.027360583,
+     "seconds": 0.023121042,
      "subject_errors": {
       "1": 0.0016079698038087287,
       "10": 0.0009265092029933086,
@@ -1479,7 +1479,7 @@
      "max_abs_subject_error": 0.0003266704307165469,
      "evaluated_subjects": 20,
      "failed_subjects": 0,
-     "seconds": 0.091698584,
+     "seconds": 0.078201625,
      "subject_errors": {
       "1": 0.0002945483395304649,
       "10": 0.00014332393607219274,
@@ -1512,7 +1512,7 @@
      "max_abs_subject_error": 2.7886030729007416e-06,
      "evaluated_subjects": 20,
      "failed_subjects": 0,
-     "seconds": 0.147808958,
+     "seconds": 0.137929958,
      "subject_errors": {
       "1": 1.9455812054758326e-06,
       "10": -2.960057123857496e-07,
@@ -1545,7 +1545,7 @@
      "max_abs_subject_error": 3.0847481120588327e-06,
      "evaluated_subjects": 20,
      "failed_subjects": 0,
-     "seconds": 0.343878666,
+     "seconds": 0.329855875,
      "subject_errors": {
       "1": 8.886903657412404e-08,
       "10": -7.797212475679771e-07,
@@ -1583,11 +1583,11 @@
    "mantra_laplace_total": 265.5502748419344,
    "mantra_total_error": 0.02720772987760256,
    "ferx_total_error": {
-    "laplace_exact_hessian_n1": 0.027305315177329703,
-    "agq_exact_hessian_n3": 0.018144499970162542,
-    "agq_exact_hessian_n5": 0.00016901809834735104,
-    "agq_exact_hessian_n9": 2.5480073873040965e-07,
-    "laplace_exact_hessian_n1_jitter_removed": 0.027212010239679785
+    "laplace_exact_hessian_n1": 0.027212019714113467,
+    "agq_exact_hessian_n3": 0.018144402636778523,
+    "agq_exact_hessian_n5": 0.00016901738524666143,
+    "agq_exact_hessian_n9": 2.5479363330305205e-07,
+    "laplace_exact_hessian_n1_jitter_removed": 0.027212019714113467
    },
    "max_abs_subject_laplace_error": 0.001658879936190516,
    "subjects": [
@@ -1745,7 +1745,7 @@
      "max_abs_subject_error": 0.11020881646572889,
      "evaluated_subjects": 20,
      "failed_subjects": 0,
-     "seconds": 0.020605667,
+     "seconds": 0.021208834,
      "subject_errors": {
       "1": 0.10586095724978506,
       "10": 0.05742191798433094,
@@ -1778,7 +1778,7 @@
      "max_abs_subject_error": 0.053884532716200084,
      "evaluated_subjects": 20,
      "failed_subjects": 0,
-     "seconds": 0.083685375,
+     "seconds": 0.0770255,
      "subject_errors": {
       "1": 0.04692356127269903,
       "10": 0.018749937257768856,
@@ -1811,7 +1811,7 @@
      "max_abs_subject_error": 0.02007631908956853,
      "evaluated_subjects": 20,
      "failed_subjects": 0,
-     "seconds": 0.137748542,
+     "seconds": 0.146336583,
      "subject_errors": {
       "1": 0.015520671795211882,
       "10": 0.004086888471686478,
@@ -1844,7 +1844,7 @@
      "max_abs_subject_error": 0.005699179186407832,
      "evaluated_subjects": 20,
      "failed_subjects": 0,
-     "seconds": 0.331948625,
+     "seconds": 0.33941325,
      "subject_errors": {
       "1": 0.003460425488299279,
       "10": 0.00048490890967922695,
@@ -1882,11 +1882,11 @@
    "mantra_laplace_total": 326.05745481977607,
    "mantra_total_error": 1.7504739309629258,
    "ferx_total_error": {
-    "laplace_exact_hessian_n1": 1.750561501869754,
-    "agq_exact_hessian_n3": 1.227538008531269,
-    "agq_exact_hessian_n5": 0.4719049659584016,
-    "agq_exact_hessian_n9": 0.11583017604158385,
-    "laplace_exact_hessian_n1_jitter_removed": 1.7504740125116882
+    "laplace_exact_hessian_n1": 1.7504740962880874,
+    "agq_exact_hessian_n3": 1.2275339940339904,
+    "agq_exact_hessian_n5": 0.4719034801951807,
+    "agq_exact_hessian_n9": 0.11582981503175915,
+    "laplace_exact_hessian_n1_jitter_removed": 1.7504740962880874
    },
    "max_abs_subject_laplace_error": 0.11020881646572889,
    "subjects": [

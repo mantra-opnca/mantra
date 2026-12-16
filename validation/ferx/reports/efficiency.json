@@ -16,16 +16,16 @@
    "tool": "mantra",
    "measure": "objective",
    "repeats": 5,
-   "setup_seconds": 0.00070725,
-   "objective_cold_seconds": 0.0009645,
-   "objective_warm_seconds": 0.000778958,
+   "setup_seconds": 0.001123167,
+   "objective_cold_seconds": 0.001059042,
+   "objective_warm_seconds": 0.000854541,
    "mode_solve_cold_seconds": null,
    "mode_solve_warm_seconds": null,
-   "gradient_seconds": 0.0019065,
-   "observed_hessian_seconds": 0.006708792,
-   "process_wall_seconds": 0.010463333000000019,
+   "gradient_seconds": 0.00213375,
+   "observed_hessian_seconds": 0.006738125,
+   "process_wall_seconds": 0.011275999946519732,
    "process_cpu_seconds": 0.0,
-   "peak_rss_bytes": 6832128,
+   "peak_rss_bytes": 8945664,
    "null_reasons": {
     "mode_solve_*": "the conditional-mode solves are inside one public population call; no separate entry point"
    }
@@ -35,16 +35,16 @@
    "tool": "ferx",
    "measure": "objective",
    "repeats": 5,
-   "setup_seconds": 0.006308792,
-   "objective_cold_seconds": 0.003454959,
-   "objective_warm_seconds": 0.003424458,
-   "mode_solve_cold_seconds": 0.00332075,
-   "mode_solve_warm_seconds": 0.003373708,
+   "setup_seconds": 0.002099125,
+   "objective_cold_seconds": 0.0024795,
+   "objective_warm_seconds": 0.0008826670000000001,
+   "mode_solve_cold_seconds": 0.00223825,
+   "mode_solve_warm_seconds": 0.000800709,
    "gradient_seconds": null,
    "observed_hessian_seconds": null,
-   "process_wall_seconds": 0.026003291000000095,
-   "process_cpu_seconds": 0.02,
-   "peak_rss_bytes": 8749056,
+   "process_wall_seconds": 0.013902249978855252,
+   "process_cpu_seconds": 0.0,
+   "peak_rss_bytes": 13107200,
    "null_reasons": {
     "gradient_seconds": "FeRx exposes no public population gradient",
     "observed_hessian_seconds": "FeRx exposes no public observed Hessian"
@@ -55,34 +55,34 @@
    "tool": "mantra",
    "measure": "simulate_250_replicates",
    "repeats": 5,
-   "process_wall_seconds": 0.02432716700000004,
-   "process_cpu_seconds": 0.01,
-   "peak_rss_bytes": 35717120
+   "process_wall_seconds": 0.031491040950641036,
+   "process_cpu_seconds": 0.02,
+   "peak_rss_bytes": 46120960
   },
   {
    "case": "warfarin_laplace",
    "tool": "ferx",
    "measure": "simulate_250_replicates",
    "repeats": 5,
-   "process_wall_seconds": 0.038081083999999876,
+   "process_wall_seconds": 0.03177900006994605,
    "process_cpu_seconds": 0.02,
-   "peak_rss_bytes": 57196544
+   "peak_rss_bytes": 60342272
   },
   {
    "case": "two_cpt_iv",
    "tool": "mantra",
    "measure": "objective",
    "repeats": 5,
-   "setup_seconds": 0.000684833,
-   "objective_cold_seconds": 0.002764292,
-   "objective_warm_seconds": 0.002613709,
+   "setup_seconds": 0.001233167,
+   "objective_cold_seconds": 0.003556167,
+   "objective_warm_seconds": 0.0032335,
    "mode_solve_cold_seconds": null,
    "mode_solve_warm_seconds": null,
-   "gradient_seconds": 0.009226833,
-   "observed_hessian_seconds": 0.040593875,
-   "process_wall_seconds": 0.01609945899999987,
+   "gradient_seconds": 0.01133475,
+   "observed_hessian_seconds": 0.054205541,
+   "process_wall_seconds": 0.020609833067283034,
    "process_cpu_seconds": 0.01,
-   "peak_rss_bytes": 7667712,
+   "peak_rss_bytes": 9879552,
    "null_reasons": {
     "mode_solve_*": "the conditional-mode solves are inside one public population call; no separate entry point"
    }
@@ -92,54 +92,54 @@
    "tool": "ferx",
    "measure": "objective",
    "repeats": 5,
-   "setup_seconds": 0.006427708,
-   "objective_cold_seconds": 0.008587417,
-   "objective_warm_seconds": 0.008500668,
-   "mode_solve_cold_seconds": 0.008435792,
-   "mode_solve_warm_seconds": 0.008396334,
+   "setup_seconds": 0.001987958,
+   "objective_cold_seconds": 0.004130375,
+   "objective_warm_seconds": 0.001632333,
+   "mode_solve_cold_seconds": 0.003792125,
+   "mode_solve_warm_seconds": 0.001521417,
    "gradient_seconds": null,
    "observed_hessian_seconds": null,
-   "process_wall_seconds": 0.0454946249999999,
+   "process_wall_seconds": 0.017505832947790623,
+   "process_cpu_seconds": 0.01,
+   "peak_rss_bytes": 13598720,
+   "null_reasons": {
+    "gradient_seconds": "FeRx exposes no public population gradient",
+    "observed_hessian_seconds": "FeRx exposes no public observed Hessian"
+   }
+  },
+  {
+   "case": "two_cpt_iv",
+   "tool": "mantra",
+   "measure": "simulate_250_replicates",
+   "repeats": 5,
+   "process_wall_seconds": 0.05660691694356501,
    "process_cpu_seconds": 0.04,
-   "peak_rss_bytes": 8863744,
-   "null_reasons": {
-    "gradient_seconds": "FeRx exposes no public population gradient",
-    "observed_hessian_seconds": "FeRx exposes no public observed Hessian"
-   }
-  },
-  {
-   "case": "two_cpt_iv",
-   "tool": "mantra",
-   "measure": "simulate_250_replicates",
-   "repeats": 5,
-   "process_wall_seconds": 0.04310249999999982,
-   "process_cpu_seconds": 0.03,
-   "peak_rss_bytes": 46956544
+   "peak_rss_bytes": 56918016
   },
   {
    "case": "two_cpt_iv",
    "tool": "ferx",
    "measure": "simulate_250_replicates",
    "repeats": 5,
-   "process_wall_seconds": 0.04209754099999996,
-   "process_cpu_seconds": 0.03,
-   "peak_rss_bytes": 76955648
+   "process_wall_seconds": 0.04317012499086559,
+   "process_cpu_seconds": 0.02,
+   "peak_rss_bytes": 81903616
   },
   {
    "case": "mm_oral_ode",
    "tool": "mantra",
    "measure": "objective",
    "repeats": 5,
-   "setup_seconds": 0.00093175,
-   "objective_cold_seconds": 0.159297417,
-   "objective_warm_seconds": 0.158778875,
+   "setup_seconds": 0.001617584,
+   "objective_cold_seconds": 0.170160583,
+   "objective_warm_seconds": 0.168149959,
    "mode_solve_cold_seconds": null,
    "mode_solve_warm_seconds": null,
-   "gradient_seconds": 0.220746291,
-   "observed_hessian_seconds": 0.396013292,
-   "process_wall_seconds": 0.6409284590000004,
-   "process_cpu_seconds": 0.63,
-   "peak_rss_bytes": 8339456,
+   "gradient_seconds": 0.238966167,
+   "observed_hessian_seconds": 0.4292325,
+   "process_wall_seconds": 0.6842140420340002,
+   "process_cpu_seconds": 0.67,
+   "peak_rss_bytes": 11010048,
    "null_reasons": {
     "mode_solve_*": "the conditional-mode solves are inside one public population call; no separate entry point"
    }
@@ -149,16 +149,16 @@
    "tool": "ferx",
    "measure": "objective",
    "repeats": 5,
-   "setup_seconds": 0.006901334,
-   "objective_cold_seconds": 0.181867291,
-   "objective_warm_seconds": 0.181798917,
-   "mode_solve_cold_seconds": 0.17747875,
-   "mode_solve_warm_seconds": 0.17729075,
+   "setup_seconds": 0.002181417,
+   "objective_cold_seconds": 0.048025208,
+   "objective_warm_seconds": 0.036938334,
+   "mode_solve_cold_seconds": 0.045377083,
+   "mode_solve_warm_seconds": 0.034940667,
    "gradient_seconds": null,
    "observed_hessian_seconds": null,
-   "process_wall_seconds": 0.7396110420000017,
-   "process_cpu_seconds": 0.73,
-   "peak_rss_bytes": 10403840,
+   "process_wall_seconds": 0.16777483304031193,
+   "process_cpu_seconds": 0.16,
+   "peak_rss_bytes": 16334848,
    "null_reasons": {
     "gradient_seconds": "FeRx exposes no public population gradient",
     "observed_hessian_seconds": "FeRx exposes no public observed Hessian"
@@ -169,18 +169,18 @@
    "tool": "mantra",
    "measure": "simulate_250_replicates",
    "repeats": 5,
-   "process_wall_seconds": 1.612198375000002,
-   "process_cpu_seconds": 1.59,
-   "peak_rss_bytes": 60538880
+   "process_wall_seconds": 1.724890457931906,
+   "process_cpu_seconds": 1.7,
+   "peak_rss_bytes": 71860224
   },
   {
    "case": "mm_oral_ode",
    "tool": "ferx",
    "measure": "simulate_250_replicates",
    "repeats": 5,
-   "process_wall_seconds": 0.922214499999999,
-   "process_cpu_seconds": 0.9,
-   "peak_rss_bytes": 92176384
+   "process_wall_seconds": 0.36284379195421934,
+   "process_cpu_seconds": 0.34,
+   "peak_rss_bytes": 98369536
   }
  ]
 }

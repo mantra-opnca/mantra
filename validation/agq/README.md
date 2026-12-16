@@ -146,7 +146,7 @@ each tool's own reported error:
 |---|---|---|---|---|---|---|
 | `one_cpt_iv_bolus` | init | 3 | +1.594e-03 | +1.594e-03 | +3.561e-03 | +3.562e-03 |
 | `one_cpt_iv_bolus` | init | 5 | +5.551e-06 | +5.552e-06 | +1.403e-05 | +1.403e-05 |
-| `one_cpt_iv_bolus` | init | 9 | +1.656e-09 | +1.657e-09 | +6.983e-09 | +6.987e-09 |
+| `one_cpt_iv_bolus` | init | 9 | +1.657e-09 | +1.657e-09 | +6.983e-09 | +6.987e-09 |
 | `one_cpt_iv_bolus` | weak_data | 3 | +1.859e-01 | +1.859e-01 | +3.121e-01 | +3.121e-01 |
 | `one_cpt_iv_bolus` | weak_data | 5 | +4.283e-02 | +4.284e-02 | +7.751e-02 | +7.751e-02 |
 | `one_cpt_iv_bolus` | weak_data | 9 | +5.483e-03 | +5.484e-03 | +1.012e-02 | +1.012e-02 |

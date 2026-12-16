@@ -71,7 +71,7 @@
    "method": "bdf",
    "point": "perturbed_eta0",
    "max_relative_error_of_q": 2.480716768714057e-05,
-   "wall_seconds": 0.25
+   "wall_seconds": 0.28
   },
   {
    "method": "tsit45",
@@ -83,7 +83,7 @@
    "method": "tsit45",
    "point": "perturbed_eta0",
    "max_relative_error_of_q": 2.7238315162093116e-07,
-   "wall_seconds": 0.17
+   "wall_seconds": 0.18
   },
   {
    "method": "esdirk34",
@@ -95,19 +95,19 @@
    "method": "esdirk34",
    "point": "perturbed_eta0",
    "max_relative_error_of_q": 3.750703398157e-05,
-   "wall_seconds": 1.53
+   "wall_seconds": 1.55
   },
   {
    "method": "rodas4",
    "point": "init_eta0",
    "max_relative_error_of_q": 2.8761313094826026e-07,
-   "wall_seconds": 7.37
+   "wall_seconds": 7.89
   },
   {
    "method": "rodas4",
    "point": "perturbed_eta0",
    "max_relative_error_of_q": 2.5155963722662294e-07,
-   "wall_seconds": 7.43
+   "wall_seconds": 7.81
   }
  ],
  "subjects": [
