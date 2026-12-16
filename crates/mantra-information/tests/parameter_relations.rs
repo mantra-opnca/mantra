@@ -418,6 +418,121 @@ fn a_residual_relation_folds_exactly_onto_its_source_and_auxiliary() {
     }
 }
 
+/// The expected-curvature closure (issue #222) folds a residual relation's dependent as the exact
+/// closure does: its value is the engine's `LaplaceExpectedCurvatureContinuous` objective, its
+/// gradient central differences of that objective, and its residual block central differences of
+/// its gradient. A fold that left the dependent's local jet on its own slot, or dropped the
+/// relation's curvature (`lambda''`, nonzero for `ge`), moves the source's and auxiliary's entries.
+#[test]
+fn the_expected_curvature_closure_folds_a_residual_relation_onto_its_source_and_auxiliary() {
+    use mantra_engine::agq::evaluate_population_with_approximation;
+    use mantra_information::expected_curvature_closure::population_expected_curvature_nll_closure_cached;
+    use mantra_model::MarginalApproximation;
+    const EC: MarginalApproximation = MarginalApproximation::LaplaceExpectedCurvatureContinuous;
+    let cases = [
+        (
+            vec![
+                residual("SIGMA_ADD2", 0.08, "mg/L", "nonnegative"),
+                residual("F", 1.6, "1", "positive"),
+            ],
+            json!([{"id": "R", "kind": "factor", "dependent": ["SIGMA_ADD2"],
+                    "source": ["SIGMA_ADD"], "auxiliary": "F"}]),
+        ),
+        (
+            vec![
+                residual("SIGMA_ADD2", 0.08, "mg/L", "nonnegative"),
+                residual("D", 0.6, "1", "nonnegative"),
+            ],
+            json!([{"id": "R", "kind": "ge", "dependent": ["SIGMA_ADD2"],
+                    "source": ["SIGMA_ADD"], "auxiliary": "D"}]),
+        ),
+    ];
+    for (extra, relations) in cases {
+        let (plan, mut population) = two_endpoints(&extra, relations.clone());
+        // The expected curvature is declared for observed records only (it refuses a censored one
+        // by name), so the fixture's censored records are left out.
+        for subject in &mut population.subjects {
+            subject.events.retain(|record| {
+                !matches!(
+                    record.event,
+                    mantra_data::EventKind::CensoredObservation { .. }
+                )
+            });
+        }
+        let value = |theta: &[f64]| {
+            evaluate_population_with_approximation(
+                &at_free(&plan, theta),
+                &population,
+                &policy(),
+                EC,
+                None,
+                None,
+            )
+            .unwrap()
+            .objective
+            .unwrap()
+        };
+        let closure_at = |theta: &[f64], with_hessian: bool| {
+            population_expected_curvature_nll_closure_cached(
+                &at_free(&plan, theta),
+                &population,
+                &policy(),
+                None,
+                with_hessian,
+            )
+            .unwrap()
+        };
+        let theta = free_point(&plan);
+        let closure = closure_at(&theta, true);
+        let engine = value(&theta);
+        assert!(
+            (closure.objective - engine).abs() <= 1e-9 * engine.abs().max(1.0),
+            "{relations} value: closure {} vs engine {engine}",
+            closure.objective
+        );
+        let gradient = &closure.gradient.gradient.values;
+        let hessian = &closure.hessian.as_ref().unwrap().information.values;
+        let labels = &closure.gradient.gradient.parameters;
+        assert_eq!(gradient.len(), theta.len());
+        // The dependent owns no coordinate; the source and the auxiliary each own one.
+        assert!(
+            !labels.iter().any(|l| l.contains("SIGMA_ADD2")),
+            "{labels:?}"
+        );
+        let residual_start = plan.free_fixed_coordinates().len();
+        let residual_end = residual_start + plan.free_residual_log_coordinates().len();
+        // SIGMA_ADD, SIGMA_PROP and the auxiliary.
+        assert_eq!(residual_end - residual_start, 3, "{labels:?}");
+        let h = 1e-5;
+        for i in 0..theta.len() {
+            let (mut plus, mut minus) = (theta.clone(), theta.clone());
+            plus[i] += h;
+            minus[i] -= h;
+            let fd = (value(&plus) - value(&minus)) / (2.0 * h);
+            assert!(
+                (gradient[i] - fd).abs() <= 2e-5 * fd.abs().max(1.0),
+                "{relations} gradient {}: {} vs {fd}",
+                labels[i],
+                gradient[i]
+            );
+            if (residual_start..residual_end).contains(&i) {
+                let column_plus = closure_at(&plus, false).gradient.gradient.values;
+                let column_minus = closure_at(&minus, false).gradient.gradient.values;
+                for j in residual_start..residual_end {
+                    let fd = (column_plus[j] - column_minus[j]) / (2.0 * h);
+                    assert!(
+                        (hessian[j][i] - fd).abs() <= 1e-4 * fd.abs().max(1.0),
+                        "{relations} hessian {} {}: {} vs {fd}",
+                        labels[j],
+                        labels[i],
+                        hessian[j][i]
+                    );
+                }
+            }
+        }
+    }
+}
+
 // ---- Relations between effects (issue #98) -----------------------------------------------------
 //
 // `Omega_KA = s(F) Omega_CL` is lowered to a latent replica of ETA_CL read as `sqrt(s) eta'`. The

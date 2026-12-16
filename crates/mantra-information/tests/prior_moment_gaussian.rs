@@ -538,4 +538,69 @@ fn every_plan_outside_the_pilot_is_refused_by_name() {
     );
     // A rule the pilot does not declare.
     assert!(PriorMomentRule::new(4).is_err());
+    // The default rule is the three-point one.
+    assert_eq!(PriorMomentRule::default(), PriorMomentRule::new(3).unwrap());
+
+    let refusal = |model: &Value| {
+        let (plan, population) = load(&serde_json::to_vec(model).unwrap(), ORAL_EVENTS);
+        gaussian_law_evaluation(
+            &plan,
+            &population,
+            prior(3),
+            FirstOrderInformationVariant::Full,
+            FirstOrderWant::Value,
+            &RuntimePolicy::default(),
+        )
+        .unwrap_err()
+        .to_string()
+    };
+    let additive: Value = {
+        let mut model: Value = serde_json::from_slice(include_bytes!(
+            "../../../validation/design_information/fixtures/oral_combined.model.json"
+        ))
+        .unwrap();
+        let sm = &mut model["scientific_model"];
+        sm["endpoints"][0]["likelihood"] =
+            serde_json::json!({"kind": "additive_normal", "sigma_add": "SIGMA_ADD"});
+        sm["parameters"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|p| p["id"] != "SIGMA_PROP");
+        model
+    };
+    // A fourth random effect: the fixed product rule is declared for at most three.
+    let mut four = additive.clone();
+    let block = &mut four["scientific_model"]["random_effects"][0];
+    block["effects"]
+        .as_array_mut()
+        .unwrap()
+        .push("ETA_KA2".into());
+    block["covariance"] = serde_json::json!([
+        [0.09, 0.03, 0.0, 0.0],
+        [0.03, 0.04, 0.0, 0.0],
+        [0.0, 0.0, 0.25, 0.0],
+        [0.0, 0.0, 0.0, 0.1]
+    ]);
+    four["scientific_model"]["individual_parameters"][2]["expression"]["args"][1]["arg"] = serde_json::json!(
+        {"op": "add", "args": [
+            {"op": "random_effect", "id": "ETA_KA"},
+            {"op": "random_effect", "id": "ETA_KA2"}]});
+    let error = refusal(&four);
+    assert!(
+        error.contains("PriorMomentGaussianContinuous")
+            && error.contains("the plan has 4 random effects")
+            && error.contains("at most 3"),
+        "{error}"
+    );
+    // A `same` replica in Omega.
+    let mut replica = additive;
+    let block = &mut replica["scientific_model"]["random_effects"][0];
+    block["covariance"] = serde_json::json!([[0.09, 0.0, 0.0], [0.0, 0.04, 0.0], [0.0, 0.0, 0.04]]);
+    block["same"] = serde_json::json!([{"source": ["ETA_V"], "replicas": [["ETA_KA"]]}]);
+    let error = refusal(&replica);
+    assert!(
+        error.contains("PriorMomentGaussianContinuous")
+            && error.contains("`same` replica or a held group"),
+        "{error}"
+    );
 }

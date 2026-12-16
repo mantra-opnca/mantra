@@ -641,5 +641,14 @@ mod tests {
             interval.0 < a.critical_values[0].weighted
                 && a.critical_values[0].weighted < interval.1
         );
+        // A bootstrap of no draws has no interval and is refused, never reported empty.
+        let none = WeightedReferenceRequest {
+            levels: vec![0.05],
+            bootstrap: Some(WeightBootstrap { draws: 0, seed: 7 }),
+        };
+        let error = weighted_reference(&data, &partition(), &result, &none)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("at least one draw"), "{error}");
     }
 }
