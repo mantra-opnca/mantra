@@ -1,0 +1,29 @@
+{
+ "issue": 425,
+ "written": "2026-12-16, before the recorded run and after exploratory timings of the same two binaries on a development build of an uncommitted tree, which chose where the solver takes a tape program (the value-only and run solves as well as the fixed-width sensitivity pass) and are not evidence. No gate was fixed before those timings; the rule below is the owner's of the same day for generated code.",
+ "question": "Issue #425, question 1 (CPU), for `generic_ode`: does a tape recorded as a scalar program and compiled hold the tape walk's bits inside a solve, and what does a solve gain?",
+ "oracle": "the engine's own tape walk (execute_tape_ops_in_range) inside mantra-engine's per-subject functions: observation_nll_at_eta, simulate_subject, observation_nll_joint_gradient",
+ "workload": {
+  "packages": "every `generic_ode` package under fixtures/ and validation/*/fixtures/",
+  "calls": "one evaluation of the tape at the package's own initial point, at carrier widths 0, 1, 3 and 7; the mean over a fixed number of calls",
+  "solves": "each package paired with the first event document beside it that the per-subject function scores, its first 12 subjects at eta = 0: the value, the predictions and the first-order joint gradient, the least of 5 passes in a process",
+  "repeats": 3,
+  "statistic": "the least of the repeats for each arm: the machine is a personal one and is not quiet"
+ },
+ "arms": {
+  "heap_walk": "calls only: the tape walked on the heap first-order carrier the solver's closures hold",
+  "walk": "calls: the tape walked on the fixed-width carrier; solves: the engine as it is, no tape programs in force",
+  "interpreter": "the recorded program run by mantra_engine::kernel_program::compiled::Interpreter",
+  "cranelift": "the recorded program compiled by mantra-kernel-jit; compile time is inside a solve arm's first pass and reported apart for a call"
+ },
+ "gates": {
+  "bits": "every call and every solve of the interpreter and Cranelift arms is the walk's bit for bit, asserted inside the timed binaries before anything is timed. Breadth is the tests `every_tape_operation_recorded_is_the_walk_to_the_bit`, mantra-model's tape_program sweep, and the two whole-solve sweeps (mantra-engine tests/tape_program.rs, mantra-kernel-jit tests/tape_solves.rs) on one and four workers.",
+  "jit_is_kept": "Owner's rule, 2026-12-16: generated code is kept for an operation where it returns the engine's bits and is not slower than what it replaces, its compile time reported. No fixed margin.",
+  "reported_without_a_gate": [
+   "the interpreted program against the walk",
+   "packages proved affine, whose solve is a matrix exponential and walks no tape",
+   "packages whose tape has no program, and why"
+  ]
+ },
+ "floating_point": "f64, strict mode: no fused multiply-add, no reassociation, elementary functions from mantra_types::math"
+}

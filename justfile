@@ -4091,6 +4091,14 @@ kernel-program-cost:
     python3 validation/scripts/kernel_program_cost.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_kernel_program_cost.py .
 
+# Issue #425 (tier X, research), on demand: every `generic_ode` tape of the repository run as its recorded
+# program, interpreted and compiled by Cranelift, against the engine's tape walk: one call at a time and inside
+# whole solves, under validation/kernel_program/tape_protocol.json; every result is asserted bitwise in the
+# binaries before anything is timed. About 10 minutes (a release build of two examples, then three runs of each).
+tape-program-cost:
+    python3 validation/scripts/tape_program_cost.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_kernel_program_cost.py .
+
 # Issue #88 Phase 1 (tier X, research): the accelerator spike's one-compartment timings, a
 # hand-lowered kernel on a CUDA device and on the CPU against the engine. Needs an NVIDIA device,
 # the CUDA toolkit and its NVRTC library; the crate is outside the workspace, so nothing else
