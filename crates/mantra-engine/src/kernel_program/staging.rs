@@ -44,6 +44,7 @@ fn operands(op: &ScalarOp) -> ([u32; 3], usize) {
         | ScalarOp::IsFinite(a)
         | ScalarOp::IsPositiveZero(a)
         | ScalarOp::Not(a) => ([a, 0, 0], 1),
+        ScalarOp::Host { arg, .. } | ScalarOp::HostTest { arg, .. } => ([arg, 0, 0], 1),
         ScalarOp::Guard { mask, .. } => ([mask, 0, 0], 1),
         ScalarOp::Add(a, b)
         | ScalarOp::Sub(a, b)
@@ -74,6 +75,11 @@ fn with_operands(op: &ScalarOp, to: impl Fn(u32) -> u32) -> ScalarOp {
         ScalarOp::IsFinite(a) => ScalarOp::IsFinite(to(a)),
         ScalarOp::IsPositiveZero(a) => ScalarOp::IsPositiveZero(to(a)),
         ScalarOp::Not(a) => ScalarOp::Not(to(a)),
+        ScalarOp::Host { function, arg } => ScalarOp::Host {
+            function,
+            arg: to(arg),
+        },
+        ScalarOp::HostTest { test, arg } => ScalarOp::HostTest { test, arg: to(arg) },
         ScalarOp::Guard { mask, expected } => ScalarOp::Guard {
             mask: to(mask),
             expected,

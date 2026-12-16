@@ -968,15 +968,68 @@ impl<const N: usize> DualNumber for FirstOrderFixed<N> {
 }
 
 /// The tape's number over a recording (issue #425): the first-order carrier's own operations,
-/// recorded. What the `f64` carrier decides by reading a value (a logarithm's domain, a power's
-/// base, a `select`, a result that is not finite) is decided here by a mask of the recording,
-/// which guards it; an operation whose rule is written on the value itself (the trigonometric
-/// and special functions, the square root, `abs`, `min`, `max`) refuses the recording by name,
-/// and so does every other read of a value, so no program holds a decision it does not guard.
+/// recorded.
+///
+/// What the `f64` carrier decides by reading a value is decided here by a mask of the
+/// recording, which guards it: a logarithm's domain, a power's positive base, a `select`, a
+/// result that is not finite, the side `min` and `max` take, where a function is defined, and
+/// which form a square root or a gamma function takes. A function the carrier composes from a
+/// sequence (`asin_outer` and its siblings) is a call of the engine's own function
+/// ([`HostFunction`]). Every other read of a value pins it ([`Recorded::pinned`]): the program
+/// then holds only where that number is the one recorded, so no program holds a decision it
+/// does not guard.
 #[derive(Debug, Clone, Copy)]
-pub struct RecordedTapeJet<const N: usize>(
-    pub FirstOrderFixed<N, crate::lanes::recorded::Recorded>,
+pub(crate) struct RecordedTapeJet<const N: usize>(
+    pub(crate) FirstOrderFixed<N, crate::lanes::recorded::Recorded>,
 );
+
+use crate::lanes::recorded::{HostFunction, HostTest, OuterRule, Recorded};
+
+impl<const N: usize> RecordedTapeJet<N> {
+    /// [`FirstOrderFixed::compose1_owned`]: `phi(self)` from `phi`'s value and first derivative.
+    fn compose1(mut self, phi0: Recorded, phi1: Recorded) -> Self {
+        for d in self.0.derivatives.iter_mut() {
+            *d *= phi1;
+        }
+        self.0.value = phi0;
+        self
+    }
+
+    /// `rule` of `self` by the carrier's chain rule, or the rule's own error where it has no
+    /// value at `self`.
+    fn outer(self, rule: OuterRule) -> Result<Self> {
+        let x = self.0.value;
+        if !x.host_test(HostTest::Defined(rule)).all() {
+            // The rule's own error: the walk reports it, and the recording is refused with it.
+            return Err(match rule {
+                OuterRule::Asin => crate::asin_outer(x.recorded_value()).map(|_| ()),
+                OuterRule::Sqrt => crate::sqrt_outer(x.recorded_value()).map(|_| ()),
+                OuterRule::Lgamma => crate::lgamma_outer(x.recorded_value()).map(|_| ()),
+                OuterRule::Digamma => crate::digamma_outer(x.recorded_value()).map(|_| ()),
+                OuterRule::Special(op) => {
+                    crate::special_unary_outer(op, x.recorded_value()).map(|_| ())
+                }
+                OuterRule::Atan | OuterRule::Abs => Ok(()),
+            }
+            .expect_err("a rule with no value at a point reports why"));
+        }
+        Ok(self.compose1(
+            x.host(HostFunction::Outer { rule, order: 0 }),
+            x.host(HostFunction::Outer { rule, order: 1 }),
+        ))
+    }
+
+    /// A gamma function: by the carrier's rule above the margin, and below it by the
+    /// recurrence of [`crate::binary_scale::unary_in_binary_units`], which reads the value and
+    /// so pins it.
+    fn gamma(self, rule: OuterRule, unary: crate::binary_scale::Unary) -> Result<Self> {
+        if self.0.value.host_test(HostTest::BelowMargin).all() {
+            return crate::binary_scale::unary_in_binary_units(&self, unary)
+                .expect("below the margin a gamma function is taken in binary units");
+        }
+        self.outer(rule)
+    }
+}
 
 impl<const N: usize> DualNumber for RecordedTapeJet<N> {
     fn constant(value: f64, dimension: usize) -> Self {
@@ -995,17 +1048,11 @@ impl<const N: usize> DualNumber for RecordedTapeJet<N> {
     }
 
     fn gradient_vector(&self) -> Vec<f64> {
-        self.unrecorded("a gradient read");
-        self.0
-            .derivatives
-            .iter()
-            .map(|entry| entry.recorded_value())
-            .collect()
+        self.0.derivatives.iter().map(|d| d.pinned()).collect()
     }
 
     fn value(&self) -> f64 {
-        self.unrecorded("a value read");
-        self.0.value.recorded_value()
+        self.0.value.pinned()
     }
 
     fn dimension(&self) -> usize {
@@ -1041,47 +1088,74 @@ impl<const N: usize> DualNumber for RecordedTapeJet<N> {
     }
 
     fn sin(&self) -> Self {
-        self.unrecorded("sin")
+        let x = self.0.value;
+        self.compose1(x.host(HostFunction::Sin), x.host(HostFunction::Cos))
     }
 
     fn cos(&self) -> Self {
-        self.unrecorded("cos")
+        let x = self.0.value;
+        let sine = x.host(HostFunction::Sin);
+        self.compose1(x.host(HostFunction::Cos), -sine)
     }
 
     fn asin(&self) -> Result<Self> {
-        Ok(self.unrecorded("asin"))
+        self.outer(OuterRule::Asin)
     }
 
     fn atan(&self) -> Self {
-        self.unrecorded("atan")
+        self.outer(OuterRule::Atan)
+            .expect("atan has a value everywhere")
     }
 
     fn sqrt(&self) -> Result<Self> {
-        Ok(self.unrecorded("sqrt"))
+        if !self.0.value.host_test(HostTest::EvenBinaryScaleIsOne).all() {
+            return crate::binary_scale::unary_in_binary_units(
+                self,
+                crate::binary_scale::Unary::Sqrt,
+            )
+            .expect("outside the margin a square root is taken in binary units");
+        }
+        self.outer(OuterRule::Sqrt)
     }
 
     fn abs(&self) -> Self {
-        self.unrecorded("abs")
+        self.outer(OuterRule::Abs)
+            .expect("abs has a value everywhere")
     }
 
     fn lgamma(&self) -> Result<Self> {
-        Ok(self.unrecorded("lgamma"))
+        self.gamma(OuterRule::Lgamma, crate::binary_scale::Unary::Lgamma)
     }
 
     fn digamma(&self) -> Result<Self> {
-        Ok(self.unrecorded("digamma"))
+        self.gamma(OuterRule::Digamma, crate::binary_scale::Unary::Digamma)
     }
 
-    fn special_unary(&self, _op: SpecialUnary) -> Result<Self> {
-        Ok(self.unrecorded("a special function"))
+    fn special_unary(&self, op: SpecialUnary) -> Result<Self> {
+        if op == SpecialUnary::Trigamma {
+            return self.gamma(OuterRule::Special(op), crate::binary_scale::Unary::Trigamma);
+        }
+        self.outer(OuterRule::Special(op))
     }
 
-    fn min(&self, _other: &Self) -> Self {
-        self.unrecorded("min")
+    fn min(&self, other: &Self) -> Self {
+        if self.0.value.less_than(other.0.value).all() {
+            *self
+        } else if other.0.value.less_than(self.0.value).all() {
+            *other
+        } else {
+            self.add(other).scale(0.5)
+        }
     }
 
-    fn max(&self, _other: &Self) -> Self {
-        self.unrecorded("max")
+    fn max(&self, other: &Self) -> Self {
+        if other.0.value.less_than(self.0.value).all() {
+            *self
+        } else if self.0.value.less_than(other.0.value).all() {
+            *other
+        } else {
+            self.add(other).scale(0.5)
+        }
     }
 
     fn is_finite(&self) -> bool {
@@ -1093,8 +1167,12 @@ impl<const N: usize> DualNumber for RecordedTapeJet<N> {
     }
 
     fn has_derivatives(&self) -> bool {
-        self.unrecorded("a test for derivatives");
-        true
+        let zero: Recorded = LaneScalar::splat(0.0);
+        let mut none = <Recorded as LaneScalar>::Mask::splat(true);
+        for derivative in self.0.derivatives {
+            none = none.and(derivative.equals(zero));
+        }
+        !none.all()
     }
 
     fn add_owned(self, other: &Self) -> Self {
@@ -1128,14 +1206,14 @@ impl<const N: usize> DualNumber for RecordedTapeJet<N> {
         Ok(Self(self.0.jet_log()))
     }
 
-    // `pow_dual`'s first branch, the base positive. Its others read whether the operands carry
-    // derivatives and the exponent's fraction, and are left to the walk.
+    // `pow_dual`'s first branch, the base positive, on a guard that the base is positive. Its
+    // others read the operands, and so pin them.
     fn pow_owned(self, exponent: Self) -> Result<Self> {
-        let zero: crate::lanes::recorded::Recorded = LaneScalar::splat(0.0);
+        let zero: Recorded = LaneScalar::splat(0.0);
         if zero.less_than(self.0.value).all() {
             return Ok(exponent.multiply_owned(&self.log()?).exp_owned());
         }
-        Ok(self.unrecorded("a power of a base that is not positive"))
+        crate::pow_dual(self, exponent)
     }
 
     fn comparison_holds(comparison: crate::SelectComparison, lhs: &Self, rhs: &Self) -> bool {
@@ -1147,6 +1225,11 @@ impl<const N: usize> DualNumber for RecordedTapeJet<N> {
         .all()
     }
 
+    fn magnitude_at_least(&self, bound: f64) -> bool {
+        let bound: Recorded = LaneScalar::splat(bound);
+        bound.at_most(self.0.value.abs()).all()
+    }
+
     // A constant's derivatives are zero, so only the value moves (as in `ForwardValue`).
     fn add_scalar_owned(mut self, c: f64) -> Self {
         self.0.value += LaneScalar::splat(c);
@@ -1154,21 +1237,15 @@ impl<const N: usize> DualNumber for RecordedTapeJet<N> {
     }
 
     fn is_positive_zero(&self) -> bool {
-        self.unrecorded("a test for positive zero");
-        false
+        let mut all = self.0.value.is_positive_zero();
+        for derivative in self.0.derivatives {
+            all = all.and(derivative.is_positive_zero());
+        }
+        all.all()
     }
 
     fn add_positive_zero_owned(self) -> Self {
         Self(self.0.jet_add_positive_zero())
-    }
-}
-
-impl<const N: usize> RecordedTapeJet<N> {
-    /// Refuses the recording in progress: `what` is not an operation of the program. Returns
-    /// `self`, a number of the right shape that no program will hold.
-    fn unrecorded(&self, what: &str) -> Self {
-        crate::lanes::recorded::refuse_recording(format!("the tape's {what} is not recorded"));
-        *self
     }
 }
 

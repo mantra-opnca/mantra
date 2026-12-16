@@ -7,6 +7,8 @@ pub mod clock_switches;
 pub mod clocks;
 mod individual_tape;
 pub mod scaled;
+#[cfg(test)]
+mod tape_recording_tests;
 pub use affine_state::{
     AffineStateAnalysis, AffineStateForm, AffineStateSummary, NotAffine, NotAffineReason,
 };
@@ -12581,80 +12583,13 @@ matrix_exponential_values family instead (see issue #37)"
         (lanes::recorded::ScalarProgram, Vec<f64>),
         lanes::recorded::RecordingRefusal,
     > {
-        use fixed_jet::RecordedTapeJet;
-        use lanes::recorded::{record, refuse_recording, Recorded, RecordingRefusal};
+        use lanes::recorded::RecordingRefusal;
         let CompiledComponent::GenericOde(kernel) = &self.kernel else {
             return Err(RecordingRefusal::Source(
                 "ode_tape_record requires a generic_ode component".into(),
             ));
         };
-        let entries = width + 1;
-        let counts = [
-            kernel.tape.fixed_leaves.len(),
-            kernel.tape.random_leaves.len(),
-            kernel.tape.state_leaves.len(),
-        ];
-        for (given, count) in [fixed, random, state].iter().zip(counts) {
-            if given.len() != count * entries {
-                return Err(RecordingRefusal::Source(format!(
-                    "{} leaf entries were given where the tape reads {count} leaves of {entries}",
-                    given.len()
-                )));
-            }
-        }
-        fn walk<const N: usize>(
-            tape: &GenericOdeTape,
-            counts: [usize; 3],
-            inputs: &[Recorded],
-        ) -> Vec<Recorded> {
-            // `as_chunks::<{N + 1}>` needs an expression in a const argument, which is not stable.
-            #[allow(clippy::chunks_exact_to_as_chunks)]
-            let mut leaves = inputs.chunks_exact(N + 1).map(|leaf| {
-                RecordedTapeJet::<N>(FirstOrderFixed {
-                    value: leaf[0],
-                    derivatives: std::array::from_fn(|coordinate| leaf[1 + coordinate]),
-                })
-            });
-            let [fixed, random, state] =
-                counts.map(|count| leaves.by_ref().take(count).collect::<Vec<_>>());
-            let mut scratch =
-                vec![<RecordedTapeJet<N> as DualNumber>::constant(0.0, N); tape.ops.len()];
-            if let Err(error) = execute_tape_ops_in_range(
-                &tape.ops,
-                &tape.select_branch_starts,
-                0..tape.ops.len(),
-                None,
-                N,
-                TapeLeaves::Slices {
-                    fixed: &fixed,
-                    random: &random,
-                    state: &state,
-                },
-                &mut scratch,
-                &mut run_every_op,
-            ) {
-                refuse_recording(error.to_string());
-                return Vec::new();
-            }
-            tape.output_slot
-                .iter()
-                .flat_map(|&slot| {
-                    std::iter::once(scratch[slot].0.value).chain(scratch[slot].0.derivatives)
-                })
-                .collect()
-        }
-        let inputs = [fixed, random, state].concat();
-        macro_rules! at_width {
-            ($($n:literal)*) => {
-                match width {
-                    $($n => record(&inputs, |inputs| walk::<$n>(&kernel.tape, counts, inputs)),)*
-                    _ => Err(RecordingRefusal::Source(format!(
-                        "{width} derivative coordinates exceed the widest recorded carrier"
-                    ))),
-                }
-            };
-        }
-        at_width!(0 1 2 3 4 5 6 7 8 9 10 11 12)
+        record_tape(&kernel.tape, width, fixed, random, state)
     }
 
     /// What compilation proved about a `generic_ode` component's dependence on its state (issue
@@ -13237,6 +13172,12 @@ pub trait DualNumber: Clone {
     /// value the tape walk itself makes.
     fn comparison_holds(comparison: SelectComparison, lhs: &Self, rhs: &Self) -> bool {
         comparison.holds(lhs.value(), rhs.value())
+    }
+
+    /// Whether the value's magnitude is at least `bound`: the switch between a direct formula
+    /// and a series. A carrier that records its operations decides it as one of them.
+    fn magnitude_at_least(&self, bound: f64) -> bool {
+        self.value().abs() >= bound
     }
 
     /// What two values of this carrier must share to be two lanes of one lane carrier
@@ -14760,7 +14701,7 @@ const BOX_COX_SWITCH: f64 = 1e-2;
 /// validated to agree at `BOX_COX_SWITCH` to well under 1 ULP through 4th derivative order in
 /// this module's own tests (`box_cox_matches_finite_differences_straddling_the_switch_threshold`).
 fn expm1_over_arg<T: DualNumber>(x: &T) -> T {
-    if x.value().abs() >= BOX_COX_SWITCH {
+    if x.magnitude_at_least(BOX_COX_SWITCH) {
         x.clone().exp_owned().add_scalar_owned(-1.0).divide_owned(x)
     } else {
         // Horner evaluation of 1 + x/2 + x^2/6 + x^3/24 + x^4/120 + x^5/720 + x^6/5040 +
@@ -15326,6 +15267,88 @@ pub(crate) struct GenericOdeTape {
     /// The network calls lowered into the tape, each where a carrier that evaluates a call in
     /// one step can (issue #103, `network_fusion`); attached once the plan's networks are known.
     network_calls: Vec<network_fusion::TapeNetworkCall>,
+}
+
+/// [`ExecutableModelPlan::ode_tape_record`] of a tape.
+fn record_tape(
+    tape: &GenericOdeTape,
+    width: usize,
+    fixed: &[f64],
+    random: &[f64],
+    state: &[f64],
+) -> std::result::Result<
+    (lanes::recorded::ScalarProgram, Vec<f64>),
+    lanes::recorded::RecordingRefusal,
+> {
+    use fixed_jet::RecordedTapeJet;
+    use lanes::recorded::{record, refuse_recording, Recorded, RecordingRefusal};
+    let entries = width + 1;
+    let counts = [
+        tape.fixed_leaves.len(),
+        tape.random_leaves.len(),
+        tape.state_leaves.len(),
+    ];
+    for (given, count) in [fixed, random, state].iter().zip(counts) {
+        if given.len() != count * entries {
+            return Err(RecordingRefusal::Source(format!(
+                "{} leaf entries were given where the tape reads {count} leaves of {entries}",
+                given.len()
+            )));
+        }
+    }
+    fn walk<const N: usize>(
+        tape: &GenericOdeTape,
+        counts: [usize; 3],
+        inputs: &[Recorded],
+    ) -> Vec<Recorded> {
+        // `as_chunks::<{N + 1}>` needs an expression in a const argument, which is not stable.
+        #[allow(clippy::chunks_exact_to_as_chunks)]
+        let mut leaves = inputs.chunks_exact(N + 1).map(|leaf| {
+            RecordedTapeJet::<N>(FirstOrderFixed {
+                value: leaf[0],
+                derivatives: std::array::from_fn(|coordinate| leaf[1 + coordinate]),
+            })
+        });
+        let [fixed, random, state] =
+            counts.map(|count| leaves.by_ref().take(count).collect::<Vec<_>>());
+        let mut scratch =
+            vec![<RecordedTapeJet<N> as DualNumber>::constant(0.0, N); tape.ops.len()];
+        if let Err(error) = execute_tape_ops_in_range(
+            &tape.ops,
+            &tape.select_branch_starts,
+            0..tape.ops.len(),
+            None,
+            N,
+            TapeLeaves::Slices {
+                fixed: &fixed,
+                random: &random,
+                state: &state,
+            },
+            &mut scratch,
+            &mut run_every_op,
+        ) {
+            refuse_recording(error.to_string());
+            return Vec::new();
+        }
+        tape.output_slot
+            .iter()
+            .flat_map(|&slot| {
+                std::iter::once(scratch[slot].0.value).chain(scratch[slot].0.derivatives)
+            })
+            .collect()
+    }
+    let inputs = [fixed, random, state].concat();
+    macro_rules! at_width {
+        ($($n:literal)*) => {
+            match width {
+                $($n => record(&inputs, |inputs| walk::<$n>(tape, counts, inputs)),)*
+                _ => Err(RecordingRefusal::Source(format!(
+                    "{width} derivative coordinates exceed the widest recorded carrier"
+                ))),
+            }
+        };
+    }
+    at_width!(0 1 2 3 4 5 6 7 8 9 10 11 12)
 }
 
 /// Lowers every `derivatives[i]` expression of a `GenericOde` component into one shared

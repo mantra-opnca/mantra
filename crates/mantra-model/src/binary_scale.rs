@@ -79,7 +79,7 @@ pub(crate) enum Unary {
 
 /// Whether `x` is positive and below the margin: the side where `lgamma`, `digamma` and
 /// `trigamma` behave as `-ln x`, `-1/x` and `1/x^2`.
-fn below_margin(x: f64) -> bool {
+pub(crate) fn below_margin(x: f64) -> bool {
     x > 0.0 && x < 1.0 && binary_scale(x) != 1.0
 }
 

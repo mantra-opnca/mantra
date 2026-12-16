@@ -24,7 +24,9 @@ use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{default_libcall_names, Linkage, Module};
 use mantra_engine::kernel_program::compiled::{ProgramBackend, RunnableProgram};
-use mantra_model::lanes::recorded::{ScalarOp, ScalarProgram};
+use mantra_model::lanes::recorded::{
+    host_test, host_value, HostFunction, HostTest, ScalarOp, ScalarProgram,
+};
 
 /// Why a program was not compiled. The interpreter still runs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,6 +57,25 @@ extern "C" fn exp(value: f64) -> f64 {
 
 extern "C" fn ln(value: f64) -> f64 {
     mantra_types::math::ln(value)
+}
+
+extern "C" fn sin(value: f64) -> f64 {
+    host_value(HostFunction::Sin, value)
+}
+
+extern "C" fn cos(value: f64) -> f64 {
+    host_value(HostFunction::Cos, value)
+}
+
+/// [`host_value`] of the function `code` names. A program holds only codes its recording
+/// wrote, so the NaN of an unknown code is never returned.
+extern "C" fn host_value_of(code: u32, value: f64) -> f64 {
+    HostFunction::from_code(code).map_or(f64::NAN, |function| host_value(function, value))
+}
+
+/// [`host_test`] of the test `code` names, as 0 or 1.
+extern "C" fn host_test_of(code: u32, value: f64) -> u32 {
+    u32::from(HostTest::from_code(code).is_some_and(|test| host_test(test, value)))
 }
 
 /// The compiled function: `(inputs, outputs) -> 1` where every guard held and the outputs were
@@ -133,6 +154,10 @@ impl CompiledProgram {
         let mut builder = JITBuilder::with_isa(isa, default_libcall_names());
         builder.symbol("mantra_exp", exp as *const u8);
         builder.symbol("mantra_ln", ln as *const u8);
+        builder.symbol("mantra_sin", sin as *const u8);
+        builder.symbol("mantra_cos", cos as *const u8);
+        builder.symbol("mantra_host_value", host_value_of as *const u8);
+        builder.symbol("mantra_host_test", host_test_of as *const u8);
         let mut module = JITModule::new(builder);
         let pointer = module.target_config().pointer_type();
 
@@ -144,6 +169,26 @@ impl CompiledProgram {
             .map_err(|e| generator(&e))?;
         let ln_id = module
             .declare_function("mantra_ln", Linkage::Import, &unary)
+            .map_err(|e| generator(&e))?;
+        let sin_id = module
+            .declare_function("mantra_sin", Linkage::Import, &unary)
+            .map_err(|e| generator(&e))?;
+        let cos_id = module
+            .declare_function("mantra_cos", Linkage::Import, &unary)
+            .map_err(|e| generator(&e))?;
+        let mut coded = module.make_signature();
+        coded.params.push(AbiParam::new(types::I32));
+        coded.params.push(AbiParam::new(types::F64));
+        coded.returns.push(AbiParam::new(types::F64));
+        let host_value_id = module
+            .declare_function("mantra_host_value", Linkage::Import, &coded)
+            .map_err(|e| generator(&e))?;
+        let mut tested = module.make_signature();
+        tested.params.push(AbiParam::new(types::I32));
+        tested.params.push(AbiParam::new(types::F64));
+        tested.returns.push(AbiParam::new(types::I32));
+        let host_test_id = module
+            .declare_function("mantra_host_test", Linkage::Import, &tested)
             .map_err(|e| generator(&e))?;
 
         let mut signature = module.make_signature();
@@ -160,6 +205,10 @@ impl CompiledProgram {
             let mut b = FunctionBuilder::new(&mut context.func, &mut builder_context);
             let exp_ref = module.declare_func_in_func(exp_id, b.func);
             let ln_ref = module.declare_func_in_func(ln_id, b.func);
+            let sin_ref = module.declare_func_in_func(sin_id, b.func);
+            let cos_ref = module.declare_func_in_func(cos_id, b.func);
+            let host_value_ref = module.declare_func_in_func(host_value_id, b.func);
+            let host_test_ref = module.declare_func_in_func(host_test_id, b.func);
             let entry = b.create_block();
             b.append_block_params_for_function_params(entry);
             b.switch_to_block(entry);
@@ -214,6 +263,24 @@ impl CompiledProgram {
                             at(x),
                         );
                         b.ins().icmp_imm(IntCC::Equal, bits, 0)
+                    }
+                    // The engine's own function, called: the interpreter's bits.
+                    ScalarOp::Host { function, arg } => {
+                        let call = match function {
+                            HostFunction::Sin => b.ins().call(sin_ref, &[at(arg)]),
+                            HostFunction::Cos => b.ins().call(cos_ref, &[at(arg)]),
+                            HostFunction::Outer { .. } => {
+                                let code = b.ins().iconst(types::I32, i64::from(function.code()));
+                                b.ins().call(host_value_ref, &[code, at(arg)])
+                            }
+                        };
+                        b.inst_results(call)[0]
+                    }
+                    ScalarOp::HostTest { test, arg } => {
+                        let code = b.ins().iconst(types::I32, i64::from(test.code()));
+                        let call = b.ins().call(host_test_ref, &[code, at(arg)]);
+                        let answer = b.inst_results(call)[0];
+                        b.ins().icmp_imm(IntCC::NotEqual, answer, 0)
                     }
                     ScalarOp::And(x, y) => b.ins().band(at(x), at(y)),
                     ScalarOp::Or(x, y) => b.ins().bor(at(x), at(y)),

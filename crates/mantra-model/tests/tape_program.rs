@@ -192,10 +192,13 @@ fn a_recorded_tape_is_the_tape_walk_to_the_bit() {
             tally.points_stopped,
             tally.refused
         );
-        // Floors, so that a sweep in which everything was refused or stopped fails.
-        assert!(tally.recorded >= 40, "{} tapes recorded", tally.recorded);
+        // Every `generic_ode` package of the repository records: a tape operation with no
+        // recorded form would show here as a refusal.
+        assert!(tally.refused.is_empty(), "refused: {:?}", tally.refused);
+        // Floors, so that a sweep that found no package, or stopped everywhere, fails.
+        assert!(tally.recorded >= 105, "{} tapes recorded", tally.recorded);
         assert!(
-            tally.points_held >= 400,
+            tally.points_held >= 1_200,
             "{} points equal",
             tally.points_held
         );

@@ -66,6 +66,177 @@ pub enum ScalarOp {
         mask: u32,
         expected: bool,
     },
+    /// [`host_value`] of `function` at the operand: one of the engine's own functions, called.
+    Host {
+        function: HostFunction,
+        arg: u32,
+    },
+    /// [`host_test`] of `test` at the operand.
+    HostTest {
+        test: HostTest,
+        arg: u32,
+    },
+}
+
+/// A unary function whose value and derivatives at a point the engine writes as a sequence
+/// (`asin_outer` and its siblings): what a carrier's chain rule composes with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OuterRule {
+    Asin,
+    Atan,
+    Sqrt,
+    Abs,
+    Lgamma,
+    Digamma,
+    Special(crate::SpecialUnary),
+}
+
+const SPECIALS: [crate::SpecialUnary; 8] = [
+    crate::SpecialUnary::Log1p,
+    crate::SpecialUnary::Expm1,
+    crate::SpecialUnary::Erf,
+    crate::SpecialUnary::LogNdtr,
+    crate::SpecialUnary::Trigamma,
+    crate::SpecialUnary::Tanh,
+    crate::SpecialUnary::Softplus,
+    crate::SpecialUnary::Expit,
+];
+
+impl OuterRule {
+    /// The rule's sequence at `x`: the function's value, then its derivatives.
+    fn sequence(self, x: f64) -> crate::Result<[f64; 5]> {
+        match self {
+            Self::Asin => crate::asin_outer(x),
+            Self::Atan => Ok(crate::atan_outer(x)),
+            Self::Sqrt => crate::sqrt_outer(x),
+            Self::Abs => Ok(crate::abs_outer(x)),
+            Self::Lgamma => crate::lgamma_outer(x),
+            Self::Digamma => crate::digamma_outer(x),
+            Self::Special(op) => crate::special_unary_outer(op, x),
+        }
+    }
+
+    fn code(self) -> u32 {
+        match self {
+            Self::Asin => 0,
+            Self::Atan => 1,
+            Self::Sqrt => 2,
+            Self::Abs => 3,
+            Self::Lgamma => 4,
+            Self::Digamma => 5,
+            Self::Special(op) => {
+                6 + SPECIALS
+                    .iter()
+                    .position(|special| *special == op)
+                    .expect("every special function is listed") as u32
+            }
+        }
+    }
+
+    fn from_code(code: u32) -> Option<Self> {
+        Some(match code {
+            0 => Self::Asin,
+            1 => Self::Atan,
+            2 => Self::Sqrt,
+            3 => Self::Abs,
+            4 => Self::Lgamma,
+            5 => Self::Digamma,
+            other => Self::Special(*SPECIALS.get(other.checked_sub(6)? as usize)?),
+        })
+    }
+}
+
+/// A function of one number that a program calls and does not spell out: the engine's own, so a
+/// back end that calls [`host_value`] returns the engine's bits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostFunction {
+    /// `mantra_types::math::sin`.
+    Sin,
+    /// `mantra_types::math::cos`.
+    Cos,
+    /// Entry `order` of an [`OuterRule`]'s sequence: `0` the value, `1` the first derivative.
+    Outer { rule: OuterRule, order: u8 },
+}
+
+/// The entries of a rule's sequence a code can name.
+const ORDERS: u32 = 8;
+
+impl HostFunction {
+    /// A number a back end can carry in place of the function ([`Self::from_code`]).
+    pub fn code(self) -> u32 {
+        match self {
+            Self::Sin => 0,
+            Self::Cos => 1,
+            Self::Outer { rule, order } => 2 + rule.code() * ORDERS + u32::from(order),
+        }
+    }
+
+    pub fn from_code(code: u32) -> Option<Self> {
+        Some(match code {
+            0 => Self::Sin,
+            1 => Self::Cos,
+            other => {
+                let other = other - 2;
+                let order = other % ORDERS;
+                Self::Outer {
+                    rule: OuterRule::from_code(other / ORDERS)?,
+                    order: (order < 5).then_some(order as u8)?,
+                }
+            }
+        })
+    }
+}
+
+/// `function` at `x`. NaN where an [`OuterRule`] has no value at `x`: a program asks
+/// [`HostTest::Defined`] first and is guarded on the answer.
+pub fn host_value(function: HostFunction, x: f64) -> f64 {
+    match function {
+        HostFunction::Sin => math::sin(x),
+        HostFunction::Cos => math::cos(x),
+        HostFunction::Outer { rule, order } => rule
+            .sequence(x)
+            .map_or(f64::NAN, |sequence| sequence[usize::from(order)]),
+    }
+}
+
+/// A question about one number that host code answers and a recording guards.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostTest {
+    /// The rule has a value at the number.
+    Defined(OuterRule),
+    /// [`crate::binary_scale::even_binary_scale`] of the number is one: a square root is taken
+    /// by the carrier's own arithmetic there.
+    EvenBinaryScaleIsOne,
+    /// The number is positive and below the margin where `lgamma`, `digamma` and `trigamma` are
+    /// taken by their recurrences.
+    BelowMargin,
+}
+
+impl HostTest {
+    pub fn code(self) -> u32 {
+        match self {
+            Self::Defined(rule) => rule.code(),
+            Self::EvenBinaryScaleIsOne => 1000,
+            Self::BelowMargin => 1001,
+        }
+    }
+
+    pub fn from_code(code: u32) -> Option<Self> {
+        Some(match code {
+            1000 => Self::EvenBinaryScaleIsOne,
+            1001 => Self::BelowMargin,
+            other => Self::Defined(OuterRule::from_code(other)?),
+        })
+    }
+}
+
+/// `test` of `x`.
+pub fn host_test(test: HostTest, x: f64) -> bool {
+    match test {
+        HostTest::Defined(rule) => rule.sequence(x).is_ok(),
+        HostTest::EvenBinaryScaleIsOne => crate::binary_scale::even_binary_scale(x) == 1.0,
+        HostTest::BelowMargin => crate::binary_scale::below_margin(x),
+    }
 }
 
 impl ScalarOp {
@@ -82,6 +253,7 @@ impl ScalarOp {
                 | Self::And(..)
                 | Self::Or(..)
                 | Self::Not(_)
+                | Self::HostTest { .. }
         )
     }
 }
@@ -247,6 +419,12 @@ impl ScalarProgram {
                     }
                     Slot { truth: expected }
                 }
+                ScalarOp::Host { function, arg } => Slot {
+                    number: host_value(function, number(slots, arg)),
+                },
+                ScalarOp::HostTest { test, arg } => Slot {
+                    truth: host_test(test, number(slots, arg)),
+                },
             };
             slots.push(slot);
         }
@@ -426,6 +604,54 @@ impl Recorded {
             value,
             constant: self.constant,
         }
+    }
+
+    /// `function` of the number, as a call of the program.
+    pub(crate) fn host(self, function: HostFunction) -> Self {
+        self.unary(
+            ScalarOp::Host {
+                function,
+                arg: self.at,
+            },
+            host_value(function, self.value),
+        )
+    }
+
+    /// `test` of the number, as a mask of the program.
+    pub(crate) fn host_test(self, test: HostTest) -> RecordedMask {
+        Self::compare(
+            ScalarOp::HostTest { test, arg: self.at },
+            host_test(test, self.value),
+            self.constant,
+        )
+    }
+
+    /// The number's value, for host code that computes with it: the program is guarded on the
+    /// number being exactly this one, so whatever the host decides from it holds wherever the
+    /// program runs. A program pinned on a number that moves between runs stops at its guard
+    /// each time and the recorded source answers; it is never wrong. A NaN cannot be pinned
+    /// (it equals nothing), and refuses the recording.
+    pub(crate) fn pinned(self) -> f64 {
+        if self.value.is_nan() {
+            refuse(RecordingRefusal::Source(
+                "host code read a NaN, which no guard can hold".into(),
+            ));
+        } else if !self.constant {
+            let same = self.equals(LaneScalar::splat(self.value));
+            // `0.0 == -0.0`: the sign of a zero is held apart.
+            let same = if self.value == 0.0 {
+                let positive = self.is_positive_zero();
+                same.and(if crate::is_positive_zero(self.value) {
+                    positive
+                } else {
+                    positive.not()
+                })
+            } else {
+                same
+            };
+            same.all();
+        }
+        self.value
     }
 
     fn compare(op: ScalarOp, value: bool, constant: bool) -> RecordedMask {
