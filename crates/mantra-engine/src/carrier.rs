@@ -303,6 +303,16 @@ pub(crate) trait FirstOrderCarrier: 'static + DualNumber {
     fn into_derivatives(self) -> Vec<f64>;
 }
 
+impl FirstOrderCarrier for ForwardValue {
+    fn lower(value: &ForwardValue) -> Self {
+        value.clone()
+    }
+
+    fn into_derivatives(self) -> Vec<f64> {
+        self.derivatives
+    }
+}
+
 impl<const N: usize> FirstOrderCarrier for FirstOrderFixed<N> {
     fn lower(value: &ForwardValue) -> Self {
         FirstOrderFixed::from_forward(value)

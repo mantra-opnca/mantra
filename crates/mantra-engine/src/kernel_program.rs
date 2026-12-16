@@ -32,7 +32,7 @@ use mantra_model::{
 };
 use mantra_types::Result;
 
-use self::compiled::{CompiledOneCompartment, CompiledSteps, StepCarrier};
+use self::compiled::{CompiledOneCompartment, CompiledSteps};
 use crate::bolus_only_lanes::bolus_only_lane_eligible;
 use crate::carrier::{
     with_fixed_first_order_width, with_fixed_second_order_width, FirstOrderCarrier,
@@ -60,8 +60,6 @@ pub enum ProgramRefusal {
     StructuralSigma,
     /// An endpoint sits behind a hidden chain, whose likelihood is not a sum over records.
     HiddenChain,
-    /// More derivative coordinates than the widest fixed-width carrier holds.
-    Width(usize),
     /// The subject's stream is one the lane loop does not execute: a series-backed covariate, a
     /// dose resolved at execution, a reset, an undeclared route.
     Stream,
@@ -77,7 +75,6 @@ impl ProgramRefusal {
             Self::Plan(_) => "a plan the per-subject function refuses or runs another way",
             Self::StructuralSigma => "the structural model reads a residual parameter",
             Self::HiddenChain => "a hidden chain",
-            Self::Width(_) => "more coordinates than the widest fixed-width carrier",
             Self::Stream => "a stream the lane loop does not execute",
             Self::Records(_) => "records that cannot be lowered or read",
         }
@@ -93,10 +90,6 @@ impl std::fmt::Display for ProgramRefusal {
                 formatter.write_str("the structural model reads a residual parameter")
             }
             Self::HiddenChain => formatter.write_str("an endpoint is behind a hidden chain"),
-            Self::Width(width) => write!(
-                formatter,
-                "{width} derivative coordinates exceed the widest fixed-width carrier"
-            ),
             Self::Stream => {
                 formatter.write_str("the subject's stream is not one the lane loop executes")
             }
@@ -194,9 +187,6 @@ impl<'a> FirstOrderProgram<'a> {
         }
         refuse_chains_and_lumped_effects(model)?;
         let width = model.fixed_parameter_ids.len() + q;
-        if with_fixed_first_order_width!(width, const N => N == 0, otherwise true) {
-            return Err(ProgramRefusal::Width(width));
-        }
         Ok(Self {
             model,
             kernel,
@@ -231,10 +221,12 @@ impl<'a> FirstOrderProgram<'a> {
         subject: &SubjectEvents,
         eta: &[f64],
     ) -> Pass<(f64, Vec<f64>)> {
+        // Past the widest fixed-width carrier the pass runs over the heap carrier, as the
+        // per-subject function does there.
         let computed = with_fixed_first_order_width!(
             self.width,
             Carrier => self.pass::<Carrier>(program, subject, eta),
-            otherwise None
+            otherwise self.pass::<mantra_model::ForwardValue>(program, subject, eta)
         );
         match computed {
             Some(result) => Pass {
@@ -256,7 +248,7 @@ impl<'a> FirstOrderProgram<'a> {
     }
 
     /// One pass over the carrier `C`, or `None` where the program does not complete it.
-    fn pass<C: FirstOrderCarrier + AsDerivatives + StepCarrier>(
+    fn pass<C: FirstOrderCarrier + AsDerivatives + ProgramCarrier>(
         &self,
         program: &mut SubjectProgram,
         subject: &SubjectEvents,
@@ -390,7 +382,7 @@ impl Kernel {
     /// where the kernel has no lane seed or a lane faulted, which the per-subject pass computes
     /// or reports as its error.
     #[allow(clippy::too_many_arguments)]
-    fn run<V: Clone, C: mantra_model::DualNumber + StepCarrier>(
+    fn run<V: Clone, C: ProgramCarrier>(
         self,
         columns: &StreamColumns,
         model: &ExecutableModelPlan,
@@ -429,13 +421,7 @@ impl Kernel {
                         ),
                     },
                 };
-                match steps {
-                    Some(steps) => {
-                        let kernel = CompiledOneCompartment::new(kernel, steps);
-                        !lane_pass(columns, &[0], kernel, read).0
-                    }
-                    None => !lane_pass(columns, &[0], kernel, read).0,
-                }
+                C::one_compartment(columns, kernel, steps, read)
             }
             Self::Mammillary => {
                 let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
@@ -482,13 +468,6 @@ impl<'a> SecondOrderProgram<'a> {
         }
         refuse_chains_and_lumped_effects(model)?;
         let width = model.fixed_parameter_ids.len() + q;
-        if with_fixed_second_order_width!(
-            width,
-            Carrier => std::mem::size_of::<Carrier>() == 0,
-            otherwise true
-        ) {
-            return Err(ProgramRefusal::Width(width));
-        }
         Ok(Self {
             model,
             kernel,
@@ -523,10 +502,12 @@ impl<'a> SecondOrderProgram<'a> {
         subject: &SubjectEvents,
         eta: &[f64],
     ) -> Pass<GradientHessian> {
+        // Past the widest fixed-width carrier the pass runs over the dynamic carrier, as the
+        // per-subject function does there.
         let computed = with_fixed_second_order_width!(
             self.width,
             Carrier => self.pass::<Carrier>(program, subject, eta),
-            otherwise None
+            otherwise self.pass::<SecondOrderDual>(program, subject, eta)
         );
         match computed {
             Some(result) => Pass {
@@ -546,7 +527,7 @@ impl<'a> SecondOrderProgram<'a> {
     }
 
     /// One pass over the carrier `C`, or `None` where the program does not complete it.
-    fn pass<C: SecondOrderCarrier + StepCarrier>(
+    fn pass<C: SecondOrderCarrier + ProgramCarrier>(
         &self,
         program: &mut SubjectProgram,
         subject: &SubjectEvents,
@@ -830,6 +811,67 @@ impl<'a> SubjectValue<'a> {
 pub(crate) trait AsDerivatives {
     fn derivatives(&self) -> &[f64];
 }
+
+impl AsDerivatives for mantra_model::ForwardValue {
+    fn derivatives(&self) -> &[f64] {
+        &self.derivatives
+    }
+}
+
+/// A carrier a program's kernel pass runs over: how its one-compartment pass is stepped.
+pub(crate) trait ProgramCarrier: mantra_model::DualNumber {
+    /// The one-compartment lane pass of `kernel` over `columns`' one subject; `false` where a
+    /// lane faulted. A fixed-width carrier runs its steps through `steps` where given; a heap
+    /// carrier has no recorded step and runs the kernel's own.
+    fn one_compartment<'a>(
+        columns: &StreamColumns,
+        kernel: OneCompartmentLanes<'a, Self>,
+        steps: Option<&'a CompiledSteps<'a>>,
+        read: impl FnMut(&[usize], bool, &Self),
+    ) -> bool;
+}
+
+macro_rules! fixed_program_carrier {
+    ($carrier:ident) => {
+        impl<const N: usize> ProgramCarrier for mantra_model::$carrier<N> {
+            fn one_compartment<'a>(
+                columns: &StreamColumns,
+                kernel: OneCompartmentLanes<'a, Self>,
+                steps: Option<&'a CompiledSteps<'a>>,
+                read: impl FnMut(&[usize], bool, &Self),
+            ) -> bool {
+                match steps {
+                    Some(steps) => {
+                        let kernel = CompiledOneCompartment::new(kernel, steps);
+                        !lane_pass(columns, &[0], kernel, read).0
+                    }
+                    None => !lane_pass(columns, &[0], kernel, read).0,
+                }
+            }
+        }
+    };
+}
+
+fixed_program_carrier!(FirstOrderFixed);
+fixed_program_carrier!(SecondOrderFixed);
+
+macro_rules! heap_program_carrier {
+    ($carrier:ty) => {
+        impl ProgramCarrier for $carrier {
+            fn one_compartment<'a>(
+                columns: &StreamColumns,
+                kernel: OneCompartmentLanes<'a, Self>,
+                _: Option<&'a CompiledSteps<'a>>,
+                read: impl FnMut(&[usize], bool, &Self),
+            ) -> bool {
+                !lane_pass(columns, &[0], kernel, read).0
+            }
+        }
+    };
+}
+
+heap_program_carrier!(mantra_model::ForwardValue);
+heap_program_carrier!(SecondOrderDual);
 
 impl<const N: usize> AsDerivatives for mantra_model::FirstOrderFixed<N> {
     fn derivatives(&self) -> &[f64] {
