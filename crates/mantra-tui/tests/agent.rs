@@ -101,7 +101,10 @@ fn an_agent_sees_the_redacted_screen_and_the_commands_and_proposes_only_what_is_
     assert_eq!(session.len(), 16);
     // What each artifact reports: the model and events carry their status, and no fit.
     let reported = request["reported"].as_array().unwrap();
-    assert_eq!(reported.len(), request["screen"]["artifacts"].as_array().unwrap().len());
+    assert_eq!(
+        reported.len(),
+        request["screen"]["artifacts"].as_array().unwrap().len()
+    );
     assert!(reported.iter().all(|r| r.get("fit").is_none()));
     assert_eq!(request["question"], "echo what do you see");
     assert_eq!(
@@ -352,7 +355,10 @@ fn a_later_request_carries_the_sessions_earlier_exchanges_and_what_became_of_the
     assert_eq!(history[0]["question"], "propose a fit");
     assert_eq!(history[0]["agent"], "fake-agent");
     let proposals = history[0]["proposals"].as_array().unwrap();
-    let statuses: Vec<&str> = proposals.iter().map(|p| p["status"].as_str().unwrap()).collect();
+    let statuses: Vec<&str> = proposals
+        .iter()
+        .map(|p| p["status"].as_str().unwrap())
+        .collect();
     assert_eq!(
         statuses,
         ["rejected", "accepted", "pending", "refused", "refused"]
@@ -368,7 +374,10 @@ fn a_later_request_carries_the_sessions_earlier_exchanges_and_what_became_of_the
     let history = second["history"].as_array().unwrap();
     assert_eq!(history.len(), 2);
     assert_eq!(history[1]["question"], "echo what happened");
-    assert_eq!(history[1]["truncated"], true, "the echoed request is longer than the limit");
+    assert_eq!(
+        history[1]["truncated"], true,
+        "the echoed request is longer than the limit"
+    );
     assert_eq!(
         history[1]["message"].as_str().unwrap().chars().count(),
         mantra_cli::ui_contract::HISTORY_TEXT_LIMIT
@@ -392,7 +401,10 @@ fn a_request_reports_a_fits_own_convergence_flag_never_its_run_status() {
     let fit = &reported["fit"];
     let flag = app.opened[0].fit().unwrap().converged;
     assert_eq!(fit["converged"], flag);
-    assert_eq!(fit["objective"], app.opened[0].fit().unwrap().objective_name());
+    assert_eq!(
+        fit["objective"],
+        app.opened[0].fit().unwrap().objective_name()
+    );
     assert_eq!(reported["status"], app.opened[0].status_word());
 }
 
@@ -406,7 +418,10 @@ fn a_scripted_wait_lets_a_headless_run_accept_a_proposal_after_it_arrives() {
     assert!(app.agent_waiting.is_none(), "{}", app.status);
     assert!(app.exchange.is_some());
     assert!(app.dispatch("accept", "2", "palette"), "{}", app.status);
-    assert!(app.journal.iter().any(|e| e.source == "agent" && e.command == "plot"));
+    assert!(app
+        .journal
+        .iter()
+        .any(|e| e.source == "agent" && e.command == "plot"));
     // A hung agent: the wait ends at its limit and says so, the agent still being asked.
     ask(&mut app, "hang forever");
     assert!(app.agent_waiting.is_some(), "{}", app.status);
@@ -414,7 +429,11 @@ fn a_scripted_wait_lets_a_headless_run_accept_a_proposal_after_it_arrives() {
     app.handle(Action::WaitAgent(Some(1)));
     assert!(started.elapsed() < Duration::from_secs(10));
     assert!(app.agent_waiting.is_some());
-    assert!(app.status.contains("had not answered within 1 s"), "{}", app.status);
+    assert!(
+        app.status.contains("had not answered within 1 s"),
+        "{}",
+        app.status
+    );
     app.handle(Action::Escape);
     // A failing agent: the wait ends with its failure on the status line.
     ask(&mut app, "fail now");
@@ -422,7 +441,11 @@ fn a_scripted_wait_lets_a_headless_run_accept_a_proposal_after_it_arrives() {
     assert!(app.status.contains("agent crashed"), "{}", app.status);
     // No agent asked: said so.
     app.handle(Action::WaitAgent(None));
-    assert!(app.status.contains("no agent is being asked"), "{}", app.status);
+    assert!(
+        app.status.contains("no agent is being asked"),
+        "{}",
+        app.status
+    );
     // The script form reads back.
     for text in ["wait-agent", "wait-agent:30"] {
         let action = Action::parse(text).unwrap();

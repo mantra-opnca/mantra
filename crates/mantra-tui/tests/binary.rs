@@ -194,7 +194,10 @@ fn a_headless_script_waits_for_the_agent_then_accepts_its_proposal() {
     // The hung agent did not outlive the workspace.
     // A killed process can stay listed until it is reaped: allow it a moment.
     let gone = (0..50).any(|_| {
-        let ps = Command::new("pgrep").args(["-f", "sleep 597"]).output().unwrap();
+        let ps = Command::new("pgrep")
+            .args(["-f", "sleep 597"])
+            .output()
+            .unwrap();
         let running = !String::from_utf8_lossy(&ps.stdout).trim().is_empty();
         if running {
             std::thread::sleep(std::time::Duration::from_millis(100));

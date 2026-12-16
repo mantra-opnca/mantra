@@ -403,7 +403,10 @@ pub fn reported(app: &App) -> Vec<mantra_cli::ui_contract::UiReportedStatus> {
                 stopped_at_noise_floor: fit.stopped_at_noise_floor,
                 optimizer: fit.optimizer.clone(),
                 total_subjects: fit.population_evaluation.as_ref().map(|p| p.total_subjects),
-                failed_subjects: fit.population_evaluation.as_ref().map(|p| p.failed_subjects),
+                failed_subjects: fit
+                    .population_evaluation
+                    .as_ref()
+                    .map(|p| p.failed_subjects),
                 conditional_hessian_audit: fit.audit_message(),
                 uncertainty_unavailable: fit.uncertainty_unavailable.clone(),
             }),
