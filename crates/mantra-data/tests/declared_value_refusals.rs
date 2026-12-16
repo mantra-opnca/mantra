@@ -487,3 +487,136 @@ fn a_covariate_is_resolved_by_exactly_one_record_per_subject() {
         )
     );
 }
+
+/// Issues #187, #206 and #212: a dose tag's missing state may not be one of its levels; a summary
+/// statistic and a covariate measured with error are numbers, so a marker or categorical one is
+/// refused with its reason; a time-invariant covariate is never a marker; and a measured
+/// covariate's id is never also a series, covariate or summary-statistic id. Each refusal names
+/// the declaration and the rule, so a validation that accepted any of these, or refused it under
+/// another rule's words, fails here.
+#[test]
+fn a_value_declaration_of_the_wrong_kind_or_a_reused_id_is_refused_by_its_rule() {
+    use mantra_data::declared_values::MeasuredCovariateDeclaration;
+    let statistic = |id: &str, value: DeclaredValueType| SummaryStatisticDeclaration {
+        id: id.into(),
+        value,
+        missingness: MissingnessDeclaration::Forbidden,
+    };
+    let measured = |id: &str, value: DeclaredValueType| MeasuredCovariateDeclaration {
+        id: id.into(),
+        value,
+        missingness: MissingnessDeclaration::Forbidden,
+    };
+    let cases: Vec<(EventDeclarations, &str)> = vec![
+        (
+            EventDeclarations {
+                dose_tags: vec![DoseTagDeclaration {
+                    id: "formulation".into(),
+                    levels: vec!["tablet".into(), "NA".into()],
+                    missingness: states(&["NA"]),
+                }],
+                ..Default::default()
+            },
+            "dose tag 'formulation' missing state 'NA' collides with a declared level",
+        ),
+        (
+            EventDeclarations {
+                summary_statistics: vec![statistic("n", categorical(&["small", "large"]))],
+                ..Default::default()
+            },
+            "summary statistic 'n' must be numeric: a summary statistic is read as a number",
+        ),
+        (
+            EventDeclarations {
+                summary_statistics: vec![statistic("n", DeclaredValueType::Marker)],
+                ..Default::default()
+            },
+            "summary statistic 'n' must be numeric",
+        ),
+        (
+            with_covariate(covariate(
+                "SMOKER",
+                DeclaredValueType::Marker,
+                MissingnessDeclaration::Forbidden,
+            )),
+            "covariate 'SMOKER' must be numeric or categorical: a marker covariate carries no value",
+        ),
+        (
+            EventDeclarations {
+                covariates: vec![covariate(
+                    "WT",
+                    numeric("kg", Some(0.0), None),
+                    MissingnessDeclaration::Forbidden,
+                )],
+                measured_covariates: vec![measured("WT", numeric("kg", Some(0.0), None))],
+                ..Default::default()
+            },
+            "measured covariate 'WT' is also declared as a series, covariate or summary statistic",
+        ),
+        (
+            EventDeclarations {
+                measured_covariates: vec![measured("GENOTYPE", categorical(&["AA", "AB"]))],
+                ..Default::default()
+            },
+            "measured covariate 'GENOTYPE' must be numeric: its measurement model is Gaussian",
+        ),
+        (
+            EventDeclarations {
+                measured_covariates: vec![measured("ALB", numeric("g/L", Some(0.0), None))],
+                ..Default::default()
+            },
+            "",
+        ),
+    ];
+    for (declarations, expected) in cases {
+        if expected.is_empty() {
+            // A numeric measured covariate under its own id is accepted.
+            declarations.validate().unwrap();
+            continue;
+        }
+        let error = message(declarations.validate());
+        assert!(
+            error.starts_with("validation error: ") && error.contains(expected),
+            "`{error}` lacks `{expected}`"
+        );
+    }
+}
+
+/// Issue #329: a record's declared value is a finite number inside its declared bounds or a
+/// declared missing state. A non-finite number is refused as such, never compared with the bounds
+/// (a NaN passes every comparison), and a number inside them is accepted. Fails under a check that
+/// tests only the bounds.
+#[test]
+fn a_record_value_must_be_a_finite_number_inside_its_bounds() {
+    use mantra_data::declared_values::{RecordValue, RecordValueDeclaration};
+    let declarations = EventDeclarations {
+        record_values: vec![RecordValueDeclaration {
+            id: "SD".into(),
+            value: numeric("mg/L", Some(0.0), Some(10.0)),
+            missingness: states(&["not_reported"]),
+            endpoints: Vec::new(),
+        }],
+        ..Default::default()
+    };
+    declarations.validate().unwrap();
+    let record = |value: RecordValue| BTreeMap::from([("SD".to_string(), value)]);
+    for value in [f64::NAN, f64::INFINITY] {
+        let error =
+            message(declarations.validate_record_values(None, &record(RecordValue::Number(value))));
+        assert!(
+            error.contains("record value 'SD' value must be finite"),
+            "{value}: {error}"
+        );
+    }
+    declarations
+        .validate_record_values(None, &record(RecordValue::Number(2.5)))
+        .unwrap();
+    declarations
+        .validate_record_values(
+            None,
+            &record(RecordValue::Missing {
+                missing: "not_reported".into(),
+            }),
+        )
+        .unwrap();
+}

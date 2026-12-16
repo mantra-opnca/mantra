@@ -727,3 +727,311 @@ fn an_added_field_falls_to_generic_and_an_unclassified_string_to_unavailable() {
             .complete
     );
 }
+
+fn law_of(likelihood: Value) -> law::EndpointLaw {
+    let likelihood: mantra_model::ObservationLikelihood =
+        serde_json::from_value(likelihood).unwrap();
+    law::law(
+        "Y",
+        &likelihood,
+        "/endpoints/0/likelihood",
+        &[],
+        &law::Values::new(),
+        &Declarations::default(),
+    )
+    .0
+}
+
+fn row<'a>(law: &'a law::EndpointLaw, parameter: &str) -> &'a law::LawParameter {
+    law.parameters
+        .iter()
+        .find(|p| p.parameter == parameter)
+        .unwrap_or_else(|| panic!("no {parameter} in {:?}", law.parameters))
+}
+
+/// The variants no example uses, each restated from its own fields: a lag term on `dt` or in a
+/// log, a constant and a prediction-linear mixture weight, an excluded value, a gap term, a
+/// continuous-time rate, a Tukey g-and-h and a t transform over each error model, a custom law's
+/// optional fields and its declared support, and a member of a chain the package does not
+/// declare. A formatter that read one variant's fields as another's, or dropped a term, fails here.
+#[test]
+fn every_binding_weight_term_and_transform_variant_is_restated_from_its_fields() {
+    let lagged = law_of(json!({
+        "kind": "distribution", "family": "normal", "parameters": {
+            "mu": { "lagged": { "link": "identity", "terms": [
+                { "source": "dt", "transform": "log", "coefficient": { "residual": { "id": "B_DT" } } },
+                { "source": "lag", "transform": "log1p", "coefficient": { "constant": { "value": 0.5 } } },
+                { "source": "lag", "coefficient": { "residual": { "id": "B_LAG" } } }
+            ] } },
+            "sigma": { "residual": { "id": "S" } } } }));
+    assert_eq!(
+        lagged.lines,
+        ["y ~ normal(mu = pred + B_DT * ln(dt) + 0.5 * ln(1 + lag) + B_LAG * lag, sigma = S)"]
+    );
+    let b_dt = row(&lagged, "B_DT");
+    assert_eq!(b_dt.field, "coefficient of ln(dt) in mu");
+    assert_eq!(
+        b_dt.meaning.as_deref(),
+        Some("coefficient of ln(dt) on the identity scale of mu")
+    );
+    assert_eq!(row(&lagged, "B_LAG").field, "coefficient of lag in mu");
+
+    let mixture = law_of(json!({
+        "kind": "mixed_likelihood", "components": [
+            { "kind": "distribution", "family": "poisson",
+              "parameters": { "lambda": { "prediction": { "link": "identity" } } }, "exclude": [0.0, 1.0] },
+            { "kind": "point_mass", "value": 0.0, "weight": { "constant": { "value": -1.5 } } },
+            { "kind": "point_mass", "value": 10.0, "weight": { "linear_in_prediction": {
+                "intercept": "A", "slope": "B", "transform": "log" } } }
+        ] }));
+    assert_eq!(
+        mixture.lines[1..],
+        [
+            "  reference weight (logit 0): poisson(lambda = pred) excluding 0, 1",
+            "  weight logit -1.5: point mass at 0",
+            "  weight logit A + B * ln(pred): point mass at 10",
+        ]
+    );
+    let slope = row(&mixture, "B");
+    assert_eq!(slope.field, "weight logit slope of component 3");
+    assert_eq!(
+        slope.meaning.as_deref(),
+        Some("slope of the relative weight logit on ln(pred)")
+    );
+    assert_eq!(slope.scope, ["component 3"]);
+    assert_eq!(
+        row(&mixture, "A").meaning.as_deref(),
+        Some("intercept of the relative weight logit")
+    );
+
+    // Each transform names its own parameters, and each error model its own fields.
+    for (transform, error, g, fields) in [
+        (
+            json!({ "kind": "tukey_gh", "g": "G", "h": "H", "s": "SG" }),
+            json!({ "kind": "proportional_normal", "sigma_prop": "SP" }),
+            "tukey_gh(g = G, h = H, s = SG)",
+            vec![("G", "g"), ("H", "h"), ("SG", "s"), ("SP", "sigma_prop")],
+        ),
+        (
+            json!({ "kind": "heavy_tail_t_dist", "df": "DF" }),
+            json!({ "kind": "power_normal", "sigma_prop": "SP", "power": "PW" }),
+            "heavy_tail_t_dist(df = DF)",
+            vec![("DF", "df"), ("SP", "sigma_prop"), ("PW", "power")],
+        ),
+        (
+            json!({ "kind": "box_cox", "lambda": "L" }),
+            json!({ "kind": "combined_sd_normal", "sigma_add": "SA", "sigma_prop": "SP" }),
+            "box_cox(lambda = L)",
+            vec![("L", "lambda"), ("SA", "sigma_add"), ("SP", "sigma_prop")],
+        ),
+    ] {
+        let tbs = law_of(json!({
+            "kind": "transform_both_sides", "transform": transform, "error": error }));
+        assert_eq!(tbs.lines.len(), 1);
+        assert!(
+            tbs.lines[0].starts_with("g(y) - g(pred) is normal, ")
+                && tbs.lines[0].ends_with(&format!(" read with g(pred) for pred; g = {g}")),
+            "{}",
+            tbs.lines[0]
+        );
+        let rows: Vec<(&str, &str)> = tbs
+            .parameters
+            .iter()
+            .map(|p| (p.parameter.as_str(), p.field.as_str()))
+            .collect();
+        assert_eq!(rows, fields, "{g}");
+    }
+
+    let custom = law_of(json!({
+        "kind": "custom", "parameters": ["SIG"],
+        "observed_nll": { "op": "log", "arg": { "op": "fixed", "id": "SIG" } },
+        "censored_nll": { "op": "constant", "value": 2.0 },
+        "fisher_weight": { "op": "constant", "value": 3.0 },
+        "expected_observation": { "op": "constant", "value": 4.0 },
+        "support": "discrete" }));
+    let heads: Vec<&str> = custom
+        .lines
+        .iter()
+        .map(|l| l.split(':').next().unwrap())
+        .collect();
+    assert_eq!(
+        heads,
+        [
+            "-ln p(y | pred) = log(fixed(SIG))",
+            "left-censored (y < lloq)",
+            "Fisher weight",
+            "E(y | pred)",
+            "support"
+        ],
+        "{:?}",
+        custom.lines
+    );
+    assert_eq!(custom.lines[4], "support: integer-valued (a mass function)");
+    assert_eq!(row(&custom, "SIG").field, "parameter");
+
+    let gap = law_of(json!({
+        "kind": "hidden_markov_likelihood",
+        "states": [
+            { "id": "low", "emission": { "kind": "distribution", "family": "poisson",
+              "parameters": { "lambda": { "prediction": { "link": "identity" } } } } },
+            { "id": "high", "emission": { "kind": "distribution", "family": "poisson",
+              "parameters": { "lambda": { "prediction": { "link": "log" } } } } }
+        ],
+        "initial": [{ "state": "low" }, { "state": "high" }],
+        "transitions": [
+            { "from": "low", "to": [{ "state": "low" }, { "state": "high",
+                "logit": { "residual": { "id": "P_LH" } },
+                "gap_terms": [
+                    { "transform": "log", "coefficient": { "residual": { "id": "G_LH" } } },
+                    { "coefficient": { "constant": { "value": 0.2 } } }
+                ] }] },
+            { "from": "high", "to": [{ "state": "low" }, { "state": "high",
+                "logit": { "constant": { "value": 1.0 } },
+                "gap_terms": [{ "transform": "log1p", "coefficient": { "constant": { "value": 0.3 } } }] }] }
+        ] }));
+    assert!(
+        gap.lines.contains(
+            &"  from low: low reference, high logit P_LH + G_LH * ln(gap) + 0.2 * gap".to_string()
+        ) && gap
+            .lines
+            .contains(&"  from high: low reference, high logit 1 + 0.3 * ln(1 + gap)".to_string()),
+        "{:?}",
+        gap.lines
+    );
+    let g_lh = row(&gap, "G_LH");
+    assert_eq!(g_lh.field, "gap coefficient of low -> high");
+    assert_eq!(
+        g_lh.meaning.as_deref(),
+        Some("coefficient of ln(gap) in the relative logit")
+    );
+
+    let rates = law_of(json!({
+        "kind": "hidden_markov_likelihood",
+        "states": [
+            { "id": "quiet", "emission": { "kind": "distribution", "family": "poisson",
+              "parameters": { "lambda": { "prediction": { "link": "identity" } } } } },
+            { "id": "active", "emission": { "kind": "distribution", "family": "poisson",
+              "parameters": { "lambda": { "prediction": { "link": "log" } } } } }
+        ],
+        "initial": [{ "state": "quiet" }, { "state": "active" }],
+        "transition_rates": [
+            { "from": "quiet", "to": [{ "state": "active", "rate": { "residual": { "id": "K_QA" } } }] },
+            { "from": "active", "to": [{ "state": "quiet", "rate": { "constant": { "value": 0.7 } } }] }
+        ] }));
+    assert_eq!(
+        rates.lines[rates.lines.len() - 2..],
+        [
+            "  from quiet: rate to active = K_QA",
+            "  from active: rate to quiet = 0.7"
+        ]
+    );
+    let k_qa = row(&rates, "K_QA");
+    assert_eq!(k_qa.field, "rate quiet -> active");
+    assert_eq!(
+        k_qa.meaning.as_deref(),
+        Some("continuous-time transition rate (a generator entry)")
+    );
+
+    // A member of a chain the package does not declare: no joint partner is invented.
+    let member = law_of(json!({
+        "kind": "hidden_markov_member", "chain": "C",
+        "emissions": [{ "state": "a", "emission": { "kind": "distribution", "family": "poisson",
+            "parameters": { "lambda": { "prediction": { "link": "identity" } } } } }] }));
+    assert_eq!(
+        member.lines,
+        [
+            "conditional on the state of shared chain C and the subject effects (scored jointly with the chain's other members, never as an independent endpoint):",
+            "  a: poisson(lambda = pred)",
+        ]
+    );
+
+    // A stored value with no unit, and none at all.
+    let mut parameter = law::LawParameter {
+        parameter: "P".into(),
+        field: "f".into(),
+        meaning: None,
+        scope: Vec::new(),
+        value: Some(2.5),
+        unit: None,
+    };
+    assert_eq!(
+        parameter.text(),
+        "f = P: 2.5 (meaning: not stated by the kind)"
+    );
+    parameter.value = None;
+    assert_eq!(
+        parameter.text(),
+        "f = P: not declared (meaning: not stated by the kind)"
+    );
+}
+
+/// A reader is named `<word> <id>`, so two sections or two relations sharing a word would make
+/// a reader list ambiguous; every section's key also reads back as that section.
+#[test]
+fn every_section_and_relation_has_its_own_word() {
+    use references::{Relation, Section};
+    let words: BTreeSet<&str> = Section::ALL.iter().map(|s| s.word()).collect();
+    assert_eq!(words.len(), Section::ALL.len(), "{words:?}");
+    for section in Section::ALL {
+        assert_eq!(Section::of_key(section.key()), Some(section));
+    }
+    let relations = [
+        Relation::Equation,
+        Relation::Slot,
+        Relation::LikelihoodBinding,
+        Relation::PredictionSource,
+        Relation::CovarianceMembership,
+        Relation::NetworkWeight,
+        Relation::ParameterRelation,
+        Relation::JointCovariateModel,
+        Relation::ChainMembership,
+        Relation::InputPort,
+        Relation::DeclarationField,
+    ];
+    let words: BTreeSet<&str> = relations.iter().map(|r| r.word()).collect();
+    assert_eq!(words.len(), relations.len(), "{words:?}");
+}
+
+/// The text view says when its reader lists cannot be trusted: an incomplete reference walk, a
+/// cycle, a field whose role is unavailable and a variance it could not read are each stated, and
+/// a complete walk says an empty reader list means unused.
+#[test]
+fn the_text_view_states_an_incomplete_walk_a_cycle_and_an_unavailable_field() {
+    let complete = review(&oral());
+    assert!(complete.coverage.references.complete);
+    let text = render(&complete);
+    assert!(text.contains("an empty reader list means unused"));
+    assert!(!text.contains("unavailable (role not stated)"));
+
+    let mut report = complete.clone();
+    report.coverage.references.complete = false;
+    report.coverage.references.unclassified_positions = vec![
+        "/endpoints/0/likelihood/note".into(),
+        "/components/0/x".into(),
+    ];
+    report.coverage.references.cycles = vec![vec!["A".into(), "B".into(), "A".into()]];
+    report.coverage.entries.push(ledger::FieldCoverage {
+        path: "/endpoints/0/likelihood/note".into(),
+        value: "\"SIGMA_ADD\"".into(),
+        state: ledger::FieldState::Unavailable {
+            reason: "not classified".into(),
+        },
+    });
+    let effect = report.random_effects[0]
+        .effects
+        .iter_mut()
+        .find(|e| e.id == "ETA_KA")
+        .unwrap();
+    effect.variance = None;
+    effect.sd = None;
+    let text = render(&report);
+    assert!(text.contains(
+        "  2 string(s) the reference walk does not classify: reader lists may be incomplete"
+    ));
+    assert!(!text.contains("an empty reader list means unused"));
+    assert!(text.contains("  CYCLE: A > B > A read each other"));
+    assert!(text.contains(
+        "\nunavailable (role not stated)\n  /endpoints/0/likelihood/note = \"SIGMA_ADD\"\n"
+    ));
+    assert!(text.contains("    ETA_KA: variance not available\n"));
+}

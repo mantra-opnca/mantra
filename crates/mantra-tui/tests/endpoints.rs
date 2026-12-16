@@ -30,12 +30,29 @@ fn fixture(name: &str) -> PathBuf {
 
 /// A two-iteration fit of the fixture, written as a bundle.
 fn fitted_bundle(label: &str) -> PathBuf {
+    fitted_variant(label, |_| {}, |_| {})
+}
+
+/// A two-iteration fit of the fixture after `model` and `events` edit its documents.
+fn fitted_variant(label: &str, model: impl Fn(&mut Value), events: impl Fn(&mut Value)) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
         "mantra-tui-endpoints-{label}-{}",
         std::process::id()
     ));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
+    let mut documents = Vec::new();
+    for (name, edit) in [
+        ("model.json", &model as &dyn Fn(&mut Value)),
+        ("events.json", &events),
+    ] {
+        let mut document: Value =
+            serde_json::from_slice(&fs::read(fixture(name)).unwrap()).unwrap();
+        edit(&mut document);
+        let path = dir.join(name);
+        fs::write(&path, serde_json::to_vec_pretty(&document).unwrap()).unwrap();
+        documents.push(path);
+    }
     let exe = root().join(format!(
         "target/debug/mantra{}",
         std::env::consts::EXE_SUFFIX
@@ -48,8 +65,8 @@ fn fitted_bundle(label: &str) -> PathBuf {
     let bundle = dir.join("bundle");
     let output = Command::new(exe)
         .arg("fit")
-        .arg(fixture("model.json"))
-        .arg(fixture("events.json"))
+        .arg(&documents[0])
+        .arg(&documents[1])
         .args(["--max-iterations", "2", "--threads", "1", "--bundle"])
         .arg(&bundle)
         .output()
@@ -250,5 +267,184 @@ fn a_legend_too_long_for_its_rows_says_how_many_series_it_left_out() {
     assert!(
         screen.contains(&format!("+{} more", entries.len() - shown)),
         "{screen}"
+    );
+}
+
+/// Endpoints that declare one unit may be drawn together (issue #423), and only they: two endpoints
+/// that declare none are never assumed to share one, so the overlay draws the first. With a second
+/// endpoint `CONC2` on the same output in the same unit, every endpoint selected puts both on one
+/// axis named for the shared unit, each prediction named by its declared endpoint, and `endpoint
+/// prev` steps back through them to every endpoint. Fails under an overlay that refuses every
+/// endpoint whatever the units, one that treats two undeclared units as one, one that names the
+/// shared axis after one endpoint or drops the other's points, or a `prev` that steps forward.
+#[test]
+fn endpoints_declaring_one_unit_are_drawn_on_one_axis_and_prev_steps_back() {
+    let undeclared = fitted_variant(
+        "undeclared",
+        |model| {
+            for endpoint in model["scientific_model"]["endpoints"]
+                .as_array_mut()
+                .unwrap()
+            {
+                endpoint.as_object_mut().unwrap().remove("unit");
+            }
+        },
+        |_| {},
+    );
+    let mut app = App::open(vec![undeclared], theme());
+    assert!(app.dispatch("subject", "s01", "palette"));
+    assert!(app.dispatch("plot", "observations", "palette"));
+    assert_eq!(app.overlay_endpoint(), Some(0));
+    let spec = app.plot_spec().unwrap();
+    assert_eq!(
+        (spec.y.label.as_str(), spec.y.unit.as_deref()),
+        ("CONC", None)
+    );
+
+    let bundle = fitted_variant(
+        "shared",
+        |model| {
+            // Its own residual parameter: endpoints never share one.
+            let parameters = model["scientific_model"]["parameters"]
+                .as_array_mut()
+                .unwrap();
+            let mut sigma = parameters
+                .iter()
+                .find(|p| p["id"] == "PROP_CP")
+                .unwrap()
+                .clone();
+            sigma["id"] = "PROP_CP2".into();
+            parameters.push(sigma);
+            let endpoints = model["scientific_model"]["endpoints"]
+                .as_array_mut()
+                .unwrap();
+            let mut second = endpoints[0].clone();
+            second["id"] = "CONC2".into();
+            second["likelihood"]["sigma_prop"] = "PROP_CP2".into();
+            endpoints[1] = second;
+        },
+        |events| {
+            let records = events["records"].as_array_mut().unwrap();
+            records.retain(|r| r["endpoint"] != "RESPONSE");
+            let copies: Vec<Value> = records
+                .iter()
+                .filter(|r| r["endpoint"] == "CONC")
+                .map(|r| {
+                    let mut copy = r.clone();
+                    copy["endpoint"] = "CONC2".into();
+                    copy
+                })
+                .collect();
+            records.extend(copies);
+        },
+    );
+    let mut app = App::open(vec![bundle], theme());
+    assert!(app.dispatch("subject", "s01", "palette"));
+    assert!(app.dispatch("plot", "observations", "palette"));
+    assert_eq!(app.endpoint, None);
+    let spec = app.plot_spec().unwrap();
+    assert_eq!(
+        (spec.y.label.as_str(), spec.y.unit.as_deref()),
+        ("Observation", Some("ug/L"))
+    );
+    assert!(
+        !spec.notes.iter().any(|n| n.contains("units differ")),
+        "{:?}",
+        spec.notes
+    );
+    assert_eq!(points(&spec, &OBSERVED), 2 * observations("s01", "CONC"));
+    let predicted: Vec<&str> = spec
+        .series
+        .iter()
+        .filter(|s| s.role == SeriesRole::Predicted)
+        .map(|s| s.name.as_str())
+        .collect();
+    assert!(
+        predicted.iter().any(|n| n.contains("CONC2"))
+            && predicted
+                .iter()
+                .any(|n| n.contains("CONC") && !n.contains("CONC2")),
+        "{predicted:?}"
+    );
+    for expected in [Some("CONC2"), Some("CONC"), None] {
+        assert!(app.dispatch("endpoint", "prev", "palette"));
+        assert_eq!(app.endpoint.as_deref(), expected);
+    }
+}
+
+/// An endpoint with no declared unit is said to have none, never given another's; a model with
+/// one endpoint labels the axis with that endpoint's unit and refuses an endpoint choice; and a
+/// command the selection cannot run says why. Fails under a status that reports a unit the model
+/// does not declare, an axis that drops the one endpoint's unit, or a refusal that names the
+/// wrong cause.
+#[test]
+fn an_undeclared_unit_one_endpoint_and_commands_the_selection_cannot_run_are_said_so() {
+    let unitless = fitted_variant(
+        "unitless",
+        |model| {
+            model["scientific_model"]["endpoints"][1]
+                .as_object_mut()
+                .unwrap()
+                .remove("unit");
+        },
+        |_| {},
+    );
+    let mut app = App::open(vec![unitless], theme());
+    assert!(app.dispatch("endpoint", "RESPONSE", "palette"));
+    assert_eq!(app.status, "endpoint RESPONSE (no declared unit)");
+    assert!(!app.dispatch("cancel", "", "palette"));
+    assert!(
+        app.status
+            .contains("cancel: the selected artifact is not a job"),
+        "{}",
+        app.status
+    );
+    assert!(!app.dispatch("mark", "kept", "palette"));
+    assert!(
+        app.status
+            .contains("mark: the selected artifact is not a project run"),
+        "{}",
+        app.status
+    );
+
+    let single = fitted_variant(
+        "single",
+        |model| {
+            let endpoints = model["scientific_model"]["endpoints"]
+                .as_array_mut()
+                .unwrap();
+            endpoints.retain(|e| e["id"] == "CONC");
+        },
+        |events| {
+            let records = events["records"].as_array_mut().unwrap();
+            records.retain(|r| r["endpoint"] != "RESPONSE");
+        },
+    );
+    let mut app = App::open(vec![single], theme());
+    assert_eq!(
+        app.endpoints(),
+        [("CONC".to_string(), Some("ug/L".to_string()))]
+    );
+    assert!(app.dispatch("subject", "s01", "palette"));
+    assert!(app.dispatch("plot", "observations", "palette"));
+    let spec = app.plot_spec().unwrap();
+    assert_eq!(
+        (spec.y.label.as_str(), spec.y.unit.as_deref()),
+        ("Observation", Some("ug/L"))
+    );
+    assert_eq!(points(&spec, &OBSERVED), observations("s01", "CONC"));
+    assert!(!app.dispatch("endpoint", "CONC", "palette"));
+    assert!(
+        app.status.contains("declares one endpoint"),
+        "{}",
+        app.status
+    );
+
+    let mut empty = App::open(Vec::new(), theme());
+    assert!(!empty.dispatch("cancel", "", "palette"));
+    assert!(
+        empty.status.contains("cancel: nothing is opened"),
+        "{}",
+        empty.status
     );
 }
