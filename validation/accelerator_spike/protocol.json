@@ -1,0 +1,15 @@
+{
+ "issue": 88,
+ "written": "2026-12-15, after the measurements. The tolerance and gate P0 were stated in the session plan before any timing was read; this file records them, it did not precede the runs.",
+ "tolerance": {
+  "relative": 1e-12,
+  "source": "docs/execution-contract.md section 3.2: a backend that reduces on its side is held to the pairwise tree's bits or to a stated tolerance",
+  "applies_to": "per-item values, gradients, Hessians, predictions and simulated values against mantra-engine, and the batch boundary's importance weights against the host backend"
+ },
+ "bitwise": "the batch boundary's ColumnSum and WeightedGram on the device against the host backend's PairwiseTree",
+ "statuses": "one status per item on both sides; a draw the engine cannot score is rejected on the device and stays in the count",
+ "gate_p0": "a workload continues past profiling only if the device ceiling is at least 3x end to end against the host on all threads at a realistic size",
+ "louis": "Fisher's and Louis' identities on the linear-Gaussian fixture within 4 Monte Carlo standard errors of the exact marginal values",
+ "floating_point": "f64 only; FMA contraction off where the backend allows it; a backend that cannot run an operation in f64 is recorded as refused, never run in f32",
+ "oracle": "mantra-engine's per-subject functions; the spike shares no reduction and no kernel with them"
+}

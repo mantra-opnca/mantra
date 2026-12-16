@@ -1,0 +1,5 @@
+target/
+dump/
+Cargo.lock
+qsp_work/
+fit.json

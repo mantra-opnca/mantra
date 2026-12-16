@@ -201,6 +201,12 @@ The axes a backend can batch over, in the order the measurements favour them:
 ## 5. What this issue did not build
 
 - **No device code**, by decision.
+  Issue #88's Phase 1 spike has since run one hand-lowered kernel on a CUDA device, outside the
+  workspace (`validation/accelerator_spike/`, tier X). It implements this section's batch
+  boundary on the device: `ColumnSum` and `WeightedGram` are the host's `PairwiseTree` bit for
+  bit, importance weights are within `1e-12`, a left fold and `f32` are refused by name. Still no
+  production path dispatches to a device, and the boundary still carries no model-dependent
+  operation; generating kernels from a plan is issue #425.
 - **No model-dependent operation on the batch boundary.** The boundary carries reductions and
   importance weights. Lowering a kernel pass to a typed program is #88's.
 - **Relaxed mode reaches the objective and its exact derivatives on single-level populations.**
