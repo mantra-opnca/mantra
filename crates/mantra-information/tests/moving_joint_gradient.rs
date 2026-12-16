@@ -318,3 +318,109 @@ fn the_batch_is_each_subjects_gradient_to_the_bit() {
     let shown = check("FREM", &plan, &population, false);
     assert!(shown.iter().all(|shown| shown.contains("FREM")));
 }
+
+/// Issue #425: the gradient through a subject's kernel program is the per-subject function's
+/// to the bit and to the error, with the program made once and kept while the plan's parameter
+/// values move, as a sampler's states move them. Fails for a program that holds anything read
+/// from a parameter value, and for a pass that differs from the engine's in any bit.
+#[test]
+fn the_gradient_through_a_kept_program_is_the_per_subject_gradient_to_the_bit() {
+    use mantra_information::{subject_moving_joint_gradient_in_program, SubjectGradientProgram};
+    let solver = GenericOdeSolverPolicy::default();
+    let bits = |result: mantra_types::Result<mantra_information::SubjectJointGradient>| match result
+    {
+        Err(error) => format!("error: {error}"),
+        Ok(term) => format!(
+            "{:016x} {:?} {:?}",
+            term.conditional_nll.to_bits(),
+            term.theta_gradient
+                .iter()
+                .map(|v| v.to_bits())
+                .collect::<Vec<_>>(),
+            term.latent_gradient
+                .iter()
+                .map(|v| v.to_bits())
+                .collect::<Vec<_>>()
+        ),
+    };
+    // Returns, per subject, whether its passes ran in a program.
+    let check = |label: &str, plans: &[ExecutableModelPlan], events: &[u8]| {
+        let population =
+            compile_event_document(&load_event_document(events).unwrap().document).unwrap();
+        let mut held: Vec<SubjectGradientProgram> =
+            vec![Default::default(); population.subjects.len()];
+        for (point, plan) in plans.iter().enumerate() {
+            let basis = MovingBasis::for_omega(plan).unwrap();
+            let k = basis.latent_dimension();
+            for (s, subject) in population.subjects.iter().enumerate() {
+                for draw in 0..3 {
+                    let w: Vec<f64> = (0..k)
+                        .map(|j| 0.5 * math::sin(0.7 * (j + 3 * s + 5 * draw + point) as f64))
+                        .collect();
+                    assert_eq!(
+                        bits(subject_moving_joint_gradient_in_program(
+                            plan,
+                            subject,
+                            &w,
+                            &basis,
+                            solver,
+                            &mut held[s],
+                        )),
+                        bits(subject_moving_joint_gradient_at(
+                            plan, subject, &w, &basis, solver
+                        )),
+                        "{label}: point {point}, subject {s}, draw {draw}"
+                    );
+                }
+            }
+        }
+        held.iter()
+            .map(SubjectGradientProgram::in_program)
+            .collect::<Vec<_>>()
+    };
+
+    // Three points of one plan: the declared start, Omega moved, and Omega moved twice.
+    let start = compile(include_bytes!(
+        "../../../fixtures/one_compartment_oral.model.json"
+    ));
+    let once = moved(&start);
+    let twice = moved(&once);
+    let in_program = check(
+        "oral",
+        &[start, once, twice],
+        include_bytes!("../../../fixtures/one_compartment_oral.events.json"),
+    );
+    assert!(in_program.iter().all(|subject| *subject == Some(true)));
+
+    // A subject the engine refuses, among subjects it does not: the same errors.
+    let plan = compile(include_bytes!(
+        "../../../validation/error-handling/fixtures/oral_lognormal.model.json"
+    ));
+    check(
+        "a failing subject",
+        &[plan.clone(), moved(&plan)],
+        include_bytes!("../../../validation/error-handling/fixtures/mixed_population.events.json"),
+    );
+
+    // A FREM plan is refused before any program is asked for.
+    let plan = compile(include_bytes!(
+        "../../../fixtures/frem/one_compartment_oral_frem.model.json"
+    ));
+    let in_program = check(
+        "FREM",
+        &[plan],
+        include_bytes!("../../../fixtures/frem/one_compartment_oral_frem.events.json"),
+    );
+    assert!(in_program.iter().all(Option::is_none));
+
+    // A `generic_ode` plan has no kernel program, so no subject is asked for one.
+    let plan = compile(include_bytes!(
+        "../../../fixtures/generic_ode_multi_route.model.json"
+    ));
+    let in_program = check(
+        "generic_ode",
+        &[plan.clone(), moved(&plan)],
+        include_bytes!("../../../fixtures/generic_ode_multi_route.events.json"),
+    );
+    assert!(in_program.iter().all(Option::is_none));
+}

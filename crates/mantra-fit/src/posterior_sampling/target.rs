@@ -40,7 +40,7 @@ use mantra_engine::zero_variance::{is_zero_density, observation_nll_at_eta_or_ze
 use mantra_exec::reduce::Accumulator;
 use mantra_exec::Axis;
 use mantra_information::{
-    subject_moving_joint_gradient_at, subjects_moving_joint_gradients_at, MovingBasis,
+    subject_moving_joint_gradient_in_program, subjects_moving_joint_gradients_at, MovingBasis,
     SubjectJointGradient,
 };
 use mantra_model::parameter_relations::RelationTarget;
@@ -99,6 +99,33 @@ pub struct PosteriorTarget<'a> {
     /// The engine passes offered to lane passes, and those a lane pass computed, over every
     /// gradient this target and its clones evaluated.
     lane_passes: Arc<[std::sync::atomic::AtomicU64; 2]>,
+    /// Each subject's kernel program (issue #425), kept across the gradients of this target:
+    /// the plan's structure does not change between states. A clone has its own.
+    programs: SubjectPrograms,
+}
+
+/// One kernel-program slot per subject. A gradient's subject axis takes each subject's slot on
+/// one worker, so a lock is never waited on; a clone of the target (a chain) copies the slots.
+#[derive(Debug, Default)]
+struct SubjectPrograms(Vec<std::sync::Mutex<mantra_information::SubjectGradientProgram>>);
+
+impl SubjectPrograms {
+    fn new(subjects: usize) -> Self {
+        Self((0..subjects).map(|_| Default::default()).collect())
+    }
+}
+
+impl Clone for SubjectPrograms {
+    fn clone(&self) -> Self {
+        Self(
+            self.0
+                .iter()
+                .map(|slot| {
+                    std::sync::Mutex::new(slot.lock().expect("a subject's program").clone())
+                })
+                .collect(),
+        )
+    }
 }
 
 impl<'a> PosteriorTarget<'a> {
@@ -188,6 +215,7 @@ impl<'a> PosteriorTarget<'a> {
             latent_dimension,
             lanes: mantra_engine::lane_passes::requested(policy)?,
             lane_passes: Default::default(),
+            programs: SubjectPrograms::new(population.subjects.len()),
         })
     }
 
@@ -461,7 +489,7 @@ impl<'a> PosteriorTarget<'a> {
     }
 
     /// The potential at `state` and its gradient over the whole state, from one first-order pass
-    /// per subject (`mantra_information::subject_moving_joint_gradient_at`).
+    /// per subject (`mantra_information::subject_moving_joint_gradient_in_program`).
     pub fn potential_with_gradient(&self, state: &[f64]) -> Result<PotentialWithGradient> {
         // With no hierarchical factor the state's population slots are the chart coordinates:
         // read in place, as before the auxiliary block existed (the allocation count of issue
@@ -493,9 +521,19 @@ impl<'a> PosteriorTarget<'a> {
             mantra_exec::try_map(Axis::Subject, &indices, |&i| {
                 let subject = &self.population.subjects[i];
                 let w = self.latent(state, i);
+                // The engine pass through the subject's kernel program where it has one: the
+                // same bits and the same error.
+                let mut program = self.programs.0[i].lock().expect("a subject's program");
                 term(
                     i,
-                    subject_moving_joint_gradient_at(&plan, subject, w, &basis, solver),
+                    subject_moving_joint_gradient_in_program(
+                        &plan,
+                        subject,
+                        w,
+                        &basis,
+                        solver,
+                        &mut program,
+                    ),
                 )
             })?
         } else {

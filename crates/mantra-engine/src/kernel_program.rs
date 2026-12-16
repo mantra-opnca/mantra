@@ -726,6 +726,15 @@ impl<'a> ValueProgram<'a> {
         Ok(program)
     }
 
+    /// The program of `subject` under this plan where the plan is already bound to the
+    /// subject's covariates, as the per-subject function takes it: nothing is bound again.
+    pub fn subject_of_bound_plan(
+        &self,
+        subject: &SubjectEvents,
+    ) -> std::result::Result<SubjectProgram, ProgramRefusal> {
+        SubjectProgram::new(self.kernel, self.model, subject)
+    }
+
     /// [`crate::observation_nll_at_eta`] of `subject` at `eta`, bit for bit.
     pub fn observation_nll(
         &self,
@@ -872,6 +881,28 @@ impl<'a> SubjectValue<'a> {
             .ok()
             .and_then(|program| {
                 let subject = program.subject(subject).ok()?;
+                Some((program, subject))
+            });
+        Self {
+            model,
+            subject,
+            generic_ode_solver,
+            program,
+        }
+    }
+
+    /// [`Self::new`] for a `model` already bound to `subject`'s covariates (a caller that holds
+    /// each subject's bound plan, as the conditional sampler does): the plan is not bound, and
+    /// so not copied, again.
+    pub fn of_bound_plan(
+        model: &'a ExecutableModelPlan,
+        subject: &'a SubjectEvents,
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Self {
+        let program = ValueProgram::new(model, generic_ode_solver)
+            .ok()
+            .and_then(|program| {
+                let subject = program.subject_of_bound_plan(subject).ok()?;
                 Some((program, subject))
             });
         Self {

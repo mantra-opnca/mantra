@@ -154,7 +154,19 @@ fn observation(
     z: &[f64],
     solver: GenericOdeSolverPolicy,
 ) -> Result<f64> {
-    let mut value = crate::observation_nll_at_eta(model, subject, &whitening.latent(z), solver)?;
+    observation_through(model, whitening, z, |eta| {
+        crate::observation_nll_at_eta(model, subject, eta, solver)
+    })
+}
+
+/// The target's observation term at `z`, its `observation_nll_at_eta` taken from `term`.
+fn observation_through(
+    model: &ExecutableModelPlan,
+    whitening: &PriorWhitening,
+    z: &[f64],
+    term: impl FnOnce(&[f64]) -> Result<f64>,
+) -> Result<f64> {
+    let mut value = term(&whitening.latent(z))?;
     // A FREM subject's observed covariates (issue #212) are data of the same subject: their
     // density given the effects is part of the target, `p(eta | y, c_O)` (issue #213). The term
     // is a function of the whitened state itself, and a FREM plan that was not bound to its
@@ -282,6 +294,23 @@ impl ConditionalChain {
         settings: &SweepSettings,
         solver: GenericOdeSolverPolicy,
     ) {
+        self.sweep_evaluating(model, subject, whitening, key, settings, solver, true);
+    }
+
+    /// [`Self::sweep`], its observation terms through the subject's value program
+    /// (`in_program`) or each through the per-subject function: the same sweep either way,
+    /// which `a_sweep_through_the_value_program_is_the_sweep_through_the_function` holds.
+    #[allow(clippy::too_many_arguments)]
+    fn sweep_evaluating(
+        &mut self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        whitening: &PriorWhitening,
+        key: SweepKey<'_>,
+        settings: &SweepSettings,
+        solver: GenericOdeSolverPolicy,
+        in_program: bool,
+    ) {
         let q = self.z.len();
         let subject_id = subject.subject.0.as_str();
         let stream = |kernel: usize| {
@@ -296,8 +325,20 @@ impl ConditionalChain {
                 ),
             )
         };
+        // A sweep evaluates one subject at several latent vectors: through its value program
+        // where it has one (issue #425), which is `observation_nll_at_eta` bit for bit and
+        // error for error with the subject's rows and columns made once.
+        let program = std::cell::RefCell::new(crate::kernel_program::SubjectValue::of_bound_plan(
+            model, subject, solver,
+        ));
         let evaluate = |z: &[f64]| -> Result<f64> {
-            let value = observation(model, subject, whitening, z, solver);
+            let value = observation_through(model, whitening, z, |eta| {
+                if in_program {
+                    program.borrow_mut().observation_nll(eta)
+                } else {
+                    crate::observation_nll_at_eta(model, subject, eta, solver)
+                }
+            });
             match value {
                 Err(error)
                     if settings.zero_variance_is_zero_density
@@ -412,5 +453,70 @@ mod tests {
         .validate()
         .is_err());
         assert!(SweepSettings::default().validate().is_ok());
+    }
+
+    /// Issue #425: a sweep whose observation terms come from the subject's value program is
+    /// the sweep whose terms come from the per-subject function: every state, term, scale and
+    /// count, on a subject that has a program, over adapting and kept sweeps. Fails for a
+    /// program that differs from the function in a bit of any proposal's term, which moves an
+    /// acceptance.
+    #[test]
+    fn a_sweep_through_the_value_program_is_the_sweep_through_the_function() {
+        let plan = mantra_model::load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let population = mantra_data::compile_event_document(
+            &mantra_data::load_event_document(include_bytes!(
+                "../../../fixtures/one_compartment_oral.events.json"
+            ))
+            .unwrap()
+            .document,
+        )
+        .unwrap();
+        let solver = GenericOdeSolverPolicy::default();
+        let whitening = subject_whitening(&plan).unwrap();
+        let q = whitening.dimension();
+        let mut accepted = 0;
+        for subject in &population.subjects {
+            assert!(
+                crate::kernel_program::SubjectValue::of_bound_plan(&plan, subject, solver)
+                    .in_program()
+            );
+            let start =
+                ConditionalChain::start(&plan, subject, &whitening, vec![0.0; q], solver).unwrap();
+            let (mut through_program, mut through_function) = (start.clone(), start);
+            for iteration in 0..60 {
+                let settings = SweepSettings {
+                    adapt: iteration < 20,
+                    ..SweepSettings::default()
+                };
+                let key = SweepKey {
+                    seed: 425,
+                    run: "test",
+                    iteration,
+                    chain: 0,
+                };
+                through_program.sweep(&plan, subject, &whitening, key, &settings, solver);
+                through_function
+                    .sweep_evaluating(&plan, subject, &whitening, key, &settings, solver, false);
+                assert_eq!(
+                    through_program.observation_nll.to_bits(),
+                    through_function.observation_nll.to_bits(),
+                    "sweep {iteration}"
+                );
+                assert_eq!(through_program, through_function, "sweep {iteration}");
+            }
+            accepted += through_program
+                .counts
+                .iter()
+                .map(|kernel| kernel.accepted)
+                .sum::<usize>();
+        }
+        // Control: the chains moved, so the terms compared were of many states.
+        assert!(accepted >= 50, "{accepted} proposals accepted");
     }
 }

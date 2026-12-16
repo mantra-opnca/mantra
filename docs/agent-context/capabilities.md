@@ -217,8 +217,11 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   through the same row-at-a-time source). It covers the four stepped closed-form kernels and `matrix_exponential` (seeded from the plan's
   leaves), on the heap carriers past the widest fixed width; any
   other plan or stream is a named `ProgramRefusal`, and a point a program does not complete goes
-  through the per-subject function and is counted (`Pass::in_program`). Importance-sampling draws
-  and quadrature nodes evaluate through `SubjectValue`. The value path's one-compartment
+  through the per-subject function and is counted (`Pass::in_program`). Importance-sampling draws,
+  quadrature nodes and the conditional sampler's sweeps evaluate through `SubjectValue`; the
+  posterior sampler's gradient runs each subject's `FirstOrderProgram`, kept across states
+  (`subject_moving_joint_gradient_in_program`; a subject program holds nothing read from a
+  parameter value, and must not come to). The value path's one-compartment
   individual parameters run on the slot tape too (`IndividualTape::evaluate_values`).
 - Issue #425, generated code: the one-compartment step recorded as a scalar program
   (`mantra_model::lanes::recorded`, `kernel_program::step_program`), staged so its exponentials

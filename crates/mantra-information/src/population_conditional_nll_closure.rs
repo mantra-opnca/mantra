@@ -1782,6 +1782,60 @@ pub fn subject_moving_joint_gradient_at(
     held.compose(model, w, basis, value, &gradient)
 }
 
+/// What one subject keeps between calls of [`subject_moving_joint_gradient_in_program`]: its
+/// kernel program (`mantra_engine::kernel_program`, issue #425), made at the first call.
+///
+/// A subject's program holds its lowered columns and record rows, which are read from the
+/// plan's structure and the subject's records and from no parameter value, so one serves every
+/// point of a plan whose structure does not change: a sampler's states. It is not carried to
+/// another plan structure or another subject.
+#[derive(Debug, Clone, Default)]
+pub struct SubjectGradientProgram(Option<Option<mantra_engine::kernel_program::SubjectProgram>>);
+
+impl SubjectGradientProgram {
+    /// Whether the subject's passes run in a program; `None` before the first call.
+    pub fn in_program(&self) -> Option<bool> {
+        self.0.as_ref().map(Option::is_some)
+    }
+}
+
+/// [`subject_moving_joint_gradient_at`], bit for bit and error for error, with the engine pass
+/// run through the subject's kernel program where the plan and the subject have one. `held` is
+/// this subject's, under this plan's structure, from one call to the next.
+pub fn subject_moving_joint_gradient_in_program(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    w: &[f64],
+    basis: &MovingBasis,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+    held: &mut SubjectGradientProgram,
+) -> Result<SubjectJointGradient> {
+    use mantra_engine::kernel_program::FirstOrderProgram;
+    let seat = MovingGradientSeat::new(model, subject, w, basis)?;
+    let plan = seat.plan(model);
+    let program = FirstOrderProgram::new(plan, seat.eta.len(), generic_ode_solver).ok();
+    let subject_program = program.as_ref().and_then(|program| {
+        held.0
+            .get_or_insert_with(|| program.subject(subject).ok())
+            .as_mut()
+            .map(|subject_program| (program, subject_program))
+    });
+    let (value, gradient) = match subject_program {
+        Some((program, subject_program)) => {
+            program
+                .observation_nll_joint_gradient(subject_program, subject, &seat.eta)
+                .result?
+        }
+        None => mantra_engine::observation_nll_joint_gradient(
+            plan,
+            subject,
+            &seat.eta,
+            generic_ode_solver,
+        )?,
+    };
+    seat.compose(model, w, basis, value, &gradient)
+}
+
 /// [`subject_moving_joint_gradient_at`] for every subject of `subjects` at its own latent vector
 /// (`ws[i]` for `subjects[i]`), bit for bit, the engine passes that can share a lane pass of
 /// `lanes` lanes run in one (issue #362, `mantra_engine::lane_passes::observation_nll_joint_gradients`),

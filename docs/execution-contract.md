@@ -284,8 +284,13 @@ of it is in a model package, a hash or a result.
   from a numerical failure. A point a program does not complete (a dose context, a faulted lane, a
   record it cannot score) is computed, or its error reported, by the per-subject function, and
   `Pass::in_program` says which ran.
-- **What dispatches.** `kernel_program::SubjectValue` in importance-sampling draws and adaptive
-  Gauss-Hermite nodes. Nothing else.
+- **What dispatches.** `kernel_program::SubjectValue` in importance-sampling draws, adaptive
+  Gauss-Hermite nodes and the conditional sampler's sweeps (`ConditionalChain::sweep`, so SAEM's
+  E-step and the Louis information); `FirstOrderProgram` in the posterior sampler's gradient
+  (`mantra_information::subject_moving_joint_gradient_in_program`, each subject's program kept
+  across a target's states, since it reads the plan's structure and the subject's records and no
+  parameter value), where no lanes are asked for. Each is the per-subject function bit for bit
+  and error for error. Nothing else.
 - **The value path's individual parameters run on slots** for the one-compartment kernel
   (`IndividualTape::evaluate_values`), as the differentiated ones have since #341, under the same
   bit test.

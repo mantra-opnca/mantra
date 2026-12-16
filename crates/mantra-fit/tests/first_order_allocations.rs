@@ -52,7 +52,7 @@ const PRIOR: &[u8] = include_bytes!("../../../validation/first_order_cost/fixtur
 
 /// Allocations per gradient at this commit, rounded up. Lower it with each change that removes
 /// allocations; never raise it without saying why.
-const BOUND: u64 = 1096;
+const BOUND: u64 = 868;
 
 #[test]
 fn one_sampler_gradient_allocates_no_more_than_recorded() {

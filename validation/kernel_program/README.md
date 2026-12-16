@@ -329,7 +329,12 @@ dispatch decision would rest on.
 Importance-sampling draws (`importance_sampling::SubjectImportanceSampler::draw`) and adaptive
 Gauss-Hermite nodes (`agq.rs`) evaluate through `kernel_program::SubjectValue`. Their results are
 unchanged to the bit (`just execution-invariance`: 371 of 371 cases identical to the revision
-before the programs). Every other caller is unchanged, and nothing dispatches to compiled steps.
+before the programs). Since the recorded runs, the conditional sampler's sweeps evaluate through
+`SubjectValue` as well (SAEM's E-step, the Louis information), and the posterior sampler's
+gradient runs each subject's first-order pass through its program, kept across the target's
+states; `a_sweep_through_the_value_program_is_the_sweep_through_the_function` and
+`the_gradient_through_a_kept_program_is_the_per_subject_gradient_to_the_bit` hold them to the
+per-subject functions. Every other caller is unchanged, and nothing dispatches to compiled steps.
 
 ## What this study did not do
 
