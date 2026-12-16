@@ -178,8 +178,9 @@ def rows_for_point(case, template, mapping, point, tmp):
         add("mantra", oid, "mode_q", ms["mode"]["q"], sid)
         add("ferx", oid, "mode_q", fs["mode"]["q"] + norm, sid, normalization_offset=norm)
         add("mantra", oid, "mode_gradient_norm", ms["mode"]["gradient_norm"], sid)
-        # FeRx no longer reports its mode's gradient norm (dropped upstream after 4a9510fe): null since the repin.
-        add("ferx", oid, "mode_gradient_norm", fs["mode"].get("grad_norm"), sid)
+        # Since the repin this is the harness's own norm of the finite-difference score at FeRx's mode:
+        # FeRx stopped reporting its mode's gradient norm after 4a9510fe.
+        add("ferx", oid, "mode_gradient_norm", fs["mode"]["grad_norm"], sid)
         add("mantra", oid, "mode_converged", ms["mode"]["converged"], sid)
         add("ferx", oid, "mode_converged", fs["mode"]["converged"], sid)
         add("mantra", oid, "log_det_hessian", ms["mode"]["log_det_hessian"], sid)
@@ -201,7 +202,8 @@ def rows_for_point(case, template, mapping, point, tmp):
     add("mantra", oid, "objective_total_jitter_removed", mobj)
     add("ferx", oid, "objective_total_jitter_removed", None if fjr is None else fjr + 0.5 * n_obs_total * LOG2PI, jitter_correction=jc,
         **({"unavailable_reason": "FD Hessian at FeRx's mode is not positive definite for some subject"} if fjr is None else {}),
-        note="agq_population_nll n=1 minus the sum over subjects of 0.5*(log|H+L| - log|H|), L = diag(max(1e-6|H_ii|, 1e-10)): the relative jitter FeRx's build_proposal factors")
+        note="agq_population_nll n=1. At the old pin FeRx factored H + diag(max(1e-6|H_ii|, 1e-10)) and the harness removed that term; "
+             "upstream factors a positive-definite anchor unjittered since its #2538, so the correction is zero")
     lower_laplace_rows(add, mt, fx)
     gn = next(o["value"] for o in fx["objectives"] if o["objective_id"] == "focei_gauss_newton")
     add("ferx", "focei_gauss_newton", "objective_total", gn + 0.5 * n_obs_total * LOG2PI,

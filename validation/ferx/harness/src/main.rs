@@ -151,7 +151,7 @@ fn main() {
     let mut subjects = Vec::new();
     let mut eta_hats: Vec<DVector<f64>> = Vec::new();
     let mut ebe_kappas: Vec<Vec<DVector<f64>>> = Vec::new();
-    let mut jitter_correction = 0.0_f64;
+    let jitter_correction = 0.0_f64;
     for (si, s) in run.population.subjects.iter().enumerate() {
         let q_eta_dim = params.omega.matrix.nrows();
         let n_occ = if n_kappa > 0 {
@@ -266,22 +266,17 @@ fn main() {
             "mode": {"eta": mode, "q": q_mode, "score_fd": g_mode, "hessian": h_mode,
                      "log_det_hessian": logdet(&h_mode_m),
                      "ebe_nll": ebe.nll,
+                     // FeRx no longer reports its mode's gradient norm (dropped after 4a9510fe):
+                     // this is the Euclidean norm of the finite-difference score at FeRx's mode.
+                     "grad_norm": g_mode.iter().map(|g| g * g).sum::<f64>().sqrt(),
                      "converged": ebe.converged, "used_fallback": ebe.used_fallback,
                      "hard_reject": ebe.hard_reject},
         }));
         eta_hats.push(ebe.eta.clone());
         ebe_kappas.push(ebe.kappas.clone());
-        // FeRx's `build_proposal` factors H + diag(max(1e-6 |H_ii|, 1e-10)) (agq.rs, documented in its
-        // own tests as a systematic offset). Remove exactly that term using FeRx's own mode Hessian.
-        let mut jittered = h_mode_m.clone();
-        for i in 0..q {
-            jittered[(i, i)] += (1e-6 * h_mode_m[(i, i)].abs()).max(1e-10);
-        }
-        if let (Some(a), Some(b)) = (logdet(&jittered), logdet(&h_mode_m)) {
-            jitter_correction += 0.5 * (a - b);
-        } else {
-            jitter_correction = f64::NAN;
-        }
+        // FeRx factored H + diag(max(1e-6 |H_ii|, 1e-10)) at the old pin (4a9510fe), and this harness
+        // removed that term. Upstream now factors a positive-definite anchor with no jitter (its
+        // #2538), so there is nothing to remove: the correction is zero and both values are FeRx's own.
     }
     let kappas: Vec<Vec<DVector<f64>>> = ebe_kappas;
     let laplace_n1 = agq_population_nll(
