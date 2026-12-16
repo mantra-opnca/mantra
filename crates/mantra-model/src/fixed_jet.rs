@@ -24,7 +24,7 @@
 
 use mantra_types::math;
 // `JetAlgebra` is named by path below and not imported: it shares method names with `DualNumber`.
-use crate::lanes::{F64x, LaneMask, LaneScalar, MaskX};
+use crate::lanes::{F64x, LaneMask, LaneScalar};
 use crate::{
     abs_outer, asin_outer, atan_outer, cos_outer, digamma_outer, lgamma_outer, sin_outer,
     special_unary_outer, sqrt_outer, DualNumber, FlatSquare, ForwardValue, Result, SecondOrderDual,
@@ -994,17 +994,24 @@ macro_rules! lane_carrier {
         impl<const N: usize, const L: usize> crate::lanes::Laned<L> for $carrier<N> {
             type Lanes = $carrier<N, F64x<L>>;
         }
+    };
+}
 
-        impl<const N: usize, const L: usize> crate::lanes::JetAlgebra for $carrier<N, F64x<L>> {
-            type Scalar = F64x<L>;
+/// [`JetAlgebra`](crate::lanes::JetAlgebra) for a fixed-width carrier over a scalar that is not `f64`: the lane form
+/// (`F64x`) and the recording form (`Recorded`, issue #425). One body, so the two are the same
+/// operations in the same order.
+macro_rules! jet_algebra {
+    ($carrier:ident, [$($generics:tt)*], $scalar:ty) => {
+        impl<const N: usize, $($generics)*> crate::lanes::JetAlgebra for $carrier<N, $scalar> {
+            type Scalar = $scalar;
 
             #[inline]
             fn constant(value: f64, dimension: usize) -> Self {
-                <Self as crate::lanes::JetAlgebra>::from_value(F64x::splat(value), dimension)
+                <Self as crate::lanes::JetAlgebra>::from_value(<$scalar as LaneScalar>::splat(value), dimension)
             }
 
             #[inline]
-            fn from_value(value: F64x<L>, dimension: usize) -> Self {
+            fn from_value(value: $scalar, dimension: usize) -> Self {
                 // Width 0 is "no width asserted", as for the scalar carrier.
                 assert!(
                     dimension == N || dimension == 0,
@@ -1016,7 +1023,7 @@ macro_rules! lane_carrier {
             }
 
             #[inline]
-            fn value(&self) -> F64x<L> {
+            fn value(&self) -> $scalar {
                 self.value
             }
 
@@ -1047,11 +1054,11 @@ macro_rules! lane_carrier {
 
             #[inline]
             fn scale(&self, factor: f64) -> Self {
-                (*self).jet_scale(F64x::splat(factor))
+                (*self).jet_scale(<$scalar as LaneScalar>::splat(factor))
             }
 
             #[inline]
-            fn scale_by(&self, factor: F64x<L>) -> Self {
+            fn scale_by(&self, factor: $scalar) -> Self {
                 (*self).jet_scale(factor)
             }
 
@@ -1061,8 +1068,8 @@ macro_rules! lane_carrier {
             }
 
             #[inline]
-            fn log(&self) -> (Self, MaskX<L>) {
-                ((*self).jet_log(), self.value.at_most(F64x::splat(0.0)))
+            fn log(&self) -> (Self, <$scalar as LaneScalar>::Mask) {
+                ((*self).jet_log(), self.value.at_most(<$scalar as LaneScalar>::splat(0.0)))
             }
 
             #[inline]
@@ -1087,11 +1094,11 @@ macro_rules! lane_carrier {
 
             #[inline]
             fn scale_owned(self, factor: f64) -> Self {
-                self.jet_scale(F64x::splat(factor))
+                self.jet_scale(<$scalar as LaneScalar>::splat(factor))
             }
 
             #[inline]
-            fn scale_by_owned(self, factor: F64x<L>) -> Self {
+            fn scale_by_owned(self, factor: $scalar) -> Self {
                 self.jet_scale(factor)
             }
 
@@ -1101,17 +1108,17 @@ macro_rules! lane_carrier {
             }
 
             #[inline]
-            fn is_finite(&self) -> MaskX<L> {
+            fn is_finite(&self) -> <$scalar as LaneScalar>::Mask {
                 self.jet_is_finite()
             }
 
             #[inline]
-            fn is_exact_zero(&self) -> MaskX<L> {
+            fn is_exact_zero(&self) -> <$scalar as LaneScalar>::Mask {
                 self.jet_is_exact_zero()
             }
 
             #[inline]
-            fn is_positive_zero(&self) -> MaskX<L> {
+            fn is_positive_zero(&self) -> <$scalar as LaneScalar>::Mask {
                 self.jet_is_positive_zero()
             }
 
@@ -1121,7 +1128,7 @@ macro_rules! lane_carrier {
             }
 
             #[inline]
-            fn select(mask: MaskX<L>, when_set: &Self, otherwise: &Self) -> Self {
+            fn select(mask: <$scalar as LaneScalar>::Mask, when_set: &Self, otherwise: &Self) -> Self {
                 Self::jet_select(mask, when_set, otherwise)
             }
         }
@@ -1136,13 +1143,51 @@ lane_carrier!(
     FirstOrderFixed,
     "`L` scalar values side by side: lane `l` of every entry is that entry of `lane(l)`."
 );
+jet_algebra!(SecondOrderFixed, [const L: usize], F64x<L>);
+jet_algebra!(FirstOrderFixed, [const L: usize], F64x<L>);
+jet_algebra!(SecondOrderFixed, [], crate::lanes::recorded::Recorded);
+jet_algebra!(FirstOrderFixed, [], crate::lanes::recorded::Recorded);
 
 #[allow(clippy::needless_range_loop)]
-impl<const N: usize, const L: usize> SecondOrderFixed<N, F64x<L>> {
-    fn zero_derivatives(value: F64x<L>) -> Self {
+impl<const N: usize, S: LaneScalar> SecondOrderFixed<N, S> {
+    fn zero_derivatives(value: S) -> Self {
         Self::zero_value(value)
     }
 
+    /// The value and the gradient, as `DualNumber::is_exact_zero` asks of the scalar carrier.
+    fn jet_is_exact_zero(&self) -> S::Mask {
+        let zero = S::splat(0.0);
+        (0..N).fold(self.value.equals(zero), |lanes, i| {
+            lanes.and(self.gradient[i].equals(zero))
+        })
+    }
+
+    fn jet_is_positive_zero(&self) -> S::Mask {
+        let mut zero = self.value.is_positive_zero();
+        for i in 0..N {
+            zero = zero.and(self.gradient[i].is_positive_zero());
+            for j in 0..N {
+                zero = zero.and(self.hessian[i][j].is_positive_zero());
+            }
+        }
+        zero
+    }
+
+    fn jet_select(mask: S::Mask, when_set: &Self, otherwise: &Self) -> Self {
+        let mut out = Self::zero_value(S::select(mask, when_set.value, otherwise.value));
+        for i in 0..N {
+            out.gradient[i] = S::select(mask, when_set.gradient[i], otherwise.gradient[i]);
+            for j in 0..N {
+                out.hessian[i][j] =
+                    S::select(mask, when_set.hessian[i][j], otherwise.hessian[i][j]);
+            }
+        }
+        out
+    }
+}
+
+#[allow(clippy::needless_range_loop)]
+impl<const N: usize, const L: usize> SecondOrderFixed<N, F64x<L>> {
     fn gather(lanes: &[SecondOrderFixed<N>; L]) -> Self {
         let mut out = Self::zero_value(F64x::from_lanes(|lane| lanes[lane].value));
         for i in 0..N {
@@ -1165,34 +1210,37 @@ impl<const N: usize, const L: usize> SecondOrderFixed<N, F64x<L>> {
         }
         out
     }
+}
 
-    /// The value and the gradient, as `DualNumber::is_exact_zero` asks of the scalar carrier.
-    fn jet_is_exact_zero(&self) -> MaskX<L> {
-        let zero = F64x::splat(0.0);
+#[allow(clippy::needless_range_loop)]
+impl<const N: usize, S: LaneScalar> FirstOrderFixed<N, S> {
+    fn zero_derivatives(value: S) -> Self {
+        Self {
+            value,
+            derivatives: [S::splat(0.0); N],
+        }
+    }
+
+    /// The value and the derivatives, as `DualNumber::is_exact_zero` asks of the scalar carrier.
+    fn jet_is_exact_zero(&self) -> S::Mask {
+        let zero = S::splat(0.0);
         (0..N).fold(self.value.equals(zero), |lanes, i| {
-            lanes.and(self.gradient[i].equals(zero))
+            lanes.and(self.derivatives[i].equals(zero))
         })
     }
 
-    fn jet_is_positive_zero(&self) -> MaskX<L> {
+    fn jet_is_positive_zero(&self) -> S::Mask {
         let mut zero = self.value.is_positive_zero();
         for i in 0..N {
-            zero = zero.and(self.gradient[i].is_positive_zero());
-            for j in 0..N {
-                zero = zero.and(self.hessian[i][j].is_positive_zero());
-            }
+            zero = zero.and(self.derivatives[i].is_positive_zero());
         }
         zero
     }
 
-    fn jet_select(mask: MaskX<L>, when_set: &Self, otherwise: &Self) -> Self {
-        let mut out = Self::zero_value(F64x::select(mask, when_set.value, otherwise.value));
+    fn jet_select(mask: S::Mask, when_set: &Self, otherwise: &Self) -> Self {
+        let mut out = Self::zero_derivatives(S::select(mask, when_set.value, otherwise.value));
         for i in 0..N {
-            out.gradient[i] = F64x::select(mask, when_set.gradient[i], otherwise.gradient[i]);
-            for j in 0..N {
-                out.hessian[i][j] =
-                    F64x::select(mask, when_set.hessian[i][j], otherwise.hessian[i][j]);
-            }
+            out.derivatives[i] = S::select(mask, when_set.derivatives[i], otherwise.derivatives[i]);
         }
         out
     }
@@ -1200,13 +1248,6 @@ impl<const N: usize, const L: usize> SecondOrderFixed<N, F64x<L>> {
 
 #[allow(clippy::needless_range_loop)]
 impl<const N: usize, const L: usize> FirstOrderFixed<N, F64x<L>> {
-    fn zero_derivatives(value: F64x<L>) -> Self {
-        Self {
-            value,
-            derivatives: [F64x::splat(0.0); N],
-        }
-    }
-
     fn gather(lanes: &[FirstOrderFixed<N>; L]) -> Self {
         let mut out = Self::zero_derivatives(F64x::from_lanes(|lane| lanes[lane].value));
         for i in 0..N {
@@ -1226,30 +1267,56 @@ impl<const N: usize, const L: usize> FirstOrderFixed<N, F64x<L>> {
             derivatives,
         }
     }
+}
 
-    /// The value and the derivatives, as `DualNumber::is_exact_zero` asks of the scalar carrier.
-    fn jet_is_exact_zero(&self) -> MaskX<L> {
-        let zero = F64x::splat(0.0);
-        (0..N).fold(self.value.equals(zero), |lanes, i| {
-            lanes.and(self.derivatives[i].equals(zero))
-        })
+/// A fixed-width carrier as its entries in a fixed order: the value, then the first-order
+/// entries, then (second order) the Hessian by rows, both triangles.
+///
+/// It is how a carrier crosses into and out of a flat scalar program (issue #425): the program's
+/// inputs and outputs are entries, and a carrier rebuilt from the entries a carrier wrote is that
+/// carrier, entry for entry.
+pub trait FlatCarrier<S: LaneScalar>: Sized {
+    /// How many entries the carrier holds.
+    const ENTRIES: usize;
+    /// The carrier whose entries are the first [`Self::ENTRIES`] of `entries`.
+    fn from_entries(entries: &[S]) -> Self;
+    /// Appends the carrier's entries to `entries`.
+    fn push_entries(&self, entries: &mut Vec<S>);
+}
+
+impl<const N: usize, S: LaneScalar> FlatCarrier<S> for FirstOrderFixed<N, S> {
+    const ENTRIES: usize = 1 + N;
+
+    fn from_entries(entries: &[S]) -> Self {
+        Self {
+            value: entries[0],
+            derivatives: std::array::from_fn(|i| entries[1 + i]),
+        }
     }
 
-    fn jet_is_positive_zero(&self) -> MaskX<L> {
-        let mut zero = self.value.is_positive_zero();
-        for i in 0..N {
-            zero = zero.and(self.derivatives[i].is_positive_zero());
+    fn push_entries(&self, entries: &mut Vec<S>) {
+        entries.push(self.value);
+        entries.extend_from_slice(&self.derivatives);
+    }
+}
+
+impl<const N: usize, S: LaneScalar> FlatCarrier<S> for SecondOrderFixed<N, S> {
+    const ENTRIES: usize = 1 + N + N * N;
+
+    fn from_entries(entries: &[S]) -> Self {
+        Self {
+            value: entries[0],
+            gradient: std::array::from_fn(|i| entries[1 + i]),
+            hessian: std::array::from_fn(|i| std::array::from_fn(|j| entries[1 + N + i * N + j])),
         }
-        zero
     }
 
-    fn jet_select(mask: MaskX<L>, when_set: &Self, otherwise: &Self) -> Self {
-        let mut out = Self::zero_derivatives(F64x::select(mask, when_set.value, otherwise.value));
-        for i in 0..N {
-            out.derivatives[i] =
-                F64x::select(mask, when_set.derivatives[i], otherwise.derivatives[i]);
+    fn push_entries(&self, entries: &mut Vec<S>) {
+        entries.push(self.value);
+        entries.extend_from_slice(&self.gradient);
+        for row in &self.hessian {
+            entries.extend_from_slice(row);
         }
-        out
     }
 }
 

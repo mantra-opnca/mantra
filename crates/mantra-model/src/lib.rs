@@ -90,7 +90,7 @@ pub use distributions::{
     DistributionFamily, LagSource, LagTerm, LagTransform, ParameterBinding, ParameterLink,
     TermCoefficient,
 };
-pub use fixed_jet::{FirstOrderFixed, SecondOrderFixed};
+pub use fixed_jet::{FirstOrderFixed, FlatCarrier, SecondOrderFixed};
 
 /// `(ln Phi(z), phi(z)/Phi(z))` of the standard normal, stable in both tails (issue #249): the
 /// value and inverse Mills ratio the built-in censored (BLQ) contribution `-ln Phi(z)` and its

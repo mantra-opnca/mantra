@@ -20,6 +20,9 @@ pub(crate) mod michaelis_menten;
 pub(crate) mod one_compartment;
 pub(crate) mod zero_order;
 
+#[cfg(test)]
+mod recorded_tests;
+
 /// An elapsed time between consecutive events. `Fixed` is a plain data interval, one per lane;
 /// `Dual` carries the derivative of an interval whose end points depend on model parameters.
 #[derive(Debug, Clone)]

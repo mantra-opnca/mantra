@@ -47,6 +47,7 @@ mod initial_state;
 pub mod iov_lumped;
 #[cfg(test)]
 mod iov_test_support;
+pub mod kernel_program;
 mod kernel_steps;
 pub mod lane_passes;
 pub(crate) mod lane_seats;
@@ -6664,12 +6665,19 @@ impl<'a> FirstOrderFrame<'a> {
     /// The frame of a pass of `model` at random effects of dimension `q`, or the refusal the
     /// per-subject function makes before its kernel pass.
     pub(crate) fn new(model: &'a ExecutableModelPlan, q: usize) -> Result<Self> {
+        let frame = Self::for_passes(model, q)?;
+        telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::Joint);
+        Ok(frame)
+    }
+
+    /// [`Self::new`] for a frame that serves many passes (issue #425): the same refusals, and
+    /// no pass counted, since each pass taken through the frame counts itself.
+    pub(crate) fn for_passes(model: &'a ExecutableModelPlan, q: usize) -> Result<Self> {
         const WHO: &str = "conditional_nll_joint_gradient";
         reject_occasion_level_random_effects(model, WHO)?;
         reject_unfolded_omega_reads(model, WHO)?;
         reject_group_level_random_effects(model, WHO)?;
         reject_non_subject_residual_effect_bindings(model, WHO)?;
-        telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::Joint);
         let p = model.fixed_parameter_ids.len();
         let r = model.residual_parameter_count();
         let chart = model.residual_chart_derivatives();
@@ -6706,91 +6714,135 @@ impl<'a> FirstOrderFrame<'a> {
         eta: &[f64],
         sensitivities: &[JointFirstOrderRow],
     ) -> Result<(f64, Vec<f64>)> {
-        let model = self.model;
-        let (p, r, q) = (self.p, self.r, self.q);
-        let n = p + r + q;
-        let chart = &self.chart;
-        let coords = &self.coords;
-        let mut observation_nll_val = 0.0;
-        let mut gradient = vec![0.0; n];
-        // An endpoint's residual at `eta` and its subject-level bindings are the same for each of its
-        // records: resolved on the endpoint's first record, not on every record (issue #341).
-        let mut endpoints: Vec<Option<FirstOrderEndpoint>> = Vec::new();
-        endpoints.resize_with(model.endpoints.len(), || None);
+        let mut score = self.begin(eta);
         for sensitivity in sensitivities {
-            let endpoint_idx = sensitivity.prediction.endpoint;
-            let endpoint = &model.endpoints[endpoint_idx];
-            if hidden_markov::is_hidden_markov(&endpoint.residual) {
-                continue;
-            }
-            let resolved = match &mut endpoints[endpoint_idx] {
-                Some(resolved) => resolved,
-                slot => slot.insert(FirstOrderEndpoint::resolve(model, endpoint_idx, eta)?),
-            };
-            let FirstOrderEndpoint {
-                residual,
-                bindings,
-                mult,
-            } = &*resolved;
-            let residual = residual.as_ref();
-            if state_likelihood::reads_state(&sensitivity.prediction) {
-                // The likelihood reads the state too (issue #197).
-                if !bindings.is_empty() {
-                    return Err(state_and_binding_refusal());
-                }
-                let placement = state_likelihood::JointPlacement {
-                    coords,
-                    p,
-                    residual_start: endpoint.residual_range.start,
-                    r_local: endpoint.residual_range.len(),
-                    charts: chart,
-                };
-                if let Some(record_nll) = placement.add_first_order(
-                    model,
-                    &sensitivity.prediction,
-                    residual,
-                    &sensitivity.gradient,
-                    &mut gradient,
-                )? {
-                    observation_nll_val += record_nll;
-                }
-                continue;
-            }
-            let Some((record_nll, local_gradient, scale)) =
-                record_nll_joint_gradient(&sensitivity.prediction, residual)?
-            else {
-                continue;
-            };
-            observation_nll_val += record_nll;
-            let residual_start = endpoint.residual_range.start;
-            add_record_joint_gradient(
-                &mut gradient,
-                &RecordGradientTerms {
-                    coords,
-                    structural_gradient: &in_record_units(&sensitivity.gradient, scale),
-                    local_gradient: &local_gradient,
-                    p,
-                    r,
-                    residual_start,
-                    mult,
-                    chart,
-                    bindings,
-                    residual,
-                },
-            );
+            score.add(&sensitivity.prediction, &sensitivity.gradient)?;
         }
         let rows: Vec<(&Prediction, &[f64])> = sensitivities
             .iter()
             .map(|s| (&s.prediction, s.gradient.as_slice()))
             .collect();
-        let (chain_nll, chain_gradient) = hidden_markov::joint_first_order(model, &rows, p, r, q)?;
-        observation_nll_val += chain_nll;
-        for i in 0..n {
+        score.finish(&rows)
+    }
+
+    /// A score with no row added: [`Self::score`] taken a row at a time, for a pass that scores
+    /// each read-out as it is made and keeps no rows (issue #425).
+    pub(crate) fn begin<'f>(&'f self, eta: &'f [f64]) -> FirstOrderScore<'f, 'a> {
+        let mut endpoints: Vec<Option<FirstOrderEndpoint<'a>>> = Vec::new();
+        endpoints.resize_with(self.model.endpoints.len(), || None);
+        FirstOrderScore {
+            frame: self,
+            eta,
+            observation_nll: 0.0,
+            gradient: vec![0.0; self.p + self.r + self.q],
+            endpoints,
+        }
+    }
+}
+
+/// The running observation term and joint gradient of one subject's rows; see
+/// [`FirstOrderFrame::begin`]. Rows are added in the kernel pass's order.
+pub(crate) struct FirstOrderScore<'f, 'a> {
+    frame: &'f FirstOrderFrame<'a>,
+    eta: &'f [f64],
+    observation_nll: f64,
+    gradient: Vec<f64>,
+    // An endpoint's residual at `eta` and its subject-level bindings are the same for each of its
+    // records: resolved on the endpoint's first record, not on every record (issue #341).
+    endpoints: Vec<Option<FirstOrderEndpoint<'a>>>,
+}
+
+impl FirstOrderScore<'_, '_> {
+    /// Adds one row: a prediction and its gradient in the joint `[fixed_log; eta]` coordinate.
+    pub(crate) fn add(&mut self, prediction: &Prediction, row_gradient: &[f64]) -> Result<()> {
+        let frame = self.frame;
+        let model = frame.model;
+        let (p, r) = (frame.p, frame.r);
+        let chart = &frame.chart;
+        let coords = &frame.coords;
+        let endpoint_idx = prediction.endpoint;
+        let endpoint = &model.endpoints[endpoint_idx];
+        if hidden_markov::is_hidden_markov(&endpoint.residual) {
+            return Ok(());
+        }
+        let resolved = match &mut self.endpoints[endpoint_idx] {
+            Some(resolved) => resolved,
+            slot => slot.insert(FirstOrderEndpoint::resolve(model, endpoint_idx, self.eta)?),
+        };
+        let FirstOrderEndpoint {
+            residual,
+            bindings,
+            mult,
+        } = &*resolved;
+        let residual = residual.as_ref();
+        if state_likelihood::reads_state(prediction) {
+            // The likelihood reads the state too (issue #197).
+            if !bindings.is_empty() {
+                return Err(state_and_binding_refusal());
+            }
+            let placement = state_likelihood::JointPlacement {
+                coords,
+                p,
+                residual_start: endpoint.residual_range.start,
+                r_local: endpoint.residual_range.len(),
+                charts: chart,
+            };
+            if let Some(record_nll) = placement.add_first_order(
+                model,
+                prediction,
+                residual,
+                row_gradient,
+                &mut self.gradient,
+            )? {
+                self.observation_nll += record_nll;
+            }
+            return Ok(());
+        }
+        let Some((record_nll, local_gradient, scale)) =
+            record_nll_joint_gradient(prediction, residual)?
+        else {
+            return Ok(());
+        };
+        self.observation_nll += record_nll;
+        let residual_start = endpoint.residual_range.start;
+        add_record_joint_gradient(
+            &mut self.gradient,
+            &RecordGradientTerms {
+                coords,
+                structural_gradient: &in_record_units(row_gradient, scale),
+                local_gradient: &local_gradient,
+                p,
+                r,
+                residual_start,
+                mult,
+                chart,
+                bindings,
+                residual,
+            },
+        );
+        Ok(())
+    }
+
+    /// The score of the rows added. `rows` is every row of the pass, which a hidden chain's
+    /// forward marginal is taken over; a plan with no chain reads none of them.
+    #[allow(clippy::needless_range_loop)]
+    pub(crate) fn finish(self, rows: &[(&Prediction, &[f64])]) -> Result<(f64, Vec<f64>)> {
+        let Self {
+            frame,
+            mut observation_nll,
+            mut gradient,
+            ..
+        } = self;
+        let (p, r, q) = (frame.p, frame.r, frame.q);
+        let (chain_nll, chain_gradient) =
+            hidden_markov::joint_first_order(frame.model, rows, p, r, q)?;
+        observation_nll += chain_nll;
+        for i in 0..p + r + q {
             gradient[i] += chain_gradient[i];
         }
         // A residual relation's dependent slot (issue #98) folds onto its source and auxiliary.
-        model.residual_fold().fold_gradient(&mut gradient, p);
-        Ok((observation_nll_val, gradient))
+        frame.model.residual_fold().fold_gradient(&mut gradient, p);
+        Ok((observation_nll, gradient))
     }
 }
 
