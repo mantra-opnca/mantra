@@ -201,7 +201,7 @@ fn main() {
         Err(e) => println!(
             "{}",
             serde_json::to_string_pretty(
-                &json!({"tool": "ferx-core", "optimizer_requested": args[3], "error": e})
+                &json!({"tool": "ferx-core", "optimizer_requested": args[3], "error": e.to_string()})
             )
             .unwrap()
         ),

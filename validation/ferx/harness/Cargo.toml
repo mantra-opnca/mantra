@@ -7,7 +7,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
-ferx-core = { git = "https://github.com/FeRx-NLME/ferx-core", rev = "4a9510fedd1b99a809cd037e2af4b9020a58a778" }
+ferx-core = { git = "https://github.com/FeRx-NLME/ferx-core", rev = "f636379f79c2bef4b3bb3b6c4d815a15f93290cb" }
 nalgebra = "0.35"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

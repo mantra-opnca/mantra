@@ -178,7 +178,8 @@ def rows_for_point(case, template, mapping, point, tmp):
         add("mantra", oid, "mode_q", ms["mode"]["q"], sid)
         add("ferx", oid, "mode_q", fs["mode"]["q"] + norm, sid, normalization_offset=norm)
         add("mantra", oid, "mode_gradient_norm", ms["mode"]["gradient_norm"], sid)
-        add("ferx", oid, "mode_gradient_norm", fs["mode"]["grad_norm"], sid)
+        # FeRx no longer reports its mode's gradient norm (dropped upstream after 4a9510fe): null since the repin.
+        add("ferx", oid, "mode_gradient_norm", fs["mode"].get("grad_norm"), sid)
         add("mantra", oid, "mode_converged", ms["mode"]["converged"], sid)
         add("ferx", oid, "mode_converged", fs["mode"]["converged"], sid)
         add("mantra", oid, "log_det_hessian", ms["mode"]["log_det_hessian"], sid)

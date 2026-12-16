@@ -2,9 +2,11 @@
   "issue": 23,
   "upstream": {
     "repo": "https://github.com/FeRx-NLME/ferx-core",
-    "commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+    "commit": "f636379f79c2bef4b3bb3b6c4d815a15f93290cb",
     "license": "MIT (data/mbma_naproxen.csv, CC BY-NC 4.0, is excluded)",
-    "features": "default (none)"
+    "features": "default (none)",
+    "case_files_commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+    "note": "the harness builds ferx-core at `commit` (repinned 2026-12-16, issue #425's retiming); every case's model and data are still the verbatim files of `case_files_commit`, whose hashes each mapping.json holds. Upstream has since regenerated its example datasets, so the cases were not re-copied: the comparison is the new FeRx code on the same problems."
   },
   "toolchains": {
     "ferx_harness": "rustc 1.101.0-nightly (21b707e3f 2026-09-30)",

@@ -265,7 +265,7 @@ fn main() {
             "eta": eta, "q": q_eta, "score": g, "hessian": h, "fd_steps": steps,
             "mode": {"eta": mode, "q": q_mode, "score_fd": g_mode, "hessian": h_mode,
                      "log_det_hessian": logdet(&h_mode_m),
-                     "ebe_nll": ebe.nll, "grad_norm": ebe.grad_norm,
+                     "ebe_nll": ebe.nll,
                      "converged": ebe.converged, "used_fallback": ebe.used_fallback,
                      "hard_reject": ebe.hard_reject},
         }));
@@ -307,7 +307,7 @@ fn main() {
             "value": agq_population_nll(model, &run.population, &params, &eta_hats, &kappas, *k, HessianAnchor::Exact)}));
     }
     println!("{}", serde_json::to_string_pretty(&json!({
-        "tool": "ferx-core", "ferx_commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778", "inner_restarts": restarts,
+        "tool": "ferx-core", "ferx_commit": "f636379f79c2bef4b3bb3b6c4d815a15f93290cb", "inner_restarts": restarts,
         "h_source": "fd_of_individual_nll",
         "theta": params.theta, "sigma": params.sigma.values,
         "omega": (0..params.omega.matrix.nrows()).map(|i| (0..params.omega.matrix.ncols()).map(|j| params.omega.matrix[(i,j)]).collect::<Vec<_>>()).collect::<Vec<_>>(),
