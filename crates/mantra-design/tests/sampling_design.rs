@@ -932,3 +932,127 @@ fn a_dose_axis_is_refused_in_another_unit_without_a_kept_grid_or_over_a_rate() {
     let said = refusal(&rated, &by_rate);
     assert!(said.contains("by rate"), "{said}");
 }
+
+/// Issue #429: a dose axis sets the amounts of the template's own doses, so a template whose
+/// design subjects hold no dose, or a dose with no amount of its own, is refused by name; and a
+/// dose at which the design cannot run is a failed slice with its reason, never a stop of the
+/// others. Fails under: a dose axis that invents a dose, overwrites a model-supplied one, or lets
+/// one dose's failure drop the slices that ran.
+#[test]
+fn a_dose_axis_needs_the_templates_own_amounts_and_keeps_a_failed_dose_as_a_slice() {
+    let (package, template) = load("oral");
+    let policy = RuntimePolicy::default();
+    let mut req = oral_request();
+    req.search.starts = 2;
+    req.search.comparators.grid_points = 4;
+    req.search.comparators.retain_grid = true;
+    req.search.comparators.dose_axis = Some(DoseAxisSpec {
+        amounts: vec![100.0],
+        unit: "mg".into(),
+    });
+    let refusal = |events: &CanonicalEventDocument| {
+        run_experimental_design(&package, events, &req, &policy)
+            .unwrap_err()
+            .to_string()
+    };
+    let mut no_amount = template.clone();
+    for record in &mut no_amount.records {
+        if let EventKind::Dose { amount, .. } = &mut record.event {
+            *amount = None;
+        }
+    }
+    let said = refusal(&no_amount);
+    assert!(said.contains("has no amount"), "{said}");
+    let mut no_dose = template.clone();
+    no_dose
+        .records
+        .retain(|r| !matches!(r.event, EventKind::Dose { .. }));
+    let said = refusal(&no_dose);
+    assert!(said.contains("needs a dose record"), "{said}");
+
+    let mut failing = req.clone();
+    failing.search.comparators.dose_axis = Some(DoseAxisSpec {
+        amounts: vec![100.0, 1e300],
+        unit: "mg".into(),
+    });
+    // A template subject no design group uses is passed over by the dose axis and refused by
+    // name by the design, never given the axis's dose and run.
+    let mut spare = template.clone();
+    let first = spare.records[0].subject.clone();
+    let rows = spare.records.iter().map(|r| r.source_row).max().unwrap() + 1;
+    let extra: Vec<_> = spare
+        .records
+        .iter()
+        .filter(|r| r.subject == first)
+        .cloned()
+        .map(|mut r| {
+            r.subject.0 = "spare".into();
+            r.source_row += rows;
+            r
+        })
+        .collect();
+    spare.records.extend(extra);
+    let said = refusal(&spare);
+    assert!(
+        said.contains("template subject spare is in no group"),
+        "{said}"
+    );
+
+    let report = run_experimental_design(&package, &template, &failing, &policy).unwrap();
+    let doses = report
+        .search
+        .unwrap()
+        .grid_comparator
+        .unwrap()
+        .dose_grid
+        .unwrap();
+    assert_eq!(
+        doses.slices.iter().map(|s| s.amount).collect::<Vec<_>>(),
+        [100.0, 1e300]
+    );
+    // The template's own dose still keeps its grid.
+    assert!(matches!(doses.slices[0].state, DoseSliceState::Kept { .. }));
+    // At 1e300 mg the information is not finite: the slice fails with the design's own reason.
+    match &doses.slices[1].state {
+        DoseSliceState::Failed { reason } => assert!(
+            reason.starts_with("the design at this dose did not run")
+                && reason.contains("not finite"),
+            "{reason}"
+        ),
+        DoseSliceState::Kept { .. } => panic!("a design with no finite information kept a grid"),
+    }
+
+    // A comparator skipped for its combination limit keeps no grid at any dose: every slice is
+    // failed with that reason, none is an empty grid.
+    let mut limited = failing.clone();
+    limited.search.comparators.grid_limit = 1;
+    let report = run_experimental_design(&package, &template, &limited, &policy).unwrap();
+    let comparison = report.search.unwrap().grid_comparator.unwrap();
+    assert!(comparison.grid.is_none());
+    assert!(
+        comparison
+            .skipped
+            .as_deref()
+            .is_some_and(|s| s.contains("ordered combinations")),
+        "{:?}",
+        comparison.skipped
+    );
+    let doses = comparison.dose_grid.unwrap();
+    assert_eq!(doses.slices.len(), 2);
+    for slice in &doses.slices {
+        match &slice.state {
+            DoseSliceState::Failed { reason } => assert!(
+                reason.contains("kept no grid")
+                    || reason.starts_with("the design at this dose did not run"),
+                "{reason}"
+            ),
+            DoseSliceState::Kept { .. } => {
+                panic!("a skipped comparator kept a grid at {}", slice.amount)
+            }
+        }
+    }
+    assert!(matches!(
+        &doses.slices[0].state,
+        DoseSliceState::Failed { reason } if reason.contains("kept no grid")
+    ));
+}
