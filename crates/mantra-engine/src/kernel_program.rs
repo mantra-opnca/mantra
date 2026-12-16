@@ -63,6 +63,21 @@ pub enum ProgramRefusal {
     Records(String),
 }
 
+impl ProgramRefusal {
+    /// The refusal's kind without its detail, for a count of refusals by reason.
+    pub fn category(&self) -> &'static str {
+        match self {
+            Self::Kernel(kind) => kind,
+            Self::Plan(_) => "a plan the per-subject function refuses or runs another way",
+            Self::StructuralSigma => "the structural model reads a residual parameter",
+            Self::HiddenChain => "a hidden chain",
+            Self::Width(_) => "more coordinates than the widest fixed-width carrier",
+            Self::Stream => "a stream the lane loop does not execute",
+            Self::Records(_) => "records that cannot be lowered or read",
+        }
+    }
+}
+
 impl std::fmt::Display for ProgramRefusal {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

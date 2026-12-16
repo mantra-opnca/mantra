@@ -8998,6 +8998,24 @@ continuously between events",
     /// Value-only (`T = ForwardValue` at dimension 0) convenience wrapper.
     pub fn individual_values(&self, eta: &[f64]) -> Result<IndividualValues<ForwardValue>> {
         self.individual_values_eta_dimension_check(eta)?;
+        // From slots where the expressions lower (issue #425), as the differentiated values are.
+        if let Some(values) = self
+            .individual_tape()
+            .map(|tape| tape.evaluate_values(self, eta))
+            .transpose()?
+            .flatten()
+        {
+            return checked_individual_values(values);
+        }
+        self.individual_values_by_tree_walk(eta)
+    }
+
+    /// [`Self::individual_values`] by walking each expression over seed maps keyed by name:
+    /// what runs where the slot path does not, and what that path is held to.
+    pub(crate) fn individual_values_by_tree_walk(
+        &self,
+        eta: &[f64],
+    ) -> Result<IndividualValues<ForwardValue>> {
         let (mut fixed, random) = self.seed_value(eta, None, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)

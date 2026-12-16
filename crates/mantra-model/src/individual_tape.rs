@@ -118,8 +118,35 @@ impl IndividualTape {
         plan: &ExecutableModelPlan,
         eta: &[f64],
     ) -> Result<Option<IndividualValues<ForwardValue>>> {
+        self.evaluate_seeded(plan, eta, true)
+    }
+
+    /// The kernel's individual values alone, seeded as `seed_value` seeds them (constants of no
+    /// derivative coordinate; issue #425); `None` where a leaf cannot be seeded here, or where
+    /// the plan's value pass carries decision seeds.
+    pub(crate) fn evaluate_values(
+        &self,
+        plan: &ExecutableModelPlan,
+        eta: &[f64],
+    ) -> Result<Option<IndividualValues<ForwardValue>>> {
+        if plan.decision_seeds.is_some() {
+            return Ok(None);
+        }
+        self.evaluate_seeded(plan, eta, false)
+    }
+
+    fn evaluate_seeded(
+        &self,
+        plan: &ExecutableModelPlan,
+        eta: &[f64],
+        differentiated: bool,
+    ) -> Result<Option<IndividualValues<ForwardValue>>> {
         let p = plan.fixed_parameter_ids.len();
-        let dimension = p + plan.eta_ids.len();
+        let dimension = if differentiated {
+            p + plan.eta_ids.len()
+        } else {
+            0
+        };
         let mut fixed = Vec::with_capacity(self.fixed.len());
         for (source, id) in self.fixed.iter().zip(&self.tape.fixed_leaves) {
             // As `extend_fixed_with_covariates` lays the tree-walk's map out: the bound data
@@ -140,10 +167,10 @@ impl IndividualTape {
                 ) => {
                     let parameter = &plan.model.parameters[*parameter];
                     let mut derivatives = vec![0.0; dimension];
-                    if let Some(index) = coordinate {
+                    if let Some(index) = coordinate.filter(|_| differentiated) {
                         let (d1, _, _, _) =
                             parameter.domain.coordinate_derivatives(parameter.value);
-                        derivatives[*index] = d1;
+                        derivatives[index] = d1;
                     }
                     ForwardValue {
                         value: parameter.value,
@@ -160,7 +187,9 @@ impl IndividualTape {
                 return Ok(None);
             };
             let mut derivatives = vec![0.0; dimension];
-            derivatives[p + index] = 1.0;
+            if differentiated {
+                derivatives[p + index] = 1.0;
+            }
             random.push(ForwardValue {
                 value: eta[index],
                 derivatives,
@@ -223,13 +252,13 @@ mod tests {
     }
 
     /// On every one-compartment package of the repository, its covariates bound to a value, at
-    /// several effect vectors and population points: the slot path's values and gradients are
-    /// the tree-walk's to the bit, and an error is the tree-walk's error. Fails under a leaf
+    /// several effect vectors and population points: the slot path's values and gradients, and
+    /// its values alone on the value path, are the tree-walk's to the bit, and an error is the tree-walk's error. Fails under a leaf
     /// seeded with another derivative, a datum taken in another precedence than the tree-walk's
     /// map, or a tape operation that rounds differently from the tree-walk's.
     #[test]
     fn the_slot_path_is_the_tree_walk_to_the_bit() {
-        let (mut compared, mut on_tape) = (0, 0);
+        let (mut compared, mut on_tape, mut values_on_tape) = (0, 0, 0);
         for path in packages() {
             let Ok(loaded) = load_model_package(&std::fs::read(&path).unwrap()) else {
                 continue;
@@ -274,6 +303,27 @@ mod tests {
                     on_tape += usize::from(moved.individual_tape().is_some_and(|tape| {
                         tape.evaluate(&moved, &eta).is_ok_and(|v| v.is_some())
                     }));
+                    // The value path, against its own tree-walk.
+                    let walked_values = moved.individual_values_by_tree_walk(&eta);
+                    let slotted_values = moved.individual_values(&eta);
+                    values_on_tape += usize::from(moved.individual_tape().is_some_and(|tape| {
+                        tape.evaluate_values(&moved, &eta)
+                            .is_ok_and(|v| v.is_some())
+                    }));
+                    match (&walked_values, &slotted_values) {
+                        (Ok(a), Ok(b)) => {
+                            assert_eq!(bits(a), bits(b), "{}: values at {eta:?}", path.display())
+                        }
+                        (Err(a), Err(b)) => {
+                            assert_eq!(a.to_string(), b.to_string(), "{}", path.display())
+                        }
+                        _ => panic!(
+                            "{}: value tree-walk {:?}, slots {:?}",
+                            path.display(),
+                            walked_values.as_ref().err(),
+                            slotted_values.as_ref().err()
+                        ),
+                    }
                     match (&walked, &slotted) {
                         (Ok(a), Ok(b)) => {
                             assert_eq!(bits(a), bits(b), "{}: eta {eta:?}", path.display())
@@ -292,7 +342,10 @@ mod tests {
                 }
             }
         }
-        eprintln!("{compared} points compared, {on_tape} on the tape");
+        eprintln!(
+            "{compared} points compared, {on_tape} on the tape, {values_on_tape} values on it"
+        );
         assert!(compared > 300 && on_tape > 250, "{compared} {on_tape}");
+        assert!(values_on_tape > 250, "{values_on_tape}");
     }
 }

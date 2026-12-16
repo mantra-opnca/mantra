@@ -160,6 +160,73 @@ fn seconds<R>(work: impl FnOnce() -> R) -> (f64, R) {
     (start.elapsed().as_secs_f64(), result)
 }
 
+/// Which of the repository's compiling packages have a program for each operation, and why the
+/// others have none: the plan-level answer (a subject's stream can still be the per-subject
+/// function's).
+fn breadth(root: &Path) -> serde_json::Value {
+    let solver = RuntimePolicy::default().generic_ode_solver;
+    let mut directories: Vec<_> = std::fs::read_dir(root.join("validation"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path().join("fixtures"))
+        .chain(std::iter::once(root.join("fixtures")))
+        .filter(|directory| directory.is_dir())
+        .collect();
+    directories.sort();
+    let mut models = 0;
+    let mut kernels = std::collections::BTreeMap::<String, usize>::new();
+    let mut operations = [
+        (
+            "value_and_simulation",
+            0usize,
+            std::collections::BTreeMap::<String, usize>::new(),
+        ),
+        ("first_order", 0, Default::default()),
+        ("second_order", 0, Default::default()),
+    ];
+    for directory in directories {
+        let mut paths: Vec<_> = std::fs::read_dir(directory)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.to_string_lossy().ends_with(".model.json"))
+            .collect();
+        paths.sort();
+        for path in paths {
+            let Some(plan) = load_model_package(&std::fs::read(&path).unwrap())
+                .ok()
+                .and_then(|loaded| loaded.package.compile().ok())
+            else {
+                continue;
+            };
+            models += 1;
+            *kernels
+                .entry(plan.kernel.kind_name().to_string())
+                .or_default() += 1;
+            let q = plan.eta_ids.len();
+            let refusals = [
+                ValueProgram::new(&plan, solver).err(),
+                FirstOrderProgram::new(&plan, q, solver).err(),
+                SecondOrderProgram::new(&plan, q, solver).err(),
+            ];
+            for ((_, covered, refused), refusal) in operations.iter_mut().zip(refusals) {
+                match refusal {
+                    None => *covered += 1,
+                    Some(refusal) => {
+                        *refused.entry(refusal.category().to_string()).or_default() += 1
+                    }
+                }
+            }
+        }
+    }
+    json!({
+        "models": models,
+        "kernels": kernels,
+        "operations": operations
+            .into_iter()
+            .map(|(name, covered, refused)| (name.to_string(), json!({"in_program": covered, "refused": refused})))
+            .collect::<serde_json::Map<_, _>>(),
+    })
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let root = Path::new(args.get(1).expect("ROOT"));
@@ -168,6 +235,10 @@ fn main() {
             .position(|arg| arg == name)
             .and_then(|at| args.get(at + 1))
     };
+    if args.iter().any(|arg| arg == "--breadth") {
+        println!("{}", breadth(root));
+        return;
+    }
     let draws: usize = option("--draws").map_or(16, |d| d.parse().unwrap());
     let threads: usize = option("--threads").map_or(1, |d| d.parse().unwrap());
 
