@@ -214,7 +214,8 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   `SecondOrderProgram`, `SubjectValue`) holds one subject's lowered columns and record rows once
   and runs the lane step at one lane on a fixed-width carrier, scoring each read-out as it is made
   through `FirstOrderFrame::begin` / `SecondOrderJoint::begin` (the per-subject functions score
-  through the same row-at-a-time source). It covers the four stepped closed-form kernels; any
+  through the same row-at-a-time source). It covers the four stepped closed-form kernels and `matrix_exponential` (seeded from the plan's
+  leaves), on the heap carriers past the widest fixed width; any
   other plan or stream is a named `ProgramRefusal`, and a point a program does not complete goes
   through the per-subject function and is counted (`Pass::in_program`). Importance-sampling draws
   and quadrature nodes evaluate through `SubjectValue`. The value path's one-compartment

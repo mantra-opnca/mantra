@@ -275,10 +275,12 @@ of it is in a model package, a hash or a result.
   `SecondOrderJoint::compose_observation_term` are now loops over it). The value pass writes each
   prediction into the subject's rows and scores them with `observation_nll_for_plan_with_eta`.
 - **Refused by name, counted.** `ProgramRefusal` names a plan or subject with no program: a kernel
-  other than the four stepped closed-form ones, a plan the per-subject function refuses or runs
+  with no lane step (`generic_ode`, the dose-history kernels; the four stepped closed-form
+  kernels and `matrix_exponential` have a program), a plan the per-subject function refuses or runs
   another way (occasion or group effects, lumped occasion effects, a free Omega cell read
-  structurally), a structural `sigma`, a hidden chain, a width past the fixed carriers, a stream
-  the lane loop does not execute. The choice is made from the plan's and the stream's shape, never
+  structurally), a structural `sigma`, a hidden chain, a stream the lane loop does not execute. A pass
+  wider than the widest fixed-width carrier runs in its program over the heap carrier, as the
+  per-subject function does at that width. The choice is made from the plan's and the stream's shape, never
   from a numerical failure. A point a program does not complete (a dose context, a faulted lane, a
   record it cannot score) is computed, or its error reported, by the per-subject function, and
   `Pass::in_program` says which ran.

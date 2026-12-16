@@ -333,7 +333,7 @@ before the programs). Every other caller is unchanged, and nothing dispatches to
 
 ## What this study did not do
 
-- The matrix exponential and the dose-history kernel have no program.
+- The dose-history kernels have no program: they have no lane step to run.
 - A `generic_ode` tape as one program over all of its arms (selections in place of guards), and
   a solve's Jacobian and sensitivity products formed in generated code.
 - Compiled steps for the other three stepped kernels. The recording and the back end are not

@@ -26,11 +26,14 @@ pub mod staging;
 pub mod step_program;
 pub mod tape_program;
 
+use std::collections::BTreeMap;
+
 use mantra_data::SubjectEvents;
 use mantra_model::{
     CompiledComponent, ExecutableModelPlan, ForwardValue, GenericOdeSolverPolicy, SecondOrderDual,
 };
 use mantra_types::Result;
+use mantra_types::SemanticId;
 
 use self::compiled::{CompiledOneCompartment, CompiledSteps};
 use crate::bolus_only_lanes::bolus_only_lane_eligible;
@@ -41,6 +44,7 @@ use crate::carrier::{
 use crate::kernel_steps::one_compartment::{Amounts, OneCompartmentLanes, OneCompartmentRates};
 use crate::kernel_steps::{is_observation_class, lane_pass};
 use crate::mammillary_lanes::mammillary_lane_eligible;
+use crate::matrix_exponential_lanes::matrix_exponential_lane_eligible;
 use crate::one_compartment_lanes::{one_compartment_lane_eligible, LaneSeeds};
 use crate::prepared::StreamColumns;
 use crate::{
@@ -260,8 +264,19 @@ impl<'a> FirstOrderProgram<'a> {
         if dose_events::styles::first_order(model, eta).is_some() {
             return None;
         }
-        let values = self.kernel.values(model, eta, true).ok()?;
-        let initial = initial_state::first_order(model, subject, eta).ok()?;
+        let (leaves, values, initial);
+        let seeds = if self.kernel.takes_leaves() {
+            // `MatrixExponentialDispatch::simulate_subject_with_joint_gradients_probing`'s.
+            leaves = crate::ode::seed_fixed_and_random(model, eta);
+            Seeds::Leaves(&leaves)
+        } else {
+            values = self.kernel.values(model, eta, true).ok()?;
+            initial = initial_state::first_order(model, subject, eta).ok()?;
+            Seeds::Values {
+                values: &values,
+                initial: initial.at_start(),
+            }
+        };
         let SubjectProgram { columns, rows, .. } = program;
         let mut score = self.frame.begin(eta);
         let mut next = 0;
@@ -269,8 +284,7 @@ impl<'a> FirstOrderProgram<'a> {
         let completed = self.kernel.run(
             columns,
             model,
-            &values,
-            initial.at_start(),
+            seeds,
             C::lower,
             self.steps,
             |read_out: &C| {
@@ -297,6 +311,23 @@ enum Kernel {
     Mammillary,
     MichaelisMenten,
     ZeroOrderElimination,
+    /// Seeded from the plan's leaves ([`Seeds::Leaves`]): the kernel evaluates its own rate
+    /// matrix and initial state.
+    MatrixExponential,
+}
+
+/// The leaves of a plan, fixed and random, as a pass seeds them.
+type Leaves<V> = (BTreeMap<SemanticId, V>, BTreeMap<SemanticId, V>);
+
+/// What a kernel pass starts from.
+enum Seeds<'s, V> {
+    /// The kernel's individual values in its own order and its amounts at the start.
+    Values {
+        values: &'s [V],
+        initial: &'s [Option<V>],
+    },
+    /// The plan's seeded leaves.
+    Leaves(&'s Leaves<V>),
 }
 
 impl Kernel {
@@ -308,8 +339,14 @@ impl Kernel {
             CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
                 Ok(Self::ZeroOrderElimination)
             }
+            CompiledComponent::MatrixExponential(_) => Ok(Self::MatrixExponential),
             other => Err(ProgramRefusal::Kernel(other.kind_name())),
         }
+    }
+
+    /// Whether a pass seeds this kernel from the plan's leaves.
+    fn takes_leaves(self) -> bool {
+        self == Self::MatrixExponential
     }
 
     /// Whether the kernel's lane loop executes `subject`'s stream under `model`.
@@ -320,6 +357,7 @@ impl Kernel {
             Self::MichaelisMenten | Self::ZeroOrderElimination => {
                 bolus_only_lane_eligible(model, subject)
             }
+            Self::MatrixExponential => matrix_exponential_lane_eligible(model, subject),
         }
     }
 
@@ -351,6 +389,7 @@ impl Kernel {
                 model.differentiated_zero_order_elimination_values(eta)
             }
             (Self::ZeroOrderElimination, false) => model.zero_order_elimination_values(eta),
+            (Self::MatrixExponential, _) => Err(leaves_not_values()),
         }
     }
 
@@ -374,6 +413,7 @@ impl Kernel {
             Self::ZeroOrderElimination => {
                 model.joint_second_order_zero_order_elimination_values(eta)
             }
+            Self::MatrixExponential => Err(leaves_not_values()),
         }
     }
 
@@ -386,13 +426,31 @@ impl Kernel {
         self,
         columns: &StreamColumns,
         model: &ExecutableModelPlan,
-        values: &[V],
-        initial: &[Option<V>],
+        seeds: Seeds<'_, V>,
         lower: impl Fn(&V) -> C,
         steps: Option<&CompiledSteps<'_>>,
         mut read: impl FnMut(&C),
     ) -> bool {
         let read = |_: &[usize], _, read_out: &C| read(read_out);
+        let (values, initial) = match seeds {
+            Seeds::Values { values, initial } => (values, initial),
+            Seeds::Leaves((fixed, random)) => {
+                let lowered = |leaves: &BTreeMap<SemanticId, V>| -> BTreeMap<SemanticId, C> {
+                    leaves
+                        .iter()
+                        .map(|(id, value)| (id.clone(), lower(value)))
+                        .collect()
+                };
+                return self.takes_leaves()
+                    && crate::matrix_exponential::lane_seed(
+                        model,
+                        &lowered(fixed),
+                        &lowered(random),
+                        &columns.endpoints,
+                    )
+                    .is_some_and(|kernel| !lane_pass(columns, &[0], kernel, read).0);
+            }
+        };
         let lowered = || values.iter().map(&lower).collect::<Vec<C>>();
         let amounts: Vec<Option<C>> = initial
             .iter()
@@ -434,6 +492,7 @@ impl Kernel {
                 crate::bolus_only_lanes::lane_seed(model, lowered(), &amounts)
                     .is_some_and(|kernel| !lane_pass(columns, &[0], kernel, read).0)
             }
+            Self::MatrixExponential => false,
         }
     }
 }
@@ -539,8 +598,19 @@ impl<'a> SecondOrderProgram<'a> {
         if dose_events::styles::joint_second_order(model, eta).is_some() {
             return None;
         }
-        let values = self.kernel.joint_second_order_values(model, eta).ok()?;
-        let initial = initial_state::joint_second_order(model, subject, eta).ok()?;
+        let (leaves, values, initial);
+        let seeds = if self.kernel.takes_leaves() {
+            // `second_order_pass::matrix_exponential`'s under `SecondOrderSeeding::Joint`.
+            leaves = crate::ode::seed_joint_second_order(model, eta);
+            Seeds::Leaves(&leaves)
+        } else {
+            values = self.kernel.joint_second_order_values(model, eta).ok()?;
+            initial = initial_state::joint_second_order(model, subject, eta).ok()?;
+            Seeds::Values {
+                values: &values,
+                initial: initial.at_start(),
+            }
+        };
         let SubjectProgram { columns, rows, .. } = program;
         let mut score = self.joint.begin(eta);
         // The read-out's Hessian rows, as the composition reads a row's.
@@ -550,8 +620,7 @@ impl<'a> SecondOrderProgram<'a> {
         let completed = self.kernel.run(
             columns,
             model,
-            &values,
-            initial.at_start(),
+            seeds,
             |value: &SecondOrderDual| C::lower(value.clone()),
             self.steps,
             |read_out: &C| {
@@ -730,22 +799,47 @@ impl<'a> ValueProgram<'a> {
         if dose_events::styles::value_style(model, eta).is_some() {
             return None;
         }
-        let values = self.kernel.values(model, eta, false).ok()?;
-        if values
-            .iter()
-            .any(|value| mantra_model::DualNumber::dimension(value) != 0)
-        {
-            // Decision seeds: a value pass that carries derivatives.
-            return None;
-        }
-        let initial = initial_state::value_style(model, subject, eta).ok()?;
+        let (leaves, values, initial);
+        let seeds = if self.kernel.takes_leaves() {
+            // `MatrixExponentialDispatch::simulate_subject` seeds every leaf's derivative and
+            // returns the predictions alone; a carrier's value does not read its derivatives,
+            // so the leaves' values alone give the same predictions.
+            let (fixed, random) = crate::ode::seed_fixed_and_random(model, eta);
+            let value_of = |leaves: BTreeMap<SemanticId, ForwardValue>| {
+                leaves
+                    .into_iter()
+                    .map(|(id, leaf)| {
+                        let value = ForwardValue {
+                            value: leaf.value,
+                            derivatives: Vec::new(),
+                        };
+                        (id, value)
+                    })
+                    .collect()
+            };
+            leaves = (value_of(fixed), value_of(random));
+            Seeds::Leaves(&leaves)
+        } else {
+            values = self.kernel.values(model, eta, false).ok()?;
+            if values
+                .iter()
+                .any(|value| mantra_model::DualNumber::dimension(value) != 0)
+            {
+                // Decision seeds: a value pass that carries derivatives.
+                return None;
+            }
+            initial = initial_state::value_style(model, subject, eta).ok()?;
+            Seeds::Values {
+                values: &values,
+                initial: initial.at_start(),
+            }
+        };
         let mut next = 0;
         self.kernel
             .run(
                 columns,
                 model,
-                &values,
-                initial.at_start(),
+                seeds,
                 <mantra_model::FirstOrderFixed<0> as FirstOrderCarrier>::lower,
                 self.steps,
                 |read_out: &mantra_model::FirstOrderFixed<0>| {
@@ -877,4 +971,11 @@ impl<const N: usize> AsDerivatives for mantra_model::FirstOrderFixed<N> {
     fn derivatives(&self) -> &[f64] {
         &self.derivatives
     }
+}
+
+/// The error of asking a leaf-seeded kernel for individual values: no pass does.
+fn leaves_not_values() -> mantra_types::MantraError {
+    mantra_types::MantraError::Unsupported(
+        "the matrix-exponential kernel is seeded from the plan's leaves".into(),
+    )
 }
