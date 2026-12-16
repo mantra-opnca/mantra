@@ -227,6 +227,15 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   dispatches to it. `mantra-kernel-jit` is fenced out of `mantra-api`, the default binary and
   the R package (`check_optional_backends.py`). Do not add a dispatch to compiled steps without
   a measurement that it is not slower for the operation.
+- Issue #425, `generic_ode`: every tape records as a scalar program from its own walk
+  (`ExecutableModelPlan::ode_tape_record`; functions with no instruction as host calls, every
+  decision a guard), and work run in a `kernel_program::tape_program::TapePrograms` takes its
+  solves' tape evaluations from a program, or from the walk where no guard holds: same bits on
+  every package, on one worker and four. Compiled tapes are faster in every solve that
+  evaluates one; the interpreted program is slower at first order. A `TapePrograms` is task
+  context, never a process-wide switch, and nothing in the supported library installs one. A
+  tape with trigonometry is left to the walk by name. A new tape operation needs its recorded
+  rule (`RecordedTapeJet`) and its case in `every_tape_operation_recorded_is_the_walk_to_the_bit`.
 
 A **population prior** (issue #202, `docs/population-priors.md`) is an analysis request,
 `mantra.population-prior/v1alpha1` (`FitConfig::population_prior`, `mantra fit --population-prior`),

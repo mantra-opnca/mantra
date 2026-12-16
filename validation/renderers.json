@@ -1435,7 +1435,8 @@
   "args": [],
   "write": true,
   "needs": [
-   "validation/kernel_program/reports/kernel_program_cost.json"
+   "validation/kernel_program/reports/kernel_program_cost.json",
+   "validation/kernel_program/reports/tape_program_cost.json"
   ]
  },
  {

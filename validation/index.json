@@ -571,9 +571,9 @@
   },
   {
     "dir": "kernel_program",
-    "evidence": "Research (issue #425, tier X): kernel programs (`mantra_engine::kernel_program`), one subject's kernel pass at many latent vectors with the subject's rows and columns made once, and the same programs with their steps compiled by Cranelift (`mantra-kernel-jit`, optional), against the per-subject functions (bit for bit, asserted in the timed binary and over every package by `crates/mantra-engine/tests/kernel_program.rs` and `crates/mantra-kernel-jit/tests/passes.rs`), the first-order lane passes and the #88 spike's hand-written kernel, under a protocol committed before the recorded runs. The program's gate, compiled steps against the program by operation and one step at a time by arm, and which packages have a program. Report: `reports/kernel_program_cost.json`, rendered into the README.",
+    "evidence": "Research (issue #425, tier X): kernel programs (`mantra_engine::kernel_program`), one subject's kernel pass at many latent vectors with the subject's rows and columns made once, and the same programs with their steps compiled by Cranelift (`mantra-kernel-jit`, optional), against the per-subject functions (bit for bit, asserted in the timed binary and over every package by `crates/mantra-engine/tests/kernel_program.rs` and `crates/mantra-kernel-jit/tests/passes.rs`), the first-order lane passes and the #88 spike's hand-written kernel, under a protocol committed before the recorded runs. The program's gate, compiled steps against the program by operation and one step at a time by arm, and which packages have a program. Report: `reports/kernel_program_cost.json`, rendered into the README. Also every `generic_ode` tape recorded as a scalar program and run interpreted and compiled against the tape walk, one call at a time and inside whole solves (bit for bit, asserted in the timed binaries and by `crates/mantra-engine/tests/tape_program.rs` and `crates/mantra-kernel-jit/tests/tape_solves.rs` on one and four workers), under `tape_protocol.json`; report `reports/tape_program_cost.json`.",
     "tier": "on demand",
-    "runs": "`just on-demand kernel-program-cost`"
+    "runs": "`just on-demand kernel-program-cost`, `just on-demand tape-program-cost`"
   },
   {
     "dir": "laplace_curvature",

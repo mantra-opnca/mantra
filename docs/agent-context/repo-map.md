@@ -50,6 +50,8 @@ crates/
                        `FirstOrderProgram`, `SecondOrderProgram`, `SubjectValue`, a named
                        `ProgramRefusal`); `step_program`, `staging` and `compiled` are the recorded
                        one-compartment step, its two stages and the driver a `ProgramBackend` runs
+                       (`tape_program`: a `generic_ode` tape run as its recorded program inside
+                       a solve, for work run in a `TapePrograms`; nothing installs one)
   mantra-kernel-jit    optional (#425, research): recorded scalar programs compiled by Cranelift
                        (`CompiledProgram`, the `Cranelift` back end of the engine's kernel programs),
                        held to the interpreter's bits. The only crate with a code generator among its

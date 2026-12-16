@@ -322,6 +322,29 @@ package, and `just check` holds that (`validation/scripts/check_optional_backend
 back end for a program that is not known when MANTRA is compiled, a `generic_ode` right-hand side
 first; for the closed-form kernels the fused pass is the answer.
 
+A `generic_ode` tape is that case, and it is recorded the same way:
+
+- **The tape's program** (`ExecutableModelPlan::ode_tape_record`): the tape's own walk run over
+  recorded numbers at a carrier width, so every operation and derivative rule is the walk's. A
+  function with no instruction of its own is a call of the engine's function (`ScalarOp::Host`),
+  and every decision the walk takes on a value (a `select`, a `min` or `max`, a power's case, a
+  binary scale, a domain) is a guard, a host test where the walk's test is one
+  (`ScalarOp::HostTest`). A program is one path through the tape, never another path's numbers.
+- **Inside a solve** (`kernel_program::tape_program::TapePrograms`): work run in one takes each
+  tape evaluation of its solves from a program recorded at the first point met, up to eight
+  paths per tape and width, and from the walk wherever no program's guards hold. It is task
+  context, as a recording of the execution layer is, so it reaches the workers its work fans out
+  to and nothing else. A tape with a `sin`, `cos` or `tan` is left to the walk by name: the heap
+  carrier may round that pair differently from the carrier recorded.
+- **The leaves as slices.** The value-only and run solves hold the tape's leaves by index
+  (`IndexedLeaves`, as the sensitivity solve has since #411) with or without a program.
+
+Compiled tapes hold the walk's bits on every `generic_ode` package of the repository and are
+faster in every solve that evaluates one (about 1.7x at the value and 1.25x at the first-order
+gradient over those packages); the interpreted program is slower at first order. Nothing in the
+supported library installs a `TapePrograms`. `validation/kernel_program/README.md`
+("`generic_ode` tapes") is the evidence.
+
 ## A `generic_ode` sensitivity solve's leaves (issue #411)
 
 A forward-sensitivity segment solve (`ode.rs`'s `solve_ode_segment`) calls its right-hand-side,

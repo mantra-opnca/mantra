@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Render the kernel-program study's tables and figures (issue #425) into
-`validation/kernel_program/README.md` from `reports/kernel_program_cost.json`, and assert what the
+`validation/kernel_program/README.md` from `reports/kernel_program_cost.json` and
+`reports/tape_program_cost.json`, and assert what the
 page's prose states about the numbers. `--check` writes nothing and fails when the page is out of
 date.
 
@@ -217,6 +218,125 @@ def breadth_block(report):
                  rows)
 
 
+def tape_validated(report, protocol_bytes):
+    need(report["protocol_sha256"] == hashlib.sha256(protocol_bytes).hexdigest(),
+         "the tape protocol changed after the tape report was computed")
+    need(report["working_tree_dirty"] is False, "the tape report was not computed on a committed tree")
+    need(len({row["model"] for row in report["calls"]}) >= 100, "fewer than 100 tapes were timed")
+    for row in report["calls"]:
+        need(row["heap_walk_nanoseconds"] > 2 * row["compiled_nanoseconds"],
+             f"a compiled tape is within twice the heap walk: {row['model']} at width {row['width']}")
+    for width in TAPE_WIDTHS:
+        rows = tape_calls(report, width)
+        need(median(row["walk_nanoseconds"] / row["compiled_nanoseconds"] for row in rows) > 3.0,
+             f"the compiled tape is not several times the fixed-width walk at width {width}")
+        if width:
+            need(median(row["interpreted_nanoseconds"] / row["walk_nanoseconds"] for row in rows) > 1.0,
+                 f"the interpreted program is not slower than the fixed-width walk at width {width}")
+    stepped = tape_solves(report, True)
+    need(len(stepped) >= 40, "fewer than 40 packages have a tape program")
+    without = [row["model"] for row in report["solves"] if not row["affine"] and not row["cranelift"]["programs"]]
+    need(without == ["validation/clocks/fixtures/sine_elimination.model.json"],
+         f"the packages not proved affine with no program are not the one the page names: {without}")
+    for row in report["solves"]:
+        need((row["interpreter"]["programs"] > 0) == (row["cranelift"]["programs"] > 0),
+             f"{row['model']}: one back end has a program and the other none")
+        for arm in ("interpreter", "cranelift"):
+            need(row[arm]["walked"] == 0, f"{row['model']}: a tape evaluation left its program")
+    for index in range(3):
+        gains = tape_gains(stepped, "cranelift", index)
+        need(min(gains) > 1.0, f"a compiled tape slows a solve at {TAPE_OPERATIONS[index]}")
+        need(tape_total(stepped, "cranelift", index) > 1.2,
+             f"compiled tapes gain under 1.2x over the solves at {TAPE_OPERATIONS[index]}")
+    need(tape_total(stepped, "interpreter", 2) < 1.0, "the interpreted program does not slow first-order solves")
+    need(min(tape_gains(stepped, "interpreter", 0)) > 1.0, "the interpreted program slows a value solve")
+    for arm in ("interpreter", "cranelift"):
+        for index in range(3):
+            need(0.9 < tape_total(tape_solves(report, False), arm, index) < 1.1,
+                 "the solves that evaluate no tape moved by more than a tenth")
+
+
+TAPE_WIDTHS = (0, 1, 3, 7)
+TAPE_OPERATIONS = ("Observation term", "Predictions", "Term and gradient")
+
+
+def median(values):
+    import statistics
+
+    return statistics.median(values)
+
+
+def tape_calls(report, width):
+    return [row for row in report["calls"] if row["width"] == width]
+
+
+def tape_solves(report, programmed):
+    """The packages whose solves ran a tape program, or those whose solves ran none."""
+    return [row for row in report["solves"] if (row["cranelift"]["programs"] > 0) == programmed]
+
+
+def tape_gains(rows, arm, index):
+    return [row["walk_seconds"][index] / row[arm]["seconds"][index] for row in rows]
+
+
+def tape_total(rows, arm, index):
+    return sum(row["walk_seconds"][index] for row in rows) / sum(row[arm]["seconds"][index] for row in rows)
+
+
+def tape_environment_block(report):
+    rows = [
+        ["Revision", f"`{report['head'][:8]}`"],
+        ["Date", report["date"]],
+        ["Processor", f"{report['machine']['cpu']}, {report['machine']['logical_cores']} logical cores"],
+        ["Tapes timed one call at a time", str(len({row["model"] for row in report["calls"]}))],
+        ["Packages paired with an event document", str(len(report["solves"]))],
+        ["of them with a tape program in their solves", str(len(tape_solves(report, True)))],
+        ["of them with none", str(len(tape_solves(report, False)))],
+    ]
+    return table(["", ""], ["---", "---"], rows)
+
+
+def tape_calls_block(report):
+    rows = []
+    for width in TAPE_WIDTHS:
+        calls = tape_calls(report, width)
+
+        def middle(key, calls=calls):
+            return f"{median(row[key] for row in calls):.1f} ns"
+
+        rows.append([
+            "value" if width == 0 else f"value and {width} derivative{'' if width == 1 else 's'}", str(len(calls)),
+            middle("heap_walk_nanoseconds"), middle("walk_nanoseconds"), middle("interpreted_nanoseconds"),
+            middle("compiled_nanoseconds"),
+            times(median(row["heap_walk_nanoseconds"] / row["compiled_nanoseconds"] for row in calls)),
+            times(median(row["walk_nanoseconds"] / row["compiled_nanoseconds"] for row in calls)),
+            f"{median(row['compile_milliseconds'] for row in calls):.2f} ms",
+            f"{max(row['compile_milliseconds'] for row in calls):.1f} ms",
+        ])
+    return table(["Carrier", "Tapes", "Walk, heap carrier", "Walk, fixed carrier", "Program, interpreted",
+                  "Program, compiled", "Compiled over heap walk", "Compiled over fixed walk", "Compile time",
+                  "Longest compile"],
+                 ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
+
+
+def tape_solves_block(report):
+    rows = []
+    for label, programmed in (("With a tape program", True), ("With none", False)):
+        group = tape_solves(report, programmed)
+        for index, operation in enumerate(TAPE_OPERATIONS):
+            row = [label, operation, str(len(group)), seconds(sum(one["walk_seconds"][index] for one in group))]
+            for arm in ("interpreter", "cranelift"):
+                gains = tape_gains(group, arm, index)
+                row += [ratio(tape_total(group, arm, index)), ratio(median(gains)),
+                        f"{min(gains):.2f}x to {max(gains):.2f}x"]
+            rows.append(row)
+    return table(["Packages", "Operation", "Count", "Tape walked", "Interpreted, all", "median", "range",
+                  "Compiled, all", "median", "range"],
+                 ["---", "---", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
+
+
+TAPE_BLOCKS = {"tape-environment": tape_environment_block, "tape-calls": tape_calls_block,
+               "tape-solves": tape_solves_block}
 BLOCKS = {"environment": environment_block, "gates": gates_block, "jit": jit_block, "steps": steps_block,
           "second-order": second_order_block,
           "lanes": lanes_block, "threads": threads_block, "breadth": breadth_block}
@@ -275,6 +395,9 @@ def main():
     report = json.loads((root / STUDY / "reports/kernel_program_cost.json").read_text())
     validated(report, (root / STUDY / "protocol.json").read_bytes())
     blocks = {name: build(report) for name, build in BLOCKS.items()}
+    tapes = json.loads((root / STUDY / "reports/tape_program_cost.json").read_text())
+    tape_validated(tapes, (root / STUDY / "tape_protocol.json").read_bytes())
+    blocks.update({name: build(tapes) for name, build in TAPE_BLOCKS.items()})
     render(root / STUDY / "README.md", blocks, args.check, "python3 validation/scripts/render_kernel_program_cost.py .")
     if not args.check:
         figure(report, root / STUDY / "assets/kernel_program_cost.png")

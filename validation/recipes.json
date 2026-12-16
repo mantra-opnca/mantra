@@ -1987,6 +1987,13 @@
    ],
    "seconds": 37.6
   },
+  "tape-program-cost": {
+   "head": "577503fcd75379718b5a2ec6830e96d8800df999",
+   "reports": [
+    "validation/kernel_program/reports/tape_program_cost.json"
+   ],
+   "seconds": 127.8
+  },
   "tui-agent": {
    "head": "8a6a0cb68238f721f92b627cb22a45d89ce7ed41",
    "reports": [

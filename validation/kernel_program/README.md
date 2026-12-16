@@ -245,6 +245,85 @@ resolved at execution, a series-backed covariate).
 document beside it, to the per-subject functions' bits at three latent vectors, with floors on
 how many points ran in a program.
 
+## `generic_ode` tapes
+
+A `generic_ode` right-hand side is a tape the solver walks at every call. The walk is written
+once over the carrier, so the same recording that gives a step's program gives a tape's
+(`ExecutableModelPlan::ode_tape_record`): every tape operation and function, the ones with no
+instruction of their own (`sin`, `lgamma`, the error function and the rest) as calls of the
+engine's own function, and every decision the walk takes (a `select`, a `min`, a power's case, a
+binary scale) as a guard. All 105 `generic_ode` tapes of the repository record with no refusal,
+and a program returns the walk's bits at every point its guards hold
+(`crates/mantra-model/tests/tape_program.rs`, `crates/mantra-kernel-jit/tests/tapes.rs`).
+
+Inside a solve, work run in a `kernel_program::tape_program::TapePrograms` takes each tape from
+a program recorded at the first point it meets, and walks the tape wherever a guard does not
+hold, so a result does not depend on which of the two ran. Two sweeps hold every value,
+prediction, first-order gradient and Hessian of every package to the walk's bits and errors, on
+one worker and on four (`crates/mantra-engine/tests/tape_program.rs` interpreted,
+`crates/mantra-kernel-jit/tests/tape_solves.rs` compiled). This part of the study has its own
+protocol, `tape_protocol.json`, written after exploratory timings and before the recorded run;
+it has no margin to pass, only the owner's rule for generated code: the same bits, and not slower.
+
+<!-- tape-environment:start -->
+|  |  |
+|---|---|
+| Revision | `577503fc` |
+| Date | 2026-12-16 |
+| Processor | Apple M4 Pro, 14 logical cores |
+| Tapes timed one call at a time | 105 |
+| Packages paired with an event document | 75 |
+| of them with a tape program in their solves | 48 |
+| of them with none | 27 |
+<!-- tape-environment:end -->
+
+One call of a tape, the median over the tapes:
+
+<!-- tape-calls:start -->
+| Carrier | Tapes | Walk, heap carrier | Walk, fixed carrier | Program, interpreted | Program, compiled | Compiled over heap walk | Compiled over fixed walk | Compile time | Longest compile |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| value | 105 | 193.6 ns | 54.7 ns | 74.7 ns | 8.9 ns | 19.7x | 5.5x | 0.22 ms | 3.6 ms |
+| value and 1 derivative | 105 | 201.7 ns | 88.5 ns | 136.4 ns | 13.6 ns | 14.6x | 6.6x | 0.29 ms | 6.4 ms |
+| value and 3 derivatives | 105 | 209.4 ns | 126.3 ns | 268.1 ns | 20.7 ns | 9.8x | 6.1x | 0.50 ms | 11.4 ms |
+| value and 7 derivatives | 105 | 231.5 ns | 166.3 ns | 631.8 ns | 39.4 ns | 5.9x | 4.2x | 0.91 ms | 23.3 ms |
+<!-- tape-calls:end -->
+
+The solver's closures held the heap carrier before this work, so the first ratio is what a call
+gains. The interpreted program is slower than the fixed-width walk wherever there is a
+derivative: it is the same arithmetic one number at a time through a second interpreter.
+
+Whole solves, against the engine as it is (the tape walked; "all" is the ratio of the summed
+times, over one is faster):
+
+<!-- tape-solves:start -->
+| Packages | Operation | Count | Tape walked | Interpreted, all | median | range | Compiled, all | median | range |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| With a tape program | Observation term | 48 | 141 ms | 1.29x | 1.25x | 1.02x to 1.59x | 1.69x | 1.70x | 1.09x to 2.77x |
+| With a tape program | Predictions | 48 | 134 ms | 1.32x | 1.26x | 1.05x to 1.59x | 1.75x | 1.71x | 1.06x to 2.76x |
+| With a tape program | Term and gradient | 48 | 879 ms | 0.81x | 0.93x | 0.60x to 1.32x | 1.25x | 1.38x | 1.08x to 4.42x |
+| With none | Observation term | 27 | 15 ms | 0.98x | 0.99x | 0.89x to 1.18x | 0.99x | 0.99x | 0.90x to 1.10x |
+| With none | Predictions | 27 | 8.84 ms | 0.99x | 0.99x | 0.90x to 1.17x | 1.00x | 0.99x | 0.91x to 1.10x |
+| With none | Term and gradient | 27 | 16 ms | 0.99x | 0.99x | 0.90x to 1.15x | 1.00x | 0.99x | 0.91x to 1.09x |
+<!-- tape-solves:end -->
+
+Compiled tapes are faster on every package whose solves evaluate a tape, at every operation.
+The packages with none are those proved affine, whose solve is a matrix exponential that walks
+no tape (a few affine packages with model events still step through the integrator, and are in
+the first group), and one named below; nothing moves on them. A first-order
+solve gains less than a value solve because the solver's own linear algebra over the
+sensitivity columns is a larger share of it. The interpreted program is faster at the value and
+slower at first order, so it is not a substitute for generated code there. One package that
+steps has no program, `validation/clocks/fixtures/sine_elimination.model.json`: the heap carrier the
+closures walk may round a `sin` and `cos` pair differently from the carrier recorded, so a tape
+with trigonometry is left to the walk by name.
+
+Before this work the value-only and run solves walked the tape through leaves keyed by name;
+they now hold them as slices (`IndexedLeaves`), with no program in force too. That change is in
+the "tape walked" column and was not timed apart in a recorded run.
+
+Nothing in the supported library installs a `TapePrograms`: these are the measurements a
+dispatch decision would rest on.
+
 ## What dispatches to a program
 
 Importance-sampling draws (`importance_sampling::SubjectImportanceSampler::draw`) and adaptive
@@ -254,9 +333,9 @@ before the programs). Every other caller is unchanged, and nothing dispatches to
 
 ## What this study did not do
 
-- `generic_ode`, the matrix exponential and the dose-history kernel have no program. For
-  `generic_ode` the cost is the right-hand side on an interpreted tape inside a solver, which is
-  the open case for generated code.
+- The matrix exponential and the dose-history kernel have no program.
+- A `generic_ode` tape as one program over all of its arms (selections in place of guards), and
+  a solve's Jacobian and sensitivity products formed in generated code.
 - Compiled steps for the other three stepped kernels. The recording and the back end are not
   specific to a kernel; the driver and `step_program` are the one-compartment kernel's.
 - A whole pass as one compiled function, and vector instructions from the lane form of the
@@ -267,5 +346,6 @@ before the programs). Every other caller is unchanged, and nothing dispatches to
 
 ```sh
 just on-demand kernel-program-cost      # about 25 minutes; builds two release examples
+just on-demand tape-program-cost        # a few minutes; builds two release examples
 python3 validation/scripts/render_kernel_program_cost.py . --check
 ```
