@@ -355,17 +355,17 @@ The matrix comes from `mantra document schemas --format json`.
 | Role | Built here | Built by another command | Read only | Refused | Entries |
 |---|---:|---:|---:|---:|---:|
 | both | 5 | 1 | 1 | 0 | 7 |
-| input | 60 | 0 | 0 | 0 | 60 |
-| legacy | 0 | 0 | 2 | 0 | 2 |
-| output | 0 | 0 | 111 | 0 | 111 |
-| record | 0 | 0 | 22 | 0 | 22 |
+| input | 61 | 0 | 0 | 0 | 61 |
+| legacy | 0 | 0 | 3 | 0 | 3 |
+| output | 0 | 0 | 112 | 0 | 112 |
+| record | 0 | 0 | 23 | 0 | 23 |
 | stream_header | 0 | 0 | 2 | 0 | 2 |
 | stream_row | 0 | 0 | 3 | 0 | 3 |
-| all | 65 | 1 | 141 | 0 | 207 |
+| all | 66 | 1 | 144 | 0 | 211 |
 <!-- coverage-summary:end -->
 
 <!-- descriptions:start -->
-Of the 65 contracts built here, 14 describe every field. Over all 207 contracts, 21220 of 39050 fields carry a description.
+Of the 66 contracts built here, 14 describe every field. Over all 211 contracts, 21480 of 39473 fields carry a description.
 <!-- descriptions:end -->
 
 The contracts that are inputs. "Owner layers" lists the checks the contract's owner adds after
@@ -415,7 +415,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `population-prior` | both | generic | typed, context | model | `fit --population-prior`; `prior check --request`; `prior predictive --request` | 74 of 149 |
 | `global-search-request` | input | generic | typed | none | `fit --search-request` | 72 of 116 |
 | `local-sensitivity-request` | input | generic | typed | none | `explore-sensitivity --request` | 308 of 408 |
-| `experimental-design-request` | input | generic | typed | none | `design-sampling --request` | 368 of 481 |
+| `experimental-design-request` | input | generic | typed | none | `design-sampling --request` | 371 of 484 |
 | `parameter-uncertainty-request` | input | generic | typed | none | `uncertainty --request`; `fit --uncertainty-request` | 4 of 24 |
 | `sir-request` | input | generic | typed | none | `sir --request` | 19 of 43 |
 | `held-parameter-request` | input | generic | typed | none | `* --held-request` | 5 of 13 |
@@ -448,10 +448,11 @@ The `execution` layer is never run here; only the consumer runs.
 | `fit-stage-request` | input | generic | typed | none | `fit --stage-request` | 7 of 11 |
 | `tuning-request` | input | generic | typed | none | `project tune --request` | 541 of 1128 |
 | `step-analysis` | input | generic | typed | none | none | 4 of 4 |
+| `ui-agent-response` | input | generic | typed | none | none | 5 of 6 |
 <!-- coverage-authorable:end -->
 
 <!-- coverage-rest:start -->
-<details><summary>The 141 read-only contracts</summary>
+<details><summary>The 144 read-only contracts</summary>
 
 | Contract | Role | Why it is not built here | Owner layers | Described fields |
 |---|---|---|---|---:|
@@ -513,7 +514,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `global-search-stream` | stream_header | a line of a stream a command writes | typed | 2 of 6 |
 | `local-sensitivity-report` | output | a command writes it | typed | 18 of 54 |
 | `output-trace-sensitivity-report` | output | a command writes it | typed | 66 of 151 |
-| `experimental-design-report` | output | a command writes it | typed | 213 of 559 |
+| `experimental-design-report` | output | a command writes it | typed | 220 of 571 |
 | `design-comparison-certificate` | output | a command writes it | typed | 21 of 50 |
 | `simulation-report` | output | a command writes it | typed | 38 of 92 |
 | `parameter-uncertainty-report` | output | a command writes it | typed | 110 of 327 |
@@ -586,8 +587,11 @@ The `execution` layer is never run here; only the consumer runs.
 | `model-map-tables` | output | a command writes it | typed | 11 of 64 |
 | `model-map-v1alpha1` | legacy | a read-only migration input | typed | 28 of 44 |
 | `model-map-tables-v1alpha1` | legacy | a read-only migration input | typed | 9 of 62 |
-| `model-review` | output | a command writes it | typed | 57 of 112 |
+| `model-review` | output | a command writes it | typed | 108 of 204 |
+| `model-review-v1alpha1` | legacy | a read-only migration input | typed | 57 of 112 |
 | `status-snapshot` | record | a command keeps it | typed | 34 of 45 |
+| `ui-diagnostic` | record | a command keeps it | typed | 55 of 80 |
+| `ui-agent-request` | output | a command writes it | typed | 82 of 118 |
 | `document-check` | output | a command writes it | typed | 25 of 30 |
 | `document-view` | output | a command writes it | typed | 91 of 175 |
 | `document-catalog` | output | a command writes it | typed | 19 of 36 |
@@ -606,37 +610,38 @@ keyword would make its contract `refused`, with the keyword and its pointer name
 <!-- vocabulary:start -->
 | Keyword | Supported | Schema nodes | Contracts |
 |---|---|---:|---:|
-| `$defs` | yes | 204 | 204 |
-| `$id` | yes | 207 | 207 |
-| `$ref` | yes | 10681 | 204 |
-| `$schema` | yes | 207 | 207 |
-| `additionalProperties` | yes | 8558 | 202 |
-| `anyOf` | yes | 2285 | 142 |
-| `const` | yes | 8554 | 204 |
-| `default` | yes | 1249 | 97 |
-| `description` | yes | 21918 | 207 |
-| `enum` | yes | 913 | 145 |
-| `format` | yes | 9095 | 188 |
-| `format:double` | yes | 5840 | 159 |
+| `$defs` | yes | 208 | 208 |
+| `$id` | yes | 211 | 211 |
+| `$ref` | yes | 10756 | 208 |
+| `$schema` | yes | 211 | 211 |
+| `additionalProperties` | yes | 8627 | 206 |
+| `anyOf` | yes | 2298 | 145 |
+| `const` | yes | 8580 | 208 |
+| `default` | yes | 1252 | 98 |
+| `description` | yes | 22179 | 211 |
+| `enum` | yes | 914 | 146 |
+| `format` | yes | 9135 | 191 |
+| `format:double` | yes | 5851 | 162 |
 | `format:int32` | yes | 50 | 35 |
 | `format:int64` | yes | 2 | 2 |
 | `format:int8` | yes | 7 | 4 |
-| `format:uint` | yes | 2549 | 148 |
+| `format:uint` | yes | 2570 | 151 |
+| `format:uint16` | yes | 4 | 2 |
 | `format:uint32` | yes | 148 | 41 |
-| `format:uint64` | yes | 488 | 104 |
+| `format:uint64` | yes | 492 | 106 |
 | `format:uint8` | yes | 11 | 8 |
-| `items` | yes | 4150 | 193 |
-| `maxItems` | yes | 121 | 44 |
-| `maximum` | yes | 18 | 10 |
-| `minItems` | yes | 121 | 44 |
-| `minimum` | yes | 3203 | 175 |
-| `oneOf` | yes | 2168 | 181 |
+| `items` | yes | 4218 | 197 |
+| `maxItems` | yes | 123 | 46 |
+| `maximum` | yes | 22 | 12 |
+| `minItems` | yes | 123 | 46 |
+| `minimum` | yes | 3232 | 178 |
+| `oneOf` | yes | 2173 | 182 |
 | `patternProperties` | yes | 9 | 5 |
 | `prefixItems` | yes | 49 | 19 |
-| `properties` | yes | 9254 | 207 |
-| `required` | yes | 8965 | 207 |
-| `title` | yes | 223 | 207 |
-| `type` | yes | 42950 | 207 |
+| `properties` | yes | 9326 | 211 |
+| `required` | yes | 9034 | 211 |
+| `title` | yes | 228 | 211 |
+| `type` | yes | 43410 | 211 |
 | `unevaluatedProperties` | yes | 2 | 2 |
 | `uniqueItems` | yes | 1 | 1 |
 <!-- vocabulary:end -->

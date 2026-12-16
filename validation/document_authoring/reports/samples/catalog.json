@@ -927,8 +927,8 @@
           "argument": "request"
         }
       ],
-      "fields": 481,
-      "described_fields": 368
+      "fields": 484,
+      "described_fields": 371
     },
     {
       "key": "parameter-uncertainty-request",
@@ -1714,62 +1714,81 @@
       },
       "fields": 4,
       "described_fields": 4
+    },
+    {
+      "key": "ui-agent-response",
+      "schema_id": "mantra.ui-agent-response/v1alpha1",
+      "title": "MANTRA ui agent response",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_cli::ui_contract::UiAgentResponse",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "fields": 6,
+      "described_fields": 5
     }
   ],
   "vocabulary": [
     {
       "keyword": "$defs",
       "supported": true,
-      "nodes": 58,
-      "entries": 58
+      "nodes": 59,
+      "entries": 59
     },
     {
       "keyword": "$id",
       "supported": true,
-      "nodes": 60,
-      "entries": 60
+      "nodes": 61,
+      "entries": 61
     },
     {
       "keyword": "$ref",
       "supported": true,
-      "nodes": 2834,
-      "entries": 58
+      "nodes": 2836,
+      "entries": 59
     },
     {
       "keyword": "$schema",
       "supported": true,
-      "nodes": 60,
-      "entries": 60
+      "nodes": 61,
+      "entries": 61
     },
     {
       "keyword": "additionalProperties",
       "supported": true,
-      "nodes": 2286,
-      "entries": 60
+      "nodes": 2289,
+      "entries": 61
     },
     {
       "keyword": "anyOf",
       "supported": true,
-      "nodes": 697,
+      "nodes": 698,
       "entries": 43
     },
     {
       "keyword": "const",
       "supported": true,
-      "nodes": 2636,
-      "entries": 58
+      "nodes": 2637,
+      "entries": 59
     },
     {
       "keyword": "default",
       "supported": true,
-      "nodes": 570,
-      "entries": 40
+      "nodes": 573,
+      "entries": 41
     },
     {
       "keyword": "description",
       "supported": true,
-      "nodes": 6072,
-      "entries": 60
+      "nodes": 6082,
+      "entries": 61
     },
     {
       "keyword": "enum",
@@ -1780,13 +1799,13 @@
     {
       "keyword": "format",
       "supported": true,
-      "nodes": 1902,
+      "nodes": 1903,
       "entries": 55
     },
     {
       "keyword": "format:double",
       "supported": true,
-      "nodes": 1314,
+      "nodes": 1315,
       "entries": 53
     },
     {
@@ -1822,8 +1841,8 @@
     {
       "keyword": "items",
       "supported": true,
-      "nodes": 704,
-      "entries": 55
+      "nodes": 706,
+      "entries": 56
     },
     {
       "keyword": "maxItems",
@@ -1858,26 +1877,26 @@
     {
       "keyword": "properties",
       "supported": true,
-      "nodes": 2610,
-      "entries": 60
+      "nodes": 2613,
+      "entries": 61
     },
     {
       "keyword": "required",
       "supported": true,
-      "nodes": 2501,
-      "entries": 60
+      "nodes": 2504,
+      "entries": 61
     },
     {
       "keyword": "title",
       "supported": true,
-      "nodes": 61,
-      "entries": 60
+      "nodes": 62,
+      "entries": 61
     },
     {
       "keyword": "type",
       "supported": true,
-      "nodes": 10198,
-      "entries": 60
+      "nodes": 10210,
+      "entries": 61
     },
     {
       "keyword": "uniqueItems",
