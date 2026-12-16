@@ -1,0 +1,25 @@
+[package]
+name = "mantra-kernel-jit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# Issue #425: the one crate that depends on a code generator. Nothing `mantra-api` or the R
+# bindings reach may depend on it (`validation/scripts/check_optional_backends.py`).
+[dependencies]
+mantra-engine = { path = "../mantra-engine" }
+mantra-model = { path = "../mantra-model" }
+mantra-types = { path = "../mantra-types" }
+cranelift-codegen = "=0.127.4"
+cranelift-frontend = "=0.127.4"
+cranelift-jit = "=0.127.4"
+cranelift-module = "=0.127.4"
+cranelift-native = "=0.127.4"
+
+[dev-dependencies]
+mantra-data = { path = "../mantra-data" }
+mantra-exec = { path = "../mantra-exec" }
+serde_json.workspace = true

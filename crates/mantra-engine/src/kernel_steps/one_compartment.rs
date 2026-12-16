@@ -47,6 +47,27 @@ impl<T: JetAlgebra> OneCompartmentRates<T> {
             gaps: RefCell::new(GapMemo::default()),
         }
     }
+
+    /// The rates from what [`Self::new`] forms: `v`, `k` and, with a depot, `ka` and `ka - k`.
+    /// For a step whose rates arrive already formed (a recorded step program, issue #425).
+    pub(crate) fn from_parts(v: T, k: T, absorption: Option<(T, T)>) -> Self {
+        let (ka, ka_minus_k) = absorption.unzip();
+        Self {
+            v,
+            ka,
+            k_positive_and_finite: T::Scalar::splat(0.0)
+                .less_than(k.value())
+                .and_then(|| k.is_finite()),
+            k,
+            ka_minus_k,
+            gaps: RefCell::new(GapMemo::default()),
+        }
+    }
+
+    /// `ka - k`, as [`Self::new`] formed it.
+    pub(crate) fn ka_minus_k(&self) -> Option<&T> {
+        self.ka_minus_k.as_ref()
+    }
 }
 
 /// What one step computes from its interval and the rates alone, by the operations the step

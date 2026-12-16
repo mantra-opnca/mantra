@@ -570,6 +570,12 @@
     "runs": "Unit tests every commit; the README's tables and prose are checked against the committed, revision-stamped report by `just check` (`render_joint_simultaneous_step.py --check`) and `just validation` (`verify_joint_simultaneous_step.py`); the study on demand (`just joint-simultaneous-step-spike`, `just joint-simultaneous-stationarity-reaudit`, `just calibration-ladder-joint-simultaneous-smoke`, `just calibration-ladder-joint-simultaneous`)"
   },
   {
+    "dir": "kernel_program",
+    "evidence": "Research (issue #425, tier X): kernel programs (`mantra_engine::kernel_program`), one subject's kernel pass at many latent vectors with the subject's rows and columns made once, and the same programs with their steps compiled by Cranelift (`mantra-kernel-jit`, optional), against the per-subject functions (bit for bit, asserted in the timed binary and over every package by `crates/mantra-engine/tests/kernel_program.rs` and `crates/mantra-kernel-jit/tests/passes.rs`), the first-order lane passes and the #88 spike's hand-written kernel, under a protocol committed before the recorded runs. The program's gate, compiled steps against the program by operation and one step at a time by arm, and which packages have a program. Report: `reports/kernel_program_cost.json`, rendered into the README.",
+    "tier": "on demand",
+    "runs": "`just on-demand kernel-program-cost`"
+  },
+  {
     "dir": "laplace_curvature",
     "evidence": "The conditional-Hessian audit of a fit (issue #271): every fitter names a Laplace block whose prior-whitened conditional Hessian is nearly singular; over 853 fits any threshold from 0.02 to 0.5 flags the same 16 unconverged fits and none of the 810 converged ones, and the Laplace term is off from a Simpson integral by half the log of the eigenvalue. No evaluation reads a Laplace term from a shifted factor (issue #276), and a fit names the blocks whose mode search stopped short.",
     "tier": "on demand",

@@ -52,6 +52,7 @@ fmt-check:
 check:
     just fmt-check
     python3 validation/scripts/check_execution_layer.py .
+    python3 validation/scripts/check_optional_backends.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/check_test_rules.py .
     python3 validation/scripts/check_script_portability.py .
@@ -4080,6 +4081,15 @@ tui-terminal:
     cargo build --release -p mantra-cli -p mantra-tui
     python3 validation/scripts/tui_terminal_matrix.py .
     python3 validation/scripts/render_tui.py .
+
+# Issue #425 (tier X, research), on demand: kernel programs, and the same programs with their steps compiled by
+# Cranelift (mantra-kernel-jit), against the engine's per-subject functions, the first-order lane passes and the
+# #88 spike's hand-lowered kernel on the 300-subject sparse study, under validation/kernel_program/protocol.json;
+# every program result is asserted bitwise in the timed binary. About 25 minutes (a release build of two
+# examples, then 12 timed runs and the step timings).
+kernel-program-cost:
+    python3 validation/scripts/kernel_program_cost.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_kernel_program_cost.py .
 
 # Issue #88 Phase 1 (tier X, research): the accelerator spike's one-compartment timings, a
 # hand-lowered kernel on a CUDA device and on the CPU against the engine. Needs an NVIDIA device,

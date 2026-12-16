@@ -1431,6 +1431,14 @@
   ]
  },
  {
+  "script": "render_kernel_program_cost.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/kernel_program/reports/kernel_program_cost.json"
+  ]
+ },
+ {
   "script": "render_accelerator_spike.py",
   "args": [],
   "write": true,

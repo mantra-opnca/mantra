@@ -1227,6 +1227,10 @@
    "class": "record",
    "note": "issue #53: where the Laplace information can stand for the exact marginal's, under the frozen protocol (protocol.json)"
   },
+  "kernel-program-cost": {
+   "class": "record",
+   "note": "issue #425: kernel programs against the per-subject functions and the hand-lowered ceiling, under the frozen protocol (protocol.json)"
+  },
   "accelerator-spike": {
    "class": "record",
    "external": "an NVIDIA device, the CUDA toolkit and its NVRTC library"

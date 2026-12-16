@@ -209,6 +209,24 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   It is reached through `lane_passes::observation_nll_joint_gradients` and `..._at`, scored by the
   one `FirstOrderFrame`. The NUTS gradient (`PosteriorSampleResult.lanes`) and the quadrature
   gradient's nodes take it under `--lanes`.
+- Issue #425 (research, `validation/kernel_program/`), still bit for bit: a **kernel program**
+  (`mantra-engine`'s `kernel_program.rs`: `ValueProgram`, `FirstOrderProgram`,
+  `SecondOrderProgram`, `SubjectValue`) holds one subject's lowered columns and record rows once
+  and runs the lane step at one lane on a fixed-width carrier, scoring each read-out as it is made
+  through `FirstOrderFrame::begin` / `SecondOrderJoint::begin` (the per-subject functions score
+  through the same row-at-a-time source). It covers the four stepped closed-form kernels; any
+  other plan or stream is a named `ProgramRefusal`, and a point a program does not complete goes
+  through the per-subject function and is counted (`Pass::in_program`). Importance-sampling draws
+  and quadrature nodes evaluate through `SubjectValue`. The value path's one-compartment
+  individual parameters run on the slot tape too (`IndividualTape::evaluate_values`).
+- Issue #425, generated code: the one-compartment step recorded as a scalar program
+  (`mantra_model::lanes::recorded`, `kernel_program::step_program`), staged so its exponentials
+  run once per interval (`staging`), and run by a `ProgramBackend` (`compiled`: the interpreter,
+  or Cranelift in the optional crate `mantra-kernel-jit`) under `with_compiled_steps`. Same bits
+  on every package; slower than the fused program on the recorded workload, so nothing
+  dispatches to it. `mantra-kernel-jit` is fenced out of `mantra-api`, the default binary and
+  the R package (`check_optional_backends.py`). Do not add a dispatch to compiled steps without
+  a measurement that it is not slower for the operation.
 
 A **population prior** (issue #202, `docs/population-priors.md`) is an analysis request,
 `mantra.population-prior/v1alpha1` (`FitConfig::population_prior`, `mantra fit --population-prior`),

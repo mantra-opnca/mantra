@@ -21,12 +21,17 @@
 //!
 //! `JetAlgebra` is named by path here and not imported (see `mantra_model::lanes`).
 
+pub mod compiled;
+pub mod staging;
+pub mod step_program;
+
 use mantra_data::SubjectEvents;
 use mantra_model::{
     CompiledComponent, ExecutableModelPlan, ForwardValue, GenericOdeSolverPolicy, SecondOrderDual,
 };
 use mantra_types::Result;
 
+use self::compiled::{CompiledOneCompartment, CompiledSteps, StepCarrier};
 use crate::bolus_only_lanes::bolus_only_lane_eligible;
 use crate::carrier::{
     with_fixed_first_order_width, with_fixed_second_order_width, FirstOrderCarrier,
@@ -114,6 +119,7 @@ pub struct FirstOrderProgram<'a> {
     frame: FirstOrderFrame<'a>,
     width: usize,
     generic_ode_solver: GenericOdeSolverPolicy,
+    steps: Option<&'a CompiledSteps<'a>>,
 }
 
 /// What a program holds of one subject: its lowered columns and one row per observation-class
@@ -196,7 +202,16 @@ impl<'a> FirstOrderProgram<'a> {
             frame,
             width,
             generic_ode_solver,
+            steps: None,
         })
+    }
+
+    /// The program with its one-compartment steps run through `steps`
+    /// ([`compiled`]). Every result is unchanged to the bit; a plan of another kernel is
+    /// stepped as before.
+    pub fn with_compiled_steps(mut self, steps: &'a CompiledSteps<'a>) -> Self {
+        self.steps = Some(steps);
+        self
     }
 
     /// The program of `subject` under this plan.
@@ -240,7 +255,7 @@ impl<'a> FirstOrderProgram<'a> {
     }
 
     /// One pass over the carrier `C`, or `None` where the program does not complete it.
-    fn pass<C: FirstOrderCarrier + AsDerivatives>(
+    fn pass<C: FirstOrderCarrier + AsDerivatives + StepCarrier>(
         &self,
         program: &mut SubjectProgram,
         subject: &SubjectEvents,
@@ -264,6 +279,7 @@ impl<'a> FirstOrderProgram<'a> {
             &values,
             initial.at_start(),
             C::lower,
+            self.steps,
             |read_out: &C| {
                 let row = &mut rows[next];
                 next += 1;
@@ -372,13 +388,15 @@ impl Kernel {
     /// pass takes: `read` sees each observation-class record's read-out in step order. `false`
     /// where the kernel has no lane seed or a lane faulted, which the per-subject pass computes
     /// or reports as its error.
-    fn run<V: Clone, C: mantra_model::DualNumber>(
+    #[allow(clippy::too_many_arguments)]
+    fn run<V: Clone, C: mantra_model::DualNumber + StepCarrier>(
         self,
         columns: &StreamColumns,
         model: &ExecutableModelPlan,
         values: &[V],
         initial: &[Option<V>],
         lower: impl Fn(&V) -> C,
+        steps: Option<&CompiledSteps<'_>>,
         mut read: impl FnMut(&C),
     ) -> bool {
         let read = |_: &[usize], _, read_out: &C| read(read_out);
@@ -410,7 +428,13 @@ impl Kernel {
                         ),
                     },
                 };
-                !lane_pass(columns, &[0], kernel, read).0
+                match steps {
+                    Some(steps) => {
+                        let kernel = CompiledOneCompartment::new(kernel, steps);
+                        !lane_pass(columns, &[0], kernel, read).0
+                    }
+                    None => !lane_pass(columns, &[0], kernel, read).0,
+                }
             }
             Self::Mammillary => {
                 let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
@@ -435,6 +459,7 @@ pub struct SecondOrderProgram<'a> {
     joint: SecondOrderJoint<'a>,
     width: usize,
     generic_ode_solver: GenericOdeSolverPolicy,
+    steps: Option<&'a CompiledSteps<'a>>,
 }
 
 /// An observation term with its joint gradient and Hessian, as
@@ -469,7 +494,16 @@ impl<'a> SecondOrderProgram<'a> {
             joint,
             width,
             generic_ode_solver,
+            steps: None,
         })
+    }
+
+    /// The program with its one-compartment steps run through `steps`
+    /// ([`compiled`]). Every result is unchanged to the bit; a plan of another kernel is
+    /// stepped as before.
+    pub fn with_compiled_steps(mut self, steps: &'a CompiledSteps<'a>) -> Self {
+        self.steps = Some(steps);
+        self
     }
 
     /// The program of `subject` under this plan.
@@ -511,7 +545,7 @@ impl<'a> SecondOrderProgram<'a> {
     }
 
     /// One pass over the carrier `C`, or `None` where the program does not complete it.
-    fn pass<C: SecondOrderCarrier>(
+    fn pass<C: SecondOrderCarrier + StepCarrier>(
         &self,
         program: &mut SubjectProgram,
         subject: &SubjectEvents,
@@ -537,6 +571,7 @@ impl<'a> SecondOrderProgram<'a> {
             &values,
             initial.at_start(),
             |value: &SecondOrderDual| C::lower(value.clone()),
+            self.steps,
             |read_out: &C| {
                 let row = &mut rows[next];
                 next += 1;
@@ -590,6 +625,7 @@ pub struct ValueProgram<'a> {
     model: &'a ExecutableModelPlan,
     kernel: Kernel,
     generic_ode_solver: GenericOdeSolverPolicy,
+    steps: Option<&'a CompiledSteps<'a>>,
 }
 
 impl<'a> ValueProgram<'a> {
@@ -613,7 +649,16 @@ impl<'a> ValueProgram<'a> {
             model,
             kernel,
             generic_ode_solver,
+            steps: None,
         })
+    }
+
+    /// The program with its one-compartment steps run through `steps`
+    /// ([`compiled`]). Every result is unchanged to the bit; a plan of another kernel is
+    /// stepped as before.
+    pub fn with_compiled_steps(mut self, steps: &'a CompiledSteps<'a>) -> Self {
+        self.steps = Some(steps);
+        self
     }
 
     /// The program of `subject` under this plan, its covariates bound.
@@ -720,6 +765,7 @@ impl<'a> ValueProgram<'a> {
                 &values,
                 initial.at_start(),
                 <mantra_model::FirstOrderFixed<0> as FirstOrderCarrier>::lower,
+                self.steps,
                 |read_out: &mantra_model::FirstOrderFixed<0>| {
                     rows[next].prediction = mantra_model::DualNumber::value(read_out);
                     next += 1;

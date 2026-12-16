@@ -9,10 +9,14 @@ use std::path::Path;
 use std::time::Instant;
 
 use mantra_data::{compile_event_document, load_event_document, EventKind, SubjectEvents};
-use mantra_engine::kernel_program::{FirstOrderProgram, SecondOrderProgram, ValueProgram};
+use mantra_engine::kernel_program::compiled::{CompiledSteps, StepStatistics};
+use mantra_engine::kernel_program::{
+    FirstOrderProgram, GradientHessian, Pass, SecondOrderProgram, ValueProgram,
+};
 use mantra_engine::lane_passes::{observation_nll_joint_gradients, SubjectPass};
 use mantra_engine::KeyedRng;
 use mantra_exec::Axis;
+use mantra_kernel_jit::Cranelift;
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::DoseAdministration;
 use serde_json::json;
@@ -100,6 +104,38 @@ impl lowered::Scalar for ValuePinned {
     }
 }
 
+/// The spike's `simulate`, predictions only, with the engine's `exp`: operation for operation
+/// `lowered::simulate` without its residual draw.
+fn simulate_pinned(time: &[f64], value: &[f64], kind: &[i32], eta: &[f64], par: &[f64]) -> f64 {
+    use mantra_types::math::exp;
+    let (cl, v, ka) = (
+        exp(par[0] + eta[0]),
+        exp(par[1] + eta[1]),
+        exp(par[2] + eta[2]),
+    );
+    let k = cl / v;
+    let gain = ka / (ka - k);
+    let (mut depot, mut central, mut t, mut sum) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    for r in 0..time.len() {
+        let dt = time[r] - t;
+        if dt > 0.0 {
+            let (ed, ek) = (exp(ka * (-dt)), exp(k * (-dt)));
+            central = central * ek + depot * gain * (ek - ed);
+            depot *= ed;
+            t = time[r];
+        }
+        if kind[r] == 1 {
+            depot += value[r];
+        } else {
+            sum += central / v;
+        }
+    }
+    sum
+}
+
+/// One first-order pass's result: the observation term and its joint gradient.
+type FirstOrderPass = Pass<(f64, Vec<f64>)>;
+
 const MODEL: &str = "validation/large_scale/fixtures/sparse_multidose_study.model.json";
 const EVENTS: &str = "validation/large_scale/fixtures/sparse_multidose_study.events.json";
 const Q: usize = 3;
@@ -152,6 +188,19 @@ fn pack(plan: &ExecutableModelPlan, subjects: &[SubjectEvents]) -> Packed {
         offsets,
         par,
     }
+}
+
+/// What the compiled steps cost and did: `compiled` is the statistics after the untimed run
+/// that compiled the arms, `after` the statistics after the timed run.
+fn jit_report(compiled: &StepStatistics, after: &StepStatistics) -> serde_json::Value {
+    json!({
+        "arms": after.paths,
+        "compile_seconds": after.compile_seconds,
+        "refused": after.refused,
+        "timed_steps_compiled": after.compiled_steps - compiled.compiled_steps,
+        "timed_steps_by_the_engine": after.engine_steps - compiled.engine_steps,
+        "timed_steps_on_kept_factors": after.factors_reused - compiled.factors_reused,
+    })
 }
 
 fn seconds<R>(work: impl FnOnce() -> R) -> (f64, R) {
@@ -326,36 +375,55 @@ fn main() {
         .iter()
         .map(|subject| program.subject(subject).expect("the subject has a program"))
         .collect();
-    let (fused_seconds, fused) = seconds(|| {
-        mantra_engine::prepared::region(subjects, Some(threads), || {
-            mantra_exec::map_indexed(Axis::Subject, subjects.len(), |s| {
-                let mut subject_program = subject_programs[s].clone();
-                (0..draws)
-                    .map(|draw| {
-                        program.observation_nll_joint_gradient(
-                            &mut subject_program,
-                            &subjects[s],
-                            point(s * draws + draw),
-                        )
-                    })
-                    .collect::<Vec<_>>()
+    let first_pass = |program: &FirstOrderProgram| {
+        seconds(|| {
+            mantra_engine::prepared::region(subjects, Some(threads), || {
+                mantra_exec::map_indexed(Axis::Subject, subjects.len(), |s| {
+                    let mut subject_program = subject_programs[s].clone();
+                    (0..draws)
+                        .map(|draw| {
+                            program.observation_nll_joint_gradient(
+                                &mut subject_program,
+                                &subjects[s],
+                                point(s * draws + draw),
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                })
             })
+            .unwrap()
         })
-        .unwrap()
-    });
-    let mut fused_in_program = 0;
-    for (item, pass) in fused.into_iter().flatten().enumerate() {
-        fused_in_program += usize::from(pass.in_program);
-        let (value, gradient) = pass.result.unwrap();
-        assert_eq!(value.to_bits(), engine[item].0.to_bits(), "item {item}");
-        assert!(
-            gradient
-                .iter()
-                .zip(&engine[item].1)
-                .all(|(a, b)| a.to_bits() == b.to_bits()),
-            "item {item}"
-        );
-    }
+    };
+    // Every pass against the engine's, bit for bit; returns how many ran in the program.
+    let first_check = |passes: Vec<Vec<FirstOrderPass>>| {
+        let mut in_program = 0;
+        for (item, pass) in passes.into_iter().flatten().enumerate() {
+            in_program += usize::from(pass.in_program);
+            let (value, gradient) = pass.result.unwrap();
+            assert_eq!(value.to_bits(), engine[item].0.to_bits(), "item {item}");
+            assert!(
+                gradient
+                    .iter()
+                    .zip(&engine[item].1)
+                    .all(|(a, b)| a.to_bits() == b.to_bits()),
+                "item {item}"
+            );
+        }
+        in_program
+    };
+    let (fused_seconds, fused) = first_pass(&program);
+    let fused_in_program = first_check(fused);
+    // The same program with its steps compiled. The first run compiles the arms it meets and
+    // is not timed; its statistics are the compile cost.
+    let first_steps = CompiledSteps::new(&Cranelift);
+    let jit_program = FirstOrderProgram::new(&plan, Q, solver)
+        .expect("the plan has a program")
+        .with_compiled_steps(&first_steps);
+    assert_eq!(first_check(first_pass(&jit_program).1), items);
+    let first_compile = first_steps.statistics();
+    let (jit_seconds, jit) = first_pass(&jit_program);
+    assert_eq!(first_check(jit), items);
+    let first_jit = jit_report(&first_compile, &first_steps.statistics());
 
     let (ceiling_seconds, ceiling) = seconds(|| {
         mantra_engine::prepared::region(subjects, Some(threads), || {
@@ -425,28 +493,44 @@ fn main() {
         })
         .unwrap()
     });
-    let (value_fused_seconds, value_fused) = seconds(|| {
-        mantra_engine::prepared::region(subjects, Some(threads), || {
-            mantra_exec::map_indexed(Axis::Subject, subjects.len(), |s| {
-                let mut subject_program = value_programs[s].clone();
-                (0..draws)
-                    .map(|draw| {
-                        value_program.observation_nll(
-                            &mut subject_program,
-                            &subjects[s],
-                            point(s * draws + draw),
-                        )
-                    })
-                    .collect::<Vec<_>>()
+    let value_pass = |value_program: &ValueProgram| {
+        seconds(|| {
+            mantra_engine::prepared::region(subjects, Some(threads), || {
+                mantra_exec::map_indexed(Axis::Subject, subjects.len(), |s| {
+                    let mut subject_program = value_programs[s].clone();
+                    (0..draws)
+                        .map(|draw| {
+                            value_program.observation_nll(
+                                &mut subject_program,
+                                &subjects[s],
+                                point(s * draws + draw),
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                })
             })
+            .unwrap()
         })
-        .unwrap()
-    });
-    let mut value_in_program = 0;
-    for (item, pass) in value_fused.into_iter().flatten().enumerate() {
-        value_in_program += usize::from(pass.in_program);
-        assert_eq!(pass.result.unwrap().to_bits(), value_engine[item].to_bits());
-    }
+    };
+    let value_check = |passes: Vec<Vec<Pass<f64>>>| {
+        let mut in_program = 0;
+        for (item, pass) in passes.into_iter().flatten().enumerate() {
+            in_program += usize::from(pass.in_program);
+            assert_eq!(pass.result.unwrap().to_bits(), value_engine[item].to_bits());
+        }
+        in_program
+    };
+    let (value_fused_seconds, value_fused) = value_pass(&value_program);
+    let value_in_program = value_check(value_fused);
+    let value_steps = CompiledSteps::new(&Cranelift);
+    let value_jit_program = ValueProgram::new(&plan, solver)
+        .expect("the plan has a program")
+        .with_compiled_steps(&value_steps);
+    assert_eq!(value_check(value_pass(&value_jit_program).1), items);
+    let value_compile = value_steps.statistics();
+    let (value_jit_seconds, value_jit) = value_pass(&value_jit_program);
+    assert_eq!(value_check(value_jit), items);
+    let value_jit_report = jit_report(&value_compile, &value_steps.statistics());
     let (value_ceiling_seconds, _) = seconds(|| {
         mantra_engine::prepared::region(subjects, Some(threads), || {
             mantra_exec::map_indexed(Axis::Draw, items, |item| {
@@ -498,32 +582,44 @@ fn main() {
         })
         .unwrap()
     });
-    let (simulation_fused_seconds, simulation_fused) = seconds(|| {
-        mantra_engine::prepared::region(subjects, Some(threads), || {
-            mantra_exec::map_indexed(Axis::Subject, subjects.len(), |s| {
-                let mut subject_program = value_programs[s].clone();
-                let mut predictions = Vec::new();
-                (0..draws)
-                    .map(|draw| {
-                        let pass = value_program.simulate(
-                            &mut subject_program,
-                            &subjects[s],
-                            point(s * draws + draw),
-                            &mut predictions,
-                        );
-                        pass.result.unwrap();
-                        (pass.in_program, predictions.iter().sum::<f64>())
-                    })
-                    .collect::<Vec<_>>()
+    let simulation_pass = |value_program: &ValueProgram| {
+        seconds(|| {
+            mantra_engine::prepared::region(subjects, Some(threads), || {
+                mantra_exec::map_indexed(Axis::Subject, subjects.len(), |s| {
+                    let mut subject_program = value_programs[s].clone();
+                    let mut predictions = Vec::new();
+                    (0..draws)
+                        .map(|draw| {
+                            let pass = value_program.simulate(
+                                &mut subject_program,
+                                &subjects[s],
+                                point(s * draws + draw),
+                                &mut predictions,
+                            );
+                            pass.result.unwrap();
+                            (pass.in_program, predictions.iter().sum::<f64>())
+                        })
+                        .collect::<Vec<_>>()
+                })
             })
+            .unwrap()
         })
-        .unwrap()
-    });
-    let mut simulation_in_program = 0;
-    for (item, (in_program, sum)) in simulation_fused.into_iter().flatten().enumerate() {
-        simulation_in_program += usize::from(in_program);
-        assert_eq!(sum.to_bits(), simulation_engine[item].to_bits());
-    }
+    };
+    let simulation_check = |passes: Vec<Vec<(bool, f64)>>| {
+        let mut count = 0;
+        for (item, (in_program, sum)) in passes.into_iter().flatten().enumerate() {
+            count += usize::from(in_program);
+            assert_eq!(sum.to_bits(), simulation_engine[item].to_bits());
+        }
+        count
+    };
+    let (simulation_fused_seconds, simulation_fused) = simulation_pass(&value_program);
+    let simulation_in_program = simulation_check(simulation_fused);
+    // The arms are compiled already: the value program's steps are the simulation's.
+    let simulation_before = value_steps.statistics();
+    let (simulation_jit_seconds, simulation_jit) = simulation_pass(&value_jit_program);
+    assert_eq!(simulation_check(simulation_jit), items);
+    let simulation_jit_report = jit_report(&simulation_before, &value_steps.statistics());
     let (simulation_ceiling_seconds, _) = seconds(|| {
         mantra_engine::prepared::region(subjects, Some(threads), || {
             mantra_exec::map_indexed(Axis::Subject, subjects.len(), |s| {
@@ -550,6 +646,25 @@ fn main() {
         .unwrap()
     });
 
+    let (simulation_pinned_ceiling_seconds, _) = seconds(|| {
+        mantra_engine::prepared::region(subjects, Some(threads), || {
+            mantra_exec::map_indexed(Axis::Draw, items, |item| {
+                let (a, b) = (
+                    packed.offsets[item / draws],
+                    packed.offsets[item / draws + 1],
+                );
+                simulate_pinned(
+                    &packed.time[a..b],
+                    &packed.value[a..b],
+                    &packed.kind[a..b],
+                    point(item),
+                    &packed.par,
+                )
+            })
+        })
+        .unwrap()
+    });
+
     let second_items = items.min(subjects.len() * 16);
     let (second_engine_seconds, second_engine) = seconds(|| {
         mantra_engine::prepared::region(subjects, Some(threads), || {
@@ -568,37 +683,56 @@ fn main() {
         .unwrap()
     });
     let second_program = SecondOrderProgram::new(&plan, Q, solver).expect("the plan has a program");
-    let (second_fused_seconds, second_fused) = seconds(|| {
-        mantra_engine::prepared::region(subjects, Some(threads), || {
-            mantra_exec::map_indexed(Axis::Subject, subjects.len(), |s| {
-                let mut subject_program = subject_programs[s].clone();
-                (0..second_items / subjects.len())
-                    .map(|draw| {
-                        second_program.observation_nll_joint_gradient_hessian(
-                            &mut subject_program,
-                            &subjects[s],
-                            point(s * draws + draw),
-                        )
-                    })
-                    .collect::<Vec<_>>()
+    let second_pass = |second_program: &SecondOrderProgram| {
+        seconds(|| {
+            mantra_engine::prepared::region(subjects, Some(threads), || {
+                mantra_exec::map_indexed(Axis::Subject, subjects.len(), |s| {
+                    let mut subject_program = subject_programs[s].clone();
+                    (0..second_items / subjects.len())
+                        .map(|draw| {
+                            second_program.observation_nll_joint_gradient_hessian(
+                                &mut subject_program,
+                                &subjects[s],
+                                point(s * draws + draw),
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                })
             })
+            .unwrap()
         })
-        .unwrap()
-    });
-    let mut second_in_program = 0;
-    for (s, passes) in second_fused.into_iter().enumerate() {
-        for (draw, pass) in passes.into_iter().enumerate() {
-            second_in_program += usize::from(pass.in_program);
-            let (value, gradient, hessian) = pass.result.unwrap();
-            let engine = &second_engine[s * (second_items / subjects.len()) + draw];
-            assert_eq!(value.to_bits(), engine.0.to_bits());
-            assert!(gradient
-                .iter()
-                .chain(hessian.iter().flatten())
-                .zip(engine.1.iter().chain(engine.2.iter().flatten()))
-                .all(|(a, b)| a.to_bits() == b.to_bits()));
+    };
+    let second_check = |passes: Vec<Vec<Pass<GradientHessian>>>| {
+        let mut in_program = 0;
+        for (s, passes) in passes.into_iter().enumerate() {
+            for (draw, pass) in passes.into_iter().enumerate() {
+                in_program += usize::from(pass.in_program);
+                let (value, gradient, hessian) = pass.result.unwrap();
+                let engine = &second_engine[s * (second_items / subjects.len()) + draw];
+                assert_eq!(value.to_bits(), engine.0.to_bits());
+                assert!(gradient
+                    .iter()
+                    .chain(hessian.iter().flatten())
+                    .zip(engine.1.iter().chain(engine.2.iter().flatten()))
+                    .all(|(a, b)| a.to_bits() == b.to_bits()));
+            }
         }
-    }
+        in_program
+    };
+    let (second_fused_seconds, second_fused) = second_pass(&second_program);
+    let second_in_program = second_check(second_fused);
+    let second_steps = CompiledSteps::new(&Cranelift);
+    let second_jit_program = SecondOrderProgram::new(&plan, Q, solver)
+        .expect("the plan has a program")
+        .with_compiled_steps(&second_steps);
+    assert_eq!(
+        second_check(second_pass(&second_jit_program).1),
+        second_items
+    );
+    let second_compile = second_steps.statistics();
+    let (second_jit_seconds, second_jit) = second_pass(&second_jit_program);
+    assert_eq!(second_check(second_jit), second_items);
+    let second_jit_report = jit_report(&second_compile, &second_steps.statistics());
     let (second_ceiling_seconds, _) = seconds(|| {
         mantra_engine::prepared::region(subjects, Some(threads), || {
             mantra_exec::map_indexed(Axis::Draw, second_items, |item| {
@@ -619,34 +753,18 @@ fn main() {
         .unwrap()
     });
 
-    let (individual_seconds, _) = seconds(|| {
-        (0..items)
-            .map(|item| plan.individual_values(point(item)).unwrap().clearance.value)
-            .sum::<f64>()
-    });
-    let (differentiated_seconds, _) = seconds(|| {
-        (0..items)
-            .map(|item| {
-                plan.differentiated_individual_values(point(item))
-                    .unwrap()
-                    .clearance
-                    .value
-            })
-            .sum::<f64>()
-    });
-
     println!(
         "{}",
         json!({
             "items": items,
-            "individual_values_seconds": individual_seconds,
-            "differentiated_individual_values_seconds": differentiated_seconds,
             "records": packed.time.len(),
             "threads": threads,
             "first_order": {
                 "engine_seconds": engine_seconds,
                 "engine_lanes": lanes,
                 "fused_seconds": fused_seconds,
+                "jit_seconds": jit_seconds,
+                "jit": first_jit,
                 "fused_in_program": fused_in_program,
                 "ceiling_seconds": ceiling_seconds,
                 "pinned_ceiling_seconds": pinned_ceiling_seconds,
@@ -655,6 +773,8 @@ fn main() {
             "value": {
                 "engine_seconds": value_engine_seconds,
                 "fused_seconds": value_fused_seconds,
+                "jit_seconds": value_jit_seconds,
+                "jit": value_jit_report,
                 "fused_in_program": value_in_program,
                 "ceiling_seconds": value_ceiling_seconds,
                 "pinned_ceiling_seconds": value_pinned_ceiling_seconds,
@@ -663,14 +783,19 @@ fn main() {
                 "items": second_items,
                 "engine_seconds": second_engine_seconds,
                 "fused_seconds": second_fused_seconds,
+                "jit_seconds": second_jit_seconds,
+                "jit": second_jit_report,
                 "fused_in_program": second_in_program,
                 "ceiling_seconds": second_ceiling_seconds,
             },
             "simulation": {
                 "engine_seconds": simulation_engine_seconds,
                 "fused_seconds": simulation_fused_seconds,
+                "jit_seconds": simulation_jit_seconds,
+                "jit": simulation_jit_report,
                 "fused_in_program": simulation_in_program,
                 "ceiling_seconds": simulation_ceiling_seconds,
+                "pinned_ceiling_seconds": simulation_pinned_ceiling_seconds,
             },
         })
     );

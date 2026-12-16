@@ -7,6 +7,7 @@ members = [
   "crates/mantra-model",
   "crates/mantra-authoring",
   "crates/mantra-engine",
+  "crates/mantra-kernel-jit",
   "crates/mantra-design",
   "crates/mantra-explore",
   "crates/mantra-information",

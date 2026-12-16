@@ -258,6 +258,70 @@ does not change what it computes: every stage gives the same bits (`validation/f
 `crates/mantra-fit/tests/first_order_allocations.rs` (in `just check`) counts the heap allocations
 of one sampler gradient on the calibration posterior and fails above the recorded count.
 
+## Kernel programs (issue #425)
+
+A method that evaluates one subject under one plan at many latent vectors (an importance sample, a
+quadrature grid) paid, at every vector, for work that does not depend on the vector: lowering the
+subject's events, building a row per record with its identity and data, and carrying the kernel's
+state on the heap. A kernel program (`mantra_engine::kernel_program`) does that work once per
+subject. Like #341 and #362 it changes cost and never bits, and it is runtime machinery: nothing
+of it is in a model package, a hash or a result.
+
+- **One source.** A program runs `kernel_steps`' lane step at one lane over the subject's
+  `StreamColumns`, on `FirstOrderFixed<N>` (width zero for the value pass) or `SecondOrderFixed<N>`,
+  from the seeds the per-subject pass takes. A read-out is scored where it is made by
+  `FirstOrderFrame::begin` or `SecondOrderJoint::begin`, the row-at-a-time form of the scoring the
+  per-subject functions use (`FirstOrderFrame::score` and
+  `SecondOrderJoint::compose_observation_term` are now loops over it). The value pass writes each
+  prediction into the subject's rows and scores them with `observation_nll_for_plan_with_eta`.
+- **Refused by name, counted.** `ProgramRefusal` names a plan or subject with no program: a kernel
+  other than the four stepped closed-form ones, a plan the per-subject function refuses or runs
+  another way (occasion or group effects, lumped occasion effects, a free Omega cell read
+  structurally), a structural `sigma`, a hidden chain, a width past the fixed carriers, a stream
+  the lane loop does not execute. The choice is made from the plan's and the stream's shape, never
+  from a numerical failure. A point a program does not complete (a dose context, a faulted lane, a
+  record it cannot score) is computed, or its error reported, by the per-subject function, and
+  `Pass::in_program` says which ran.
+- **What dispatches.** `kernel_program::SubjectValue` in importance-sampling draws and adaptive
+  Gauss-Hermite nodes. Nothing else.
+- **The value path's individual parameters run on slots** for the one-compartment kernel
+  (`IndividualTape::evaluate_values`), as the differentiated ones have since #341, under the same
+  bit test.
+
+`validation/kernel_program/` is the evidence; `crates/mantra-engine/tests/kernel_program.rs` holds
+every package of the repository to the per-subject functions' bits.
+
+### Generated code for a step (issue #425)
+
+The same issue asks whether native code generated at run time should replace the fused pass. It
+was built, holds the engine's bits, and is slower than the fused pass for these kernels, so
+nothing dispatches to it. What exists:
+
+- **A recording** (`mantra_model::lanes::recorded`): a `LaneScalar` that carries a value and
+  writes the operations performed on it as a flat `ScalarProgram`, a host branch becoming a
+  guard. The engine's one-compartment step recorded on a fixed carrier is its scalar program at
+  that derivative order (`kernel_program::step_program`): one arm of the step, guarded, never
+  another arm's numbers.
+- **Staging** (`kernel_program::staging`): a program split into the operations that read only
+  the inputs named early (the rates and the interval, so every exponential) and the rest. Every
+  operation runs once on the operands it had, so the pair gives the program's bits and stops
+  where it stops. The early half is run once per interval: the reuse `GapMemo` does by hand.
+- **A back end** behind `kernel_program::compiled::ProgramBackend`: the interpreter in this
+  crate, or `mantra-kernel-jit`'s `Cranelift`, which emits one instruction per operation in the
+  program's order and calls `mantra_types::math` for `exp` and `ln`. Cranelift neither fuses nor
+  reassociates.
+- **A driver** (`CompiledSteps`, `with_compiled_steps` on each program): a one-compartment step
+  is run by the compiled arm that holds it, and by the engine's step where none does yet, which
+  then compiles that arm. Which steps ran compiled depends on what other threads met first; no
+  result does, because both routes give the same bits. The statistics a `CompiledSteps` keeps are
+  counts of work and never part of a result.
+
+`mantra-kernel-jit` is the one crate with a code generator among its dependencies. No crate the
+supported library surface reaches depends on it, nor does the default `mantra` binary or the R
+package, and `just check` holds that (`validation/scripts/check_optional_backends.py`). It is the
+back end for a program that is not known when MANTRA is compiled, a `generic_ode` right-hand side
+first; for the closed-form kernels the fused pass is the answer.
+
 ## A `generic_ode` sensitivity solve's leaves (issue #411)
 
 A forward-sensitivity segment solve (`ode.rs`'s `solve_ode_segment`) calls its right-hand-side,

@@ -45,6 +45,17 @@ crates/
                        `derived_metrics` (#64, #255; docs/derived-metrics.md): request v1alpha2 (v1alpha1
                        read losslessly), declared series, typed outputs (indicator, count, censored event
                        time, series, episodes), exact tails, EBE sources; `validation/derived_events`
+                       `kernel_program` (#425, research, docs/execution-contract.md): one subject at
+                       many latent vectors, bit for bit the per-subject functions (`ValueProgram`,
+                       `FirstOrderProgram`, `SecondOrderProgram`, `SubjectValue`, a named
+                       `ProgramRefusal`); `step_program`, `staging` and `compiled` are the recorded
+                       one-compartment step, its two stages and the driver a `ProgramBackend` runs
+  mantra-kernel-jit    optional (#425, research): recorded scalar programs compiled by Cranelift
+                       (`CompiledProgram`, the `Cranelift` back end of the engine's kernel programs),
+                       held to the interpreter's bits. The only crate with a code generator among its
+                       dependencies; nothing `mantra-api`, the default `mantra` binary or the R
+                       package reaches depends on it (`check_optional_backends.py`, in `just check`).
+                       Nothing dispatches to it; `validation/kernel_program/` is its measurement
   mantra-reference     independent scientific oracles; shares contracts, not algorithms;
                        `marginal_information.rs` (#53) is the exact marginal's value, score and observed
                        information over any stacked latent vector, by quadrature and by importance sampling

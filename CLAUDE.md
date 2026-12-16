@@ -78,7 +78,9 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
   converged or authoritative.
 - `DiscreteMixingContinuous` (#304, `docs/nonparametric.md`): NPAG.
 - The first-order path's cost work (#341, #362, `docs/execution-contract.md`) changes cost, never
-  bits; `first_order_allocations` holds a sampler gradient's allocation count.
+  bits; `first_order_allocations` holds a sampler gradient's allocation count. So do kernel
+  programs (#425, research, `kernel_program.rs`): one subject at many latent vectors, refused by name;
+  compiled steps (`mantra-kernel-jit`) hold the same bits and are dispatched nowhere.
 
 Analysis requests and research capabilities:
 
@@ -204,6 +206,7 @@ crates/
   mantra-authoring         the typed model-editing operations (#59), status, explain, review
   mantra-data              canonical event/data types, replication and bootstrap indices
   mantra-engine            kernels, likelihood, mode searches, simulation, diagnostics, derived metrics
+  mantra-kernel-jit        optional: recorded kernel programs compiled by Cranelift (#425, research); fenced out of mantra-api and R
   mantra-reference         independent scientific oracles; shares contracts, not algorithms
   mantra-manifolds         parameter charts, retractions, transports
   mantra-information       declared dense/Monte Carlo/matrix-free information operators

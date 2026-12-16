@@ -1,0 +1,41 @@
+{
+ "issue": 425,
+ "written": "2026-12-16, before the recorded runs. The gates were proposed in the session plan before any timing was read. Exploratory timings on a development build (the `profiling` profile, 64 draws per subject) preceded this file and are not evidence; the report is computed by the release build of a committed revision. The JIT gate was first proposed as a 1.5x bound on what generated code could add; the owner replaced it on 2026-12-16, before any recorded run and before any JIT timing existed, with the rule under `jit_is_kept`.",
+ "question": "Issue #425, question 1 (CPU): after the easy lowerings, what should run a subject's kernel pass at many latent vectors, a pass fused from the engine's own generic source (a kernel program) or generated native code (a JIT)?",
+ "oracle": "mantra-engine's per-subject functions: observation_nll_at_eta, observation_nll_joint_gradient, observation_nll_joint_gradient_hessian, simulate_subject",
+ "workload": {
+  "fixture": "validation/large_scale/fixtures/sparse_multidose_study (300 subjects, 56,401 records, one_compartment_linear with first-order absorption, combined normal error)",
+  "items": "one item is one subject at one latent vector; latent vectors drawn on streams keyed by subject (seed 425), standard deviations 0.3, 0.2, 0.2",
+  "sizes": [
+   16,
+   256
+  ],
+  "second_order_draws_per_subject": 16,
+  "threads": [
+   1,
+   "all"
+  ],
+  "repeats": 3,
+  "statistic": "the fastest of the repeats for each arm: the machine is a personal one and is not quiet"
+ },
+ "arms": {
+  "engine": "the per-subject function, one call per item",
+  "engine_lanes": "first order only: lane_passes::observation_nll_joint_gradients at 2, 4 and 8 lanes (issue #362)",
+  "program": "mantra_engine::kernel_program, one subject program reused over that subject's items",
+  "ceiling": "the hand-lowered kernel of the #88 spike (validation/accelerator_spike/src/lowered.rs), written for this one model form, with the platform's exp and ln: not held to the engine's bits",
+  "pinned_ceiling": "the same hand-lowered kernel with the engine's elementary functions (mantra_types::math, the pinned libm): the fastest a native kernel held to the engine's functions was written by hand, and the bound taken for generated code",
+  "jit": "mantra-kernel-jit: the engine's generic step recorded as a scalar program (mantra_model::lanes::recorded) and compiled by Cranelift, calling mantra_types::math for exp and ln; compile time reported apart from run time"
+ },
+ "gates": {
+  "bits": "every item of the program arm is the engine arm's result bit for bit, and every item ran in the program (none through the per-subject function). Asserted inside the timed binary; a failure is a no-go for the arm. Breadth is the test `a_program_is_the_per_subject_function_to_the_bit` over every package of the repository.",
+  "program_earns_wiring": "on one thread at both sizes, the program is at least 3x the engine at first order and at least 2x at value and at simulation",
+  "reported_without_a_gate": [
+   "how far the program and the JIT each are from the pinned ceiling, the bound on any native kernel held to the engine's functions",
+   "the second-order pass against the engine and the ceiling (the ceiling stores a symmetric Hessian in packed form, which the engine's carriers do not)",
+   "all-thread timings",
+   "which packages have a program per operation, and why the others have none"
+  ],
+  "jit_is_kept": "Owner's rule, 2026-12-16: generated code is general where a hand-written kernel is not, so it need not beat a fixed margin. The JIT back end is built as an optional crate that the supported library surface cannot reach. It is kept for an operation where it returns the engine's bits on every item and is not slower than the program on one thread at the larger size, its compile time counted once per plan and reported. Where it is slower, the program runs that operation and the JIT is reported as measured, not removed."
+ },
+ "floating_point": "f64, strict mode: no fused multiply-add, no reassociation, elementary functions from mantra_types::math"
+}
