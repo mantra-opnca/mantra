@@ -259,3 +259,39 @@ fn the_reference_point_is_found_when_the_grid_centre_is_not_exactly_zero() {
         );
     }
 }
+
+/// The directional driver scores what the request declares: a surface under the adaptive
+/// Gauss-Hermite declaration is profiled by the same Schur-complement curve (the analytic surface
+/// does not depend on the label), and the expected-curvature objective is refused by name.
+#[test]
+fn the_declared_objective_is_carried_or_refused_by_name() {
+    let raw = [1.0, 0.5, 0.3];
+    let u = unit(raw);
+    let mut adaptive = request(raw);
+    adaptive.marginal_approximation =
+        mantra_model::MarginalApproximation::AdaptiveGaussHermiteContinuous {
+            nodes_per_dimension: std::num::NonZeroUsize::new(3).unwrap(),
+            grid_factor: Default::default(),
+            anchor: Default::default(),
+        };
+    let profile = run(&adaptive, &surface(u), vec![0.0; 3]).unwrap();
+    let laplace = run(&request(raw), &surface(u), vec![0.0; 3]).unwrap();
+    assert_eq!(profile.denominators.evaluated, 9);
+    for (a, l) in profile.points.iter().zip(&laplace.points) {
+        assert_eq!(a.t, l.t);
+        assert_eq!(a.profiled_objective, l.profiled_objective);
+    }
+    let schur = 1.0 / inverse_quadratic(u);
+    let last = profile.points.last().unwrap();
+    let expected = 0.5 * schur * 4.0 + KAPPA * 8.0;
+    assert!((last.change_from_profile_at_zero.unwrap() - expected).abs() < 1e-7 * expected);
+
+    let mut curvature = request(raw);
+    curvature.marginal_approximation =
+        mantra_model::MarginalApproximation::LaplaceExpectedCurvatureContinuous;
+    let err = run(&curvature, &surface(u), vec![0.0; 3]).unwrap_err();
+    assert!(
+        err.starts_with("surface exploration does not score LaplaceExpectedCurvatureContinuous"),
+        "{err}"
+    );
+}

@@ -405,3 +405,126 @@ fn request_validation_rejects_ambiguous_radial_requests() {
         .unwrap_err()
         .contains("fisher_radial_audit"));
 }
+
+/// Each defect of the metric the radii are measured in is refused by name before any point is
+/// scored: a non-positive axis diagonal, an indefinite restricted metric, a nuisance block with no
+/// Schur complement.
+#[test]
+fn a_metric_the_radii_cannot_be_measured_in_is_refused_by_name() {
+    let go = |axes: &[&str], nuisance: NuisanceTreatment, directions, metric: [[f64; 2]; 2]| {
+        let req = request(axes, nuisance, &[0.5], directions, RadialCurve::ChartRay);
+        let g = move |_: &[f64]| Ok(metric.iter().map(|r| r.to_vec()).collect());
+        run(&["a", "b"], &["identity"; 2], &req, &quadratic, &g).unwrap_err()
+    };
+    let held = || NuisanceTreatment::HeldAtAnchor;
+    let profiled = || NuisanceTreatment::Profiled {
+        profile: ProfilePolicy::default(),
+    };
+    let err = go(
+        &["a"],
+        held(),
+        RadialDirections::CoordinateAxes,
+        [[0.0, 0.0], [0.0, 1.0]],
+    );
+    assert!(
+        err.contains("metric diagonal for \"a\" is not positive"),
+        "{err}"
+    );
+    let err = go(
+        &["a", "b"],
+        held(),
+        RadialDirections::MetricEigenvectors,
+        [[1.0, 2.0], [2.0, 1.0]],
+    );
+    assert!(
+        err.contains("the restricted metric is not positive definite"),
+        "{err}"
+    );
+    let err = go(
+        &["a"],
+        profiled(),
+        RadialDirections::CoordinateAxes,
+        [[2.0, 0.0], [0.0, 0.0]],
+    );
+    assert!(
+        err.contains(
+            "the nuisance block of the metric is not positive definite; no Schur complement"
+        ),
+        "{err}"
+    );
+}
+
+/// A profiled request whose axes are every coordinate has no nuisance to profile: the metric is the
+/// full one, and the held block is that same matrix.
+#[test]
+fn a_profile_with_no_nuisance_coordinate_measures_radii_in_the_full_metric() {
+    let req = request(
+        &["a", "b"],
+        NuisanceTreatment::Profiled {
+            profile: ProfilePolicy::default(),
+        },
+        &[0.5],
+        RadialDirections::CoordinateAxes,
+        RadialCurve::ChartRay,
+    );
+    let out = run(
+        &["a", "b"],
+        &["identity"; 2],
+        &req,
+        &quadratic,
+        &flat_metric,
+    )
+    .unwrap();
+    let a = audit(&out);
+    let full: Vec<Vec<f64>> = H.iter().map(|r| r.to_vec()).collect();
+    assert_eq!(a.metric_matrix, full);
+    assert_eq!(a.held_block_matrix.as_ref(), Some(&full));
+    for d in &a.directions {
+        assert!((d.entries[0].q_even.unwrap() - 1.0).abs() < 1e-9, "{d:?}");
+    }
+}
+
+/// A geodesic whose metric fails part-way is dead from that radius on: every later point on that
+/// side keeps the failure and stays in the denominators, the other side is unaffected.
+#[test]
+fn a_geodesic_that_meets_a_failing_metric_fails_from_that_radius_on() {
+    let f = |x: &[f64]| Ok(0.5 * x[0] * x[0]);
+    let g = |x: &[f64]| {
+        if x[0] > 0.3 {
+            Err("metric undefined past 0.3".to_string())
+        } else {
+            Ok(vec![vec![1.0]])
+        }
+    };
+    let req = request(
+        &["a"],
+        NuisanceTreatment::HeldAtAnchor,
+        &[0.25, 0.5, 1.0],
+        RadialDirections::CoordinateAxes,
+        RadialCurve::Geodesic {
+            steps_per_interval: 4,
+            metric_step: 1e-3,
+        },
+    );
+    let out = run(&["a"], &["identity"], &req, &f, &g).unwrap();
+    let a = audit(&out);
+    assert_eq!(a.directions[0].first_failure_radius_plus, Some(0.5));
+    assert_eq!(a.directions[0].first_failure_radius_minus, None);
+    assert_eq!(out.report.denominators.failed, 2);
+    for p in &out.points {
+        let tag = p.radial.as_ref().unwrap();
+        if tag.sign == 1 && tag.radius > 0.25 {
+            assert_eq!(p.status, PointStatus::EvaluationFailed);
+            assert!(
+                p.failure
+                    .as_deref()
+                    .unwrap()
+                    .starts_with("geodesic integration failed before radius 0.5"),
+                "{:?}",
+                p.failure
+            );
+        } else {
+            assert_ne!(p.status, PointStatus::EvaluationFailed, "{tag:?}");
+        }
+    }
+}

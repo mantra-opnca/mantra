@@ -543,3 +543,38 @@ fn opnca_s_metrics_join_mantra_s_in_one_check() {
         assert_eq!(m.profiles[0].defined_replicates, 2);
     }
 }
+
+/// The request's other settings reach opnca as stated: linear integration, no C0 back-extrapolation,
+/// and with no terminal rule or tau no flag for either, so opnca's own defaults are never assumed.
+#[cfg(unix)]
+#[test]
+fn linear_integration_and_no_terminal_rule_are_passed_as_declared() {
+    use fake::*;
+    use mantra_predictive_check::nca::{IvBolusC0, NcaMetric};
+    let f = fake("linear", WRITE, Some(canned()), Duration::from_secs(20));
+    let mut request = request();
+    request.integration =
+        mantra_engine::derived_metrics::sampled_profile::SampleInterpolation::LinearTrapezoid;
+    request.iv_bolus_c0 = IvBolusC0::None;
+    request.terminal = None;
+    request.tau = None;
+    let (_, record) = mantra_predictive_check::opnca::run(
+        &f.opnca,
+        &request,
+        &profiles(),
+        &instances(),
+        &[NcaMetric::Cmax, NcaMetric::LambdaZ],
+    )
+    .unwrap();
+    let joined = record.arguments.join(" ");
+    assert!(
+        joined.contains(
+            "--integration linear --iv-bolus-c0 none --metrics cmax,lambda_z --format json"
+        ),
+        "{joined}"
+    );
+    assert!(!joined.contains("--terminal-min-points"), "{joined}");
+    assert!(!joined.contains("--tau"), "{joined}");
+    let seen = std::fs::read_to_string(f.dir.join("args.txt")).unwrap();
+    assert!(seen.contains("--integration\nlinear\n"), "{seen}");
+}

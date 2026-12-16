@@ -60,8 +60,7 @@ fn a_non_finite_parameter_is_refused_by_every_stepper_at_every_order() {
         assert!(simulate_subject(&plan, &subject, &[0.1], policy).is_ok());
         let value = simulate_subject(&plan, &subject, &[NO_VALUE], policy);
         let first =
-            simulate_subject_with_sensitivities(&plan, &subject, &[NO_VALUE], policy)
-                .map(|_| ());
+            simulate_subject_with_sensitivities(&plan, &subject, &[NO_VALUE], policy).map(|_| ());
         let joint = plan.fixed_parameter_ids.len() + plan.eta_ids.len();
         let along_eta = {
             let mut d = vec![0.0; joint];

@@ -139,16 +139,14 @@ pub struct QuantileFit {
 }
 
 impl QuantileFit {
-    /// The fit at `x`, linear between knots; `None` outside them.
+    /// The fit at `x`, linear between knots; `None` outside them (and at a NaN `x`).
     pub fn at(&self, x: f64) -> Option<f64> {
         let (first, last) = (self.knots[0], *self.knots.last()?);
-        if x < first || x > last {
+        if !(first..=last).contains(&x) {
             return None;
         }
+        // `first <= x`, so at least the first knot is at or before `x`.
         let k = self.knots.partition_point(|k| *k <= x);
-        if k == 0 {
-            return Some(self.values[0]);
-        }
         if k == self.knots.len() || self.knots[k - 1] == x {
             return Some(self.values[k - 1]);
         }
@@ -817,6 +815,8 @@ mod tests {
         assert!((slopes[0] - 0.5).abs() < 1e-6);
         // The fit is linear between knots and absent outside them.
         assert_eq!(fit.at(-1.0), None);
+        assert_eq!(fit.at(f64::NAN), None);
+        assert_eq!(fit.at(fit.knots[0]), Some(fit.values[0]));
         let mid = fit.at(2.5).unwrap();
         assert!((mid - 0.5 * (fit.values[2] + fit.values[3])).abs() < 1e-12);
     }

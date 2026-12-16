@@ -912,3 +912,98 @@ fn the_regression_refuses_right_censoring_and_a_corrected_check_with_censoring()
          kernel_quantile)"
     );
 }
+
+// --- Coverage of the remaining refusals and wire rules (issue #432) -----------------------------
+
+#[test]
+fn an_empty_level_list_is_a_problem_of_the_stratification() {
+    let stratify = Stratify {
+        covariate: "SEX".into(),
+        levels: Some(vec![]),
+        ..Default::default()
+    };
+    assert_eq!(
+        stratify.problems(),
+        vec!["stratify.levels: at least one level".to_string()]
+    );
+}
+
+#[test]
+fn an_absent_simulated_value_refuses_the_check_under_the_refuse_policy() {
+    let mut case = Case::new(&[0.0, 1.0, 2.0], &[1.0, 2.0, 3.0], 3);
+    case.set(0, 1, SimulatedValue::Absent);
+    case.set(2, 2, SimulatedValue::Absent);
+    let mut r = request(Binning::DistinctX { maximum: 5 });
+    r.failure_policy = FailurePolicy::Refuse;
+    assert_eq!(
+        case.run(&r).unwrap_err(),
+        "2 simulated values are absent and the failure policy refuses the check"
+    );
+    // Kept in the denominator, the same values are counted and the check runs.
+    r.failure_policy = FailurePolicy::KeepInDenominator;
+    let s = case.run(&r).unwrap();
+    assert_eq!(s.strata[0].simulated_absent, 2);
+}
+
+/// An absent simulated value in a binless regression stays out of its replicate's fit and in the
+/// denominator: the replicate's curve is fitted on the records it has.
+#[test]
+fn an_absent_value_in_a_quantile_regression_is_left_out_of_its_replicate_only() {
+    let xs = [0.0, 1.0, 2.0, 3.0, 4.0];
+    let mut case = Case::new(&xs, &[0.0, 1.0, 2.0, 3.0, 4.0], 2);
+    case.set(4, 1, SimulatedValue::Absent);
+    let s = case.run(&aqr(Lambda::Value { lambda: 1e6 }, 5)).unwrap();
+    let stratum = &s.strata[0];
+    assert_eq!(stratum.simulated_absent, 1);
+    // Replicate 1 draws y + 1 on the four records it has: its line is still y = x + 1 over
+    // [0, 3], so the median of the two replicates' lines is x + 0.5 there. Its fit ends at its
+    // last record, x = 3: at x = 4 only replicate 0's line (y = x) is defined.
+    for (bin, at) in stratum.bins.iter().zip(xs).take(4) {
+        assert_eq!(bin.simulated[0].defined_replicates, 2, "{bin:?}");
+        assert!(
+            close(bin.simulated[0].median.unwrap(), at + 0.5, 1e-6),
+            "{bin:?}"
+        );
+    }
+    let last = &stratum.bins[4].simulated[0];
+    assert_eq!(last.defined_replicates, 1, "{last:?}");
+    assert!(close(last.median.unwrap(), 4.0, 1e-6), "{last:?}");
+    assert_eq!(
+        (
+            stratum.bins[4].simulated_absent,
+            stratum.bins[4].replicates_with_absent_values
+        ),
+        (1, 1)
+    );
+}
+
+/// The follow-up and undefined counts are written only where they are not zero: a summary of a
+/// check that has none reads as one written before the counts existed.
+#[test]
+fn zero_follow_up_counts_are_left_out_of_the_written_summary() {
+    let mut case = Case::new(&[0.0, 1.0], &[1.0, 2.0], 2);
+    let s = case
+        .run(&request(Binning::DistinctX { maximum: 5 }))
+        .unwrap();
+    let written = serde_json::to_value(&s).unwrap();
+    let stratum = &written["strata"][0];
+    for key in ["simulated_unfollowed", "simulated_undefined"] {
+        assert!(stratum.get(key).is_none(), "{key}: {stratum}");
+        assert!(stratum["bins"][0].get(key).is_none(), "{key}: {stratum}");
+    }
+    assert_eq!(stratum["simulated_absent"], 0);
+    case.set(1, 0, SimulatedValue::Unfollowed);
+    case.set(1, 1, SimulatedValue::Undefined);
+    let s = case
+        .run(&request(Binning::DistinctX { maximum: 5 }))
+        .unwrap();
+    let written = serde_json::to_value(&s).unwrap();
+    let stratum = &written["strata"][0];
+    assert_eq!(stratum["simulated_unfollowed"], 1);
+    assert_eq!(stratum["simulated_undefined"], 1);
+    assert_eq!(stratum["bins"][1]["simulated_unfollowed"], 1);
+    assert_eq!(stratum["bins"][1]["simulated_undefined"], 1);
+    assert!(stratum["bins"][0].get("simulated_unfollowed").is_none());
+    let back: VpcSummary = serde_json::from_value(written).unwrap();
+    assert_eq!(back, s);
+}

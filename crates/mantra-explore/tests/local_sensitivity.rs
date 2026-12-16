@@ -409,3 +409,77 @@ fn occasion_effects_are_reported_per_coordinate_with_carry_over() {
     let total = d0 + d1;
     assert!((second.sensitivities[0].unwrap() - total).abs() < 1e-7 * total.abs());
 }
+
+/// A scaled metric sensitivity is the model-chart derivative times the declared spread, and a
+/// metric that exists at the anchor but not at a perturbed parameter is a failed row naming that
+/// parameter, never a one-sided difference. The crossing threshold sits just below this subject's
+/// Cmax, so raising CL by one step (which lowers Cmax by about 1%) leaves it uncrossed.
+#[test]
+fn scaled_metric_sensitivities_and_a_failed_perturbation_are_each_pinned() {
+    let k = CL / V;
+    let tmax = math::ln(KA / k) / (KA - k);
+    let cmax = conc(tmax);
+    let request = |parameters: serde_json::Value| {
+        json!({
+            "schema_version": "mantra.local-sensitivity-request/v1alpha1",
+            "anchor": {"kind": "model"},
+            "target": {"kind": "derived_metrics", "finite_difference_step": 0.05, "request": {
+                "schema_version": "mantra.derived-metric-request/v1alpha1",
+                "target": {"endpoint": "DV"},
+                "trajectory": {"kind": "continuous_prediction", "window": {"start": 0.0, "end": 200.0}, "event_side": "after"},
+                "metrics": [
+                    {"id": "auc", "kind": "integral"},
+                    {"id": "near_peak", "kind": "first_crossing", "threshold": 0.999 * cmax, "direction": "rising"}],
+                "population": {"kind": "typical"}}},
+            "parameters": parameters,
+            "definition": {"kind": "scaled", "scales": {"CL": 0.3, "V": 0.2, "Ka": 0.5}},
+            "chart": "model_chart",
+        })
+    };
+    let report = run(request(json!(["CL", "V", "Ka"]))).unwrap();
+    let row = |metric: &str, quantity: &str| {
+        report
+            .metric_rows
+            .iter()
+            .find(|r| r.subject == "simple-01" && r.metric == metric && r.quantity == quantity)
+            .unwrap_or_else(|| panic!("{metric}/{quantity}"))
+    };
+    // AUC = D / CL = D exp(-c): its central difference in c with step h is exactly
+    // -AUC sinh(h) / h, times the declared spread 0.3; V and Ka do not enter. The step-doubling
+    // estimate is a third of the gap to the 2h difference.
+    let auc = row("auc", "value");
+    assert_eq!(auc.status, "ok");
+    let central = |h: f64| -DOSE / CL * 0.3 * math::sinh(h) / h;
+    let expected = [central(0.05), 0.0, 0.0];
+    for j in 0..3 {
+        assert!(
+            (auc.sensitivities[j].unwrap() - expected[j]).abs() < 1e-5,
+            "auc j={j}: {:?}",
+            auc.sensitivities
+        );
+    }
+    let estimate = (central(0.05) - central(0.1)).abs() / 3.0;
+    assert!(
+        (auc.error_estimate[0].unwrap() - estimate).abs() < 1e-6,
+        "{:?} vs {estimate}",
+        auc.error_estimate
+    );
+    let crossing = row("near_peak", "time");
+    assert_eq!(crossing.status, "failed");
+    assert!(crossing.value.unwrap() < tmax);
+    assert!(crossing.sensitivities.is_empty() && crossing.error_estimate.is_empty());
+    let reason = crossing.reason.as_deref().unwrap();
+    assert!(
+        reason.starts_with("a perturbed evaluation of `CL` failed: "),
+        "{reason}"
+    );
+    assert_eq!(
+        report.denominators.requested,
+        report.denominators.ok + report.denominators.failed
+    );
+    // `parameters`, when present, must name one.
+    assert_eq!(
+        run(request(json!([]))).unwrap_err(),
+        "`parameters`, when given, must name at least one parameter"
+    );
+}

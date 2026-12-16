@@ -1328,6 +1328,26 @@ fn version_four_counts_only_an_arm_that_contradicts_the_preference() {
     let mut dropped = empty.clone();
     dropped.summary.retained = vec!["cand:b".into()];
     assert!(contradicts(&dropped, &main));
+    // A main decision with no leader is contradicted by any change of the arm: a leader, a
+    // retained set or an outcome of its own, and by nothing else.
+    let mut leaderless = main.clone();
+    leaderless.outcome = DecisionOutcome::GeometricallyIndeterminate {
+        retained: vec!["cand:a".into(), "cand:b".into()],
+    };
+    assert_eq!(summarize(&leaderless).leader, None);
+    let mut unchanged = arm("unchanged", &leaderless);
+    unchanged.leader_changed = false;
+    unchanged.retained_set_changed = false;
+    assert!(!contradicts(&unchanged, &leaderless));
+    let mut led = unchanged.clone();
+    led.leader_changed = true;
+    assert!(contradicts(&led, &leaderless));
+    let mut retained = unchanged.clone();
+    retained.retained_set_changed = true;
+    assert!(contradicts(&retained, &leaderless));
+    let mut outcome = unchanged.clone();
+    outcome.summary.outcome = "plausible_alternatives".into();
+    assert!(contradicts(&outcome, &leaderless));
 }
 
 /// Under `scaled_margin` a subject-fold arm is decided at the request's margin times the fraction

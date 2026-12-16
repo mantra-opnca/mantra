@@ -1189,3 +1189,188 @@ fn a_sampled_objective_carries_the_error_of_each_change() {
     assert_eq!(report.selected_groups, ["CL_i~X1"]);
     assert!(report.note.contains("Monte Carlo estimate"));
 }
+
+/// Each stepwise alpha lies in (0, 1), and an SCM+ stage names only groups of the dictionary:
+/// either is refused by name before anything is fitted.
+#[test]
+fn a_stepwise_alpha_outside_the_unit_interval_or_an_unknown_stage_group_is_refused() {
+    let backend = Backend::new(dictionary_of(&["X1", "X2"], &[]), |_| Ok(0.0));
+    for (name, value) in [
+        ("forward_alpha", 0.0),
+        ("forward_alpha", 1.0),
+        ("backward_alpha", 0.0),
+        ("backward_alpha", 2.0),
+    ] {
+        let error = stepwise(&backend, &stepwise_request(json!({name: value})), None)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains(&format!("a stepwise {name} lies in (0, 1), not {value}")),
+            "{error}"
+        );
+    }
+    assert!(backend.calls().is_empty());
+    let request = stepwise_request(json!({"scm_plus": {"stages": [["CL_i~X1"], ["CL_i~X9"]]}}));
+    let error = stepwise(&backend, &request, Some(1))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("SCM+ stage group `CL_i~X9` is not in the dictionary"),
+        "{error}"
+    );
+}
+
+/// With every group either added or stashed, the forward scope is empty: SCM+ releases the
+/// stash for its retest at once, which tests the stashed group from the model reached.
+#[test]
+fn scm_plus_retests_the_stash_when_the_reduced_scope_is_exhausted() {
+    let backend = Backend::new(
+        dictionary_of(&["X1", "X2"], &[]),
+        values(&[
+            (&[0, 0], Ok(100.0)),
+            (&[1, 0], Ok(90.0)),
+            (&[0, 1], Ok(99.9)),
+            (&[1, 1], Ok(89.9)),
+        ]),
+    );
+    let request = stepwise_request(json!({"scm_plus": {"reduce_after": "all"}}));
+    let outcome = stepwise(&backend, &request, Some(1)).unwrap();
+    let read: Vec<StepRead<'_>> = outcome
+        .steps
+        .iter()
+        .map(|s| {
+            (
+                s.phase.as_str(),
+                s.candidates.iter().map(|c| c.structure.as_str()).collect(),
+                s.chosen.as_deref(),
+                s.stashed.iter().map(String::as_str).collect(),
+            )
+        })
+        .collect();
+    let both = "CL_i~X1:linear + CL_i~X2:linear";
+    assert_eq!(
+        read,
+        [
+            // X2 gains 0.2 beside X1's 20: X1 is taken, X2 stashed.
+            (
+                "forward",
+                vec!["CL_i~X1:linear", "CL_i~X2:linear"],
+                Some("CL_i~X1:linear"),
+                vec!["CL_i~X2"]
+            ),
+            // Nothing is left in scope; the retest tries X2 beside X1 and keeps nothing.
+            ("forward_retest", vec![both], None, vec![]),
+            ("backward", vec!["base"], None, vec![]),
+        ]
+    );
+    assert_eq!(outcome.current, vec![1, 0]);
+    assert_eq!(outcome.fit().unwrap().value, 90.0);
+}
+
+/// A forward step that chooses nothing in an SCM+ stage before the last moves to the next stage,
+/// where the earlier stage's groups stay in scope beside the new ones.
+#[test]
+fn scm_plus_moves_to_the_next_stage_when_a_step_chooses_nothing() {
+    let backend = Backend::new(
+        dictionary_of(&["X1", "X2"], &[]),
+        values(&[
+            (&[0, 0], Ok(100.0)),
+            (&[1, 0], Ok(99.5)),
+            (&[0, 1], Ok(90.0)),
+            (&[1, 1], Ok(89.5)),
+        ]),
+    );
+    // A cutoff above X1's p-value (0.32) stashes nothing.
+    let request = stepwise_request(json!({"scm_plus": {
+        "stages": [["CL_i~X1"], ["CL_i~X2"]], "reduce_after": "all", "p_cutoff": 0.9}}));
+    let outcome = stepwise(&backend, &request, Some(1)).unwrap();
+    let read: Vec<(&str, Vec<&str>, Option<&str>)> = outcome
+        .steps
+        .iter()
+        .map(|s| {
+            (
+                s.phase.as_str(),
+                s.candidates.iter().map(|c| c.structure.as_str()).collect(),
+                s.chosen.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("forward", vec!["CL_i~X1:linear"], None),
+            (
+                "forward",
+                vec!["CL_i~X1:linear", "CL_i~X2:linear"],
+                Some("CL_i~X2:linear")
+            ),
+            ("forward", vec!["CL_i~X1:linear + CL_i~X2:linear"], None),
+            ("backward", vec!["base"], None),
+        ]
+    );
+    assert!(outcome.steps.iter().all(|s| s.stashed.is_empty()));
+    assert_eq!(outcome.current, vec![0, 1]);
+}
+
+/// A SAMBA-like selection whose model has no fit ends the search there, naming the model and
+/// the backend's reason; a search that ends in a failure selects nothing.
+#[test]
+fn samba_like_stops_where_the_selected_model_has_no_fit() {
+    let backend = Backend::new(
+        dictionary_of(&["X1", "X2"], &[]),
+        values(&[(&[0, 0], Ok(100.0)), (&[1, 0], Err("no optimum"))]),
+    );
+    let sampling = Sampling::new(backend, |_| (zeros(), combine(&[(1.0, &A), (0.125, &C)])));
+    let request = search_request(json!({"method": "samba_like", "seed": 5, "criterion": "aic"}));
+    let report = search(&sampling, &request, Some(1)).unwrap();
+    assert_eq!(report.stop, "the selected model has no fit");
+    assert_eq!(
+        report.failure.as_deref(),
+        Some("`CL_i~X1:linear` has no fit: no optimum")
+    );
+    assert_eq!(report.steps.len(), 1);
+    let step = &report.steps[0];
+    assert_eq!(step.choices[0].groups, ["CL_i~X1"]);
+    assert_eq!(step.chosen, None);
+    assert_eq!(step.candidates[0].failure.as_deref(), Some("no optimum"));
+    assert!(report.selected.is_none() && report.selected_structure.is_none());
+    assert!(report.selected_groups.is_empty() && report.fit.is_none());
+    assert_eq!((report.fits, report.failed_fits), (2, 1));
+}
+
+/// Under `start: carried` the conventional COSSAC's stepwise pass over a parameter without a
+/// random effect starts each fit from the model it stands at; under the default `base` from none.
+#[test]
+fn the_stepwise_pass_of_a_conventional_cossac_carries_its_start_where_declared() {
+    let pairs = [("CL_i", "X1"), ("V_i", "X1"), ("V_i", "X2")];
+    let run = |request: Value| {
+        let mut backend = Backend::new(dictionary_over(&pairs, &[]), |structure: &[usize]| {
+            Ok(100.0 - 5.0 * structure[1] as f64 - 0.5 * structure[2] as f64)
+        });
+        backend.observations = Some(80);
+        let mut sampling = Sampling::new(backend, |_| (zeros(), combine(&[(1.0, &C)])));
+        sampling.fixed = vec![false, true];
+        let report = search(&sampling, &search_request(request), Some(1)).unwrap();
+        (report, sampling.backend.calls())
+    };
+    let volume_fits = |calls: &[Call]| -> Vec<(Vec<usize>, Option<Vec<usize>>)> {
+        calls
+            .iter()
+            .filter(|(structure, _, _)| structure[1..] != [0, 0])
+            .map(|(structure, from, _)| (structure.clone(), from.clone()))
+            .collect()
+    };
+    let (carried, calls) = run(json!({"method": "cossac", "seed": 9, "start": "carried"}));
+    assert_eq!(carried.selected_groups, ["V_i~X1"]);
+    assert_eq!(
+        volume_fits(&calls),
+        [
+            (vec![0, 1, 0], Some(vec![0, 0, 0])),
+            (vec![0, 0, 1], Some(vec![0, 0, 0])),
+            (vec![0, 1, 1], Some(vec![0, 1, 0])),
+        ]
+    );
+    let (base, calls) = run(json!({"method": "cossac", "seed": 9}));
+    assert_eq!(base.selected_groups, carried.selected_groups);
+    assert!(volume_fits(&calls).iter().all(|(_, from)| from.is_none()));
+}

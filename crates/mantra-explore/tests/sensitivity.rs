@@ -570,3 +570,53 @@ fn indices_are_invariant_to_a_constant_shift_of_the_output() {
         assert!((a.total.unwrap() - b.total.unwrap()).abs() < 1e-6);
     }
 }
+
+#[test]
+fn a_constant_or_entirely_failed_output_has_no_index_and_no_interval() {
+    let summaries = vec![SummarySpec::SobolIndices {
+        evaluand: "f".into(),
+        bootstrap: Some(BootstrapSpec {
+            resamples: 100,
+            seed: 3,
+            level: 0.9,
+        }),
+    }];
+    let req = request(2, -1.0, 1.0, saltelli(4, 2, 5), summaries);
+    let empty = |r: &SobolIndicesResult| {
+        assert_eq!(r.rows_complete, 0);
+        assert_eq!(r.rows_total, 32);
+        assert_eq!(r.variance, None);
+        for ix in &r.indices {
+            assert_eq!(
+                (ix.first_order, ix.total, ix.first_order_clipped, ix.clipped),
+                (None, None, None, false)
+            );
+            assert_eq!(ix.first_order_replicate_sd, None);
+            assert_eq!((ix.first_order_interval, ix.total_interval), (None, None));
+        }
+    };
+    // Every row is complete but the output has no variance: no replicate, and no resample, has an
+    // index, so none is averaged and no interval is read.
+    let flat = |_: &[f64]| Ok(3.0);
+    let out = run(2, &req, &flat, None, &ExploreOptions::default()).unwrap();
+    let r = indices(&out);
+    empty(r);
+    assert_eq!(r.failure_indicator.failure_probability, 0.0);
+    assert!(r.failure_indicator.indices.is_none());
+    // Every point off the anchor fails: no replicate has two complete rows, and the failure
+    // indicator (constant 1) has no index either.
+    let failing = |x: &[f64]| {
+        if x.iter().all(|v| *v == 0.0) {
+            Ok(0.0)
+        } else {
+            Err("off the support".to_string())
+        }
+    };
+    let out = run(2, &req, &failing, None, &ExploreOptions::default()).unwrap();
+    assert_eq!(out.report.denominators.failed, 2 * 16 * 4);
+    let r = indices(&out);
+    empty(r);
+    assert_eq!(r.failure_indicator.failure_probability, 1.0);
+    let indicator = r.failure_indicator.indices.as_ref().unwrap();
+    assert!(indicator.iter().all(|ix| ix.first_order.is_none()));
+}

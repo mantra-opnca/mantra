@@ -400,3 +400,205 @@ fn a_structured_plan_rejects_the_adaptive_surface_by_name() {
     .unwrap_err();
     assert!(error.contains("AdaptiveGaussHermiteContinuous"), "{error}");
 }
+
+/// The directional driver on a real plan scores the declared adaptive objective: its anchor value
+/// is the independent reference total, not the Laplace one; the expected-curvature objective is
+/// refused by name before any work.
+#[test]
+fn a_directional_profile_scores_the_declared_adaptive_objective() {
+    let request = |approximation: Value| -> DirectionalProfileRequest {
+        serde_json::from_value(json!({
+            "schema_version": DIRECTIONAL_PROFILE_REQUEST_SCHEMA,
+            "direction": [{"coordinate": "log_KE", "component": 1.0}],
+            "half_range": 0.1,
+            "points_per_side": 1,
+            "marginal_approximation": approximation,
+        }))
+        .unwrap()
+    };
+    let policy = RuntimePolicy {
+        eta_tolerance: 1e-11,
+        eta_max_iterations: 400,
+        ..RuntimePolicy::default()
+    };
+    let profile = run_directional_profile(
+        &plan(),
+        &population(),
+        &request(
+            json!({"kind": "adaptive_gauss_hermite_continuous", "nodes_per_dimension": NODES}),
+        ),
+        &policy,
+        lineage(),
+    )
+    .unwrap();
+    let anchor = plan().fixed_log_coordinates()[0];
+    let reference = reference_total(anchor, NODES, Variant::Correct);
+    let value = profile.anchor_objective.expect("the anchor evaluates");
+    assert!(
+        (value - reference).abs() <= 1e-6 * reference.abs().max(1.0),
+        "{value} vs {reference}"
+    );
+    assert!((value - reference_total(anchor, 1, Variant::Correct)).abs() > 1e-2);
+    assert_eq!(profile.points.len(), 3);
+    assert_eq!(profile.denominators.requested, 3);
+    // Profiling over the complement can only lower the objective at t = 0.
+    let centre = profile.points[1].profiled_objective.unwrap();
+    assert!(centre <= value + 1e-9, "{centre} vs {value}");
+
+    let err = run_directional_profile(
+        &plan(),
+        &population(),
+        &request(json!({"kind": "laplace_expected_curvature_continuous"})),
+        &policy,
+        lineage(),
+    )
+    .unwrap_err();
+    assert!(
+        err.starts_with("surface exploration does not score LaplaceExpectedCurvatureContinuous"),
+        "{err}"
+    );
+}
+
+/// The Laplace surface's retained gradient is the implicit-adjoint chart gradient: it matches the
+/// independent one-node reference's central difference at every grid point.
+#[test]
+fn a_grid_differential_of_the_laplace_surface_is_the_reference_slope() {
+    let mut request = grid_request("laplace_continuous_observed_nll", None);
+    request["design"]["points_per_axis"] = json!(3);
+    request["summaries"] = json!([{"kind": "grid_differential", "evaluand": "nll"}]);
+    let exploration = explore(request).unwrap();
+    let Some(SummaryResult::GridDifferential(differential)) = exploration.report.summaries.first()
+    else {
+        panic!("expected a grid_differential summary");
+    };
+    assert!(
+        differential
+            .gradient
+            .starts_with("exact implicit-adjoint chart gradient of the observed LaplaceContinuous"),
+        "{}",
+        differential.gradient
+    );
+    assert_eq!(differential.points_with_gradient, 3);
+    let h = 1e-5;
+    for point in &exploration.points {
+        let gradient = point.axis_gradient.as_ref().expect("gradient present")[0];
+        let c = point.axis_values[0];
+        let fd = (reference_total(c + h, 1, Variant::Correct)
+            - reference_total(c - h, 1, Variant::Correct))
+            / (2.0 * h);
+        assert!(
+            (gradient - fd).abs() <= 2e-4 * fd.abs().max(1.0),
+            "log_KE {c}: explore gradient {gradient} vs reference finite difference {fd}"
+        );
+    }
+}
+
+/// The smallest eigenvalue of the observed Laplace Hessian is bounded by its log-axis curvature
+/// (a Rayleigh quotient, here the reference's second difference) and, where the spectrum is
+/// positive, by its geometric mean, which the log-determinant evaluand reads; an anchor declared
+/// as a fit report is named.
+#[test]
+fn the_smallest_observed_eigenvalue_is_bounded_by_the_curvature_and_the_spectrum() {
+    let run = |kind: &str| {
+        let mut request = grid_request(kind, None);
+        request["evaluands"][0]["metric"] = json!("observed_laplace_hessian");
+        request["design"]["points_per_axis"] = json!(3);
+        request["anchor"] = json!({"kind": "fit_report"});
+        explore(request).unwrap()
+    };
+    let smallest = run("metric_min_eigenvalue");
+    let logdet = run("metric_log_determinant");
+    assert_eq!(smallest.report.anchor.kind, "fit_report");
+    assert_eq!(smallest.header.anchor_kind, "fit_report");
+    assert!(smallest.report.evaluands[0]
+        .description
+        .starts_with("smallest eigenvalue of the full-dimension observed Hessian"));
+    assert!(smallest
+        .report
+        .random_effect_treatment
+        .starts_with("observed information: conditional eta modes solved per subject"));
+    let d = smallest.report.coordinate_labels.len() as f64;
+    assert_eq!(d, 3.0);
+    let h = 1e-3;
+    for (m, l) in smallest.points.iter().zip(&logdet.points) {
+        let c = m.axis_values[0];
+        let min = m.value.expect("the spectrum exists");
+        let second = (reference_total(c + h, 1, Variant::Correct)
+            - 2.0 * reference_total(c, 1, Variant::Correct)
+            + reference_total(c - h, 1, Variant::Correct))
+            / (h * h);
+        assert!(
+            min <= second * (1.0 + 1e-3),
+            "log_KE {c}: {min} vs {second}"
+        );
+        // Away from an optimum the observed Hessian may be indefinite: the log-determinant is
+        // then refused by name exactly where the smallest eigenvalue is not positive.
+        match l.value {
+            Some(l) => {
+                assert!(min > 0.0, "log_KE {c}: {min}");
+                assert!(
+                    min <= math_exp(l / d) * (1.0 + 1e-12),
+                    "log_KE {c}: {min} vs {l}"
+                );
+            }
+            None => {
+                assert!(min <= 0.0, "log_KE {c}: {min}");
+                assert!(l
+                    .failure
+                    .as_deref()
+                    .unwrap()
+                    .starts_with("metric is not positive definite"));
+            }
+        }
+    }
+}
+
+fn math_exp(x: f64) -> f64 {
+    mantra_types::math::exp(x)
+}
+
+/// A derived-metric evaluand reads the quantity it names at the typical realisation: the time a
+/// one-compartment bolus falls through half its dose is `ln 2 / KE` at every scanned `KE`; a
+/// subject the data do not hold fails every point by name.
+#[test]
+fn a_derived_metric_time_is_the_closed_form_and_an_unknown_subject_fails_every_point() {
+    let request = |subject: &str| {
+        base_request(
+            json!({"id": "half", "kind": "derived_metric", "derived_metric": {
+                "request": {
+                    "schema_version": "mantra.derived-metric-request/v1alpha1",
+                    "target": {"endpoint": "DV"},
+                    "trajectory": {"kind": "continuous_prediction",
+                                   "window": {"start": 0.0, "end": 100.0}, "event_side": "after"},
+                    "metrics": [{"id": "half", "kind": "first_crossing", "threshold": 50.0,
+                                 "direction": "falling"}],
+                    "population": {"kind": "typical"}},
+                "metric": "half", "subject": subject, "quantity": "time"}}),
+            json!({"kind": "tensor_grid", "points_per_axis": 3}),
+            json!([]),
+        )
+    };
+    let laplace = |mut r: Value| {
+        r.as_object_mut().unwrap().remove("marginal_approximation");
+        r
+    };
+    let exploration = explore(laplace(request("a"))).unwrap();
+    assert_eq!(exploration.report.denominators.failed, 0);
+    for point in &exploration.points {
+        let ke = mantra_types::math::exp(point.axis_values[0]);
+        let expected = std::f64::consts::LN_2 / ke;
+        let got = point.value.unwrap();
+        assert!(
+            (got - expected).abs() < 1e-6 * expected,
+            "KE {ke}: {got} vs {expected}"
+        );
+    }
+    let missing = explore(laplace(request("nobody"))).unwrap();
+    assert_eq!(missing.report.denominators.failed, 3);
+    for point in &missing.points {
+        assert_eq!(
+            point.failure.as_deref(),
+            Some("subject \"nobody\" has no derived-metric result")
+        );
+    }
+}

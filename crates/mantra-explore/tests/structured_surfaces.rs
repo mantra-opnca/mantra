@@ -235,3 +235,36 @@ fn metric_functionals_use_the_structured_block_product() {
     let error = explore(r).expect_err("observed Hessian must be rejected");
     assert!(error.contains("observed Laplace Hessian"), "{error}");
 }
+
+/// A derived-metric evaluand on an occasion model is built on the occasion field's plan at each
+/// point, and the derived-metric engine refuses that plan by name (issue #52): every point fails
+/// with the engine's own reason and stays in the denominators, never a value of another structure.
+#[test]
+fn a_derived_metric_on_an_occasion_model_fails_every_point_by_name() {
+    let mut r = request(json!({"kind": "held_at_anchor"}), 3);
+    r["evaluands"] = json!([{"id": "falls", "kind": "derived_metric", "derived_metric": {
+        "request": {
+            "schema_version": "mantra.derived-metric-request/v1alpha1",
+            "target": {"endpoint": "DV"},
+            "trajectory": {"kind": "continuous_prediction",
+                           "window": {"start": 0.0, "end": 12.0}, "event_side": "after"},
+            "metrics": [{"id": "falls", "kind": "first_crossing", "threshold": 1.0,
+                         "direction": "falling"}],
+            "population": {"kind": "typical"}},
+        "metric": "falls", "subject": "s00", "quantity": "time"}}]);
+    let exploration = explore(r).unwrap();
+    assert_eq!(exploration.report.denominators.requested, 3);
+    assert_eq!(exploration.report.denominators.failed, 3);
+    assert!(exploration
+        .report
+        .random_effect_treatment
+        .ends_with("none: eta fixed at exactly zero for every point (typical realisation)"));
+    for point in &exploration.points {
+        assert_eq!(point.status, PointStatus::EvaluationFailed);
+        let failure = point.failure.as_deref().unwrap();
+        assert!(
+            failure.contains("derived metrics does not support occasion-level random effects"),
+            "{failure}"
+        );
+    }
+}

@@ -461,6 +461,58 @@ fn collinear_covariates_are_refused_by_name_at_any_em_tolerance() {
     }
 }
 
+/// Collinearity is decided on the subjects that have both covariates only where there are at
+/// least three of them: two points always lie on a line, so a pair seen together on two
+/// subjects is modelled, while the same pair seen on a third subject on that line is refused.
+#[test]
+fn a_pair_seen_together_on_fewer_than_three_subjects_is_not_tested_for_collinearity() {
+    let a = numbers(&[Some(1.0), Some(2.0), Some(3.0), Some(4.0), None, None]);
+    let two = numbers(&[None, None, Some(6.0), Some(8.0), Some(20.0), Some(35.0)]);
+    let marginal = marginalize(
+        &BTreeMap::from([("A".to_string(), a.clone()), ("B".to_string(), two)]),
+        &BTreeMap::new(),
+        3,
+        625,
+        1e-10,
+        500,
+        &names(6),
+    )
+    .unwrap();
+    assert_eq!(marginal.model.continuous, ["A", "B"]);
+    // Every subject lacks one of the two and carries its own nodes.
+    assert_eq!(marginal.model.subjects_marginalized, 4);
+    assert_eq!(
+        marginal.nodes.keys().copied().collect::<Vec<_>>(),
+        [0, 1, 4, 5]
+    );
+    let three = numbers(&[
+        None,
+        Some(4.0),
+        Some(6.0),
+        Some(8.0),
+        Some(20.0),
+        Some(35.0),
+    ]);
+    let error = error_of(
+        marginalize(
+            &BTreeMap::from([("A".to_string(), a), ("B".to_string(), three)]),
+            &BTreeMap::new(),
+            3,
+            625,
+            1e-10,
+            500,
+            &names(6),
+        )
+        .map(|_| ()),
+    );
+    assert!(
+        error.contains(
+            "covariates_collinear: `A` and `B` are collinear on the 3 subject(s) that have both"
+        ),
+        "{error}"
+    );
+}
+
 const WT: [f64; 4] = [50.0, 60.0, 70.0, 80.0];
 
 /// Four subjects; `s1` lacks `WT` (a record with the missing state), `s3` lacks `SEX`.

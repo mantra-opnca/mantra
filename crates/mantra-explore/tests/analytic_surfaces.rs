@@ -1478,3 +1478,302 @@ fn a_grid_differential_is_refused_off_a_tensor_grid_or_off_the_likelihood() {
             "gradient_activity and grid_differential need a surface that provides a gradient"
         ));
 }
+
+// ---- Refusals and degenerate summaries of the driver (issue #432) ---------------------------
+
+/// Fails everywhere except at the anchor (the origin), so every off-anchor point fails.
+fn only_at_origin(c: &[f64]) -> Result<f64, String> {
+    if c.iter().all(|v| *v == 0.0) {
+        quad(c)
+    } else {
+        Err("off the synthetic support".into())
+    }
+}
+
+#[test]
+fn a_stream_header_names_a_schema_or_objective_mismatch_and_a_malformed_header_is_refused() {
+    let header = StreamHeader {
+        schema_version: "mantra.surface-exploration-points/v1alpha1".into(),
+        request_sha256: "0".repeat(64),
+        marginal_approximation: MarginalApproximation::default(),
+        objective_name: None,
+        anchor_kind: "model".into(),
+        anchor_coordinates: vec![0.0, 1.0],
+    };
+    assert!(header.check_matches(&header.clone()).is_ok());
+    let mut other = header.clone();
+    other.schema_version = "mantra.surface-exploration-points/v0".into();
+    let err = other.check_matches(&header).unwrap_err();
+    assert!(
+        err.contains(
+            "stream schema \"mantra.surface-exploration-points/v0\" vs \
+             \"mantra.surface-exploration-points/v1alpha1\""
+        ),
+        "{err}"
+    );
+    // A stream scored as the fixed-effects likelihood is not a stream of the declared approximation,
+    // whichever side names it.
+    let mut named = header.clone();
+    named.objective_name = Some("FixedEffectsLikelihood".into());
+    let err = named.check_matches(&header).unwrap_err();
+    assert!(
+        err.contains(
+            "objective FixedEffectsLikelihood in the stream vs (the declared approximation) in \
+             this run"
+        ),
+        "{err}"
+    );
+    let err = header.check_matches(&named).unwrap_err();
+    assert!(
+        err.contains(
+            "objective (the declared approximation) in the stream vs FixedEffectsLikelihood in \
+             this run"
+        ),
+        "{err}"
+    );
+    // A header line that does not parse is refused with its line number.
+    let err = parse_point_stream("{\"stream_header\": {\"schema_version\": 3}}\n").unwrap_err();
+    assert!(err.starts_with("line 1: "), "{err}");
+}
+
+#[test]
+fn an_unknown_axis_and_a_resume_point_outside_the_design_are_refused_by_name() {
+    let mut unknown = request(NuisanceTreatment::HeldAtAnchor, 3, vec![]);
+    unknown.axes[0].coordinate = "w".into();
+    let err = run(&unknown, &quad, vec![0.0; 3]).unwrap_err();
+    assert_eq!(
+        err,
+        "axis coordinate \"w\" is not a model chart coordinate; available: [\"x\", \"y\", \"z\"]"
+    );
+    let req = request(NuisanceTreatment::HeldAtAnchor, 3, vec![]);
+    let full = run(&req, &quad, vec![0.0; 3]).unwrap();
+    let mut outside = full.points[0].clone();
+    outside.point_id = 7;
+    let err = explore_surface_with(
+        &req,
+        &SurfaceContext {
+            anchor_kind: "model".into(),
+            coordinate_labels: vec!["x".into(), "y".into(), "z".into()],
+            natural_parameter_names: vec!["x".into(), "y".into(), "z".into()],
+            anchor: vec![0.0; 3],
+            charts: vec!["identity".into(); 3],
+            evaluand_description: "analytic quadratic".into(),
+            gradient_objective: None,
+            objective_name: None,
+            random_effect_treatment: "none".into(),
+            objective: &quad,
+            blocks: None,
+            natural: &|c: &[f64]| Ok(c.to_vec()),
+            gradient: None,
+            metric: None,
+            metric_description: String::new(),
+        },
+        lineage(),
+        &ExploreOptions {
+            threads: None,
+            resume: vec![outside],
+            resume_header: Some(full.header.clone()),
+        },
+    )
+    .unwrap_err();
+    assert_eq!(err, "resume point 7 is outside this request's design");
+}
+
+#[test]
+fn a_confidence_set_with_no_successful_point_is_refused_and_a_design_minimum_is_named() {
+    let set = vec![SummarySpec::ProfileConfidenceSet {
+        evaluand: "nll".into(),
+        level: 0.95,
+    }];
+    let profiled = || NuisanceTreatment::Profiled {
+        profile: ProfilePolicy::default(),
+    };
+    // Four grid points, none at the origin: every point fails and no set can be read.
+    let err = run(
+        &request(profiled(), 4, set.clone()),
+        &only_at_origin,
+        vec![0.0; 3],
+    )
+    .unwrap_err();
+    assert_eq!(err, "no successful point: the confidence set is undefined");
+
+    // On a Sobol' design whose anchor (x = 0.9, objective 0.81) lies above the design's profile
+    // minimum, the reference is the design minimum, and the report says it may exceed the true one.
+    let mut r = sobol_request(6, 1, 3, 1);
+    r.nuisance_treatment = profiled();
+    r.summaries = set;
+    let out = run(&r, &quad, vec![0.9, 0.0, 0.0]).unwrap();
+    let SummaryResult::ProfileConfidenceSet {
+        points_in_set,
+        points_evaluated,
+        reference_minimum,
+        reference_minimum_source,
+        ..
+    } = &out.report.summaries[0]
+    else {
+        panic!("not a confidence set")
+    };
+    assert_eq!(
+        reference_minimum_source,
+        "design_minimum_may_exceed_true_minimum"
+    );
+    let values: Vec<f64> = out.points.iter().filter_map(|p| p.value).collect();
+    let min = values.iter().cloned().fold(f64::INFINITY, f64::min);
+    assert_eq!(*reference_minimum, min);
+    assert!(min < 0.81);
+    let threshold = 0.5 * chi_square_quantile(0.95, 1).unwrap();
+    assert_eq!(*points_evaluated, values.len());
+    assert_eq!(
+        *points_in_set,
+        values.iter().filter(|v| **v - min <= threshold).count()
+    );
+}
+
+type Gradient = dyn Fn(&[f64]) -> Result<Vec<f64>, String> + Sync;
+
+#[test]
+fn gradient_activity_needs_one_gradient_and_names_a_declared_objective() {
+    let natural = |c: &[f64]| Ok(c.to_vec());
+    let go = |nuisance: NuisanceTreatment, gradient: &Gradient, objective_name: Option<String>| {
+        let mut r = sobol_request(5, 1, 5, 1);
+        r.nuisance_treatment = nuisance;
+        r.summaries = vec![SummarySpec::GradientActivity {
+            evaluand: "nll".into(),
+        }];
+        let ctx = SurfaceContext {
+            anchor_kind: "model".into(),
+            coordinate_labels: vec!["x".into(), "y".into(), "z".into()],
+            natural_parameter_names: vec!["x".into(), "y".into(), "z".into()],
+            anchor: vec![0.0; 3],
+            charts: vec!["identity".into(); 3],
+            evaluand_description: "analytic".into(),
+            gradient_objective: objective_name,
+            objective_name: None,
+            random_effect_treatment: "none".into(),
+            objective: &quad,
+            blocks: None,
+            natural: &natural,
+            gradient: Some(gradient),
+            metric: None,
+            metric_description: String::new(),
+        };
+        explore_surface_with(&r, &ctx, lineage(), &ExploreOptions::default())
+    };
+    // A gradient that fails at every point leaves the matrix with no row.
+    let failing = |_: &[f64]| -> Result<Vec<f64>, String> { Err("no gradient here".into()) };
+    let err = go(NuisanceTreatment::HeldAtAnchor, &failing, None).unwrap_err();
+    assert_eq!(err, "no point has both an objective value and a gradient");
+    // A profiled surface of a declared objective names that objective and the envelope theorem.
+    let out = go(
+        NuisanceTreatment::Profiled {
+            profile: ProfilePolicy::default(),
+        },
+        &quad_gradient,
+        Some("AdaptiveGaussHermiteContinuous".into()),
+    )
+    .unwrap();
+    let SummaryResult::GradientActivity(g) = &out.report.summaries[0] else {
+        panic!("not a gradient activity")
+    };
+    assert!(
+        g.gradient.starts_with(
+            "axis components of the exact chart gradient of the observed \
+             AdaptiveGaussHermiteContinuous objective"
+        ) && g.gradient.contains("envelope theorem"),
+        "{}",
+        g.gradient
+    );
+    assert_eq!(g.points_used, g.points_total);
+}
+
+#[test]
+fn every_start_keeps_its_own_status_at_a_bound_short_of_convergence_or_failed() {
+    let profiled = |policy: ProfilePolicy, points: usize| {
+        request(
+            NuisanceTreatment::Profiled { profile: policy },
+            points,
+            vec![],
+        )
+    };
+    let high_z = ProfileStart {
+        label: "high_z".into(),
+        values: vec![nv("z", 2.0)],
+    };
+    // Both starts end on the declared bound z >= 0.5: each is `at_bound`, and they agree.
+    let out = run(
+        &profiled(
+            ProfilePolicy {
+                bounds: vec![ChartBound {
+                    coordinate: "z".into(),
+                    min: Some(0.5),
+                    max: None,
+                }],
+                extra_starts: vec![high_z.clone()],
+                ..ProfilePolicy::default()
+            },
+            3,
+        ),
+        &quad,
+        vec![0.0, 0.0, 1.0],
+    )
+    .unwrap();
+    for p in &out.points {
+        assert_eq!(p.status, PointStatus::ProfileAtBound);
+        let statuses: Vec<&str> = p.starts.iter().map(|s| s.status.as_str()).collect();
+        assert_eq!(statuses, ["at_bound", "at_bound"]);
+        let x = p.axis_values[0];
+        let expected = 0.19 * x * x + 0.5 * 3.0 * 0.25;
+        for s in &p.starts {
+            assert!((s.value.unwrap() - expected).abs() < 1e-6, "{x}: {s:?}");
+        }
+        assert_eq!(p.multi_start_disagreement, Some(false));
+    }
+
+    // One iteration from cold starts on the double well stops short at every start.
+    let out = run(
+        &profiled(
+            ProfilePolicy {
+                warm_start: false,
+                max_iterations: 1,
+                gradient_tolerance: 1e-12,
+                extra_starts: vec![start("left", -1.4)],
+                ..ProfilePolicy::default()
+            },
+            3,
+        ),
+        &wells,
+        vec![0.0, 0.5, 0.0],
+    )
+    .unwrap();
+    assert_eq!(out.report.denominators.profile_not_converged, 3);
+    for p in &out.points {
+        assert_eq!(p.status, PointStatus::ProfileNotConverged);
+        assert!(p.starts.iter().all(|s| s.status == "not_converged"));
+        // Neither converged, so the lower of the two is kept and no disagreement is claimed.
+        assert_eq!(p.multi_start_disagreement, Some(false));
+        assert_eq!(p.starts.iter().filter(|s| s.selected).count(), 1);
+    }
+
+    // Where every start fails, the point fails with the primary start's reason.
+    let out = run(
+        &profiled(
+            ProfilePolicy {
+                extra_starts: vec![high_z],
+                ..ProfilePolicy::default()
+            },
+            2,
+        ),
+        &only_at_origin,
+        vec![0.0; 3],
+    )
+    .unwrap();
+    assert_eq!(out.report.denominators.failed, 2);
+    for p in &out.points {
+        assert_eq!(p.status, PointStatus::EvaluationFailed);
+        assert!(p
+            .starts
+            .iter()
+            .all(|s| s.status == "evaluation_failed" && !s.selected));
+        assert!(p.failure.as_deref().unwrap().contains("synthetic support"));
+    }
+}
