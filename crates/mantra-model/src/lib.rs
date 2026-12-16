@@ -12555,6 +12555,108 @@ matrix_exponential_values family instead (see issue #37)"
         )
     }
 
+    /// The tape of [`Self::ode_tape_forward_indexed`] as a scalar program (issue #425): what a
+    /// walk over the first-order fixed carrier of `width` coordinates computes from the leaves,
+    /// recorded by running that walk over a carrier of recorded numbers, so the program's
+    /// operations are the carrier's own in the walk's order.
+    ///
+    /// A leaf is `width + 1` inputs, its value and then its derivatives; the inputs are the
+    /// fixed leaves, the random effects and the states in [`Self::ode_tape_leaf_ids`]'s order,
+    /// and `fixed`, `random` and `state` are the evaluation recorded, laid out the same way.
+    /// The outputs are each compartment's derivative, `width + 1` numbers likewise, with the
+    /// values the recorded evaluation gave.
+    ///
+    /// The program is the branch of the tape this evaluation took: each place the walk decides
+    /// by a value (a `select`, a logarithm's or a power's domain, a result that is not finite)
+    /// is a guard, and where one fails the walk itself is what answers. A tape the recording
+    /// does not cover (an operation whose carrier rule reads its argument's value, an error of
+    /// the walk at this evaluation) is refused by name.
+    pub fn ode_tape_record(
+        &self,
+        width: usize,
+        fixed: &[f64],
+        random: &[f64],
+        state: &[f64],
+    ) -> std::result::Result<
+        (lanes::recorded::ScalarProgram, Vec<f64>),
+        lanes::recorded::RecordingRefusal,
+    > {
+        use fixed_jet::RecordedTapeJet;
+        use lanes::recorded::{record, refuse_recording, Recorded, RecordingRefusal};
+        let CompiledComponent::GenericOde(kernel) = &self.kernel else {
+            return Err(RecordingRefusal::Source(
+                "ode_tape_record requires a generic_ode component".into(),
+            ));
+        };
+        let entries = width + 1;
+        let counts = [
+            kernel.tape.fixed_leaves.len(),
+            kernel.tape.random_leaves.len(),
+            kernel.tape.state_leaves.len(),
+        ];
+        for (given, count) in [fixed, random, state].iter().zip(counts) {
+            if given.len() != count * entries {
+                return Err(RecordingRefusal::Source(format!(
+                    "{} leaf entries were given where the tape reads {count} leaves of {entries}",
+                    given.len()
+                )));
+            }
+        }
+        fn walk<const N: usize>(
+            tape: &GenericOdeTape,
+            counts: [usize; 3],
+            inputs: &[Recorded],
+        ) -> Vec<Recorded> {
+            // `as_chunks::<{N + 1}>` needs an expression in a const argument, which is not stable.
+            #[allow(clippy::chunks_exact_to_as_chunks)]
+            let mut leaves = inputs.chunks_exact(N + 1).map(|leaf| {
+                RecordedTapeJet::<N>(FirstOrderFixed {
+                    value: leaf[0],
+                    derivatives: std::array::from_fn(|coordinate| leaf[1 + coordinate]),
+                })
+            });
+            let [fixed, random, state] =
+                counts.map(|count| leaves.by_ref().take(count).collect::<Vec<_>>());
+            let mut scratch =
+                vec![<RecordedTapeJet<N> as DualNumber>::constant(0.0, N); tape.ops.len()];
+            if let Err(error) = execute_tape_ops_in_range(
+                &tape.ops,
+                &tape.select_branch_starts,
+                0..tape.ops.len(),
+                None,
+                N,
+                TapeLeaves::Slices {
+                    fixed: &fixed,
+                    random: &random,
+                    state: &state,
+                },
+                &mut scratch,
+                &mut run_every_op,
+            ) {
+                refuse_recording(error.to_string());
+                return Vec::new();
+            }
+            tape.output_slot
+                .iter()
+                .flat_map(|&slot| {
+                    std::iter::once(scratch[slot].0.value).chain(scratch[slot].0.derivatives)
+                })
+                .collect()
+        }
+        let inputs = [fixed, random, state].concat();
+        macro_rules! at_width {
+            ($($n:literal)*) => {
+                match width {
+                    $($n => record(&inputs, |inputs| walk::<$n>(&kernel.tape, counts, inputs)),)*
+                    _ => Err(RecordingRefusal::Source(format!(
+                        "{width} derivative coordinates exceed the widest recorded carrier"
+                    ))),
+                }
+            };
+        }
+        at_width!(0 1 2 3 4 5 6 7 8 9 10 11 12)
+    }
+
     /// What compilation proved about a `generic_ode` component's dependence on its state (issue
     /// #139); `None` for any other component kind.
     pub fn generic_ode_affine_state(&self) -> Option<&AffineStateAnalysis> {
@@ -13122,6 +13224,19 @@ pub trait DualNumber: Clone {
     fn add_scalar_owned(self, c: f64) -> Self {
         let dimension = self.dimension();
         self.add_owned(&Self::constant(c, dimension))
+    }
+
+    /// `self` to the power `exponent`, as the tape's `pow` evaluates it. The branches of
+    /// [`pow_dual`] read the operands' values; a carrier whose values host code cannot read (a
+    /// recording, issue #425) takes them as guards here.
+    fn pow_owned(self, exponent: Self) -> Result<Self> {
+        pow_dual(self, exponent)
+    }
+
+    /// Whether a `select`'s condition holds between two evaluated operands: the one read of a
+    /// value the tape walk itself makes.
+    fn comparison_holds(comparison: SelectComparison, lhs: &Self, rhs: &Self) -> bool {
+        comparison.holds(lhs.value(), rhs.value())
     }
 
     /// What two values of this carrier must share to be two lanes of one lane carrier
@@ -16127,7 +16242,10 @@ fn execute_tape_op<T: DualNumber>(
         TapeOp::Sqrt(a) => dup(&scratch[*a]).sqrt_owned()?,
         TapeOp::Abs(a) => dup(&scratch[*a]).abs_owned(),
         TapeOp::Negate(a) => dup(&scratch[*a]).scale_owned(-1.0),
-        TapeOp::Pow(base, exponent) => pow_dual(dup(&scratch[*base]), dup(&scratch[*exponent]))?,
+        TapeOp::Pow(base, exponent) => {
+            let base = dup(&scratch[*base]);
+            base.pow_owned(dup(&scratch[*exponent]))?
+        }
         TapeOp::Softplus(a) => softplus_dual(dup(&scratch[*a]))?,
         // `Relu`'s `max` against a literal 0 isn't an add/subtract, so `add_scalar_owned` doesn't
         // apply; left as a genuine dense-vs-graded `max_owned` (issue #123 didn't add a
@@ -16260,7 +16378,7 @@ fn execute_tape_ops_in_range<T: DualNumber>(
             else {
                 unreachable!("select_branch_starts only ever maps to a Select op's own slot")
             };
-            let holds = cmp.holds(scratch[*lhs].value(), scratch[*rhs].value());
+            let holds = T::comparison_holds(*cmp, &scratch[*lhs], &scratch[*rhs]);
             let (chosen_range, value_slot) = if holds {
                 (then_range.clone(), *then_value_slot)
             } else {

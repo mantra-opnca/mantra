@@ -967,6 +967,211 @@ impl<const N: usize> DualNumber for FirstOrderFixed<N> {
     }
 }
 
+/// The tape's number over a recording (issue #425): the first-order carrier's own operations,
+/// recorded. What the `f64` carrier decides by reading a value (a logarithm's domain, a power's
+/// base, a `select`, a result that is not finite) is decided here by a mask of the recording,
+/// which guards it; an operation whose rule is written on the value itself (the trigonometric
+/// and special functions, the square root, `abs`, `min`, `max`) refuses the recording by name,
+/// and so does every other read of a value, so no program holds a decision it does not guard.
+#[derive(Debug, Clone, Copy)]
+pub struct RecordedTapeJet<const N: usize>(
+    pub FirstOrderFixed<N, crate::lanes::recorded::Recorded>,
+);
+
+impl<const N: usize> DualNumber for RecordedTapeJet<N> {
+    fn constant(value: f64, dimension: usize) -> Self {
+        assert!(
+            dimension == N || dimension == 0,
+            "FirstOrderFixed<{N}> width mismatch (asked for {dimension})"
+        );
+        Self(FirstOrderFixed {
+            value: LaneScalar::splat(value),
+            derivatives: [LaneScalar::splat(0.0); N],
+        })
+    }
+
+    fn duplicate_into(&self, _buffer: Self) -> Self {
+        *self
+    }
+
+    fn gradient_vector(&self) -> Vec<f64> {
+        self.unrecorded("a gradient read");
+        self.0
+            .derivatives
+            .iter()
+            .map(|entry| entry.recorded_value())
+            .collect()
+    }
+
+    fn value(&self) -> f64 {
+        self.unrecorded("a value read");
+        self.0.value.recorded_value()
+    }
+
+    fn dimension(&self) -> usize {
+        N
+    }
+
+    fn add(&self, other: &Self) -> Self {
+        (*self).add_owned(other)
+    }
+
+    fn subtract(&self, other: &Self) -> Self {
+        (*self).subtract_owned(other)
+    }
+
+    fn multiply(&self, other: &Self) -> Self {
+        (*self).multiply_owned(other)
+    }
+
+    fn divide(&self, other: &Self) -> Self {
+        (*self).divide_owned(other)
+    }
+
+    fn scale(&self, factor: f64) -> Self {
+        (*self).scale_owned(factor)
+    }
+
+    fn exp(&self) -> Self {
+        (*self).exp_owned()
+    }
+
+    fn log(&self) -> Result<Self> {
+        (*self).log_owned()
+    }
+
+    fn sin(&self) -> Self {
+        self.unrecorded("sin")
+    }
+
+    fn cos(&self) -> Self {
+        self.unrecorded("cos")
+    }
+
+    fn asin(&self) -> Result<Self> {
+        Ok(self.unrecorded("asin"))
+    }
+
+    fn atan(&self) -> Self {
+        self.unrecorded("atan")
+    }
+
+    fn sqrt(&self) -> Result<Self> {
+        Ok(self.unrecorded("sqrt"))
+    }
+
+    fn abs(&self) -> Self {
+        self.unrecorded("abs")
+    }
+
+    fn lgamma(&self) -> Result<Self> {
+        Ok(self.unrecorded("lgamma"))
+    }
+
+    fn digamma(&self) -> Result<Self> {
+        Ok(self.unrecorded("digamma"))
+    }
+
+    fn special_unary(&self, _op: SpecialUnary) -> Result<Self> {
+        Ok(self.unrecorded("a special function"))
+    }
+
+    fn min(&self, _other: &Self) -> Self {
+        self.unrecorded("min")
+    }
+
+    fn max(&self, _other: &Self) -> Self {
+        self.unrecorded("max")
+    }
+
+    fn is_finite(&self) -> bool {
+        self.0.jet_is_finite().all()
+    }
+
+    fn derivative_order(&self) -> usize {
+        1
+    }
+
+    fn has_derivatives(&self) -> bool {
+        self.unrecorded("a test for derivatives");
+        true
+    }
+
+    fn add_owned(self, other: &Self) -> Self {
+        Self(self.0.jet_add(&other.0))
+    }
+
+    fn subtract_owned(self, other: &Self) -> Self {
+        Self(self.0.jet_subtract(&other.0))
+    }
+
+    fn multiply_owned(self, other: &Self) -> Self {
+        Self(self.0.jet_multiply(&other.0))
+    }
+
+    fn divide_owned(self, other: &Self) -> Self {
+        Self(self.0.jet_divide(&other.0))
+    }
+
+    fn scale_owned(self, factor: f64) -> Self {
+        Self(self.0.jet_scale(LaneScalar::splat(factor)))
+    }
+
+    fn exp_owned(self) -> Self {
+        Self(self.0.jet_exp())
+    }
+
+    fn log_owned(self) -> Result<Self> {
+        if self.0.value.at_most(LaneScalar::splat(0.0)).all() {
+            return Err(crate::log_of_a_non_positive_value());
+        }
+        Ok(Self(self.0.jet_log()))
+    }
+
+    // `pow_dual`'s first branch, the base positive. Its others read whether the operands carry
+    // derivatives and the exponent's fraction, and are left to the walk.
+    fn pow_owned(self, exponent: Self) -> Result<Self> {
+        let zero: crate::lanes::recorded::Recorded = LaneScalar::splat(0.0);
+        if zero.less_than(self.0.value).all() {
+            return Ok(exponent.multiply_owned(&self.log()?).exp_owned());
+        }
+        Ok(self.unrecorded("a power of a base that is not positive"))
+    }
+
+    fn comparison_holds(comparison: crate::SelectComparison, lhs: &Self, rhs: &Self) -> bool {
+        match comparison {
+            crate::SelectComparison::Eq => lhs.0.value.equals(rhs.0.value),
+            crate::SelectComparison::Gt => rhs.0.value.less_than(lhs.0.value),
+            crate::SelectComparison::Ge => rhs.0.value.at_most(lhs.0.value),
+        }
+        .all()
+    }
+
+    // A constant's derivatives are zero, so only the value moves (as in `ForwardValue`).
+    fn add_scalar_owned(mut self, c: f64) -> Self {
+        self.0.value += LaneScalar::splat(c);
+        self
+    }
+
+    fn is_positive_zero(&self) -> bool {
+        self.unrecorded("a test for positive zero");
+        false
+    }
+
+    fn add_positive_zero_owned(self) -> Self {
+        Self(self.0.jet_add_positive_zero())
+    }
+}
+
+impl<const N: usize> RecordedTapeJet<N> {
+    /// Refuses the recording in progress: `what` is not an operation of the program. Returns
+    /// `self`, a number of the right shape that no program will hold.
+    fn unrecorded(&self, what: &str) -> Self {
+        crate::lanes::recorded::refuse_recording(format!("the tape's {what} is not recorded"));
+        *self
+    }
+}
+
 /// The lane forms of the two carriers: `L` evaluations side by side, each lane the scalar
 /// carrier's arithmetic (`lanes_match_the_scalar_carrier_bit_for_bit`).
 macro_rules! lane_carrier {
