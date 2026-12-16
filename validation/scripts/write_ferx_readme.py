@@ -330,7 +330,7 @@ if iov_diag_path.exists():
                    "mode tolerance, so it was mode-solve noise divided by the step. The default now differences `log det H_xx` along `(e_c, dx_hat/dtheta_c)` with no re-solve, which leaves the mode tolerance only as a fixed bias of the base point: "
                    "it agrees with MANTRA's objective finite difference to 2.3e-6 or better at every step tried (1e-5 to 1e-3, default mode tolerance) on all three cases (issue #257, fixed). "
                    "On `warfarin_iov_bloq` MANTRA's gradient agrees with its own objective's "
-                   "finite difference to rounding at every setting while FeRx's chart difference is 3.5e-4 away: that gap is FeRx's censored CDF (known finding `ferx-censored-normal-cdf-erf-polynomial`).\n")
+                   "finite difference to rounding at every setting. At the old FeRx pin its chart difference was 3.5e-4 away, which was FeRx's censored CDF (then the known finding `ferx-censored-normal-cdf-erf-polynomial`, resolved upstream by the 2026-12-16 repin; the table above is the current pin's).\n")
 
 cal_section = st2.calibration_section(ferx, md)
 ms_section = st2.multistart_section(ferx, md)
@@ -507,9 +507,9 @@ solver-tolerance floor (default `rtol`), which FeRx's different integrator does 
 
 MANTRA's built-in censored contribution (`-ln Phi(z)`) uses the tail-stable `ln Phi` of the `log_ndtr` leaf since issue #249; before that it was an
 Abramowitz-Stegun 7.1.26 polynomial with no tail branch (a MANTRA finding, now fixed). Its Q error against the oracle is at rounding level in every row above.
-FeRx's `log_normal_cdf` takes ln of `0.5 (1 + erf(z/sqrt 2))` with the same A&S 7.1.26 erf for z > -5 and only switches to a Mills asymptotic below that,
-so the remaining disagreement is FeRx's approximation error. A replica of that `normal_cdf` against a 60-digit oracle (the censored tolerances admit it where z is
-moderate; the points where it exceeds them are the known finding `ferx-censored-normal-cdf-erf-polynomial`):
+At the old pin (`4a9510fe`) FeRx's `log_normal_cdf` took ln of `0.5 (1 + erf(z/sqrt 2))` with the same A&S 7.1.26 erf for z > -5, and nine gated cells failed on its
+approximation error (the known finding `ferx-censored-normal-cdf-erf-polynomial`). At the 2026-12-16 repin (`f636379f`) every one of those cells passes and the finding was
+removed (`known_findings.json`, `_resolved`). The table below is a replica of the old `normal_cdf` against a 60-digit oracle, kept as the record of that finding:
 
 {cdf_tbl}
 

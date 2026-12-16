@@ -203,8 +203,8 @@ def conclusions_section(ferx: Path, md) -> str:
         cells = json.loads(ms.read_text())["cells"]
         bits = "; ".join(f"`{c['case']}` {c['tool']} `{c['optimizer'].replace('+native_n_starts_', '+n_starts=')}` {c['outcomes'].get('best', 0)}/{c['n']} best" for c in cells)
         out.append(f"**Robustness to the start.** Shared grid, best terminal objective per case: {bits}. The other outcomes (not converged, failed, worse mode) are in the multi-start table.")
-    out.append("**Differs scientifically.** (1) FeRx's censored CDF is the A&S erf polynomial for z > -5, so its BLQ objective, score and Hessian carry up to ~1e-3 nats of approximation error on a moderate-z record; "
-               "MANTRA's built-in censored term is tail-stable (issue #249, fixed). (2) FeRx's cold-start conditional mode can land in a worse basin and still report converged (`warfarin_ss_prehistory`). "
+    out.append("**Differs scientifically.** (1) At the old pin FeRx's censored CDF was the A&S erf polynomial for z > -5, so its BLQ objective, score and Hessian carried up to ~1e-3 nats of approximation error on a moderate-z record; "
+               "at the 2026-12-16 repin those cells agree. MANTRA's built-in censored term is tail-stable (issue #249, fixed). (2) FeRx's cold-start conditional mode can land in a worse basin and still report converged (`warfarin_ss_prehistory`). "
                "(3) MANTRA's default `bdf` `generic_ode` higher-order population gradient is less accurate than `tsit45` on Michaelis-Menten. (4) MANTRA's occasion fixed-effect SEs use the latent = 0 convention, so they undercover (calibration flags). "
                "(5) On the Michaelis-Menten ODE case FeRx's simulator departs from its own prediction at small concentrations (generator-consistency table), so the FeRx-generated cells of that scenario measure the "
                "simulator as much as the estimators. (6) MANTRA's default `rtr` is path-dependent on near-unidentified models (issue #61, #115 comments).")

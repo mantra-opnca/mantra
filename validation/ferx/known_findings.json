@@ -64,62 +64,14 @@
         "mantra"
       ],
       "summary": "With MANTRA's shipped generic_ode policy (bdf, auto = tsit45 with a bdf fallback at second order; issue #251) the conditional mode, Q, score, Hessian and the objective match the tsit45-everywhere arm exactly, but the population gradient differs from FeRx by up to 2.3e-2 absolute (4.8e-3 relative). The gradient needs the third/fourth-order solve as well as the second-order one: swapping both to tsit45 reproduces the tsit45-everywhere gradient to the last digit, either one alone leaves the 4.7e-3 error, and value-only and first-order are irrelevant (validation/generic_ode_stepper_default/README.md). The default keeps bdf at higher order by decision: auto there costs about 60% more fit wall time (80 to 129 s on mm_oral_ode, 62 to 103 s on warfarin) with no change in the fitted optimum. --generic-ode-solver-higher-order auto closes the gap. The gated tsit45 arm (mm_oral_ode) passes."
-    },
+    }
+  ],
+  "_resolved": [
     {
       "id": "ferx-censored-normal-cdf-erf-polynomial",
-      "targets": [
-        {
-          "case": "warfarin_bloq_f25",
-          "points": [
-            "perturbed_eta0"
-          ],
-          "quantities": [
-            "hessian",
-            "score"
-          ]
-        },
-        {
-          "case": "warfarin_bloq_f40",
-          "points": [
-            "perturbed_eta0"
-          ],
-          "quantities": [
-            "hessian",
-            "score"
-          ]
-        },
-        {
-          "case": "warfarin_iov_bloq",
-          "points": [
-            "init_eta0"
-          ],
-          "quantities": [
-            "hessian",
-            "q_at_eta",
-            "score"
-          ]
-        },
-        {
-          "case": "warfarin_iov_bloq",
-          "points": [
-            "init_mode"
-          ],
-          "quantities": [
-            "population_gradient",
-            "observed_negative_hessian"
-          ]
-        }
-      ],
-      "quantities": [
-        "q_at_eta",
-        "score",
-        "hessian"
-      ],
-      "pair": [
-        "ferx",
-        "mantra"
-      ],
-      "summary": "FeRx scores a left-censored record with `log_normal_cdf` (src/stats/special.rs), which for z > -5 takes ln of `0.5 (1 + erf(z/sqrt 2))` with `erf` the Abramowitz-Stegun 7.1.26 polynomial (absolute error up to 1.5e-7 in erf, ~7.5e-8 in Phi), and only below z = -5 switches to a Mills asymptotic. Phi's relative error is therefore ~1e-3 at z = -3 and tens of percent approaching z = -5, so a censored record whose prediction sits several SDs above the LLOQ carries an error of up to ~1e-3 nats in FeRx's Q and a larger one in its finite-difference score and Hessian. MANTRA's built-in censored contribution has used the tail-stable `ln Phi` since issue #249 (error vs a 60-digit oracle <= 5e-15 in Q, reports/bloq_oracle.json, gated by verify_ferx_report.py); the cells listed here are the points where FeRx's approximation error exceeds the declared censored tolerance (which admits it where z is moderate). Before #249 the same cells were a MANTRA finding (its own A&S 7.1.26 CDF with no tail branch; Q off by up to 1.1e-4 relative at eta = 0, and a conditional-mode search that reported converged = false on `warfarin_iov_bloq`); that defect is fixed and its entry removed. The same CDF carries into the occasion population derivatives of `warfarin_iov_bloq` at `init_mode` (all gradient coordinates off by up to 3.5e-4 and the Hessian by up to 1.5%), and this residual does not move with MANTRA's log-determinant candidate, step or mode tolerance (reports/iov_gradient_diagnostic.json), so it is FeRx's objective, not MANTRA's gradient."
+      "pinned_at": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+      "no_longer_fails_at": "f636379f79c2bef4b3bb3b6c4d815a15f93290cb",
+      "summary": "At the old pin FeRx scored a left-censored record through an Abramowitz-Stegun 7.1.26 erf polynomial for z > -5, and nine gated cells of warfarin_bloq_f25, warfarin_bloq_f40 and warfarin_iov_bloq failed on it. At the repin every one of them passes (Q at eta agrees to 1e-11 or better), so the finding was removed, as the verifier requires of a finding that no longer fails."
     }
   ]
 }
