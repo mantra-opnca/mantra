@@ -1773,6 +1773,7 @@ dependencies = [
 name = "mantra-authoring"
 version = "0.1.0"
 dependencies = [
+ "mantra-exec",
  "mantra-manifolds",
  "mantra-model",
  "mantra-types",

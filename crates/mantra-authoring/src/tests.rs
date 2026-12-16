@@ -992,35 +992,16 @@ fn rename_round_trips_over_the_example_library() {
 fn round_trip_every_rename(
     files: impl IntoIterator<Item = std::path::PathBuf>,
 ) -> (Vec<String>, usize) {
-    // Each package is independent: they are shared out over threads and the failures sorted, so
-    // the result does not depend on the order they ran in (the test stays in the check tier).
+    // Each package is independent: they are shared out over the execution layer's outer axis and
+    // the failures sorted, so the result does not depend on the order they ran in (the test stays
+    // in the check tier).
     let files: Vec<std::path::PathBuf> = files.into_iter().collect();
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let (mut failures, renames) = std::thread::scope(|scope| {
-        let handles: Vec<_> = (0..threads)
-            .map(|_| {
-                scope.spawn(|| {
-                    let (mut failures, mut renames) = (Vec::new(), 0);
-                    loop {
-                        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        let Some(file) = files.get(i) else { break };
-                        let (f, n) = round_trip_files(std::slice::from_ref(file));
-                        failures.extend(f);
-                        renames += n;
-                    }
-                    (failures, renames)
-                })
-            })
-            .collect();
-        handles.into_iter().map(|h| h.join().unwrap()).fold(
-            (Vec::new(), 0),
-            |(mut f, n), (part, m)| {
-                f.extend(part);
-                (f, n + m)
-            },
-        )
-    });
+    let parts = mantra_exec::map_outer_items(mantra_exec::Axis::Candidate, None, &files, |file| {
+        round_trip_files(std::slice::from_ref(file))
+    })
+    .unwrap();
+    let renames = parts.iter().map(|(_, n)| n).sum();
+    let mut failures: Vec<String> = parts.into_iter().flat_map(|(f, _)| f).collect();
     failures.sort();
     (failures, renames)
 }
