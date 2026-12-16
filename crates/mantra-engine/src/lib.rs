@@ -3282,6 +3282,31 @@ pub fn simulate_subject_with_directional_sensitivities(
         model,
         "simulate_subject_with_directional_sensitivities",
     )?;
+    // A direction is a tangent of the joint `[fixed; eta]` coordinate: one of another length is
+    // refused by name, never indexed past its end.
+    let joint = model.fixed_parameter_ids.len() + model.eta_ids.len();
+    if eta.len() != model.eta_ids.len() {
+        return Err(MantraError::Validation(format!(
+            "simulate_subject_with_directional_sensitivities: {} random-effect values for the \
+             model's {}",
+            eta.len(),
+            model.eta_ids.len()
+        )));
+    }
+    if let Some((j, direction)) = directions
+        .iter()
+        .enumerate()
+        .find(|(_, d)| d.len() != joint)
+    {
+        return Err(MantraError::Validation(format!(
+            "simulate_subject_with_directional_sensitivities: direction {j} has {} entries; a \
+             direction is a tangent of the joint coordinate (the {} fixed parameters, then the \
+             {} random effects), {joint} entries",
+            direction.len(),
+            model.fixed_parameter_ids.len(),
+            model.eta_ids.len()
+        )));
+    }
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {
             let (fixed, random) = ode::seed_fixed_and_random_directional(model, eta, directions);

@@ -487,3 +487,41 @@ fn a_job_at_another_site_is_what_the_site_says_until_its_exit_record_is_here() {
         assert_eq!(job_state(files), *expected, "row {index}");
     }
 }
+
+/// A population search's events and a library stage are kept as the latest of each (issue #417):
+/// a generation, a run's stop and a polish all replace the search line, and a stage names the
+/// work inside the current phase, without touching the iteration window.
+#[test]
+fn the_progress_tail_keeps_the_latest_search_event_and_stage() {
+    let mut tail = ProgressTail::new(2);
+    let mut stage = event(EventKind::StageStarted, 1, Status::Running);
+    stage.stage = Some("multistart".into());
+    let generation = event(EventKind::SearchGeneration, 2, Status::Running);
+    let stopped = event(EventKind::SearchStopped, 3, Status::Running);
+    let polish = event(EventKind::PolishStarted, 4, Status::Running);
+    let mut lines = String::new();
+    for e in [&stage, &generation] {
+        lines += &serde_json::to_string(e).unwrap();
+        lines += "\n";
+    }
+    assert_eq!(tail.feed(lines.as_bytes()), 2);
+    assert_eq!(tail.latest_stage.as_deref(), Some("multistart"));
+    assert_eq!(
+        tail.latest_search.as_ref().map(|e| e.event),
+        Some(EventKind::SearchGeneration)
+    );
+    for (e, kind) in [
+        (&stopped, EventKind::SearchStopped),
+        (&polish, EventKind::PolishStarted),
+    ] {
+        tail.feed(format!("{}\n", serde_json::to_string(e).unwrap()).as_bytes());
+        assert_eq!(tail.latest_search.as_ref().map(|e| e.event), Some(kind));
+    }
+    // A later stage replaces the earlier one; none of this counts as an iteration.
+    let mut next = event(EventKind::StageStarted, 5, Status::Running);
+    next.stage = Some("polish".into());
+    tail.feed(format!("{}\n", serde_json::to_string(&next).unwrap()).as_bytes());
+    assert_eq!(tail.latest_stage.as_deref(), Some("polish"));
+    assert_eq!(tail.iterations_seen, 0);
+    assert_eq!(tail.status(), Status::Running);
+}

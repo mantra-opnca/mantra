@@ -193,7 +193,7 @@ fn record_row<'a>(app: &App, event: &ProgressEvent) -> Row<'a> {
         EventKind::RunPartial => "run partial",
         EventKind::RunFailed => "run failed",
         EventKind::SearchGeneration => "generation",
-        EventKind::SearchStopped => "search run stopped",
+        EventKind::SearchStopped => "search stopped",
         EventKind::PolishStarted => "polish started",
         EventKind::StageStarted => "stage",
     };

@@ -381,6 +381,36 @@ fn the_monitor_table_names_every_progress_record_kind_and_a_remote_supervisor() 
             "run failed",
             "stopped",
         ),
+        // A population search's events and a library stage (issue #417), each in its own words
+        // (the details column is cut at the table's width).
+        (
+            "search_generation",
+            "running",
+            ",\"search\":{\"restart\":1,\"generation\":7,\"best\":12.5,\"finite\":30,\"failed\":2}",
+            "generation",
+            "run 2 generation 7 best 12.5000",
+        ),
+        (
+            "search_stopped",
+            "running",
+            ",\"search\":{\"restart\":0},\"message\":\"no improvement\"",
+            "search stopped",
+            "run 1 stopped: no improvement",
+        ),
+        (
+            "polish_started",
+            "running",
+            ",\"search\":{\"polish\":2,\"polishes\":3}",
+            "polish started",
+            "polish 2 of 3",
+        ),
+        (
+            "stage_started",
+            "running",
+            ",\"stage\":\"uncertainty\"",
+            "stage",
+            "uncertainty",
+        ),
     ];
     // The table shows the last six rows of what it holds: two batches.
     for batch in kinds.chunks(5) {
@@ -402,6 +432,33 @@ fn the_monitor_table_names_every_progress_record_kind_and_a_remote_supervisor() 
             );
         }
     }
+
+    // The inspector names the latest stage and the latest search event, in the table's words.
+    let tail = &mut app.opened[0].progress_mut().unwrap().tail;
+    tail.latest_stage = Some("multistart".into());
+    tail.latest_search = Some(
+        serde_json::from_str(&progress_line(
+            30,
+            "polish_started",
+            "running",
+            ",\"search\":{\"polish\":1,\"polishes\":4}",
+        ))
+        .unwrap(),
+    );
+    let text = mantra_tui::views::monitor::inspector_lines(&app)
+        .iter()
+        .map(|l| l.to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        text.contains("stage") && text.contains("multistart"),
+        "{text}"
+    );
+    assert!(
+        text.lines()
+            .any(|l| l.contains("search") && l.contains("polish 1 of 4")),
+        "{text}"
+    );
     remove(&dir);
 }
 

@@ -842,3 +842,230 @@ fn a_design_grid_kept_by_dose_is_a_surface_over_dose_and_a_searched_time() {
         "the grid comparator kept no grid by dose: run the search with `comparators.dose_axis`"
     );
 }
+
+/// Every state a point or a candidate can be in is a sample of its own kind, named (issue #432):
+/// a profile that did not converge and a point read where a mode search stopped short are drawn
+/// at their value and counted in a note; a point with no value is a hole; a point short of an
+/// axis is refused. A failed candidate is a hole with its reason (or the words for none), an
+/// unevaluable criterion a hole with its own, an infeasible candidate is drawn and counted.
+#[test]
+fn every_point_and_candidate_state_is_drawn_and_named() {
+    let (report, mut points) = exploration();
+    points[0].status = mantra_explore::PointStatus::ProfileNotConverged;
+    points[1].unconverged_blocks = vec!["s01".into()];
+    points[2].value = None;
+    let source = exploration_surface(&report, &points).unwrap();
+    assert_eq!(
+        source.samples[0].producer_state.as_deref(),
+        Some("profile_not_converged")
+    );
+    assert!(matches!(source.samples[0].state, SampleState::Finite(_)));
+    assert_eq!(
+        source.samples[1].producer_state.as_deref(),
+        Some("unconverged_blocks")
+    );
+    assert_eq!(source.samples[2].state, SampleState::Missing);
+    for note in [
+        "1 profiles that did not converge, drawn at the value they reached",
+        "1 points read where a conditional-mode search stopped short",
+    ] {
+        assert!(source.notes.iter().any(|n| n == note), "{:?}", source.notes);
+    }
+    points[3].axis_values.truncate(1);
+    assert_eq!(
+        exploration_surface(&report, &points).unwrap_err(),
+        "point 3 has 1 axis values for 2 axes"
+    );
+
+    let mut report = decision();
+    let grid = report.grid.clone().unwrap();
+    let at = |index: usize| grid.coordinates(index);
+    // The candidates drawn with heavy held at 200 (its axis value 1).
+    let drawn: Vec<usize> = (0..report.candidates.len())
+        .filter(|&i| at(i)[2] == 1)
+        .collect();
+    let (failed, silent, unevaluable, infeasible) = (drawn[0], drawn[1], drawn[2], drawn[3]);
+    report.candidates[failed].status = mantra_design::CandidateStatus::Failed;
+    report.candidates[failed].failure = Some("the scenario did not materialize".into());
+    report.candidates[silent].status = mantra_design::CandidateStatus::Failed;
+    report.candidates[silent].failure = None;
+    let criterion = &mut report.candidates[unevaluable].criteria[0];
+    criterion.value = None;
+    criterion.not_evaluable = Some("every realisation failed".into());
+    report.candidates[infeasible].feasible = false;
+    let source = decision_surface(
+        &report,
+        "auc",
+        "dose",
+        "interval",
+        None,
+        &[("heavy".into(), 200.0)],
+    )
+    .unwrap();
+    let state = |index: usize| {
+        source
+            .samples
+            .iter()
+            .find(|s| s.id == format!("candidate {index}"))
+            .unwrap()
+    };
+    assert_eq!(
+        state(failed).state,
+        SampleState::Failed("the scenario did not materialize".into())
+    );
+    assert_eq!(
+        state(silent).state,
+        SampleState::Failed("the candidate failed".into())
+    );
+    assert_eq!(
+        state(unevaluable).state,
+        SampleState::Failed("every realisation failed".into())
+    );
+    assert_eq!(
+        state(infeasible).producer_state.as_deref(),
+        Some("infeasible")
+    );
+    assert!(source
+        .notes
+        .iter()
+        .any(|n| n == "1 candidates break a hard constraint, drawn at their value"));
+    // A missing value with no reason is a hole, never a zero.
+    report.candidates[unevaluable].criteria[0].not_evaluable = None;
+    let source = decision_surface(
+        &report,
+        "auc",
+        "dose",
+        "interval",
+        None,
+        &[("heavy".into(), 200.0)],
+    )
+    .unwrap();
+    assert_eq!(
+        source
+            .samples
+            .iter()
+            .find(|s| s.id == format!("candidate {unevaluable}"))
+            .unwrap()
+            .state,
+        SampleState::Missing
+    );
+    assert_eq!(
+        decision_surface(&report, "auc", "dose[x]", "interval", None, &[]).unwrap_err(),
+        "`dose[x]` is not `decision` or `decision[slot]`"
+    );
+}
+
+/// A kept grid's every cell state is its own kind of hole, and every name a caller can get wrong
+/// is refused in words that say what to write instead (issue #432). Fails under: a non-finite
+/// value drawn as a height, an infeasible or unevaluable design drawn or merged with an
+/// out-of-order selection, an ambiguous sample name resolved to either group.
+#[test]
+fn a_design_grid_s_cell_states_and_name_refusals_are_each_named() {
+    use mantra_design::sampling::SamplingGridState;
+    let mut report = sampling_design(true);
+    let comparison = report
+        .search
+        .as_mut()
+        .unwrap()
+        .grid_comparator
+        .as_mut()
+        .unwrap();
+    let grid = comparison.grid.as_mut().unwrap();
+    let mid = grid.axes[1].values[3];
+    let kept: Vec<usize> = grid.candidates.iter().map(|c| c.index).collect();
+    // Three kept designs at the held mid time, each given another state.
+    let at_mid: Vec<usize> = kept
+        .iter()
+        .copied()
+        .filter(|&i| grid.axes[1].values[grid.coordinates(i)[1]] == mid)
+        .collect();
+    let states = [
+        SamplingGridState::Evaluated { value: f64::NAN },
+        SamplingGridState::Infeasible {
+            reason: "two samples closer than the spacing".into(),
+        },
+        SamplingGridState::NotEvaluable {
+            reason: "the information is singular".into(),
+        },
+    ];
+    for (index, state) in at_mid.iter().zip(states) {
+        grid.candidates
+            .iter_mut()
+            .find(|c| c.index == *index)
+            .unwrap()
+            .state = state;
+    }
+    let source = sampling_surface(&report, "early", "late", &[("mid".into(), mid)]).unwrap();
+    let cell = |index: usize| {
+        &source
+            .samples
+            .iter()
+            .find(|s| s.id == format!("candidate {index}"))
+            .unwrap()
+            .state
+    };
+    assert_eq!(
+        cell(at_mid[0]),
+        &SampleState::Failed("the criterion is NaN".into())
+    );
+    assert_eq!(
+        cell(at_mid[1]),
+        &SampleState::Excluded("infeasible: two samples closer than the spacing".into())
+    );
+    assert_eq!(
+        cell(at_mid[2]),
+        &SampleState::Failed("the information is singular".into())
+    );
+
+    let refuse =
+        |report: &mantra_design::sampling::ExperimentalDesignReport,
+         x: &str,
+         y: &str,
+         fixed: &[(String, f64)]| { sampling_surface(report, x, y, fixed).unwrap_err() };
+    assert_eq!(
+        refuse(&report, "early", "early", &[]),
+        "`early` is named for both axes"
+    );
+    assert_eq!(
+        refuse(&report, "early", "late", &[("late".into(), mid)]),
+        "`late` is a plotted axis; it is not held"
+    );
+    assert!(refuse(&report, "early", "late", &[("mid".into(), -1.0)])
+        .starts_with("-1 is not a time of `mid`"));
+    assert_eq!(
+        refuse(&report, "early", "trough", &[]),
+        "the grid has no searched time `trough` (it has all:early, all:mid, all:late)"
+    );
+    // A sample id two groups share must be named with its group.
+    let mut shared = report.clone();
+    let grid = shared
+        .search
+        .as_mut()
+        .unwrap()
+        .grid_comparator
+        .as_mut()
+        .unwrap()
+        .grid
+        .as_mut()
+        .unwrap();
+    grid.axes[2].group = "other".into();
+    grid.axes[2].sample = "early".into();
+    assert_eq!(
+        refuse(&shared, "early", "mid", &[]),
+        "`early` is a sample of more than one group: name it `group:sample` (all:early, all:mid, other:early)"
+    );
+    // A skipped comparator says why it kept no grid.
+    let comparison = report
+        .search
+        .as_mut()
+        .unwrap()
+        .grid_comparator
+        .as_mut()
+        .unwrap();
+    comparison.grid = None;
+    comparison.skipped = Some("the grid exceeds grid_limit".into());
+    assert_eq!(
+        refuse(&report, "early", "late", &[]),
+        "the grid comparator was skipped (the grid exceeds grid_limit), so it kept no grid"
+    );
+}

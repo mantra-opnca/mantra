@@ -214,3 +214,15 @@ fn a_nominal_time_on_an_addl_row_is_refused_rather_than_synthesized() {
                s1,0,1,100,,1,0,,0,2,24,0\n";
     assert_failed(&bind(&profile, csv), "a nominal time is never synthesized");
 }
+
+/// A cell that is not a number is refused with the column it came from, never read as zero or
+/// skipped (issue #432): `ADDL` and `II` each name themselves.
+#[test]
+fn a_malformed_addl_or_ii_cell_is_refused_with_its_column() {
+    let addl = format!("{HEADER}\ns1,0,1,100,,1,0,,0,three,24\n");
+    assert_failed(&bind(&profile(), &addl), "malformed ADDL value 'three'");
+    let ii = format!("{HEADER}\ns1,0,1,100,,1,0,,0,2,daily\n");
+    assert_failed(&bind(&profile(), &ii), "malformed II value 'daily'");
+    let infinite = format!("{HEADER}\ns1,0,1,100,,1,0,,0,2,inf\n");
+    assert_failed(&bind(&profile(), &infinite), "II must be finite");
+}
