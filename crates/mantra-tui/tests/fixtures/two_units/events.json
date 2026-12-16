@@ -1,0 +1,1522 @@
+{
+ "schema_version": "mantra.events/v1alpha5",
+ "units": {
+  "time": "h",
+  "amount": "ug",
+  "concentration": "ug/L"
+ },
+ "records": [
+  {
+   "subject": "s01",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 0,
+   "kind": "observation",
+   "value": 24.6894,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s01",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 1,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 10000.0
+  },
+  {
+   "subject": "s01",
+   "time": 0.25,
+   "order": null,
+   "source_row": 2,
+   "kind": "observation",
+   "value": 102.836,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s01",
+   "time": 0.5,
+   "order": null,
+   "source_row": 3,
+   "kind": "observation",
+   "value": 99.0931,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s01",
+   "time": 1.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "observation",
+   "value": 75.9653,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s01",
+   "time": 1.0,
+   "order": null,
+   "source_row": 5,
+   "kind": "observation",
+   "value": 21.3409,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s01",
+   "time": 2.0,
+   "order": null,
+   "source_row": 6,
+   "kind": "observation",
+   "value": 57.51,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s01",
+   "time": 2.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "observation",
+   "value": 16.0344,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s01",
+   "time": 4.0,
+   "order": null,
+   "source_row": 8,
+   "kind": "observation",
+   "value": 28.453,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s01",
+   "time": 4.0,
+   "order": null,
+   "source_row": 9,
+   "kind": "observation",
+   "value": 10.5073,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s01",
+   "time": 6.0,
+   "order": null,
+   "source_row": 10,
+   "kind": "observation",
+   "value": 10.0822,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s01",
+   "time": 8.0,
+   "order": null,
+   "source_row": 11,
+   "kind": "observation",
+   "value": 10.0523,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s01",
+   "time": 8.0,
+   "order": null,
+   "source_row": 12,
+   "kind": "observation",
+   "value": 9.88336,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s01",
+   "time": 12.0,
+   "order": null,
+   "source_row": 13,
+   "kind": "observation",
+   "value": 2.84914,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s01",
+   "time": 12.0,
+   "order": null,
+   "source_row": 14,
+   "kind": "observation",
+   "value": 11.0297,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s01",
+   "time": 18.0,
+   "order": null,
+   "source_row": 15,
+   "kind": "observation",
+   "value": 17.6978,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s01",
+   "time": 24.0,
+   "order": null,
+   "source_row": 16,
+   "kind": "censored_observation",
+   "endpoint": "CONC",
+   "lloq": 0.5
+  },
+  {
+   "subject": "s01",
+   "time": 24.0,
+   "order": null,
+   "source_row": 17,
+   "kind": "observation",
+   "value": 18.9789,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s01",
+   "time": 36.0,
+   "order": null,
+   "source_row": 18,
+   "kind": "observation",
+   "value": 23.3608,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s01",
+   "time": 48.0,
+   "order": null,
+   "source_row": 19,
+   "kind": "observation",
+   "value": 19.8092,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s01",
+   "time": 72.0,
+   "order": null,
+   "source_row": 20,
+   "kind": "observation",
+   "value": 23.8986,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s02",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 21,
+   "kind": "observation",
+   "value": 20.488,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s02",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 22,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 10000.0
+  },
+  {
+   "subject": "s02",
+   "time": 0.25,
+   "order": null,
+   "source_row": 23,
+   "kind": "observation",
+   "value": 101.667,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s02",
+   "time": 0.5,
+   "order": null,
+   "source_row": 24,
+   "kind": "observation",
+   "value": 107.227,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s02",
+   "time": 1.0,
+   "order": null,
+   "source_row": 25,
+   "kind": "observation",
+   "value": 77.6401,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s02",
+   "time": 1.0,
+   "order": null,
+   "source_row": 26,
+   "kind": "observation",
+   "value": 16.0382,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s02",
+   "time": 2.0,
+   "order": null,
+   "source_row": 27,
+   "kind": "observation",
+   "value": 46.5169,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s02",
+   "time": 2.0,
+   "order": null,
+   "source_row": 28,
+   "kind": "observation",
+   "value": 11.4675,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s02",
+   "time": 4.0,
+   "order": null,
+   "source_row": 29,
+   "kind": "observation",
+   "value": 24.7301,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s02",
+   "time": 4.0,
+   "order": null,
+   "source_row": 30,
+   "kind": "observation",
+   "value": 9.48186,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s02",
+   "time": 6.0,
+   "order": null,
+   "source_row": 31,
+   "kind": "observation",
+   "value": 6.17512,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s02",
+   "time": 8.0,
+   "order": null,
+   "source_row": 32,
+   "kind": "observation",
+   "value": 6.55059,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s02",
+   "time": 8.0,
+   "order": null,
+   "source_row": 33,
+   "kind": "observation",
+   "value": 7.56888,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s02",
+   "time": 12.0,
+   "order": null,
+   "source_row": 34,
+   "kind": "observation",
+   "value": 1.19584,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s02",
+   "time": 12.0,
+   "order": null,
+   "source_row": 35,
+   "kind": "observation",
+   "value": 12.2845,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s02",
+   "time": 18.0,
+   "order": null,
+   "source_row": 36,
+   "kind": "observation",
+   "value": 17.2462,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s02",
+   "time": 24.0,
+   "order": null,
+   "source_row": 37,
+   "kind": "censored_observation",
+   "endpoint": "CONC",
+   "lloq": 0.5
+  },
+  {
+   "subject": "s02",
+   "time": 24.0,
+   "order": null,
+   "source_row": 38,
+   "kind": "observation",
+   "value": 19.2236,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s02",
+   "time": 36.0,
+   "order": null,
+   "source_row": 39,
+   "kind": "observation",
+   "value": 19.8342,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s02",
+   "time": 48.0,
+   "order": null,
+   "source_row": 40,
+   "kind": "observation",
+   "value": 20.4726,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s02",
+   "time": 72.0,
+   "order": null,
+   "source_row": 41,
+   "kind": "observation",
+   "value": 19.9566,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s03",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 42,
+   "kind": "observation",
+   "value": 35.2464,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s03",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 43,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 10000.0
+  },
+  {
+   "subject": "s03",
+   "time": 0.25,
+   "order": null,
+   "source_row": 44,
+   "kind": "observation",
+   "value": 101.774,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s03",
+   "time": 0.5,
+   "order": null,
+   "source_row": 45,
+   "kind": "observation",
+   "value": 98.7637,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s03",
+   "time": 1.0,
+   "order": null,
+   "source_row": 46,
+   "kind": "observation",
+   "value": 92.478,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s03",
+   "time": 1.0,
+   "order": null,
+   "source_row": 47,
+   "kind": "observation",
+   "value": 25.4193,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s03",
+   "time": 2.0,
+   "order": null,
+   "source_row": 48,
+   "kind": "observation",
+   "value": 67.2574,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s03",
+   "time": 2.0,
+   "order": null,
+   "source_row": 49,
+   "kind": "observation",
+   "value": 18.1925,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s03",
+   "time": 4.0,
+   "order": null,
+   "source_row": 50,
+   "kind": "observation",
+   "value": 41.1968,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s03",
+   "time": 4.0,
+   "order": null,
+   "source_row": 51,
+   "kind": "observation",
+   "value": 15.7598,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s03",
+   "time": 6.0,
+   "order": null,
+   "source_row": 52,
+   "kind": "observation",
+   "value": 9.90031,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s03",
+   "time": 8.0,
+   "order": null,
+   "source_row": 53,
+   "kind": "observation",
+   "value": 17.0064,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s03",
+   "time": 8.0,
+   "order": null,
+   "source_row": 54,
+   "kind": "observation",
+   "value": 8.80853,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s03",
+   "time": 12.0,
+   "order": null,
+   "source_row": 55,
+   "kind": "observation",
+   "value": 4.48243,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s03",
+   "time": 12.0,
+   "order": null,
+   "source_row": 56,
+   "kind": "observation",
+   "value": 10.1062,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s03",
+   "time": 18.0,
+   "order": null,
+   "source_row": 57,
+   "kind": "observation",
+   "value": 20.7898,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s03",
+   "time": 24.0,
+   "order": null,
+   "source_row": 58,
+   "kind": "censored_observation",
+   "endpoint": "CONC",
+   "lloq": 0.5
+  },
+  {
+   "subject": "s03",
+   "time": 24.0,
+   "order": null,
+   "source_row": 59,
+   "kind": "observation",
+   "value": 28.4317,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s03",
+   "time": 36.0,
+   "order": null,
+   "source_row": 60,
+   "kind": "observation",
+   "value": 28.7731,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s03",
+   "time": 48.0,
+   "order": null,
+   "source_row": 61,
+   "kind": "observation",
+   "value": 26.9457,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s03",
+   "time": 72.0,
+   "order": null,
+   "source_row": 62,
+   "kind": "observation",
+   "value": 26.8946,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s04",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 63,
+   "kind": "observation",
+   "value": 23.3559,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s04",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 64,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 10000.0
+  },
+  {
+   "subject": "s04",
+   "time": 0.25,
+   "order": null,
+   "source_row": 65,
+   "kind": "observation",
+   "value": 121.877,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s04",
+   "time": 0.5,
+   "order": null,
+   "source_row": 66,
+   "kind": "observation",
+   "value": 76.3001,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s04",
+   "time": 1.0,
+   "order": null,
+   "source_row": 67,
+   "kind": "observation",
+   "value": 71.0839,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s04",
+   "time": 1.0,
+   "order": null,
+   "source_row": 68,
+   "kind": "observation",
+   "value": 19.1298,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s04",
+   "time": 2.0,
+   "order": null,
+   "source_row": 69,
+   "kind": "observation",
+   "value": 33.7487,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s04",
+   "time": 2.0,
+   "order": null,
+   "source_row": 70,
+   "kind": "observation",
+   "value": 13.8883,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s04",
+   "time": 4.0,
+   "order": null,
+   "source_row": 71,
+   "kind": "observation",
+   "value": 12.6623,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s04",
+   "time": 4.0,
+   "order": null,
+   "source_row": 72,
+   "kind": "observation",
+   "value": 10.5089,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s04",
+   "time": 6.0,
+   "order": null,
+   "source_row": 73,
+   "kind": "observation",
+   "value": 10.3981,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s04",
+   "time": 8.0,
+   "order": null,
+   "source_row": 74,
+   "kind": "observation",
+   "value": 1.31396,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s04",
+   "time": 8.0,
+   "order": null,
+   "source_row": 75,
+   "kind": "observation",
+   "value": 13.1044,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s04",
+   "time": 12.0,
+   "order": null,
+   "source_row": 76,
+   "kind": "censored_observation",
+   "endpoint": "CONC",
+   "lloq": 0.5
+  },
+  {
+   "subject": "s04",
+   "time": 12.0,
+   "order": null,
+   "source_row": 77,
+   "kind": "observation",
+   "value": 20.3835,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s04",
+   "time": 18.0,
+   "order": null,
+   "source_row": 78,
+   "kind": "observation",
+   "value": 22.0059,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s04",
+   "time": 24.0,
+   "order": null,
+   "source_row": 79,
+   "kind": "censored_observation",
+   "endpoint": "CONC",
+   "lloq": 0.5
+  },
+  {
+   "subject": "s04",
+   "time": 24.0,
+   "order": null,
+   "source_row": 80,
+   "kind": "observation",
+   "value": 22.28,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s04",
+   "time": 36.0,
+   "order": null,
+   "source_row": 81,
+   "kind": "observation",
+   "value": 20.2881,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s04",
+   "time": 48.0,
+   "order": null,
+   "source_row": 82,
+   "kind": "observation",
+   "value": 24.1928,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s04",
+   "time": 72.0,
+   "order": null,
+   "source_row": 83,
+   "kind": "observation",
+   "value": 20.6695,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s05",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 84,
+   "kind": "observation",
+   "value": 25.6746,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s05",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 85,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 10000.0
+  },
+  {
+   "subject": "s05",
+   "time": 0.25,
+   "order": null,
+   "source_row": 86,
+   "kind": "observation",
+   "value": 107.037,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s05",
+   "time": 0.5,
+   "order": null,
+   "source_row": 87,
+   "kind": "observation",
+   "value": 100.279,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s05",
+   "time": 1.0,
+   "order": null,
+   "source_row": 88,
+   "kind": "observation",
+   "value": 77.763,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s05",
+   "time": 1.0,
+   "order": null,
+   "source_row": 89,
+   "kind": "observation",
+   "value": 17.8157,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s05",
+   "time": 2.0,
+   "order": null,
+   "source_row": 90,
+   "kind": "observation",
+   "value": 69.1232,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s05",
+   "time": 2.0,
+   "order": null,
+   "source_row": 91,
+   "kind": "observation",
+   "value": 14.4781,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s05",
+   "time": 4.0,
+   "order": null,
+   "source_row": 92,
+   "kind": "observation",
+   "value": 39.7335,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s05",
+   "time": 4.0,
+   "order": null,
+   "source_row": 93,
+   "kind": "observation",
+   "value": 8.53178,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s05",
+   "time": 6.0,
+   "order": null,
+   "source_row": 94,
+   "kind": "observation",
+   "value": 8.56009,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s05",
+   "time": 8.0,
+   "order": null,
+   "source_row": 95,
+   "kind": "observation",
+   "value": 9.41575,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s05",
+   "time": 8.0,
+   "order": null,
+   "source_row": 96,
+   "kind": "observation",
+   "value": 8.90809,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s05",
+   "time": 12.0,
+   "order": null,
+   "source_row": 97,
+   "kind": "observation",
+   "value": 3.06061,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s05",
+   "time": 12.0,
+   "order": null,
+   "source_row": 98,
+   "kind": "observation",
+   "value": 12.2041,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s05",
+   "time": 18.0,
+   "order": null,
+   "source_row": 99,
+   "kind": "observation",
+   "value": 18.393,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s05",
+   "time": 24.0,
+   "order": null,
+   "source_row": 100,
+   "kind": "censored_observation",
+   "endpoint": "CONC",
+   "lloq": 0.5
+  },
+  {
+   "subject": "s05",
+   "time": 24.0,
+   "order": null,
+   "source_row": 101,
+   "kind": "observation",
+   "value": 23.8183,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s05",
+   "time": 36.0,
+   "order": null,
+   "source_row": 102,
+   "kind": "observation",
+   "value": 26.3072,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s05",
+   "time": 48.0,
+   "order": null,
+   "source_row": 103,
+   "kind": "observation",
+   "value": 26.9408,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s05",
+   "time": 72.0,
+   "order": null,
+   "source_row": 104,
+   "kind": "observation",
+   "value": 21.9304,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s06",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 105,
+   "kind": "observation",
+   "value": 26.9242,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s06",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 106,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 10000.0
+  },
+  {
+   "subject": "s06",
+   "time": 0.25,
+   "order": null,
+   "source_row": 107,
+   "kind": "observation",
+   "value": 89.0159,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s06",
+   "time": 0.5,
+   "order": null,
+   "source_row": 108,
+   "kind": "observation",
+   "value": 104.701,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s06",
+   "time": 1.0,
+   "order": null,
+   "source_row": 109,
+   "kind": "observation",
+   "value": 80.926,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s06",
+   "time": 1.0,
+   "order": null,
+   "source_row": 110,
+   "kind": "observation",
+   "value": 25.4531,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s06",
+   "time": 2.0,
+   "order": null,
+   "source_row": 111,
+   "kind": "observation",
+   "value": 58.8767,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s06",
+   "time": 2.0,
+   "order": null,
+   "source_row": 112,
+   "kind": "observation",
+   "value": 17.9734,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s06",
+   "time": 4.0,
+   "order": null,
+   "source_row": 113,
+   "kind": "observation",
+   "value": 39.6822,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s06",
+   "time": 4.0,
+   "order": null,
+   "source_row": 114,
+   "kind": "observation",
+   "value": 11.8717,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s06",
+   "time": 6.0,
+   "order": null,
+   "source_row": 115,
+   "kind": "observation",
+   "value": 11.3326,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s06",
+   "time": 8.0,
+   "order": null,
+   "source_row": 116,
+   "kind": "observation",
+   "value": 9.83716,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s06",
+   "time": 8.0,
+   "order": null,
+   "source_row": 117,
+   "kind": "observation",
+   "value": 8.54521,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s06",
+   "time": 12.0,
+   "order": null,
+   "source_row": 118,
+   "kind": "observation",
+   "value": 3.05588,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s06",
+   "time": 12.0,
+   "order": null,
+   "source_row": 119,
+   "kind": "observation",
+   "value": 13.1939,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s06",
+   "time": 18.0,
+   "order": null,
+   "source_row": 120,
+   "kind": "observation",
+   "value": 20.9211,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s06",
+   "time": 24.0,
+   "order": null,
+   "source_row": 121,
+   "kind": "censored_observation",
+   "endpoint": "CONC",
+   "lloq": 0.5
+  },
+  {
+   "subject": "s06",
+   "time": 24.0,
+   "order": null,
+   "source_row": 122,
+   "kind": "observation",
+   "value": 30.1935,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s06",
+   "time": 36.0,
+   "order": null,
+   "source_row": 123,
+   "kind": "observation",
+   "value": 27.0067,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s06",
+   "time": 48.0,
+   "order": null,
+   "source_row": 124,
+   "kind": "observation",
+   "value": 28.7371,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s06",
+   "time": 72.0,
+   "order": null,
+   "source_row": 125,
+   "kind": "observation",
+   "value": 28.5527,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s07",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 126,
+   "kind": "observation",
+   "value": 25.0073,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s07",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 127,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 10000.0
+  },
+  {
+   "subject": "s07",
+   "time": 0.25,
+   "order": null,
+   "source_row": 128,
+   "kind": "observation",
+   "value": 115.358,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s07",
+   "time": 0.5,
+   "order": null,
+   "source_row": 129,
+   "kind": "observation",
+   "value": 113.76,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s07",
+   "time": 1.0,
+   "order": null,
+   "source_row": 130,
+   "kind": "observation",
+   "value": 78.936,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s07",
+   "time": 1.0,
+   "order": null,
+   "source_row": 131,
+   "kind": "observation",
+   "value": 20.2133,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s07",
+   "time": 2.0,
+   "order": null,
+   "source_row": 132,
+   "kind": "observation",
+   "value": 68.7724,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s07",
+   "time": 2.0,
+   "order": null,
+   "source_row": 133,
+   "kind": "observation",
+   "value": 14.8172,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s07",
+   "time": 4.0,
+   "order": null,
+   "source_row": 134,
+   "kind": "observation",
+   "value": 35.3628,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s07",
+   "time": 4.0,
+   "order": null,
+   "source_row": 135,
+   "kind": "observation",
+   "value": 12.8556,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s07",
+   "time": 6.0,
+   "order": null,
+   "source_row": 136,
+   "kind": "observation",
+   "value": 10.7892,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s07",
+   "time": 8.0,
+   "order": null,
+   "source_row": 137,
+   "kind": "observation",
+   "value": 7.7282,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s07",
+   "time": 8.0,
+   "order": null,
+   "source_row": 138,
+   "kind": "observation",
+   "value": 9.76996,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s07",
+   "time": 12.0,
+   "order": null,
+   "source_row": 139,
+   "kind": "observation",
+   "value": 4.11378,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s07",
+   "time": 12.0,
+   "order": null,
+   "source_row": 140,
+   "kind": "observation",
+   "value": 14.6661,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s07",
+   "time": 18.0,
+   "order": null,
+   "source_row": 141,
+   "kind": "observation",
+   "value": 24.0258,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s07",
+   "time": 24.0,
+   "order": null,
+   "source_row": 142,
+   "kind": "censored_observation",
+   "endpoint": "CONC",
+   "lloq": 0.5
+  },
+  {
+   "subject": "s07",
+   "time": 24.0,
+   "order": null,
+   "source_row": 143,
+   "kind": "observation",
+   "value": 23.6199,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s07",
+   "time": 36.0,
+   "order": null,
+   "source_row": 144,
+   "kind": "observation",
+   "value": 23.0109,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s07",
+   "time": 48.0,
+   "order": null,
+   "source_row": 145,
+   "kind": "observation",
+   "value": 24.2587,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s07",
+   "time": 72.0,
+   "order": null,
+   "source_row": 146,
+   "kind": "observation",
+   "value": 24.1499,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s08",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 147,
+   "kind": "observation",
+   "value": 27.5277,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s08",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 148,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 10000.0
+  },
+  {
+   "subject": "s08",
+   "time": 0.25,
+   "order": null,
+   "source_row": 149,
+   "kind": "observation",
+   "value": 121.685,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s08",
+   "time": 0.5,
+   "order": null,
+   "source_row": 150,
+   "kind": "observation",
+   "value": 76.4089,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s08",
+   "time": 1.0,
+   "order": null,
+   "source_row": 151,
+   "kind": "observation",
+   "value": 100.039,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s08",
+   "time": 1.0,
+   "order": null,
+   "source_row": 152,
+   "kind": "observation",
+   "value": 21.7986,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s08",
+   "time": 2.0,
+   "order": null,
+   "source_row": 153,
+   "kind": "observation",
+   "value": 77.2679,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s08",
+   "time": 2.0,
+   "order": null,
+   "source_row": 154,
+   "kind": "observation",
+   "value": 18.3879,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s08",
+   "time": 4.0,
+   "order": null,
+   "source_row": 155,
+   "kind": "observation",
+   "value": 43.9249,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s08",
+   "time": 4.0,
+   "order": null,
+   "source_row": 156,
+   "kind": "observation",
+   "value": 11.8216,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s08",
+   "time": 6.0,
+   "order": null,
+   "source_row": 157,
+   "kind": "observation",
+   "value": 9.23902,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s08",
+   "time": 8.0,
+   "order": null,
+   "source_row": 158,
+   "kind": "observation",
+   "value": 14.0218,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s08",
+   "time": 8.0,
+   "order": null,
+   "source_row": 159,
+   "kind": "observation",
+   "value": 8.16356,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s08",
+   "time": 12.0,
+   "order": null,
+   "source_row": 160,
+   "kind": "observation",
+   "value": 4.30321,
+   "endpoint": "CONC"
+  },
+  {
+   "subject": "s08",
+   "time": 12.0,
+   "order": null,
+   "source_row": 161,
+   "kind": "observation",
+   "value": 10.5499,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s08",
+   "time": 18.0,
+   "order": null,
+   "source_row": 162,
+   "kind": "observation",
+   "value": 19.3103,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s08",
+   "time": 24.0,
+   "order": null,
+   "source_row": 163,
+   "kind": "censored_observation",
+   "endpoint": "CONC",
+   "lloq": 0.5
+  },
+  {
+   "subject": "s08",
+   "time": 24.0,
+   "order": null,
+   "source_row": 164,
+   "kind": "observation",
+   "value": 24.4868,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s08",
+   "time": 36.0,
+   "order": null,
+   "source_row": 165,
+   "kind": "observation",
+   "value": 24.6962,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s08",
+   "time": 48.0,
+   "order": null,
+   "source_row": 166,
+   "kind": "observation",
+   "value": 29.6035,
+   "endpoint": "RESPONSE"
+  },
+  {
+   "subject": "s08",
+   "time": 72.0,
+   "order": null,
+   "source_row": 167,
+   "kind": "observation",
+   "value": 28.7583,
+   "endpoint": "RESPONSE"
+  }
+ ]
+}

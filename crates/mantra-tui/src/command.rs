@@ -110,6 +110,13 @@ pub const COMMANDS: &[CommandSpec] = &[
         requires_argument: false,
     },
     CommandSpec {
+        id: "endpoint",
+        title: "endpoint",
+        description: "follow one endpoint of the model, by its declared id, or every endpoint (the observation plot never puts two units on one axis)",
+        argument: Some("NAME|next|prev|all"),
+        requires_argument: false,
+    },
+    CommandSpec {
         id: "replicate",
         title: "replicate",
         description: "select a simulation replicate by number, or the next or previous one",

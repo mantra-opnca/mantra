@@ -129,7 +129,9 @@ A plot is a `mantra.plot-spec/v1alpha2` figure (`crates/mantra-plot-spec`, built
 SVG/PNG renderer of `mantra plot render` (issue #87) draw the same thing. The terminal renderer
 (`views/plot.rs`) draws each panel's flat view (`Figure::flatten`: role-tagged series of points, a
 ribbon as its two edges, a geometry the flat view cannot hold named in the notes) on a braille canvas and markers as their glyphs, prints the axis
-ranges and units under the canvas (notes that do not fit beside them take a row of their own),
+ranges and units under the canvas (notes that do not fit beside them take a row of their own;
+a legend takes up to three rows, an entry never split, and one with more series than its rows
+hold ends with `+N more`, issue #423),
 keeps a cursor (`←`/`→`, `[`/`]`, `Home`/`End`) that walks every marker of every series in x
 order (a censored or excluded point is a stop like an observed one; on a line plot, the first
 series' points), draws the point under it in the accent over everything else, prints its exact
@@ -208,6 +210,14 @@ comment):
   where it supports it (a comparison or a project figure stays as it is); what it lacks is
   named on the status line, and the time window goes with the artifact it belonged to.
 - A change of view keeps the record under the cursor where the new view has it.
+- **The endpoint** (issue #423). A model of several endpoints is followed one endpoint at a time
+  or all together (`endpoint NAME|next|prev|all`, `E` steps through each endpoint and then all;
+  the header says `endpoint CONC` or `every endpoint`). Endpoints are named by their declared id
+  and drawn with their declared unit, never by an index. The records table and the residuals
+  keep every endpoint until one is chosen. The observation overlay never puts two units on one
+  axis: with every endpoint selected, it draws all of them only where they declare one unit, and
+  otherwise the first, saying so in a note. A record naming no endpoint, a dose or a covariate is
+  kept under every selection. The selection is part of the diagnostic record.
 - The monitor's record strip follows the tail until `↑` leaves the last record. It then holds
   the record reached, by its sequence number: records that arrive lengthen the list below and
   move nothing, the corner counts them (`held · 5 new · End follows`), and `End`, or walking
@@ -489,7 +499,9 @@ agent: the workspace stays live while it thinks, `Esc` stops it, and past 300 s 
 The agent runs in its own process group, and stopping it (or leaving the workspace while it
 runs) stops every process it started. A `--script` waits for an answer with `wait-agent` (or
 `wait-agent:SECONDS`; issue #430), so a headless run can `accept` a proposal once it is in; past
-its limit the wait says so and the agent is still being asked.
+its limit the wait says so and the agent is still being asked. A refused command, an accepted
+proposal's included, stays in the palette for the user to correct; a script that goes on after
+one types `esc` before its next `type:`.
 
 It answers with `mantra.ui-agent-response/v1alpha1`: a message and proposed palette commands,
 each with its argument and rationale. The answer opens the **agent page**, the review:
@@ -553,7 +565,7 @@ fills the highlighted command while there is one to fill); `Esc` returns to ever
 one is selected, else to the palette without clearing it (in the palette, `Esc` clears, then
 leaves). `↑↓`/`j k` move in a list, `Enter` selects (a run's details, a record's subject),
 `←→` move the plot cursor, `+`/`-`/`<`/`>`/`0` the time window (plot panel). From any panel:
-`n`/`p` the subject, `N`/`P` the replicate, `v`/`V` the next/previous view the artifact
+`n`/`p` the subject, `N`/`P` the replicate, `E` the endpoint, `v`/`V` the next/previous view the artifact
 supports, `o`/`t`/`f`/`s`/`e` a view by name (observations, timeline, fit, simulation,
 residuals), `x` the next residual kind and `a` its axis, `l` the log axis (a plot that declares
 one, the spectrum, starts on it), `c` cancels and `d` detaches the selected job, `m` marks the
@@ -566,7 +578,7 @@ touched), `M` the model's listing, then its map (arrows scroll it). The commands
 `retrieve`, `project LEAF ARGS...`, `@TEXT` or `ask TEXT`, `accept N`, `reject N|all`, `agent`,
 `runs`, `events`, `plot observations|timeline|fit|
 simulation|residuals|shrinkage|next|prev`, `details`, `monitor`, `subject ID|next|prev|all`,
-`replicate N|next|prev|all`, `residual KIND [time|prediction]`, `curves record|trace`, `log`, `labels`,
+`endpoint NAME|next|prev|all`, `replicate N|next|prev|all`, `residual KIND [time|prediction]`, `curves record|trace`, `log`, `labels`,
 `window FROM TO|all`,
 `jobs [ROOT]`, `result`, `cancel`, `detach`, `mark [clear]`, `compare [with|estimates|spectrum|subjects|
 next|prev|show LETTER|open LETTER|revise LETTER|save [NAME]|clear]`, `decide A|B|ATTEMPT|indeterminate

@@ -397,6 +397,8 @@ pub struct App {
     pub theme: Theme,
     pub view: MainView,
     pub subject: Option<String>,
+    /// The endpoint the workspace follows by its declared id, or every endpoint (issue #423).
+    pub endpoint: Option<String>,
     /// The simulation replicate shown, or every replicate.
     pub replicate: Option<usize>,
     /// The residual drawn and what it is drawn against.
@@ -497,6 +499,7 @@ impl App {
             theme,
             view: MainView::Observations,
             subject: None,
+            endpoint: None,
             replicate: None,
             residual: ResidualKind::Cwres,
             residual_axis: ResidualAxis::Time,
@@ -1569,7 +1572,132 @@ impl App {
             .records
             .iter()
             .filter(|r| self.subject.as_ref().is_none_or(|s| &r.subject.0 == s))
+            .filter(|r| self.record_follows_endpoint(r, self.endpoint_filter()))
             .collect()
+    }
+
+    /// The endpoints the selected artifact's model declares, in its order, each with its
+    /// declared unit (issue #423). Empty where the artifact carries no model.
+    pub fn endpoints(&self) -> Vec<(String, Option<String>)> {
+        self.selected_entry()
+            .and_then(|e| e.model())
+            .map(|m| {
+                m.scientific_model
+                    .endpoints
+                    .iter()
+                    .map(|e| (e.id.0.clone(), e.unit.as_ref().map(|u| u.symbol.clone())))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// The selected endpoint's index among [`Self::endpoints`], where one is selected and the
+    /// model declares it.
+    fn endpoint_filter(&self) -> Option<usize> {
+        let name = self.endpoint.as_ref()?;
+        self.endpoints().iter().position(|(n, _)| n == name)
+    }
+
+    /// Whether every endpoint declares one and the same unit, so that they may share an axis.
+    fn endpoints_share_a_unit(&self) -> bool {
+        let endpoints = self.endpoints();
+        let first = endpoints.first().and_then(|(_, u)| u.as_ref());
+        first.is_some() && endpoints.iter().all(|(_, u)| u.as_ref() == first)
+    }
+
+    /// The endpoint the observation overlay draws (issue #423): the selected one; with every
+    /// endpoint selected, every one where they declare one unit, else the first, so that two
+    /// units never share an axis. `None` draws every endpoint.
+    pub fn overlay_endpoint(&self) -> Option<usize> {
+        if self.endpoints().len() < 2 {
+            return None;
+        }
+        match self.endpoint_filter() {
+            Some(k) => Some(k),
+            None if self.endpoints_share_a_unit() => None,
+            None => Some(0),
+        }
+    }
+
+    /// Whether a record is shown under the endpoint `k`: a dose, a reset or a covariate always; an
+    /// observation-class record when it is the endpoint's (a record naming none is the only
+    /// endpoint's).
+    fn record_follows_endpoint(&self, record: &EventRecord, k: Option<usize>) -> bool {
+        let Some(k) = k else { return true };
+        if !matches!(
+            record.event,
+            mantra_api::data::EventKind::Observation { .. }
+                | mantra_api::data::EventKind::CensoredObservation { .. }
+                | mantra_api::data::EventKind::MissingObservation
+                | mantra_api::data::EventKind::ExcludedObservation { .. }
+                | mantra_api::data::EventKind::AggregateObservation { .. }
+        ) {
+            return true;
+        }
+        let endpoints = self.endpoints();
+        match &record.endpoint {
+            Some(id) => endpoints.get(k).is_some_and(|(n, _)| *n == id.0),
+            None => k == 0 && endpoints.len() == 1,
+        }
+    }
+
+    /// A diagnostics report with only the records of endpoint `k` (every record for `None`).
+    fn endpoint_diagnostics<'d>(
+        &self,
+        report: &'d mantra_api::engine::diagnostics::PopulationDiagnostics,
+        k: Option<usize>,
+    ) -> std::borrow::Cow<'d, mantra_api::engine::diagnostics::PopulationDiagnostics> {
+        let Some(k) = k else {
+            return std::borrow::Cow::Borrowed(report);
+        };
+        let endpoints = self.endpoints();
+        let mut out = report.clone();
+        out.residuals.retain(|r| match &r.endpoint {
+            Some(id) => endpoints.get(k).is_some_and(|(n, _)| *n == id.0),
+            None => endpoints.len() == 1,
+        });
+        std::borrow::Cow::Owned(out)
+    }
+
+    /// The overlay's y axis named for what it draws (issue #423): endpoint `k` by its declared
+    /// id and unit; every endpoint by their one shared unit. Where the selection is every
+    /// endpoint but their units differ, the note says why one is drawn.
+    fn label_endpoint_axis(&self, figure: &mut Figure, k: Option<usize>) {
+        let endpoints = self.endpoints();
+        if endpoints.len() < 2 {
+            if let Some((_, Some(unit))) = endpoints.first() {
+                figure.y = mantra_api::plot::Scale::continuous("Observation")
+                    .with_unit(Some(unit.clone()));
+            }
+            return;
+        }
+        match k {
+            Some(k) => {
+                let (id, unit) = &endpoints[k];
+                figure.y = mantra_api::plot::Scale::continuous(id.clone()).with_unit(unit.clone());
+                figure.title = format!("{} · {id}", figure.title);
+                if self.endpoint_filter().is_none() {
+                    figure.notes.push(format!(
+                        "endpoint {id} only: the endpoints' units differ, and one axis never holds two (`endpoint NAME` or E chooses another)"
+                    ));
+                }
+            }
+            None => {
+                let unit = endpoints[0].1.clone();
+                figure.y = mantra_api::plot::Scale::continuous("Observation").with_unit(unit);
+            }
+        }
+    }
+
+    /// The selected events with only the overlay endpoint's observation-class records.
+    fn overlay_events(
+        &self,
+        events: &mantra_api::data::CanonicalEventDocument,
+    ) -> mantra_api::data::CanonicalEventDocument {
+        let k = self.overlay_endpoint();
+        let mut out = events.clone();
+        out.records.retain(|r| self.record_follows_endpoint(r, k));
+        out
     }
 
     /// The population predictions the selected artifact's diagnostics report carries, by
@@ -1601,11 +1729,19 @@ impl App {
             return Vec::new();
         };
         let pred = self.population_predictions();
-        // Endpoints are named by their index where the fit has several: a line never joins them.
-        let several = population
-            .subjects
-            .iter()
-            .any(|s| s.predictions.iter().any(|p| p.endpoint > 0));
+        // Endpoints are named by their declared id where several are drawn, so a line never joins
+        // two (issue #423); only the overlay's endpoint is kept where it draws one.
+        let endpoints = self.endpoints();
+        let only = self.overlay_endpoint();
+        let several = only.is_none()
+            && population
+                .subjects
+                .iter()
+                .any(|s| s.predictions.iter().any(|p| p.endpoint > 0));
+        let name = |k: usize| match endpoints.get(k) {
+            Some((id, _)) => id.clone(),
+            None => format!("endpoint {} (no model opened to name it)", k + 1),
+        };
         population
             .subjects
             .iter()
@@ -1614,6 +1750,7 @@ impl App {
                 points: s
                     .predictions
                     .iter()
+                    .filter(|p| only.is_none_or(|k| p.endpoint == k))
                     .map(|p| plot::fit::PredictedPoint {
                         time: p.time,
                         prediction: p.prediction,
@@ -1623,7 +1760,7 @@ impl App {
                             .and_then(|row| pred.get(&(s.subject.clone(), row)).copied()),
                         record_state: p.record_state,
                         source_row: p.source_row,
-                        endpoint: several.then(|| format!("endpoint {}", p.endpoint + 1)),
+                        endpoint: several.then(|| name(p.endpoint)),
                     })
                     .collect(),
             })
@@ -1702,17 +1839,20 @@ impl App {
                     Some(fit) => format!("Observations · {}", fit.objective_name()),
                     None => "Observations".to_string(),
                 };
-                let spec = match entry.events() {
+                let mut spec = match entry.events() {
                     Some(events) => {
                         // The fit's individual prediction of the selected subject, drawn over
-                        // the document's own observations.
+                        // the document's own observations of the overlay's endpoint.
                         let fitted = plot::fit::observations_with_predictions(
                             &title,
                             &predictions,
                             self.subject.as_deref(),
                         );
                         plot::fit::overlay_predictions(
-                            plot::timeline::observations_vs_time(events, self.subject.as_deref()),
+                            plot::timeline::observations_vs_time(
+                                &self.overlay_events(events),
+                                self.subject.as_deref(),
+                            ),
                             &fitted,
                         )
                     }
@@ -1723,14 +1863,17 @@ impl App {
                     ),
                     None => {
                         // A diagnostics report alone: its observations with both predictions.
+                        let diagnostics = self
+                            .endpoint_diagnostics(entry.diagnostics()?, self.overlay_endpoint());
                         let mut spec = plot::diagnostics::observations_with_predictions(
-                            entry.diagnostics()?,
+                            &diagnostics,
                             self.subject.as_deref(),
                         );
                         spec.title = title;
                         spec
                     }
                 };
+                self.label_endpoint_axis(&mut spec, self.overlay_endpoint());
                 Some(spec)
             }
             MainView::Timeline => Some(plot::timeline::event_timeline(
@@ -1765,7 +1908,7 @@ impl App {
             )
             .ok(),
             MainView::Residuals => Some(plot::diagnostics::residuals(
-                entry.diagnostics()?,
+                &self.endpoint_diagnostics(entry.diagnostics()?, self.endpoint_filter()),
                 self.residual,
                 self.residual_axis,
                 self.subject.as_deref(),
@@ -2059,6 +2202,14 @@ impl App {
                     Availability::Available
                 }
                 Some(_) => unavailable("the selected artifact has nothing to plot"),
+                None => unavailable("nothing is opened"),
+            },
+            "endpoint" => match entry {
+                Some(e) if e.model().is_some_and(|m| m.scientific_model.endpoints.len() > 1) => {
+                    Availability::Available
+                }
+                Some(e) if e.model().is_some() => unavailable("the model declares one endpoint"),
+                Some(_) => unavailable("the selected artifact carries no model to name its endpoints"),
                 None => unavailable("nothing is opened"),
             },
             "replicate" => match entry {
@@ -2716,6 +2867,55 @@ impl App {
                 Ok(match &self.subject {
                     Some(s) => format!("subject {s}"),
                     None => "all subjects".into(),
+                })
+            }
+            "endpoint" => {
+                let endpoints = self.endpoints();
+                if endpoints.len() < 2 {
+                    return Err("endpoint: the selected artifact's model declares one endpoint, or none is opened".into());
+                }
+                let current = self.endpoint_filter();
+                let count = endpoints.len();
+                // `next` and `prev` step through every endpoint and then all of them.
+                let chosen = match argument {
+                    "" | "next" => match current {
+                        None => Some(0),
+                        Some(k) if k + 1 < count => Some(k + 1),
+                        Some(_) => None,
+                    },
+                    "prev" | "previous" => match current {
+                        None => Some(count - 1),
+                        Some(0) => None,
+                        Some(k) => Some(k - 1),
+                    },
+                    "all" | "none" => None,
+                    id => match endpoints.iter().position(|(n, _)| n == id) {
+                        Some(k) => Some(k),
+                        None => {
+                            return Err(format!(
+                                "endpoint: `{id}` is not one of the model's endpoints ({})",
+                                endpoints
+                                    .iter()
+                                    .map(|(n, _)| n.as_str())
+                                    .collect::<Vec<_>>()
+                                    .join(", ")
+                            ))
+                        }
+                    },
+                };
+                self.endpoint = chosen.map(|k| endpoints[k].0.clone());
+                self.events_cursor = 0;
+                self.plot_cursor = 0;
+                Ok(match chosen {
+                    Some(k) => match &endpoints[k].1 {
+                        Some(unit) => format!("endpoint {} ({unit})", endpoints[k].0),
+                        None => format!("endpoint {} (no declared unit)", endpoints[k].0),
+                    },
+                    None if self.endpoints_share_a_unit() => "every endpoint".into(),
+                    None => format!(
+                        "every endpoint in the records and residuals; the observation plot shows {}, as their units differ",
+                        endpoints[0].0
+                    ),
                 })
             }
             "curves" => {
@@ -4687,6 +4887,7 @@ impl App {
                 };
                 ("residual", format!("{} {axis}", self.residual.name()))
             }
+            'E' => ("endpoint", "next".into()),
             'N' => ("replicate", "next".into()),
             'P' => ("replicate", "prev".into()),
             'n' => ("subject", "next".into()),
@@ -5064,10 +5265,17 @@ impl App {
                 self.view.word()
             ),
             Some(entry) => {
-                let subject = match &self.subject {
+                let mut subject = match &self.subject {
                     Some(subject) => format!(" {dot} subject {subject}"),
                     None => String::new(),
                 };
+                // A model of several endpoints says which one the workspace follows (#423).
+                if self.endpoints().len() > 1 {
+                    subject.push_str(&match (&self.endpoint, self.endpoint_filter()) {
+                        (Some(id), Some(_)) => format!(" {dot} endpoint {id}"),
+                        _ => format!(" {dot} every endpoint"),
+                    });
+                }
                 let changed = if self.entry_changed_on_disk(self.selected) {
                     format!(" {dot} changed on disk (r re-reads)")
                 } else {
@@ -5337,6 +5545,7 @@ impl App {
             Line::from(Span::styled("Subject and views (any panel)", theme.title())),
             key("n / p".into(), "next / previous subject"),
             key("N / P".into(), "next / previous simulation replicate"),
+            key("E".into(), "the next endpoint of the model, then every endpoint"),
             key("v / V".into(), "next / previous view the artifact supports"),
             key("o".into(), "observations, with the selected subject's individual and population predictions"),
             key("t".into(), "event timeline, one lane per record state"),

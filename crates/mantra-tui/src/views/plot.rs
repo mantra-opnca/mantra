@@ -302,10 +302,12 @@ pub fn cursor_for_row(
 }
 
 /// The legend's entries packed into rows of at most `width` columns, an entry never split.
-fn legend_rows<'a>(spec: &PlotSpec, width: usize, theme: &Theme) -> Vec<Line<'a>> {
-    let mut rows: Vec<Line> = Vec::new();
-    let mut row: Vec<Span> = Vec::new();
-    let mut used = 0usize;
+/// The legend in at most `max_rows` rows of `width`, an entry never split (issue #423): where
+/// the series do not fit, the last row ends with how many more there are, so no series is left
+/// out of it without a word.
+fn legend_rows<'a>(spec: &PlotSpec, width: usize, max_rows: usize, theme: &Theme) -> Vec<Line<'a>> {
+    // (glyph, its colour, text, width) per entry.
+    let mut entries: Vec<(&'static str, ratatui::style::Color, String, usize)> = Vec::new();
     for (index, s) in spec.series.iter().enumerate() {
         // A curve drawn in segments (issue #327) is several series of one name and role: one
         // entry, its points counted over them all.
@@ -332,21 +334,55 @@ fn legend_rows<'a>(spec: &PlotSpec, width: usize, theme: &Theme) -> Vec<Line<'a>
         };
         let text = format!("{} ({points})  ", s.name);
         let entry_width = glyph.chars().count() + 1 + text.chars().count();
-        if !row.is_empty() && used + entry_width > width {
-            rows.push(Line::from(std::mem::take(&mut row)));
+        entries.push((glyph, role_color(s.role, theme), text, entry_width));
+    }
+    // Rows of entry indices.
+    let mut rows: Vec<Vec<usize>> = Vec::new();
+    let mut used = 0usize;
+    for (k, entry) in entries.iter().enumerate() {
+        if rows.is_empty() || (!rows.last().unwrap().is_empty() && used + entry.3 > width) {
+            rows.push(Vec::new());
             used = 0;
         }
-        row.push(Span::styled(
-            format!("{glyph} "),
-            Style::default().fg(role_color(s.role, theme)),
-        ));
-        row.push(Span::raw(text));
-        used += entry_width;
+        rows.last_mut().unwrap().push(k);
+        used += entry.3;
     }
-    if !row.is_empty() {
-        rows.push(Line::from(row));
+    let max_rows = max_rows.max(1);
+    let mut more = 0usize;
+    if rows.len() > max_rows {
+        more = rows[max_rows..].iter().map(Vec::len).sum();
+        rows.truncate(max_rows);
+        // Room for the count on the last row, an entry at a time.
+        let last = rows.last_mut().unwrap();
+        loop {
+            let tail = format!("+{more} more").chars().count();
+            let used: usize = last.iter().map(|&k| entries[k].3).sum();
+            if used + tail <= width || last.len() <= 1 {
+                break;
+            }
+            last.pop();
+            more += 1;
+        }
     }
-    rows
+    let count = rows.len();
+    rows.into_iter()
+        .enumerate()
+        .map(|(r, row)| {
+            let mut spans: Vec<Span> = Vec::new();
+            for k in row {
+                let (glyph, color, text, _) = &entries[k];
+                spans.push(Span::styled(
+                    format!("{glyph} "),
+                    Style::default().fg(*color),
+                ));
+                spans.push(Span::raw(text.clone()));
+            }
+            if more > 0 && r + 1 == count {
+                spans.push(Span::styled(format!("+{more} more"), theme.dim()));
+            }
+            Line::from(spans)
+        })
+        .collect()
 }
 
 pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptions, theme: &Theme) {
@@ -374,16 +410,17 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
         frame.render_widget(Paragraph::new(Span::styled(text, theme.dim())), inner);
         return;
     }
-    // The legend takes a second row where one cannot hold every series, an entry never split.
-    let legend = legend_rows(spec, inner.width as usize, theme);
-    // The legend takes up to three rows where the plot has the height, an entry never split.
-    let legend_height = if inner.height >= 12 {
-        (legend.len() as u16).clamp(1, 3)
+    // The legend takes up to three rows where the plot has the height, an entry never split,
+    // and says how many series it could not list.
+    let legend_rows_allowed = if inner.height >= 12 {
+        3
     } else if inner.height >= 6 {
-        (legend.len() as u16).clamp(1, 2)
+        2
     } else {
         1
     };
+    let legend = legend_rows(spec, inner.width as usize, legend_rows_allowed, theme);
+    let legend_height = (legend.len() as u16).clamp(1, legend_rows_allowed as u16);
     // Notes that do not fit beside the axis get a row of their own under it.
     let note_row = inner.height >= 7;
     let [legend_area, plot_area, axis_area, notes_area] = Layout::vertical([

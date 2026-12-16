@@ -441,6 +441,9 @@ crates/
                        bounded history, each artifact's reported status), the response and the diagnostic
                        record are typed in `mantra-cli`'s `ui_contract.rs` and published under `schemas/`
                        (docs/agents.md); a `--script` waits for an answer with `wait-agent` (#430).
+                       The workspace follows one endpoint or all (`endpoint`, `E`, #423), each with
+                       the id and unit the model declares; the observation overlay never puts two
+                       units on one axis.
                        `validation/tui/` holds the walkthroughs, the cold-user defect
                        tables and the terminal matrix (`just tui-terminal`)
   support              shared test source included by tests (`evidence_provenance.rs`,

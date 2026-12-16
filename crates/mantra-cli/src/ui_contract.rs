@@ -145,6 +145,10 @@ pub struct UiSelection {
     pub artifact: Option<String>,
     /// The selected subject: `<subject>` unless the record is full.
     pub subject: Option<String>,
+    /// The endpoint the workspace follows by its declared id (issue #423); absent for every
+    /// endpoint. A model's declared id, never redacted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<String>,
     pub replicate: Option<usize>,
     /// The plot's time window, `[from, to]`.
     pub time_window: Option<[f64; 2]>,

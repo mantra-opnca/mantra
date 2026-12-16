@@ -275,6 +275,7 @@ pub fn typed(app: &App, full: bool) -> UiDiagnostic {
                 (Some(_), false) => Some("<subject>".to_string()),
                 (None, _) => None,
             },
+            endpoint: app.endpoint.clone(),
             replicate: app.replicate,
             time_window: app.x_window.map(|(lo, hi)| [lo, hi]),
             runs_filter: text(&app.runs_filter),

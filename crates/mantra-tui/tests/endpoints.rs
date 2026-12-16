@@ -1,0 +1,254 @@
+//! The workspace's endpoint filter (issue #423), on a fitted run of a model with two endpoints in
+//! different units (`fixtures/two_units`: eight subjects of the indirect-response example, `CONC`
+//! in ug/L and `RESPONSE` in 1). The observation overlay never puts two units on one axis, the
+//! selected endpoint is workspace state shown in the header and set by key and palette, the axis
+//! and the legend name the endpoint as the model declares it, and a legend too long for its rows
+//! says how many series it left out.
+//!
+//! The bundle is written by the `mantra` executable of this build (`target/debug/mantra`, which
+//! `just check` builds with the workspace).
+
+use mantra_api::plot::v1alpha1::PlotSpec;
+use mantra_api::plot::SeriesRole;
+use mantra_tui::action::Action;
+use mantra_tui::theme::Theme;
+use mantra_tui::{screen_lines, App, MainView};
+use ratatui::backend::TestBackend;
+use ratatui::Terminal;
+use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/fixtures/two_units/{name}"))
+}
+
+/// A two-iteration fit of the fixture, written as a bundle.
+fn fitted_bundle(label: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "mantra-tui-endpoints-{label}-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let exe = root().join(format!(
+        "target/debug/mantra{}",
+        std::env::consts::EXE_SUFFIX
+    ));
+    assert!(
+        exe.is_file(),
+        "{} is not built: `cargo build -p mantra-cli` (just check builds it with the workspace)",
+        exe.display()
+    );
+    let bundle = dir.join("bundle");
+    let output = Command::new(exe)
+        .arg("fit")
+        .arg(fixture("model.json"))
+        .arg(fixture("events.json"))
+        .args(["--max-iterations", "2", "--threads", "1", "--bundle"])
+        .arg(&bundle)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    bundle
+}
+
+fn events() -> Value {
+    serde_json::from_slice(&fs::read(fixture("events.json")).unwrap()).unwrap()
+}
+
+/// The subject's observation-class records of `endpoint`.
+fn observations(subject: &str, endpoint: &str) -> usize {
+    events()["records"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r["subject"] == subject && r["endpoint"] == endpoint)
+        .count()
+}
+
+fn points(spec: &PlotSpec, roles: &[SeriesRole]) -> usize {
+    spec.series
+        .iter()
+        .filter(|s| roles.contains(&s.role))
+        .map(|s| s.points.len())
+        .sum()
+}
+
+const OBSERVED: [SeriesRole; 4] = [
+    SeriesRole::Observed,
+    SeriesRole::Censored,
+    SeriesRole::Excluded,
+    SeriesRole::Aggregate,
+];
+
+fn draw(app: &mut App, terminal: &mut Terminal<TestBackend>) -> String {
+    terminal.draw(|frame| app.render(frame)).unwrap();
+    screen_lines(terminal.backend().buffer()).join("\n")
+}
+
+fn theme() -> Theme {
+    Theme::full()
+}
+
+/// Fails under: an overlay that draws both endpoints on one axis, an axis labelled with the event
+/// document's concentration unit, an endpoint named by its index, a filter the records table or
+/// the residuals ignore, a header that does not say which endpoint is followed, or a key that does
+/// not step through the endpoints and back to all of them.
+#[test]
+fn the_workspace_follows_one_endpoint_and_never_puts_two_units_on_one_axis() {
+    let bundle = fitted_bundle("follow");
+    let mut app = App::open(vec![bundle], theme());
+    assert_eq!(
+        app.endpoints(),
+        [
+            ("CONC".to_string(), Some("ug/L".to_string())),
+            ("RESPONSE".to_string(), Some("1".to_string()))
+        ]
+    );
+    assert!(app.dispatch("subject", "s01", "palette"));
+    assert!(app.dispatch("plot", "observations", "palette"));
+    assert_eq!(app.view, MainView::Observations);
+
+    // Every endpoint selected, their units differ: the overlay draws the first, and says why.
+    assert_eq!(app.endpoint, None);
+    let spec = app.plot_spec().unwrap();
+    assert_eq!(
+        (spec.y.label.as_str(), spec.y.unit.as_deref()),
+        ("CONC", Some("ug/L"))
+    );
+    assert!(spec.title.ends_with("· CONC"), "{}", spec.title);
+    assert!(
+        spec.notes
+            .iter()
+            .any(|n| n.starts_with("endpoint CONC only: the endpoints' units differ")),
+        "{:?}",
+        spec.notes
+    );
+    assert_eq!(points(&spec, &OBSERVED), observations("s01", "CONC"));
+    // One endpoint drawn: its predictions carry no endpoint suffix, and none is named by index.
+    for s in &spec.series {
+        assert!(!s.name.contains("endpoint"), "{}", s.name);
+        assert!(!s.name.contains("RESPONSE"), "{}", s.name);
+    }
+    assert!(
+        points(&spec, &[SeriesRole::Predicted]) > 0,
+        "{:?}",
+        spec.series
+    );
+    assert!(
+        points(&spec, &[SeriesRole::PopulationPredicted]) > 0,
+        "{:?}",
+        spec.series
+    );
+
+    // The records table keeps every endpoint until one is chosen.
+    let subject_records = events()["records"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r["subject"] == "s01")
+        .count();
+    assert_eq!(app.filtered_records().len(), subject_records);
+
+    // RESPONSE chosen from the palette: its own axis, unit and records; the dose is kept.
+    assert!(app.dispatch("endpoint", "RESPONSE", "palette"));
+    assert_eq!(app.status, "endpoint RESPONSE (1)");
+    let spec = app.plot_spec().unwrap();
+    assert_eq!(
+        (spec.y.label.as_str(), spec.y.unit.as_deref()),
+        ("RESPONSE", Some("1"))
+    );
+    assert!(!spec.notes.iter().any(|n| n.contains("units differ")));
+    assert_eq!(points(&spec, &OBSERVED), observations("s01", "RESPONSE"));
+    let records = app.filtered_records();
+    assert_eq!(records.len(), observations("s01", "RESPONSE") + 1);
+    assert!(records
+        .iter()
+        .all(|r| r.endpoint.as_ref().is_none_or(|e| e.0 == "RESPONSE")));
+
+    // The residuals follow the selection; with every endpoint they hold both.
+    assert!(app.dispatch("plot", "residuals", "palette"));
+    let drawn = |app: &App| -> usize {
+        app.plot_spec()
+            .unwrap()
+            .series
+            .iter()
+            .map(|s| s.points.len())
+            .sum()
+    };
+    let response_residuals = drawn(&app);
+    assert!(app.dispatch("endpoint", "all", "palette"));
+    let every_residual = drawn(&app);
+    assert!(
+        0 < response_residuals && response_residuals < every_residual,
+        "{response_residuals} of {every_residual}"
+    );
+
+    // The header names what is followed; E steps CONC, RESPONSE, then every endpoint.
+    let mut terminal = Terminal::new(TestBackend::new(140, 45)).unwrap();
+    let screen = draw(&mut app, &mut terminal);
+    assert!(
+        screen.lines().next().unwrap().contains("every endpoint"),
+        "{screen}"
+    );
+    for expected in [Some("CONC"), Some("RESPONSE"), None] {
+        app.handle(Action::Char('E'));
+        assert_eq!(app.endpoint.as_deref(), expected);
+    }
+    app.handle(Action::Char('E'));
+    let screen = draw(&mut app, &mut terminal);
+    assert!(
+        screen.lines().next().unwrap().contains("endpoint CONC"),
+        "{screen}"
+    );
+
+    // An endpoint the model does not declare is refused with the ones it does.
+    assert!(!app.dispatch("endpoint", "NEUTROPHILS", "palette"));
+    assert!(app.status.contains("CONC, RESPONSE"), "{}", app.status);
+    assert_eq!(app.endpoint.as_deref(), Some("CONC"));
+
+    // The diagnostic record carries the selection.
+    let record = mantra_tui::diagnostic::record(&app, false);
+    assert_eq!(record["selection"]["endpoint"], "CONC");
+}
+
+/// A legend with more series than its rows hold ends with how many it left out (issue #423: a
+/// population prediction went unlisted without a word). Fails under a legend that drops the series
+/// past its rows silently.
+#[test]
+fn a_legend_too_long_for_its_rows_says_how_many_series_it_left_out() {
+    let bundle = fitted_bundle("legend");
+    let mut app = App::open(vec![bundle], theme());
+    assert!(app.dispatch("subject", "s01", "palette"));
+    assert!(app.dispatch("endpoint", "CONC", "palette"));
+    assert!(app.dispatch("plot", "observations", "palette"));
+    // A narrow, short terminal: the plot's legend has one row for its several series.
+    let mut terminal = Terminal::new(TestBackend::new(40, 20)).unwrap();
+    let screen = draw(&mut app, &mut terminal);
+    let spec = app.plot_spec().unwrap();
+    let mut entries: Vec<(String, SeriesRole)> = Vec::new();
+    for s in &spec.series {
+        if !entries.iter().any(|(n, r)| *n == s.name && *r == s.role) {
+            entries.push((s.name.clone(), s.role));
+        }
+    }
+    let shown = entries
+        .iter()
+        .filter(|(name, _)| screen.contains(&format!("{name} (")))
+        .count();
+    assert!(shown < entries.len(), "every entry fits: {screen}");
+    assert!(
+        screen.contains(&format!("+{} more", entries.len() - shown)),
+        "{screen}"
+    );
+}
