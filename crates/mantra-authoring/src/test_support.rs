@@ -40,3 +40,40 @@ pub fn model_files() -> Vec<PathBuf> {
     files.sort();
     files
 }
+
+/// One entry of the curated example library (issue #236), as its `example.toml` declares it.
+pub struct Example {
+    pub slug: String,
+    pub model: PathBuf,
+    pub events: Option<PathBuf>,
+}
+
+/// Every example the library declares (`examples/models/*/example.toml`), by its metadata: the
+/// top-level `model` and `events` keys, never a file-name convention or a count (issue #407).
+pub fn examples() -> Vec<Example> {
+    let library = root().join("examples/models");
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(&library).unwrap() {
+        let dir = entry.unwrap().path();
+        let Ok(toml) = std::fs::read_to_string(dir.join("example.toml")) else {
+            continue;
+        };
+        // The top-level table ends at the first `[section]`; its keys are `key = "value"`.
+        let value = |key: &str| -> Option<String> {
+            toml.lines()
+                .take_while(|line| !line.trim_start().starts_with('['))
+                .find_map(|line| {
+                    let (k, v) = line.split_once('=')?;
+                    (k.trim() == key).then(|| v.trim().trim_matches('"').to_string())
+                })
+        };
+        let model = value("model").unwrap_or_else(|| panic!("{}: no model", dir.display()));
+        out.push(Example {
+            slug: value("slug").unwrap_or_else(|| dir.display().to_string()),
+            model: dir.join(model),
+            events: value("events").map(|events| dir.join(events)),
+        });
+    }
+    out.sort_by(|a, b| a.slug.cmp(&b.slug));
+    out
+}

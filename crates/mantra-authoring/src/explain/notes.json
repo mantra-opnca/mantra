@@ -992,6 +992,7 @@
    "definition": "y ~ Poisson(pred)"
   },
   "negative_binomial": {
+   "definition": "y ~ NegativeBinomial(mean pred): Var(y | pred) = pred + alpha * pred^2 (a gamma-Poisson mixture)",
    "example": {
     "base": "one_compartment_iv_bolus",
     "operations": [
@@ -1034,6 +1035,7 @@
    }
   },
   "exponential_tte": {
+   "definition": "constant hazard h = pred: an event at t scores h * t - ln h, a right-censored record at uloq scores h * uloq",
    "example": {
     "base": "one_compartment_iv_bolus",
     "operations": [
@@ -1060,6 +1062,7 @@
    }
   },
   "time_to_event": {
+   "definition": "hazard h(t) = pred along the solve, H(t) its integral from the state start: an event at t scores H(t) - ln h(t), a right-censored record H(t)",
    "example": {
     "base": "empty",
     "operations": [
@@ -1198,6 +1201,7 @@
    }
   },
   "bernoulli_logit": {
+   "definition": "P(y = 1 | pred) = expit(pred)",
    "example": {
     "base": "one_compartment_iv_bolus",
     "operations": [

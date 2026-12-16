@@ -3738,6 +3738,23 @@ monotone only above it",
             )],
         }
     }
+
+    /// What a shape parameter of [`Self::shape_parameters`] means (issue #407): the review reads
+    /// it, never an author's identifier. `None` for a name the transform does not have.
+    pub fn parameter_meaning(&self, name: &str) -> Option<&'static str> {
+        match (self, name) {
+            (Self::BoxCox { .. }, "lambda") => {
+                Some("Box-Cox exponent (g(y) = (y^lambda - 1) / lambda; ln y at lambda = 0)")
+            }
+            (Self::TukeyGh { .. }, "g") => Some("Tukey g: skewness"),
+            (Self::TukeyGh { .. }, "h") => Some("Tukey h: tail heaviness"),
+            (Self::TukeyGh { .. }, "s") => Some("Tukey scale"),
+            (Self::HeavyTailTDist { .. }, "df") => {
+                Some("degrees of freedom of the Cornish-Fisher t tails")
+            }
+            _ => None,
+        }
+    }
 }
 
 /// The error (residual variance) structure a `transform_both_sides` (dTBS, issue #188) likelihood
@@ -38709,6 +38726,29 @@ exactly zero",
             (math::ln(transformed_v_ratio(&model, z)) - expected).abs() < 1e-10,
             "heavy_tail_t_dist must match Pharmpy's Cornish-Fisher polynomial exactly"
         );
+    }
+
+    #[test]
+    fn every_tbs_shape_parameter_has_a_meaning() {
+        let id = |s: &str| SemanticId(s.into());
+        for transform in [
+            TbsTransform::BoxCox { lambda: id("L") },
+            TbsTransform::TukeyGh {
+                g: id("G"),
+                h: id("H"),
+                s: Some(id("S")),
+            },
+            TbsTransform::HeavyTailTDist { df: id("DF") },
+        ] {
+            for shape in transform.shape_parameters() {
+                assert!(
+                    transform.parameter_meaning(shape.name).is_some(),
+                    "{}",
+                    shape.name
+                );
+            }
+            assert_eq!(transform.parameter_meaning("sigma"), None);
+        }
     }
 
     #[test]

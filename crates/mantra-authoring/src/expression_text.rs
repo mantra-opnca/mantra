@@ -583,6 +583,10 @@ impl Declarations {
                         }
                         _ => {}
                     }
+                    // A time-to-event likelihood's follow-up end is a covariate it reads (#387).
+                    if let Some(id) = map.get("end_of_follow_up").and_then(Value::as_str) {
+                        out.insert(id.to_string());
+                    }
                     map.values().for_each(|v| read_covariates(v, out));
                 }
                 Value::Array(items) => items.iter().for_each(|v| read_covariates(v, out)),

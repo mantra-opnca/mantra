@@ -17,7 +17,9 @@ use crate::apply::Step;
 use crate::expression_text::{node, Declarations};
 
 /// The classes an id can be renamed in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum IdClass {
     Parameter,
@@ -97,6 +99,22 @@ const ENUM_KEYS: &[&str] = &[
     "method",
     "backend",
     "schema_version",
+    // A library family, a dosing route, a threshold's direction and a rule's lifecycle (found by
+    // the review's reference walk, issue #407).
+    "family",
+    "route",
+    "direction",
+    "lifecycle",
+    // A clock's or a processed window's words (issues #303, #317).
+    "select",
+    "side",
+    "basis",
+    "start_side",
+    "end_side",
+    "boundary",
+    "estimand",
+    // A segmented-IOV level's policy (issue #293).
+    "inadmissible_count",
 ];
 
 /// Keys whose string value is a datum's name (a series, a tag, a statistic), a label, or a
@@ -197,8 +215,21 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
         ["scientific_model", "components", "id"] => return Position::Id(IdClass::Component),
         ["scientific_model", "endpoints", "id"] => return Position::Id(IdClass::Endpoint),
         ["scientific_model", "endpoints", "component"] => return Position::Id(IdClass::Component),
-        // Model event registers (issue #326) are named by their rules alone: no renameable class.
-        ["scientific_model", "model_event_registers", "id"] => return Position::Known,
+        // Model event registers (issue #326) are named by their rules alone: no renameable class;
+        // so is a rule itself.
+        ["scientific_model", "model_event_registers", "id"]
+        | ["scientific_model", "model_events", "id"] => return Position::Known,
+        // An endpoint's prediction given as a word of the grammar (`central_concentration`).
+        ["scientific_model", "endpoints", "prediction"] => return Position::Known,
+        // A time-to-event endpoint's end of follow-up is a covariate (issue #387); found by the
+        // review's reference walk (issue #407), before which a rename of it was refused.
+        ["scientific_model", "endpoints", "likelihood", "end_of_follow_up"] => {
+            return Position::Id(IdClass::Covariate)
+        }
+        // Declared unit definitions (issue #240) name substances: labels, never model ids.
+        ["scientific_model", "unit_definitions", ..] => return Position::Known,
+        // A shared hidden chain's states are its own names, which its rows and members read.
+        ["scientific_model", "hidden_markov_chains", "states"] => return Position::Known,
         // A shared hidden chain (issue #386): its own name, which its members' likelihoods read,
         // is no renameable class; a within-state correlation names its two member endpoints.
         ["scientific_model", "hidden_markov_chains", "id"]
@@ -241,7 +272,10 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
         }
         // A trajectory's measurement scale is a word of the grammar (`identity`, `log`), though
         // `scale` elsewhere names a parameter (issue #336: found by the draft-status sweep).
-        ["scientific_model", "frem", "trajectories", "scale"] => return Position::Known,
+        ["scientific_model", "frem", "trajectories", "scale"]
+        | ["scientific_model", "frem", "trajectories", "time_origin", "anchor"] => {
+            return Position::Known
+        }
         ["scientific_model", "frem", "trajectories", "effects" | "associated_effects"] => {
             return Position::Id(IdClass::RandomEffect)
         }
@@ -415,8 +449,9 @@ fn expression_position(op: &str, field: &str) -> Position {
         // A network call (issue #56) names a network and one of its outputs: no renameable class.
         ("network", "network" | "output") => Position::Known,
         ("assessed", "endpoint") => Position::Id(IdClass::Endpoint),
-        // A clock's unit (issue #303) is a UCUM symbol, never a model id.
-        (_, "symbol") => Position::Known,
+        // A clock's unit (issue #303) is a UCUM symbol, never a model id; its anchor's words and a
+        // reached event's rule (issue #194) are no renameable class either (issue #407).
+        (_, "symbol" | "select" | "side" | "basis" | "rule") => Position::Known,
         (
             _,
             "op" | "form" | "cmp" | "function" | "value" | "mixture" | "class" | "equal_to"
@@ -648,6 +683,23 @@ pub(crate) fn id_positions(document: &Value) -> Vec<IdPosition> {
                 class,
                 id: s.clone(),
             });
+        }
+        Ok(())
+    };
+    let mut copy = document.clone();
+    Renamer { visit: &mut visit }
+        .walk(&mut copy, &mut Vec::new(), "$")
+        .expect("a visitor that refuses nothing");
+    out
+}
+
+/// Every string of the document whose position the walk does not classify (issue #407): where
+/// one exists, a listing of who reads an id is incomplete, since that string may be a reference.
+pub(crate) fn unclassified_positions(document: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut visit = |_: &mut String, position: Position, path: &str| -> Step<()> {
+        if position == Position::Unknown {
+            out.push(path.to_string());
         }
         Ok(())
     };

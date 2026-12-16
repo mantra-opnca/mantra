@@ -403,6 +403,78 @@ impl DistributionFamily {
     }
 }
 
+impl DistributionFamily {
+    /// What a parameter of the family means, in the family's own parametrisation (issue #407):
+    /// `sd`, `mean`, a dispersion with its variance law, a cutpoint construction. The review
+    /// reads it wherever the family sits (an endpoint, a mixture component, a hidden state's
+    /// emission, a lag branch), so a nested `normal`'s `sigma` is an SD at every depth. `None`
+    /// for a name the family does not have; never inferred from an author's identifier.
+    pub fn parameter_meaning(self, name: &str) -> Option<&'static str> {
+        let meaning = match (self, name) {
+            (Self::Normal, "mu") => "mean",
+            (Self::Normal, "sigma") => "sd",
+            (Self::StudentT, "nu") => "degrees of freedom",
+            (Self::StudentT | Self::Cauchy, "mu") => "location",
+            (Self::StudentT | Self::Cauchy, "sigma") => "scale",
+            (Self::DoubleExponential, "mu") => "location (median)",
+            (Self::DoubleExponential, "sigma") => "scale (mean absolute deviation)",
+            (Self::Logistic, "mu") => "location (mean)",
+            (Self::Logistic, "sigma") => "scale",
+            (Self::Gumbel, "mu") => "location (mode)",
+            (Self::Gumbel, "beta") => "scale",
+            (Self::SkewNormal, "xi") => "location",
+            (Self::SkewNormal, "omega") => "scale",
+            (Self::SkewNormal, "alpha") => "skewness shape",
+            (Self::Lognormal, "mu") => "mean_of_log",
+            (Self::Lognormal, "sigma") => "sd_of_log",
+            (Self::Gamma, "alpha") => "shape",
+            (Self::Gamma, "beta") => "rate (mean = alpha / beta)",
+            (Self::GammaMean, "mu") => "mean",
+            (Self::GammaMean, "alpha") => "shape (coefficient of variation = 1 / sqrt(alpha))",
+            (Self::InvGamma, "alpha") => "shape",
+            (Self::InvGamma, "beta") => "scale",
+            (Self::ChiSquare, "nu") => "degrees of freedom",
+            (Self::Exponential, "beta") => "rate (mean = 1 / beta)",
+            (Self::Weibull | Self::Frechet, "alpha") => "shape",
+            (Self::Weibull | Self::Frechet, "sigma") => "scale",
+            (Self::WeibullPh, "lambda") => "hazard scale (h(t) = lambda k t^(k-1))",
+            (Self::WeibullPh, "k") => "shape",
+            (Self::Gompertz, "lambda") => "baseline hazard (h(t) = lambda exp(gamma t))",
+            (Self::Gompertz, "gamma") => "hazard growth rate",
+            (Self::LogLogistic, "alpha") => "scale (median)",
+            (Self::LogLogistic, "beta") => "shape",
+            (Self::Rayleigh, "sigma") => "scale",
+            (Self::Pareto, "y_min") => "minimum of the support",
+            (Self::Pareto, "alpha") => "shape",
+            (Self::Beta | Self::BetaBinomial, "alpha" | "beta") => "shape",
+            (Self::BetaProportion, "mu") => "mean",
+            (Self::BetaProportion, "kappa") => "precision (variance = mu (1 - mu) / (1 + kappa))",
+            (Self::Poisson, "lambda") => "mean (rate)",
+            (Self::NegBinomial2, "mu") => "mean",
+            (Self::NegBinomial2, "phi") => "dispersion (variance = mu + mu^2 / phi)",
+            (Self::Binomial | Self::BetaBinomial, "n") => "number of trials",
+            (Self::Binomial, "theta") => "success probability",
+            (Self::ShiftedBinomial, "n") => "number of trials (y - 1 ~ Binomial(n, theta))",
+            (Self::ShiftedBinomial, "theta") => "success probability",
+            (Self::Bernoulli, "theta") => "probability that y = 1",
+            (Self::Geometric, "p") => "success probability",
+            (Self::DiscreteUniform, "lower") => "lowest value of the support",
+            (Self::DiscreteUniform, "upper") => "highest value of the support",
+            (Self::OrderedLogistic, "eta") => "linear predictor (P(y <= k) = expit(c_k - eta))",
+            (Self::OrderedLogistic, "c1") => "first cutpoint",
+            (Self::OrderedLogistic, d)
+                if d.strip_prefix('d')
+                    .and_then(|j| j.parse::<usize>().ok())
+                    .is_some_and(|j| j >= 2) =>
+            {
+                "cutpoint increment (c_k = c_(k-1) + d_k)"
+            }
+            _ => return None,
+        };
+        Some(meaning)
+    }
+}
+
 /// Everything a family contributes to a compiled likelihood.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BuiltDistribution {
@@ -2156,6 +2228,42 @@ mod censoring_tests {
                 < 1e-12
         );
         assert!(eval_err(&left, CensoringLimits::new(Some(2.5), None)));
+    }
+
+    #[test]
+    fn every_parameter_of_every_family_has_a_meaning_and_no_other_name_does() {
+        // A family added to `ALL` without meanings fails here (issue #407): the review reads
+        // these, never an author's identifier.
+        let cutpoints: BTreeMap<String, ParameterBinding> = ["d2", "d3"]
+            .into_iter()
+            .map(|d| (d.to_string(), ParameterBinding::Constant { value: 1.0 }))
+            .collect();
+        for family in DistributionFamily::ALL {
+            for spec in family.param_specs(&cutpoints).unwrap() {
+                assert!(
+                    family.parameter_meaning(&spec.name).is_some(),
+                    "{family:?}.{} has no meaning",
+                    spec.name
+                );
+            }
+            assert_eq!(family.parameter_meaning("not_a_parameter"), None);
+        }
+        assert_eq!(
+            DistributionFamily::Normal.parameter_meaning("sigma"),
+            Some("sd")
+        );
+        assert_eq!(
+            DistributionFamily::Lognormal.parameter_meaning("sigma"),
+            Some("sd_of_log")
+        );
+        assert_eq!(
+            DistributionFamily::OrderedLogistic.parameter_meaning("d1"),
+            None
+        );
+        assert!(DistributionFamily::NegBinomial2
+            .parameter_meaning("phi")
+            .unwrap()
+            .contains("mu^2 / phi"));
     }
 
     #[test]

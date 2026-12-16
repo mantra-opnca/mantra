@@ -966,11 +966,71 @@ fn derived_capabilities_are_the_one_compartment_family_s_own_lists() {
 
 #[test]
 fn rename_reaches_every_position_and_round_trips() {
+    let (failures, renames) = round_trip_every_rename(model_files());
+    assert!(
+        failures.is_empty(),
+        "{} failures:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+    assert!(renames >= 1000, "{renames}");
+}
+
+/// The example library (#236) round-trips too: it reads positions no fixture does (#407 found
+/// `end_of_follow_up`).
+#[test]
+fn rename_round_trips_over_the_example_library() {
+    let library = crate::test_support::examples().into_iter().map(|e| e.model);
+    let (failures, renames) = round_trip_every_rename(library);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(renames > 100, "{renames}");
+}
+
+/// Renames every declared id of every class in each package there and back, and returns what
+/// failed (a refusal, a change in whether it compiles, a round trip that changed the package)
+/// with the number of renames made.
+fn round_trip_every_rename(
+    files: impl IntoIterator<Item = std::path::PathBuf>,
+) -> (Vec<String>, usize) {
+    // Each package is independent: they are shared out over threads and the failures sorted, so
+    // the result does not depend on the order they ran in (the test stays in the check tier).
+    let files: Vec<std::path::PathBuf> = files.into_iter().collect();
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let (mut failures, renames) = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let (mut failures, mut renames) = (Vec::new(), 0);
+                    loop {
+                        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some(file) = files.get(i) else { break };
+                        let (f, n) = round_trip_files(std::slice::from_ref(file));
+                        failures.extend(f);
+                        renames += n;
+                    }
+                    (failures, renames)
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).fold(
+            (Vec::new(), 0),
+            |(mut f, n), (part, m)| {
+                f.extend(part);
+                (f, n + m)
+            },
+        )
+    });
+    failures.sort();
+    (failures, renames)
+}
+
+fn round_trip_files(files: &[std::path::PathBuf]) -> (Vec<String>, usize) {
     let classes = IdClass::ALL;
     let mut failures = Vec::new();
     let mut renames = 0;
-    for file in model_files() {
-        let bytes = std::fs::read(&file).unwrap();
+    for file in files {
+        let bytes = std::fs::read(file).unwrap();
         let Ok(before) = crate::package_document(&bytes, Gate::Load) else {
             continue;
         };
@@ -1032,13 +1092,41 @@ fn rename_reaches_every_position_and_round_trips() {
             }
         }
     }
-    assert!(
-        failures.is_empty(),
-        "{} failures:\n{}",
-        failures.len(),
-        failures.join("\n")
-    );
-    assert!(renames >= 1000, "{renames}");
+    (failures, renames)
+}
+
+/// Every string of every committed package sits at a position the classifier knows (issue #407):
+/// an unknown one would leave a rename short and the review's reader listings incomplete. The
+/// covariate `end_of_follow_up` reads (#387) was one, and renaming that covariate was refused.
+#[test]
+fn every_string_of_every_committed_package_is_classified() {
+    let library = crate::test_support::examples().into_iter().map(|e| e.model);
+    for file in model_files().into_iter().chain(library) {
+        let bytes = std::fs::read(&file).unwrap();
+        let Ok(document) = crate::package_document(&bytes, Gate::Load) else {
+            continue;
+        };
+        let unknown = crate::rename::unclassified_positions(&document);
+        assert!(unknown.is_empty(), "{}: {unknown:?}", file.display());
+    }
+    let alectinib = crate::test_support::examples()
+        .into_iter()
+        .find(|e| e.slug == "joint-pk-tte-alectinib")
+        .unwrap();
+    let out = crate::apply_operations(
+        &std::fs::read(alectinib.model).unwrap(),
+        &[TransformOperation::Rename {
+            class: IdClass::Covariate,
+            from: "FU".into(),
+            to: "FOLLOW_UP".into(),
+        }],
+        Gate::Load,
+    )
+    .unwrap();
+    let renamed: Value = serde_json::from_slice(&out.bytes).unwrap();
+    assert!(serde_json::to_string(&renamed)
+        .unwrap()
+        .contains(r#""end_of_follow_up":"FOLLOW_UP""#));
 }
 
 #[test]
