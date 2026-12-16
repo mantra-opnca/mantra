@@ -51,7 +51,8 @@ def steps(root, repeats):
     rows = []
     for index, row in enumerate(runs[0]):
         best = dict(row)
-        for key in ("engine_nanoseconds", "compiled_nanoseconds", "interpreted_nanoseconds", "compile_milliseconds"):
+        for key in ("engine_nanoseconds", "compiled_nanoseconds", "interpreted_nanoseconds", "compile_milliseconds",
+                    "every_arm_nanoseconds"):
             best[key] = min(run[index][key] for run in runs)
         best.pop("compiled_over_engine")
         rows.append(best)

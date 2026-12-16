@@ -101,6 +101,21 @@ fn main() {
                 }
                 outputs
             });
+            // The step over every arm: one program with no guard, both sides of each decision
+            // computed and selected.
+            let (every_arm, _) = steps.record_all_arms(&first).unwrap();
+            assert_eq!(every_arm.guards(), 0);
+            let every_arm_compiled = CompiledProgram::compile(&every_arm).unwrap();
+            let (every_arm_seconds, every_arm_result) = fastest(5, || {
+                let mut current = at.clone();
+                let mut outputs = vec![0.0; steps.outputs()];
+                for &interval in intervals {
+                    current[interval_at] = interval;
+                    assert!(every_arm_compiled.evaluate(&current, &mut outputs));
+                    current[interval_at + 1..][..outputs.len()].copy_from_slice(&outputs);
+                }
+                outputs
+            });
             let mut scratch = ScalarScratch::default();
             let (interpreted_seconds, interpreted) = fastest(2, || {
                 let mut current = at.clone();
@@ -119,6 +134,11 @@ fn main() {
                 "{name}, {intervals_name}: compiled"
             );
             assert_eq!(
+                bits(&every_arm_result),
+                bits(&engine),
+                "{name}, {intervals_name}: every arm"
+            );
+            assert_eq!(
                 bits(&interpreted),
                 bits(&engine),
                 "{name}, {intervals_name}: interpreted"
@@ -127,7 +147,8 @@ fn main() {
             rows.push(format!(
                 "{{\"order\": \"{name}\", \"intervals\": \"{intervals_name}\", \"operations\": {}, \"guards\": {}, \
                  \"compile_milliseconds\": {:.3}, \"engine_nanoseconds\": {:.1}, \"compiled_nanoseconds\": {:.1}, \
-                 \"interpreted_nanoseconds\": {:.1}, \"compiled_over_engine\": {:.3}}}",
+                 \"interpreted_nanoseconds\": {:.1}, \"compiled_over_engine\": {:.3}, \
+                 \"every_arm_operations\": {}, \"every_arm_nanoseconds\": {:.1}}}",
                 program.ops.len(),
                 program.guards(),
                 compile_seconds * 1.0e3,
@@ -135,6 +156,8 @@ fn main() {
                 per_step(compiled_seconds),
                 per_step(interpreted_seconds),
                 engine_seconds / compiled_seconds,
+                every_arm.ops.len(),
+                per_step(every_arm_seconds),
             ));
         }
     }

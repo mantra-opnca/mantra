@@ -5,7 +5,9 @@
 //! run over the scalar carrier, on every arm the step has, and hold a program run on inputs that
 //! take another arm to stopping at its guard.
 
-use mantra_model::lanes::recorded::{record, Recorded, ScalarProgram, ScalarScratch};
+use mantra_model::lanes::recorded::{
+    record, record_all_arms, Recorded, ScalarProgram, ScalarScratch,
+};
 use mantra_model::lanes::{JetAlgebra, LaneScalar};
 use mantra_model::{FirstOrderFixed, FlatCarrier, SecondOrderFixed};
 
@@ -201,4 +203,71 @@ fn the_recorded_second_order_step_is_the_scalar_step_bit_for_bit() {
 #[test]
 fn the_recorded_value_step_is_the_scalar_step_bit_for_bit() {
     the_recorded_step_is_the_scalar_step::<FirstOrderFixed<0, Recorded>, FirstOrderFixed<0>>();
+}
+
+/// The step recorded over every arm at one case's inputs is the scalar step at every case's:
+/// one program with no guard, never stopped, whichever arm the inputs take. A recording that
+/// followed its own arm would return that arm's numbers on the others' inputs, or stop.
+fn the_every_arm_step_is_the_scalar_step_on_every_arm<C, One>()
+where
+    C: JetAlgebra<Scalar = Recorded> + FlatCarrier<Recorded>,
+    One: JetAlgebra<Scalar = f64> + FlatCarrier<f64>,
+{
+    let mut scratch = ScalarScratch::default();
+    for recorded in &CASES {
+        let at = inputs(One::ENTRIES, recorded.values, recorded.interval, 7);
+        let (program, values) =
+            record_all_arms(&at, |numbers| step::<Recorded, C>(numbers, recorded.depot))
+                .unwrap_or_else(|refusal| panic!("{}: {refusal}", recorded.name));
+        assert_eq!(program.guards(), 0, "{}", recorded.name);
+        assert_eq!(
+            bits(&values),
+            bits(&step::<f64, One>(&at, recorded.depot)),
+            "{}: as recorded",
+            recorded.name
+        );
+        for case in CASES.iter().filter(|case| case.depot == recorded.depot) {
+            for seed in [7, 11] {
+                let start = inputs(One::ENTRIES, case.values, case.interval, seed);
+                let mut outputs = vec![0.0; program.outputs.len()];
+                assert!(
+                    program.evaluate(&start, &mut outputs, &mut scratch),
+                    "recorded at `{}`, run at `{}`",
+                    recorded.name,
+                    case.name
+                );
+                assert_eq!(
+                    bits(&outputs),
+                    bits(&step::<f64, One>(&start, case.depot)),
+                    "recorded at `{}`, run at `{}`",
+                    recorded.name,
+                    case.name
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_every_arm_value_step_is_the_scalar_step_on_every_arm() {
+    the_every_arm_step_is_the_scalar_step_on_every_arm::<
+        FirstOrderFixed<0, Recorded>,
+        FirstOrderFixed<0>,
+    >();
+}
+
+#[test]
+fn the_every_arm_first_order_step_is_the_scalar_step_on_every_arm() {
+    the_every_arm_step_is_the_scalar_step_on_every_arm::<
+        FirstOrderFixed<3, Recorded>,
+        FirstOrderFixed<3>,
+    >();
+}
+
+#[test]
+fn the_every_arm_second_order_step_is_the_scalar_step_on_every_arm() {
+    the_every_arm_step_is_the_scalar_step_on_every_arm::<
+        SecondOrderFixed<3, Recorded>,
+        SecondOrderFixed<3>,
+    >();
 }

@@ -23,7 +23,9 @@
 //! running, rates within the series band) and guards it, so a program is one arm of the step.
 //! This is runtime machinery: nothing here is part of a model package, a hash or a result.
 
-use mantra_model::lanes::recorded::{record, Recorded, RecordingRefusal, ScalarProgram};
+use mantra_model::lanes::recorded::{
+    record, record_all_arms, Recorded, RecordingRefusal, ScalarProgram,
+};
 use mantra_model::lanes::{JetAlgebra, LaneScalar};
 use mantra_model::{FirstOrderFixed, FlatCarrier, SecondOrderFixed};
 
@@ -151,6 +153,20 @@ impl OneCompartmentStep {
         let depot = self.depot;
         with_carrier!(self.order, Recorded, Carrier => {
             record(at, |numbers| step::<Recorded, Carrier>(numbers, depot))
+        })
+        .expect("the order was checked when the steps were made")
+    }
+
+    /// Records the step over every arm (`record_all_arms`): one program with no guard, the
+    /// step's bits whichever arm its inputs take.
+    pub fn record_all_arms(
+        &self,
+        at: &[f64],
+    ) -> Result<(ScalarProgram, Vec<f64>), RecordingRefusal> {
+        assert_eq!(at.len(), self.inputs(), "the step's inputs");
+        let depot = self.depot;
+        with_carrier!(self.order, Recorded, Carrier => {
+            record_all_arms(at, |numbers| step::<Recorded, Carrier>(numbers, depot))
         })
         .expect("the order was checked when the steps were made")
     }

@@ -315,6 +315,13 @@ nothing dispatches to it. What exists:
   then compiles that arm. Which steps ran compiled depends on what other threads met first; no
   result does, because both routes give the same bits. The statistics a `CompiledSteps` keeps are
   counts of work and never part of a result.
+- **Every arm at once** (`recorded::record_all_arms`, `OneCompartmentStep::record_all_arms`,
+  `CompiledSteps::every_arm`): a recording that answers a decision on the inputs as lanes that
+  disagree do, so the lane source computes both sides and selects. One program per step shape
+  with no guard, which no step leaves: the form for a back end that cannot hand a step back
+  part way through a batch. It holds the same bits on every package and, on the CPU, costs the
+  series arm on every step (1.5 to 6 times a one-arm compiled step in development timings), so
+  it is not what a CPU pass should run.
 
 `mantra-kernel-jit` is the one crate with a code generator among its dependencies. No crate the
 supported library surface reaches depends on it, nor does the default `mantra` binary or the R

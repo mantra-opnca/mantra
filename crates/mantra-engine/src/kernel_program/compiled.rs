@@ -114,6 +114,8 @@ pub struct StepStatistics {
 /// The step programs of one back end, shared by every subject and thread that steps under it.
 pub struct CompiledSteps<'b> {
     backend: &'b dyn ProgramBackend,
+    /// A step is recorded over every arm, as one program with no guard.
+    every_arm: bool,
     paths: Mutex<HashMap<OneCompartmentStep, Vec<Arc<Path>>>>,
     compiled: AtomicU64,
     refused: AtomicU64,
@@ -126,8 +128,21 @@ pub struct CompiledSteps<'b> {
 impl<'b> CompiledSteps<'b> {
     /// No step compiled yet.
     pub fn new(backend: &'b dyn ProgramBackend) -> Self {
+        Self::recording(backend, false)
+    }
+
+    /// No step compiled yet, and each shape's step to be recorded over every arm
+    /// (`OneCompartmentStep::record_all_arms`): one program per shape, which computes both
+    /// sides of each of the step's decisions and selects, and which no step leaves. The form a
+    /// back end needs that cannot hand a step back to the engine part way through a batch.
+    pub fn every_arm(backend: &'b dyn ProgramBackend) -> Self {
+        Self::recording(backend, true)
+    }
+
+    fn recording(backend: &'b dyn ProgramBackend, every_arm: bool) -> Self {
         Self {
             backend,
+            every_arm,
             paths: Mutex::new(HashMap::new()),
             compiled: AtomicU64::new(0),
             refused: AtomicU64::new(0),
@@ -168,7 +183,12 @@ impl<'b> CompiledSteps<'b> {
     /// where the step cannot be recorded there, the back end refuses it, or the shape is full.
     fn learn(&self, shape: OneCompartmentStep, inputs: &[f64]) -> Option<Arc<Path>> {
         let begun = Instant::now();
-        let (recorded, _) = shape.record(inputs).ok()?;
+        let (recorded, _) = if self.every_arm {
+            shape.record_all_arms(inputs)
+        } else {
+            shape.record(inputs)
+        }
+        .ok()?;
         {
             let table = self
                 .paths

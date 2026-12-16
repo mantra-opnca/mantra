@@ -12,6 +12,12 @@
 //! answer the recording relied on. A program run on inputs that would decide otherwise stops at
 //! the guard and returns nothing, so it is never the wrong path's numbers.
 //!
+//! **Or it takes every path.** [`record_all_arms`] answers a kernel's question about a mask
+//! that depends on the inputs as a carrier of several lanes that disagree does: not all, and
+//! some. The source then computes both arms and selects, as it does for such lanes, and the
+//! program holds no guard for the decision: it is the step on every arm, at the bits of the arm
+//! the inputs take, for a back end that cannot leave a program part way.
+//!
 //! **What cannot be recorded is refused by name.** Host code that reads a recorded number as an
 //! `f64`, compares two for equality, or builds one from a closure has left the program: the
 //! recording ends as a [`RecordingRefusal`] naming the operation.
@@ -439,6 +445,8 @@ struct Recording {
     ops: Vec<ScalarOp>,
     /// Masks already guarded, with the answer: a mask is guarded once.
     guarded: Vec<u32>,
+    /// A mask that depends on the inputs is answered as lanes that disagree, and not guarded.
+    all_arms: bool,
     refusal: Option<RecordingRefusal>,
 }
 
@@ -485,10 +493,31 @@ pub fn record(
     inputs: &[f64],
     body: impl FnOnce(&[Recorded]) -> Vec<Recorded>,
 ) -> Result<(ScalarProgram, Vec<f64>), RecordingRefusal> {
+    record_as(false, inputs, body)
+}
+
+/// [`record`] over every arm: where `body` asks whether a mask that depends on the inputs holds
+/// in all lanes or in any, it is told not all and some, so it computes both arms and selects
+/// (`lanes::branch`). The program has no guard for such a question and returns `body`'s bits on
+/// whichever arm its inputs take, provided `body` is lane source: correct for lanes that
+/// disagree. A value host code reads ([`Recorded::pinned`]) is still guarded.
+pub fn record_all_arms(
+    inputs: &[f64],
+    body: impl FnOnce(&[Recorded]) -> Vec<Recorded>,
+) -> Result<(ScalarProgram, Vec<f64>), RecordingRefusal> {
+    record_as(true, inputs, body)
+}
+
+fn record_as(
+    all_arms: bool,
+    inputs: &[f64],
+    body: impl FnOnce(&[Recorded]) -> Vec<Recorded>,
+) -> Result<(ScalarProgram, Vec<f64>), RecordingRefusal> {
     RECORDING.with(|recording| {
         let previous = recording.borrow_mut().replace(Recording {
             ops: Vec::new(),
             guarded: Vec::new(),
+            all_arms,
             refusal: None,
         });
         assert!(previous.is_none(), "recordings do not nest");
@@ -775,6 +804,12 @@ impl PartialEq for RecordedMask {
 }
 
 impl RecordedMask {
+    /// Whether the mask is answered as lanes that disagree: it depends on the inputs and the
+    /// recording takes every arm.
+    fn disagrees(self) -> bool {
+        !self.constant && with_recording(|recording| recording.all_arms)
+    }
+
     /// The mask's value, as host code branching on it reads it: guarded, unless it is a constant.
     fn decide(self) -> bool {
         if !self.constant {
@@ -807,10 +842,16 @@ impl LaneMask for RecordedMask {
     }
 
     fn all(self) -> bool {
+        if self.disagrees() {
+            return false;
+        }
         self.decide()
     }
 
     fn any(self) -> bool {
+        if self.disagrees() {
+            return true;
+        }
         self.decide()
     }
 

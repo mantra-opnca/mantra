@@ -26,6 +26,26 @@ fn a_program_is_the_per_subject_function_to_the_bit() {
 /// and the driver against the per-subject functions, with no code generator. Fails for a
 /// staged program that kept a factor of another interval or of another arm, a driver that
 /// wrote back the wrong amounts, and a recording that left an arm unguarded.
+/// The sweep with each step shape recorded over every arm, interpreted: one program with no
+/// guard per shape. Fails for a recording that answers a decision for the inputs it was made
+/// at, and for lane source that is wrong for lanes that disagree.
+#[test]
+fn a_program_stepped_by_every_arm_programs_is_the_per_subject_function_to_the_bit() {
+    let steps = CompiledSteps::every_arm(&Interpreter);
+    sweep(Some(&steps));
+    let statistics = steps.statistics();
+    assert_eq!(statistics.refused, 0);
+    assert!(statistics.paths >= 6, "{} shapes", statistics.paths);
+    assert!(statistics.compiled_steps >= 20_000);
+    // Only a step that met its shape before the shape's program existed was the engine's.
+    assert!(
+        statistics.engine_steps <= statistics.paths,
+        "{} steps by the engine for {} shapes",
+        statistics.engine_steps,
+        statistics.paths
+    );
+}
+
 #[test]
 fn a_program_stepped_by_recorded_programs_is_the_per_subject_function_to_the_bit() {
     let steps = CompiledSteps::new(&Interpreter);

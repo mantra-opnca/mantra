@@ -41,3 +41,29 @@ fn a_program_stepped_by_machine_code_is_the_per_subject_function_to_the_bit() {
         "{factors_reused} steps reused factors"
     );
 }
+
+/// The same sweep with every step recorded over all of its arms: one program per step shape
+/// with no guard, so no step is handed back to the engine once its shape is compiled. Fails for
+/// an arm the selection takes wrongly, or a lowering of a selection or mask operation that
+/// differs from the interpreter.
+#[test]
+fn a_program_stepped_by_every_arm_machine_code_is_the_per_subject_function_to_the_bit() {
+    let guarded = CompiledSteps::new(&Cranelift);
+    kernel_program_sweep::sweep(Some(&guarded));
+    let steps = CompiledSteps::every_arm(&Cranelift);
+    kernel_program_sweep::sweep(Some(&steps));
+    let statistics = steps.statistics();
+    eprintln!("every arm: {statistics:?}");
+    assert_eq!(statistics.refused, 0);
+    // One program per shape, where the guarded form has one per arm met; and only the steps
+    // that met a shape before it was compiled were the engine's.
+    assert!(statistics.paths >= 6, "{} shapes", statistics.paths);
+    assert!(statistics.paths < guarded.statistics().paths);
+    assert!(statistics.compiled_steps >= 20_000);
+    assert!(
+        statistics.engine_steps <= statistics.paths,
+        "{} steps by the engine for {} shapes",
+        statistics.engine_steps,
+        statistics.paths
+    );
+}
