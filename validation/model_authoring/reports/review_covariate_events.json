@@ -1,6 +1,6 @@
 {
-  "schema_version": "mantra.model-review/v1alpha1",
-  "notice": "An audit aid: it restates the model's declarations in the terms the compiler reads them. It does not verify that the model is the intended one, that its data are bound as intended, or any scientific claim.",
+  "schema_version": "mantra.model-review/v1alpha2",
+  "notice": "An audit aid: it restates the model's declarations in the terms the compiler reads them. It does not verify that the model is the intended one, that its data are bound as intended, or any scientific claim. Stored values are starting values, not estimates.",
   "scientific_model": "simple-covariate",
   "semantic_hash": "9e2140b165b1cd4a8879dbaffb832819c9a51c5e63bd6e230e1dd01dc0e1d76f",
   "status": {
@@ -20,9 +20,26 @@
       "unit": "L/h",
       "domain": "positive",
       "role": "structural",
-      "read_by": [
-        "CL_i"
-      ]
+      "readers": {
+        "complete": true,
+        "readers": [
+          {
+            "consumer": "individual CL_i",
+            "section": "individual_parameters",
+            "relation": "equation",
+            "at": "expression"
+          },
+          {
+            "consumer": "component PK",
+            "section": "components",
+            "relation": "slot",
+            "at": "clearance",
+            "via": [
+              "CL_i"
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "V",
@@ -30,9 +47,26 @@
       "unit": "L",
       "domain": "positive",
       "role": "structural",
-      "read_by": [
-        "V_i"
-      ]
+      "readers": {
+        "complete": true,
+        "readers": [
+          {
+            "consumer": "individual V_i",
+            "section": "individual_parameters",
+            "relation": "equation",
+            "at": "expression"
+          },
+          {
+            "consumer": "component PK",
+            "section": "components",
+            "relation": "slot",
+            "at": "volume",
+            "via": [
+              "V_i"
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "SIGMA_ADD",
@@ -40,9 +74,17 @@
       "unit": "mg/L",
       "domain": "nonnegative",
       "role": "residual",
-      "read_by": [
-        "DV"
-      ]
+      "readers": {
+        "complete": true,
+        "readers": [
+          {
+            "consumer": "endpoint DV",
+            "section": "endpoints",
+            "relation": "likelihood_binding",
+            "at": "likelihood.sigma_add"
+          }
+        ]
+      }
     }
   ],
   "individual_parameters": [
@@ -59,7 +101,18 @@
       "covariates": [
         "WT"
       ],
-      "mapping": "other"
+      "mapping": "other",
+      "readers": {
+        "complete": true,
+        "readers": [
+          {
+            "consumer": "component PK",
+            "section": "components",
+            "relation": "slot",
+            "at": "clearance"
+          }
+        ]
+      }
     },
     {
       "id": "V_i",
@@ -70,7 +123,18 @@
       ],
       "random_effects": [],
       "covariates": [],
-      "mapping": "none"
+      "mapping": "none",
+      "readers": {
+        "complete": true,
+        "readers": [
+          {
+            "consumer": "component PK",
+            "section": "components",
+            "relation": "slot",
+            "at": "volume"
+          }
+        ]
+      }
     }
   ],
   "random_effects": [
@@ -83,9 +147,32 @@
           "id": "ETA_CL",
           "variance": 0.09,
           "sd": 0.3,
-          "read_by": [
-            "CL_i"
-          ]
+          "readers": {
+            "complete": true,
+            "readers": [
+              {
+                "consumer": "individual CL_i",
+                "section": "individual_parameters",
+                "relation": "equation",
+                "at": "expression"
+              },
+              {
+                "consumer": "component PK",
+                "section": "components",
+                "relation": "slot",
+                "at": "clearance",
+                "via": [
+                  "CL_i"
+                ]
+              },
+              {
+                "consumer": "block IIV",
+                "section": "random_effects",
+                "relation": "covariance_membership",
+                "at": "effects[0]"
+              }
+            ]
+          }
         }
       ],
       "correlations": []
@@ -161,32 +248,283 @@
       "prediction": "central_concentration",
       "unit": null,
       "likelihood": "additive_normal",
-      "definition": "Var(y | pred) = sigma_add^2",
-      "residual_parameters": [
-        {
-          "field": "sigma_add",
-          "parameter": "SIGMA_ADD",
-          "value": 0.1,
-          "unit": "mg/L",
-          "scale": "sd",
-          "unit_role": "endpoint"
-        }
-      ]
+      "law": {
+        "families": [],
+        "lines": [
+          "Var(y | pred) = sigma_add^2"
+        ],
+        "parameters": [
+          {
+            "parameter": "SIGMA_ADD",
+            "field": "sigma_add",
+            "meaning": "sd",
+            "value": 0.1,
+            "unit": "mg/L"
+          }
+        ],
+        "interpreted": true
+      }
     }
   ],
   "covariates": [
     {
       "id": "WT",
-      "read_by": [
-        "CL_i"
-      ],
+      "readers": {
+        "complete": true,
+        "readers": [
+          {
+            "consumer": "individual CL_i",
+            "section": "individual_parameters",
+            "relation": "equation",
+            "at": "expression"
+          },
+          {
+            "consumer": "component PK",
+            "section": "components",
+            "relation": "slot",
+            "at": "clearance",
+            "via": [
+              "CL_i"
+            ]
+          }
+        ]
+      },
       "binding": {
         "state": "declared",
         "detail": "a time-invariant covariate"
       }
     }
   ],
-  "other_declarations": [],
+  "coverage": {
+    "notice": "Counts of the declared fields this review restates: `interpreted` by a section, `generic` (shown as declared), `unavailable` (its role cannot be stated). Coverage describes the review, never the model's scientific validity.",
+    "fields": 36,
+    "interpreted": 35,
+    "generic": 1,
+    "unavailable": 0,
+    "entries": [
+      {
+        "path": "/components/0/absorption_rate",
+        "value": "null",
+        "state": "generic"
+      },
+      {
+        "path": "/components/0/administration",
+        "value": "iv_bolus",
+        "state": "interpreted",
+        "by": "structure"
+      },
+      {
+        "path": "/components/0/clearance",
+        "value": "CL_i",
+        "state": "interpreted",
+        "by": "structure"
+      },
+      {
+        "path": "/components/0/id",
+        "value": "PK",
+        "state": "interpreted",
+        "by": "structure"
+      },
+      {
+        "path": "/components/0/kind",
+        "value": "one_compartment_linear",
+        "state": "interpreted",
+        "by": "structure"
+      },
+      {
+        "path": "/components/0/volume",
+        "value": "V_i",
+        "state": "interpreted",
+        "by": "structure"
+      },
+      {
+        "path": "/endpoints/0/component",
+        "value": "PK",
+        "state": "interpreted",
+        "by": "endpoints"
+      },
+      {
+        "path": "/endpoints/0/id",
+        "value": "DV",
+        "state": "interpreted",
+        "by": "endpoints"
+      },
+      {
+        "path": "/endpoints/0/likelihood/kind",
+        "value": "additive_normal",
+        "state": "interpreted",
+        "by": "endpoint law"
+      },
+      {
+        "path": "/endpoints/0/likelihood/sigma_add",
+        "value": "SIGMA_ADD",
+        "state": "interpreted",
+        "by": "endpoint law"
+      },
+      {
+        "path": "/endpoints/0/prediction",
+        "value": "central_concentration",
+        "state": "interpreted",
+        "by": "endpoints"
+      },
+      {
+        "path": "/id",
+        "value": "simple-covariate",
+        "state": "interpreted",
+        "by": "model"
+      },
+      {
+        "path": "/individual_parameters/0/expression",
+        "value": "CL * (WT / 70.0) * exp(ETA_CL)",
+        "state": "interpreted",
+        "by": "individual parameters"
+      },
+      {
+        "path": "/individual_parameters/0/id",
+        "value": "CL_i",
+        "state": "interpreted",
+        "by": "individual parameters"
+      },
+      {
+        "path": "/individual_parameters/0/unit/symbol",
+        "value": "L/h",
+        "state": "interpreted",
+        "by": "individual parameters"
+      },
+      {
+        "path": "/individual_parameters/1/expression",
+        "value": "V",
+        "state": "interpreted",
+        "by": "individual parameters"
+      },
+      {
+        "path": "/individual_parameters/1/id",
+        "value": "V_i",
+        "state": "interpreted",
+        "by": "individual parameters"
+      },
+      {
+        "path": "/individual_parameters/1/unit/symbol",
+        "value": "L",
+        "state": "interpreted",
+        "by": "individual parameters"
+      },
+      {
+        "path": "/parameters/0/domain",
+        "value": "positive",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/0/id",
+        "value": "CL",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/0/role",
+        "value": "structural",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/0/unit/symbol",
+        "value": "L/h",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/0/value",
+        "value": "4.0",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/1/domain",
+        "value": "positive",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/1/id",
+        "value": "V",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/1/role",
+        "value": "structural",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/1/unit/symbol",
+        "value": "L",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/1/value",
+        "value": "20.0",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/2/domain",
+        "value": "nonnegative",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/2/id",
+        "value": "SIGMA_ADD",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/2/role",
+        "value": "residual",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/2/unit/symbol",
+        "value": "mg/L",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/2/value",
+        "value": "0.1",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/random_effects/0/covariance/0/0",
+        "value": "0.09",
+        "state": "interpreted",
+        "by": "random effects"
+      },
+      {
+        "path": "/random_effects/0/effects/0",
+        "value": "ETA_CL",
+        "state": "interpreted",
+        "by": "random effects"
+      },
+      {
+        "path": "/random_effects/0/id",
+        "value": "IIV",
+        "state": "interpreted",
+        "by": "random effects"
+      }
+    ],
+    "references": {
+      "complete": true,
+      "unclassified_positions": [],
+      "unresolved": [],
+      "cycles": []
+    }
+  },
   "compilation_notices": [],
   "data": {
     "covariate_check": {
@@ -195,18 +533,21 @@
     "evaluation": {
       "first_records": [
         {
+          "endpoint": "DV",
           "observation": 4.4,
           "prediction": 4.334389498750908,
           "record_state": "observed",
           "time": 0.5
         },
         {
+          "endpoint": "DV",
           "observation": 3.05,
           "prediction": 3.7573864653764297,
           "record_state": "observed",
           "time": 1.0
         },
         {
+          "endpoint": "DV",
           "observation": 1.5,
           "prediction": 2.823590610038796,
           "record_state": "observed",
@@ -214,9 +555,17 @@
         }
       ],
       "first_subject": "heavy",
-      "prediction_range": [
-        2.823590610038796,
-        4.655313898520114
+      "prediction_ranges": [
+        {
+          "endpoint": "DV",
+          "range": [
+            2.823590610038796,
+            4.655313898520114
+          ],
+          "records": 9,
+          "records_without_prediction": 0,
+          "unit": null
+        }
       ],
       "records": 9,
       "records_by_state": {
@@ -227,7 +576,7 @@
         "observed": 9
       },
       "state": "evaluated",
-      "what": "population predictions on the events' records: random effects at zero, no residual draw"
+      "what": "population predictions on the events' records: random effects at zero, no residual draw. A preview of the predictions, never a likelihood, an objective or a fit check"
     },
     "events": "validation/basic/fixtures/simple_covariate.events.json",
     "events_by_kind": {

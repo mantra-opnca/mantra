@@ -157,8 +157,10 @@ changed the model file.
 | a mutually inconsistent set | refused, exit 1, nothing written | Error: `--variance 0.09` and `--sd 0.3` were both given; a random effect's spread is stated once, as a variance or as a standard deviation (allowed: one of --variance, --sd) | holds |
 <!-- ux-mistakes:end -->
 
-`reports/review_oral.json` and `reports/review_covariate_events.json` are two reviews as written,
-validated against `schemas/model-review.schema.json` by `just schemas-check`.
+`reports/review_oral.json` and `reports/review_covariate_events.json` are two reviews as written
+(`mantra.model-review/v1alpha2`, issue #407), validated against `schemas/model-review.schema.json`
+by `just schemas-check`. `fixtures/v1alpha1/review_oral.json` is the last v1alpha1 review, kept to
+validate the read-only legacy schema (`schemas/model-review-v1alpha1.schema.json`).
 
 ## Transcripts
 

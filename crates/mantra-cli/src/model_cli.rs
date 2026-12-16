@@ -229,6 +229,11 @@ pub enum ModelCommand {
         /// With `--events`: evaluate the model on them (random effects at zero, no residual).
         #[arg(long, requires = "events")]
         evaluate: bool,
+        /// Exit 1 unless the review meets this (repeatable): `interpreted`, every declared
+        /// field restated by a section and every reference classified; `evaluated`, the
+        /// `--evaluate` preview ran. The report is written either way.
+        #[arg(long = "require", value_parser = ["interpreted", "evaluated"])]
+        require: Vec<String>,
         #[arg(long, default_value = "json", value_parser = ["json", "text"])]
         format: String,
     },
@@ -1500,6 +1505,53 @@ impl crate::Frontend for Captured<'_> {
     }
 }
 
+/// The requirements `--require` names that the review does not meet, each with its reason
+/// (issue #407). Compilation, interpretation and the preview are separate: none implies another.
+fn unmet_review_requirements(
+    review: &authoring::review::ModelReview,
+    require: &[String],
+) -> Vec<String> {
+    let mut unmet = Vec::new();
+    for requirement in require {
+        match requirement.as_str() {
+            "interpreted" => {
+                let coverage = &review.coverage;
+                if coverage.generic + coverage.unavailable > 0 {
+                    unmet.push(format!(
+                        "interpreted: {} of {} declared fields are shown as declared and {}                          are unavailable",
+                        coverage.generic, coverage.fields, coverage.unavailable
+                    ));
+                }
+                if !coverage.references.complete {
+                    unmet.push(format!(
+                        "interpreted: {} string(s) the reference walk does not classify",
+                        coverage.references.unclassified_positions.len()
+                    ));
+                }
+            }
+            "evaluated" => {
+                let evaluation = review
+                    .data
+                    .as_ref()
+                    .map(|data| &data["evaluation"])
+                    .filter(|e| !e.is_null());
+                match evaluation {
+                    None => unmet.push(
+                        "evaluated: no preview was run (give --events and --evaluate)".into(),
+                    ),
+                    Some(e) if e["state"] != "evaluated" => unmet.push(format!(
+                        "evaluated: the preview was refused: {}",
+                        e["reason"].as_str().unwrap_or("no reason recorded")
+                    )),
+                    Some(_) => {}
+                }
+            }
+            other => unmet.push(format!("`{other}` is not a review requirement")),
+        }
+    }
+    unmet
+}
+
 /// What the events say of the model's data (issue #336): each covariate's declaration, the
 /// plan's covariate check, the unit boundary, and, on request, the model's own predictions on
 /// the events' records with every record state counted apart.
@@ -1613,8 +1665,28 @@ fn review_against_events(
                 for state in ["observed", "censored", "aggregate", "missing", "excluded"] {
                     by_state.insert(state.to_string(), 0);
                 }
-                let mut low = f64::INFINITY;
-                let mut high = f64::NEG_INFINITY;
+                // Ranges are per endpoint, each in its own unit (issue #407): endpoints in two
+                // units are never pooled into one range.
+                let units: std::collections::BTreeMap<String, Option<String>> = package
+                    .scientific_model
+                    .endpoints
+                    .iter()
+                    .map(|e| (e.id.0.clone(), e.unit.as_ref().map(|u| u.symbol.clone())))
+                    .collect();
+                // `simulate` names a record's endpoint only when the model has several (#46);
+                // a single-endpoint model's records are that endpoint's.
+                let only = match package.scientific_model.endpoints.as_slice() {
+                    [one] => one.id.0.clone(),
+                    _ => String::new(),
+                };
+                let endpoint_of = |record: &Value| -> String {
+                    record["endpoint"]
+                        .as_str()
+                        .map(str::to_string)
+                        .unwrap_or_else(|| only.clone())
+                };
+                let mut ranges =
+                    std::collections::BTreeMap::<String, (usize, f64, f64, usize)>::new();
                 for record in &records {
                     *by_state
                         .entry(
@@ -1624,18 +1696,47 @@ fn review_against_events(
                                 .to_string(),
                         )
                         .or_default() += 1;
-                    if let Some(prediction) = record["prediction"].as_f64() {
-                        low = low.min(prediction);
-                        high = high.max(prediction);
+                    let entry = ranges.entry(endpoint_of(record)).or_insert((
+                        0,
+                        f64::INFINITY,
+                        f64::NEG_INFINITY,
+                        0,
+                    ));
+                    entry.0 += 1;
+                    match record["prediction"].as_f64() {
+                        Some(prediction) => {
+                            entry.1 = entry.1.min(prediction);
+                            entry.2 = entry.2.max(prediction);
+                        }
+                        None => entry.3 += 1,
                     }
                 }
+                let prediction_ranges: Vec<Value> = ranges
+                    .iter()
+                    .map(|(endpoint, (count, low, high, without))| {
+                        json!({
+                            "endpoint": endpoint,
+                            "unit": units.get(endpoint).cloned().flatten(),
+                            "records": count,
+                            "records_without_prediction": without,
+                            "range": if low.is_finite() { json!([low, high]) } else { Value::Null },
+                        })
+                    })
+                    .collect();
                 let first_subject = records.first().map(|r| r["subject"].clone());
+                // The first subject's first records of each endpoint, named by endpoint.
+                let mut shown = std::collections::BTreeMap::<String, usize>::new();
                 let sample: Vec<Value> = records
                     .iter()
                     .filter(|r| Some(&r["subject"]) == first_subject.as_ref())
-                    .take(6)
+                    .filter(|r| {
+                        let count = shown.entry(endpoint_of(r)).or_default();
+                        *count += 1;
+                        *count <= 6
+                    })
                     .map(|r| {
                         json!({
+                            "endpoint": endpoint_of(r),
                             "time": r["time"],
                             "prediction": r["prediction"],
                             "observation": r["observation"],
@@ -1646,10 +1747,11 @@ fn review_against_events(
                 json!({
                     "state": "evaluated",
                     "what": "population predictions on the events' records: random effects at \
-                             zero, no residual draw",
+                             zero, no residual draw. A preview of the predictions, never a \
+                             likelihood, an objective or a fit check",
                     "records": records.len(),
                     "records_by_state": by_state,
-                    "prediction_range": if records.is_empty() { Value::Null } else { json!([low, high]) },
+                    "prediction_ranges": prediction_ranges,
                     "first_subject": first_subject,
                     "first_records": sample,
                 })
@@ -1861,6 +1963,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             model,
             events,
             evaluate,
+            require,
             format,
         } => {
             let package = load_package(&model)?;
@@ -1875,7 +1978,17 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             } else {
                 print(ctx, &review)?;
             }
-            Ok(Exit::Success)
+            // A requirement is opt-in and never hides the report: what is unmet is named.
+            let unmet = unmet_review_requirements(&review, &require);
+            for reason in &unmet {
+                ctx.frontend
+                    .note(&format!("review requirement not met: {reason}"));
+            }
+            Ok(if unmet.is_empty() {
+                Exit::Success
+            } else {
+                Exit::Failure
+            })
         }
         ModelCommand::Kinds => {
             let kinds: Vec<Value> = kind_fields()

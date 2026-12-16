@@ -502,7 +502,7 @@ class Study:
         self.claim("each effect's entry is recognized by structure",
                    [i["mapping"] for i in alone["individual_parameters"]] == ["exponential"] * 3)
         self.claim("each residual parameter carries the scale its likelihood reads it on",
-                   [(r["field"], r["scale"]) for r in alone["endpoints"][0]["residual_parameters"]]
+                   [(p["field"], p["meaning"]) for p in alone["endpoints"][0]["law"]["parameters"]]
                    == [("sigma_add", "sd"), ("sigma_prop", "sd_fraction_of_prediction")])
         unbound = json.loads(self.raw("model", "review", covariate).stdout)
         self.claim("without events a covariate requires binding and no data section is written",

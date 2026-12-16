@@ -1264,6 +1264,12 @@ PFIM; issue #49)",
             mantra_api::authoring::review::MODEL_REVIEW_SCHEMA,
             "MANTRA model intent review",
         ),
+        reg::<mantra_api::authoring::review::v1alpha1::ModelReview>(
+            Role::Legacy,
+            "model-review-v1alpha1",
+            mantra_api::authoring::review::v1alpha1::MODEL_REVIEW_SCHEMA,
+            "MANTRA model intent review (v1alpha1, a read-only legacy shape)",
+        ),
         reg::<progress::snapshot::StatusSnapshot>(
             Role::Record,
             "status-snapshot",

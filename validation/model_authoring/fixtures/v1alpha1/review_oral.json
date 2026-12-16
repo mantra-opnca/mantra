@@ -1,0 +1,249 @@
+{
+  "schema_version": "mantra.model-review/v1alpha1",
+  "notice": "An audit aid: it restates the model's declarations in the terms the compiler reads them. It does not verify that the model is the intended one, that its data are bound as intended, or any scientific claim.",
+  "scientific_model": "oral-one-compartment",
+  "semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+  "status": {
+    "loadable": true,
+    "compiles": true,
+    "ready": true,
+    "compile_error": null,
+    "missing": [],
+    "invalid": [],
+    "unread": [],
+    "next": []
+  },
+  "parameters": [
+    {
+      "id": "CL",
+      "value": 4.0,
+      "unit": "L/h",
+      "domain": "positive",
+      "role": "structural",
+      "read_by": [
+        "CL_i"
+      ]
+    },
+    {
+      "id": "V",
+      "value": 20.0,
+      "unit": "L",
+      "domain": "positive",
+      "role": "structural",
+      "read_by": [
+        "V_i"
+      ]
+    },
+    {
+      "id": "Ka",
+      "value": 1.2,
+      "unit": "1/h",
+      "domain": "positive",
+      "role": "structural",
+      "read_by": [
+        "Ka_i"
+      ]
+    },
+    {
+      "id": "SIGMA_ADD",
+      "value": 0.05,
+      "unit": "mg/L",
+      "domain": "nonnegative",
+      "role": "residual",
+      "read_by": [
+        "DV"
+      ]
+    },
+    {
+      "id": "SIGMA_PROP",
+      "value": 0.1,
+      "unit": "1",
+      "domain": "nonnegative",
+      "role": "residual",
+      "read_by": [
+        "DV"
+      ]
+    }
+  ],
+  "individual_parameters": [
+    {
+      "id": "CL_i",
+      "unit": "L/h",
+      "expression": "CL * exp(ETA_CL)",
+      "parameters": [
+        "CL"
+      ],
+      "random_effects": [
+        "ETA_CL"
+      ],
+      "covariates": [],
+      "mapping": "exponential"
+    },
+    {
+      "id": "V_i",
+      "unit": "L",
+      "expression": "V * exp(ETA_V)",
+      "parameters": [
+        "V"
+      ],
+      "random_effects": [
+        "ETA_V"
+      ],
+      "covariates": [],
+      "mapping": "exponential"
+    },
+    {
+      "id": "Ka_i",
+      "unit": "1/h",
+      "expression": "Ka * exp(ETA_KA)",
+      "parameters": [
+        "Ka"
+      ],
+      "random_effects": [
+        "ETA_KA"
+      ],
+      "covariates": [],
+      "mapping": "exponential"
+    }
+  ],
+  "random_effects": [
+    {
+      "id": "IIV",
+      "level": "subject",
+      "declared_by": "covariance",
+      "effects": [
+        {
+          "id": "ETA_CL",
+          "variance": 0.09,
+          "sd": 0.3,
+          "read_by": [
+            "CL_i"
+          ]
+        },
+        {
+          "id": "ETA_V",
+          "variance": 0.09,
+          "sd": 0.3,
+          "read_by": [
+            "V_i"
+          ]
+        },
+        {
+          "id": "ETA_KA",
+          "variance": 0.16,
+          "sd": 0.4,
+          "read_by": [
+            "Ka_i"
+          ]
+        }
+      ],
+      "correlations": [
+        {
+          "row": "ETA_V",
+          "column": "ETA_CL",
+          "covariance": 0.01,
+          "correlation": 0.11111111111111112
+        }
+      ]
+    }
+  ],
+  "components": [
+    {
+      "id": "PK",
+      "kind": "one_compartment_linear",
+      "slots": [
+        {
+          "slot": "absorption_rate",
+          "individual": "Ka_i",
+          "expression": "Ka * exp(ETA_KA)"
+        },
+        {
+          "slot": "clearance",
+          "individual": "CL_i",
+          "expression": "CL * exp(ETA_CL)"
+        },
+        {
+          "slot": "volume",
+          "individual": "V_i",
+          "expression": "V * exp(ETA_V)"
+        }
+      ],
+      "settings": {
+        "administration": "extravascular_first_order"
+      },
+      "routes": {
+        "state": "available",
+        "value": {
+          "routes": [
+            {
+              "route": "extravascular",
+              "lands_in": [
+                "depot"
+              ],
+              "details": [
+                "accepts: extravascular instantaneous"
+              ]
+            }
+          ],
+          "dose_quantities": [
+            {
+              "quantity": "amount",
+              "source": "dose_record",
+              "equation": "amount from the dose record",
+              "routes": [
+                "extravascular"
+              ]
+            },
+            {
+              "quantity": "lag",
+              "source": "dose_record",
+              "equation": "lag from the dose record (0 where it gives none)",
+              "routes": [
+                "extravascular"
+              ]
+            },
+            {
+              "quantity": "bioavailability",
+              "source": "dose_record",
+              "equation": "bioavailability from the dose record (1 where it gives none)",
+              "routes": [
+                "extravascular"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "endpoints": [
+    {
+      "id": "DV",
+      "component": "PK",
+      "prediction": "central_concentration",
+      "unit": null,
+      "likelihood": "combined_normal",
+      "definition": "Var(y | pred) = sigma_add^2 + (sigma_prop * pred)^2 (variances add)",
+      "residual_parameters": [
+        {
+          "field": "sigma_add",
+          "parameter": "SIGMA_ADD",
+          "value": 0.05,
+          "unit": "mg/L",
+          "scale": "sd",
+          "unit_role": "endpoint"
+        },
+        {
+          "field": "sigma_prop",
+          "parameter": "SIGMA_PROP",
+          "value": 0.1,
+          "unit": "1",
+          "scale": "sd_fraction_of_prediction",
+          "unit_role": "dimensionless"
+        }
+      ]
+    }
+  ],
+  "covariates": [],
+  "other_declarations": [],
+  "compilation_notices": []
+}

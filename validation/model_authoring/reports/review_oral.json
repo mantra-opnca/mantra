@@ -1,6 +1,6 @@
 {
-  "schema_version": "mantra.model-review/v1alpha1",
-  "notice": "An audit aid: it restates the model's declarations in the terms the compiler reads them. It does not verify that the model is the intended one, that its data are bound as intended, or any scientific claim.",
+  "schema_version": "mantra.model-review/v1alpha2",
+  "notice": "An audit aid: it restates the model's declarations in the terms the compiler reads them. It does not verify that the model is the intended one, that its data are bound as intended, or any scientific claim. Stored values are starting values, not estimates.",
   "scientific_model": "oral-one-compartment",
   "semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
   "status": {
@@ -20,9 +20,26 @@
       "unit": "L/h",
       "domain": "positive",
       "role": "structural",
-      "read_by": [
-        "CL_i"
-      ]
+      "readers": {
+        "complete": true,
+        "readers": [
+          {
+            "consumer": "individual CL_i",
+            "section": "individual_parameters",
+            "relation": "equation",
+            "at": "expression"
+          },
+          {
+            "consumer": "component PK",
+            "section": "components",
+            "relation": "slot",
+            "at": "clearance",
+            "via": [
+              "CL_i"
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "V",
@@ -30,9 +47,26 @@
       "unit": "L",
       "domain": "positive",
       "role": "structural",
-      "read_by": [
-        "V_i"
-      ]
+      "readers": {
+        "complete": true,
+        "readers": [
+          {
+            "consumer": "individual V_i",
+            "section": "individual_parameters",
+            "relation": "equation",
+            "at": "expression"
+          },
+          {
+            "consumer": "component PK",
+            "section": "components",
+            "relation": "slot",
+            "at": "volume",
+            "via": [
+              "V_i"
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "Ka",
@@ -40,9 +74,26 @@
       "unit": "1/h",
       "domain": "positive",
       "role": "structural",
-      "read_by": [
-        "Ka_i"
-      ]
+      "readers": {
+        "complete": true,
+        "readers": [
+          {
+            "consumer": "individual Ka_i",
+            "section": "individual_parameters",
+            "relation": "equation",
+            "at": "expression"
+          },
+          {
+            "consumer": "component PK",
+            "section": "components",
+            "relation": "slot",
+            "at": "absorption_rate",
+            "via": [
+              "Ka_i"
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "SIGMA_ADD",
@@ -50,9 +101,17 @@
       "unit": "mg/L",
       "domain": "nonnegative",
       "role": "residual",
-      "read_by": [
-        "DV"
-      ]
+      "readers": {
+        "complete": true,
+        "readers": [
+          {
+            "consumer": "endpoint DV",
+            "section": "endpoints",
+            "relation": "likelihood_binding",
+            "at": "likelihood.sigma_add"
+          }
+        ]
+      }
     },
     {
       "id": "SIGMA_PROP",
@@ -60,9 +119,17 @@
       "unit": "1",
       "domain": "nonnegative",
       "role": "residual",
-      "read_by": [
-        "DV"
-      ]
+      "readers": {
+        "complete": true,
+        "readers": [
+          {
+            "consumer": "endpoint DV",
+            "section": "endpoints",
+            "relation": "likelihood_binding",
+            "at": "likelihood.sigma_prop"
+          }
+        ]
+      }
     }
   ],
   "individual_parameters": [
@@ -77,7 +144,18 @@
         "ETA_CL"
       ],
       "covariates": [],
-      "mapping": "exponential"
+      "mapping": "exponential",
+      "readers": {
+        "complete": true,
+        "readers": [
+          {
+            "consumer": "component PK",
+            "section": "components",
+            "relation": "slot",
+            "at": "clearance"
+          }
+        ]
+      }
     },
     {
       "id": "V_i",
@@ -90,7 +168,18 @@
         "ETA_V"
       ],
       "covariates": [],
-      "mapping": "exponential"
+      "mapping": "exponential",
+      "readers": {
+        "complete": true,
+        "readers": [
+          {
+            "consumer": "component PK",
+            "section": "components",
+            "relation": "slot",
+            "at": "volume"
+          }
+        ]
+      }
     },
     {
       "id": "Ka_i",
@@ -103,7 +192,18 @@
         "ETA_KA"
       ],
       "covariates": [],
-      "mapping": "exponential"
+      "mapping": "exponential",
+      "readers": {
+        "complete": true,
+        "readers": [
+          {
+            "consumer": "component PK",
+            "section": "components",
+            "relation": "slot",
+            "at": "absorption_rate"
+          }
+        ]
+      }
     }
   ],
   "random_effects": [
@@ -116,25 +216,94 @@
           "id": "ETA_CL",
           "variance": 0.09,
           "sd": 0.3,
-          "read_by": [
-            "CL_i"
-          ]
+          "readers": {
+            "complete": true,
+            "readers": [
+              {
+                "consumer": "individual CL_i",
+                "section": "individual_parameters",
+                "relation": "equation",
+                "at": "expression"
+              },
+              {
+                "consumer": "component PK",
+                "section": "components",
+                "relation": "slot",
+                "at": "clearance",
+                "via": [
+                  "CL_i"
+                ]
+              },
+              {
+                "consumer": "block IIV",
+                "section": "random_effects",
+                "relation": "covariance_membership",
+                "at": "effects[0]"
+              }
+            ]
+          }
         },
         {
           "id": "ETA_V",
           "variance": 0.09,
           "sd": 0.3,
-          "read_by": [
-            "V_i"
-          ]
+          "readers": {
+            "complete": true,
+            "readers": [
+              {
+                "consumer": "individual V_i",
+                "section": "individual_parameters",
+                "relation": "equation",
+                "at": "expression"
+              },
+              {
+                "consumer": "component PK",
+                "section": "components",
+                "relation": "slot",
+                "at": "volume",
+                "via": [
+                  "V_i"
+                ]
+              },
+              {
+                "consumer": "block IIV",
+                "section": "random_effects",
+                "relation": "covariance_membership",
+                "at": "effects[1]"
+              }
+            ]
+          }
         },
         {
           "id": "ETA_KA",
           "variance": 0.16,
           "sd": 0.4,
-          "read_by": [
-            "Ka_i"
-          ]
+          "readers": {
+            "complete": true,
+            "readers": [
+              {
+                "consumer": "individual Ka_i",
+                "section": "individual_parameters",
+                "relation": "equation",
+                "at": "expression"
+              },
+              {
+                "consumer": "component PK",
+                "section": "components",
+                "relation": "slot",
+                "at": "absorption_rate",
+                "via": [
+                  "Ka_i"
+                ]
+              },
+              {
+                "consumer": "block IIV",
+                "section": "random_effects",
+                "relation": "covariance_membership",
+                "at": "effects[2]"
+              }
+            ]
+          }
         }
       ],
       "correlations": [
@@ -222,28 +391,406 @@
       "prediction": "central_concentration",
       "unit": null,
       "likelihood": "combined_normal",
-      "definition": "Var(y | pred) = sigma_add^2 + (sigma_prop * pred)^2 (variances add)",
-      "residual_parameters": [
-        {
-          "field": "sigma_add",
-          "parameter": "SIGMA_ADD",
-          "value": 0.05,
-          "unit": "mg/L",
-          "scale": "sd",
-          "unit_role": "endpoint"
-        },
-        {
-          "field": "sigma_prop",
-          "parameter": "SIGMA_PROP",
-          "value": 0.1,
-          "unit": "1",
-          "scale": "sd_fraction_of_prediction",
-          "unit_role": "dimensionless"
-        }
-      ]
+      "law": {
+        "families": [],
+        "lines": [
+          "Var(y | pred) = sigma_add^2 + (sigma_prop * pred)^2 (variances add)"
+        ],
+        "parameters": [
+          {
+            "parameter": "SIGMA_ADD",
+            "field": "sigma_add",
+            "meaning": "sd",
+            "value": 0.05,
+            "unit": "mg/L"
+          },
+          {
+            "parameter": "SIGMA_PROP",
+            "field": "sigma_prop",
+            "meaning": "sd_fraction_of_prediction",
+            "value": 0.1,
+            "unit": "1"
+          }
+        ],
+        "interpreted": true
+      }
     }
   ],
   "covariates": [],
-  "other_declarations": [],
+  "coverage": {
+    "notice": "Counts of the declared fields this review restates: `interpreted` by a section, `generic` (shown as declared), `unavailable` (its role cannot be stated). Coverage describes the review, never the model's scientific validity.",
+    "fields": 60,
+    "interpreted": 60,
+    "generic": 0,
+    "unavailable": 0,
+    "entries": [
+      {
+        "path": "/components/0/absorption_rate",
+        "value": "Ka_i",
+        "state": "interpreted",
+        "by": "structure"
+      },
+      {
+        "path": "/components/0/administration",
+        "value": "extravascular_first_order",
+        "state": "interpreted",
+        "by": "structure"
+      },
+      {
+        "path": "/components/0/clearance",
+        "value": "CL_i",
+        "state": "interpreted",
+        "by": "structure"
+      },
+      {
+        "path": "/components/0/id",
+        "value": "PK",
+        "state": "interpreted",
+        "by": "structure"
+      },
+      {
+        "path": "/components/0/kind",
+        "value": "one_compartment_linear",
+        "state": "interpreted",
+        "by": "structure"
+      },
+      {
+        "path": "/components/0/volume",
+        "value": "V_i",
+        "state": "interpreted",
+        "by": "structure"
+      },
+      {
+        "path": "/endpoints/0/component",
+        "value": "PK",
+        "state": "interpreted",
+        "by": "endpoints"
+      },
+      {
+        "path": "/endpoints/0/id",
+        "value": "DV",
+        "state": "interpreted",
+        "by": "endpoints"
+      },
+      {
+        "path": "/endpoints/0/likelihood/kind",
+        "value": "combined_normal",
+        "state": "interpreted",
+        "by": "endpoint law"
+      },
+      {
+        "path": "/endpoints/0/likelihood/sigma_add",
+        "value": "SIGMA_ADD",
+        "state": "interpreted",
+        "by": "endpoint law"
+      },
+      {
+        "path": "/endpoints/0/likelihood/sigma_prop",
+        "value": "SIGMA_PROP",
+        "state": "interpreted",
+        "by": "endpoint law"
+      },
+      {
+        "path": "/endpoints/0/prediction",
+        "value": "central_concentration",
+        "state": "interpreted",
+        "by": "endpoints"
+      },
+      {
+        "path": "/id",
+        "value": "oral-one-compartment",
+        "state": "interpreted",
+        "by": "model"
+      },
+      {
+        "path": "/individual_parameters/0/expression",
+        "value": "CL * exp(ETA_CL)",
+        "state": "interpreted",
+        "by": "individual parameters"
+      },
+      {
+        "path": "/individual_parameters/0/id",
+        "value": "CL_i",
+        "state": "interpreted",
+        "by": "individual parameters"
+      },
+      {
+        "path": "/individual_parameters/0/unit/symbol",
+        "value": "L/h",
+        "state": "interpreted",
+        "by": "individual parameters"
+      },
+      {
+        "path": "/individual_parameters/1/expression",
+        "value": "V * exp(ETA_V)",
+        "state": "interpreted",
+        "by": "individual parameters"
+      },
+      {
+        "path": "/individual_parameters/1/id",
+        "value": "V_i",
+        "state": "interpreted",
+        "by": "individual parameters"
+      },
+      {
+        "path": "/individual_parameters/1/unit/symbol",
+        "value": "L",
+        "state": "interpreted",
+        "by": "individual parameters"
+      },
+      {
+        "path": "/individual_parameters/2/expression",
+        "value": "Ka * exp(ETA_KA)",
+        "state": "interpreted",
+        "by": "individual parameters"
+      },
+      {
+        "path": "/individual_parameters/2/id",
+        "value": "Ka_i",
+        "state": "interpreted",
+        "by": "individual parameters"
+      },
+      {
+        "path": "/individual_parameters/2/unit/symbol",
+        "value": "1/h",
+        "state": "interpreted",
+        "by": "individual parameters"
+      },
+      {
+        "path": "/parameters/0/domain",
+        "value": "positive",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/0/id",
+        "value": "CL",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/0/role",
+        "value": "structural",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/0/unit/symbol",
+        "value": "L/h",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/0/value",
+        "value": "4.0",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/1/domain",
+        "value": "positive",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/1/id",
+        "value": "V",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/1/role",
+        "value": "structural",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/1/unit/symbol",
+        "value": "L",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/1/value",
+        "value": "20.0",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/2/domain",
+        "value": "positive",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/2/id",
+        "value": "Ka",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/2/role",
+        "value": "structural",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/2/unit/symbol",
+        "value": "1/h",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/2/value",
+        "value": "1.2",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/3/domain",
+        "value": "nonnegative",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/3/id",
+        "value": "SIGMA_ADD",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/3/role",
+        "value": "residual",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/3/unit/symbol",
+        "value": "mg/L",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/3/value",
+        "value": "0.05",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/4/domain",
+        "value": "nonnegative",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/4/id",
+        "value": "SIGMA_PROP",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/4/role",
+        "value": "residual",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/4/unit/symbol",
+        "value": "1",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/parameters/4/value",
+        "value": "0.1",
+        "state": "interpreted",
+        "by": "parameters"
+      },
+      {
+        "path": "/random_effects/0/covariance/0/0",
+        "value": "0.09",
+        "state": "interpreted",
+        "by": "random effects"
+      },
+      {
+        "path": "/random_effects/0/covariance/0/1",
+        "value": "0.01",
+        "state": "interpreted",
+        "by": "random effects"
+      },
+      {
+        "path": "/random_effects/0/covariance/0/2",
+        "value": "0.0",
+        "state": "interpreted",
+        "by": "random effects"
+      },
+      {
+        "path": "/random_effects/0/covariance/1/0",
+        "value": "0.01",
+        "state": "interpreted",
+        "by": "random effects"
+      },
+      {
+        "path": "/random_effects/0/covariance/1/1",
+        "value": "0.09",
+        "state": "interpreted",
+        "by": "random effects"
+      },
+      {
+        "path": "/random_effects/0/covariance/1/2",
+        "value": "0.0",
+        "state": "interpreted",
+        "by": "random effects"
+      },
+      {
+        "path": "/random_effects/0/covariance/2/0",
+        "value": "0.0",
+        "state": "interpreted",
+        "by": "random effects"
+      },
+      {
+        "path": "/random_effects/0/covariance/2/1",
+        "value": "0.0",
+        "state": "interpreted",
+        "by": "random effects"
+      },
+      {
+        "path": "/random_effects/0/covariance/2/2",
+        "value": "0.16",
+        "state": "interpreted",
+        "by": "random effects"
+      },
+      {
+        "path": "/random_effects/0/effects/0",
+        "value": "ETA_CL",
+        "state": "interpreted",
+        "by": "random effects"
+      },
+      {
+        "path": "/random_effects/0/effects/1",
+        "value": "ETA_V",
+        "state": "interpreted",
+        "by": "random effects"
+      },
+      {
+        "path": "/random_effects/0/effects/2",
+        "value": "ETA_KA",
+        "state": "interpreted",
+        "by": "random effects"
+      },
+      {
+        "path": "/random_effects/0/id",
+        "value": "IIV",
+        "state": "interpreted",
+        "by": "random effects"
+      }
+    ],
+    "references": {
+      "complete": true,
+      "unclassified_positions": [],
+      "unresolved": [],
+      "cycles": []
+    }
+  },
   "compilation_notices": []
 }

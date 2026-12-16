@@ -3228,7 +3228,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 129] = [
+        let cases: [(&str, &[&str]); 130] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3720,6 +3720,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/model_authoring/reports/review_oral.json",
                     "validation/model_authoring/reports/review_covariate_events.json",
                 ],
+            ),
+            (
+                "model-review-v1alpha1.schema.json",
+                &["validation/model_authoring/fixtures/v1alpha1/review_oral.json"],
             ),
             ("plot-render.schema.json", &["validation/plotting/fixtures/render_record.json"]),
             (

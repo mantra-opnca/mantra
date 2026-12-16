@@ -257,11 +257,18 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   variance-or-SD are stated or refused, never assumed. **Batches**: `--to-batch FILE` appends a
   leaf's operations, `--preview` traces each operation's effect on the status
   (`trace_operations`), and `--expect-digest` holds a commit to a preview's `result_digest`.
-  **`model review`** (`review.rs`, `mantra.model-review/v1alpha1`) restates what a model means
-  (each effect's entry recognized by structure or `other`, every variance labelled with its SD,
-  residual scales, routes and dose sources from the model map, every covariate
-  `requires_binding` unless `--events` shows otherwise; `--evaluate` runs the binary's own
-  `simulate` and counts record states apart): an audit aid, never a proof. The issue's moderated
+  **`model review`** (`review.rs`, `mantra.model-review/v1alpha2` since #407; v1alpha1 kept
+  read-only) restates what a model means (each effect's entry recognized by structure or `other`,
+  every variance labelled with its SD, each endpoint's law composed from its likelihood's parts
+  with every bound parameter's meaning owned by its family (`DistributionFamily::parameter_meaning`)
+  at any depth, readers from one reference walk that says "unused" only when it classified every
+  string, routes and dose sources from the model map, every covariate `requires_binding` unless
+  `--events` shows otherwise; `--evaluate` previews predictions per endpoint and unit): an audit
+  aid, never a proof. Its `coverage` ledger lists every model field `interpreted`, `generic` or
+  `unavailable`: a new grammar field needs a `review::references::Section` (an exhaustive
+  destructure refuses to compile without one) and is `generic` until a section claims it. A string
+  position the rename classifier does not know makes the walk incomplete; add it to
+  `rename.rs`'s classifier, never default it. The issue's moderated
   user study was not run (owner's decision); `validation/model_authoring` holds the scripted
   evidence (the oral model in 6 edits after `new` against 14).
   `show --view map` (#223, research prototype, `docs/model-map.md`, `mantra-authoring`'s

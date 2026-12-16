@@ -1082,7 +1082,7 @@ fn the_review_reads_the_data_only_from_events_it_is_given() {
     let oral_events = "fixtures/one_compartment_oral.events.json";
 
     let alone = json(&["model", "review", covariate_model]);
-    assert_eq!(alone["schema_version"], "mantra.model-review/v1alpha1");
+    assert_eq!(alone["schema_version"], "mantra.model-review/v1alpha2");
     assert_eq!(
         alone["covariates"][0]["binding"],
         serde_json::json!({"state": "requires_binding"})
@@ -1159,7 +1159,8 @@ fn the_review_reads_the_data_only_from_events_it_is_given() {
 
     let text_view = text(&["model", "review", oral_model, "--format", "text"]);
     assert!(
-        text_view.contains("ETA_KA: variance 0.16 (sd 0.400000), read by Ka_i"),
+        text_view
+            .contains("ETA_KA: variance 0.16 (sd 0.400000); read by individual Ka_i expression"),
         "{text_view}"
     );
     let needs_events = failure(&["model", "review", oral_model, "--evaluate"]);
@@ -1436,4 +1437,170 @@ fn a_draft_is_reviewed_against_events_without_its_plan() {
         text_view.contains("population parameters (stored values)"),
         "{text_view}"
     );
+}
+
+/// A preview's ranges are per endpoint in its own unit and its sample rows name their endpoint;
+/// a requirement exits 1 with the report still written and the unmet requirement named, and the
+/// two previews the review refuses (FREM, a population mixture) stay refused (issue #407).
+#[test]
+fn a_preview_is_split_by_endpoint_and_a_requirement_exits_one_with_the_report_written() {
+    let model = "examples/models/friberg-myelosuppression/model.json";
+    let events = "examples/models/friberg-myelosuppression/events.json";
+    let report = json(&[
+        "model",
+        "review",
+        model,
+        "--events",
+        events,
+        "--evaluate",
+        "--require",
+        "evaluated",
+    ]);
+    let ranges = report["data"]["evaluation"]["prediction_ranges"]
+        .as_array()
+        .unwrap();
+    let by_endpoint: Vec<(&str, &str)> = ranges
+        .iter()
+        .map(|r| (r["endpoint"].as_str().unwrap(), r["unit"].as_str().unwrap()))
+        .collect();
+    assert_eq!(by_endpoint, [("CONC", "mg/L"), ("NEUTROPHILS", "10*9/L")]);
+    let total: u64 = ranges.iter().map(|r| r["records"].as_u64().unwrap()).sum();
+    assert_eq!(
+        total,
+        report["data"]["evaluation"]["records"].as_u64().unwrap()
+    );
+    assert!(report["data"]["evaluation"]["first_records"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|r| r["endpoint"].is_string()));
+    assert!(report["data"]["evaluation"]["what"]
+        .as_str()
+        .unwrap()
+        .contains("never a likelihood"));
+
+    for (slug, refusal) in [
+        ("frem-covariates", "FREM"),
+        ("population-mixture", "mixture"),
+    ] {
+        let model = format!("examples/models/{slug}/model.json");
+        let events = format!("examples/models/{slug}/events.json");
+        // By default a refused preview is reported and the command succeeds.
+        let report = json(&["model", "review", &model, "--events", &events, "--evaluate"]);
+        let evaluation = &report["data"]["evaluation"];
+        assert_eq!(evaluation["state"], "refused", "{slug}");
+        assert!(
+            evaluation["reason"].as_str().unwrap().contains(refusal),
+            "{slug}: {evaluation}"
+        );
+        // Required, it exits 1, names the requirement, and still writes the same report.
+        let output = mantra(&[
+            "model",
+            "review",
+            &model,
+            "--events",
+            &events,
+            "--evaluate",
+            "--require",
+            "evaluated",
+        ]);
+        assert!(!output.status.success(), "{slug}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("review requirement not met: evaluated: the preview was refused"),
+            "{stderr}"
+        );
+        let written: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(written, report, "{slug}");
+    }
+
+    // `interpreted` is unmet where a field is shown as declared, and says how many.
+    let output = mantra(&[
+        "model",
+        "review",
+        "examples/models/hmm-fev1-pro-bivariate/model.json",
+        "--require",
+        "interpreted",
+    ]);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("interpreted: 1 of"), "{stderr}");
+    assert!(serde_json::from_slice::<Value>(&output.stdout).is_ok());
+    // A model every field of which is restated meets it.
+    json(&[
+        "model",
+        "review",
+        "fixtures/one_compartment_oral.model.json",
+        "--require",
+        "interpreted",
+    ]);
+    // Without --evaluate, `evaluated` is unmet by name.
+    let stderr = failure(&[
+        "model",
+        "review",
+        "fixtures/one_compartment_oral.model.json",
+        "--require",
+        "evaluated",
+    ]);
+    assert!(stderr.contains("no preview was run"), "{stderr}");
+}
+
+/// Every example the library declares (its `example.toml`'s top-level `model` and `events`) is
+/// reviewed against its events with the preview: each preview runs or is refused by name (only
+/// the FREM and population-mixture examples are), and every range names an endpoint of the
+/// model with that endpoint's own unit (issue #407).
+#[test]
+fn every_example_is_reviewed_against_its_events_with_the_preview() {
+    let library = root().join("examples/models");
+    let mut refused = Vec::new();
+    let mut reviewed = 0;
+    for entry in fs::read_dir(&library).unwrap() {
+        let dir = entry.unwrap().path();
+        let Ok(toml) = fs::read_to_string(dir.join("example.toml")) else {
+            continue;
+        };
+        let value = |key: &str| -> Option<String> {
+            toml.lines()
+                .take_while(|line| !line.trim_start().starts_with('['))
+                .find_map(|line| {
+                    let (k, v) = line.split_once('=')?;
+                    (k.trim() == key).then(|| v.trim().trim_matches('"').to_string())
+                })
+        };
+        let model = dir.join(value("model").unwrap());
+        let events = dir.join(value("events").unwrap());
+        let (model, events) = (model.to_str().unwrap(), events.to_str().unwrap());
+        let report = json(&["model", "review", model, "--events", events, "--evaluate"]);
+        let package: Value = serde_json::from_slice(&fs::read(model).unwrap()).unwrap();
+        let units: std::collections::BTreeMap<&str, Option<&str>> = package["scientific_model"]
+            ["endpoints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| (e["id"].as_str().unwrap(), e["unit"]["symbol"].as_str()))
+            .collect();
+        let evaluation = &report["data"]["evaluation"];
+        match evaluation["state"].as_str() {
+            Some("evaluated") => {
+                for range in evaluation["prediction_ranges"].as_array().unwrap() {
+                    let endpoint = range["endpoint"].as_str().unwrap();
+                    assert_eq!(
+                        range["unit"].as_str(),
+                        *units
+                            .get(endpoint)
+                            .unwrap_or_else(|| panic!("{model}: {endpoint}")),
+                        "{model}"
+                    );
+                }
+            }
+            Some("refused") => {
+                refused.push(dir.file_name().unwrap().to_string_lossy().into_owned())
+            }
+            other => panic!("{model}: {other:?}"),
+        }
+        reviewed += 1;
+    }
+    refused.sort();
+    assert_eq!(refused, ["frem-covariates", "population-mixture"]);
+    assert!(reviewed > 2);
 }

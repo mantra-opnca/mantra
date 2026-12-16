@@ -25,8 +25,10 @@ inventory and report (issue #176; `docs/tuning.md`, `fixtures/tuning/`), and the
 tables (issue #334; `--format tables`), both `v1alpha2`; their `v1alpha1` schemas
 (`model-map-v1alpha1.schema.json`, `model-map-tables-v1alpha1.schema.json`) are kept for the
 read-only migration inputs and validate `validation/model_map/fixtures/v1alpha1/`, and the
-model intent review (issue #336; `docs/model-authoring.md`, `mantra model review`;
-`validation/model_authoring/reports/review_*.json`), and the document service's own contracts
+model intent review (issue #336, `v1alpha2` since #407; `docs/model-authoring.md`, `mantra model
+review`; `validation/model_authoring/reports/review_*.json`), whose `v1alpha1` schema
+(`model-review-v1alpha1.schema.json`) is kept read-only and validates
+`validation/model_authoring/fixtures/v1alpha1/`, and the document service's own contracts
 (issue #384; `docs/document-authoring.md`): the catalog listing, check, view, draft, edit,
 status, guided-entry step and export reports (`document-*.schema.json`), and the status snapshot a
 run keeps for `mantra status` (issue #417; `docs/cli-output.md`), and the terminal workspace's

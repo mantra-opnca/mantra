@@ -712,25 +712,94 @@
                 "id": "ETA_CL",
                 "variance": 0.09,
                 "sd": 0.3,
-                "read_by": [
-                  "CL_i"
-                ]
+                "readers": {
+                  "complete": true,
+                  "readers": [
+                    {
+                      "consumer": "individual CL_i",
+                      "section": "individual_parameters",
+                      "relation": "equation",
+                      "at": "expression"
+                    },
+                    {
+                      "consumer": "component PK",
+                      "section": "components",
+                      "relation": "slot",
+                      "at": "clearance",
+                      "via": [
+                        "CL_i"
+                      ]
+                    },
+                    {
+                      "consumer": "block IIV",
+                      "section": "random_effects",
+                      "relation": "covariance_membership",
+                      "at": "effects[0]"
+                    }
+                  ]
+                }
               },
               {
                 "id": "ETA_V",
                 "variance": 0.09,
                 "sd": 0.3,
-                "read_by": [
-                  "V_i"
-                ]
+                "readers": {
+                  "complete": true,
+                  "readers": [
+                    {
+                      "consumer": "individual V_i",
+                      "section": "individual_parameters",
+                      "relation": "equation",
+                      "at": "expression"
+                    },
+                    {
+                      "consumer": "component PK",
+                      "section": "components",
+                      "relation": "slot",
+                      "at": "volume",
+                      "via": [
+                        "V_i"
+                      ]
+                    },
+                    {
+                      "consumer": "block IIV",
+                      "section": "random_effects",
+                      "relation": "covariance_membership",
+                      "at": "effects[1]"
+                    }
+                  ]
+                }
               },
               {
                 "id": "ETA_KA",
                 "variance": 0.16,
                 "sd": 0.4,
-                "read_by": [
-                  "Ka_i"
-                ]
+                "readers": {
+                  "complete": true,
+                  "readers": [
+                    {
+                      "consumer": "individual Ka_i",
+                      "section": "individual_parameters",
+                      "relation": "equation",
+                      "at": "expression"
+                    },
+                    {
+                      "consumer": "component PK",
+                      "section": "components",
+                      "relation": "slot",
+                      "at": "absorption_rate",
+                      "via": [
+                        "Ka_i"
+                      ]
+                    },
+                    {
+                      "consumer": "block IIV",
+                      "section": "random_effects",
+                      "relation": "covariance_membership",
+                      "at": "effects[2]"
+                    }
+                  ]
+                }
               }
             ],
             "correlations": [

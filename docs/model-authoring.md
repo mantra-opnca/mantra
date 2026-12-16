@@ -84,7 +84,7 @@ mantra model new MODEL [--id ID] [--template NAME] [--force]
 mantra model show MODEL [--format text|json]
 mantra model check MODEL                      # exits 1 when it does not compile
 mantra model status MODEL [--format json|text]  # what a draft lacks; exits 0
-mantra model review MODEL [--events EVENTS [--evaluate]] [--format json|text]
+mantra model review MODEL [--events EVENTS [--evaluate]] [--require interpreted|evaluated] [--format json|text]
 mantra model explain component|likelihood|expression|operation [KIND] [--format json|text]
 mantra model kinds                            # component kinds with required and optional fields
 mantra model templates
@@ -454,31 +454,70 @@ between. The batch file is the operations, replayable as a revision by `mantra p
 
 ## The intent review
 
-`mantra model review MODEL` (`mantra.model-review/v1alpha1`,
-`crates/mantra-authoring/src/review.rs`) gathers the choices a valid model made, in the terms the
-compiler reads them, to be read against what was meant before anything is fit:
+`mantra model review MODEL` (`mantra.model-review/v1alpha2`,
+`crates/mantra-authoring/src/review.rs` and `review/`) gathers the choices a model made, in the
+terms the compiler reads them, to be read against what was meant before anything is fit. Text and
+JSON are two renderings of one projection; neither infers what the other does not state.
 
-- each individual parameter's expression with the parameters, effects and covariates it reads and
-  its `mapping`, recognized only where the expression is exactly a named form (`exp(ETA) * CL`
-  is `other`, not a guess);
-- each block's level and each effect's **variance, labelled a variance**, with its standard
+- Each population parameter, effect, output, network and covariate carries its **readers** from one
+  reference walk (`review/references.rs`): the consumer (an individual parameter, a component's
+  `d(X)/dt` or initial state, an output, an endpoint's likelihood, a hidden chain, a network, the
+  FREM covariate model, a covariance block), the typed relation (an equation, a slot, a likelihood
+  binding, a prediction source, network weight, ...) and the intermediates it is read through
+  (`endpoint CONC prediction.output via output CP`). The walk is transitive through individual
+  parameters, outputs and networks and names a cycle. "unused" is said only when the walk
+  classified every string of the package; otherwise the listing says it may be incomplete.
+- Each individual parameter's expression with its `mapping`, recognized only where the expression
+  is exactly a named form (`exp(ETA) * CL` is `other`, not a guess).
+- Each block's level and each effect's **variance, labelled a variance**, with its standard
   deviation, and every nonzero covariance with its correlation: `0.3` typed where an SD of 0.3
-  was meant reads back as `variance 0.3 (sd 0.547723)`;
-- the component's slots with the expression behind each, its routes with where a dose lands and
-  the shapes accepted, and each dose quantity with whether the model or the dose record supplies
-  it (from the model map; `unavailable`, with the reason, where the model does not compile);
-- each endpoint's prediction, likelihood, definition and residual parameters with value, unit
-  and the scale the kind reads them on;
-- every covariate the model reads with what reads it and a `binding`: `requires_binding` unless
+  was meant reads back as `variance 0.3 (sd 0.547723)`.
+- Each component's states, its derivatives (`d(A)/dt = ...`) and initial state, its slots, its
+  routes and dose quantities (from the model map; `unavailable`, with the reason, where the model
+  does not compile); each output's expression and unit.
+- Each endpoint's prediction, with the definition of the output it reads beside it
+  (`CONC: output CP = A / V  [mg/L]`), and its **law**: lines composed from the likelihood's own
+  parts (a family with its link, a mixture's weights, a hidden state's emission, a lag branch, a
+  transform), and one row per bound parameter with its value, unit and **meaning** on that
+  family's own scale at any depth (a `normal` `sigma` is an `sd` in a mixture inside a hidden
+  state; an NB2 `phi` is a dispersion with `variance = mu + mu^2 / phi`; an ordered-logistic `d_k`
+  is a cutpoint increment). The meanings are owned by the grammar types
+  (`DistributionFamily::parameter_meaning`, `TbsTransform::parameter_meaning`) and the kind notes
+  of `mantra model explain`. A binding shared by every state is one row scoped `every state`. A
+  member of a shared hidden chain reads as conditional on the chain's state and the subject
+  effects, scored jointly with the chain's other members, never as an independent endpoint.
+- Shared hidden chains (states, initial and transition logits, joint emissions), networks
+  (layers, weight count, initialization), FREM covariates (effect, transform, distribution),
+  population mixtures and parameter relations, each in its own section.
+- Every covariate the model reads, with its readers and a `binding`: `requires_binding` unless
   events are given. The review never assumes a column, a value or a carry-forward.
+
+**Coverage.** `coverage` lists every leaf field of the scientific model by its JSON pointer, each
+`interpreted` (by the section that restated it), `generic` (shown as declared, under "declared, not
+interpreted here") or `unavailable` (a string the reference walk could not classify, with the
+reason), with the counts and the walk's own completeness, unclassified positions, unresolved
+references and cycles. A section claims the fields it restated; a parent summarized never claims a
+child it did not read. A grammar field added later is therefore `generic` until a section
+interprets it, never silently counted: the extension path is a `Section` variant (the compiler
+refuses a new `ScientificModel` field without one), a reference relation for its strings, and a
+claim where it is restated.
 
 With `--events EVENTS` each covariate is `declared` (as a covariate, a series or a measured
 covariate) or `refused`, and `data` reports the plan's covariate check, the unit boundary's
-verified and unverified statements, and the events by kind. `--evaluate` adds the model's
-predictions on those records, random effects at zero and no residual draw, by running this
-binary's own `simulate`: the record count, the count in each state (`observed`, `censored`,
-`aggregate`, `missing`, `excluded`, each listed even at zero; doses are events, not records), the
-prediction range and the first subject's first records. A refusal there is reported as one.
+verified and unverified statements, and the events by kind. `--evaluate` adds a **preview** of the
+model's population predictions on those records, random effects at zero and no residual draw, by
+running this binary's own `simulate`: never a likelihood, an objective or a fit check. It reports
+the record count, the count in each state (`observed`, `censored`, `aggregate`, `missing`,
+`excluded`, each listed even at zero; doses are events, not records), `prediction_ranges` per
+endpoint in its own unit (endpoints in two units are never pooled), and the first subject's first
+records of each endpoint, each row naming its endpoint. A refusal there (a FREM model, a
+population mixture) is reported as one.
+
+`--require interpreted` exits 1 unless every field is interpreted and the walk is complete;
+`--require evaluated` exits 1 unless the preview ran. Each unmet requirement is named on stderr,
+and the report is written either way. Compiling, being interpreted and being evaluated are three
+separate facts; none implies another. `mantra.model-review/v1alpha1` (issue #336) is kept as a
+read-only legacy schema.
 
 The review is an audit aid and says so in its `notice`: it restates declarations; it verifies no
 scientific claim, and a summary can itself mislead. No study of authors using it has been run

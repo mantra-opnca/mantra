@@ -506,7 +506,7 @@ pub fn render(package: &ModelPackage) -> String {
 
 /// An endpoint's prediction in the form `mantra model add-endpoint --prediction` takes:
 /// `central_concentration`, `compartment=ID` or `output=ID` (issue #396).
-fn prediction(value: &Value) -> String {
+pub(crate) fn prediction(value: &Value) -> String {
     for key in ["compartment", "output"] {
         if let Some(id) = value.get(key).and_then(|v| v["id"].as_str()) {
             return format!("{key}={id}");

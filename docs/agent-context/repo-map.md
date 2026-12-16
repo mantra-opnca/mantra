@@ -36,7 +36,10 @@ crates/
                        (#396) parses and prints the specs the declaration leaves take (structure,
                        imputation, level and occasion rule), which `show` prints; `grammar_text`
                        (#396) the schema-driven text form of a likelihood, a shared hidden chain and
-                       a model-event rule
+                       a model-event rule; `review` (#336, v1alpha2 #407): the intent review, with
+                       `review/references.rs` (the one reference walk: typed readers, completeness),
+                       `review/law.rs` (each endpoint's law from its likelihood's parts),
+                       `review/ledger.rs` (the coverage ledger) and `review/v1alpha1.rs` (legacy)
   mantra-data          canonical event/data types built on mantra-types
   mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics;
                        `derived_metrics` (#64, #255; docs/derived-metrics.md): request v1alpha2 (v1alpha1

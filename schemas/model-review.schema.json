@@ -66,7 +66,7 @@
           "type": "array"
         },
         "declared_by": {
-          "description": "`covariance` or `covariance_cholesky`: which the package declares the block by.",
+          "description": "`covariance` or `covariance_cholesky`: which the package declares the block by. A\nfactor-declared block's variances are its factor's product.",
           "type": "string"
         },
         "effects": {
@@ -92,11 +92,49 @@
       ],
       "type": "object"
     },
-    "ComponentReview": {
+    "ChainReview": {
       "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string"
+        },
+        "law": {
+          "$ref": "#/$defs/EndpointLaw"
+        },
+        "members": {
+          "description": "The endpoints that are members of it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "members",
+        "law"
+      ],
+      "type": "object"
+    },
+    "ComponentReview": {
+      "additionalProperties": false,
+      "properties": {
+        "derivatives": {
+          "description": "Each state's derivative.",
+          "items": {
+            "$ref": "#/$defs/EquationReview"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "initial_state": {
+          "description": "Each declared initial state (an undeclared state starts at zero).",
+          "items": {
+            "$ref": "#/$defs/EquationReview"
+          },
+          "type": "array"
         },
         "kind": {
           "type": "string"
@@ -115,6 +153,13 @@
           "description": "Every slot that names an individual parameter.",
           "items": {
             "$ref": "#/$defs/SlotReview"
+          },
+          "type": "array"
+        },
+        "states": {
+          "description": "A `generic_ode`'s states, in order.",
+          "items": {
+            "type": "string"
           },
           "type": "array"
         }
@@ -139,7 +184,6 @@
           "type": "number"
         },
         "covariance": {
-          "description": "The number the package stores: a covariance.",
           "format": "double",
           "type": "number"
         },
@@ -164,18 +208,73 @@
         "id": {
           "type": "string"
         },
-        "read_by": {
-          "description": "The individual parameters, derivatives and likelihoods that read it.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
+        "imputation": {
+          "description": "Its declared imputation between measurements, where the model declares one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "readers": {
+          "$ref": "#/$defs/Readers",
+          "description": "Every declaration that reads it (an equation, a likelihood, a chain, FREM, a port)."
         }
       },
       "required": [
         "id",
-        "read_by",
+        "readers",
         "binding"
+      ],
+      "type": "object"
+    },
+    "Coverage": {
+      "additionalProperties": false,
+      "description": "What the review accounts for.",
+      "properties": {
+        "entries": {
+          "description": "Every field, in document order.",
+          "items": {
+            "$ref": "#/$defs/FieldCoverage"
+          },
+          "type": "array"
+        },
+        "fields": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "generic": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "interpreted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "notice": {
+          "description": "What the counts are of; never a statement that the model is the intended one.",
+          "type": "string"
+        },
+        "references": {
+          "$ref": "#/$defs/ReferenceCoverage",
+          "description": "What the reference walk covered: an empty reader listing is `unused` only when complete."
+        },
+        "unavailable": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "notice",
+        "fields",
+        "interpreted",
+        "generic",
+        "unavailable",
+        "entries",
+        "references"
       ],
       "type": "object"
     },
@@ -278,12 +377,8 @@
         "id": {
           "type": "string"
         },
-        "read_by": {
-          "description": "The individual parameters that read the effect.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
+        "readers": {
+          "$ref": "#/$defs/Readers"
         },
         "sd": {
           "description": "Its square root, for reading against an intended standard deviation.",
@@ -294,7 +389,7 @@
           ]
         },
         "variance": {
-          "description": "The number the package stores: a variance.",
+          "description": "The variance: the number the package stores, or the product of its declared factor.",
           "format": "double",
           "type": [
             "number",
@@ -304,7 +399,43 @@
       },
       "required": [
         "id",
-        "read_by"
+        "readers"
+      ],
+      "type": "object"
+    },
+    "EndpointLaw": {
+      "additionalProperties": false,
+      "description": "An endpoint's law: the lines that state it and the parameters it reads.",
+      "properties": {
+        "families": {
+          "description": "The library families it uses, outermost first.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "interpreted": {
+          "description": "`false` for a kind with no law of its own here (its fields are listed in the coverage).",
+          "type": "boolean"
+        },
+        "lines": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "parameters": {
+          "items": {
+            "$ref": "#/$defs/LawParameter"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "families",
+        "lines",
+        "parameters",
+        "interpreted"
       ],
       "type": "object"
     },
@@ -314,25 +445,26 @@
         "component": {
           "type": "string"
         },
-        "definition": {
-          "description": "What the kind computes, where `explain` holds its definition.",
+        "id": {
+          "type": "string"
+        },
+        "law": {
+          "$ref": "#/$defs/EndpointLaw"
+        },
+        "likelihood": {
+          "description": "The likelihood's kind.",
+          "type": "string"
+        },
+        "prediction": {
+          "description": "What the endpoint observes, in the form `add-endpoint --prediction` takes.",
+          "type": "string"
+        },
+        "prediction_definition": {
+          "description": "An observed output port's definition, `CP = A / V [mg/L]`.",
           "type": [
             "string",
             "null"
           ]
-        },
-        "id": {
-          "type": "string"
-        },
-        "likelihood": {
-          "type": "string"
-        },
-        "prediction": true,
-        "residual_parameters": {
-          "items": {
-            "$ref": "#/$defs/ResidualReview"
-          },
-          "type": "array"
         },
         "unit": {
           "type": [
@@ -346,7 +478,91 @@
         "component",
         "prediction",
         "likelihood",
-        "residual_parameters"
+        "law"
+      ],
+      "type": "object"
+    },
+    "EquationReview": {
+      "additionalProperties": false,
+      "description": "One equation: `d(A)/dt = ...`, `A(start) = ...`.",
+      "properties": {
+        "left": {
+          "type": "string"
+        },
+        "right": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "left",
+        "right"
+      ],
+      "type": "object"
+    },
+    "FieldCoverage": {
+      "description": "How a field is accounted for.",
+      "oneOf": [
+        {
+          "description": "A section of the review states what it means.",
+          "properties": {
+            "by": {
+              "type": "string"
+            },
+            "state": {
+              "const": "interpreted",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "by"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Its value is shown as declared, with no specialized interpretation.",
+          "properties": {
+            "state": {
+              "const": "generic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Its value is shown, but its role cannot be stated.",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "state": {
+              "const": "unavailable",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "path": {
+          "description": "The field's JSON pointer within `scientific_model`.",
+          "type": "string"
+        },
+        "value": {
+          "description": "Its value as text (an expression as expression text).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "value"
       ],
       "type": "object"
     },
@@ -396,6 +612,64 @@
         "code",
         "path",
         "message"
+      ],
+      "type": "object"
+    },
+    "FremCovariateReview": {
+      "additionalProperties": false,
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "effect": {
+          "description": "The effect that is its Gaussian coordinate in the subject block.",
+          "type": "string"
+        },
+        "mean": {
+          "description": "The parameter that is its mean, with its stored value.",
+          "type": "string"
+        },
+        "mean_value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "transform": {
+          "description": "The fixed transform and its reference (`log, reference 70`).",
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "covariate",
+        "transform",
+        "unit",
+        "effect",
+        "mean"
+      ],
+      "type": "object"
+    },
+    "FremReview": {
+      "additionalProperties": false,
+      "properties": {
+        "covariates": {
+          "items": {
+            "$ref": "#/$defs/FremCovariateReview"
+          },
+          "type": "array"
+        },
+        "role": {
+          "description": "What the section makes of the objective.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "covariates"
       ],
       "type": "object"
     },
@@ -471,6 +745,9 @@
           },
           "type": "array"
         },
+        "readers": {
+          "$ref": "#/$defs/Readers"
+        },
         "unit": {
           "type": "string"
         }
@@ -482,7 +759,209 @@
         "parameters",
         "random_effects",
         "covariates",
-        "mapping"
+        "mapping",
+        "readers"
+      ],
+      "type": "object"
+    },
+    "InputPortReview": {
+      "additionalProperties": false,
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "covariate",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "InterfaceReview": {
+      "additionalProperties": false,
+      "properties": {
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/InputPortReview"
+          },
+          "type": "array"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/OutputPortReview"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "inputs",
+        "outputs"
+      ],
+      "type": "object"
+    },
+    "LawParameter": {
+      "additionalProperties": false,
+      "description": "One parameter as an endpoint's law reads it.",
+      "properties": {
+        "field": {
+          "description": "The field of the law it binds (`sigma`, `shift of mu`, `weight of component 2`).",
+          "type": "string"
+        },
+        "meaning": {
+          "description": "What it is, from the family, binding or kind that owns the field (`sd`, a dispersion with\nits variance law); `None` where nothing owning states it: never read from an identifier.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "scope": {
+          "description": "The states, branches or components it applies in; empty where the law has no such parts.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "description": "The number the package stores (a starting value, not an estimate).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "parameter",
+        "field"
+      ],
+      "type": "object"
+    },
+    "MixtureReview": {
+      "additionalProperties": false,
+      "properties": {
+        "class_dependent": {
+          "description": "The individual parameters whose expression selects by class.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "classes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "weights": {
+          "description": "The class weights as declared."
+        }
+      },
+      "required": [
+        "id",
+        "classes",
+        "weights",
+        "class_dependent"
+      ],
+      "type": "object"
+    },
+    "NetworkReview": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "initialization": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "inputs": {
+          "description": "Each input, `WT [kg] as (x - 70) / 15`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "layers": {
+          "description": "Each layer, `4 x tanh + bias`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "outputs": {
+          "description": "Each output, `EFFECT [1] = 0 + 1 * positive(h)`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "readers": {
+          "$ref": "#/$defs/Readers",
+          "description": "The expressions that call it."
+        },
+        "weight_parameters": {
+          "description": "The parameters in its weight and bias slots.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "inputs",
+        "layers",
+        "outputs",
+        "weight_parameters",
+        "readers"
+      ],
+      "type": "object"
+    },
+    "OutputPortReview": {
+      "additionalProperties": false,
+      "properties": {
+        "expression": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "readers": {
+          "$ref": "#/$defs/Readers",
+          "description": "The endpoints (and anything else) that read it."
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "expression",
+        "readers"
       ],
       "type": "object"
     },
@@ -493,12 +972,9 @@
         "id": {
           "type": "string"
         },
-        "read_by": {
-          "description": "The individual parameters and endpoints that read it.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
+        "readers": {
+          "$ref": "#/$defs/Readers",
+          "description": "Every declaration that reads it, directly or through individual parameters, outputs and\nnetworks."
         },
         "role": {
           "type": "string"
@@ -517,51 +993,164 @@
         "unit",
         "domain",
         "role",
-        "read_by"
+        "readers"
       ],
       "type": "object"
     },
-    "ResidualReview": {
+    "Reader": {
       "additionalProperties": false,
+      "description": "One read of an id.",
       "properties": {
-        "field": {
+        "at": {
+          "description": "Where within that declaration (`d(A)/dt`, `clearance`, `likelihood.parameters.sigma`).",
           "type": "string"
         },
-        "parameter": {
+        "consumer": {
+          "description": "The declaration that reads it, as `<word> <id>` (`component MYELO`, `endpoint CONC`).",
           "type": "string"
         },
-        "scale": {
-          "description": "The scale the likelihood kind reads the parameter on (`sd`, ...), where the kind fixes it.",
-          "type": [
-            "string",
-            "null"
-          ]
+        "relation": {
+          "$ref": "#/$defs/Relation"
         },
-        "unit": {
-          "type": [
-            "string",
-            "null"
-          ]
+        "section": {
+          "$ref": "#/$defs/Section"
         },
-        "unit_role": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "value": {
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
+        "via": {
+          "description": "The declarations the read passes through, nearest the id first (`CL_i`, `output CP`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
-        "field",
-        "parameter"
+        "consumer",
+        "section",
+        "relation",
+        "at"
       ],
       "type": "object"
+    },
+    "Readers": {
+      "additionalProperties": false,
+      "description": "The readers of one id, and whether the listing is complete.",
+      "properties": {
+        "complete": {
+          "description": "`false` where the walk left a string it does not classify: an empty listing then means\n\"none found\", not \"unused\".",
+          "type": "boolean"
+        },
+        "readers": {
+          "items": {
+            "$ref": "#/$defs/Reader"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "complete",
+        "readers"
+      ],
+      "type": "object"
+    },
+    "ReferenceCoverage": {
+      "additionalProperties": false,
+      "description": "What the reference walk covered.",
+      "properties": {
+        "complete": {
+          "type": "boolean"
+        },
+        "cycles": {
+          "description": "Chains of intermediate declarations that read themselves.",
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "unclassified_positions": {
+          "description": "The strings the walk does not classify, by path.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unresolved": {
+          "description": "A read naming an id no declaration of its class declares (a draft), by path.",
+          "items": {
+            "$ref": "#/$defs/UnresolvedReference"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "complete",
+        "unclassified_positions",
+        "unresolved",
+        "cycles"
+      ],
+      "type": "object"
+    },
+    "Relation": {
+      "description": "How a declaration reads an id.",
+      "oneOf": [
+        {
+          "const": "equation",
+          "description": "Inside an expression: an equation, a derivative, an output's definition, a logit.",
+          "type": "string"
+        },
+        {
+          "const": "slot",
+          "description": "A structural component's slot names the individual parameter.",
+          "type": "string"
+        },
+        {
+          "const": "likelihood_binding",
+          "description": "A likelihood or hidden-chain field binds the parameter (a residual scale, a family\nparameter, a weight, a correlation).",
+          "type": "string"
+        },
+        {
+          "const": "prediction_source",
+          "description": "An endpoint observes an output port or a state.",
+          "type": "string"
+        },
+        {
+          "const": "covariance_membership",
+          "description": "The effect is a member of a covariance block (or a replica of one).",
+          "type": "string"
+        },
+        {
+          "const": "network_weight",
+          "description": "The parameter is a weight or bias of a network.",
+          "type": "string"
+        },
+        {
+          "const": "parameter_relation",
+          "description": "The parameter or effect is ordered or scaled against another by a declared relation.",
+          "type": "string"
+        },
+        {
+          "const": "joint_covariate_model",
+          "description": "The covariate, effect or parameter is part of the FREM joint covariate model.",
+          "type": "string"
+        },
+        {
+          "const": "chain_membership",
+          "description": "The endpoint is a correlated member of a shared hidden chain.",
+          "type": "string"
+        },
+        {
+          "const": "input_port",
+          "description": "An interface input port is bound to the covariate.",
+          "type": "string"
+        },
+        {
+          "const": "declaration_field",
+          "description": "Any other declaration field naming the id (a dose value's source, a lumped IOV's effects,\nan effect transform's target): a reference whose role is the field's own.",
+          "type": "string"
+        }
+      ]
     },
     "RouteReview": {
       "additionalProperties": false,
@@ -613,6 +1202,35 @@
       ],
       "type": "object"
     },
+    "Section": {
+      "description": "A section of a scientific model: one per field of [`ScientificModel`].",
+      "enum": [
+        "id",
+        "parameters",
+        "random_effects",
+        "individual_parameters",
+        "components",
+        "endpoints",
+        "covariates",
+        "iov_lumped",
+        "random_effect_transforms",
+        "dose_values",
+        "population_mixture",
+        "gauss_hermite_cohort",
+        "residual_effects",
+        "bounded_variability",
+        "interface",
+        "frem",
+        "processed_values",
+        "unit_definitions",
+        "parameter_relations",
+        "model_events",
+        "hidden_markov_chains",
+        "model_event_registers",
+        "networks"
+      ],
+      "type": "string"
+    },
     "SlotReview": {
       "additionalProperties": false,
       "properties": {
@@ -636,9 +1254,29 @@
         "individual"
       ],
       "type": "object"
+    },
+    "UnresolvedReference": {
+      "additionalProperties": false,
+      "properties": {
+        "class": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "class",
+        "id",
+        "path"
+      ],
+      "type": "object"
     }
   },
-  "$id": "mantra.model-review/v1alpha1",
+  "$id": "mantra.model-review/v1alpha2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -660,6 +1298,10 @@
       },
       "type": "array"
     },
+    "coverage": {
+      "$ref": "#/$defs/Coverage",
+      "description": "Every declared field, and how this review accounts for it."
+    },
     "data": {
       "description": "What a front end adds from outside the package: the events it was given, the unit\nboundary, a representative evaluation."
     },
@@ -669,17 +1311,49 @@
       },
       "type": "array"
     },
+    "frem": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FremReview"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "hidden_chains": {
+      "items": {
+        "$ref": "#/$defs/ChainReview"
+      },
+      "type": "array"
+    },
     "individual_parameters": {
       "items": {
         "$ref": "#/$defs/IndividualReview"
       },
       "type": "array"
     },
+    "interface": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/InterfaceReview"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "networks": {
+      "items": {
+        "$ref": "#/$defs/NetworkReview"
+      },
+      "type": "array"
+    },
     "notice": {
       "type": "string"
     },
-    "other_declarations": {
-      "description": "The optional sections the model declares beyond those reviewed above, by name: read them\nwith `mantra model show`.",
+    "parameter_relations": {
+      "description": "Each declared parameter relation, as `show` prints it.",
       "items": {
         "type": "string"
       },
@@ -691,6 +1365,16 @@
       },
       "type": "array"
     },
+    "population_mixture": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MixtureReview"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "random_effects": {
       "items": {
         "$ref": "#/$defs/BlockReview"
@@ -698,7 +1382,7 @@
       "type": "array"
     },
     "schema_version": {
-      "const": "mantra.model-review/v1alpha1"
+      "const": "mantra.model-review/v1alpha2"
     },
     "scientific_model": {
       "type": "string"
@@ -724,7 +1408,7 @@
     "components",
     "endpoints",
     "covariates",
-    "other_declarations",
+    "coverage",
     "compilation_notices"
   ],
   "title": "MANTRA model intent review",
