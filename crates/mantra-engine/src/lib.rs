@@ -6292,12 +6292,19 @@ pub(crate) struct SecondOrderJoint<'a> {
 
 impl<'a> SecondOrderJoint<'a> {
     pub(crate) fn new(model: &'a ExecutableModelPlan) -> Result<Self> {
+        let joint = Self::for_passes(model)?;
+        telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::Joint);
+        Ok(joint)
+    }
+
+    /// [`Self::new`] for a composition that serves many passes (issue #425): the same refusals,
+    /// and no pass counted, since each pass taken through it counts itself.
+    pub(crate) fn for_passes(model: &'a ExecutableModelPlan) -> Result<Self> {
         const NAME: &str = "conditional_nll_joint_gradient_hessian";
         reject_occasion_level_random_effects(model, NAME)?;
         reject_unfolded_omega_reads(model, NAME)?;
         reject_group_level_random_effects(model, NAME)?;
         reject_non_subject_residual_effect_bindings(model, NAME)?;
-        telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::Joint);
         let shadow = model.with_structural_sigma_coordinates();
         if shadow.is_some() {
             reject_hidden_markov_with_structural_sigma(model, NAME)?;
@@ -6331,6 +6338,37 @@ impl<'a> SecondOrderJoint<'a> {
         eta: &[f64],
         sensitivities: &[PredictionJointSecondOrderSensitivity],
     ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+        let mut score = self.begin(eta);
+        for sensitivity in sensitivities {
+            score.add(
+                &sensitivity.prediction,
+                &sensitivity.gradient,
+                &sensitivity.hessian,
+                sensitivity.binary_units,
+            )?;
+        }
+        // A hidden chain's forward marginal is taken over every row; a plan with no chain reads
+        // none of them.
+        let rows: Vec<hidden_markov::JointRow<'_>> = if hidden_markov::has_units(self.model) {
+            sensitivities
+                .iter()
+                .map(|s| hidden_markov::JointRow {
+                    prediction: &s.prediction,
+                    gradient: &s.gradient,
+                    hessian: std::borrow::Cow::Owned(mantra_model::FlatSquare::from_rows(
+                        &s.hessian,
+                    )),
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        score.finish(&rows)
+    }
+
+    /// A composition with no row added: [`Self::compose_observation_term`] taken a row at a
+    /// time, for a pass that scores each read-out as it is made and keeps no rows (issue #425).
+    pub(crate) fn begin<'f>(&'f self, eta: &'f [f64]) -> SecondOrderScore<'f, 'a> {
         let model = self.model;
         let p = model.fixed_parameter_ids.len();
         let r = model.residual_parameter_count();
@@ -6354,183 +6392,239 @@ impl<'a> SecondOrderJoint<'a> {
                 .as_ref()
                 .map_or(&[][..], |s| &s.residual_indices),
         );
-        let mut observation_nll_val = 0.0;
-        let mut gradient = vec![0.0; n];
-        let mut hessian = vec![vec![0.0; n]; n];
-        for sensitivity in sensitivities {
-            let endpoint_idx = sensitivity.prediction.endpoint;
-            let endpoint = &model.endpoints[endpoint_idx];
-            if hidden_markov::is_hidden_markov(&endpoint.residual) {
-                continue;
+        let mut endpoints: Vec<Option<FirstOrderEndpoint<'a>>> = Vec::new();
+        endpoints.resize_with(model.endpoints.len(), || None);
+        SecondOrderScore {
+            model,
+            eta,
+            p,
+            r,
+            q,
+            chart,
+            coords,
+            endpoints,
+            observation_nll: 0.0,
+            gradient: vec![0.0; n],
+            hessian: vec![vec![0.0; n]; n],
+        }
+    }
+}
+
+/// The running observation term, joint gradient and joint Hessian of one subject's rows; see
+/// [`SecondOrderJoint::begin`]. Rows are added in the kernel pass's order.
+pub(crate) struct SecondOrderScore<'f, 'a> {
+    model: &'a ExecutableModelPlan,
+    eta: &'f [f64],
+    p: usize,
+    r: usize,
+    q: usize,
+    chart: Vec<(f64, f64, f64, f64)>,
+    coords: Vec<usize>,
+    endpoints: Vec<Option<FirstOrderEndpoint<'a>>>,
+    observation_nll: f64,
+    gradient: Vec<f64>,
+    hessian: Vec<Vec<f64>>,
+}
+
+impl SecondOrderScore<'_, '_> {
+    /// Adds one row: a prediction, its gradient and its Hessian rows in the joint
+    /// `[fixed_log; eta]` coordinate, and the binary units a log-space rerun holds them in.
+    #[allow(clippy::needless_range_loop)]
+    pub(crate) fn add(
+        &mut self,
+        prediction: &Prediction,
+        row_gradient: &[f64],
+        row_hessian: &[Vec<f64>],
+        binary_units: Option<(i64, f64)>,
+    ) -> Result<()> {
+        let Self {
+            model,
+            eta,
+            p,
+            r,
+            chart,
+            coords,
+            endpoints,
+            observation_nll,
+            gradient,
+            hessian,
+            ..
+        } = self;
+        let (model, eta, p, r) = (*model, *eta, *p, *r);
+        let chart: &[(f64, f64, f64, f64)] = chart;
+        let coords: &[usize] = coords;
+        let endpoint_idx = prediction.endpoint;
+        let endpoint = &model.endpoints[endpoint_idx];
+        if hidden_markov::is_hidden_markov(&endpoint.residual) {
+            return Ok(());
+        }
+        // Issue #81 axis 3 phase 4a: this endpoint's residual at `eta` and its Subject-level
+        // residual-effect bindings, resolved on the endpoint's first record (issue #341).
+        let resolved = match &mut endpoints[endpoint_idx] {
+            Some(resolved) => resolved,
+            slot => slot.insert(FirstOrderEndpoint::resolve(model, endpoint_idx, eta)?),
+        };
+        let residual: &ResidualError = resolved.residual.as_ref();
+        let bindings: &[&CompiledResidualEffectBinding] = &resolved.bindings;
+        let mult: &[f64] = &resolved.mult;
+        if state_likelihood::reads_state(prediction) {
+            // The likelihood reads the state too (issue #197).
+            if !bindings.is_empty() {
+                return Err(state_and_binding_refusal());
             }
-            // Issue #81 axis 3 phase 4a: resolve this endpoint's Subject-level residual-effect
-            // bindings (a no-op clone when there are none) before scoring the record.
-            let bindings: Vec<&CompiledResidualEffectBinding> = model
-                .residual_effect_bindings
-                .iter()
-                .filter(|b| b.endpoint == endpoint_idx && b.level == ResidualEffectLevel::Subject)
-                .collect();
-            let residual = model.resolved_endpoint_residual(endpoint_idx, eta, &[])?;
-            if state_likelihood::reads_state(&sensitivity.prediction) {
-                // The likelihood reads the state too (issue #197).
-                if !bindings.is_empty() {
-                    return Err(state_and_binding_refusal());
-                }
-                let placement = state_likelihood::JointPlacement {
-                    coords: &coords,
-                    p,
-                    residual_start: endpoint.residual_range.start,
-                    r_local: endpoint.residual_range.len(),
-                    charts: &chart,
-                };
-                if let Some(record_nll) = placement.add_second_order(
-                    model,
-                    &sensitivity.prediction,
-                    &residual,
-                    &sensitivity.gradient,
-                    &sensitivity.hessian,
-                    &mut gradient,
-                    &mut hessian,
-                )? {
-                    observation_nll_val += record_nll;
-                }
-                continue;
-            }
-            // A log-space rerun's record (issue #357) is scored at its binary units, in which its
-            // sensitivities already are; every other record as before.
-            let derivatives = match sensitivity.binary_units {
-                Some(units) => log_space::record_nll_joint_derivatives_in_binary_units(
-                    &sensitivity.prediction,
-                    &residual,
-                    units,
-                )?,
-                None => record_nll_joint_derivatives(&sensitivity.prediction, &residual)?,
+            let placement = state_likelihood::JointPlacement {
+                coords,
+                p,
+                residual_start: endpoint.residual_range.start,
+                r_local: endpoint.residual_range.len(),
+                charts: chart,
             };
-            let Some((record_nll, local_gradient, local_hessian, scale)) = derivatives else {
-                continue;
-            };
-            observation_nll_val += record_nll;
-            // The sensitivities in the units the record's derivatives are held in (issue #356).
-            let structural_gradient = in_record_units(&sensitivity.gradient, scale);
-            let structural_hessian = rows_in_record_units(&sensitivity.hessian, scale);
-            for i in 0..coords.len() {
-                for j in 0..coords.len() {
-                    hessian[coords[i]][coords[j]] += local_hessian[0][0]
-                        * (structural_gradient[i] * structural_gradient[j])
-                        + local_gradient[0] * structural_hessian[i][j];
-                }
+            if let Some(record_nll) = placement.add_second_order(
+                model,
+                prediction,
+                residual,
+                row_gradient,
+                row_hessian,
+                gradient,
+                hessian,
+            )? {
+                *observation_nll += record_nll;
             }
-            // `local_*` index this endpoint's own residual parameters; `a`/`b` are the plan-wide
-            // residual coordinates (endpoints own disjoint, ordered slices of them). `mult[la]`
-            // chains a bound scale's own resolved value (already baked into `residual`/`local_*`
-            // above) back to its *base* coordinate: `d(sigma_eff)/d(sigma_base) = exp(effect)` at
-            // fixed `effect`, a genuine constant (no extra second-order term of its own, unlike the
-            // log chart's own `chart[a].1`).
-            let residual_start = endpoint.residual_range.start;
-            let r_local = endpoint.residual_range.len();
-            let mut mult = vec![1.0; r_local];
-            for binding in &bindings {
-                mult[binding.scale_index] = math::exp(eta[binding.effect_index]);
-            }
-            add_record_joint_gradient(
-                &mut gradient,
-                &RecordGradientTerms {
-                    coords: &coords,
-                    structural_gradient: &structural_gradient,
-                    local_gradient: &local_gradient,
-                    p,
-                    r,
-                    residual_start,
-                    mult: &mult,
-                    chart: &chart,
-                    bindings: &bindings,
-                    residual: &residual,
-                },
-            );
-            for la in 0..r_local {
-                let a = residual_start + la;
-                for i in 0..coords.len() {
-                    let cross =
-                        local_hessian[0][1 + la] * mult[la] * chart[a].0 * structural_gradient[i];
-                    hessian[coords[i]][p + a] += cross;
-                    hessian[p + a][coords[i]] += cross;
-                }
-                for lb in 0..r_local {
-                    let b = residual_start + lb;
-                    let value = if la == lb {
-                        local_hessian[1 + la][1 + la]
-                            * mult[la]
-                            * mult[la]
-                            * chart[a].0
-                            * chart[a].0
-                            + local_gradient[1 + la] * mult[la] * chart[a].1
-                    } else {
-                        local_hessian[1 + la][1 + lb]
-                            * mult[la]
-                            * mult[lb]
-                            * chart[a].0
-                            * chart[b].0
-                    };
-                    hessian[p + a][p + b] += value;
-                }
-            }
-            // Issue #81 axis 3 phase 4a: each Subject-level binding's own bound `eta` coordinate is a
-            // further, direct argument of `sigma_eff = sigma_base * exp(effect)`, independent of the
-            // `pred`/`sigma_base` chain above.
-            for binding in &bindings {
-                let la0 = binding.scale_index;
-                let s = residual.scale_value(la0);
-                let target = p + r + binding.effect_index;
-                hessian[target][target] +=
-                    local_hessian[1 + la0][1 + la0] * s * s + local_gradient[1 + la0] * s;
-                for i in 0..coords.len() {
-                    let cross = local_hessian[0][1 + la0] * s * structural_gradient[i];
-                    hessian[coords[i]][target] += cross;
-                    hessian[target][coords[i]] += cross;
-                }
-                // Cross with every one of this endpoint's own residual coordinates, not only the
-                // bound one: `nll` depends jointly on all of the endpoint's residual parameters, so a
-                // heteroscedastic kernel's own residual/residual curvature (e.g. `combined_normal`'s
-                // `sigma_add`/`sigma_prop` cross term) propagates into this binding's eta coordinate
-                // too, chained through `mult[la]`/the log chart exactly like the residual/residual
-                // block above. At `la == la0` this also picks up the second-order composition term
-                // from `sigma_la0_eff` depending on *both* `x_la0` and `effect` at once (absent for
-                // `la != la0`, where the two arguments are independent).
-                for la in 0..r_local {
-                    let a = residual_start + la;
-                    let mut cross = local_hessian[1 + la][1 + la0] * chart[a].0 * mult[la] * s;
-                    if la == la0 {
-                        cross += local_gradient[1 + la0] * chart[a].0 * mult[la0];
-                    }
-                    hessian[p + a][target] += cross;
-                    hessian[target][p + a] += cross;
-                }
-            }
-            for (ta, binding_a) in bindings.iter().enumerate() {
-                for binding_b in bindings.iter().skip(ta + 1) {
-                    let (la_a, la_b) = (binding_a.scale_index, binding_b.scale_index);
-                    let (s_a, s_b) = (residual.scale_value(la_a), residual.scale_value(la_b));
-                    let cross = local_hessian[1 + la_a][1 + la_b] * s_a * s_b;
-                    let (target_a, target_b) = (
-                        p + r + binding_a.effect_index,
-                        p + r + binding_b.effect_index,
-                    );
-                    hessian[target_a][target_b] += cross;
-                    hessian[target_b][target_a] += cross;
-                }
+            return Ok(());
+        }
+        // A log-space rerun's record (issue #357) is scored at its binary units, in which its
+        // sensitivities already are; every other record as before.
+        let derivatives = match binary_units {
+            Some(units) => log_space::record_nll_joint_derivatives_in_binary_units(
+                prediction, residual, units,
+            )?,
+            None => record_nll_joint_derivatives(prediction, residual)?,
+        };
+        let Some((record_nll, local_gradient, local_hessian, scale)) = derivatives else {
+            return Ok(());
+        };
+        *observation_nll += record_nll;
+        // The sensitivities in the units the record's derivatives are held in (issue #356).
+        let structural_gradient = in_record_units(row_gradient, scale);
+        let structural_hessian = rows_in_record_units(row_hessian, scale);
+        for i in 0..coords.len() {
+            for j in 0..coords.len() {
+                hessian[coords[i]][coords[j]] += local_hessian[0][0]
+                    * (structural_gradient[i] * structural_gradient[j])
+                    + local_gradient[0] * structural_hessian[i][j];
             }
         }
-        let rows: Vec<hidden_markov::JointRow<'_>> = sensitivities
-            .iter()
-            .map(|s| hidden_markov::JointRow {
-                prediction: &s.prediction,
-                gradient: &s.gradient,
-                hessian: std::borrow::Cow::Owned(mantra_model::FlatSquare::from_rows(&s.hessian)),
-            })
-            .collect();
+        // `local_*` index this endpoint's own residual parameters; `a`/`b` are the plan-wide
+        // residual coordinates (endpoints own disjoint, ordered slices of them). `mult[la]`
+        // chains a bound scale's own resolved value (already baked into `residual`/`local_*`
+        // above) back to its *base* coordinate: `d(sigma_eff)/d(sigma_base) = exp(effect)` at
+        // fixed `effect`, a genuine constant (no extra second-order term of its own, unlike the
+        // log chart's own `chart[a].1`).
+        let residual_start = endpoint.residual_range.start;
+        let r_local = endpoint.residual_range.len();
+        add_record_joint_gradient(
+            gradient,
+            &RecordGradientTerms {
+                coords,
+                structural_gradient: &structural_gradient,
+                local_gradient: &local_gradient,
+                p,
+                r,
+                residual_start,
+                mult,
+                chart,
+                bindings,
+                residual,
+            },
+        );
+        for la in 0..r_local {
+            let a = residual_start + la;
+            for i in 0..coords.len() {
+                let cross =
+                    local_hessian[0][1 + la] * mult[la] * chart[a].0 * structural_gradient[i];
+                hessian[coords[i]][p + a] += cross;
+                hessian[p + a][coords[i]] += cross;
+            }
+            for lb in 0..r_local {
+                let b = residual_start + lb;
+                let value = if la == lb {
+                    local_hessian[1 + la][1 + la] * mult[la] * mult[la] * chart[a].0 * chart[a].0
+                        + local_gradient[1 + la] * mult[la] * chart[a].1
+                } else {
+                    local_hessian[1 + la][1 + lb] * mult[la] * mult[lb] * chart[a].0 * chart[b].0
+                };
+                hessian[p + a][p + b] += value;
+            }
+        }
+        // Issue #81 axis 3 phase 4a: each Subject-level binding's own bound `eta` coordinate is a
+        // further, direct argument of `sigma_eff = sigma_base * exp(effect)`, independent of the
+        // `pred`/`sigma_base` chain above.
+        for binding in bindings {
+            let la0 = binding.scale_index;
+            let s = residual.scale_value(la0);
+            let target = p + r + binding.effect_index;
+            hessian[target][target] +=
+                local_hessian[1 + la0][1 + la0] * s * s + local_gradient[1 + la0] * s;
+            for i in 0..coords.len() {
+                let cross = local_hessian[0][1 + la0] * s * structural_gradient[i];
+                hessian[coords[i]][target] += cross;
+                hessian[target][coords[i]] += cross;
+            }
+            // Cross with every one of this endpoint's own residual coordinates, not only the
+            // bound one: `nll` depends jointly on all of the endpoint's residual parameters, so a
+            // heteroscedastic kernel's own residual/residual curvature (e.g. `combined_normal`'s
+            // `sigma_add`/`sigma_prop` cross term) propagates into this binding's eta coordinate
+            // too, chained through `mult[la]`/the log chart exactly like the residual/residual
+            // block above. At `la == la0` this also picks up the second-order composition term
+            // from `sigma_la0_eff` depending on *both* `x_la0` and `effect` at once (absent for
+            // `la != la0`, where the two arguments are independent).
+            for la in 0..r_local {
+                let a = residual_start + la;
+                let mut cross = local_hessian[1 + la][1 + la0] * chart[a].0 * mult[la] * s;
+                if la == la0 {
+                    cross += local_gradient[1 + la0] * chart[a].0 * mult[la0];
+                }
+                hessian[p + a][target] += cross;
+                hessian[target][p + a] += cross;
+            }
+        }
+        for (ta, binding_a) in bindings.iter().enumerate() {
+            for binding_b in bindings.iter().skip(ta + 1) {
+                let (la_a, la_b) = (binding_a.scale_index, binding_b.scale_index);
+                let (s_a, s_b) = (residual.scale_value(la_a), residual.scale_value(la_b));
+                let cross = local_hessian[1 + la_a][1 + la_b] * s_a * s_b;
+                let (target_a, target_b) = (
+                    p + r + binding_a.effect_index,
+                    p + r + binding_b.effect_index,
+                );
+                hessian[target_a][target_b] += cross;
+                hessian[target_b][target_a] += cross;
+            }
+        }
+        Ok(())
+    }
+
+    /// The composition of the rows added, with the hidden chains' forward marginal over `rows`:
+    /// every row of the pass where the plan has a chain, none otherwise.
+    #[allow(clippy::needless_range_loop)]
+    pub(crate) fn finish(
+        self,
+        rows: &[hidden_markov::JointRow<'_>],
+    ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+        let Self {
+            model,
+            p,
+            r,
+            q,
+            mut observation_nll,
+            mut gradient,
+            mut hessian,
+            ..
+        } = self;
+        let n = p + r + q;
         let (chain_nll, chain_gradient, chain_hessian) =
-            hidden_markov::joint_second_order(model, &rows, p, r, q)?;
-        observation_nll_val += chain_nll;
+            hidden_markov::joint_second_order(model, rows, p, r, q)?;
+        observation_nll += chain_nll;
         for i in 0..n {
             gradient[i] += chain_gradient[i];
             for j in 0..n {
@@ -6541,7 +6635,7 @@ impl<'a> SecondOrderJoint<'a> {
         model
             .residual_fold()
             .fold_gradient_hessian(&mut gradient, &mut hessian, p);
-        Ok((observation_nll_val, gradient, hessian))
+        Ok((observation_nll, gradient, hessian))
     }
 }
 

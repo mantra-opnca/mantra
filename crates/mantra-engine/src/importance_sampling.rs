@@ -316,6 +316,8 @@ impl ProposalSampler {
     ) {
         let q = self.q;
         into.draws.reserve(count);
+        // The plan and the subject are the same at every draw (issue #425).
+        let mut value = crate::kernel_program::SubjectValue::new(model, subject, solver);
         for _ in 0..count {
             let t = self.next_t();
             let radius2: f64 = t.iter().map(|v| v * v).sum();
@@ -326,12 +328,9 @@ impl ProposalSampler {
                 })
                 .collect();
             let log_proposal = self.log_density_at_radius(radius2);
-            let (log_weight, observation, status) = match crate::observation_nll_at_eta(
-                model,
-                subject,
-                &whitening.latent(&z),
-                solver,
-            ) {
+            let (log_weight, observation, status) = match value
+                .observation_nll(&whitening.latent(&z))
+            {
                 Ok(observation) if observation.is_nan() => {
                     into.failed_draws += 1;
                     into.first_failure

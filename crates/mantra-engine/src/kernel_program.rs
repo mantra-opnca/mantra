@@ -22,17 +22,24 @@
 //! `JetAlgebra` is named by path here and not imported (see `mantra_model::lanes`).
 
 use mantra_data::SubjectEvents;
-use mantra_model::{CompiledComponent, ExecutableModelPlan, ForwardValue, GenericOdeSolverPolicy};
+use mantra_model::{
+    CompiledComponent, ExecutableModelPlan, ForwardValue, GenericOdeSolverPolicy, SecondOrderDual,
+};
 use mantra_types::Result;
 
-use crate::carrier::{with_fixed_first_order_width, FirstOrderCarrier};
+use crate::bolus_only_lanes::bolus_only_lane_eligible;
+use crate::carrier::{
+    with_fixed_first_order_width, with_fixed_second_order_width, FirstOrderCarrier,
+    SecondOrderCarrier,
+};
 use crate::kernel_steps::one_compartment::{Amounts, OneCompartmentLanes, OneCompartmentRates};
 use crate::kernel_steps::{is_observation_class, lane_pass};
+use crate::mammillary_lanes::mammillary_lane_eligible;
 use crate::one_compartment_lanes::{one_compartment_lane_eligible, LaneSeeds};
 use crate::prepared::{PreparedPopulation, StreamColumns};
 use crate::{
     dose_events, hidden_markov, initial_state, observation_class_prediction, telemetry,
-    FirstOrderFrame, Prediction,
+    FirstOrderFrame, Prediction, SecondOrderJoint,
 };
 
 /// Why a plan or a subject has no program. Each is a reason the per-subject function is the one
@@ -88,6 +95,7 @@ pub struct Pass<T> {
 /// What a first-order program holds of a plan: the per-subject function's frame, made once.
 pub struct FirstOrderProgram<'a> {
     model: &'a ExecutableModelPlan,
+    kernel: Kernel,
     frame: FirstOrderFrame<'a>,
     width: usize,
     generic_ode_solver: GenericOdeSolverPolicy,
@@ -109,10 +117,11 @@ pub struct SubjectProgram {
 impl SubjectProgram {
     /// The program of `subject` under `model`, the plan the kernel pass runs on.
     fn new(
+        kernel: Kernel,
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
     ) -> std::result::Result<Self, ProgramRefusal> {
-        if !one_compartment_lane_eligible(model, subject) {
+        if !kernel.executes(model, subject) {
             return Err(ProgramRefusal::Stream);
         }
         let records = |error: mantra_types::MantraError| ProgramRefusal::Records(error.to_string());
@@ -155,33 +164,20 @@ impl<'a> FirstOrderProgram<'a> {
         q: usize,
         generic_ode_solver: GenericOdeSolverPolicy,
     ) -> std::result::Result<Self, ProgramRefusal> {
-        if !matches!(model.kernel, CompiledComponent::OneCompartmentLinear(_)) {
-            return Err(ProgramRefusal::Kernel(model.kernel.kind_name()));
-        }
+        let kernel = Kernel::of(model)?;
         let frame = FirstOrderFrame::for_passes(model, q)
             .map_err(|error| ProgramRefusal::Plan(error.to_string()))?;
         if !std::ptr::eq(frame.kernel_model(), model) {
             return Err(ProgramRefusal::StructuralSigma);
         }
-        if hidden_markov::has_units(model)
-            || model
-                .endpoints
-                .iter()
-                .any(|endpoint| hidden_markov::is_hidden_markov(&endpoint.residual))
-        {
-            return Err(ProgramRefusal::HiddenChain);
-        }
-        if !model.iov_lumped.is_empty() {
-            return Err(ProgramRefusal::Plan(
-                "the plan declares lumped occasion effects".into(),
-            ));
-        }
+        refuse_chains_and_lumped_effects(model)?;
         let width = model.fixed_parameter_ids.len() + q;
         if with_fixed_first_order_width!(width, const N => N == 0, otherwise true) {
             return Err(ProgramRefusal::Width(width));
         }
         Ok(Self {
             model,
+            kernel,
             frame,
             width,
             generic_ode_solver,
@@ -193,7 +189,7 @@ impl<'a> FirstOrderProgram<'a> {
         &self,
         subject: &SubjectEvents,
     ) -> std::result::Result<SubjectProgram, ProgramRefusal> {
-        SubjectProgram::new(self.model, subject)
+        SubjectProgram::new(self.kernel, self.model, subject)
     }
 
     /// [`crate::observation_nll_joint_gradient`] of `subject` at `eta`, bit for bit.
@@ -241,16 +237,18 @@ impl<'a> FirstOrderProgram<'a> {
         if dose_events::styles::first_order(model, eta).is_some() {
             return None;
         }
-        let values = model.differentiated_individual_values(eta).ok()?;
+        let values = self.kernel.values(model, eta, true).ok()?;
         let initial = initial_state::first_order(model, subject, eta).ok()?;
         let SubjectProgram { columns, rows, .. } = program;
         let mut score = self.frame.begin(eta);
         let mut next = 0;
         let mut failed = false;
-        let completed = run_kernel(
+        let completed = self.kernel.run(
             columns,
-            (values.clearance, values.volume, values.absorption_rate),
+            model,
+            &values,
             initial.at_start(),
+            C::lower,
             |read_out: &C| {
                 let row = &mut rows[next];
                 next += 1;
@@ -267,38 +265,315 @@ impl<'a> FirstOrderProgram<'a> {
     }
 }
 
-/// The one-compartment kernel over `columns`' one subject on the carrier `C`, from the seeds the
-/// per-subject pass takes: `read` sees each observation-class record's read-out in step order.
-/// `false` where a lane faulted, which the per-subject pass reports as its error.
-fn run_kernel<C: FirstOrderCarrier>(
-    columns: &StreamColumns,
-    values: (ForwardValue, ForwardValue, Option<ForwardValue>),
-    initial: &[Option<ForwardValue>],
-    mut read: impl FnMut(&C),
-) -> bool {
-    let seeds = LaneSeeds::new(values, initial);
-    let dimension = mantra_model::DualNumber::dimension(&seeds.clearance);
-    let rates = OneCompartmentRates::new((
-        C::lower(&seeds.clearance),
-        C::lower(&seeds.volume),
-        seeds.absorption_rate.as_ref().map(C::lower),
-    ));
-    let kernel = OneCompartmentLanes {
-        rates: &rates,
-        amounts: Amounts {
-            central: C::lower(&seeds.central),
-            gut: C::lower(&seeds.gut),
-            infusion_rate: <C as mantra_model::lanes::JetAlgebra>::constant(0.0, dimension),
-        },
-    };
-    let (faulted, _) = lane_pass(columns, &[0], kernel, |_, _, read_out: &C| read(read_out));
-    !faulted
+/// The stepped closed-form kernels a program runs: the ones whose lane step is generic over its
+/// carrier (`kernel_steps`), seeded as the per-subject pass seeds them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kernel {
+    OneCompartment,
+    Mammillary,
+    MichaelisMenten,
+    ZeroOrderElimination,
+}
+
+impl Kernel {
+    fn of(model: &ExecutableModelPlan) -> std::result::Result<Self, ProgramRefusal> {
+        match &model.kernel {
+            CompiledComponent::OneCompartmentLinear(_) => Ok(Self::OneCompartment),
+            CompiledComponent::MammillaryLinear(_) => Ok(Self::Mammillary),
+            CompiledComponent::OneCompartmentMichaelisMenten(_) => Ok(Self::MichaelisMenten),
+            CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+                Ok(Self::ZeroOrderElimination)
+            }
+            other => Err(ProgramRefusal::Kernel(other.kind_name())),
+        }
+    }
+
+    /// Whether the kernel's lane loop executes `subject`'s stream under `model`.
+    fn executes(self, model: &ExecutableModelPlan, subject: &SubjectEvents) -> bool {
+        match self {
+            Self::OneCompartment => one_compartment_lane_eligible(model, subject),
+            Self::Mammillary => mammillary_lane_eligible(model, subject),
+            Self::MichaelisMenten | Self::ZeroOrderElimination => {
+                bolus_only_lane_eligible(model, subject)
+            }
+        }
+    }
+
+    /// The kernel's individual values at `eta` in its own order: seeded in the joint
+    /// `[fixed_log; eta]` coordinate where `differentiated`, values alone otherwise.
+    fn values(
+        self,
+        model: &ExecutableModelPlan,
+        eta: &[f64],
+        differentiated: bool,
+    ) -> Result<Vec<ForwardValue>> {
+        match (self, differentiated) {
+            (Self::OneCompartment, _) => {
+                let values = if differentiated {
+                    model.differentiated_individual_values(eta)?
+                } else {
+                    model.individual_values(eta)?
+                };
+                Ok([values.clearance, values.volume]
+                    .into_iter()
+                    .chain(values.absorption_rate)
+                    .collect())
+            }
+            (Self::Mammillary, true) => model.differentiated_mammillary_values(eta),
+            (Self::Mammillary, false) => model.mammillary_values(eta),
+            (Self::MichaelisMenten, true) => model.differentiated_michaelis_menten_values(eta),
+            (Self::MichaelisMenten, false) => model.michaelis_menten_values(eta),
+            (Self::ZeroOrderElimination, true) => {
+                model.differentiated_zero_order_elimination_values(eta)
+            }
+            (Self::ZeroOrderElimination, false) => model.zero_order_elimination_values(eta),
+        }
+    }
+
+    /// The kernel's individual values at `eta` seeded to second order in the joint
+    /// `[fixed_log; eta]` coordinate.
+    fn joint_second_order_values(
+        self,
+        model: &ExecutableModelPlan,
+        eta: &[f64],
+    ) -> Result<Vec<SecondOrderDual>> {
+        match self {
+            Self::OneCompartment => {
+                let values = model.joint_second_order_individual_values(eta)?;
+                Ok([values.clearance, values.volume]
+                    .into_iter()
+                    .chain(values.absorption_rate)
+                    .collect())
+            }
+            Self::Mammillary => model.joint_second_order_mammillary_values(eta),
+            Self::MichaelisMenten => model.joint_second_order_michaelis_menten_values(eta),
+            Self::ZeroOrderElimination => {
+                model.joint_second_order_zero_order_elimination_values(eta)
+            }
+        }
+    }
+
+    /// The kernel over `columns`' one subject on the carrier `C`, from the seeds the per-subject
+    /// pass takes: `read` sees each observation-class record's read-out in step order. `false`
+    /// where the kernel has no lane seed or a lane faulted, which the per-subject pass computes
+    /// or reports as its error.
+    fn run<V: Clone, C: mantra_model::DualNumber>(
+        self,
+        columns: &StreamColumns,
+        model: &ExecutableModelPlan,
+        values: &[V],
+        initial: &[Option<V>],
+        lower: impl Fn(&V) -> C,
+        mut read: impl FnMut(&C),
+    ) -> bool {
+        let read = |_: &[usize], _, read_out: &C| read(read_out);
+        let lowered = || values.iter().map(&lower).collect::<Vec<C>>();
+        let amounts: Vec<Option<C>> = initial
+            .iter()
+            .map(|amount| amount.as_ref().map(&lower))
+            .collect();
+        match self {
+            Self::OneCompartment => {
+                let mut values = values.iter().map(&lower);
+                let (Some(clearance), Some(volume)) = (values.next(), values.next()) else {
+                    return false;
+                };
+                let dimension = mantra_model::DualNumber::dimension(&clearance);
+                let seeds = LaneSeeds::new((clearance, volume, values.next()), &amounts);
+                let rates = OneCompartmentRates::new((
+                    seeds.clearance,
+                    seeds.volume,
+                    seeds.absorption_rate,
+                ));
+                let kernel = OneCompartmentLanes {
+                    rates: &rates,
+                    amounts: Amounts {
+                        central: seeds.central,
+                        gut: seeds.gut,
+                        infusion_rate: <C as mantra_model::lanes::JetAlgebra>::constant(
+                            0.0, dimension,
+                        ),
+                    },
+                };
+                !lane_pass(columns, &[0], kernel, read).0
+            }
+            Self::Mammillary => {
+                let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
+                    return false;
+                };
+                crate::mammillary::lane_seed(lowered(), kernel, &amounts)
+                    .is_some_and(|kernel| !lane_pass(columns, &[0], kernel, read).0)
+            }
+            Self::MichaelisMenten | Self::ZeroOrderElimination => {
+                crate::bolus_only_lanes::lane_seed(model, lowered(), &amounts)
+                    .is_some_and(|kernel| !lane_pass(columns, &[0], kernel, read).0)
+            }
+        }
+    }
+}
+
+/// What a second-order program holds of a plan: the per-subject function's composition, made
+/// once.
+pub struct SecondOrderProgram<'a> {
+    model: &'a ExecutableModelPlan,
+    kernel: Kernel,
+    joint: SecondOrderJoint<'a>,
+    width: usize,
+    generic_ode_solver: GenericOdeSolverPolicy,
+}
+
+/// An observation term with its joint gradient and Hessian, as
+/// [`crate::observation_nll_joint_gradient_hessian`] returns them.
+pub type GradientHessian = (f64, Vec<f64>, Vec<Vec<f64>>);
+
+impl<'a> SecondOrderProgram<'a> {
+    /// The second-order program of `model` at random effects of dimension `q`.
+    pub fn new(
+        model: &'a ExecutableModelPlan,
+        q: usize,
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> std::result::Result<Self, ProgramRefusal> {
+        let kernel = Kernel::of(model)?;
+        let joint = SecondOrderJoint::for_passes(model)
+            .map_err(|error| ProgramRefusal::Plan(error.to_string()))?;
+        if !std::ptr::eq(joint.structural_model(), model) {
+            return Err(ProgramRefusal::StructuralSigma);
+        }
+        refuse_chains_and_lumped_effects(model)?;
+        let width = model.fixed_parameter_ids.len() + q;
+        if with_fixed_second_order_width!(
+            width,
+            Carrier => std::mem::size_of::<Carrier>() == 0,
+            otherwise true
+        ) {
+            return Err(ProgramRefusal::Width(width));
+        }
+        Ok(Self {
+            model,
+            kernel,
+            joint,
+            width,
+            generic_ode_solver,
+        })
+    }
+
+    /// The program of `subject` under this plan.
+    pub fn subject(
+        &self,
+        subject: &SubjectEvents,
+    ) -> std::result::Result<SubjectProgram, ProgramRefusal> {
+        SubjectProgram::new(self.kernel, self.model, subject)
+    }
+
+    /// [`crate::observation_nll_joint_gradient_hessian`] of `subject` at `eta`, bit for bit.
+    /// `program` is [`Self::subject`]'s for that subject.
+    pub fn observation_nll_joint_gradient_hessian(
+        &self,
+        program: &mut SubjectProgram,
+        subject: &SubjectEvents,
+        eta: &[f64],
+    ) -> Pass<GradientHessian> {
+        let computed = with_fixed_second_order_width!(
+            self.width,
+            Carrier => self.pass::<Carrier>(program, subject, eta),
+            otherwise None
+        );
+        match computed {
+            Some(result) => Pass {
+                result: Ok(result),
+                in_program: true,
+            },
+            None => Pass {
+                result: crate::observation_nll_joint_gradient_hessian(
+                    self.model,
+                    subject,
+                    eta,
+                    self.generic_ode_solver,
+                ),
+                in_program: false,
+            },
+        }
+    }
+
+    /// One pass over the carrier `C`, or `None` where the program does not complete it.
+    fn pass<C: SecondOrderCarrier>(
+        &self,
+        program: &mut SubjectProgram,
+        subject: &SubjectEvents,
+        eta: &[f64],
+    ) -> Option<GradientHessian> {
+        let model = self.model;
+        // The seeds of the kernels' second-order pass under `SecondOrderSeeding::Joint` for a
+        // stream with no series-backed covariate.
+        if dose_events::styles::joint_second_order(model, eta).is_some() {
+            return None;
+        }
+        let values = self.kernel.joint_second_order_values(model, eta).ok()?;
+        let initial = initial_state::joint_second_order(model, subject, eta).ok()?;
+        let SubjectProgram { columns, rows, .. } = program;
+        let mut score = self.joint.begin(eta);
+        // The read-out's Hessian rows, as the composition reads a row's.
+        let mut hessian = vec![vec![0.0; self.width]; self.width];
+        let mut next = 0;
+        let mut failed = false;
+        let completed = self.kernel.run(
+            columns,
+            model,
+            &values,
+            initial.at_start(),
+            |value: &SecondOrderDual| C::lower(value.clone()),
+            |read_out: &C| {
+                let row = &mut rows[next];
+                next += 1;
+                row.prediction = mantra_model::DualNumber::value(read_out);
+                for (index, entries) in hessian.iter_mut().enumerate() {
+                    entries.copy_from_slice(read_out.hessian_row(index));
+                }
+                failed = failed
+                    || score
+                        .add(
+                            row,
+                            read_out.gradient_entries(),
+                            &hessian,
+                            read_out.binary_units(),
+                        )
+                        .is_err();
+            },
+        );
+        if !completed || failed {
+            return None;
+        }
+        let result = score.finish(&[]).ok()?;
+        telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::Joint);
+        Some(result)
+    }
+}
+
+/// The plans whose likelihood is not a sum over one subject's records at one latent vector.
+fn refuse_chains_and_lumped_effects(
+    model: &ExecutableModelPlan,
+) -> std::result::Result<(), ProgramRefusal> {
+    if hidden_markov::has_units(model)
+        || model
+            .endpoints
+            .iter()
+            .any(|endpoint| hidden_markov::is_hidden_markov(&endpoint.residual))
+    {
+        return Err(ProgramRefusal::HiddenChain);
+    }
+    if !model.iov_lumped.is_empty() {
+        return Err(ProgramRefusal::Plan(
+            "the plan declares lumped occasion effects".into(),
+        ));
+    }
+    Ok(())
 }
 
 /// What a value program holds of a plan: [`crate::observation_nll_at_eta`] and
 /// [`crate::simulate_subject`] with the subject's covariates bound once and no row rebuilt.
 pub struct ValueProgram<'a> {
     model: &'a ExecutableModelPlan,
+    kernel: Kernel,
     generic_ode_solver: GenericOdeSolverPolicy,
 }
 
@@ -309,9 +584,7 @@ impl<'a> ValueProgram<'a> {
         generic_ode_solver: GenericOdeSolverPolicy,
     ) -> std::result::Result<Self, ProgramRefusal> {
         const WHO: &str = "conditional_nll";
-        if !matches!(model.kernel, CompiledComponent::OneCompartmentLinear(_)) {
-            return Err(ProgramRefusal::Kernel(model.kernel.kind_name()));
-        }
+        let kernel = Kernel::of(model)?;
         crate::reject_occasion_level_random_effects(model, WHO)
             .and_then(|()| crate::reject_group_level_random_effects(model, WHO))
             .and_then(|()| crate::reject_non_subject_residual_effect_bindings(model, WHO))
@@ -323,6 +596,7 @@ impl<'a> ValueProgram<'a> {
         }
         Ok(Self {
             model,
+            kernel,
             generic_ode_solver,
         })
     }
@@ -335,7 +609,8 @@ impl<'a> ValueProgram<'a> {
         let bound = crate::covariates::bind_subject_covariates(self.model, subject)
             .map_err(|error| ProgramRefusal::Records(error.to_string()))?
             .map(Box::new);
-        let mut program = SubjectProgram::new(bound.as_deref().unwrap_or(self.model), subject)?;
+        let mut program =
+            SubjectProgram::new(self.kernel, bound.as_deref().unwrap_or(self.model), subject)?;
         program.bound = bound;
         Ok(program)
     }
@@ -413,23 +688,79 @@ impl<'a> ValueProgram<'a> {
         if dose_events::styles::value_style(model, eta).is_some() {
             return None;
         }
-        let values = model.individual_values(eta).ok()?;
-        if mantra_model::DualNumber::dimension(&values.clearance) != 0 {
+        let values = self.kernel.values(model, eta, false).ok()?;
+        if values
+            .iter()
+            .any(|value| mantra_model::DualNumber::dimension(value) != 0)
+        {
             // Decision seeds: a value pass that carries derivatives.
             return None;
         }
         let initial = initial_state::value_style(model, subject, eta).ok()?;
         let mut next = 0;
-        run_kernel(
-            columns,
-            (values.clearance, values.volume, values.absorption_rate),
-            initial.at_start(),
-            |read_out: &mantra_model::FirstOrderFixed<0>| {
-                rows[next].prediction = mantra_model::DualNumber::value(read_out);
-                next += 1;
-            },
-        )
-        .then_some(())
+        self.kernel
+            .run(
+                columns,
+                model,
+                &values,
+                initial.at_start(),
+                <mantra_model::FirstOrderFixed<0> as FirstOrderCarrier>::lower,
+                |read_out: &mantra_model::FirstOrderFixed<0>| {
+                    rows[next].prediction = mantra_model::DualNumber::value(read_out);
+                    next += 1;
+                },
+            )
+            .then_some(())
+    }
+}
+
+/// One subject's observation term at many latent vectors under one plan: what a method that
+/// draws or tabulates latent vectors (an importance sample, a quadrature grid) evaluates.
+/// [`Self::observation_nll`] is [`crate::observation_nll_at_eta`], bit for bit, through the
+/// subject's program where the plan and subject have one and through that function otherwise.
+pub struct SubjectValue<'a> {
+    model: &'a ExecutableModelPlan,
+    subject: &'a SubjectEvents,
+    generic_ode_solver: GenericOdeSolverPolicy,
+    program: Option<(ValueProgram<'a>, SubjectProgram)>,
+}
+
+impl<'a> SubjectValue<'a> {
+    pub fn new(
+        model: &'a ExecutableModelPlan,
+        subject: &'a SubjectEvents,
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Self {
+        let program = ValueProgram::new(model, generic_ode_solver)
+            .ok()
+            .and_then(|program| {
+                let subject = program.subject(subject).ok()?;
+                Some((program, subject))
+            });
+        Self {
+            model,
+            subject,
+            generic_ode_solver,
+            program,
+        }
+    }
+
+    /// Whether the subject's evaluations run in a program.
+    pub fn in_program(&self) -> bool {
+        self.program.is_some()
+    }
+
+    /// [`crate::observation_nll_at_eta`] at `eta`.
+    pub fn observation_nll(&mut self, eta: &[f64]) -> Result<f64> {
+        match &mut self.program {
+            Some((program, subject)) => program.observation_nll(subject, self.subject, eta).result,
+            None => crate::observation_nll_at_eta(
+                self.model,
+                self.subject,
+                eta,
+                self.generic_ode_solver,
+            ),
+        }
     }
 }
 

@@ -9,7 +9,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use mantra_data::{compile_event_document, load_event_document, EventKind, SubjectEvents};
-use mantra_engine::kernel_program::{FirstOrderProgram, ValueProgram};
+use mantra_engine::kernel_program::{FirstOrderProgram, SecondOrderProgram, ValueProgram};
 use mantra_engine::lane_passes::{observation_nll_joint_gradients, SubjectPass};
 use mantra_engine::KeyedRng;
 use mantra_exec::Axis;
@@ -479,6 +479,75 @@ fn main() {
         .unwrap()
     });
 
+    let second_items = items.min(subjects.len() * 16);
+    let (second_engine_seconds, second_engine) = seconds(|| {
+        mantra_engine::prepared::region(subjects, Some(threads), || {
+            mantra_exec::map_indexed(Axis::Draw, second_items, |item| {
+                let per_subject = second_items / subjects.len();
+                let (s, draw) = (item / per_subject, item % per_subject);
+                mantra_engine::observation_nll_joint_gradient_hessian(
+                    &plan,
+                    &subjects[s],
+                    point(s * draws + draw),
+                    solver,
+                )
+                .unwrap()
+            })
+        })
+        .unwrap()
+    });
+    let second_program = SecondOrderProgram::new(&plan, Q, solver).expect("the plan has a program");
+    let (second_fused_seconds, second_fused) = seconds(|| {
+        mantra_engine::prepared::region(subjects, Some(threads), || {
+            mantra_exec::map_indexed(Axis::Subject, subjects.len(), |s| {
+                let mut subject_program = subject_programs[s].clone();
+                (0..second_items / subjects.len())
+                    .map(|draw| {
+                        second_program.observation_nll_joint_gradient_hessian(
+                            &mut subject_program,
+                            &subjects[s],
+                            point(s * draws + draw),
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            })
+        })
+        .unwrap()
+    });
+    let mut second_in_program = 0;
+    for (s, passes) in second_fused.into_iter().enumerate() {
+        for (draw, pass) in passes.into_iter().enumerate() {
+            second_in_program += usize::from(pass.in_program);
+            let (value, gradient, hessian) = pass.result.unwrap();
+            let engine = &second_engine[s * (second_items / subjects.len()) + draw];
+            assert_eq!(value.to_bits(), engine.0.to_bits());
+            assert!(gradient
+                .iter()
+                .chain(hessian.iter().flatten())
+                .zip(engine.1.iter().chain(engine.2.iter().flatten()))
+                .all(|(a, b)| a.to_bits() == b.to_bits()));
+        }
+    }
+    let (second_ceiling_seconds, _) = seconds(|| {
+        mantra_engine::prepared::region(subjects, Some(threads), || {
+            mantra_exec::map_indexed(Axis::Draw, second_items, |item| {
+                let (a, b) = (
+                    packed.offsets[item / draws],
+                    packed.offsets[item / draws + 1],
+                );
+                let dual: lowered::Dual2 = lowered::subject_nll(
+                    &packed.time[a..b],
+                    &packed.value[a..b],
+                    &packed.kind[a..b],
+                    point(item),
+                    &packed.par,
+                );
+                dual.v
+            })
+        })
+        .unwrap()
+    });
+
     let (individual_seconds, _) = seconds(|| {
         (0..items)
             .map(|item| plan.individual_values(point(item)).unwrap().clearance.value)
@@ -518,6 +587,13 @@ fn main() {
                 "fused_in_program": value_in_program,
                 "ceiling_seconds": value_ceiling_seconds,
                 "pinned_ceiling_seconds": value_pinned_ceiling_seconds,
+            },
+            "second_order": {
+                "items": second_items,
+                "engine_seconds": second_engine_seconds,
+                "fused_seconds": second_fused_seconds,
+                "fused_in_program": second_in_program,
+                "ceiling_seconds": second_ceiling_seconds,
             },
             "simulation": {
                 "engine_seconds": simulation_engine_seconds,

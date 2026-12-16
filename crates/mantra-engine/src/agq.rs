@@ -17,7 +17,7 @@
 use crate::prior_whitening::{inverse_from_cholesky, PriorWhitening};
 use crate::{
     classify_subject_error, covariates, eval_counts, evaluate_subject_detailed_seeded,
-    logdet_from_cholesky, observation_nll_at_eta, observation_nll_gradient_hessian_internal,
+    logdet_from_cholesky, observation_nll_gradient_hessian_internal,
     reject_group_level_random_effects, reject_non_subject_residual_effect_bindings,
     reject_occasion_level_random_effects, solve_cholesky, EvaluationStage, PopulationEvaluation,
     PopulationStatus, SubjectErrorKind, SubjectEvaluation, SubjectFailure, SubjectModeCache,
@@ -295,6 +295,9 @@ pub(crate) fn evaluate_subject_agq(
     let mut squared = OnlineLogSumExp::new(0);
     let mut outer = OnlineLogSumExp::new(0);
     let mut nodes = 0usize;
+    // The plan and the subject are the same at every node (issue #425).
+    let mut node_value =
+        crate::kernel_program::SubjectValue::new(model, subject, policy.generic_ode_solver);
     for point in grid.points(std::sync::Arc::new(rule.clone())) {
         let node_z: Vec<f64> = (0..q)
             .map(|i| {
@@ -309,7 +312,7 @@ pub(crate) fn evaluate_subject_agq(
             // The grid centre is exactly `eta_hat` (every `z` is zero); the mode's own value.
             conditional_at_mode
         } else {
-            match observation_nll_at_eta(model, subject, &node_eta, policy.generic_ode_solver) {
+            match node_value.observation_nll(&node_eta) {
                 Ok(v) => v + whitening.prior_nll(&node_z),
                 Err(err) => {
                     return Err(subject_failure(

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use mantra_data::{compile_event_document, load_event_document, SubjectEvents};
-use mantra_engine::kernel_program::{FirstOrderProgram, ValueProgram};
+use mantra_engine::kernel_program::{FirstOrderProgram, SecondOrderProgram, ValueProgram};
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
 
 fn fixture_directories() -> Vec<PathBuf> {
@@ -82,7 +82,7 @@ impl Tally {
 }
 
 /// On every package of the repository paired with every event document beside it, at three
-/// effect vectors: a program's observation term, its joint gradient and its predictions are the
+/// effect vectors: a program's observation term, its joint gradient, its joint Hessian and its predictions are the
 /// per-subject function's to the bit, a point the program does not complete is the per-subject
 /// function's result or error, and a plan or subject with no program says why. Fails under a
 /// program that seeds its kernel differently from the per-subject pass, scores a record with
@@ -90,8 +90,12 @@ impl Tally {
 #[test]
 fn a_program_is_the_per_subject_function_to_the_bit() {
     let solver = RuntimePolicy::default().generic_ode_solver;
-    let (mut value, mut first, mut simulation) =
-        (Tally::default(), Tally::default(), Tally::default());
+    let (mut value, mut first, mut second, mut simulation) = (
+        Tally::default(),
+        Tally::default(),
+        Tally::default(),
+        Tally::default(),
+    );
     for directory in fixture_directories() {
         let events: Vec<_> = files(&directory, ".events.json")
             .iter()
@@ -164,6 +168,40 @@ fn a_program_is_the_per_subject_function_to_the_bit() {
                 let bound = mantra_engine::covariates::bind_subject_covariates(&plan, subject)
                     .unwrap()
                     .unwrap_or_else(|| plan.clone());
+                match SecondOrderProgram::new(&bound, q, solver) {
+                    Err(refusal) => second.refuse(refusal),
+                    Ok(program) => match program.subject(subject) {
+                        Err(refusal) => second.refuse(refusal),
+                        Ok(mut subject_program) => {
+                            second.plans += 1;
+                            for eta in etas(q) {
+                                let pass = program.observation_nll_joint_gradient_hessian(
+                                    &mut subject_program,
+                                    subject,
+                                    &eta,
+                                );
+                                let engine = mantra_engine::observation_nll_joint_gradient_hessian(
+                                    &bound, subject, &eta, solver,
+                                );
+                                assert_eq!(pass.result.is_err(), engine.is_err(), "{model:?}");
+                                if let (Ok(program), Ok(engine)) = (&pass.result, &engine) {
+                                    assert_eq!(
+                                        program.0.to_bits(),
+                                        engine.0.to_bits(),
+                                        "{model:?} second order"
+                                    );
+                                    assert_eq!(bits(&program.1), bits(&engine.1), "{model:?}");
+                                    assert_eq!(
+                                        bits(&program.2.concat()),
+                                        bits(&engine.2.concat()),
+                                        "{model:?} Hessian"
+                                    );
+                                }
+                                second.count(pass.in_program);
+                            }
+                        }
+                    },
+                }
                 let program = match FirstOrderProgram::new(&bound, q, solver) {
                     Ok(program) => program,
                     Err(refusal) => {
@@ -200,6 +238,7 @@ fn a_program_is_the_per_subject_function_to_the_bit() {
     for (name, tally) in [
         ("value", &value),
         ("first order", &first),
+        ("second order", &second),
         ("simulation", &simulation),
     ] {
         eprintln!(
@@ -212,4 +251,5 @@ refused: {:?}",
     assert!(value.in_program >= 300, "{}", value.in_program);
     assert!(simulation.in_program >= 300, "{}", simulation.in_program);
     assert!(first.in_program >= 300, "{}", first.in_program);
+    assert!(second.in_program >= 300, "{}", second.in_program);
 }
