@@ -6,7 +6,9 @@
 
 use crate::surface::{SampleState, SurfaceAxes, SurfaceGridSource, SurfaceSample};
 use crate::{Frame, FrameAxis, FrameValue, Scale, SourceRef};
-use mantra_design::sampling::{ExperimentalDesignReport, SamplingGridState, SamplingTimeGrid};
+use mantra_design::sampling::{
+    DoseSliceState, ExperimentalDesignReport, SamplingGridState, SamplingTimeGrid,
+};
 use mantra_design::{CandidateStatus, DecisionReport};
 use mantra_explore::{ExplorationReport, PointRecord, PointStatus};
 
@@ -587,6 +589,175 @@ the other searched times held; the design request {}",
             label(ix).label(),
             label(iy).label()
         ),
+        frame: None,
+    })
+}
+
+/// A kept grid's state at one candidate index, as a surface sample's state: an index the grid does
+/// not hold is a selection out of order (`true` beside it).
+fn sampling_cell(kept: Option<&SamplingGridState>) -> (SampleState, bool) {
+    match kept {
+        Some(SamplingGridState::Evaluated { value }) if value.is_finite() => {
+            (SampleState::Finite(*value), false)
+        }
+        Some(SamplingGridState::Evaluated { value }) => (
+            SampleState::Failed(format!("the criterion is {value}")),
+            false,
+        ),
+        Some(SamplingGridState::Infeasible { reason }) => (
+            SampleState::Excluded(format!("infeasible: {reason}")),
+            false,
+        ),
+        Some(SamplingGridState::NotEvaluable { reason }) => {
+            (SampleState::Failed(reason.clone()), false)
+        }
+        None => (
+            SampleState::Excluded(
+                "not a design: the times in one endpoint's sequence must strictly increase".into(),
+            ),
+            true,
+        ),
+    }
+}
+
+/// The criterion of a sampling design's grid comparator over dose and one searched time (issue
+/// #429): `comparators.dose_axis` kept the grid at each declared dose, and every other searched
+/// time is held at the value `fixed` names for it. A dose whose design kept no grid is a failed
+/// row with its reason; a selection out of order, an infeasible design and a design with no value
+/// are holes saying so, as on [`sampling_surface`].
+pub fn dose_time_surface(
+    report: &ExperimentalDesignReport,
+    time: &str,
+    fixed: &[(String, f64)],
+) -> Result<GridSurface, String> {
+    let comparison = report
+        .search
+        .as_ref()
+        .and_then(|s| s.grid_comparator.as_ref())
+        .ok_or("the design report has no grid comparator: run its search with `comparators.grid_points`")?;
+    let doses = comparison.dose_grid.as_ref().ok_or(
+        "the grid comparator kept no grid by dose: run the search with `comparators.dose_axis`",
+    )?;
+    let grid = comparison
+        .grid
+        .as_ref()
+        .ok_or("the grid comparator kept no grid: run the search with `comparators.retain_grid`")?;
+    let iy = sampling_axis(grid, time)?;
+    let mut held = vec![None; grid.axes.len()];
+    for (name, value) in fixed {
+        let k = sampling_axis(grid, name)?;
+        if k == iy {
+            return Err(format!("`{name}` is the plotted time; it is not held"));
+        }
+        held[k] = Some(
+            grid.axes[k]
+                .values
+                .iter()
+                .position(|v| v == value)
+                .ok_or_else(|| {
+                    format!(
+                        "{value} is not a time of `{name}` ({:?})",
+                        grid.axes[k].values
+                    )
+                })?,
+        );
+    }
+    for (k, axis) in grid.axes.iter().enumerate() {
+        if k != iy && held[k].is_none() {
+            return Err(format!(
+                "the grid's searched time `{}:{}` is neither plotted nor held: hold it at one of {:?}",
+                axis.group, axis.sample, axis.values
+            ));
+        }
+    }
+    let ny = grid.axes[iy].values.len();
+    let mut samples = Vec::with_capacity(doses.slices.len() * ny);
+    let (mut unordered, mut failed_doses) = (0, 0);
+    for slice in &doses.slices {
+        let kept: Option<std::collections::BTreeMap<usize, &SamplingGridState>> = match &slice.state
+        {
+            DoseSliceState::Kept { grid } => Some(
+                grid.candidates
+                    .iter()
+                    .map(|c| (c.index, &c.state))
+                    .collect(),
+            ),
+            DoseSliceState::Failed { .. } => {
+                failed_doses += 1;
+                None
+            }
+        };
+        for j in 0..ny {
+            let mut at: Vec<usize> = held.iter().map(|h| h.unwrap_or(0)).collect();
+            at[iy] = j;
+            let index = grid
+                .axes
+                .iter()
+                .zip(&at)
+                .fold(0, |index, (axis, k)| index * axis.values.len() + k);
+            let state = match (&kept, &slice.state) {
+                (Some(kept), _) => {
+                    let (state, out_of_order) = sampling_cell(kept.get(&index).copied());
+                    unordered += usize::from(out_of_order);
+                    state
+                }
+                (None, DoseSliceState::Failed { reason }) => SampleState::Failed(reason.clone()),
+                (None, DoseSliceState::Kept { .. }) => unreachable!("a kept slice has its map"),
+            };
+            samples.push(SurfaceSample {
+                id: format!("dose {} candidate {index}", slice.amount),
+                x: slice.amount,
+                y: grid.axes[iy].values[j],
+                state,
+                producer_state: None,
+                frame: None,
+            });
+        }
+    }
+    let a = &grid.axes[iy];
+    let time_label = if grid.axes.iter().filter(|b| b.sample == a.sample).count() == 1 {
+        a.sample.clone()
+    } else {
+        format!("{}:{}", a.group, a.sample)
+    };
+    let criterion = &report.criterion.name;
+    let mut notes = vec![format!(
+        "criterion {criterion} ({}) at the grid comparator's {} interior times of the horizon, the \
+design rerun with every template dose at each amount; the design request {}",
+        report.criterion.direction, comparison.grid_points, report.request_hash
+    )];
+    if !fixed.is_empty() {
+        notes.push(format!(
+            "held: {}",
+            fixed
+                .iter()
+                .map(|(n, v)| format!("{n} = {v}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    if failed_doses > 0 {
+        notes.push(format!(
+            "{failed_doses} doses have no grid (each hole says why)"
+        ));
+    }
+    if unordered > 0 {
+        notes.push(format!(
+            "{unordered} grid points are selections out of order, not designs"
+        ));
+    }
+    Ok(GridSurface {
+        axes: SurfaceAxes {
+            x: Scale::continuous("dose").with_unit(Some(doses.unit.clone())),
+            y: Scale::continuous(time_label.clone()),
+            z: Scale::continuous(criterion.clone()),
+            quantity: criterion.clone(),
+            objective: None,
+        },
+        samples,
+        notes,
+        source: None,
+        title: format!("Criterion {criterion} over dose and {time_label}"),
         frame: None,
     })
 }

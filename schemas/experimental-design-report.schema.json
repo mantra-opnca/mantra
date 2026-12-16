@@ -962,6 +962,63 @@
       ],
       "type": "string"
     },
+    "DoseGridSlice": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "format": "double",
+          "type": "number"
+        },
+        "state": {
+          "$ref": "#/$defs/DoseSliceState"
+        }
+      },
+      "required": [
+        "amount",
+        "state"
+      ],
+      "type": "object"
+    },
+    "DoseSliceState": {
+      "description": "A dose's grid, or why it has none.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "grid": {
+              "$ref": "#/$defs/SamplingTimeGrid"
+            },
+            "state": {
+              "const": "kept",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "grid"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The design at this dose did not run, or kept no grid.",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "state": {
+              "const": "failed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "DoseTagDeclaration": {
       "additionalProperties": false,
       "description": "A declared categorical dose attribute such as a formulation. Every dose record must carry\nevery declared tag, either as a declared level or as an explicit declared missing state.",
@@ -1006,6 +1063,27 @@
         }
       ],
       "description": "A dose tag's value: a declared level, or an explicit declared missing state."
+    },
+    "DoseTimeGrid": {
+      "additionalProperties": false,
+      "description": "The grid comparator's kept grid at each declared dose (issue #429): one slice per dose, in the\naxis's order, each the grid the design gives with every template dose at that amount, or the\nnamed reason it has none. Every slice has the template grid's time axes.",
+      "properties": {
+        "slices": {
+          "items": {
+            "$ref": "#/$defs/DoseGridSlice"
+          },
+          "type": "array"
+        },
+        "unit": {
+          "description": "The amounts' unit: the template's amount unit.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit",
+        "slices"
+      ],
+      "type": "object"
     },
     "EquivalenceBasis": {
       "description": "What an equivalence factor relates.",
@@ -1522,6 +1600,17 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "dose_grid": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DoseTimeGrid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`comparators.dose_axis` only (issue #429): the kept grid at each declared dose."
         },
         "evaluated": {
           "format": "uint",

@@ -8,7 +8,9 @@ use mantra_explore::{ExplorationReport, PointRecord};
 use mantra_plot::surface::{
     surface, SampleState, SurfaceAxes, SurfaceGridSource, SurfaceRequest, SurfaceSample,
 };
-use mantra_plot::surface_sources::{decision_surface, exploration_surface, sampling_surface};
+use mantra_plot::surface_sources::{
+    decision_surface, dose_time_surface, exploration_surface, sampling_surface,
+};
 use mantra_plot::*;
 use mantra_plot_render::{render_svg, RenderSettings};
 use mantra_plot_spec::theme::resolve;
@@ -626,6 +628,14 @@ fn a_source_s_defaults_add_nothing_and_a_frame_is_named_only_where_declared() {
 /// The oral design fixture's three sampling times, searched with the grid comparator's candidates
 /// kept (issue #372).
 fn sampling_design(retain: bool) -> mantra_design::sampling::ExperimentalDesignReport {
+    sampling_design_at(retain, None)
+}
+
+/// As [`sampling_design`], with the grid kept at each dose of `dose_axis` too (issue #429).
+fn sampling_design_at(
+    retain: bool,
+    dose_axis: Option<Value>,
+) -> mantra_design::sampling::ExperimentalDesignReport {
     let root = format!(
         "{}/../../validation/design_sampling/fixtures",
         env!("CARGO_MANIFEST_DIR")
@@ -651,7 +661,8 @@ fn sampling_design(retain: bool) -> mantra_design::sampling::ExperimentalDesignR
             "search": {"starts": 1, "seed": 7, "max_iterations": 40, "gradient_tolerance": 1e-6,
                        "start_spread": 1.0,
                        "comparators": {"grid_points": 7, "grid_limit": 20000, "euclidean": false,
-                                       "retain_grid": retain}}
+                                       "retain_grid": retain,
+                                       "dose_axis": dose_axis}}
         }))
         .unwrap();
     mantra_design::sampling::run_experimental_design(
@@ -728,5 +739,106 @@ fn a_design_grid_s_criterion_over_two_searched_times_is_a_surface() {
     assert_eq!(
         sampling_surface(&sampling_design(false), "early", "late", &[]).unwrap_err(),
         "the grid comparator kept no grid: run the search with `comparators.retain_grid`"
+    );
+}
+
+/// Issue #429: a design's criterion over dose and one searched time, the others held. Each row is
+/// the grid kept at that dose, each cell that dose's kept candidate at the searched time, to the
+/// bit; a selection out of order is a hole that says so. Fails under: a row from another dose, a
+/// cell at the wrong candidate, the dose axis read as a searched time, or a report with no dose
+/// grid drawn rather than refused.
+#[test]
+fn a_design_grid_kept_by_dose_is_a_surface_over_dose_and_a_searched_time() {
+    let report = sampling_design_at(
+        true,
+        Some(json!({"amounts": [50.0, 100.0, 200.0], "unit": "mg"})),
+    );
+    let comparison = report
+        .search
+        .as_ref()
+        .unwrap()
+        .grid_comparator
+        .as_ref()
+        .unwrap();
+    let grid = comparison.grid.as_ref().unwrap();
+    let doses = comparison.dose_grid.as_ref().unwrap();
+    let (early, mid) = (grid.axes[0].values[1], grid.axes[1].values[3]);
+    let held = [("early".to_string(), early), ("mid".to_string(), mid)];
+    let source = dose_time_surface(&report, "late", &held).unwrap();
+    assert_eq!(source.samples.len(), 3 * 7);
+    assert_eq!(source.axes.x.label(), "dose");
+    assert_eq!(source.axes.x.unit(), Some("mg"));
+    assert_eq!(source.axes.y.label(), "late");
+    let mut finite = 0;
+    for s in &source.samples {
+        let (dose, index) =
+            s.id.trim_start_matches("dose ")
+                .split_once(" candidate ")
+                .unwrap();
+        let (dose, index): (f64, usize) = (dose.parse().unwrap(), index.parse().unwrap());
+        assert_eq!(dose, s.x);
+        let at = grid.coordinates(index);
+        assert_eq!(
+            (grid.axes[0].values[at[0]], grid.axes[1].values[at[1]]),
+            (early, mid)
+        );
+        assert_eq!(grid.axes[2].values[at[2]], s.y);
+        let slice = doses.slices.iter().find(|d| d.amount == dose).unwrap();
+        let mantra_design::sampling::DoseSliceState::Kept { grid: at_dose } = &slice.state else {
+            panic!("dose {dose} kept no grid");
+        };
+        match (
+            &s.state,
+            at_dose
+                .candidates
+                .iter()
+                .find(|c| c.index == index)
+                .map(|c| &c.state),
+        ) {
+            (
+                SampleState::Finite(v),
+                Some(mantra_design::sampling::SamplingGridState::Evaluated { value }),
+            ) => {
+                assert_eq!(v.to_bits(), value.to_bits());
+                finite += 1;
+            }
+            (SampleState::Excluded(reason), None) => {
+                assert!(s.y <= mid, "{index} is ordered");
+                assert!(reason.starts_with("not a design"), "{reason}");
+            }
+            (state, kept) => panic!("dose {dose} candidate {index}: {state:?} for {kept:?}"),
+        }
+    }
+    // Three interior times above the held middle one, at each of three doses.
+    assert_eq!(finite, 9);
+    // The criterion moves with dose along a row.
+    let at = |dose: f64| {
+        source
+            .samples
+            .iter()
+            .find(|s| s.x == dose && s.y == grid.axes[2].values[6])
+            .map(|s| match s.state {
+                SampleState::Finite(v) => v,
+                ref other => panic!("{other:?}"),
+            })
+            .unwrap()
+    };
+    assert_ne!(at(50.0).to_bits(), at(200.0).to_bits());
+    let figure = surface(&source.title, &source, &SurfaceRequest::default()).unwrap();
+    assert!(
+        figure.problems(&[]).is_empty(),
+        "{:?}",
+        figure.problems(&[])
+    );
+    assert_eq!(
+        dose_time_surface(&report, "late", &held[..1]).unwrap_err(),
+        format!(
+            "the grid's searched time `all:mid` is neither plotted nor held: hold it at one of {:?}",
+            grid.axes[1].values
+        )
+    );
+    assert_eq!(
+        dose_time_surface(&sampling_design(true), "late", &held).unwrap_err(),
+        "the grid comparator kept no grid by dose: run the search with `comparators.dose_axis`"
     );
 }

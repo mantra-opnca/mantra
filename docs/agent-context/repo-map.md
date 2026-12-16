@@ -68,7 +68,8 @@ crates/
                        D/A/c/Ds/compound criteria with chart and nuisance treatments, Bayesian/robust
                        worlds, windows/spacing/fixed/optional samples and budgets as product charts on
                        `rtr_core`, groups and allocation (relaxed, rounded, exchanged), PopED/PFIM
-                       certificates and simulation-estimation; `validation/design_*` is the evidence
+                       certificates and simulation-estimation, a kept grid at declared doses
+                       (`comparators.dose_axis`, #429); `validation/design_*` is the evidence
   mantra-frem          the FREM workflow (#212, docs/frem.md): `construct` (a base model and declared
                        baseline covariates to a FREM package through the authoring vocabulary, with a
                        record of what the data held), `report` (conditional coefficients, remaining
@@ -167,7 +168,7 @@ crates/
                        steps and eigenaxes; `mantra plot vectors`, `validation/vectors`); surfaces (#361, `surface.rs`:
                        `SurfaceGridSource` with typed sample states, a hole never filled; `surface_sources.rs`:
                        an exploration's tensor grid, a decision report's declared grid, a sampling design's kept
-                       grid (#372); `mantra plot surface`,
+                       grid (#372) and that grid kept by dose (#429, `--x dose`); `mantra plot surface`,
                        `validation/surfaces`); covariate analyses (#380, docs/plotting.md "Covariate
                        analyses"): `covariate_effects.rs` (FREM, PostRe full-model and selection contrasts as
                        one row type; series by method and estimand, a shared row only where covariate, value,

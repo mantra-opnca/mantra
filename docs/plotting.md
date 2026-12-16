@@ -140,6 +140,7 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `surface_sources::exploration_surface` | a surface exploration over a tensor grid of two coordinates | `surface BUNDLE` or `surface REPORT --points POINTS` |
 | `surface_sources::decision_surface` | a decision report whose `enumerate` or `points_per_axis` `scan` request declared its grid (`declare_grid`) | `surface REPORT --criterion C --x A --y B [--hold D=V]` |
 | `surface_sources::sampling_surface` | an experimental design report whose grid comparator kept its candidates (`comparators.retain_grid`) | `surface REPORT --x S --y T [--hold U=V]` |
+| `surface_sources::dose_time_surface` | an experimental design report whose grid comparator kept its candidates at each dose (`comparators.dose_axis`) | `surface REPORT --x dose --y T [--hold U=V]` |
 | `sensitivity::trajectory_figure`, `tornado_figure` | a local sensitivity report (`mantra explore-sensitivity`) | `sensitivity S [--view trajectory\|tornado]` |
 | `model_map::figure` | a model package's map, or a map or tables document of either version (`docs/model-map.md`, issue #334) | `model-map MODEL [--tile-columns N --tile K]` |
 | `covariate_effects::effects_figure`, `profile_figure` | a FREM report bundle (with its retained contrast draws), a PostRe full model, a PostRe selection's reference draws (issue #380, "Covariate analyses") | `covariate-effects SOURCE... [--view forest\|ridgeline\|combined\|profile] [--scale ratio\|shift]` |
@@ -360,7 +361,10 @@ searched time at the comparator's interior times, each ordered selection at its 
 its criterion, the constraint it breaks or why it has no value): the criterion over two searched
 times (`--x`, `--y` as `sample` or `group:sample`), every other searched time held (`--hold`), a
 selection out of order a hole saying it is not a design, an infeasible one a hole with its
-constraint.
+constraint. `dose_time_surface` (#429) reads a search that also kept its grid at each dose of its
+`comparators.dose_axis` (`GridComparison::dose_grid`): the criterion over dose (`--x dose`, in the
+template's amount unit) and one searched time (`--y`), every other searched time held; a dose whose
+design kept no grid is a row of failed holes with its reason. Dose is never taken on `--y`.
 
 **Frames.** A figure may declare a `frame` axis (`FrameAxis`): a fourth coordinate as ordered frames,
 each with a stable id and an exact value (a number with the axis's unit, or a level), an optional

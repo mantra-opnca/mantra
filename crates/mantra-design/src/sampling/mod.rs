@@ -33,8 +33,9 @@ pub use problem::{LaplaceTotals, TermEvaluation, WorldEvaluation};
 pub use report::*;
 pub use request::*;
 pub use search::{
-    BoundaryConstraint, BoundaryDiagnostics, BranchResult, GridComparison, SamplingGridCandidate,
-    SamplingGridState, SamplingTimeAxis, SamplingTimeGrid, StartResult,
+    BoundaryConstraint, BoundaryDiagnostics, BranchResult, DoseGridSlice, DoseSliceState,
+    DoseTimeGrid, GridComparison, SamplingGridCandidate, SamplingGridState, SamplingTimeAxis,
+    SamplingTimeGrid, StartResult,
 };
 pub use space::{Branch, DesignSpace, RecordLineage, RemovedRecord};
 pub use worlds::WorldDescription;
@@ -60,6 +61,17 @@ fn validate(request: &ExperimentalDesignRequest) -> Result<()> {
         ));
     }
     let s = &request.search;
+    if let Some(axis) = &s.comparators.dose_axis {
+        if !s.comparators.retain_grid || s.comparators.grid_points == 0 {
+            return bad("a dose axis keeps the grid at each dose: it needs `comparators.retain_grid` and `grid_points`");
+        }
+        if axis.amounts.is_empty()
+            || axis.amounts.iter().any(|a| !(a.is_finite() && *a > 0.0))
+            || axis.amounts.windows(2).any(|w| w[0] >= w[1])
+        {
+            return bad("a dose axis's amounts must be finite, positive and strictly increasing");
+        }
+    }
     if s.starts == 0
         || s.max_iterations == 0
         || s.gradient_tolerance.is_nan()
@@ -176,8 +188,151 @@ pub fn run_experimental_design(
     policy: &RuntimePolicy,
 ) -> Result<ExperimentalDesignReport> {
     mantra_exec::scope(policy.num_threads.map(|n| n.max(1)), || {
-        run_inner(package, template, request, policy)
+        // Every dose's template is checked before any design runs.
+        let doses = request
+            .search
+            .comparators
+            .dose_axis
+            .as_ref()
+            .map(|axis| dose_templates(template, request, axis).map(|t| (axis, t)))
+            .transpose()?;
+        let mut report = run_inner(package, template, request, policy)?;
+        if let Some((axis, templates)) = doses {
+            attach_dose_grid(&mut report, package, &templates, request, policy, axis)?;
+        }
+        Ok(report)
     })?
+}
+
+/// The template with every dose record of the design groups' template subjects at `amount`
+/// (issue #429). A dose given by rate is refused: its duration would move with the amount.
+fn template_at_dose(
+    template: &CanonicalEventDocument,
+    request: &ExperimentalDesignRequest,
+    amount: f64,
+) -> Result<CanonicalEventDocument> {
+    let subjects: std::collections::BTreeSet<&str> = request
+        .design
+        .groups
+        .iter()
+        .flat_map(|g| g.subjects.iter().map(String::as_str))
+        .collect();
+    let mut out = template.clone();
+    let mut doses = 0usize;
+    for record in &mut out.records {
+        if !subjects.contains(record.subject.0.as_str()) {
+            continue;
+        }
+        if let mantra_data::EventKind::Dose {
+            amount: dose, rate, ..
+        } = &mut record.event
+        {
+            if rate.is_some() {
+                return Err(MantraError::Validation(format!(
+                    "a dose axis sets each template dose's amount; subject {} row {} gives its dose by rate, whose duration would move with the amount",
+                    record.subject.0, record.source_row
+                )));
+            }
+            if dose.is_none() {
+                return Err(MantraError::Validation(format!(
+                    "a dose axis sets each template dose's amount; subject {} row {} has no amount (a model-supplied dose is not the template's to set)",
+                    record.subject.0, record.source_row
+                )));
+            }
+            *dose = Some(amount);
+            doses += 1;
+        }
+    }
+    if doses == 0 {
+        return Err(MantraError::Validation(
+            "a dose axis needs a dose record in the design groups' template subjects".into(),
+        ));
+    }
+    Ok(out)
+}
+
+/// The grid comparator's kept grid at each dose of `axis` (issue #429): the design rerun with the
+/// template's doses at that amount, the dose axis and the simulation-estimation left out. A dose
+/// whose design fails, or keeps no grid, or a grid with other time axes than the template's, is a
+/// failed slice with its reason; it never stops the others.
+/// The template at each dose of `axis`, in its order: refused by name in another unit than the
+/// template's amounts (never converted), or where [`template_at_dose`] refuses.
+fn dose_templates(
+    template: &CanonicalEventDocument,
+    request: &ExperimentalDesignRequest,
+    axis: &DoseAxisSpec,
+) -> Result<Vec<CanonicalEventDocument>> {
+    let unit = template.units.as_ref().map(|u| u.amount.as_str());
+    if unit != Some(axis.unit.as_str()) {
+        return Err(MantraError::Validation(format!(
+            "the dose axis is in `{}` but the template's amounts are in `{}`; a dose axis is never converted",
+            axis.unit,
+            unit.unwrap_or("no declared unit")
+        )));
+    }
+    axis.amounts
+        .iter()
+        .map(|&amount| template_at_dose(template, request, amount))
+        .collect()
+}
+
+fn attach_dose_grid(
+    report: &mut ExperimentalDesignReport,
+    package: &ModelPackage,
+    templates: &[CanonicalEventDocument],
+    request: &ExperimentalDesignRequest,
+    policy: &RuntimePolicy,
+    axis: &DoseAxisSpec,
+) -> Result<()> {
+    let Some(comparison) = report
+        .search
+        .as_mut()
+        .and_then(|s| s.grid_comparator.as_mut())
+    else {
+        return Err(MantraError::Validation(
+            "a dose axis keeps the grid comparator's grid at each dose; this design ran no grid comparator".into(),
+        ));
+    };
+    let reference_axes = comparison.grid.as_ref().map(|g| g.axes.clone());
+    let mut at_dose = request.clone();
+    at_dose.search.comparators.dose_axis = None;
+    at_dose.simulation_estimation = None;
+    let slices = axis
+        .amounts
+        .iter()
+        .zip(templates)
+        .map(|(&amount, events)| {
+            let state = match run_inner(package, events, &at_dose, policy) {
+                Err(e) => DoseSliceState::Failed {
+                    reason: format!("the design at this dose did not run: {e}"),
+                },
+                Ok(r) => match r
+                    .search
+                    .and_then(|s| s.grid_comparator)
+                    .and_then(|g| g.grid)
+                {
+                    None => DoseSliceState::Failed {
+                        reason: "the design at this dose kept no grid (its comparator was skipped)"
+                            .into(),
+                    },
+                    Some(grid) if Some(&grid.axes) != reference_axes.as_ref() => {
+                        DoseSliceState::Failed {
+                            reason:
+                                "the grid at this dose searched other times than the template's"
+                                    .into(),
+                        }
+                    }
+                    Some(grid) => DoseSliceState::Kept { grid },
+                },
+            };
+            DoseGridSlice { amount, state }
+        })
+        .collect();
+    comparison.dose_grid = Some(DoseTimeGrid {
+        unit: axis.unit.clone(),
+        slices,
+    });
+    Ok(())
 }
 
 /// The terms of the objective and their descriptions.

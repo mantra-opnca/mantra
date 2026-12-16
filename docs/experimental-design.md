@@ -153,6 +153,17 @@ The evidence of a global optimum is several things together:
 * declared references (`analytical`, `poped`, `pfim`), each re-evaluated by mantra with the gap to its
   declared value.
 
+A kept grid can also be kept at several doses (issue #429): `comparators.dose_axis` declares the
+amounts and their unit (`{"amounts": [50, 100, 200], "unit": "mg"}`). Each amount sets every dose
+record of the design groups' template subjects to that amount and reruns the design at it, without
+its dose axis or simulation-estimation; `GridComparison::dose_grid` keeps each dose's grid, or the
+reason it has none. `mantra plot surface REPORT --x dose --y SAMPLE --hold ...` draws the criterion
+over dose and one searched time. The dose axis is a design input, never a decision or a model
+parameter: the selected design, the references and every other result stay those of the template's
+own doses. It is refused by name, before any design runs, without `retain_grid`, in another unit than
+the template's amounts (never converted), with amounts that are not positive and strictly
+increasing, or over a template dose given by rate or with no amount.
+
 None of this is a proof.
 
 The trust region's Hessian model is a gradient difference, the FO criterion's (a named model for the

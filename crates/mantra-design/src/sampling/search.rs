@@ -465,6 +465,40 @@ pub struct GridComparison {
     /// `comparators.retain_grid` only (issue #372): every candidate the comparator met.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid: Option<SamplingTimeGrid>,
+    /// `comparators.dose_axis` only (issue #429): the kept grid at each declared dose.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dose_grid: Option<DoseTimeGrid>,
+}
+
+/// The grid comparator's kept grid at each declared dose (issue #429): one slice per dose, in the
+/// axis's order, each the grid the design gives with every template dose at that amount, or the
+/// named reason it has none. Every slice has the template grid's time axes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DoseTimeGrid {
+    /// The amounts' unit: the template's amount unit.
+    pub unit: String,
+    pub slices: Vec<DoseGridSlice>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DoseGridSlice {
+    pub amount: f64,
+    pub state: DoseSliceState,
+}
+
+/// A dose's grid, or why it has none.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "state", rename_all = "snake_case", deny_unknown_fields)]
+pub enum DoseSliceState {
+    Kept {
+        grid: SamplingTimeGrid,
+    },
+    /// The design at this dose did not run, or kept no grid.
+    Failed {
+        reason: String,
+    },
 }
 
 /// The grid comparator's candidates, kept (issue #372): one axis per searched time, each at the
@@ -552,6 +586,7 @@ pub(crate) fn grid_comparator(
         selected_minus_best: None,
         skipped: None,
         grid: None,
+        dose_grid: None,
     };
     let Ok(chart) = space.chart(branch) else {
         out.skipped = Some("the branch has no chart".into());

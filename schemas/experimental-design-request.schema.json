@@ -218,6 +218,17 @@
     "ComparatorSpec": {
       "additionalProperties": false,
       "properties": {
+        "dose_axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DoseAxisSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Keep the grid at each of these doses as well (issue #429), so a reader can draw the\ncriterion over dose and a searched time. Needs `retain_grid`. Each dose sets every dose\nrecord of the groups' template subjects to that amount and reruns the design at it; the\nselected design, the references and every other result stay those of the template's own\ndoses. A design input, never a decision: no policy, interval or model parameter moves."
+        },
         "euclidean": {
           "description": "A Euclidean search in the natural times (projected nothing: infeasible trials are refused),\nfrom the same starts.",
           "type": "boolean"
@@ -719,6 +730,29 @@
         "extravascular"
       ],
       "type": "string"
+    },
+    "DoseAxisSpec": {
+      "additionalProperties": false,
+      "description": "The doses a kept grid is evaluated at (issue #429).",
+      "properties": {
+        "amounts": {
+          "description": "The amounts, each finite and positive, strictly increasing.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "unit": {
+          "description": "Their unit: the template's amount unit exactly, never converted.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "amounts",
+        "unit"
+      ],
+      "type": "object"
     },
     "EndpointTarget": {
       "additionalProperties": false,

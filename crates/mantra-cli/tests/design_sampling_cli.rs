@@ -203,3 +203,66 @@ fn the_cli_report_reaches_the_reference_optimum() {
         3
     );
 }
+
+/// Issue #429: a design searched with a dose axis is drawn over dose and one searched time by
+/// `mantra plot surface --x dose`, the other searched times held; dose is never taken on y.
+#[test]
+fn a_design_kept_by_dose_is_drawn_over_dose_and_a_searched_time() {
+    let directory = temporary_directory("design-sampling-dose");
+    let mut request: Value =
+        serde_json::from_slice(&fs::read(format!("{FIXTURES}/oral.design-request.json")).unwrap())
+            .unwrap();
+    request["search"]["comparators"] = serde_json::json!({
+        "grid_points": 5, "grid_limit": 20000, "euclidean": false, "retain_grid": true,
+        "dose_axis": {"amounts": [50.0, 100.0, 200.0], "unit": "mg"}});
+    request["search"]["starts"] = 2.into();
+    request
+        .as_object_mut()
+        .unwrap()
+        .remove("simulation_estimation");
+    let path = directory.join("request.json");
+    fs::write(&path, serde_json::to_vec_pretty(&request).unwrap()).unwrap();
+    let out = run(&path, &[]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report_path = directory.join("report.json");
+    fs::write(&report_path, &out.stdout).unwrap();
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let axes = &report["search"]["grid_comparator"]["grid"]["axes"];
+    let value = |k: usize, i: usize| axes[k]["values"][i].as_f64().unwrap().to_string();
+    let plot = |extra: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_mantra"))
+            .args(["plot", "surface", report_path.to_str().unwrap()])
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+    let (first, second) = (
+        format!("slot_1={}", value(0, 0)),
+        format!("slot_2={}", value(1, 1)),
+    );
+    let drawn = plot(&[
+        "--x", "dose", "--y", "slot_3", "--hold", &first, "--hold", &second,
+    ]);
+    assert!(
+        drawn.status.success(),
+        "{}",
+        String::from_utf8_lossy(&drawn.stderr)
+    );
+    let figure: Value = serde_json::from_slice(&drawn.stdout).unwrap();
+    assert_eq!(
+        figure["title"],
+        "Criterion d_optimality over dose and slot_3"
+    );
+    assert_eq!(figure["x"]["label"], "dose");
+    assert_eq!(figure["x"]["unit"], "mg");
+    let refused = plot(&[
+        "--x", "slot_3", "--y", "dose", "--hold", &first, "--hold", &second,
+    ]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("--x dose"));
+    let _ = fs::remove_dir_all(directory);
+}

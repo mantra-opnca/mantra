@@ -410,8 +410,8 @@ pub struct SurfaceArgs {
     /// A decision report's criterion drawn as the height.
     #[arg(long)]
     criterion: Option<String>,
-    /// A decision grid's axis on x (`decision` or `decision[slot]`), or a design grid's searched
-    /// time (`sample` or `group:sample`).
+    /// A decision grid's axis on x (`decision` or `decision[slot]`), a design grid's searched
+    /// time (`sample` or `group:sample`), or `dose` for a design grid kept by dose (#429).
     #[arg(long)]
     x: Option<String>,
     /// A decision or design grid's axis on y.
@@ -1930,9 +1930,17 @@ fn surface_figure(args: SurfaceArgs) -> Result<(Figure, Option<PathBuf>)> {
                 bail!("--frame-axis steps a decision grid's axis; hold a design grid's other searched times with --hold");
             }
             let (Some(x), Some(y)) = (&args.x, &args.y) else {
-                bail!("a design report's surface is its criterion over two searched times: give --x and --y (`sample` or `group:sample`)");
+                bail!("a design report's surface is its criterion over two searched times, or over `dose` and one searched time: give --x and --y (`sample`, `group:sample` or, on --x, `dose`)");
             };
-            sources::sampling_surface(&report, x, y, &held)
+            if y == "dose" {
+                bail!("dose is drawn on the x axis: give --x dose and the searched time as --y");
+            }
+            if x == "dose" {
+                // Issue #429: the grid the search kept at each dose of its dose axis.
+                sources::dose_time_surface(&report, y, &held)
+            } else {
+                sources::sampling_surface(&report, x, y, &held)
+            }
         } else {
             let report: mantra_api::design::DecisionReport = serde_json::from_slice(&read.bytes)
                 .with_context(|| format!("{} is not a decision report", args.source.display()))?;

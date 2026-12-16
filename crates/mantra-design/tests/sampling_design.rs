@@ -797,3 +797,138 @@ fn a_retained_sampling_grid_holds_each_candidate_at_its_own_times() {
             .is_none()
     );
 }
+
+/// Issue #429: a dose axis keeps the grid at each declared dose. At the template's own dose the
+/// slice is the kept grid to the bit; at another dose it is the grid of the template with every
+/// dose at that amount, rerun on its own; nothing but the dose grid moves. Fails under: a slice
+/// from the wrong dose, a dose applied to records it does not own, a dose grid that moves the
+/// selected design, or a unit converted rather than refused.
+#[test]
+fn a_dose_axis_keeps_the_grid_at_each_dose_and_moves_nothing_else() {
+    let (package, template) = load("oral");
+    let policy = RuntimePolicy::default();
+    let mut req = oral_request();
+    req.search.starts = 2;
+    req.search.comparators.grid_points = 4;
+    req.search.comparators.retain_grid = true;
+    let kept = run_experimental_design(&package, &template, &req, &policy).unwrap();
+    req.search.comparators.dose_axis = Some(DoseAxisSpec {
+        amounts: vec![50.0, 100.0],
+        unit: "mg".into(),
+    });
+    let report = run_experimental_design(&package, &template, &req, &policy).unwrap();
+    let comparison = report
+        .search
+        .as_ref()
+        .unwrap()
+        .grid_comparator
+        .as_ref()
+        .unwrap();
+    let doses = comparison.dose_grid.as_ref().expect("a dose grid");
+    assert_eq!(doses.unit, "mg");
+    assert_eq!(
+        doses.slices.iter().map(|s| s.amount).collect::<Vec<_>>(),
+        [50.0, 100.0]
+    );
+    let grid_at = |k: usize| match &doses.slices[k].state {
+        DoseSliceState::Kept { grid } => grid.clone(),
+        DoseSliceState::Failed { reason } => panic!("dose {k} failed: {reason}"),
+    };
+    // The template's own dose (100 mg) is the kept grid, to the bit.
+    let own = kept
+        .search
+        .as_ref()
+        .unwrap()
+        .grid_comparator
+        .as_ref()
+        .unwrap()
+        .grid
+        .clone()
+        .unwrap();
+    assert_eq!(
+        serde_json::to_string(&grid_at(1)).unwrap(),
+        serde_json::to_string(&own).unwrap()
+    );
+    // Half the dose is the grid of a template whose every dose is 50 mg.
+    let mut halved = template.clone();
+    for record in &mut halved.records {
+        if let EventKind::Dose { amount, .. } = &mut record.event {
+            *amount = Some(50.0);
+        }
+    }
+    let mut alone_req = req.clone();
+    alone_req.search.comparators.dose_axis = None;
+    let alone = run_experimental_design(&package, &halved, &alone_req, &policy).unwrap();
+    let alone_grid = alone.search.unwrap().grid_comparator.unwrap().grid.unwrap();
+    assert_eq!(
+        serde_json::to_string(&grid_at(0)).unwrap(),
+        serde_json::to_string(&alone_grid).unwrap()
+    );
+    assert_ne!(
+        serde_json::to_string(&grid_at(0)).unwrap(),
+        serde_json::to_string(&own).unwrap(),
+        "the criterion of this model's design moves with dose"
+    );
+    // Nothing but the dose grid moves.
+    let strip = |r: &ExperimentalDesignReport| {
+        let mut v = serde_json::to_value(r).unwrap();
+        v.as_object_mut().unwrap().remove("runtime");
+        v.as_object_mut().unwrap().remove("request_hash");
+        v["search"]["grid_comparator"]
+            .as_object_mut()
+            .unwrap()
+            .remove("dose_grid");
+        v
+    };
+    assert_eq!(strip(&kept), strip(&report));
+    // The written report reads back.
+    let read: ExperimentalDesignReport =
+        serde_json::from_str(&serde_json::to_string(&report).unwrap()).unwrap();
+    assert_eq!(read.search, report.search);
+}
+
+/// Issue #429: a dose axis is refused by name before any design runs: in another unit (never
+/// converted), without a kept grid, out of order, or over a dose given by rate.
+#[test]
+fn a_dose_axis_is_refused_in_another_unit_without_a_kept_grid_or_over_a_rate() {
+    let (package, template) = load("oral");
+    let policy = RuntimePolicy::default();
+    let mut req = oral_request();
+    req.search.comparators.grid_points = 4;
+    req.search.comparators.retain_grid = true;
+    let axis = |amounts: Vec<f64>, unit: &str| {
+        Some(DoseAxisSpec {
+            amounts,
+            unit: unit.into(),
+        })
+    };
+    let refusal = |req: &ExperimentalDesignRequest, events: &CanonicalEventDocument| {
+        run_experimental_design(&package, events, req, &policy)
+            .unwrap_err()
+            .to_string()
+    };
+    let mut wrong_unit = req.clone();
+    wrong_unit.search.comparators.dose_axis = axis(vec![100_000.0], "ug");
+    let said = refusal(&wrong_unit, &template);
+    assert!(
+        said.contains("`ug`") && said.contains("`mg`") && said.contains("never converted"),
+        "{said}"
+    );
+    let mut unkept = req.clone();
+    unkept.search.comparators.retain_grid = false;
+    unkept.search.comparators.dose_axis = axis(vec![100.0], "mg");
+    assert!(refusal(&unkept, &template).contains("retain_grid"));
+    let mut unordered = req.clone();
+    unordered.search.comparators.dose_axis = axis(vec![100.0, 50.0], "mg");
+    assert!(refusal(&unordered, &template).contains("strictly increasing"));
+    let mut by_rate = template.clone();
+    for record in &mut by_rate.records {
+        if let EventKind::Dose { rate, .. } = &mut record.event {
+            *rate = Some(100.0);
+        }
+    }
+    let mut rated = req.clone();
+    rated.search.comparators.dose_axis = axis(vec![100.0], "mg");
+    let said = refusal(&rated, &by_rate);
+    assert!(said.contains("by rate"), "{said}");
+}

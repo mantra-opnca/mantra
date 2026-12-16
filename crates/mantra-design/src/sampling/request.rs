@@ -704,6 +704,13 @@ pub struct ComparatorSpec {
     /// draw the criterion over two searched times. Changes nothing else.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub retain_grid: bool,
+    /// Keep the grid at each of these doses as well (issue #429), so a reader can draw the
+    /// criterion over dose and a searched time. Needs `retain_grid`. Each dose sets every dose
+    /// record of the groups' template subjects to that amount and reruns the design at it; the
+    /// selected design, the references and every other result stay those of the template's own
+    /// doses. A design input, never a decision: no policy, interval or model parameter moves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dose_axis: Option<DoseAxisSpec>,
 }
 
 impl Default for ComparatorSpec {
@@ -713,8 +720,19 @@ impl Default for ComparatorSpec {
             grid_limit: 20_000,
             euclidean: false,
             retain_grid: false,
+            dose_axis: None,
         }
     }
+}
+
+/// The doses a kept grid is evaluated at (issue #429).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DoseAxisSpec {
+    /// The amounts, each finite and positive, strictly increasing.
+    pub amounts: Vec<f64>,
+    /// Their unit: the template's amount unit exactly, never converted.
+    pub unit: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
