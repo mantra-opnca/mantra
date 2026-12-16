@@ -64,6 +64,7 @@ check:
     python3 validation/scripts/test_run_on_demand.py
     python3 validation/scripts/test_release.py
     python3 validation/scripts/test_coverage_ratchet.py
+    python3 validation/scripts/test_coverage_run.py
     python3 validation/scripts/coverage_ratchet.py . --check-crates
     python3 validation/scripts/test_code_harmonization_census.py
     python3 validation/scripts/code_harmonization_census.py . --check
@@ -148,13 +149,17 @@ check-heavy:
 # counters are shared, and a multi-threaded instrumented fit contends on them (a 2-iteration
 # fit took 44 s on one thread and 223 s on four); a thread count never changes a result. Two tests that
 # compare `sin` bit for bit between two code paths are skipped: the instrumented build compiles them to
-# a result one ulp apart (they pass in `check` and in release). The first run measured 46 minutes.
+# a result one ulp apart (they pass in `check` and in release). The first run measured 46 minutes; run
+# one binary at a time the suite had grown to about four hours, so the binaries now run concurrently
+# (issue #431), each binary's time recorded in the report.
 coverage:
     cargo llvm-cov clean --workspace
     # mantra-tui's tests run `target/debug/mantra`; build it first, or they fail and their files are
     # measured short (issue #339).
     cargo build -p mantra-cli --bin mantra
-    RAYON_NUM_THREADS=1 cargo llvm-cov --no-report --workspace --lib --bins --tests -- --skip fixed_first_order_matches_forward_value_bit_for_bit --skip forward_value_owned_operations_are_bit_identical_to_the_allocating_ones
+    # Issue #431: the test binaries run concurrently, the slowest first (coverage_run.py), each on one
+    # rayon thread; the binaries, the profiles and the report are those `--no-report` would give.
+    python3 validation/scripts/coverage_run.py . --skip fixed_first_order_matches_forward_value_bit_for_bit --skip forward_value_owned_operations_are_bit_identical_to_the_allocating_ones
     RAYON_NUM_THREADS=1 cargo llvm-cov --no-report -p mantra-fit --example generic_ode_admissibility
     mkdir -p target/llvm-cov
     cargo llvm-cov report --json --summary-only --output-path target/llvm-cov/summary.json -v 2> target/llvm-cov/report-command.txt

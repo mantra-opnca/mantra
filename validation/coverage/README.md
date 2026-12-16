@@ -18,7 +18,7 @@ floor and a ratchet, not a proof of correctness: a covered line says a test ran 
 - **Ratchet**: `validation/scripts/coverage_ratchet.py` (the last step of `just coverage`) fails when a crate is
   more than a tenth of a point under its floor; `--update` raises floors to what the report measures and
   never lowers one. Lowering a floor is an edit to `floors.json` that a reviewer sees.
-- **Not in `just check`**: the instrumented build is slow (about 45 minutes the first time). Run
+- **Not in `just check`**: the instrumented build and the instrumented tests are slow. Run
   `just coverage` before closing work that adds a crate or a large module, and commit the report and the floors.
 - **A floor for every crate** (issue #324): `just check` runs `coverage_ratchet.py . --check-crates`, which
   needs no build and fails on a crate directory with neither a floor nor a reason under `no_executable_lines`
@@ -114,6 +114,17 @@ Measured at `20d2a97edc`.
 | `crates/mantra-fit/src/rtr.rs` | 210 | 89.78% |
 | `crates/mantra-model/src/held.rs` | 202 | 91.84% |
 <!-- files:end -->
+
+## The slowest test binaries
+
+`just coverage` builds the instrumented test binaries once and runs them concurrently, the slowest first by the
+last run's times (`validation/scripts/coverage_run.py`, issue #431): run one at a time, the suite had grown to
+about four hours. What is measured is unchanged: the same binaries, the same filters, one rayon thread each,
+and profiles whose counts are sums, so the order and the overlap change no count.
+
+<!-- binaries:start -->
+No per-binary times were recorded for this report (it predates `coverage_run.py`, issue #431).
+<!-- binaries:end -->
 
 ## Regenerate
 

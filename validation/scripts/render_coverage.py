@@ -15,6 +15,7 @@ import evidence_provenance  # noqa: E402
 from readme_blocks import render, table  # noqa: E402
 
 WORST_FILES = 20
+SLOWEST_BINARIES = 15
 
 
 def crates_block(report, floors):
@@ -47,6 +48,23 @@ def files_block(report):
     return table(["File", "Uncovered lines", "Lines covered"], ["---", "---:", "---:"], rows)
 
 
+def binaries_block(report):
+    """The slowest test binaries of the run (issue #431): what bounds its wall time."""
+    run = report.get("run")
+    binaries = report.get("binaries", [])
+    if run is None:
+        return "No per-binary times were recorded for this report (it predates `coverage_run.py`, issue #431)."
+    total = sum(b["seconds"] for b in binaries)
+    rows = [[f"`{b['name']}`", f"{b['seconds']:,.0f}", "passed" if b["status"] == 0 else f"exit {b['status']}"]
+            for b in binaries[:SLOWEST_BINARIES]]
+    return "\n".join([
+        f"{len(binaries)} test binaries, {run['jobs']} at a time: {run['wall_seconds'] / 60:,.0f} minutes of wall time "
+        f"for {total / 60:,.0f} minutes of binary time.",
+        "",
+        table(["Test binary", "Seconds", "Status"], ["---", "---:", "---"], rows),
+    ])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -57,7 +75,7 @@ def main():
     floors = json.loads((root / "validation/coverage/floors.json").read_text())
     render(
         root / "validation/coverage/README.md",
-        {"crates": crates_block(report, floors), "files": files_block(report)},
+        {"crates": crates_block(report, floors), "files": files_block(report), "binaries": binaries_block(report)},
         arguments.check,
         "python3 validation/scripts/render_coverage.py .",
     )

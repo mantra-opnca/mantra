@@ -8,7 +8,7 @@ example with a test) under `cargo llvm-cov`, merges every test binary's coverage
 no binary's unused record of a function hides another's counts) and hands the merged summary here. This keeps
 the production sources of `crates/*/src`, groups them by crate, and writes lines, functions and regions
 (covered, total, percent) for each crate and each file, stamped with the revision it ran at
-(`evidence_provenance.py`).
+(`evidence_provenance.py`), with each test binary's time from `coverage_run.py` (issue #431).
 
 What the number means: the share of production lines and regions that the tests `just check` runs execute.
 It leaves out the `#[ignore]`d heavy tests (`just check-heavy`) and the on-demand studies, so a path only
@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_provenance  # noqa: E402
 
 OUT = "validation/coverage/reports/coverage.json"
+TIMES = "target/llvm-cov/binary_times.json"
 
 
 def share(block):
@@ -64,6 +65,16 @@ def summarize(root, export):
     }
 
 
+def run_times(path):
+    """What `coverage_run.py` recorded (issue #431): the concurrency, the wall time of the test runs
+    and each test binary's time and exit status, slowest first. Nothing when it did not run."""
+    try:
+        times = json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return {}
+    return {"run": {"jobs": times["jobs"], "wall_seconds": times["wall_seconds"]}, "binaries": times["binaries"]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root")
@@ -72,6 +83,7 @@ def main():
     arguments = parser.parse_args()
     root = Path(arguments.root).resolve()
     report = summarize(root, json.loads(Path(arguments.export).read_text()))
+    report.update(run_times(root / TIMES))
     evidence_provenance.stamp(report, root)
     out = root / arguments.out
     out.parent.mkdir(parents=True, exist_ok=True)
