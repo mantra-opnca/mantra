@@ -29,21 +29,21 @@
     },
     {
       "test": "tier0_conditional_relative_bias_THETA",
-      "mean_absolute_relative_bias_percent": 2.7512332400000137,
+      "mean_absolute_relative_bias_percent": 2.751233240000013,
       "bound_percent": 5.0,
       "n": 500,
       "passed": true
     },
     {
       "test": "tier0_conditional_relative_bias_SIGMA_ADD",
-      "mean_absolute_relative_bias_percent": 5.055106061189148,
+      "mean_absolute_relative_bias_percent": 5.055106061189152,
       "bound_percent": 25.0,
       "n": 500,
       "passed": true
     },
     {
       "test": "tier0_conditional_relative_bias_omega_variance[ETA_THETA]",
-      "mean_absolute_relative_bias_percent": 19.91850528505155,
+      "mean_absolute_relative_bias_percent": 19.918505285051598,
       "bound_percent": 25.0,
       "n": 500,
       "passed": true
@@ -83,9 +83,9 @@
     },
     {
       "test": "tier0_empirical_sd_vs_reported_se_THETA",
-      "empirical_sd": 0.34212912609293317,
-      "mean_reported_se": 0.32196948647220647,
-      "ratio": 1.062613509875157,
+      "empirical_sd": 0.3421291260929329,
+      "mean_reported_se": 0.3219694864722071,
+      "ratio": 1.0626135098751541,
       "bounds": [
         0.7,
         1.4
@@ -94,9 +94,9 @@
     },
     {
       "test": "tier0_empirical_sd_vs_reported_se_SIGMA_ADD",
-      "empirical_sd": 0.06331419444913712,
-      "mean_reported_se": 0.064239664735564,
-      "ratio": 0.9855934757717606,
+      "empirical_sd": 0.06331419444913713,
+      "mean_reported_se": 0.0642396647355641,
+      "ratio": 0.9855934757717593,
       "bounds": [
         0.7,
         1.4
@@ -105,8 +105,8 @@
     },
     {
       "test": "tier0_empirical_sd_vs_reported_se_omega_variance[ETA_THETA]",
-      "empirical_sd": 1.0088906761572352,
-      "mean_reported_se": 0.9410774243903961,
+      "empirical_sd": 1.008890676157236,
+      "mean_reported_se": 0.9410774243903969,
       "ratio": 1.072059163262541,
       "bounds": [
         0.7,
@@ -130,7 +130,7 @@
     },
     {
       "test": "tier0_laplace_vs_quadrature_error_ceiling",
-      "mean_absolute_error": 2.9302782422746533e-13,
+      "mean_absolute_error": 2.914362084993627e-13,
       "ceiling": 1e-06,
       "n": 500,
       "passed": true
@@ -152,35 +152,35 @@
     },
     {
       "test": "tier1_conditional_relative_bias_CL",
-      "mean_absolute_relative_bias_percent": 4.774029030687502,
+      "mean_absolute_relative_bias_percent": 4.774029030687503,
       "bound_percent": 5.0,
       "n": 500,
       "passed": true
     },
     {
       "test": "tier1_conditional_relative_bias_V",
-      "mean_absolute_relative_bias_percent": 4.988974593710472,
+      "mean_absolute_relative_bias_percent": 4.988974593710466,
       "bound_percent": 5.0,
       "n": 500,
       "passed": true
     },
     {
       "test": "tier1_conditional_relative_bias_SIGMA_ADD",
-      "mean_absolute_relative_bias_percent": 3.710257366131645,
+      "mean_absolute_relative_bias_percent": 3.7102573661316507,
       "bound_percent": 32.0,
       "n": 500,
       "passed": true
     },
     {
       "test": "tier1_conditional_relative_bias_omega_variance[ETA_CL]",
-      "mean_absolute_relative_bias_percent": 24.670333850658523,
+      "mean_absolute_relative_bias_percent": 24.67033385065853,
       "bound_percent": 32.0,
       "n": 500,
       "passed": true
     },
     {
       "test": "tier1_conditional_relative_bias_omega_variance[ETA_V]",
-      "mean_absolute_relative_bias_percent": 23.494549444452677,
+      "mean_absolute_relative_bias_percent": 23.494549444452645,
       "bound_percent": 32.0,
       "n": 500,
       "passed": true
@@ -253,9 +253,9 @@
     },
     {
       "test": "tier1_empirical_sd_vs_reported_se_CL",
-      "empirical_sd": 0.23579324461773227,
-      "mean_reported_se": 0.2501753693813385,
-      "ratio": 0.9425118276064828,
+      "empirical_sd": 0.23579324461773205,
+      "mean_reported_se": 0.25017536938133833,
+      "ratio": 0.9425118276064826,
       "bounds": [
         0.7,
         1.4
@@ -264,9 +264,9 @@
     },
     {
       "test": "tier1_empirical_sd_vs_reported_se_V",
-      "empirical_sd": 1.225437729937236,
-      "mean_reported_se": 1.1969650585208391,
-      "ratio": 1.0237873872872967,
+      "empirical_sd": 1.2254377299372343,
+      "mean_reported_se": 1.1969650585208393,
+      "ratio": 1.0237873872872951,
       "bounds": [
         0.7,
         1.4
@@ -275,9 +275,9 @@
     },
     {
       "test": "tier1_empirical_sd_vs_reported_se_SIGMA_ADD",
-      "empirical_sd": 0.0135996116546076,
-      "mean_reported_se": 0.013636250989222188,
-      "ratio": 0.9973130932656237,
+      "empirical_sd": 0.013599611654607605,
+      "mean_reported_se": 0.013636250989222184,
+      "ratio": 0.9973130932656242,
       "bounds": [
         0.7,
         1.4
@@ -286,9 +286,9 @@
     },
     {
       "test": "tier1_empirical_sd_vs_reported_se_omega_variance[ETA_CL]",
-      "empirical_sd": 0.027327947254811306,
-      "mean_reported_se": 0.027692149443610474,
-      "ratio": 0.9868481791368058,
+      "empirical_sd": 0.027327947254811333,
+      "mean_reported_se": 0.027692149443610477,
+      "ratio": 0.9868481791368067,
       "bounds": [
         0.7,
         1.4
@@ -298,8 +298,8 @@
     {
       "test": "tier1_empirical_sd_vs_reported_se_omega_covariance[ETA_V,ETA_CL]",
       "empirical_sd": 0.019370289773562102,
-      "mean_reported_se": 0.01889822271446234,
-      "ratio": 1.0249794420476641,
+      "mean_reported_se": 0.01889822271446233,
+      "ratio": 1.0249794420476648,
       "bounds": [
         0.7,
         1.4
@@ -308,9 +308,9 @@
     },
     {
       "test": "tier1_empirical_sd_vs_reported_se_omega_variance[ETA_V]",
-      "empirical_sd": 0.026057100038811048,
-      "mean_reported_se": 0.025514888779757872,
-      "ratio": 1.0212507788583165,
+      "empirical_sd": 0.026057100038811,
+      "mean_reported_se": 0.025514888779757862,
+      "ratio": 1.021250778858315,
       "bounds": [
         0.7,
         1.4
@@ -333,7 +333,7 @@
     },
     {
       "test": "tier1_laplace_vs_quadrature_error_ceiling",
-      "mean_absolute_error": 0.09034457490175958,
+      "mean_absolute_error": 0.09034457477195579,
       "ceiling": 20.0,
       "n": 500,
       "passed": true
@@ -355,56 +355,56 @@
     },
     {
       "test": "tier2_conditional_relative_bias_CL",
-      "mean_absolute_relative_bias_percent": 4.037437986284074,
+      "mean_absolute_relative_bias_percent": 4.037437986298766,
       "bound_percent": 15.0,
       "n": 500,
       "passed": true
     },
     {
       "test": "tier2_conditional_relative_bias_V",
-      "mean_absolute_relative_bias_percent": 4.619057303445286,
+      "mean_absolute_relative_bias_percent": 4.619057303439823,
       "bound_percent": 15.0,
       "n": 500,
       "passed": true
     },
     {
       "test": "tier2_conditional_relative_bias_Ka",
-      "mean_absolute_relative_bias_percent": 4.2332089639893455,
+      "mean_absolute_relative_bias_percent": 4.233208963959969,
       "bound_percent": 15.0,
       "n": 500,
       "passed": true
     },
     {
       "test": "tier2_conditional_relative_bias_SIGMA_ADD",
-      "mean_absolute_relative_bias_percent": 22.026047441643662,
+      "mean_absolute_relative_bias_percent": 22.026047441534125,
       "bound_percent": 40.0,
       "n": 500,
       "passed": true
     },
     {
       "test": "tier2_conditional_relative_bias_SIGMA_PROP",
-      "mean_absolute_relative_bias_percent": 17.32270765485198,
+      "mean_absolute_relative_bias_percent": 17.32270765496564,
       "bound_percent": 40.0,
       "n": 500,
       "passed": true
     },
     {
       "test": "tier2_conditional_relative_bias_omega_variance[ETA_CL]",
-      "mean_absolute_relative_bias_percent": 22.40825705809882,
+      "mean_absolute_relative_bias_percent": 22.408257057985473,
       "bound_percent": 40.0,
       "n": 500,
       "passed": true
     },
     {
       "test": "tier2_conditional_relative_bias_omega_covariance[ETA_V,ETA_CL]",
-      "mean_absolute_relative_bias_percent": 30.189765173605675,
+      "mean_absolute_relative_bias_percent": 30.189765173417122,
       "bound_percent": 40.0,
       "n": 500,
       "passed": true
     },
     {
       "test": "tier2_conditional_relative_bias_omega_variance[ETA_V]",
-      "mean_absolute_relative_bias_percent": 21.148703259783787,
+      "mean_absolute_relative_bias_percent": 21.148703259908288,
       "bound_percent": 40.0,
       "n": 500,
       "passed": true
@@ -512,7 +512,7 @@
     },
     {
       "test": "tier2_laplace_vs_quadrature_error_ceiling",
-      "mean_absolute_error": 0.3595353486241934,
+      "mean_absolute_error": 0.35953534412616184,
       "ceiling": 10.0,
       "n": 500,
       "passed": true
@@ -534,42 +534,42 @@
     },
     {
       "test": "tier6_conditional_relative_bias_KA",
-      "mean_absolute_relative_bias_percent": 2.4019956782111267,
+      "mean_absolute_relative_bias_percent": 2.401995698547309,
       "bound_percent": 55.0,
       "n": 30,
       "passed": true
     },
     {
       "test": "tier6_conditional_relative_bias_V",
-      "mean_absolute_relative_bias_percent": 1.8572344717221319,
+      "mean_absolute_relative_bias_percent": 1.8572344839317527,
       "bound_percent": 55.0,
       "n": 30,
       "passed": true
     },
     {
       "test": "tier6_conditional_relative_bias_VMAX",
-      "mean_absolute_relative_bias_percent": 11.139593881283803,
+      "mean_absolute_relative_bias_percent": 11.139593916420857,
       "bound_percent": 55.0,
       "n": 30,
       "passed": true
     },
     {
       "test": "tier6_conditional_relative_bias_KM",
-      "mean_absolute_relative_bias_percent": 15.341069261901819,
+      "mean_absolute_relative_bias_percent": 15.341069316260128,
       "bound_percent": 55.0,
       "n": 30,
       "passed": true
     },
     {
       "test": "tier6_conditional_relative_bias_SIGMA_ADD",
-      "mean_absolute_relative_bias_percent": 17.195345454460252,
+      "mean_absolute_relative_bias_percent": 17.19534545258627,
       "bound_percent": 55.0,
       "n": 30,
       "passed": true
     },
     {
       "test": "tier6_conditional_relative_bias_omega_variance[ETA_VMAX]",
-      "mean_absolute_relative_bias_percent": 35.53895950989741,
+      "mean_absolute_relative_bias_percent": 35.53895950769345,
       "bound_percent": 55.0,
       "n": 30,
       "passed": true
@@ -655,7 +655,7 @@
     },
     {
       "test": "tier6_laplace_vs_quadrature_error_ceiling",
-      "mean_absolute_error": 0.0009105038734506484,
+      "mean_absolute_error": 0.0009105032912172462,
       "ceiling": 0.05,
       "n": 30,
       "passed": true

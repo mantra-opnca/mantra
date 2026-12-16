@@ -124,6 +124,14 @@
    ],
    "seconds": 206.6
   },
+  "calibration-ladder": {
+   "head": "c12338ced4ba2bed98d55cc0552399a7226eb2d6",
+   "reports": [
+    "validation/calibration_ladder/reports/calibration_ladder_full.json",
+    "validation/calibration_ladder/reports/calibration_ladder_verification_full.json"
+   ],
+   "seconds": 939.3
+  },
   "calibration-ladder-design-scaling": {
    "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
    "reports": [
@@ -1234,11 +1242,11 @@
    "seconds": 2.9
   },
   "kernel-program-cost": {
-   "head": "1f26f80ec55eb540b71f0b99ae04ad56e291ba31",
+   "head": "c12338ced4ba2bed98d55cc0552399a7226eb2d6",
    "reports": [
     "validation/kernel_program/reports/kernel_program_cost.json"
    ],
-   "seconds": 664.2
+   "seconds": 665.5
   },
   "laplace-curvature-mutations": {
    "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",

@@ -96,6 +96,12 @@
    "recipe": "agq-ferx",
    "working_tree_dirty": false
   },
+  "validation/calibration_ladder/reports/calibration_ladder_full.json": {
+   "finished": "2026-12-16T23:18:27Z",
+   "head": "c12338ced4ba2bed98d55cc0552399a7226eb2d6",
+   "recipe": "calibration-ladder",
+   "working_tree_dirty": false
+  },
   "validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_smoke.json": {
    "finished": "2026-10-17T09:39:08Z",
    "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
@@ -112,6 +118,12 @@
    "finished": "2026-10-17T09:41:28Z",
    "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
    "recipe": "calibration-ladder-smoke",
+   "working_tree_dirty": false
+  },
+  "validation/calibration_ladder/reports/calibration_ladder_verification_full.json": {
+   "finished": "2026-12-16T23:18:27Z",
+   "head": "c12338ced4ba2bed98d55cc0552399a7226eb2d6",
+   "recipe": "calibration-ladder",
    "working_tree_dirty": false
   },
   "validation/calibration_ladder/reports/calibration_ladder_verification_smoke.json": {

@@ -162,7 +162,7 @@ recorded in History.
   closed-form oracle on all the harness datasets:
 
 <!-- cl-tier0-exact:start -->
-For all 500 datasets, the `NaturalGradient` fits audited at ccdd91ff were within 9.5e-11 nats of the exact minimum, with estimates within `THETA` 3.8e-06, `SIGMA_ADD` 4.6e-07, `omega_variance[ETA_THETA]` 1.4e-05 of the exact ML estimates; the current `Rtr` harness objectives are between -4.0e-13 and +9.7e-11 nats from the exact minimum (`optimum_audit_tier0_exact.json`).
+For all 500 datasets, the `NaturalGradient` fits audited at ccdd91ff were within 9.5e-11 nats of the exact minimum, with estimates within `THETA` 3.8e-06, `SIGMA_ADD` 4.6e-07, `omega_variance[ETA_THETA]` 1.4e-05 of the exact ML estimates; the current `Rtr` harness objectives are between -4.5e-13 and +9.7e-11 nats from the exact minimum (`optimum_audit_tier0_exact.json`).
 <!-- cl-tier0-exact:end -->
 
 - **Tier 1 against `nlmixr2`.** `CL`, `V` and Omega agreed with an independent FOCEI fit of the same
@@ -266,7 +266,7 @@ it can from the current `Rtr` report. The audit's objective re-evaluation:
 | Tier | Audited | Audit harness objective equal to the NaturalGradient report | Equal to the current report | Objective re-evaluation above tolerance | Largest difference (nats) |
 |---|---:|---:|---:|---:|---:|
 | 1 | 500 | 0 | 500 | 0 of 500 | 3.6e-07 |
-| 2 | 500 | 0 | 500 | 2 of 500 | 0.074 |
+| 2 | 500 | 0 | 497 | 2 of 500 | 0.074 |
 | 6 | 30 | 0 | 30 | 0 of 30 | 4.1e-09 |
 <!-- cl-audit-status:end -->
 
@@ -382,7 +382,7 @@ The same full-scale harness and seed under both optimizers (the `NaturalGradient
 | Metric | Tier 0 `NaturalGradient` | Tier 0 `Rtr` | Tier 1 `NaturalGradient` | Tier 1 `Rtr` | Tier 2 `NaturalGradient` | Tier 2 `Rtr` |
 |---|---|---|---|---|---|---|
 | converged | 498/500 | 500/500 | 52/500 | 500/500 | 478/500 | 497/500 |
-| mean runtime/replicate | 2546 ms | 137 ms (18.6x faster) | 1004 ms | 370 ms (2.7x faster) | 780 ms | 403 ms (1.9x faster) |
+| mean runtime/replicate | 2546 ms | 43 ms (58.5x faster) | 1004 ms | 282 ms (3.6x faster) | 780 ms | 235 ms (3.3x faster) |
 | mean iterations | 135.7 | 8.8 | 246.4 | 10.8 | 130.6 | 13.4 |
 <!-- cl-ng-rtr:end -->
 
@@ -422,7 +422,7 @@ Tier 6's `generic_ode` Michaelis-Menten component is the ladder's hardest case.
 |---|---|---|
 | converged | 0/28 | 30/30 |
 | iterations (mean, range) | 215.9 (23-250) | 28.8 (22-36) |
-| runtime/replicate (mean, range) | 44.5 s (7.7-148.1 s) | 0.9 s (0.8-1.0 s) |
+| runtime/replicate (mean, range) | 44.5 s (7.7-148.1 s) | 0.8 s (0.7-0.9 s) |
 | `KA` / `V` mean absolute bias | 8.9% / 6.0% | 2.4% / 1.9% |
 | `VMAX` / `KM` mean absolute bias | 29.1% / 30.9% | 11.1% / 15.3% |
 | `SIGMA_ADD` / omega mean absolute bias | 65.0% / 101.2% | 17.2% / 35.5% |
