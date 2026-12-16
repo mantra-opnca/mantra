@@ -181,6 +181,12 @@ pub struct StreamColumns {
 }
 
 impl StreamColumns {
+    /// The columns of one subject's lowered stream, which its caller already holds: nothing is
+    /// lowered here, so a pass inside a region that prepared the subject's stream reads that one.
+    pub(crate) fn of_stream(stream: &super::ExecutionStream<'_>) -> Self {
+        Self::of(std::iter::once((&**stream, stream.order())))
+    }
+
     /// The columns of `streams`, one lowered stream per subject in population order.
     pub(super) fn of<'a>(streams: impl Iterator<Item = (&'a SubjectEvents, &'a [u32])>) -> Self {
         let mut columns = Self {

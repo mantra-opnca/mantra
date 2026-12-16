@@ -84,6 +84,31 @@ impl Drop for CompiledProgram {
     }
 }
 
+/// Tells every core that `bytes` of new instructions are at `code`.
+///
+/// The code generator's memory comes from the allocator and goes back to it when a program is
+/// freed, so the next program can be written where a freed one was. A processor that keeps
+/// instructions in a cache of each core's own (AArch64) goes on running what a core last saw at
+/// those addresses until it is told, and the code generator's own notice does nothing on macOS:
+/// a thread that ran the freed program then ran its instructions against the new program's
+/// constants (`tests/programs.rs`, the reused-address test, which failed on its second program).
+#[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
+fn announce_code(code: *const u8, bytes: usize) {
+    extern "C" {
+        // libSystem's instruction-cache invalidation, for every core.
+        fn sys_icache_invalidate(start: *mut std::ffi::c_void, len: usize);
+    }
+    // SAFETY: `code..code + bytes` is the finalized function, mapped and readable; the call
+    // changes no byte of it.
+    unsafe { sys_icache_invalidate(code.cast_mut().cast(), bytes) };
+}
+
+/// On x86-64 the instruction cache follows the data, so there is nothing to announce. Another
+/// AArch64 host has not been run: the reused-address test is what would show it needs its own
+/// notice here.
+#[cfg(not(all(target_arch = "aarch64", target_vendor = "apple")))]
+fn announce_code(_code: *const u8, _bytes: usize) {}
+
 impl CompiledProgram {
     /// Compiles `program`.
     pub fn compile(program: &ScalarProgram) -> Result<Self, CompileRefusal> {
@@ -223,9 +248,13 @@ impl CompiledProgram {
         module
             .define_function(id, &mut context)
             .map_err(|e| generator(&e))?;
+        let code_bytes = context
+            .compiled_code()
+            .map_or(0, |compiled| compiled.code_buffer().len());
         module.clear_context(&mut context);
         module.finalize_definitions().map_err(|e| generator(&e))?;
         let code = module.get_finalized_function(id);
+        announce_code(code, code_bytes);
         // SAFETY: `code` is the finalized function declared above with exactly `Entry`'s
         // signature on the host's C calling convention.
         let entry = unsafe { std::mem::transmute::<*const u8, Entry>(code) };

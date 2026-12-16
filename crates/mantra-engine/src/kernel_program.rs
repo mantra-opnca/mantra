@@ -41,7 +41,7 @@ use crate::kernel_steps::one_compartment::{Amounts, OneCompartmentLanes, OneComp
 use crate::kernel_steps::{is_observation_class, lane_pass};
 use crate::mammillary_lanes::mammillary_lane_eligible;
 use crate::one_compartment_lanes::{one_compartment_lane_eligible, LaneSeeds};
-use crate::prepared::{PreparedPopulation, StreamColumns};
+use crate::prepared::StreamColumns;
 use crate::{
     dose_events, hidden_markov, initial_state, observation_class_prediction, telemetry,
     FirstOrderFrame, Prediction, SecondOrderJoint,
@@ -146,10 +146,10 @@ impl SubjectProgram {
             return Err(ProgramRefusal::Stream);
         }
         let records = |error: mantra_types::MantraError| ProgramRefusal::Records(error.to_string());
-        let columns = PreparedPopulation::new(std::slice::from_ref(subject))
-            .lowered_columns()
-            .map_err(records)?;
+        // The stream a region over the subject's population already holds, where there is one:
+        // a program lowers nothing a fit has lowered (`fit_lowers_once`).
         let stream = dose_events::lowered_events(subject).map_err(records)?;
+        let columns = StreamColumns::of_stream(&stream);
         let mut rows = Vec::new();
         let first = columns.rows(0).start;
         for step in columns.rows(0) {

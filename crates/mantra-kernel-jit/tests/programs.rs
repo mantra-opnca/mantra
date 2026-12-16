@@ -302,6 +302,61 @@ fn a_compiled_program_is_shared_across_threads_and_freed() {
     }
 }
 
+/// Threads that live across programs run each new program's own code. A freed program's memory
+/// is handed to the next one, at the same address, and a processor with a separate instruction
+/// cache per core (Apple Silicon) goes on running the freed program's instructions there unless
+/// the new code is announced to every core: a load of a call's target then reads the new
+/// program's instructions as an address. The programs differ in length so that the stale code's
+/// layout is not the new one's.
+#[test]
+fn a_program_compiled_where_another_was_freed_runs_its_own_code_on_every_thread() {
+    use std::sync::{mpsc, Arc};
+    const WORKERS: usize = 6;
+    std::thread::scope(|scope| {
+        let (done, finished) = mpsc::channel::<bool>();
+        let work: Vec<mpsc::Sender<Arc<(ScalarProgram, CompiledProgram)>>> = (0..WORKERS)
+            .map(|worker| {
+                let (send, receive) = mpsc::channel::<Arc<(ScalarProgram, CompiledProgram)>>();
+                let done = done.clone();
+                scope.spawn(move || {
+                    for pair in receive {
+                        let inputs = [0.25 * worker as f64, 1.5, -0.75, 2.0];
+                        // A wrong result is reported, never left as a worker's panic that
+                        // the round would wait on for ever.
+                        let own_code =
+                            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                                for _ in 0..20 {
+                                    agree(&pair.0, &pair.1, &inputs, "a reused address");
+                                }
+                            }))
+                            .is_ok();
+                        drop(pair);
+                        done.send(own_code).unwrap();
+                    }
+                });
+                send
+            })
+            .collect();
+        for round in 0..600u64 {
+            let program = generated(round, 4, 12 + (round as usize * 7) % 60);
+            let compiled = CompiledProgram::compile(&program).unwrap();
+            let pair = Arc::new((program, compiled));
+            for send in &work {
+                send.send(Arc::clone(&pair)).unwrap();
+            }
+            let own_code = (0..WORKERS).filter(|_| finished.recv().unwrap()).count();
+            assert_eq!(
+                own_code, WORKERS,
+                "round {round}: a thread ran code that is not this program's"
+            );
+            // Every worker has dropped its copy: the program is freed here, before the next
+            // is compiled.
+            assert_eq!(Arc::strong_count(&pair), 1);
+        }
+        drop(work);
+    });
+}
+
 /// A program too large to address is refused by name before anything is built, through the
 /// back end as through the compiler, and every refusal says what it is.
 #[test]
