@@ -158,6 +158,7 @@ pub(crate) fn run_descent(
     policy: &RuntimePolicy,
     config: &FitConfig,
     method: (&str, &str),
+    gradient_use: GradientUse,
     direction_of: impl Fn(
         &ExecutableModelPlan,
         &JointCoordinates,
@@ -171,7 +172,10 @@ pub(crate) fn run_descent(
     validate_eta_predictor_backend(policy)?;
     config.validate_for(OptimizerFamily::LineSearch, method.0)?;
     let line_search = LineSearchPolicy::DESCENT.declared(&config.stopping);
-    let run = FitRunContext::start(initial, population, policy, config)?;
+    let mut run = FitRunContext::start(initial, population, policy, config)?;
+    if gradient_use == GradientUse::BesideCurvature {
+        run.reads_curvature_beside_gradient();
+    }
     let mut driver = crate::episode::LineSearchDriver {
         run,
         episode: |run: &mut FitRunContext<'_>, budget: usize| {
@@ -392,6 +396,7 @@ pub fn fit_natural_gradient(
              (residual, log-positive) + BHHH weight-block metric for a population_mixture plan \
              (issue #175); cross-block curvature approximated as zero",
         ),
+        GradientUse::BesideCurvature,
         |model, coordinates, gradient, active_population, cache, evaluation, prior| {
             let mut fixed_metric =
                 fixed_effect_metric(model, active_population, policy, config, Some(evaluation))?;
@@ -498,6 +503,7 @@ pub fn fit_euclidean(
             "euclidean_steepest_descent_product_manifold",
             "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual x mixture-weight simplex)",
         ),
+        GradientUse::Alone,
         |_model, _coordinates, gradient, _active_population, _cache, _evaluation, _prior| {
             // Every block, the mixture weights included (issue #175: `full_gradient` already
             // populates them from the closure's own weight score).
@@ -544,6 +550,7 @@ pub fn fit_fisher(
              information (residual, log-positive, dense) + BHHH weight-block metric for a \
              population_mixture plan (issue #175); cross-block curvature approximated as zero",
         ),
+        GradientUse::Alone,
         |model, _coordinates, gradient, active_population, cache, evaluation, prior| {
             let step = config.finite_difference_step;
             let mut fixed_metric =

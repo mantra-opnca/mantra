@@ -524,6 +524,7 @@ pub(crate) fn full_gradient_and_hessian_action(
                 cache,
                 mixture_cache,
                 Some(&jets),
+                crate::derivatives::GradientUse::BesideCurvature,
             )?
             .to_vec();
             if candidate.population_mixture.is_some() {

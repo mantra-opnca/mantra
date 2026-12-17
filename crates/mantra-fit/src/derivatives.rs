@@ -15,7 +15,8 @@ use mantra_information::{
     SubjectSensitivityMap,
 };
 use mantra_model::{
-    ExecutableModelPlan, LaplaceGradientBackend, MarginalApproximation, RuntimePolicy,
+    ExecutableModelPlan, LaplaceGradientBackend, LogDetHessianModel, MarginalApproximation,
+    RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 
@@ -32,15 +33,7 @@ pub(crate) fn evaluate_cached_closure(
 )> {
     let flat = base.to_vec();
     let approximation = approximation.resolve();
-    let cached = CLOSURE_CACHE.with(|c| {
-        if let Some((cached_coords, cached_approximation, grad, hess)) = &*c.borrow() {
-            if cached_coords == &flat && *cached_approximation == approximation {
-                return Some((grad.clone(), hess.clone()));
-            }
-        }
-        None
-    });
-    if let Some((grad, hess)) = cached {
+    if let Some((grad, hess)) = cached_closure(&flat, approximation) {
         return Ok((grad, hess));
     }
     let (gradient, hessian) = if let Some(rule) =
@@ -86,6 +79,86 @@ pub(crate) fn evaluate_cached_closure(
     Ok((gradient, hessian))
 }
 
+/// The closure `CLOSURE_CACHE` holds at `flat` under `approximation`, if it holds that point.
+pub(crate) fn cached_closure(
+    flat: &[f64],
+    approximation: MarginalApproximation,
+) -> Option<(
+    mantra_information::PopulationGradientDecomposition,
+    mantra_information::SubjectLevelInformation,
+)> {
+    CLOSURE_CACHE.with(|c| {
+        if let Some((cached_coords, cached_approximation, grad, hess)) = &*c.borrow() {
+            if cached_coords.as_slice() == flat && *cached_approximation == approximation {
+                return Some((grad.clone(), hess.clone()));
+            }
+        }
+        None
+    })
+}
+
+/// What a gradient's caller reads at the same point after it (issue #425).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GradientUse {
+    /// The gradient alone: no closure curvature is read at this point (`bfgs`, `lbfgs`,
+    /// `euclidean`, `fisher`, `rbfgs`, whose metrics, where they have one, are expected
+    /// information).
+    Alone,
+    /// The closure's Hessian is read at the same point next (natural gradient's diagonal
+    /// curvature), so the gradient comes from the one closure that also gives it.
+    BesideCurvature,
+}
+
+/// The `LaplaceContinuous` closure's gradient at `base` for a caller that reads `use_` (issue
+/// #425). Where the gradient is read alone, the plan is not numerically integrated and the
+/// policy asks for the exact log-determinant curvature, the closure is taken without that
+/// curvature: the third-order, gradient-graded jet in place of the fourth-order one. Its gradient
+/// is the exact closure's bit for bit there (`gradient_alone_is_the_closure_gradient_to_the_bit`),
+/// because the gradient reads only slots both jets compute by the same arithmetic. An error-
+/// controlled integrator steps on a norm over the whole jet, so a jet of another width takes
+/// other steps; a numerically integrated plan keeps the fourth-order pass. The narrower
+/// closure's Hessian is not the exact one, so it never enters `CLOSURE_CACHE`, where a curvature
+/// reader at the same point would find it; a point the cache holds is read from it.
+fn laplace_closure_gradient(
+    candidate: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    base: &JointCoordinates,
+    cache: Option<&SubjectModeCache>,
+    use_: GradientUse,
+) -> Result<mantra_information::PopulationGradientDecomposition> {
+    let alone = use_ == GradientUse::Alone
+        && policy.logdet_hessian == LogDetHessianModel::Exact
+        && !candidate.is_numerically_integrated(policy.generic_ode_solver.backend);
+    if alone {
+        let approximation = MarginalApproximation::LaplaceContinuous.resolve();
+        if let Some((gradient, _)) = cached_closure(&base.to_vec(), approximation) {
+            return Ok(gradient);
+        }
+        let narrow = RuntimePolicy {
+            logdet_hessian: LogDetHessianModel::Excluded,
+            ..policy.clone()
+        };
+        let (gradient, hessian, _sensitivities, unconverged_subjects, damped_subjects) =
+            population_laplace_nll_implicit_function_theorem_closure_subject_level_cached(
+                candidate, population, &narrow, cache,
+            )?;
+        record_unconverged_closure_subjects(&unconverged_subjects);
+        record_damped_closure_subjects(&damped_subjects);
+        record_failed_closure_subjects(&hessian.failed_subjects);
+        return Ok(gradient);
+    }
+    let (gradient, _) = evaluate_cached_closure(
+        candidate,
+        population,
+        policy,
+        MarginalApproximation::LaplaceContinuous,
+        base,
+        cache,
+    )?;
+    Ok(gradient)
+}
+
 /// Exact gradient of the population `laplace_nll` objective, split into `JointCoordinates`'s three
 /// blocks, via a *single* `population_laplace_nll_implicit_function_theorem_closure` call (issue
 /// #27) — the exact closed-form replacement for this function's former finite-difference body
@@ -116,6 +189,33 @@ pub(crate) fn full_gradient(
         cache,
         mixture_cache,
         None,
+        GradientUse::BesideCurvature,
+    )
+}
+
+/// [`full_gradient`] for a caller that reads `use_` at the same point next (issue #425,
+/// [`GradientUse`]).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn full_gradient_for(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    approximation: MarginalApproximation,
+    base: &JointCoordinates,
+    cache: Option<&SubjectModeCache>,
+    mixture_cache: Option<&MixtureModeCache>,
+    use_: GradientUse,
+) -> Result<JointCoordinates> {
+    full_gradient_sharing_jets(
+        model,
+        population,
+        policy,
+        approximation,
+        base,
+        cache,
+        mixture_cache,
+        None,
+        use_,
     )
 }
 
@@ -132,6 +232,7 @@ pub(crate) fn full_gradient_sharing_jets(
     cache: Option<&SubjectModeCache>,
     mixture_cache: Option<&MixtureModeCache>,
     jets: Option<&mantra_information::ThirdOrderJetMemo>,
+    use_: GradientUse,
 ) -> Result<JointCoordinates> {
     mantra_engine::eval_counts::bump_gradient();
     let candidate = apply_coordinates(model, base)?;
@@ -194,15 +295,9 @@ pub(crate) fn full_gradient_sharing_jets(
     } else {
         let theta = match policy.laplace_gradient_backend {
             LaplaceGradientBackend::Auto | LaplaceGradientBackend::FullImplicitClosure => {
-                let (gradient_decomposition, _) = evaluate_cached_closure(
-                    &candidate,
-                    population,
-                    policy,
-                    MarginalApproximation::LaplaceContinuous,
-                    base,
-                    cache,
-                )?;
-                gradient_decomposition.gradient.values
+                laplace_closure_gradient(&candidate, population, policy, base, cache, use_)?
+                    .gradient
+                    .values
             }
             LaplaceGradientBackend::ImplicitAdjoint => {
                 // A plan with networks takes the weights' block from the network itself where its

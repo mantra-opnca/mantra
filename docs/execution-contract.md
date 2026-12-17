@@ -290,7 +290,20 @@ of it is in a model package, a hash or a result.
   (`mantra_information::subject_moving_joint_gradient_in_program`, each subject's program kept
   across a target's states, since it reads the plan's structure and the subject's records and no
   parameter value), where no lanes are asked for. Each is the per-subject function bit for bit
-  and error for error. Nothing else.
+  and error for error.
+- **A gradient read alone takes the third-order closure.** A fitter that reads no closure
+  curvature where it takes a gradient (`bfgs`, `lbfgs`, `euclidean`, `fisher`, `rbfgs`; natural
+  gradient reads the diagonal curvature and declares it, `FitRunContext::reads_curvature_beside_gradient`)
+  takes the `LaplaceContinuous` closure without the log-determinant curvature: the
+  gradient-graded third-order jet in place of the fourth-order one (`mantra-fit`'s
+  `derivatives::GradientUse`). The gradient reads only slots both jets compute by the same
+  arithmetic, so it is the exact closure's bit for bit (`gradient_alone_is_the_closure_gradient_to_the_bit`,
+  every fixture). A numerically integrated plan keeps the fourth-order pass: the integrator's
+  error norm reads the whole jet, so a narrower jet takes other steps and its gradient moves at
+  the solver's tolerance (`4.6e-9` relative on the Michaelis-Menten `generic_ode` fixture). The
+  narrower closure's Hessian is not the exact one and never enters the closure cache. On the six
+  FeRx cases an `lbfgs` fit is the same fit, from 1.1x (the bolus) to 3.2x (`two_cpt_iv`) faster;
+  `mm_oral_ode`, integrated, is unchanged.
 - **The value path's individual parameters run on slots** for the one-compartment kernel
   (`IndividualTape::evaluate_values`), as the differentiated ones have since #341, under the same
   bit test.

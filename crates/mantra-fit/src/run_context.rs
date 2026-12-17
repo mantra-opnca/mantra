@@ -6,9 +6,9 @@
 
 use crate::population_prior::{BoundPopulationPrior, ResolvedPopulationPrior, VectorOrder};
 use crate::{
-    apply_coordinates, clear_closure_cache, finalize_result, full_gradient,
-    full_gradient_with_sensitivities, is_step_acceptable_armijo, record_sensitivity,
-    with_noise_floor_stop, FitConfig, FitIteration, FitResult, JointCoordinates,
+    apply_coordinates, clear_closure_cache, finalize_result, full_gradient_with_sensitivities,
+    is_step_acceptable_armijo, record_sensitivity, with_noise_floor_stop, FitConfig, FitIteration,
+    FitResult, JointCoordinates,
 };
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
@@ -126,6 +126,9 @@ pub(crate) struct FitRunContext<'a> {
     /// The closing evaluation of the current point, when an episode fitter has run it before
     /// finishing ([`Self::lower_modes`]); any new point discards it.
     closing: Option<crate::finalize::ClosingEvaluation<'a>>,
+    /// What the run reads at a point after its gradient (issue #425): the gradient alone unless
+    /// the fitter reads the closure's curvature there too ([`Self::reads_curvature_beside_gradient`]).
+    gradient_use: crate::derivatives::GradientUse,
 }
 
 /// Refuses a population too small to estimate Omega. Omega's log-Cholesky block has
@@ -237,7 +240,15 @@ impl<'a> FitRunContext<'a> {
             iteration_offset: 0,
             resumed: false,
             closing: None,
+            gradient_use: crate::derivatives::GradientUse::Alone,
         })
+    }
+
+    /// Declares that the fitter reads the closure's curvature at each point it takes a gradient
+    /// at (natural gradient's diagonal curvature), so the gradient comes from the closure that
+    /// also gives it, once (issue #425).
+    pub(crate) fn reads_curvature_beside_gradient(&mut self) {
+        self.gradient_use = crate::derivatives::GradientUse::BesideCurvature;
     }
 
     /// The joint gradient at the accepted point `coordinates` of the current model.
@@ -254,6 +265,7 @@ impl<'a> FitRunContext<'a> {
             coordinates,
             &mut self.cache,
             &mut self.mixture_cache,
+            self.gradient_use,
         )?;
         self.with_prior_gradient(coordinates, gradient)
     }
@@ -343,6 +355,7 @@ impl<'a> FitRunContext<'a> {
             coordinates,
             &mut self.cache,
             &mut self.mixture_cache,
+            self.gradient_use,
         )?;
         self.with_prior_gradient(coordinates, gradient)
     }
@@ -897,6 +910,7 @@ fn active_population<'a>(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn gradient_recording_sensitivities(
     model: &ExecutableModelPlan,
     active_population: &SegmentedPopulation,
@@ -905,6 +919,7 @@ fn gradient_recording_sensitivities(
     coordinates: &JointCoordinates,
     cache: &mut SubjectModeCache,
     mixture_cache: &mut MixtureModeCache,
+    use_: crate::derivatives::GradientUse,
 ) -> Result<JointCoordinates> {
     let gradient = if policy.eta_predictor != EtaPredictorMode::Off {
         let (gradient, sensitivities) = full_gradient_with_sensitivities(
@@ -925,7 +940,7 @@ fn gradient_recording_sensitivities(
         );
         gradient
     } else {
-        full_gradient(
+        crate::derivatives::full_gradient_for(
             model,
             active_population,
             policy,
@@ -933,6 +948,7 @@ fn gradient_recording_sensitivities(
             coordinates,
             Some(cache),
             Some(mixture_cache),
+            use_,
         )?
     };
     #[cfg(test)]

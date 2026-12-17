@@ -12,6 +12,7 @@ mod diagnostics;
 mod dispatch;
 mod failed_commit;
 mod fixed_point_retraction;
+mod gradient_alone;
 mod gradient_providers;
 mod held;
 mod intrinsic_fit;
