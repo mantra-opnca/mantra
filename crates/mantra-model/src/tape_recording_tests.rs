@@ -1,15 +1,18 @@
 //! Every operation a `generic_ode` tape holds, recorded (issue #425) and compared with the walk
-//! it was recorded from: at the point recorded, and at every other point of a grid of ordinary
-//! and edge values where the program's guards hold. A program that ran where the walk gives
+//! it was recorded from, on every carrier a solve records (first and second order fixed, third
+//! and fourth order dense and graded): at the point recorded, and at every other point of a grid
+//! of ordinary and edge values where the program's guards hold. A program that ran where the walk gives
 //! other bits, or fails, is the defect this targets; so is a walk that succeeds where the
 //! recording was refused for the walk's own error.
 
 use std::collections::BTreeMap;
 
-use crate::lanes::recorded::{RecordingRefusal, ScalarScratch};
+use crate::lanes::recorded::{RecordingRefusal, ScalarProgram, ScalarScratch};
 use crate::{
-    execute_tape_ops_in_range, record_tape, run_every_op, DualNumber, FirstOrderFixed,
-    GenericOdeTape, SelectComparison, SemanticId, SpecialUnary, TapeLeaves, TapeOp,
+    execute_tape_ops_in_range, record_tape, record_tape_higher_order, run_every_op,
+    with_graded_literals, DualNumber, FirstOrderFixed, GenericOdeTape, GradingPolicy,
+    HigherOrderDual, HigherOrderShape, SecondOrderFixed, SelectComparison, SemanticId,
+    SpecialUnary, TapeLeaves, TapeOp,
 };
 
 /// A tape of `arity` state leaves and one operation on them.
@@ -49,7 +52,50 @@ fn select_tape(cmp: SelectComparison) -> GenericOdeTape {
     tape
 }
 
-/// The walk on the `f64` carrier: the output's value and derivatives, or the walk's error.
+/// The tape walked over `state` on a carrier: the output, or `None` for the walk's error.
+fn walk_on<T: DualNumber + Clone>(tape: &GenericOdeTape, width: usize, state: &[T]) -> Option<T> {
+    let mut scratch = vec![T::constant(0.0, width); tape.ops.len()];
+    execute_tape_ops_in_range(
+        &tape.ops,
+        &tape.select_branch_starts,
+        0..tape.ops.len(),
+        None,
+        width,
+        TapeLeaves::Slices {
+            fixed: &[],
+            random: &[],
+            state,
+        },
+        &mut scratch,
+        &mut run_every_op,
+    )
+    .ok()?;
+    Some(scratch[tape.output_slot[0]].clone())
+}
+
+/// The walk on the second-order `f64` carrier: the output's entries, or the walk's error.
+fn walked_second_order<const N: usize>(tape: &GenericOdeTape, state: &[f64]) -> Option<Vec<f64>> {
+    // `as_chunks` needs an expression in a const argument, which is not stable.
+    #[allow(clippy::chunks_exact_to_as_chunks)]
+    let state: Vec<SecondOrderFixed<N>> = state
+        .chunks_exact(1 + N + N * N)
+        .map(|leaf| SecondOrderFixed {
+            value: leaf[0],
+            gradient: std::array::from_fn(|i| leaf[1 + i]),
+            hessian: std::array::from_fn(|i| std::array::from_fn(|j| leaf[1 + N + i * N + j])),
+        })
+        .collect();
+    let output = walk_on(tape, N, &state)?;
+    Some(
+        std::iter::once(output.value)
+            .chain(output.gradient)
+            .chain(output.hessian.into_iter().flatten())
+            .collect(),
+    )
+}
+
+/// The walk on the first-order `f64` carrier: the output's value and derivatives, or the walk's
+/// error.
 fn walked<const N: usize>(tape: &GenericOdeTape, state: &[f64]) -> Option<Vec<f64>> {
     // `as_chunks::<{N + 1}>` needs an expression in a const argument, which is not stable.
     #[allow(clippy::chunks_exact_to_as_chunks)]
@@ -95,7 +141,7 @@ const VALUES: [f64; 24] = [
 /// The points of `arity` leaves at `width`: every value for one leaf, and for two or three a
 /// spread of pairings that holds each value against itself (ties) and against others.
 fn points(arity: usize, width: usize) -> Vec<Vec<f64>> {
-    let leaf = |value: f64, salt: usize| {
+    points_of(arity, |value, salt| {
         let mut entries = vec![value];
         // Derivatives of either sign; every third leaf has none, as a constant has.
         entries.extend((0..width).map(|coordinate| {
@@ -106,9 +152,64 @@ fn points(arity: usize, width: usize) -> Vec<Vec<f64>> {
             }
         }));
         entries
-    };
+    })
+}
+
+/// [`points`] with second derivatives too: a symmetric matrix, row by row.
+fn second_order_points(arity: usize, width: usize) -> Vec<Vec<f64>> {
+    points_of(arity, |value, salt| {
+        let constant = salt % 3 == 2;
+        let mut entries = vec![value];
+        entries.extend((0..width).map(|coordinate| {
+            if constant {
+                0.0
+            } else {
+                ((salt * 7 + coordinate * 3) % 11) as f64 * 0.25 - 1.25
+            }
+        }));
+        for i in 0..width {
+            entries.extend((0..width).map(|j| {
+                if constant {
+                    0.0
+                } else {
+                    ((salt * 5 + (i + j) * 3 + i * j) % 9) as f64 * 0.25 - 1.0
+                }
+            }));
+        }
+        entries
+    })
+}
+
+/// A third- or fourth-order leaf over two coordinates: one coordinate seeded through `order`
+/// along a direction in the other, with chart derivatives of either sign, so every retained
+/// slot of every tensor is filled; every third leaf a constant.
+fn higher_order_leaf(
+    value: f64,
+    salt: usize,
+    order: u8,
+    policy: GradingPolicy,
+    theta: usize,
+) -> HigherOrderDual {
+    if salt % 3 == 2 {
+        return HigherOrderDual::constant_through_order_graded(value, 2, order, theta, policy);
+    }
+    let outer = std::array::from_fn(|k| ((salt * 7 + k * 5) % 11) as f64 * 0.25 - 1.25);
+    HigherOrderDual::seeded_coordinate_through_order(
+        value,
+        2,
+        order,
+        theta,
+        policy,
+        salt % 2,
+        outer,
+        Some(((salt + 1) % 2, 0.5 + (salt % 4) as f64 * 0.25)),
+    )
+}
+
+/// Which of [`VALUES`] each leaf of each point takes.
+fn tuples(arity: usize) -> Vec<Vec<usize>> {
     let count = VALUES.len();
-    let tuples: Vec<Vec<usize>> = match arity {
+    match arity {
         1 => (0..count).map(|a| vec![a]).collect(),
         2 => (0..count)
             .flat_map(|a| [0, 1, 2, 5, 7, 11].map(|step| vec![a, (a + step) % count]))
@@ -118,8 +219,11 @@ fn points(arity: usize, width: usize) -> Vec<Vec<f64>> {
                 [0, 3, 8].map(|step| vec![a, (a + step) % count, (a + 2 * step + 1) % count])
             })
             .collect(),
-    };
-    tuples
+    }
+}
+
+fn points_of(arity: usize, leaf: impl Fn(f64, usize) -> Vec<f64>) -> Vec<Vec<f64>> {
+    tuples(arity)
         .into_iter()
         .enumerate()
         .map(|(at, tuple)| {
@@ -145,15 +249,96 @@ fn bits(values: &[f64]) -> Vec<u64> {
 }
 
 fn compare<const N: usize>(name: &str, tape: &GenericOdeTape, arity: usize) -> Tally {
-    let points = points(arity, N);
-    let walks: Vec<_> = points
-        .iter()
-        .map(|point| walked::<N>(tape, point))
-        .collect();
+    compare_on(
+        name,
+        &points(arity, N),
+        |point| walked::<N>(tape, point),
+        |point| record_tape(tape, 1, N, &[], &[], point).map(|(p, r)| (p, Some(r))),
+    )
+}
+
+fn compare_second_order<const N: usize>(name: &str, tape: &GenericOdeTape, arity: usize) -> Tally {
+    compare_on(
+        name,
+        &second_order_points(arity, N),
+        |point| walked_second_order::<N>(tape, point),
+        |point| record_tape(tape, 2, N, &[], &[], point).map(|(p, r)| (p, Some(r))),
+    )
+}
+
+/// The third- or fourth-order carrier over two coordinates, `theta` of them theta-typed under
+/// `policy`, with the literals a closure builds its pass under.
+fn compare_higher_order(
+    name: &str,
+    tape: &GenericOdeTape,
+    arity: usize,
+    order: u8,
+    policy: GradingPolicy,
+    theta: usize,
+) -> Tally {
+    let literals: &[(usize, usize)] = if theta == 0 { &[] } else { &[(2, theta)] };
+    with_graded_literals(policy, literals, || {
+        // Each point as its leaves, and as their entries one after another.
+        let mut shapes_of = Vec::new();
+        let mut point_leaves = Vec::new();
+        let mut point_entries = Vec::new();
+        for (at, tuple) in tuples(arity).into_iter().enumerate() {
+            let leaves: Vec<HigherOrderDual> = tuple
+                .into_iter()
+                .enumerate()
+                .map(|(position, value)| {
+                    higher_order_leaf(VALUES[value], at + position, order, policy, theta)
+                })
+                .collect();
+            let mut entries = Vec::new();
+            for leaf in &leaves {
+                leaf.push_entries(&mut entries);
+            }
+            shapes_of.push(
+                leaves
+                    .iter()
+                    .map(HigherOrderDual::shape)
+                    .collect::<Vec<_>>(),
+            );
+            point_leaves.push(leaves);
+            point_entries.push(entries);
+        }
+        let by_entries: std::collections::HashMap<Vec<u64>, usize> = point_entries
+            .iter()
+            .enumerate()
+            .map(|(at, entries)| (bits(entries), at))
+            .collect();
+        compare_on(
+            name,
+            &point_entries,
+            |point| {
+                let at = by_entries[&bits(point)];
+                let output = walk_on(tape, 2, &point_leaves[at])?;
+                let mut entries = Vec::new();
+                output.push_entries(&mut entries);
+                Some(entries)
+            },
+            |point| {
+                let at = by_entries[&bits(point)];
+                let shapes: &[HigherOrderShape] = &shapes_of[at];
+                record_tape_higher_order(tape, shapes, point).map(|(program, _)| (program, None))
+            },
+        )
+    })
+}
+
+/// Records at each point and runs each recording at every point, against the walk.
+fn compare_on(
+    name: &str,
+    points: &[Vec<f64>],
+    walk: impl Fn(&[f64]) -> Option<Vec<f64>>,
+    record: impl Fn(&[f64]) -> Result<(ScalarProgram, Option<Vec<f64>>), RecordingRefusal>,
+) -> Tally {
+    let walks: Vec<_> = points.iter().map(|point| walk(point)).collect();
     let mut tally = Tally::default();
     let mut scratch = ScalarScratch::default();
     for (at, point) in points.iter().enumerate() {
-        let (program, returned) = match record_tape(tape, N, &[], &[], point) {
+        let (program, returned) = match record(point) {
             Ok(recorded) => recorded,
             Err(RecordingRefusal::Source(reason)) => {
                 assert!(
@@ -168,7 +353,9 @@ fn compare<const N: usize>(name: &str, tape: &GenericOdeTape, arity: usize) -> T
         let expected = walks[at]
             .as_ref()
             .unwrap_or_else(|| panic!("{name} at {point:?}: recorded where the walk fails"));
-        assert_eq!(bits(&returned), bits(expected), "{name} at {point:?}");
+        if let Some(returned) = returned {
+            assert_eq!(bits(&returned), bits(expected), "{name} at {point:?}");
+        }
         tally.recorded += 1;
         let mut outputs = vec![0.0; program.outputs.len()];
         for (other, inputs) in points.iter().enumerate() {
@@ -259,15 +446,42 @@ fn every_tape_operation_recorded_is_the_walk_to_the_bit() {
     // that reads a value (a power at a base that is not positive, a square root or a gamma
     // function outside the binary-unit margin) pins it, and holds where that value recurs.
     for (name, tape, arity) in &cases {
-        for (width, tally) in [
-            (0, compare::<0>(name, tape, *arity)),
-            (3, compare::<3>(name, tape, *arity)),
+        for (carrier, tally) in [
+            ("first order, width 0", compare::<0>(name, tape, *arity)),
+            ("first order, width 3", compare::<3>(name, tape, *arity)),
+            (
+                "second order, width 0",
+                compare_second_order::<0>(name, tape, *arity),
+            ),
+            (
+                "second order, width 3",
+                compare_second_order::<3>(name, tape, *arity),
+            ),
+            (
+                "fourth order, dense",
+                compare_higher_order(name, tape, *arity, 4, GradingPolicy::Dense, 0),
+            ),
+            (
+                "third order, dense",
+                compare_higher_order(name, tape, *arity, 3, GradingPolicy::Dense, 0),
+            ),
+            (
+                "fourth order, graded",
+                compare_higher_order(name, tape, *arity, 4, GradingPolicy::Hessian, 1),
+            ),
+            (
+                "third order, graded",
+                compare_higher_order(name, tape, *arity, 3, GradingPolicy::Gradient, 1),
+            ),
         ] {
-            println!("{name} at width {width}: {tally:?}");
-            assert!(tally.recorded > 0, "{name}: nothing recorded");
+            println!("{name} on the {carrier} carrier: {tally:?}");
+            assert!(
+                tally.recorded > 0,
+                "{name} on the {carrier} carrier: nothing recorded"
+            );
             assert!(
                 tally.held_elsewhere > 0,
-                "{name} at width {width}: no program held at another point"
+                "{name} on the {carrier} carrier: no program held at another point"
             );
         }
     }

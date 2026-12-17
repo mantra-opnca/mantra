@@ -393,7 +393,7 @@ pub(crate) fn advance(
             }
         }
         ENGINE_STEPS.fetch_add(1, Ordering::Relaxed);
-        if paths.len() < MAX_PATHS && !local.requested.contains(&step) {
+        if paths.len() < MAX_PATHS && !local.requested.contains(step) {
             local.requested.insert(step.clone());
             let mut table = installed
                 .table

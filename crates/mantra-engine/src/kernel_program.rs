@@ -23,6 +23,7 @@
 
 pub mod compiled;
 pub mod higher_order_steps;
+pub mod higher_order_tapes;
 pub mod staging;
 pub mod step_program;
 pub mod tape_program;

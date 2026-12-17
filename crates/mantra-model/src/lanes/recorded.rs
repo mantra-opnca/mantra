@@ -110,7 +110,7 @@ const SPECIALS: [crate::SpecialUnary; 8] = [
 
 impl OuterRule {
     /// The rule's sequence at `x`: the function's value, then its derivatives.
-    fn sequence(self, x: f64) -> crate::Result<[f64; 5]> {
+    pub(crate) fn sequence(self, x: f64) -> crate::Result<[f64; 5]> {
         match self {
             Self::Asin => crate::asin_outer(x),
             Self::Atan => Ok(crate::atan_outer(x)),

@@ -68,7 +68,7 @@ use crate::{
 /// only sub-multi-indices of the slot it writes, so if a write is retained, every read it needs is
 /// retained too — truncation is a ring homomorphism, and no dropped slot is ever needed by a
 /// retained one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum GradingPolicy {
     /// No slot dropped — needed by every finite-difference oracle sweep that checks *every*
     /// `d3`/`d4` entry, since those sweeps are the correctness backstop for orders 3-4 and must
@@ -290,6 +290,30 @@ pub fn with_graded_literals<R>(
     let previous = LITERAL_SHAPES.with(|current| current.replace((policy, unique)));
     let _restore = Restore(previous);
     body()
+}
+
+/// What this thread builds a literal of each dimension as ([`with_graded_literals`]): a snapshot
+/// that [`LiteralShapes::install`] puts back on another thread (issue #425), so a tape recorded
+/// there builds its constants as the walk it records did.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct LiteralShapes {
+    policy: GradingPolicy,
+    shapes: Vec<(usize, usize)>,
+}
+
+/// This thread's [`LiteralShapes`].
+pub fn literal_shapes() -> LiteralShapes {
+    LITERAL_SHAPES.with(|shapes| {
+        let (policy, shapes) = shapes.borrow().clone();
+        LiteralShapes { policy, shapes }
+    })
+}
+
+impl LiteralShapes {
+    /// Runs `body` with this thread's literals built as the snapshot's were.
+    pub fn install<R>(&self, body: impl FnOnce() -> R) -> R {
+        with_graded_literals(self.policy, &self.shapes, body)
+    }
 }
 
 /// [`with_graded_literals`] under [`GradingPolicy::ThetaLinear`].
@@ -673,6 +697,21 @@ impl<S: LaneScalar> HigherOrderDual<S> {
         entries.extend_from_slice(self.d2.as_flat_slice());
         entries.extend_from_slice(self.d3.as_packed_slice());
         entries.extend_from_slice(self.d4.as_packed_slice());
+    }
+
+    /// Overwrites the carrier's entries with the first [`HigherOrderShape::entries`] of
+    /// `entries` of its own shape, in [`Self::push_entries`]'s order.
+    pub fn set_entries(&mut self, entries: &[S]) {
+        let mut at = 0;
+        let mut fill = |target: &mut [S]| {
+            target.copy_from_slice(&entries[at..at + target.len()]);
+            at += target.len();
+        };
+        fill(std::slice::from_mut(&mut self.value));
+        fill(&mut self.d1);
+        fill(self.d2.as_flat_mut_slice());
+        fill(self.d3.as_packed_mut_slice());
+        fill(self.d4.as_packed_mut_slice());
     }
 
     /// The carrier of `shape` whose entries are the first [`HigherOrderShape::entries`] of
@@ -1563,6 +1602,321 @@ fn log_outer<S: LaneScalar>(x0: S) -> [S; 5] {
     ]
 }
 
+/// A literal of `dimension` coordinates as this thread builds one ([`with_graded_literals`]).
+fn literal<S: LaneScalar>(value: S, dimension: usize) -> HigherOrderDual<S> {
+    let mut out = match literal_shape(dimension) {
+        Some((GradingPolicy::ThetaLinear, theta)) => HigherOrderDual::dimension_zeros_shaped(
+            dimension,
+            3,
+            theta,
+            Grading::gradient(theta),
+            Grading::dense(),
+        ),
+        Some((GradingPolicy::Gradient, theta)) => HigherOrderDual::dimension_zeros_plain(
+            dimension,
+            3,
+            Grading::gradient(theta),
+            Grading::dense(),
+        ),
+        Some((GradingPolicy::Hessian, theta)) => HigherOrderDual::dimension_zeros_plain(
+            dimension,
+            4,
+            Grading::hessian(theta),
+            Grading::hessian(theta),
+        ),
+        Some((
+            GradingPolicy::Dense
+            | GradingPolicy::HessianVector
+            | GradingPolicy::OccasionBlockGradient { .. },
+            _,
+        ))
+        | None => HigherOrderDual::dimension_zeros(dimension, 4),
+    };
+    out.value = value;
+    out
+}
+
+/// The tape's number over a recording at third or fourth order (issue #425): the carrier's own
+/// operations over recorded numbers, as [`crate::fixed_jet`]'s first-order `RecordedTapeJet`.
+/// Each decision the `f64` carrier makes by reading a value is a guard here, a function it
+/// composes from a sequence is a call of the engine's own (`HostFunction::Outer`), and every
+/// other read of a value pins it. The shapes (order, gradings) are host data, decided as the
+/// `f64` carrier decides them, so a recording holds for one set of leaf shapes.
+#[derive(Debug, Clone)]
+pub(crate) struct RecordedHigherOrderTapeJet(pub(crate) HigherOrderDual<Recorded>);
+
+use crate::lanes::recorded::{HostFunction, HostTest, OuterRule, Recorded};
+
+impl RecordedHigherOrderTapeJet {
+    /// `rule` of `self` by the carrier's chain rule, or the rule's own error where it has no
+    /// value at `self`.
+    fn outer(&self, rule: OuterRule) -> Result<Self> {
+        let x = self.0.value;
+        if !x.host_test(HostTest::Defined(rule)).all() {
+            return Err(rule
+                .sequence(x.recorded_value())
+                .map(|_| ())
+                .expect_err("a rule with no value at a point reports why"));
+        }
+        let outer: [Recorded; 5] = std::array::from_fn(|order| {
+            x.host(HostFunction::Outer {
+                rule,
+                order: order as u8,
+            })
+        });
+        Ok(Self(compose_scalar_owned(self.0.clone(), &outer)))
+    }
+
+    /// A gamma function: below the margin by the recurrence of
+    /// [`crate::binary_scale::unary_in_binary_units`], which reads the value and so pins it.
+    fn gamma(&self, rule: OuterRule, unary: crate::binary_scale::Unary) -> Result<Self> {
+        if self.0.value.host_test(HostTest::BelowMargin).all() {
+            return crate::binary_scale::unary_in_binary_units(self, unary)
+                .expect("below the margin a gamma function is taken in binary units");
+        }
+        self.outer(rule)
+    }
+
+    /// The logarithm's sequence as the `f64` carrier's `log_owned` forms it: its powers by
+    /// repeated squaring, as `powi` takes them.
+    fn log_owned_outer(x: Recorded) -> [Recorded; 5] {
+        let one: Recorded = LaneScalar::splat(1.0);
+        let square = x * x;
+        [
+            x.ln(),
+            one / x,
+            <Recorded as LaneScalar>::splat(-1.0) / square,
+            <Recorded as LaneScalar>::splat(2.0) / (x * square),
+            <Recorded as LaneScalar>::splat(-6.0) / (square * square),
+        ]
+    }
+}
+
+impl DualNumber for RecordedHigherOrderTapeJet {
+    fn constant(value: f64, dimension: usize) -> Self {
+        Self(literal(LaneScalar::splat(value), dimension))
+    }
+
+    fn value(&self) -> f64 {
+        self.0.value.pinned()
+    }
+
+    fn dimension(&self) -> usize {
+        self.0.dimension()
+    }
+
+    fn add(&self, other: &Self) -> Self {
+        self.clone().add_owned(other)
+    }
+
+    fn subtract(&self, other: &Self) -> Self {
+        self.clone().subtract_owned(other)
+    }
+
+    fn multiply(&self, other: &Self) -> Self {
+        self.clone().multiply_owned(other)
+    }
+
+    fn divide(&self, other: &Self) -> Self {
+        self.clone().divide_owned(other)
+    }
+
+    fn scale(&self, factor: f64) -> Self {
+        self.clone().scale_owned(factor)
+    }
+
+    fn exp(&self) -> Self {
+        self.clone().exp_owned()
+    }
+
+    fn log(&self) -> Result<Self> {
+        if self.0.value.at_most(LaneScalar::splat(0.0)).all() {
+            return Err(crate::log_of_a_non_positive_value());
+        }
+        Ok(Self(log_in_binary_units(
+            self.0.clone(),
+            log_outer,
+            LaneScalar::ln,
+        )))
+    }
+
+    // `sin_outer` and `cos_outer`'s sequences; a tape that reads either is never made a program
+    // (the `f64` carrier may take the pair from one fused call).
+    fn sin(&self) -> Self {
+        let x = self.0.value;
+        let (s, c) = (x.host(HostFunction::Sin), x.host(HostFunction::Cos));
+        Self(compose_scalar_owned(self.0.clone(), &[s, c, -s, -c, s]))
+    }
+
+    fn cos(&self) -> Self {
+        let x = self.0.value;
+        let (s, c) = (x.host(HostFunction::Sin), x.host(HostFunction::Cos));
+        Self(compose_scalar_owned(self.0.clone(), &[c, -s, -c, s, c]))
+    }
+
+    fn asin(&self) -> Result<Self> {
+        self.outer(OuterRule::Asin)
+    }
+
+    fn atan(&self) -> Self {
+        self.outer(OuterRule::Atan)
+            .expect("atan has a value everywhere")
+    }
+
+    fn sqrt(&self) -> Result<Self> {
+        if !self.0.value.host_test(HostTest::EvenBinaryScaleIsOne).all() {
+            return crate::binary_scale::unary_in_binary_units(
+                self,
+                crate::binary_scale::Unary::Sqrt,
+            )
+            .expect("outside the margin a square root is taken in binary units");
+        }
+        self.outer(OuterRule::Sqrt)
+    }
+
+    fn abs(&self) -> Self {
+        self.outer(OuterRule::Abs)
+            .expect("abs has a value everywhere")
+    }
+
+    fn lgamma(&self) -> Result<Self> {
+        self.gamma(OuterRule::Lgamma, crate::binary_scale::Unary::Lgamma)
+    }
+
+    fn digamma(&self) -> Result<Self> {
+        self.gamma(OuterRule::Digamma, crate::binary_scale::Unary::Digamma)
+    }
+
+    fn special_unary(&self, op: SpecialUnary) -> Result<Self> {
+        if op == SpecialUnary::Trigamma {
+            return self.gamma(OuterRule::Special(op), crate::binary_scale::Unary::Trigamma);
+        }
+        self.outer(OuterRule::Special(op))
+    }
+
+    fn min(&self, other: &Self) -> Self {
+        if self.0.value.less_than(other.0.value).all() {
+            self.clone()
+        } else if other.0.value.less_than(self.0.value).all() {
+            other.clone()
+        } else {
+            self.add(other).scale(0.5)
+        }
+    }
+
+    fn max(&self, other: &Self) -> Self {
+        if other.0.value.less_than(self.0.value).all() {
+            self.clone()
+        } else if self.0.value.less_than(other.0.value).all() {
+            other.clone()
+        } else {
+            self.add(other).scale(0.5)
+        }
+    }
+
+    fn is_finite(&self) -> bool {
+        <HigherOrderDual<Recorded> as crate::lanes::JetAlgebra>::is_finite(&self.0).all()
+    }
+
+    fn derivative_order(&self) -> usize {
+        usize::from(self.0.max_order)
+    }
+
+    fn has_derivatives(&self) -> bool {
+        let zero: Recorded = LaneScalar::splat(0.0);
+        let mut none = <Recorded as LaneScalar>::Mask::splat(true);
+        for entry in self
+            .0
+            .d1
+            .iter()
+            .chain(self.0.d2.as_flat_slice())
+            .chain(self.0.d3.as_packed_slice())
+            .chain(self.0.d4.as_packed_slice())
+        {
+            none = none.and(entry.equals(zero));
+        }
+        !none.all()
+    }
+
+    fn add_owned(self, other: &Self) -> Self {
+        Self(self.0.combine_owned(&other.0, |left, right| left + right))
+    }
+
+    fn subtract_owned(self, other: &Self) -> Self {
+        Self(self.0.combine_owned(&other.0, |left, right| left - right))
+    }
+
+    fn multiply_owned(self, other: &Self) -> Self {
+        Self(self.0.jet_multiply(&other.0))
+    }
+
+    fn divide_owned(self, other: &Self) -> Self {
+        Self(self.0.jet_divide(&other.0))
+    }
+
+    fn scale_owned(self, factor: f64) -> Self {
+        Self(self.0.jet_scale(LaneScalar::splat(factor)))
+    }
+
+    fn exp_owned(self) -> Self {
+        let e = self.0.value.exp();
+        Self(compose_scalar_owned(self.0, &[e, e, e, e, e]))
+    }
+
+    fn log_owned(self) -> Result<Self> {
+        if self.0.value.at_most(LaneScalar::splat(0.0)).all() {
+            return Err(crate::log_of_a_non_positive_value());
+        }
+        Ok(Self(log_in_binary_units(
+            self.0,
+            Self::log_owned_outer,
+            LaneScalar::ln,
+        )))
+    }
+
+    // `pow_dual`'s first branch on a guard that the base is positive; its others read the
+    // operands, and so pin them.
+    fn pow_owned(self, exponent: Self) -> Result<Self> {
+        let zero: Recorded = LaneScalar::splat(0.0);
+        if zero.less_than(self.0.value).all() {
+            return Ok(exponent.multiply_owned(&self.log()?).exp_owned());
+        }
+        crate::pow_dual(self, exponent)
+    }
+
+    fn comparison_holds(comparison: crate::SelectComparison, lhs: &Self, rhs: &Self) -> bool {
+        match comparison {
+            crate::SelectComparison::Eq => lhs.0.value.equals(rhs.0.value),
+            crate::SelectComparison::Gt => rhs.0.value.less_than(lhs.0.value),
+            crate::SelectComparison::Ge => rhs.0.value.at_most(lhs.0.value),
+        }
+        .all()
+    }
+
+    fn magnitude_at_least(&self, bound: f64) -> bool {
+        let bound: Recorded = LaneScalar::splat(bound);
+        bound.at_most(self.0.value.abs()).all()
+    }
+
+    // The `f64` carrier reports no first-order gradient, so its zero test reads the value alone.
+    fn is_exact_zero(&self) -> bool {
+        self.0.value.equals(LaneScalar::splat(0.0)).all()
+    }
+
+    fn add_scalar_owned(mut self, c: f64) -> Self {
+        self.0.value += LaneScalar::splat(c);
+        self
+    }
+
+    fn is_positive_zero(&self) -> bool {
+        <HigherOrderDual<Recorded> as crate::lanes::JetAlgebra>::is_positive_zero(&self.0).all()
+    }
+
+    fn add_positive_zero_owned(self) -> Self {
+        Self(self.0.jet_add_positive_zero())
+    }
+}
+
 impl DualNumber for HigherOrderDual {
     fn as_higher_order(&self) -> Option<&HigherOrderDual> {
         Some(self)
@@ -1573,36 +1927,7 @@ impl DualNumber for HigherOrderDual {
     }
 
     fn constant(value: f64, dimension: usize) -> Self {
-        let mut out = match literal_shape(dimension) {
-            Some((GradingPolicy::ThetaLinear, theta)) => HigherOrderDual::dimension_zeros_shaped(
-                dimension,
-                3,
-                theta,
-                Grading::gradient(theta),
-                Grading::dense(),
-            ),
-            Some((GradingPolicy::Gradient, theta)) => HigherOrderDual::dimension_zeros_plain(
-                dimension,
-                3,
-                Grading::gradient(theta),
-                Grading::dense(),
-            ),
-            Some((GradingPolicy::Hessian, theta)) => HigherOrderDual::dimension_zeros_plain(
-                dimension,
-                4,
-                Grading::hessian(theta),
-                Grading::hessian(theta),
-            ),
-            Some((
-                GradingPolicy::Dense
-                | GradingPolicy::HessianVector
-                | GradingPolicy::OccasionBlockGradient { .. },
-                _,
-            ))
-            | None => HigherOrderDual::dimension_zeros(dimension, 4),
-        };
-        out.value = value;
-        out
+        literal(value, dimension)
     }
 
     fn lane_shape(&self) -> crate::lanes::LaneShape {

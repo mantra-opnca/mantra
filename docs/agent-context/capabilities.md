@@ -227,19 +227,31 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   (`mantra_model::lanes::recorded`, `kernel_program::step_program`), staged so its exponentials
   run once per interval (`staging`), and run by a `ProgramBackend` (`compiled`: the interpreter,
   or Cranelift in the optional crate `mantra-kernel-jit`) under `with_compiled_steps`. Same bits
-  on every package; slower than the fused program on the recorded workload, so nothing
-  dispatches to it. `mantra-kernel-jit` is fenced out of `mantra-api`, the default binary and
-  the R package (`check_optional_backends.py`). Do not add a dispatch to compiled steps without
-  a measurement that it is not slower for the operation.
+  on every package; slower than the fused program at first and second order, so nothing
+  dispatches to it there. The fourth- and third-order steps, which the fused program does not
+  reach, run compiled (`higher_order_steps`, recorded and compiled on a background thread, keyed
+  by shape). `mantra-kernel-jit` is fenced out of `mantra-api`, `mantra-cli`'s library and the R
+  package (`check_optional_backends.py`); the `mantra` binary links it by its default feature
+  and installs it at start, so a user runs compiled code wherever it holds the bits without
+  asking (`MANTRA_KERNEL_JIT=off|stats`). Do not add a dispatch to compiled steps without a
+  measurement that it is not slower for the operation.
 - Issue #425, `generic_ode`: every tape records as a scalar program from its own walk
   (`ExecutableModelPlan::ode_tape_record`; functions with no instruction as host calls, every
   decision a guard), and work run in a `kernel_program::tape_program::TapePrograms` takes its
   solves' tape evaluations from a program, or from the walk where no guard holds: same bits on
   every package, on one worker and four. Compiled tapes are faster in every solve that
   evaluates one; the interpreted program is slower at first order. A `TapePrograms` is task
-  context, never a process-wide switch, and nothing in the supported library installs one. A
-  tape with trigonometry is left to the walk by name. A new tape operation needs its recorded
-  rule (`RecordedTapeJet`) and its case in `every_tape_operation_recorded_is_the_walk_to_the_bit`.
+  context, never a process-wide switch; the `mantra` binary runs every command in one, the
+  supported library never. Second-order solves record on `RecordedSecondOrderTapeJet`; the
+  third- and fourth-order closures' tapes are `higher_order_tapes` (`RecordedHigherOrderTapeJet`,
+  compiled on a background thread). A tape with trigonometry is left to the walk by name, and at
+  third and fourth order so is one with network calls. A new tape operation needs its recorded
+  rule on each recorded carrier and its case in
+  `every_tape_operation_recorded_is_the_walk_to_the_bit`.
+- Issue #425, mode searches and sensitivities: every pass of a conditional-mode search
+  (`SubjectModeSensitivities`) and every first-order sensitivity read
+  (`kernel_program::simulate_subject_with_sensitivities`) run through subject programs where the
+  plan has one, the per-subject function otherwise, bit for bit.
 
 A **population prior** (issue #202, `docs/population-priors.md`) is an analysis request,
 `mantra.population-prior/v1alpha1` (`FitConfig::population_prior`, `mantra fit --population-prior`),

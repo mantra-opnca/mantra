@@ -11,25 +11,33 @@ fn main() -> anyhow::Result<()> {
 
 /// Issue #425: the binary compiles the engine's kernel steps and `generic_ode` tapes to machine
 /// code where it can, and runs compiled code only where it gives the engine's own bits, so no
-/// result depends on it. The higher-order closed-form steps are compiled on a background thread
-/// (`kernel_program::higher_order_steps`); a solve's tape is recorded and compiled at the first
-/// point it meets (`kernel_program::tape_program`). `MANTRA_KERNEL_JIT=off` runs the engine's
+/// result depends on it. The higher-order closed-form steps and `generic_ode` tapes are compiled
+/// on background threads (`kernel_program::higher_order_steps`, `higher_order_tapes`); a first-
+/// or second-order solve's tape is recorded and compiled at the first point it meets
+/// (`kernel_program::tape_program`). `MANTRA_KERNEL_JIT=off` runs the engine's
 /// own code alone; `MANTRA_KERNEL_JIT=stats` prints, on stderr at exit, what ran compiled. The
 /// library, and so the R package, never links the code generator (`check_optional_backends.py`).
 #[cfg(feature = "kernel-jit")]
 fn with_kernel_jit<R>(work: impl FnOnce() -> R) -> R {
-    use mantra_engine::kernel_program::{higher_order_steps, tape_program::TapePrograms};
+    use mantra_engine::kernel_program::{
+        higher_order_steps, higher_order_tapes, tape_program::TapePrograms,
+    };
     use std::sync::Arc;
     let setting = std::env::var_os("MANTRA_KERNEL_JIT");
     if setting.as_ref().is_some_and(|value| value == "off") {
         return work();
     }
     higher_order_steps::install(Arc::new(mantra_kernel_jit::Cranelift));
+    higher_order_tapes::install(Arc::new(mantra_kernel_jit::Cranelift));
     let tapes = TapePrograms::new(Arc::new(mantra_kernel_jit::Cranelift));
     let result = tapes.run(work);
     if setting.is_some_and(|value| value == "stats") {
         eprintln!("kernel JIT steps: {:?}", higher_order_steps::statistics());
         eprintln!("kernel JIT tapes: {:?}", tapes.statistics());
+        eprintln!(
+            "kernel JIT higher-order tapes: {:?}",
+            higher_order_tapes::statistics()
+        );
     }
     result
 }

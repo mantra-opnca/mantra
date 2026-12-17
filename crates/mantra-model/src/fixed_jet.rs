@@ -1249,6 +1249,281 @@ impl<const N: usize> DualNumber for RecordedTapeJet<N> {
     }
 }
 
+/// [`RecordedTapeJet`]'s second-order sibling (issue #425): [`SecondOrderFixed`]'s own
+/// operations over recorded numbers, each decision the `f64` carrier makes by reading a value
+/// guarded or pinned as there.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct RecordedSecondOrderTapeJet<const N: usize>(
+    pub(crate) SecondOrderFixed<N, crate::lanes::recorded::Recorded>,
+);
+
+impl<const N: usize> RecordedSecondOrderTapeJet<N> {
+    /// `rule` of `self` by the carrier's chain rule, or the rule's own error where it has no
+    /// value at `self`.
+    fn outer(self, rule: OuterRule) -> Result<Self> {
+        let x = self.0.value;
+        if !x.host_test(HostTest::Defined(rule)).all() {
+            return Err(match rule {
+                OuterRule::Asin => crate::asin_outer(x.recorded_value()).map(|_| ()),
+                OuterRule::Sqrt => crate::sqrt_outer(x.recorded_value()).map(|_| ()),
+                OuterRule::Lgamma => crate::lgamma_outer(x.recorded_value()).map(|_| ()),
+                OuterRule::Digamma => crate::digamma_outer(x.recorded_value()).map(|_| ()),
+                OuterRule::Special(op) => {
+                    crate::special_unary_outer(op, x.recorded_value()).map(|_| ())
+                }
+                OuterRule::Atan | OuterRule::Abs => Ok(()),
+            }
+            .expect_err("a rule with no value at a point reports why"));
+        }
+        Ok(Self(self.0.compose1_owned(
+            x.host(HostFunction::Outer { rule, order: 0 }),
+            x.host(HostFunction::Outer { rule, order: 1 }),
+            x.host(HostFunction::Outer { rule, order: 2 }),
+        )))
+    }
+
+    /// A gamma function, as [`RecordedTapeJet::gamma`].
+    fn gamma(self, rule: OuterRule, unary: crate::binary_scale::Unary) -> Result<Self> {
+        if self.0.value.host_test(HostTest::BelowMargin).all() {
+            return crate::binary_scale::unary_in_binary_units(&self, unary)
+                .expect("below the margin a gamma function is taken in binary units");
+        }
+        self.outer(rule)
+    }
+}
+
+impl<const N: usize> DualNumber for RecordedSecondOrderTapeJet<N> {
+    fn constant(value: f64, dimension: usize) -> Self {
+        assert!(
+            dimension == N || dimension == 0,
+            "SecondOrderFixed<{N}> width mismatch (asked for {dimension})"
+        );
+        Self(SecondOrderFixed::zero_value(LaneScalar::splat(value)))
+    }
+
+    fn duplicate_into(&self, _buffer: Self) -> Self {
+        *self
+    }
+
+    fn gradient_vector(&self) -> Vec<f64> {
+        self.0.gradient.iter().map(|d| d.pinned()).collect()
+    }
+
+    fn value(&self) -> f64 {
+        self.0.value.pinned()
+    }
+
+    fn dimension(&self) -> usize {
+        N
+    }
+
+    fn add(&self, other: &Self) -> Self {
+        (*self).add_owned(other)
+    }
+
+    fn subtract(&self, other: &Self) -> Self {
+        (*self).subtract_owned(other)
+    }
+
+    fn multiply(&self, other: &Self) -> Self {
+        (*self).multiply_owned(other)
+    }
+
+    fn divide(&self, other: &Self) -> Self {
+        (*self).divide_owned(other)
+    }
+
+    fn scale(&self, factor: f64) -> Self {
+        (*self).scale_owned(factor)
+    }
+
+    fn exp(&self) -> Self {
+        (*self).exp_owned()
+    }
+
+    fn log(&self) -> Result<Self> {
+        (*self).log_owned()
+    }
+
+    // `sin_outer` and `cos_outer`'s sequences; a tape that reads either is never made a program
+    // (the `f64` carrier may take the pair from one fused call).
+    fn sin(&self) -> Self {
+        let x = self.0.value;
+        let sine = x.host(HostFunction::Sin);
+        Self(
+            self.0
+                .compose1_owned(sine, x.host(HostFunction::Cos), -sine),
+        )
+    }
+
+    fn cos(&self) -> Self {
+        let x = self.0.value;
+        let cosine = x.host(HostFunction::Cos);
+        Self(
+            self.0
+                .compose1_owned(cosine, -x.host(HostFunction::Sin), -cosine),
+        )
+    }
+
+    fn asin(&self) -> Result<Self> {
+        self.outer(OuterRule::Asin)
+    }
+
+    fn atan(&self) -> Self {
+        self.outer(OuterRule::Atan)
+            .expect("atan has a value everywhere")
+    }
+
+    fn sqrt(&self) -> Result<Self> {
+        if !self.0.value.host_test(HostTest::EvenBinaryScaleIsOne).all() {
+            return crate::binary_scale::unary_in_binary_units(
+                self,
+                crate::binary_scale::Unary::Sqrt,
+            )
+            .expect("outside the margin a square root is taken in binary units");
+        }
+        self.outer(OuterRule::Sqrt)
+    }
+
+    fn abs(&self) -> Self {
+        self.outer(OuterRule::Abs)
+            .expect("abs has a value everywhere")
+    }
+
+    fn lgamma(&self) -> Result<Self> {
+        self.gamma(OuterRule::Lgamma, crate::binary_scale::Unary::Lgamma)
+    }
+
+    fn digamma(&self) -> Result<Self> {
+        self.gamma(OuterRule::Digamma, crate::binary_scale::Unary::Digamma)
+    }
+
+    fn special_unary(&self, op: SpecialUnary) -> Result<Self> {
+        if op == SpecialUnary::Trigamma {
+            return self.gamma(OuterRule::Special(op), crate::binary_scale::Unary::Trigamma);
+        }
+        self.outer(OuterRule::Special(op))
+    }
+
+    fn min(&self, other: &Self) -> Self {
+        if self.0.value.less_than(other.0.value).all() {
+            *self
+        } else if other.0.value.less_than(self.0.value).all() {
+            *other
+        } else {
+            self.add(other).scale(0.5)
+        }
+    }
+
+    fn max(&self, other: &Self) -> Self {
+        if other.0.value.less_than(self.0.value).all() {
+            *self
+        } else if self.0.value.less_than(other.0.value).all() {
+            *other
+        } else {
+            self.add(other).scale(0.5)
+        }
+    }
+
+    fn is_finite(&self) -> bool {
+        self.0.jet_is_finite().all()
+    }
+
+    fn derivative_order(&self) -> usize {
+        2
+    }
+
+    fn has_derivatives(&self) -> bool {
+        let zero: Recorded = LaneScalar::splat(0.0);
+        let mut none = <Recorded as LaneScalar>::Mask::splat(true);
+        for derivative in self
+            .0
+            .gradient
+            .iter()
+            .chain(self.0.hessian.iter().flatten())
+        {
+            none = none.and(derivative.equals(zero));
+        }
+        !none.all()
+    }
+
+    fn add_owned(self, other: &Self) -> Self {
+        Self(self.0.jet_add(&other.0))
+    }
+
+    fn subtract_owned(self, other: &Self) -> Self {
+        Self(self.0.jet_subtract(&other.0))
+    }
+
+    fn multiply_owned(self, other: &Self) -> Self {
+        Self(self.0.jet_multiply(&other.0))
+    }
+
+    fn divide_owned(self, other: &Self) -> Self {
+        Self(self.0.jet_divide(&other.0))
+    }
+
+    fn scale_owned(self, factor: f64) -> Self {
+        Self(self.0.jet_scale(LaneScalar::splat(factor)))
+    }
+
+    fn exp_owned(self) -> Self {
+        Self(self.0.jet_exp())
+    }
+
+    fn log_owned(self) -> Result<Self> {
+        if self.0.value.at_most(LaneScalar::splat(0.0)).all() {
+            return Err(crate::log_of_a_non_positive_value());
+        }
+        Ok(Self(self.0.jet_log()))
+    }
+
+    // As [`RecordedTapeJet::pow_owned`].
+    fn pow_owned(self, exponent: Self) -> Result<Self> {
+        let zero: Recorded = LaneScalar::splat(0.0);
+        if zero.less_than(self.0.value).all() {
+            return Ok(exponent.multiply_owned(&self.log()?).exp_owned());
+        }
+        crate::pow_dual(self, exponent)
+    }
+
+    fn comparison_holds(comparison: crate::SelectComparison, lhs: &Self, rhs: &Self) -> bool {
+        match comparison {
+            crate::SelectComparison::Eq => lhs.0.value.equals(rhs.0.value),
+            crate::SelectComparison::Gt => rhs.0.value.less_than(lhs.0.value),
+            crate::SelectComparison::Ge => rhs.0.value.at_most(lhs.0.value),
+        }
+        .all()
+    }
+
+    fn magnitude_at_least(&self, bound: f64) -> bool {
+        let bound: Recorded = LaneScalar::splat(bound);
+        bound.at_most(self.0.value.abs()).all()
+    }
+
+    fn add_scalar_owned(mut self, c: f64) -> Self {
+        self.0.value += LaneScalar::splat(c);
+        self
+    }
+
+    fn is_positive_zero(&self) -> bool {
+        let mut all = self.0.value.is_positive_zero();
+        for derivative in self
+            .0
+            .gradient
+            .iter()
+            .chain(self.0.hessian.iter().flatten())
+        {
+            all = all.and(derivative.is_positive_zero());
+        }
+        all.all()
+    }
+
+    fn add_positive_zero_owned(self) -> Self {
+        Self(self.0.jet_add_positive_zero())
+    }
+}
+
 /// The lane forms of the two carriers: `L` evaluations side by side, each lane the scalar
 /// carrier's arithmetic (`lanes_match_the_scalar_carrier_bit_for_bit`).
 macro_rules! lane_carrier {

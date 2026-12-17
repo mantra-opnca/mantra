@@ -103,8 +103,8 @@ pub fn log_standard_normal_cdf_with_mills(z: f64) -> (f64, f64) {
 }
 pub use flat_square::FlatSquare;
 pub use higher_order_dual::{
-    with_graded_literals, with_theta_linear_literals, GradingPolicy, HigherOrderDual,
-    HigherOrderShape,
+    literal_shapes, with_graded_literals, with_theta_linear_literals, GradingPolicy,
+    HigherOrderDual, HigherOrderShape, LiteralShapes,
 };
 pub use network_fusion::NetworkFusion;
 pub use tensor::{
@@ -12502,6 +12502,15 @@ matrix_exponential_values family instead (see issue #37)"
         }
     }
 
+    /// Whether a `generic_ode` tape calls a network: the higher-order walk fuses such calls
+    /// ([`NetworkFusion`]).
+    pub fn ode_tape_has_network_calls(&self) -> bool {
+        match &self.kernel {
+            CompiledComponent::GenericOde(kernel) => !kernel.tape.network_calls.is_empty(),
+            _ => false,
+        }
+    }
+
     /// Whether a `generic_ode` tape contains a `sin`, `cos` or `tan` op. Those compute the sine and cosine of one argument in
     /// one function, which a fused `sincos` can round differently from the stand-alone calls depending on how the optimizer
     /// inlined the carrier (see `fixed_jet::sin_cos_apart`), so a caller that must reproduce another carrier's bits exactly keeps
@@ -12590,7 +12599,54 @@ matrix_exponential_values family instead (see issue #37)"
                 "ode_tape_record requires a generic_ode component".into(),
             ));
         };
-        record_tape(&kernel.tape, width, fixed, random, state)
+        record_tape(&kernel.tape, 1, width, fixed, random, state)
+    }
+
+    /// [`Self::ode_tape_record`] over the second-order fixed carrier: a leaf is its value, its
+    /// `width` derivatives and its `width * width` second derivatives (both triangles, row by
+    /// row, as `SecondOrderFixed` stores them), and so is each compartment's output.
+    pub fn ode_tape_record_second_order(
+        &self,
+        width: usize,
+        fixed: &[f64],
+        random: &[f64],
+        state: &[f64],
+    ) -> std::result::Result<
+        (lanes::recorded::ScalarProgram, Vec<f64>),
+        lanes::recorded::RecordingRefusal,
+    > {
+        use lanes::recorded::RecordingRefusal;
+        let CompiledComponent::GenericOde(kernel) = &self.kernel else {
+            return Err(RecordingRefusal::Source(
+                "ode_tape_record_second_order requires a generic_ode component".into(),
+            ));
+        };
+        record_tape(&kernel.tape, 2, width, fixed, random, state)
+    }
+
+    /// [`Self::ode_tape_record`] over the third- and fourth-order carrier ([`HigherOrderDual`]),
+    /// whose leaves differ in order and gradings: `shapes` gives each leaf's, for the fixed
+    /// leaves, the random effects and the states in [`Self::ode_tape_leaf_ids`]'s order, and
+    /// `entries` their entries one after another ([`HigherOrderDual::push_entries`]). The
+    /// recording is made under this thread's literal shapes ([`with_graded_literals`]), as the
+    /// walk it records builds its constants. Returns the program, whose outputs are each
+    /// compartment's derivative's entries one after another, and those derivatives' shapes.
+    /// A tape with network calls is refused: the walk the solves take fuses them
+    /// ([`NetworkFusion`]).
+    pub fn ode_tape_record_higher_order(
+        &self,
+        shapes: &[HigherOrderShape],
+        entries: &[f64],
+    ) -> std::result::Result<
+        (lanes::recorded::ScalarProgram, Vec<HigherOrderShape>),
+        lanes::recorded::RecordingRefusal,
+    > {
+        let CompiledComponent::GenericOde(kernel) = &self.kernel else {
+            return Err(lanes::recorded::RecordingRefusal::Source(
+                "ode_tape_record_higher_order requires a generic_ode component".into(),
+            ));
+        };
+        record_tape_higher_order(&kernel.tape, shapes, entries)
     }
 
     /// What compilation proved about a `generic_ode` component's dependence on its state (issue
@@ -15338,9 +15394,84 @@ impl GenericOdeTape {
     }
 }
 
-/// [`ExecutableModelPlan::ode_tape_record`] of a tape.
+/// [`ExecutableModelPlan::ode_tape_record_higher_order`] of a tape.
+fn record_tape_higher_order(
+    tape: &GenericOdeTape,
+    shapes: &[HigherOrderShape],
+    entries: &[f64],
+) -> std::result::Result<
+    (lanes::recorded::ScalarProgram, Vec<HigherOrderShape>),
+    lanes::recorded::RecordingRefusal,
+> {
+    use higher_order_dual::RecordedHigherOrderTapeJet;
+    use lanes::recorded::{record, refuse_recording, Recorded, RecordingRefusal};
+    if !tape.network_calls.is_empty() {
+        return Err(RecordingRefusal::Source(
+            "a tape with network calls is walked fused".into(),
+        ));
+    }
+    let counts = [
+        tape.fixed_leaves.len(),
+        tape.random_leaves.len(),
+        tape.state_leaves.len(),
+    ];
+    let expected: usize = shapes.iter().map(HigherOrderShape::entries).sum();
+    if shapes.len() != counts.iter().sum::<usize>() || entries.len() != expected {
+        return Err(RecordingRefusal::Source(format!(
+            "{} leaves of {} entries were given where the tape reads {} leaves",
+            shapes.len(),
+            entries.len(),
+            counts.iter().sum::<usize>()
+        )));
+    }
+    let dimension = shapes.first().map_or(0, |shape| shape.dimension);
+    let returned = std::cell::RefCell::new(Vec::new());
+    let (program, _) = record(entries, |numbers: &[Recorded]| {
+        let mut first = 0;
+        let mut leaves = shapes.iter().map(|shape| {
+            let leaf =
+                RecordedHigherOrderTapeJet(HigherOrderDual::from_entries(shape, &numbers[first..]));
+            first += shape.entries();
+            leaf
+        });
+        let [fixed, random, state] =
+            counts.map(|count| leaves.by_ref().take(count).collect::<Vec<_>>());
+        let mut scratch =
+            vec![<RecordedHigherOrderTapeJet as DualNumber>::constant(0.0, 0); tape.ops.len()];
+        if let Err(error) = execute_tape_ops_in_range(
+            &tape.ops,
+            &tape.select_branch_starts,
+            0..tape.ops.len(),
+            None,
+            dimension,
+            TapeLeaves::Slices {
+                fixed: &fixed,
+                random: &random,
+                state: &state,
+            },
+            &mut scratch,
+            &mut run_every_op,
+        ) {
+            refuse_recording(error.to_string());
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        let mut shapes = Vec::new();
+        for &slot in &tape.output_slot {
+            shapes.push(scratch[slot].0.shape());
+            scratch[slot].0.push_entries(&mut out);
+        }
+        *returned.borrow_mut() = shapes;
+        out
+    })?;
+    Ok((program, returned.into_inner()))
+}
+
+/// [`ExecutableModelPlan::ode_tape_record`] of a tape, over the first-order (`order` 1) or the
+/// second-order (`order` 2) fixed carrier.
 fn record_tape(
     tape: &GenericOdeTape,
+    order: u8,
     width: usize,
     fixed: &[f64],
     random: &[f64],
@@ -15349,9 +15480,13 @@ fn record_tape(
     (lanes::recorded::ScalarProgram, Vec<f64>),
     lanes::recorded::RecordingRefusal,
 > {
-    use fixed_jet::RecordedTapeJet;
+    use fixed_jet::{RecordedSecondOrderTapeJet, RecordedTapeJet};
     use lanes::recorded::{record, refuse_recording, Recorded, RecordingRefusal};
-    let entries = width + 1;
+    let entries = if order == 2 {
+        1 + width + width * width
+    } else {
+        width + 1
+    };
     let counts = [
         tape.fixed_leaves.len(),
         tape.random_leaves.len(),
@@ -15406,13 +15541,60 @@ fn record_tape(
             })
             .collect()
     }
+    fn walk_second_order<const N: usize>(
+        tape: &GenericOdeTape,
+        counts: [usize; 3],
+        inputs: &[Recorded],
+    ) -> Vec<Recorded> {
+        // `as_chunks` needs an expression in a const argument, which is not stable.
+        #[allow(clippy::chunks_exact_to_as_chunks)]
+        let mut leaves = inputs.chunks_exact(1 + N + N * N).map(|leaf| {
+            RecordedSecondOrderTapeJet::<N>(SecondOrderFixed {
+                value: leaf[0],
+                gradient: std::array::from_fn(|i| leaf[1 + i]),
+                hessian: std::array::from_fn(|i| std::array::from_fn(|j| leaf[1 + N + i * N + j])),
+            })
+        });
+        let [fixed, random, state] =
+            counts.map(|count| leaves.by_ref().take(count).collect::<Vec<_>>());
+        let mut scratch =
+            vec![<RecordedSecondOrderTapeJet<N> as DualNumber>::constant(0.0, N); tape.ops.len()];
+        if let Err(error) = execute_tape_ops_in_range(
+            &tape.ops,
+            &tape.select_branch_starts,
+            0..tape.ops.len(),
+            None,
+            N,
+            TapeLeaves::Slices {
+                fixed: &fixed,
+                random: &random,
+                state: &state,
+            },
+            &mut scratch,
+            &mut run_every_op,
+        ) {
+            refuse_recording(error.to_string());
+            return Vec::new();
+        }
+        tape.output_slot
+            .iter()
+            .flat_map(|&slot| {
+                let jet = scratch[slot].0;
+                std::iter::once(jet.value)
+                    .chain(jet.gradient)
+                    .chain(jet.hessian.into_iter().flatten())
+            })
+            .collect()
+    }
     let inputs = [fixed, random, state].concat();
     macro_rules! at_width {
         ($($n:literal)*) => {
-            match width {
-                $($n => record(&inputs, |inputs| walk::<$n>(tape, counts, inputs)),)*
+            match (order, width) {
+                $((1, $n) => record(&inputs, |inputs| walk::<$n>(tape, counts, inputs)),)*
+                $((2, $n) => record(&inputs, |inputs| walk_second_order::<$n>(tape, counts, inputs)),)*
                 _ => Err(RecordingRefusal::Source(format!(
-                    "{width} derivative coordinates exceed the widest recorded carrier"
+                    "{width} derivative coordinates at order {order} exceed the widest recorded \
+carrier"
                 ))),
             }
         };

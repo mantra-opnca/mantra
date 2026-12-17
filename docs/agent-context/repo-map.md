@@ -51,13 +51,18 @@ crates/
                        `ProgramRefusal`); `step_program`, `staging` and `compiled` are the recorded
                        one-compartment step, its two stages and the driver a `ProgramBackend` runs
                        (`tape_program`: a `generic_ode` tape run as its recorded program inside
-                       a solve, for work run in a `TapePrograms`; nothing installs one)
+                       a solve, for work run in a `TapePrograms`, at first and second order;
+                       `higher_order_steps` and `higher_order_tapes`: the third- and fourth-order
+                       closed-form steps and tapes, compiled on a background thread once a process
+                       installs a back end; the `mantra` binary installs both)
   mantra-kernel-jit    optional (#425, research): recorded scalar programs compiled by Cranelift
                        (`CompiledProgram`, the `Cranelift` back end of the engine's kernel programs),
                        held to the interpreter's bits. The only crate with a code generator among its
-                       dependencies; nothing `mantra-api`, the default `mantra` binary or the R
-                       package reaches depends on it (`check_optional_backends.py`, in `just check`).
-                       Nothing dispatches to it; `validation/kernel_program/` is its measurement
+                       dependencies; nothing `mantra-api`, `mantra-cli`'s library or the R package
+                       reaches depends on it (`check_optional_backends.py`, in `just check`). The
+                       `mantra` binary links it (default feature `kernel-jit`) and runs it wherever it
+                       holds the engine's bits; `MANTRA_KERNEL_JIT=off|stats`. Its heavy tests hold
+                       every order to the walk's bits; `validation/kernel_program/` is its measurement
   mantra-reference     independent scientific oracles; shares contracts, not algorithms;
                        `marginal_information.rs` (#53) is the exact marginal's value, score and observed
                        information over any stacked latent vector, by quadrature and by importance sampling

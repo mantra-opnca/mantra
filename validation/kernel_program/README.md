@@ -28,8 +28,9 @@ The short answer, for the stepped closed-form kernels:
 - **Generated code works, holds the bits, and is slower here.** `mantra-kernel-jit` compiles the
   engine's step, recorded from its one generic source, with Cranelift. A pass stepped by that
   machine code is faster than the per-subject functions and slower than the fused program at
-  every operation on this workload. It stays an optional crate, measured, with nothing
-  dispatching to it.
+  every operation on this workload, so nothing dispatches to it there. Where no fused program
+  reaches (the third- and fourth-order steps, `generic_ode` tapes at every order), the `mantra`
+  binary runs compiled code wherever it holds the bits; the library and R never link it.
 
 ## What was measured
 
@@ -319,8 +320,12 @@ Before this work the value-only and run solves walked the tape through leaves ke
 they now hold them as slices (`IndexedLeaves`), with no program in force too. That change is in
 the "tape walked" column and was not timed apart in a recorded run.
 
-Nothing in the supported library installs a `TapePrograms`: these are the measurements a
-dispatch decision would rest on.
+These are the measurements the dispatch rests on: since the recorded runs the `mantra` binary runs
+every command inside a `TapePrograms` with the Cranelift back end, and records the second-order
+solves' tapes (the mode search's) and the third- and fourth-order closures' tapes
+(`higher_order_tapes`, compiled on a background thread) too. `mantra-kernel-jit`'s heavy tests
+`tape_solves` and `higher_order_tapes` hold every order to the walk's bits. The supported library
+installs none.
 
 ## What dispatches to a program
 
@@ -332,18 +337,27 @@ before the programs). Since the recorded runs, the conditional sampler's sweeps 
 gradient runs each subject's first-order pass through its program, kept across the target's
 states; `a_sweep_through_the_value_program_is_the_sweep_through_the_function` and
 `the_gradient_through_a_kept_program_is_the_per_subject_gradient_to_the_bit` hold them to the
-per-subject functions. Every other caller is unchanged, and nothing dispatches to compiled steps.
+per-subject functions. So do every pass of a conditional-mode search (`SubjectModeSensitivities`)
+and every first-order sensitivity read (`simulate_subject_with_sensitivities`), held by
+`crates/mantra-engine/tests/kernel_program.rs`. In the `mantra` binary the fourth- and
+third-order closed-form steps run compiled (`higher_order_steps`), held to the engine's bits by
+`mantra-kernel-jit`'s `higher_order_steps` test under dense and graded literals. Compiled steps at
+first and second order are dispatched nowhere.
 
 ## What this study did not do
 
 - The dose-history kernels have no program: they have no lane step to run.
 - A `generic_ode` tape as one program over all of its arms (selections in place of guards), and
   a solve's Jacobian and sensitivity products formed in generated code.
-- Compiled steps for the other three stepped kernels. The recording and the back end are not
-  specific to a kernel; the driver and `step_program` are the one-compartment kernel's.
+- Compiled first- and second-order steps for the other three stepped kernels. The recording and
+  the back end are not specific to a kernel; the driver and `step_program` are the
+  one-compartment kernel's.
+- Programs for a tape with trigonometry, or, at third and fourth order, with network calls (a
+  neural ODE's walk is fused there); both are walked. A fourth-order program wider than
+  `MAX_OPERATIONS` closes its key and is walked.
 - A whole pass as one compiled function, and vector instructions from the lane form of the
   step. Either would remove part of what the compiled step loses on a recurring interval.
-- The fourth-order closure and device source.
+- Device source.
 
 ## Reproducing
 

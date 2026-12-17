@@ -10326,6 +10326,8 @@ struct FixedWidthRhs<const N: usize> {
     /// The compartment each entry of `state` is the leaf of.
     state_compartment: Vec<usize>,
     scratch: RefCell<Vec<SecondOrderFixed<N>>>,
+    /// The tape as a recorded program, where a back end is installed (issue #425).
+    program: RefCell<Option<crate::kernel_program::tape_program::TapeProgram>>,
 }
 
 impl<const N: usize> FixedWidthRhs<N> {
@@ -10371,7 +10373,54 @@ impl<const N: usize> FixedWidthRhs<N> {
             ]),
             state_compartment,
             scratch: RefCell::new(Vec::new()),
+            program: RefCell::new(
+                crate::kernel_program::tape_program::TapeProgram::second_order(plan, N),
+            ),
         })
+    }
+
+    /// The tape at the leaves as set, by its recorded program (issue #425), written where the
+    /// walk writes it; `false` where the walk must run.
+    fn run_in_program(
+        &self,
+        plan: &ExecutableModelPlan,
+        state: &[SecondOrderFixed<N>],
+        scratch: &mut Vec<SecondOrderFixed<N>>,
+    ) -> bool {
+        let mut program = self.program.borrow_mut();
+        let Some(program) = program.as_mut() else {
+            return false;
+        };
+        program.inputs.clear();
+        for leaf in self.fixed.iter().chain(&self.random).chain(state) {
+            program.inputs.push(leaf.value);
+            program.inputs.extend_from_slice(&leaf.gradient);
+            for row in &leaf.hessian {
+                program.inputs.extend_from_slice(row);
+            }
+        }
+        if !program.run(plan) {
+            return false;
+        }
+        if scratch.len() != program.slots {
+            *scratch = vec![SecondOrderFixed::<N>::constant(0.0, N); program.slots];
+        }
+        // `as_chunks` needs an expression in a const argument, which is not stable.
+        #[allow(clippy::chunks_exact_to_as_chunks)]
+        for (&slot, output) in program
+            .output_slots
+            .iter()
+            .zip(program.outputs.chunks_exact(1 + N + N * N))
+        {
+            scratch[slot] = SecondOrderFixed {
+                value: output[0],
+                gradient: std::array::from_fn(|i| output[1 + i]),
+                hessian: std::array::from_fn(|i| {
+                    std::array::from_fn(|j| output[1 + N + i * N + j])
+                }),
+            };
+        }
+        true
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -10396,9 +10445,10 @@ impl<const N: usize> FixedWidthRhs<N> {
             }
         }
         let mut scratch = self.scratch.borrow_mut();
-        let ok = plan
-            .ode_tape_forward_indexed(&self.fixed, &self.random, &state, &mut scratch)
-            .is_ok();
+        let ok = self.run_in_program(plan, &state, &mut scratch)
+            || plan
+                .ode_tape_forward_indexed(&self.fixed, &self.random, &state, &mut scratch)
+                .is_ok();
         if (0..x.len()).all(|i| x[i].is_finite()) {
             crate::step_trace::record_tape_evaluation((0..n).map(|i| x[i * chunk_len]), !ok);
         }
@@ -13732,6 +13782,13 @@ fn solve_ode_segment_higher_order(
     // right-hand side from the weights, which do not change within it.
     let rhs_fusion = RefCell::new(mantra_model::NetworkFusion::new());
     let rhs_smooth = smooth.clone();
+    // The tape as a compiled program where a back end is installed (issue #425); a smooth
+    // covariate's per-call leaves are walked.
+    let rhs_tape = RefCell::new(if smooth.is_empty() {
+        crate::kernel_program::higher_order_tapes::HigherOrderTape::for_plan(plan, fixed, random)
+    } else {
+        None
+    });
     // Reused across calls (the right-hand side runs on every solver step): the unpacked state,
     // the chunk and output buffers, and the two constant packings below.
     let rhs_state_map: RefCell<BTreeMap<SemanticId, HigherOrderDual>> =
@@ -13764,15 +13821,21 @@ fn solve_ode_segment_higher_order(
                     dimension,
                 ))
             };
-            let ok = tape_forward_fused(
-                &rhs_plan,
-                fixed_now.as_ref().unwrap_or(&rhs_fixed),
-                &rhs_random,
-                &state_map,
-                &mut scratch,
-                &mut rhs_fusion.borrow_mut(),
-            )
-            .is_ok();
+            let mut tape = rhs_tape.borrow_mut();
+            let programmed = match (&fixed_now, tape.as_mut()) {
+                (None, Some(tape)) => tape.run(&state_map),
+                _ => None,
+            };
+            let ok = programmed.is_some()
+                || tape_forward_fused(
+                    &rhs_plan,
+                    fixed_now.as_ref().unwrap_or(&rhs_fixed),
+                    &rhs_random,
+                    &state_map,
+                    &mut scratch,
+                    &mut rhs_fusion.borrow_mut(),
+                )
+                .is_ok();
             // Issue #93: state-independent, so never touched by the Jacobian probes below (see
             // `solve_ode_segment_second_order`'s identical reasoning); a domain violation inside
             // `transit_input_rate` propagates as NaN, matching `ode_tape_forward`'s own convention.
@@ -13794,11 +13857,12 @@ fn solve_ode_segment_higher_order(
             };
             let mut packed = rhs_packed.borrow_mut();
             for i in 0..n {
-                match if ok {
-                    rhs_plan.ode_tape_compartment(&scratch, i).ok()
-                } else {
-                    None
-                } {
+                let derivative = match programmed {
+                    Some(derivatives) => derivatives.get(i),
+                    None if ok => rhs_plan.ode_tape_compartment(&scratch, i).ok(),
+                    None => None,
+                };
+                match derivative {
                     Some(derivative) => rhs_index.pack_into(derivative, &mut packed),
                     None => packed.copy_from_slice(&nan_packed),
                 }
@@ -14158,6 +14222,10 @@ fn solve_ode_run_higher_order(
     // What this solve decided about the tape's network calls (issue #103), decided on the first
     // right-hand side from the weights, which do not change within it.
     let rhs_fusion = RefCell::new(mantra_model::NetworkFusion::new());
+    // See the first higher-order right-hand side's.
+    let rhs_tape = RefCell::new(
+        crate::kernel_program::higher_order_tapes::HigherOrderTape::for_plan(plan, fixed, random),
+    );
     // See the first higher-order right-hand side's identical reuse.
     let rhs_state_map: RefCell<BTreeMap<SemanticId, HigherOrderDual>> =
         RefCell::new(BTreeMap::new());
@@ -14176,22 +14244,26 @@ fn solve_ode_run_higher_order(
                 x,
             );
             let mut scratch = rhs_scratch.borrow_mut();
-            let ok = tape_forward_fused(
-                &rhs_plan,
-                &rhs_fixed,
-                &rhs_random,
-                &state_map,
-                &mut scratch,
-                &mut rhs_fusion.borrow_mut(),
-            )
-            .is_ok();
+            let mut tape = rhs_tape.borrow_mut();
+            let programmed = tape.as_mut().and_then(|tape| tape.run(&state_map));
+            let ok = programmed.is_some()
+                || tape_forward_fused(
+                    &rhs_plan,
+                    &rhs_fixed,
+                    &rhs_random,
+                    &state_map,
+                    &mut scratch,
+                    &mut rhs_fusion.borrow_mut(),
+                )
+                .is_ok();
             let mut packed = rhs_packed.borrow_mut();
             for i in 0..n {
-                match if ok {
-                    rhs_plan.ode_tape_compartment(&scratch, i).ok()
-                } else {
-                    None
-                } {
+                let derivative = match programmed {
+                    Some(derivatives) => derivatives.get(i),
+                    None if ok => rhs_plan.ode_tape_compartment(&scratch, i).ok(),
+                    None => None,
+                };
+                match derivative {
                     Some(derivative) => rhs_index.pack_into(derivative, &mut packed),
                     None => packed.copy_from_slice(&nan_packed),
                 }

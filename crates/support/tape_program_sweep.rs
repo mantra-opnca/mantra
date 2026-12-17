@@ -69,6 +69,9 @@ struct Point {
     predictions: Result<Vec<u64>, String>,
     first_order: Result<(u64, Vec<u64>), String>,
     second_order: Result<(u64, Vec<u64>, Vec<u64>), String>,
+    /// The eta-only second-order pass the conditional-mode search reads (the fixed-width
+    /// second-order carrier), every field in its `Debug` form.
+    mode: String,
 }
 
 /// One solve to compare: a plan, the plan bound to the subject's covariates, the subject and an
@@ -159,6 +162,13 @@ fn points(jobs: &[Job], threads: usize) -> Vec<Point> {
                     (nll.to_bits(), bits(&gradient), bits(&hessian.concat()))
                 })
                 .map_err(text),
+                mode: format!(
+                    "{:?}",
+                    mantra_engine::simulate_subject_with_second_order_sensitivities(
+                        bound, subject, eta, solver,
+                    )
+                    .map_err(text)
+                ),
             }
         })
     })
@@ -189,11 +199,18 @@ pub fn sweep(backend: Arc<dyn ProgramBackend>) {
         }
         eprintln!(
             "{threads} workers: {} points, {scored} with a gradient; {} programs, {} tape \
-evaluations in a program, {} walked",
+evaluations in a program ({} second order), {} walked",
             walked.len(),
             statistics.programs,
             statistics.in_program,
+            statistics.second_order_in_program,
             statistics.walked
+        );
+        // The second-order closures' programs ran: the mode pass is a fixed-width solve.
+        assert!(
+            statistics.second_order_in_program >= 100_000,
+            "{} second-order evaluations in a program",
+            statistics.second_order_in_program
         );
         // Packages that hold one tape share its programs, so there are fewer programs than
         // packages; two workers that meet one branch together may each make it.

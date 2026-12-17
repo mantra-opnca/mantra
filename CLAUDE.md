@@ -80,7 +80,7 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
 - The first-order path's cost work (#341, #362, `docs/execution-contract.md`) changes cost, never
   bits; `first_order_allocations` holds a sampler gradient's allocation count. So do kernel
   programs (#425, research, `kernel_program.rs`): one subject at many latent vectors, refused by name;
-  compiled steps (`mantra-kernel-jit`) hold the same bits and are dispatched nowhere.
+  compiled code (`mantra-kernel-jit`) holds the same bits and runs only in the `mantra` binary.
 
 Analysis requests and research capabilities:
 

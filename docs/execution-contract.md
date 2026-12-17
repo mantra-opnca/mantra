@@ -289,8 +289,11 @@ of it is in a model package, a hash or a result.
   E-step and the Louis information); `FirstOrderProgram` in the posterior sampler's gradient
   (`mantra_information::subject_moving_joint_gradient_in_program`, each subject's program kept
   across a target's states, since it reads the plan's structure and the subject's records and no
-  parameter value), where no lanes are asked for. Each is the per-subject function bit for bit
-  and error for error.
+  parameter value), where no lanes are asked for; `SubjectModeSensitivities` in every pass of a
+  conditional-mode search (`evaluate_subject_from_one_start`, the observation term's gradient and
+  Hessian), and `simulate_subject_with_sensitivities` for every first-order sensitivity read
+  (diagnostics, the information operators, the prior-moment law, QSP's weighted residual cost).
+  Each is the per-subject function bit for bit and error for error.
 - **A gradient read alone takes the third-order closure.** A fitter that reads no closure
   curvature where it takes a gradient (`bfgs`, `lbfgs`, `euclidean`, `fisher`, `rbfgs`; natural
   gradient reads the diagonal curvature and declares it, `FitRunContext::reads_curvature_beside_gradient`)
@@ -314,8 +317,10 @@ every package of the repository to the per-subject functions' bits.
 ### Generated code for a step (issue #425)
 
 The same issue asks whether native code generated at run time should replace the fused pass. It
-was built, holds the engine's bits, and is slower than the fused pass for these kernels, so
-nothing dispatches to it. What exists:
+was built and holds the engine's bits. For the first- and second-order closed-form passes it is
+slower than the fused pass, so nothing dispatches to it there; the fourth- and third-order steps
+and the `generic_ode` tapes, which the fused pass does not reach, run compiled in the `mantra`
+binary (below, "In the binary"). What exists:
 
 - **A recording** (`mantra_model::lanes::recorded`): a `LaneScalar` that carries a value and
   writes the operations performed on it as a flat `ScalarProgram`, a host branch becoming a
@@ -344,8 +349,9 @@ nothing dispatches to it. What exists:
   it is not what a CPU pass should run.
 
 `mantra-kernel-jit` is the one crate with a code generator among its dependencies. No crate the
-supported library surface reaches depends on it, nor does the default `mantra` binary or the R
-package, and `just check` holds that (`validation/scripts/check_optional_backends.py`). It is the
+supported library surface reaches depends on it, nor does `mantra-cli`'s library or the R
+package; only the `mantra` binary links it, through `mantra-cli`'s default `kernel-jit` feature.
+`just check` holds that (`validation/scripts/check_optional_backends.py`). It is the
 back end for a program that is not known when MANTRA is compiled, a `generic_ode` right-hand side
 first; for the closed-form kernels the fused pass is the answer.
 
@@ -366,11 +372,32 @@ A `generic_ode` tape is that case, and it is recorded the same way:
 - **The leaves as slices.** The value-only and run solves hold the tape's leaves by index
   (`IndexedLeaves`, as the sensitivity solve has since #411) with or without a program.
 
+- **Second order.** A mode search's second-order solve takes its tape from a program recorded on
+  `RecordedSecondOrderTapeJet<N>` (`ode_tape_record_second_order`, up to width eight), inside the
+  same `TapePrograms`.
+- **Third and fourth order** (`kernel_program::higher_order_tapes`): the Laplace closure's joint
+  pass records the walk on `RecordedHigherOrderTapeJet` (`ode_tape_record_higher_order`), keyed by
+  the tape, its leaves' shapes and the thread's literal shapes, and compiles it on one background
+  thread that a solve never waits for, as the higher-order steps do. A tape with network calls
+  (whose walk is fused) or a trigonometric function is walked, and so is a call under a smooth
+  covariate. A program larger than `MAX_OPERATIONS` closes its key.
+
 Compiled tapes hold the walk's bits on every `generic_ode` package of the repository and are
 faster in every solve that evaluates one (about 1.7x at the value and 1.25x at the first-order
-gradient over those packages); the interpreted program is slower at first order. Nothing in the
-supported library installs a `TapePrograms`. `validation/kernel_program/README.md`
-("`generic_ode` tapes") is the evidence.
+gradient over those packages); the interpreted program is slower at first order.
+`validation/kernel_program/README.md` ("`generic_ode` tapes") is the evidence, and
+`mantra-kernel-jit`'s `tape_solves`, `higher_order_steps` and `higher_order_tapes` tests hold every
+order to the walk's bits.
+
+### In the binary (issue #425)
+
+The `mantra` binary (feature `kernel-jit`, on by default in `mantra-cli`) installs Cranelift for
+the higher-order closed-form steps and the higher-order tapes, and runs every command inside a
+`TapePrograms` for the first- and second-order tapes, so a user runs compiled code wherever it
+holds the engine's bits without asking for it. Which calls ran compiled depends on timing; no
+result does. `MANTRA_KERNEL_JIT=off` runs the engine's own code alone and `MANTRA_KERNEL_JIT=stats`
+prints on stderr at exit what ran compiled. `mantra-api` and the R package never link the code
+generator (`check_optional_backends.py`).
 
 ## A `generic_ode` sensitivity solve's leaves (issue #411)
 
