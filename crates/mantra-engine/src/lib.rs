@@ -2218,8 +2218,12 @@ impl KernelDispatch for GenericOdeDispatch {
         // hand-rolled second/higher-order paths) and found this exact call site — value-only,
         // no need for `d(state)/d(theta)` at all — responsible for the majority of a fit's
         // total BDF step count.
-        let (fixed, random) = ode::seed_fixed_and_random(model, eta);
         if generic_ode_exponential::selected(model, generic_ode_solver) {
+            // Values only, so no tangent (issue #434): the exponential's scaling and every value
+            // it computes read the value parts alone, so these are the bits a first-order seed
+            // gives, without carrying and discarding a tangent per parameter and effect through
+            // every matrix product (about half of an `lbfgs` fit on `warfarin_ode_laplace`).
+            let (fixed, random) = model.seed_value(eta, None, None, None, &[]);
             return Ok(generic_ode_exponential::simulate_subject_forward(
                 model, subject, &fixed, &random, None,
             )?
@@ -2227,6 +2231,7 @@ impl KernelDispatch for GenericOdeDispatch {
             .map(|(prediction, _)| prediction)
             .collect());
         }
+        let (fixed, random) = ode::seed_fixed_and_random(model, eta);
         Ok(ode::simulate_subject_ode_forward(
             model,
             subject,
@@ -2255,8 +2260,9 @@ impl KernelDispatch for GenericOdeDispatch {
         // `state` leaf inside the ODE's own derivative/individual-parameter expressions resolve
         // exactly like any other id in the map — no change needed to `simulate_subject_ode_forward`
         // itself.
-        let (fixed, random) = ode::seed_fixed_and_random_with_group(model, eta, group);
         if generic_ode_exponential::selected(model, generic_ode_solver) {
+            // Values only, at no tangent width, as `simulate_subject` (issue #434).
+            let (fixed, random) = model.seed_value(eta, None, None, Some(group), &[]);
             return Ok(generic_ode_exponential::simulate_subject_forward(
                 model, subject, &fixed, &random, probes,
             )?
@@ -2264,6 +2270,7 @@ impl KernelDispatch for GenericOdeDispatch {
             .map(|(prediction, _)| prediction)
             .collect());
         }
+        let (fixed, random) = ode::seed_fixed_and_random_with_group(model, eta, group);
         Ok(ode::simulate_subject_ode_forward(
             model,
             subject,
