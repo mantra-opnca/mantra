@@ -1,12 +1,17 @@
 //! The gradient a fitter reads alone (issue #425): where no closure curvature is read at the
 //! same point, the `LaplaceContinuous` closure is taken without the log-determinant curvature
 //! (the third-order jet in place of the fourth-order one). That is a change of cost only: the
-//! gradient is the exact closure's bit for bit, and a numerically integrated plan, whose
-//! error-controlled steps depend on the jet's width, keeps the exact closure.
+//! gradient is the exact closure's bit for bit. A numerically integrated plan on the default
+//! higher-order method (`bdf`), whose error-controlled steps depend on the jet's width, keeps the
+//! exact closure; on `rodas4_jet`, which steps on the primal alone, it takes the narrower one
+//! too (issue #435).
 
 use crate::*;
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
-use mantra_model::{load_model_package, ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
+use mantra_model::{
+    load_model_package, ExecutableModelPlan, GenericOdeBackendChoice, GenericOdeSolverMethod,
+    MarginalApproximation, RuntimePolicy,
+};
 
 /// Every `fixtures/` model with an events file of the same stem, compiled, with its events.
 fn fixture_pairs() -> Vec<(String, ExecutableModelPlan, SegmentedPopulation)> {
@@ -36,17 +41,34 @@ fn fixture_pairs() -> Vec<(String, ExecutableModelPlan, SegmentedPopulation)> {
 
 #[test]
 fn gradient_alone_is_the_closure_gradient_to_the_bit() {
-    let policy = RuntimePolicy::default();
+    let pairs = fixture_pairs();
+    sweep(&pairs, &RuntimePolicy::default(), false);
+    let mut primal_steps = RuntimePolicy::default();
+    primal_steps.generic_ode_solver.higher_order = GenericOdeSolverMethod::Rodas4Jet;
+    sweep(&pairs, &primal_steps, true);
+    // Every `generic_ode` plan on the integrator, the affine ones too.
+    primal_steps.generic_ode_solver.backend = GenericOdeBackendChoice::Integrator;
+    sweep(&pairs, &primal_steps, true);
+}
+
+/// Every pair's gradient read alone against the exact closure's under `policy`, where an
+/// integrated plan takes the narrower closure exactly when `integrated_narrows`.
+fn sweep(
+    pairs: &[(String, ExecutableModelPlan, SegmentedPopulation)],
+    policy: &RuntimePolicy,
+    integrated_narrows: bool,
+) {
+    let policy = policy.clone();
     let laplace = MarginalApproximation::LaplaceContinuous;
     let (mut narrowed, mut integrated, mut both_refused) = (0, 0, 0);
-    for (stem, plan, population) in fixture_pairs() {
-        let Ok(base) = read_coordinates(&plan) else {
+    for (stem, plan, population) in pairs {
+        let Ok(base) = read_coordinates(plan) else {
             continue;
         };
         clear_closure_cache();
         let alone = crate::derivatives::full_gradient_for(
-            &plan,
-            &population,
+            plan,
+            population,
             &policy,
             laplace,
             &base,
@@ -58,7 +80,7 @@ fn gradient_alone_is_the_closure_gradient_to_the_bit() {
         let cached_after_alone =
             crate::derivatives::cached_closure(&base.to_vec(), laplace.resolve()).is_some();
         clear_closure_cache();
-        let exact = full_gradient(&plan, &population, &policy, laplace, &base, None, None);
+        let exact = full_gradient(plan, population, &policy, laplace, &base, None, None);
         match (alone, exact) {
             (Ok(alone), Ok(exact)) => {
                 let alone = alone.to_vec();
@@ -74,10 +96,17 @@ fn gradient_alone_is_the_closure_gradient_to_the_bit() {
                 let mixture = plan.population_mixture.is_some();
                 if plan.is_numerically_integrated(policy.generic_ode_solver.backend) {
                     integrated += 1;
-                    assert!(
-                        cached_after_alone || mixture,
-                        "{stem}: a numerically integrated plan takes the exact closure"
-                    );
+                    if integrated_narrows {
+                        assert!(
+                            !cached_after_alone || mixture,
+                            "{stem}: an integrated plan stepping on the primal takes the narrower closure"
+                        );
+                    } else {
+                        assert!(
+                            cached_after_alone || mixture,
+                            "{stem}: a numerically integrated plan takes the exact closure"
+                        );
+                    }
                 } else if !mixture {
                     narrowed += 1;
                     assert!(
@@ -107,5 +136,8 @@ fn gradient_alone_is_the_closure_gradient_to_the_bit() {
         integrated >= 1,
         "no numerically integrated plan was compared"
     );
-    eprintln!("narrowed {narrowed}, integrated {integrated}, both refused {both_refused}");
+    eprintln!(
+        "integrated plans narrowed: {integrated_narrows}; narrowed {narrowed}, integrated \
+{integrated}, both refused {both_refused}"
+    );
 }

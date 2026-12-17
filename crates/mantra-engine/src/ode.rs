@@ -5056,6 +5056,8 @@ struct IndexedLeaves {
     /// The coordinate of each entry of `random`, if it has one.
     random_coordinate: Vec<Option<usize>>,
     scratch: Vec<ForwardValue>,
+    /// The carriers' dimension, which a tape that reads no leaf cannot be asked for.
+    dimension: usize,
     /// The tape as a recorded program, where a back end is installed (issue #425).
     program: Option<crate::kernel_program::tape_program::TapeProgram>,
 }
@@ -5111,6 +5113,7 @@ impl IndexedLeaves {
             fixed_seed: Vec::new(),
             random_coordinate: Vec::new(),
             scratch: Vec::new(),
+            dimension,
             program: crate::kernel_program::tape_program::TapeProgram::for_plan(plan, dimension),
         })
     }
@@ -5189,7 +5192,13 @@ impl IndexedLeaves {
     ) -> bool {
         let ok = self.forward_in_program(plan)
             || plan
-                .ode_tape_forward_indexed(&self.fixed, &self.random, &self.state, &mut self.scratch)
+                .ode_tape_forward_indexed_at(
+                    &self.fixed,
+                    &self.random,
+                    &self.state,
+                    self.dimension,
+                    &mut self.scratch,
+                )
                 .is_ok();
         if crate::step_trace::is_watching()
             && (0..n).all(|i| x[i].is_finite() && tangent.is_none_or(|v| v[i].is_finite()))

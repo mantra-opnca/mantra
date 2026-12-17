@@ -301,9 +301,18 @@ of it is in a model package, a hash or a result.
   gradient-graded third-order jet in place of the fourth-order one (`mantra-fit`'s
   `derivatives::GradientUse`). The gradient reads only slots both jets compute by the same
   arithmetic, so it is the exact closure's bit for bit (`gradient_alone_is_the_closure_gradient_to_the_bit`,
-  every fixture). A numerically integrated plan keeps the fourth-order pass: the integrator's
-  error norm reads the whole jet, so a narrower jet takes other steps and its gradient moves at
-  the solver's tolerance (`4.6e-9` relative on the Michaelis-Menten `generic_ode` fixture). The
+  every fixture). A numerically integrated plan keeps the fourth-order pass under the default
+  higher-order stepper, `bdf`, whose error norm is taken over the widened state, derivative slots
+  included, so a narrower jet takes other steps and its gradient moves at the solver's tolerance
+  (`4.6e-9` relative on the Michaelis-Menten `generic_ode` fixture; issue #435). Under a declared
+  `rodas4_jet` higher-order stepper, which steps on the value alone, the two jets take the same
+  steps and the integrated plan takes the third-order closure too, bit for bit (the same test,
+  both backends); on `mm_oral_ode` that stepper costs 8x to 10x `bdf` at higher order, so it is
+  no speedup there. A gradient-only optimizer on an integrated plan reaches the closure only when
+  it is declared (`--laplace-gradient-backend full-implicit-closure`): `Auto` gives it the implicit
+  adjoint, which on `mm_oral_ode` (`lbfgs`, one thread) took 3.3 s against 7.9 s for the
+  fourth-order closure and 3.9 s for a third-order one under `bdf` with a value-only error norm
+  (bits moved), so no norm was changed (#435). The
   narrower closure's Hessian is not the exact one and never enters the closure cache. On the six
   FeRx cases an `lbfgs` fit is the same fit, from 1.1x (the bolus) to 3.2x (`two_cpt_iv`) faster;
   `mm_oral_ode`, integrated, is unchanged.

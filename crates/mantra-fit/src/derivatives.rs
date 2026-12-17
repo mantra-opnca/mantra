@@ -15,8 +15,8 @@ use mantra_information::{
     SubjectSensitivityMap,
 };
 use mantra_model::{
-    ExecutableModelPlan, LaplaceGradientBackend, LogDetHessianModel, MarginalApproximation,
-    RuntimePolicy,
+    ExecutableModelPlan, GenericOdeSolverMethod, LaplaceGradientBackend, LogDetHessianModel,
+    MarginalApproximation, RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 
@@ -109,16 +109,30 @@ pub(crate) enum GradientUse {
     BesideCurvature,
 }
 
+/// Whether a third- and a fourth-order pass of `candidate` take the same steps, so share every
+/// slot both compute (issues #425, #435). A plan that is not numerically integrated takes no
+/// error-controlled step. On the integrator, the default third/fourth-order method (`bdf`) steps
+/// on a norm over the whole augmented state, derivative slots included, so a jet of another
+/// width takes other steps and its gradient moves at the solver's tolerance (`4.6e-9` relative on
+/// the Michaelis-Menten `generic_ode` fixture). `rodas4_jet` steps on the primal alone
+/// (`rodas4_jet_stages`), which both jets compute by the same arithmetic. A gradient-only
+/// optimizer reaches this on an integrated plan only with the full closure declared: `Auto` gives
+/// it the implicit adjoint there (`crate::dispatch::resolve_gradient_backend`).
+fn steps_independent_of_jet_width(candidate: &ExecutableModelPlan, policy: &RuntimePolicy) -> bool {
+    let solver = &policy.generic_ode_solver;
+    !candidate.is_numerically_integrated(solver.backend)
+        || solver.higher_order == GenericOdeSolverMethod::Rodas4Jet
+}
+
 /// The `LaplaceContinuous` closure's gradient at `base` for a caller that reads `use_` (issue
-/// #425). Where the gradient is read alone, the plan is not numerically integrated and the
-/// policy asks for the exact log-determinant curvature, the closure is taken without that
-/// curvature: the third-order, gradient-graded jet in place of the fourth-order one. Its gradient
-/// is the exact closure's bit for bit there (`gradient_alone_is_the_closure_gradient_to_the_bit`),
-/// because the gradient reads only slots both jets compute by the same arithmetic. An error-
-/// controlled integrator steps on a norm over the whole jet, so a jet of another width takes
-/// other steps; a numerically integrated plan keeps the fourth-order pass. The narrower
-/// closure's Hessian is not the exact one, so it never enters `CLOSURE_CACHE`, where a curvature
-/// reader at the same point would find it; a point the cache holds is read from it.
+/// #425). Where the gradient is read alone, the pass's steps do not depend on its jet's width
+/// ([`steps_independent_of_jet_width`]) and the policy asks for the exact log-determinant
+/// curvature, the closure is taken without that curvature: the third-order, gradient-graded jet
+/// in place of the fourth-order one. Its gradient is the exact closure's bit for bit there
+/// (`gradient_alone_is_the_closure_gradient_to_the_bit`), because the gradient reads only slots
+/// both jets compute by the same arithmetic. The narrower closure's Hessian is not the exact one,
+/// so it never enters `CLOSURE_CACHE`, where a curvature reader at the same point would find it;
+/// a point the cache holds is read from it.
 fn laplace_closure_gradient(
     candidate: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -129,7 +143,7 @@ fn laplace_closure_gradient(
 ) -> Result<mantra_information::PopulationGradientDecomposition> {
     let alone = use_ == GradientUse::Alone
         && policy.logdet_hessian == LogDetHessianModel::Exact
-        && !candidate.is_numerically_integrated(policy.generic_ode_solver.backend);
+        && steps_independent_of_jet_width(candidate, policy);
     if alone {
         let approximation = MarginalApproximation::LaplaceContinuous.resolve();
         if let Some((gradient, _)) = cached_closure(&base.to_vec(), approximation) {

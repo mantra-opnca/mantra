@@ -11720,6 +11720,51 @@ mod tests {
         }
     }
 
+    /// Issue #435's sweep found it: a `generic_ode` tape that reads no leaf at all (the
+    /// hidden-Markov fixtures' clock, `A' = 1`) gave the walk no leaf to take the carriers'
+    /// dimension from, so on the integrator its constants carried no derivative slot and the
+    /// value solve's Jacobian read past the end of one. It evaluates on the integrator as it does
+    /// on the backend compilation chose.
+    #[test]
+    fn a_tape_that_reads_no_leaf_runs_on_the_integrator() {
+        for stem in [
+            "hidden_markov_fev1_emission_treatment",
+            "hidden_markov_shared_chain_bivariate",
+        ] {
+            let root = format!("{}/../../fixtures", env!("CARGO_MANIFEST_DIR"));
+            let model = mantra_model::load_model_package(
+                &std::fs::read(format!("{root}/{stem}.model.json")).unwrap(),
+            )
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+            let population = mantra_data::compile_event_document(
+                &mantra_data::load_event_document(
+                    &std::fs::read(format!("{root}/{stem}.events.json")).unwrap(),
+                )
+                .unwrap()
+                .document,
+            )
+            .unwrap();
+            let chosen = evaluate_population(&model, &population, &RuntimePolicy::default())
+                .unwrap()
+                .objective
+                .unwrap();
+            let mut integrated = RuntimePolicy::default();
+            integrated.generic_ode_solver.backend =
+                mantra_model::GenericOdeBackendChoice::Integrator;
+            let on_integrator = evaluate_population(&model, &population, &integrated)
+                .unwrap()
+                .objective
+                .unwrap();
+            assert!(
+                (on_integrator - chosen).abs() <= 1e-6 * chosen.abs().max(1.0),
+                "{stem}: {on_integrator} on the integrator, {chosen} as compiled"
+            );
+        }
+    }
+
     /// The oral fixture with its Omega rebuilt from a perturbed Cholesky factor: `scale`
     /// multiplies the whole factor, `log_l00_shift` is added to the log of its first diagonal
     /// entry and `l10_shift` to its `(1, 0)` entry.

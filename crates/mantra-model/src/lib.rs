@@ -12537,16 +12537,31 @@ matrix_exponential_values family instead (see issue #37)"
         state: &[T],
         scratch: &mut Vec<T>,
     ) -> Result<()> {
-        let CompiledComponent::GenericOde(kernel) = &self.kernel else {
-            return Err(MantraError::Unsupported(
-                "ode_tape_forward_indexed requires a generic_ode component".into(),
-            ));
-        };
         let dimension = fixed
             .first()
             .or_else(|| random.first())
             .or_else(|| state.first())
             .map_or(0, |value| value.dimension());
+        self.ode_tape_forward_indexed_at(fixed, random, state, dimension, scratch)
+    }
+
+    /// [`Self::ode_tape_forward_indexed`] with the carriers' dimension given: a tape that reads
+    /// no leaf at all (every derivative a constant, a hidden-Markov clock's `A' = 1`) has no
+    /// leaf to take it from, and its constants would carry no derivative slot where the caller
+    /// reads one.
+    pub fn ode_tape_forward_indexed_at<T: DualNumber>(
+        &self,
+        fixed: &[T],
+        random: &[T],
+        state: &[T],
+        dimension: usize,
+        scratch: &mut Vec<T>,
+    ) -> Result<()> {
+        let CompiledComponent::GenericOde(kernel) = &self.kernel else {
+            return Err(MantraError::Unsupported(
+                "ode_tape_forward_indexed requires a generic_ode component".into(),
+            ));
+        };
         let op_count = kernel.tape.ops.len();
         if scratch.len() != op_count {
             *scratch = vec![T::constant(0.0, dimension); op_count];
