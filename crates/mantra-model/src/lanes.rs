@@ -183,6 +183,14 @@ pub trait LaneScalar:
     fn is_positive_zero(self) -> Self::Mask;
     /// Each lane of `when_set` where the mask is set and of `otherwise` where it is not.
     fn select(mask: Self::Mask, when_set: Self, otherwise: Self) -> Self;
+    /// [`crate::binary_scale::binary_scale`] of each lane (issue #356): the power of two a
+    /// carrier divides a lane by before a rule whose terms would leave the normal numbers. A
+    /// recording carries it as a call of the program (issue #425) rather than a value host code
+    /// read.
+    #[inline]
+    fn binary_scale(self) -> Self {
+        Self::from_lanes(|lane| crate::binary_scale::binary_scale(self.lane(lane)))
+    }
 }
 
 impl LaneScalar for f64 {

@@ -14,10 +14,19 @@ path = "src/lib.rs"
 name = "mantra"
 path = "src/main.rs"
 
+# Issue #425: the binary links the Cranelift back end of the engine's kernel programs. A crate
+# that depends on this library (the R package, `mantra-tui`) turns the default off or never
+# installs it; `mantra-api` never reaches it (`validation/scripts/check_optional_backends.py`).
+[features]
+default = ["kernel-jit"]
+kernel-jit = ["dep:mantra-kernel-jit", "dep:mantra-engine"]
+
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
 mantra-api = { path = "../mantra-api" }
+mantra-engine = { path = "../mantra-engine", optional = true }
+mantra-kernel-jit = { path = "../mantra-kernel-jit", optional = true }
 mantra-document = { path = "../mantra-document" }
 mantra-sites = { path = "../mantra-sites" }
 mantra-types = { path = "../mantra-types" }

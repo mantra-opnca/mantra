@@ -214,7 +214,6 @@ impl CompiledProgram {
             b.switch_to_block(entry);
             b.seal_block(entry);
             let (inputs, outputs) = (b.block_params(entry)[0], b.block_params(entry)[1]);
-            let failed = b.create_block();
             let memory = MemFlags::trusted();
             // A truth value is an `i8` of 0 or 1.
             let mut values: Vec<Value> = Vec::with_capacity(program.ops.len());
@@ -224,7 +223,13 @@ impl CompiledProgram {
                     ScalarOp::Input(index) => {
                         b.ins().load(types::F64, memory, inputs, (index as i32) * 8)
                     }
-                    ScalarOp::Const(value) => b.ins().f64const(value),
+                    // From its bits through an integer register, not `f64const`: on aarch64
+                    // that is a PC-relative load from a constant pool, which reaches about
+                    // 1 MiB, and in a large program lies past that (Cranelift 0.127.4 panics in `MachBuffer`).
+                    ScalarOp::Const(value) => {
+                        let bits = b.ins().iconst(types::I64, value.to_bits() as i64);
+                        b.ins().bitcast(types::F64, MemFlags::new(), bits)
+                    }
                     ScalarOp::Add(x, y) => b.ins().fadd(at(x), at(y)),
                     ScalarOp::Sub(x, y) => b.ins().fsub(at(x), at(y)),
                     ScalarOp::Mul(x, y) => b.ins().fmul(at(x), at(y)),
@@ -253,7 +258,9 @@ impl CompiledProgram {
                     ScalarOp::IsFinite(x) => {
                         // `|x| < inf`, false for a NaN.
                         let magnitude = b.ins().fabs(at(x));
-                        let infinity = b.ins().f64const(f64::INFINITY);
+                        let infinity_bits =
+                            b.ins().iconst(types::I64, f64::INFINITY.to_bits() as i64);
+                        let infinity = b.ins().bitcast(types::F64, MemFlags::new(), infinity_bits);
                         b.ins().fcmp(FloatCC::LessThan, magnitude, infinity)
                     }
                     ScalarOp::IsPositiveZero(x) => {
@@ -269,7 +276,7 @@ impl CompiledProgram {
                         let call = match function {
                             HostFunction::Sin => b.ins().call(sin_ref, &[at(arg)]),
                             HostFunction::Cos => b.ins().call(cos_ref, &[at(arg)]),
-                            HostFunction::Outer { .. } => {
+                            HostFunction::BinaryScale | HostFunction::Outer { .. } => {
                                 let code = b.ins().iconst(types::I32, i64::from(function.code()));
                                 b.ins().call(host_value_ref, &[code, at(arg)])
                             }
@@ -285,13 +292,22 @@ impl CompiledProgram {
                     ScalarOp::And(x, y) => b.ins().band(at(x), at(y)),
                     ScalarOp::Or(x, y) => b.ins().bor(at(x), at(y)),
                     ScalarOp::Not(x) => b.ins().bxor_imm(at(x), 1),
+                    // Each guard returns through a block of its own placed right after it: a
+                    // conditional branch on aarch64 reaches about 1 MiB, and one shared failure
+                    // block at the end of a large program lies past that (Cranelift 0.127.4
+                    // panics in `MachBuffer` on such a branch).
                     ScalarOp::Guard { mask, expected } => {
                         let held = b.create_block();
+                        let stop = b.create_block();
                         if expected {
-                            b.ins().brif(at(mask), held, &[], failed, &[]);
+                            b.ins().brif(at(mask), held, &[], stop, &[]);
                         } else {
-                            b.ins().brif(at(mask), failed, &[], held, &[]);
+                            b.ins().brif(at(mask), stop, &[], held, &[]);
                         }
+                        b.switch_to_block(stop);
+                        b.seal_block(stop);
+                        let stopped = b.ins().iconst(types::I32, 0);
+                        b.ins().return_(&[stopped]);
                         b.switch_to_block(held);
                         b.seal_block(held);
                         // A guard has no value; its slot is never read.
@@ -306,10 +322,6 @@ impl CompiledProgram {
             }
             let done = b.ins().iconst(types::I32, 1);
             b.ins().return_(&[done]);
-            b.switch_to_block(failed);
-            b.seal_block(failed);
-            let stopped = b.ins().iconst(types::I32, 0);
-            b.ins().return_(&[stopped]);
             b.finalize();
         }
         module

@@ -7,8 +7,11 @@ by default, and the R package must build and behave the same without it. This ch
 
 - a crate other than `mantra-kernel-jit` names a `cranelift*` dependency, in any section;
 - `mantra-kernel-jit` is reachable through ordinary dependencies from `mantra-api` (any feature),
-  from `mantra-cli` with its default features, or from the R package's manifest with the features
-  it asks for.
+  from `mantra-cli`'s library with no default feature (what a dependent that turns them off
+  links), or from the R package's manifest with the features it asks for.
+
+The `mantra` binary itself links it through `mantra-cli`'s default `kernel-jit` feature and
+installs it at start (`src/main.rs`); every compiled step gives the engine's bits.
 
 A dev-dependency is not followed: it builds for a crate's own tests and reaches no dependent. An
 optional dependency counts where a feature that is on names it.
@@ -106,7 +109,7 @@ def check(root):
         if dependency.startswith(GENERATOR_PREFIX):
             problems.append(f"Cargo.toml: {dependency} is a workspace dependency; {FENCED} pins its own")
     roots = [("mantra-api (any feature)", "mantra-api", (), True, True),
-             ("mantra-cli (default features)", "mantra-cli", (), True, False)]
+             ("mantra-cli (no default features)", "mantra-cli", (), False, False)]
     r_manifest = root / R_MANIFEST
     if r_manifest.exists():
         manifests["mantra-r"] = tomllib.loads(r_manifest.read_text())
@@ -159,7 +162,7 @@ def main():
     problems = check(root)
     if problems:
         raise SystemExit("\n".join(problems))
-    print(f"optional back ends: {FENCED} is outside the supported library, the default binary and the R package")
+    print(f"optional back ends: {FENCED} is outside the supported library and the R package; only the mantra binary links it")
 
 
 if __name__ == "__main__":

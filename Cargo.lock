@@ -2016,6 +2016,8 @@ dependencies = [
  "libc",
  "mantra-api",
  "mantra-document",
+ "mantra-engine",
+ "mantra-kernel-jit",
  "mantra-reference",
  "mantra-sites",
  "mantra-types",

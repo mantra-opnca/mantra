@@ -104,6 +104,7 @@ pub fn log_standard_normal_cdf_with_mills(z: f64) -> (f64, f64) {
 pub use flat_square::FlatSquare;
 pub use higher_order_dual::{
     with_graded_literals, with_theta_linear_literals, GradingPolicy, HigherOrderDual,
+    HigherOrderShape,
 };
 pub use network_fusion::NetworkFusion;
 pub use tensor::{

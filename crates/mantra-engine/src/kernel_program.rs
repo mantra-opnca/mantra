@@ -22,6 +22,7 @@
 //! `JetAlgebra` is named by path here and not imported (see `mantra_model::lanes`).
 
 pub mod compiled;
+pub mod higher_order_steps;
 pub mod staging;
 pub mod step_program;
 pub mod tape_program;

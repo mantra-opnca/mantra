@@ -887,6 +887,37 @@ fn propagate<T: DualNumber>(
     propagate_to(state, &dose_events::EventTime::fixed(target), rates)
 }
 
+/// [`kernel_program::higher_order_steps::advance`] where `T` is the higher-order carrier; `None`
+/// for any other carrier.
+fn higher_order_one_compartment_step<T: DualNumber>(
+    state: &mut State<T>,
+    interval: f64,
+    rates: &OneCompartmentRates<T>,
+) -> Option<bool> {
+    let absorption = match (&rates.ka, rates.ka_minus_k()) {
+        (Some(ka), Some(ka_minus_k)) => {
+            Some((ka.as_higher_order()?, ka_minus_k.as_higher_order()?))
+        }
+        (None, None) => None,
+        _ => return None,
+    };
+    let rates = kernel_program::higher_order_steps::OneCompartmentRateCarriers {
+        v: rates.v.as_higher_order()?,
+        k: rates.k.as_higher_order()?,
+        absorption,
+    };
+    let infusion_rate = state.infusion_rate.as_higher_order()?;
+    let gut = state.gut.as_higher_order_mut()?;
+    let central = state.central.as_higher_order_mut()?;
+    Some(kernel_program::higher_order_steps::advance(
+        central,
+        gut,
+        infusion_rate,
+        interval,
+        rates,
+    ))
+}
+
 /// Advances `state` to `target` under `rates`: the elapsed time of this subject's schedule, then
 /// the step every one-compartment loop and lane pass shares
 /// ([`kernel_steps::one_compartment::advance`]).
@@ -906,6 +937,19 @@ fn propagate_to<T: DualNumber>(
     let elapsed = from.until(target)?;
     if elapsed.is_exactly_zero() {
         return Ok(());
+    }
+    // Issue #425: a step of the higher-order carrier runs as a compiled program where one holds
+    // its arm, with the engine's bits; otherwise the engine's step below.
+    if kernel_program::higher_order_steps::in_force() {
+        if let kernel_steps::Elapsed::Fixed(interval) = &elapsed {
+            if let Some(stepped) = higher_order_one_compartment_step(state, *interval, rates) {
+                if stepped {
+                    state.time = target.value;
+                    state.dual_time = target.dual.clone();
+                    return Ok(());
+                }
+            }
+        }
     }
     kernel_steps::one_compartment::advance(
         &mut state.central,

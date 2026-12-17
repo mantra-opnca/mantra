@@ -160,6 +160,8 @@ pub enum HostFunction {
     Sin,
     /// `mantra_types::math::cos`.
     Cos,
+    /// [`crate::binary_scale::binary_scale`]: the power of two a carrier's logarithm divides by.
+    BinaryScale,
     /// Entry `order` of an [`OuterRule`]'s sequence: `0` the value, `1` the first derivative.
     Outer { rule: OuterRule, order: u8 },
 }
@@ -173,7 +175,8 @@ impl HostFunction {
         match self {
             Self::Sin => 0,
             Self::Cos => 1,
-            Self::Outer { rule, order } => 2 + rule.code() * ORDERS + u32::from(order),
+            Self::BinaryScale => 2,
+            Self::Outer { rule, order } => 3 + rule.code() * ORDERS + u32::from(order),
         }
     }
 
@@ -181,8 +184,9 @@ impl HostFunction {
         Some(match code {
             0 => Self::Sin,
             1 => Self::Cos,
+            2 => Self::BinaryScale,
             other => {
-                let other = other - 2;
+                let other = other - 3;
                 let order = other % ORDERS;
                 Self::Outer {
                     rule: OuterRule::from_code(other / ORDERS)?,
@@ -199,6 +203,7 @@ pub fn host_value(function: HostFunction, x: f64) -> f64 {
     match function {
         HostFunction::Sin => math::sin(x),
         HostFunction::Cos => math::cos(x),
+        HostFunction::BinaryScale => crate::binary_scale::binary_scale(x),
         HostFunction::Outer { rule, order } => rule
             .sequence(x)
             .map_or(f64::NAN, |sequence| sequence[usize::from(order)]),
@@ -768,6 +773,10 @@ impl LaneScalar for Recorded {
             crate::is_positive_zero(self.value),
             self.constant,
         )
+    }
+
+    fn binary_scale(self) -> Self {
+        self.host(HostFunction::BinaryScale)
     }
 
     fn select(mask: RecordedMask, when_set: Self, otherwise: Self) -> Self {

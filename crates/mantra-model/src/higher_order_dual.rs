@@ -39,7 +39,7 @@ use mantra_types::math;
 use mantra_types::Result;
 
 // `JetAlgebra` is named by path below and not imported: it shares method names with `DualNumber`.
-use crate::lanes::{F64x, LaneMask, LaneScalar, MaskX};
+use crate::lanes::{F64x, LaneMask, LaneScalar};
 
 use crate::{
     abs_outer, asin_outer, atan_outer, cos_outer, digamma_outer, lgamma_outer, sin_outer,
@@ -620,6 +620,87 @@ fn standard_normal_density_derivatives(x: f64) -> [f64; 4] {
 /// The arithmetic, once for one lane and for several (issue #17): at `f64` it is the carrier's
 /// own, and at `F64x<L>` every entry holds one number per lane and every operation is the scalar
 /// operation in each lane. A lane carrier has one shape (order and gradings) for all its lanes.
+/// The layout of a [`HigherOrderDual`]'s entries (issue #425): its width, order and the slots its
+/// tensors retain. Two carriers of one shape hold their entries at the same places, so a program
+/// recorded over one carrier's flat entries ([`HigherOrderDual::push_entries`]) reads and writes
+/// any other's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct HigherOrderShape {
+    pub dimension: usize,
+    pub max_order: u8,
+    /// `d2`'s short leading rows ([`GradingPolicy::ThetaLinear`]); zero for a dense `d2`.
+    pub d2_theta: usize,
+    pub d3_grading: Grading,
+    pub d4_grading: Grading,
+}
+
+impl HigherOrderShape {
+    /// How many entries a carrier of this shape holds: the value, `d1`, then each tensor's
+    /// stored entries.
+    pub fn entries(&self) -> usize {
+        let n = self.dimension;
+        let d2 = if self.d2_theta == 0 {
+            n * n
+        } else {
+            self.d2_theta * (n - self.d2_theta) + (n - self.d2_theta) * n
+        };
+        let d4 = if self.max_order >= 4 {
+            self.d4_grading.packed_len(n, 4)
+        } else {
+            Grading::dense().packed_len(0, 4)
+        };
+        1 + n + d2 + self.d3_grading.packed_len(n, 3) + d4
+    }
+}
+
+impl<S: LaneScalar> HigherOrderDual<S> {
+    /// The layout of this carrier's entries.
+    pub fn shape(&self) -> HigherOrderShape {
+        HigherOrderShape {
+            dimension: self.dimension(),
+            max_order: self.max_order,
+            d2_theta: self.d2.theta(),
+            d3_grading: self.d3.grading(),
+            d4_grading: self.d4.grading(),
+        }
+    }
+
+    /// Appends the carrier's entries to `entries`: the value, `d1`, then `d2`, `d3` and `d4` as
+    /// stored.
+    pub fn push_entries(&self, entries: &mut Vec<S>) {
+        entries.push(self.value);
+        entries.extend_from_slice(&self.d1);
+        entries.extend_from_slice(self.d2.as_flat_slice());
+        entries.extend_from_slice(self.d3.as_packed_slice());
+        entries.extend_from_slice(self.d4.as_packed_slice());
+    }
+
+    /// The carrier of `shape` whose entries are the first [`HigherOrderShape::entries`] of
+    /// `entries`, in [`Self::push_entries`]'s order.
+    pub fn from_entries(shape: &HigherOrderShape, entries: &[S]) -> Self {
+        let mut out = Self::dimension_zeros_plain(
+            shape.dimension,
+            shape.max_order,
+            shape.d3_grading,
+            shape.d4_grading,
+        );
+        if shape.d2_theta != 0 {
+            out.d2 = Tensor2::zeros_theta_linear(shape.dimension, shape.d2_theta);
+        }
+        let mut at = 0;
+        let mut fill = |target: &mut [S]| {
+            target.copy_from_slice(&entries[at..at + target.len()]);
+            at += target.len();
+        };
+        fill(std::slice::from_mut(&mut out.value));
+        fill(&mut out.d1);
+        fill(out.d2.as_flat_mut_slice());
+        fill(out.d3.as_packed_mut_slice());
+        fill(out.d4.as_packed_mut_slice());
+        out
+    }
+}
+
 impl<S: LaneScalar> HigherOrderDual<S> {
     fn dimension_zeros(dimension: usize, max_order: u8) -> Self {
         Self::dimension_zeros_graded(dimension, max_order, Grading::dense(), Grading::dense())
@@ -1324,117 +1405,127 @@ impl<const L: usize> crate::lanes::Laned<L> for HigherOrderDual {
     type Lanes = HigherOrderDual<F64x<L>>;
 }
 
-impl<const L: usize> crate::lanes::JetAlgebra for HigherOrderDual<F64x<L>> {
-    type Scalar = F64x<L>;
+/// [`JetAlgebra`](crate::lanes::JetAlgebra) for the higher-order carrier over a scalar that is
+/// not `f64`: the lane form (`F64x`) and the recording form (`Recorded`, issue #425). One body, so
+/// the two are the same operations in the same order (the scalar carrier is `DualNumber`'s).
+macro_rules! higher_order_jet_algebra {
+    ([$($generics:tt)*], $scalar:ty) => {
+        impl<$($generics)*> crate::lanes::JetAlgebra for HigherOrderDual<$scalar> {
+            type Scalar = $scalar;
 
-    fn constant(value: f64, dimension: usize) -> Self {
-        <Self as crate::lanes::JetAlgebra>::from_value(F64x::splat(value), dimension)
-    }
+            fn constant(value: f64, dimension: usize) -> Self {
+                <Self as crate::lanes::JetAlgebra>::from_value(<$scalar as LaneScalar>::splat(value), dimension)
+            }
 
-    // As the scalar carrier's constant: dense, of full order.
-    fn from_value(value: F64x<L>, dimension: usize) -> Self {
-        let mut out = Self::dimension_zeros(dimension, 4);
-        out.value = value;
-        out
-    }
+            // As the scalar carrier's constant: dense, of full order.
+            fn from_value(value: $scalar, dimension: usize) -> Self {
+                let mut out = Self::dimension_zeros(dimension, 4);
+                out.value = value;
+                out
+            }
 
-    fn value(&self) -> F64x<L> {
-        self.value
-    }
+            fn value(&self) -> $scalar {
+                self.value
+            }
 
-    fn dimension(&self) -> usize {
-        Self::dimension(self)
-    }
+            fn dimension(&self) -> usize {
+                Self::dimension(self)
+            }
 
-    fn add(&self, other: &Self) -> Self {
-        self.clone()
-            .combine_owned(other, |left, right| left + right)
-    }
+            fn add(&self, other: &Self) -> Self {
+                self.clone()
+                    .combine_owned(other, |left, right| left + right)
+            }
 
-    fn subtract(&self, other: &Self) -> Self {
-        self.clone()
-            .combine_owned(other, |left, right| left - right)
-    }
+            fn subtract(&self, other: &Self) -> Self {
+                self.clone()
+                    .combine_owned(other, |left, right| left - right)
+            }
 
-    fn multiply(&self, other: &Self) -> Self {
-        self.clone().jet_multiply(other)
-    }
+            fn multiply(&self, other: &Self) -> Self {
+                self.clone().jet_multiply(other)
+            }
 
-    fn divide(&self, other: &Self) -> Self {
-        self.clone().jet_divide(other)
-    }
+            fn divide(&self, other: &Self) -> Self {
+                self.clone().jet_divide(other)
+            }
 
-    fn scale(&self, factor: f64) -> Self {
-        self.clone().jet_scale(F64x::splat(factor))
-    }
+            fn scale(&self, factor: f64) -> Self {
+                self.clone().jet_scale(<$scalar as LaneScalar>::splat(factor))
+            }
 
-    fn scale_by(&self, factor: F64x<L>) -> Self {
-        self.clone().jet_scale(factor)
-    }
+            fn scale_by(&self, factor: $scalar) -> Self {
+                self.clone().jet_scale(factor)
+            }
 
-    fn exp(&self) -> Self {
-        let e = self.value.exp();
-        compose_scalar_owned(self.clone(), &[e, e, e, e, e])
-    }
+            fn exp(&self) -> Self {
+                let e = self.value.exp();
+                compose_scalar_owned(self.clone(), &[e, e, e, e, e])
+            }
 
-    fn log(&self) -> (Self, MaskX<L>) {
-        (
-            log_in_binary_units(self.clone(), log_outer, LaneScalar::ln),
-            self.value.at_most(F64x::splat(0.0)),
-        )
-    }
+            fn log(&self) -> (Self, <$scalar as LaneScalar>::Mask) {
+                (
+                    log_in_binary_units(self.clone(), log_outer, LaneScalar::ln),
+                    self.value.at_most(<$scalar as LaneScalar>::splat(0.0)),
+                )
+            }
 
-    fn add_owned(self, other: &Self) -> Self {
-        self.combine_owned(other, |left, right| left + right)
-    }
+            fn add_owned(self, other: &Self) -> Self {
+                self.combine_owned(other, |left, right| left + right)
+            }
 
-    fn subtract_owned(self, other: &Self) -> Self {
-        self.combine_owned(other, |left, right| left - right)
-    }
+            fn subtract_owned(self, other: &Self) -> Self {
+                self.combine_owned(other, |left, right| left - right)
+            }
 
-    fn multiply_owned(self, other: &Self) -> Self {
-        self.jet_multiply(other)
-    }
+            fn multiply_owned(self, other: &Self) -> Self {
+                self.jet_multiply(other)
+            }
 
-    fn divide_owned(self, other: &Self) -> Self {
-        self.jet_divide(other)
-    }
+            fn divide_owned(self, other: &Self) -> Self {
+                self.jet_divide(other)
+            }
 
-    fn scale_owned(self, factor: f64) -> Self {
-        self.jet_scale(F64x::splat(factor))
-    }
+            fn scale_owned(self, factor: f64) -> Self {
+                self.jet_scale(<$scalar as LaneScalar>::splat(factor))
+            }
 
-    fn scale_by_owned(self, factor: F64x<L>) -> Self {
-        self.jet_scale(factor)
-    }
+            fn scale_by_owned(self, factor: $scalar) -> Self {
+                self.jet_scale(factor)
+            }
 
-    fn exp_owned(self) -> Self {
-        let e = self.value.exp();
-        compose_scalar_owned(self, &[e, e, e, e, e])
-    }
+            fn exp_owned(self) -> Self {
+                let e = self.value.exp();
+                compose_scalar_owned(self, &[e, e, e, e, e])
+            }
 
-    fn is_finite(&self) -> MaskX<L> {
-        self.lanes_where(|entry| entry.is_finite())
-    }
+            fn is_finite(&self) -> <$scalar as LaneScalar>::Mask {
+                self.lanes_where(|entry| entry.is_finite())
+            }
 
-    /// The value alone: the scalar carrier reports no first-order gradient
-    /// (`DualNumber::gradient_vector`), so its `is_exact_zero` asks nothing else.
-    fn is_exact_zero(&self) -> MaskX<L> {
-        self.value.equals(F64x::splat(0.0))
-    }
+            /// The value alone: the scalar carrier reports no first-order gradient
+            /// (`DualNumber::gradient_vector`), so its `is_exact_zero` asks nothing else.
+            fn is_exact_zero(&self) -> <$scalar as LaneScalar>::Mask {
+                self.value.equals(<$scalar as LaneScalar>::splat(0.0))
+            }
 
-    fn is_positive_zero(&self) -> MaskX<L> {
-        self.lanes_where(|entry| entry.is_positive_zero())
-    }
+            fn is_positive_zero(&self) -> <$scalar as LaneScalar>::Mask {
+                self.lanes_where(|entry| entry.is_positive_zero())
+            }
 
-    fn add_positive_zero_owned(self) -> Self {
-        self.jet_add_positive_zero()
-    }
+            fn add_positive_zero_owned(self) -> Self {
+                self.jet_add_positive_zero()
+            }
 
-    fn select(mask: MaskX<L>, when_set: &Self, otherwise: &Self) -> Self {
-        Self::jet_select(mask, when_set, otherwise)
-    }
+            fn select(mask: <$scalar as LaneScalar>::Mask, when_set: &Self, otherwise: &Self) -> Self {
+                Self::jet_select(mask, when_set, otherwise)
+            }
+        }
+    };
 }
+
+higher_order_jet_algebra!([const L: usize], F64x<L>);
+higher_order_jet_algebra!([], crate::lanes::recorded::Recorded);
 
 /// The logarithm of `f`, its derivatives formed by `outer` (the logarithm and its first four
 /// derivatives at a point) and its value by `ln` (issue #356). Where every lane's value is within
@@ -1450,7 +1541,7 @@ fn log_in_binary_units<S: LaneScalar>(
     ln: impl Fn(S) -> S,
 ) -> HigherOrderDual<S> {
     let x = f.value;
-    let scale = S::from_lanes(|lane| crate::binary_scale::binary_scale(x.lane(lane)));
+    let scale = x.binary_scale();
     if scale.equals(S::splat(1.0)).all() {
         return compose_scalar_owned(f, &outer(x));
     }
