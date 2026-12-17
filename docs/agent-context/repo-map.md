@@ -27,7 +27,10 @@ crates/
                        `recording` counts one run's work (#174): a `Recording` (and the engine's
                        `telemetry::Recorder`, `record`) is task context, so it reaches every worker the
                        run fans out to and nothing else; there is no process-global counting switch,
-                       and no test takes a process-wide lock (`check_execution_layer.py`)
+                       and no test takes a process-wide lock (`check_execution_layer.py`).
+                       `background::spawn_service` is the one way library code starts a thread of its
+                       own (#425): a named service outside every run, with no task context, that no
+                       result depends on (the engine's background program compilers)
   mantra-model        v1alpha5 grammar, compiler, ExecutableModelPlan, canonical hashing
   mantra-authoring    model authoring (#59): the one typed operation vocabulary (`TransformOperation`,
                        moved from mantra-project), `apply_operations` under a `Gate` (`Compile` for a

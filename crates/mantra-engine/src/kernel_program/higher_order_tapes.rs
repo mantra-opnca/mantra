@@ -88,24 +88,22 @@ pub fn install(backend: Arc<dyn ProgramBackend>) -> bool {
     if INSTALLED.set(installed).is_err() {
         return false;
     }
-    // One compiling thread, which ends with the process.
-    std::thread::Builder::new()
-        .name("mantra-tape-compiler".into())
-        .spawn(move || {
-            let installed = INSTALLED.get().expect("installed above");
-            for (key, plan, inputs) in receiver {
-                let begun = Instant::now();
-                learn(installed, &key, &plan, &inputs);
-                COMPILE_NANOSECONDS.fetch_add(begun.elapsed().as_nanos() as u64, Ordering::Relaxed);
-                installed
-                    .table
-                    .lock()
-                    .expect("no holder of the tape table panics")
-                    .pending
-                    .remove(&key);
-            }
-        })
-        .expect("the compiling thread starts");
+    // One compiling thread, which ends with the process. It runs no part of a result: a program
+    // it publishes is run only where it gives the engine's bits.
+    mantra_exec::background::spawn_service("mantra-tape-compiler", move || {
+        let installed = INSTALLED.get().expect("installed above");
+        for (key, plan, inputs) in receiver {
+            let begun = Instant::now();
+            learn(installed, &key, &plan, &inputs);
+            COMPILE_NANOSECONDS.fetch_add(begun.elapsed().as_nanos() as u64, Ordering::Relaxed);
+            installed
+                .table
+                .lock()
+                .expect("no holder of the tape table panics")
+                .pending
+                .remove(&key);
+        }
+    });
     IN_FORCE.store(true, Ordering::Release);
     true
 }

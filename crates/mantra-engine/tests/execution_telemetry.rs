@@ -118,15 +118,21 @@ fn execution_counters_count_what_an_evaluation_repeats() {
     assert_eq!(with_pool.covariate_plan_binds, 0);
     assert_eq!(with_pool.mixture_class_plan_binds, 0);
 
-    // A covariate model binds the subject on every value-only evaluation of that subject, which
-    // is every line-search trial.
+    // A covariate model binds each subject it evaluates. A mode search's passes run through the
+    // subject's kernel program (issue #425), which binds the subject once when it is built, not
+    // on every line-search trial, so a subject is bound fewer times than it is evaluated.
     let covariate = plan("validation/covariates/fixtures/initial_covariate.model.json");
     let covariate_population = population("validation/covariates/fixtures/population.events.json");
     let bound = counted(|| {
         evaluate_population(&covariate, &covariate_population, &pooled).unwrap();
     });
     assert!(bound.conditional_nll_value_calls > covariate_population.subjects.len() as u64);
-    assert!(bound.covariate_plan_binds >= bound.conditional_nll_value_calls);
+    let bound_subjects = covariate_population.subjects.len() as u64;
+    assert!(bound.covariate_plan_binds >= bound_subjects, "{bound:?}");
+    assert!(
+        bound.covariate_plan_binds < bound.conditional_nll_value_calls,
+        "{bound:?}"
+    );
     // Binding a subject's covariate values shares the compiled plan: thousands of binds, and
     // not one copy of the plan's body.
     assert!(bound.covariate_plan_binds > 100);

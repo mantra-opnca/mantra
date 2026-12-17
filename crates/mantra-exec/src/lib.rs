@@ -47,6 +47,7 @@
 //! every thread count; the map functions only decide which threads run the map.
 
 pub mod backend;
+pub mod background;
 pub mod progress;
 pub mod recording;
 pub mod reduce;

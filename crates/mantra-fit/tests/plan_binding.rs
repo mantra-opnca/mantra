@@ -72,14 +72,20 @@ fn binding_covariates_shares_the_plan_and_scans_what_it_reads_once_per_body() {
     let numeric_cold =
         cold_evaluation_binds(numeric_package, &numeric_fit, &numeric_population, &policy);
     let subjects = numeric_population.subjects.len() as u64;
-    assert!(numeric.covariate_plan_binds > 100 * subjects);
+    // A mode search's passes bind each subject once per kernel program (issue #425), not once
+    // per evaluation, so a subject is bound tens of times in a fit rather than hundreds.
+    assert!(numeric.covariate_plan_binds > 50 * subjects, "{numeric:?}");
     assert!(
         numeric.plan_body_copies * subjects < numeric.covariate_plan_binds,
         "body copies must not scale with subject binds: {numeric:?}"
     );
     // Whether the model reads a covariate is asked several times on every bind and answered
-    // from one scan per body.
-    assert!(numeric.plan_data_read_scans * subjects < numeric.covariate_plan_binds);
+    // from one scan per body: the scans follow the compiled bodies, not the binds.
+    assert!(
+        numeric.plan_data_read_scans < 2 * numeric.plan_compiles,
+        "{numeric:?}"
+    );
+    assert!(numeric.plan_data_read_scans < numeric.covariate_plan_binds);
 
     // A categorical covariate is resolved by rewriting the expressions that read it, which
     // copies the body. The rewritten body is kept per set of levels, so the copies follow the
