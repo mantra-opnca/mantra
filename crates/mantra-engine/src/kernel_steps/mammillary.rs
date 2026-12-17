@@ -63,6 +63,16 @@ pub(crate) struct Inputs<'a, T> {
     pub depot_forcing_rate: &'a [T],
 }
 
+/// One mode's factors of [`advance`]'s terms: its growth over the step, its convolution with a
+/// constant infusion, whether the infusion term is zero, and per depot the depot's convolution,
+/// the forcing difference and whether the forcing term is zero.
+struct ModeTerms<T: JetAlgebra> {
+    exp_lambda_dt: T,
+    infusion_convolution: T,
+    infusion_term_is_zero: MaskOf<T>,
+    depots: Vec<(T, T, MaskOf<T>)>,
+}
+
 /// Advances the amounts of a mammillary state by `elapsed`: `compartments` (central, then the
 /// peripherals) and each depot's own amount. A lane whose interval is an exactly-known zero
 /// keeps its amounts untouched.
@@ -96,66 +106,85 @@ pub(crate) fn advance<T: JetAlgebra>(
     }
     let dimension = inputs.infusion_rate.dimension();
     let zero = T::constant(0.0, dimension);
-    let mut new_state = vec![zero.clone(); compartments.len()];
     let no_infusion = inputs.infusion_rate.is_positive_zero();
     let no_forcing: Vec<MaskOf<T>> = inputs
         .depot_forcing_rate
         .iter()
         .map(T::is_positive_zero)
         .collect();
-    for (lambda, projector) in modes.eigenvalues.iter().zip(modes.projectors) {
-        let exp_lambda_dt = elapsed.grow(lambda);
-        let infusion_convolution = segment_convolution(lambda, &zero, elapsed, &exp_lambda_dt);
-        let infusion_term_is_zero = no_infusion.and_then(|| infusion_convolution.is_finite());
-        // Per depot: its convolution with this mode, the difference the forcing term multiplies,
-        // and the lanes in which that term is a zero.
-        let depot_modes: Vec<(T, T, MaskOf<T>)> = inputs
-            .depot_rates
-            .iter()
-            .enumerate()
-            .map(|(i, rate)| {
-                let depot_convolution = segment_convolution(lambda, rate, elapsed, &exp_lambda_dt);
-                let forcing_diff = infusion_convolution.subtract(&depot_convolution);
-                let forcing_term_is_zero = no_forcing[i].and_then(|| forcing_diff.is_finite());
-                (depot_convolution, forcing_diff, forcing_term_is_zero)
-            })
-            .collect();
-        for (k, row) in projector.iter().enumerate() {
+    // Each mode's growth, convolutions and zero-term masks, formed before any row reads them, so
+    // that each compartment's amount below is one owned carrier taking its terms in the order the
+    // mode-by-mode loop added them (issue #434: the same operations, without a copy of the
+    // amount per term).
+    let mode_terms: Vec<ModeTerms<T>> = modes
+        .eigenvalues
+        .iter()
+        .map(|lambda| {
+            let exp_lambda_dt = elapsed.grow(lambda);
+            let infusion_convolution = segment_convolution(lambda, &zero, elapsed, &exp_lambda_dt);
+            let infusion_term_is_zero = no_infusion.and_then(|| infusion_convolution.is_finite());
+            // Per depot: its convolution with this mode, the difference the forcing term
+            // multiplies, and the lanes in which that term is a zero.
+            let depots: Vec<(T, T, MaskOf<T>)> = inputs
+                .depot_rates
+                .iter()
+                .enumerate()
+                .map(|(i, rate)| {
+                    let depot_convolution =
+                        segment_convolution(lambda, rate, elapsed, &exp_lambda_dt);
+                    let forcing_diff = infusion_convolution.subtract(&depot_convolution);
+                    let forcing_term_is_zero = no_forcing[i].and_then(|| forcing_diff.is_finite());
+                    (depot_convolution, forcing_diff, forcing_term_is_zero)
+                })
+                .collect();
+            ModeTerms {
+                exp_lambda_dt,
+                infusion_convolution,
+                infusion_term_is_zero,
+                depots,
+            }
+        })
+        .collect();
+    let mut new_state = Vec::with_capacity(compartments.len());
+    for k in 0..compartments.len() {
+        let mut amount = zero.clone();
+        for (terms, projector) in mode_terms.iter().zip(modes.projectors) {
+            let Some(row) = projector.get(k) else {
+                continue;
+            };
             let mut homogeneous = zero.clone();
             for (j, entry) in row.iter().enumerate() {
                 homogeneous = homogeneous.add_owned(&entry.multiply(&compartments[j]));
             }
-            new_state[k] = new_state[k]
-                .clone()
-                .add_owned(&homogeneous.multiply(&exp_lambda_dt));
+            amount = amount.add_owned(&homogeneous.multiply(&terms.exp_lambda_dt));
 
             // Read only where a zero term is about to be left out.
             let row_is_finite = std::cell::OnceCell::new();
             let row_is_finite = || *row_is_finite.get_or_init(|| row[0].is_finite());
-            new_state[k] = branch_on(
-                infusion_term_is_zero.and_then(row_is_finite),
-                new_state[k].clone(),
+            amount = branch_on(
+                terms.infusion_term_is_zero.and_then(row_is_finite),
+                amount,
                 |amount| amount,
                 |amount| {
                     amount.add_owned(
                         &row[0]
                             .multiply(inputs.infusion_rate)
-                            .multiply_owned(&infusion_convolution),
+                            .multiply_owned(&terms.infusion_convolution),
                     )
                 },
             );
 
             for (i, rate) in inputs.depot_rates.iter().enumerate() {
-                let (depot_convolution, forcing_diff, forcing_term_is_zero) = &depot_modes[i];
+                let (depot_convolution, forcing_diff, forcing_term_is_zero) = &terms.depots[i];
                 let bolus_term = row[0]
                     .multiply(rate)
                     .multiply_owned(&depot_amounts[i])
                     .multiply_owned(depot_convolution);
-                new_state[k] = new_state[k].clone().add_owned(&bolus_term);
+                amount = amount.add_owned(&bolus_term);
 
-                new_state[k] = branch_on(
+                amount = branch_on(
                     forcing_term_is_zero.and_then(row_is_finite),
-                    new_state[k].clone(),
+                    amount,
                     |amount| amount,
                     |amount| {
                         amount.add_owned(
@@ -167,6 +196,7 @@ pub(crate) fn advance<T: JetAlgebra>(
                 );
             }
         }
+        new_state.push(amount);
     }
     for (amount, advanced) in compartments.iter_mut().zip(new_state) {
         keep_where(still, amount, advanced);

@@ -1076,6 +1076,84 @@ impl<S: LaneScalar> HigherOrderDual<S> {
     }
 }
 
+/// What an [`HigherOrderDual::embed_graded`] reads its copies from: the map, the destination's
+/// width and both sides' `d3`/`d4` gradings.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct EmbedPlanKey {
+    slot_map: Vec<usize>,
+    n: usize,
+    from: (Grading, Grading),
+    to: (Grading, Grading),
+    order4: bool,
+}
+
+/// The `(destination, source)` packed offsets an embedding copies at orders 3 and 4 (issue #434):
+/// the offsets indexing would rank with `binomial` at every entry of every call, worked out once.
+#[derive(Debug)]
+struct EmbedPlan {
+    d3: Vec<(usize, usize)>,
+    d4: Vec<(usize, usize)>,
+}
+
+thread_local! {
+    // One slot, compared by equality: a closure's records widen with the same map and shapes many
+    // times in a row (the reasoning of `tensor`'s `ORDER3_CACHE`). Per thread, so it cannot reach
+    // a result's bits.
+    static EMBED_PLAN: std::cell::RefCell<Option<(EmbedPlanKey, std::rc::Rc<EmbedPlan>)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+fn embed_plan(key: EmbedPlanKey) -> std::rc::Rc<EmbedPlan> {
+    EMBED_PLAN.with(|cache| {
+        if let Some((cached, plan)) = cache.borrow().as_ref() {
+            if *cached == key {
+                return plan.clone();
+            }
+        }
+        let m = key.slot_map.len();
+        let mut inverse: Vec<Option<usize>> = vec![None; key.n];
+        for (local, &global) in key.slot_map.iter().enumerate() {
+            inverse[global] = Some(local);
+        }
+        let d3 = retained_indices_order3(key.n, key.to.0)
+            .iter()
+            .filter_map(|&idx| {
+                let [Some(i), Some(j), Some(k)] = idx.map(|global| inverse[global]) else {
+                    return None;
+                };
+                let mut local = [i, j, k];
+                local.sort_unstable();
+                Some((
+                    key.to.0.packed_offset(&idx, key.n),
+                    key.from.0.packed_offset(&local, m),
+                ))
+            })
+            .collect();
+        let d4 = if key.order4 {
+            retained_indices_order4(key.n, key.to.1)
+                .iter()
+                .filter_map(|&idx| {
+                    let [Some(i), Some(j), Some(k), Some(l)] = idx.map(|global| inverse[global])
+                    else {
+                        return None;
+                    };
+                    let mut local = [i, j, k, l];
+                    local.sort_unstable();
+                    Some((
+                        key.to.1.packed_offset(&idx, key.n),
+                        key.from.1.packed_offset(&local, m),
+                    ))
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let plan = std::rc::Rc::new(EmbedPlan { d3, d4 });
+        *cache.borrow_mut() = Some((key, plan.clone()));
+        plan
+    })
+}
+
 impl HigherOrderDual {
     /// Re-injects `self` (local dimension `slot_map.len()`) into a wider `n`-dimensional space:
     /// local index `j` becomes global index `slot_map[j]`, and every other global coordinate's
@@ -1145,17 +1223,20 @@ impl HigherOrderDual {
                 }
             }
         }
-        for &idx in retained_indices_order3(n, out.d3.grading()).iter() {
-            if let [Some(i), Some(j), Some(k)] = idx.map(|global| inverse[global]) {
-                out.d3[idx] = self.d3[[i, j, k]];
-            }
+        let plan = embed_plan(EmbedPlanKey {
+            slot_map: slot_map.to_vec(),
+            n,
+            from: (self.d3.grading(), self.d4.grading()),
+            to: (out.d3.grading(), out.d4.grading()),
+            order4: self.max_order >= 4,
+        });
+        let (from, to) = (self.d3.as_packed_slice(), out.d3.as_packed_mut_slice());
+        for &(target, source) in &plan.d3 {
+            to[target] = from[source];
         }
-        if self.max_order >= 4 {
-            for &idx in retained_indices_order4(n, out.d4.grading()).iter() {
-                if let [Some(i), Some(j), Some(k), Some(l)] = idx.map(|global| inverse[global]) {
-                    out.d4[idx] = self.d4[[i, j, k, l]];
-                }
-            }
+        let (from, to) = (self.d4.as_packed_slice(), out.d4.as_packed_mut_slice());
+        for &(target, source) in &plan.d4 {
+            to[target] = from[source];
         }
         out
     }

@@ -3323,6 +3323,19 @@ pub(crate) fn logdet_derivatives(
     let q = eta_hat.len();
     let theta_dim = free_positions.len();
     let eta_pos = |k: usize| layout.latent_offset + k;
+    // `d3` over the latent block, read once rather than once per `theta_c` (issue #434): every
+    // read ranks its index, and the reads are the same for every `c`.
+    let latent_third: Vec<Vec<Vec<f64>>> = (0..q)
+        .map(|k| {
+            (0..=k)
+                .map(|l| {
+                    (0..q)
+                        .map(|mm| higher.d3[[eta_pos(k), eta_pos(l), eta_pos(mm)]])
+                        .collect()
+                })
+                .collect()
+        })
+        .collect();
     // `dH_i/d(theta_c)`, a `q x q` matrix per `theta_c`.
     let mut d_h_dtheta: Vec<Vec<Vec<f64>>> = Vec::with_capacity(theta_dim);
     for c in 0..theta_dim {
@@ -3331,7 +3344,7 @@ pub(crate) fn logdet_derivatives(
             for l in 0..=k {
                 let direct = higher.d3[[eta_pos(k), eta_pos(l), free_positions[c]]];
                 let chain: f64 = (0..q)
-                    .map(|mm| higher.d3[[eta_pos(k), eta_pos(l), eta_pos(mm)]] * sensitivity[mm][c])
+                    .map(|mm| latent_third[k][l][mm] * sensitivity[mm][c])
                     .sum();
                 let val = direct + chain;
                 matrix[k][l] = val;
