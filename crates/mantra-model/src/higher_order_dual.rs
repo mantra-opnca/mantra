@@ -1056,6 +1056,17 @@ impl<S: LaneScalar> HigherOrderDual<S> {
     }
 
     /// The lanes in which the value and every stored derivative entry satisfies `holds`.
+    /// [`crate::lanes::JetAlgebra::entries_within`]: `None` from a scalar that does not answer,
+    /// asked of the value before anything is recorded.
+    fn jet_entries_within(&self, bound: f64) -> Option<S::Mask> {
+        self.value.within_magnitude(bound)?;
+        Some(self.lanes_where(|entry| {
+            entry
+                .within_magnitude(bound)
+                .expect("a scalar that answers of one entry answers of every entry")
+        }))
+    }
+
     fn lanes_where(&self, holds: impl Fn(S) -> S::Mask + Copy) -> S::Mask {
         self.d1
             .iter()
@@ -1631,6 +1642,10 @@ macro_rules! higher_order_jet_algebra {
 
             fn is_positive_zero(&self) -> <$scalar as LaneScalar>::Mask {
                 self.lanes_where(|entry| entry.is_positive_zero())
+            }
+
+            fn entries_within(&self, bound: f64) -> Option<<$scalar as LaneScalar>::Mask> {
+                self.jet_entries_within(bound)
             }
 
             fn add_positive_zero_owned(self) -> Self {
@@ -2306,6 +2321,10 @@ impl DualNumber for HigherOrderDual {
             && self.d2.is_finite()
             && self.d3.is_finite()
             && self.d4.is_finite()
+    }
+
+    fn entries_within(&self, bound: f64) -> Option<bool> {
+        self.jet_entries_within(bound)
     }
 
     fn derivative_order(&self) -> usize {

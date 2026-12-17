@@ -63,21 +63,64 @@ pub(crate) struct Inputs<'a, T> {
     pub depot_forcing_rate: &'a [T],
 }
 
+/// How large, in magnitude, every entry of a mode's eigenvalue, of its growth over the step and
+/// of the step itself may be for the step to know, without forming it, that the mode's
+/// convolution with a constant input is finite (issue #434). From operands within `2^16` no
+/// entry of [`segment_convolution`] at a zero rate reaches `2^200` at any order through four:
+/// each Leibniz or Faa di Bruno sum has at most 16 terms, the series' outer derivatives within
+/// [`PHI_SERIES_BAND`] are below 2 and its argument's entries below `2^36`, and outside the band
+/// the quotient's divisor is at least `0.5 / 2^16` in magnitude. The same bound shows the
+/// series a depot's own step takes, [`one_minus_exp_neg_over`] of the depot rate over the step,
+/// finite where the rate is not negative (at a negative one its exponential grows without a
+/// bound in the operands).
+const BOUNDED_OPERANDS: f64 = 65536.0;
+
+/// How large every entry of a depot's convolution may be for its difference from a convolution
+/// within `2^200` (above) to be finite: half the largest finite number.
+const BOUNDED_DEPOT_CONVOLUTION: f64 = f64::MAX / 2.0;
+
+/// Whether every lane of every operand is within `bound`: `false` where a carrier does not
+/// answer.
+fn all_within<T: JetAlgebra>(answers: impl IntoIterator<Item = Option<MaskOf<T>>>) -> bool {
+    answers
+        .into_iter()
+        .all(|answer| answer.is_some_and(LaneMask::all))
+}
+
 /// One mode's factors of [`advance`]'s terms: its growth over the step, its convolution with a
 /// constant infusion, whether the infusion term is zero, and per depot the depot's convolution,
-/// the forcing difference and whether the forcing term is zero.
-struct ModeTerms<T: JetAlgebra> {
+/// the forcing difference and whether the forcing term is zero. A convolution or difference
+/// only a term reads is formed where the term is added, so that one the masks show is not read
+/// is never formed.
+struct ModeTerms<'a, T: JetAlgebra> {
+    lambda: &'a T,
     exp_lambda_dt: T,
-    infusion_convolution: T,
+    infusion_convolution: std::cell::OnceCell<T>,
     infusion_term_is_zero: MaskOf<T>,
-    depots: Vec<(T, T, MaskOf<T>)>,
+    depots: Vec<(T, std::cell::OnceCell<T>, MaskOf<T>)>,
+}
+
+impl<T: JetAlgebra> ModeTerms<'_, T> {
+    fn infusion_convolution(&self, zero: &T, elapsed: &Elapsed<T>) -> &T {
+        self.infusion_convolution
+            .get_or_init(|| segment_convolution(self.lambda, zero, elapsed, &self.exp_lambda_dt))
+    }
+
+    fn forcing_difference(&self, depot: usize, zero: &T, elapsed: &Elapsed<T>) -> &T {
+        let (depot_convolution, difference, _) = &self.depots[depot];
+        difference.get_or_init(|| {
+            self.infusion_convolution(zero, elapsed)
+                .subtract(depot_convolution)
+        })
+    }
 }
 
 /// Advances the amounts of a mammillary state by `elapsed`: `compartments` (central, then the
 /// peripherals) and each depot's own amount. A lane whose interval is an exactly-known zero
 /// keeps its amounts untouched.
 ///
-/// Three things are not done where they are known (issue #17), each with the bits of doing it:
+/// Four things are not done where they are known (issue #17, issue #434), each with the bits of
+/// doing it:
 ///
 /// - **A convolution per row.** A depot's convolution with a mode, and its difference from the
 ///   constant-input one, depend on the mode and the depot, not on the row of the projector they
@@ -90,6 +133,13 @@ struct ModeTerms<T: JetAlgebra> {
 ///   addend is. Adding a zero of either sign to a value that is not `-0.0` returns that value,
 ///   so the term is left out. With several lanes the term is left out of the lanes where it is
 ///   known and added in the others.
+/// - **The convolution with no infusion running.** It is read only to show the two terms above
+///   are zeros. Where no lane has an infusion or a zero-order input running and the operands are
+///   within [`BOUNDED_OPERANDS`], it is known finite without being formed, and is not formed.
+///   A carrier that cannot say how large its entries are (a recording) forms it.
+/// - **A depot's steady state with no zero-order input running.** It is the rate times a
+///   series, every entry `+0.0` where the series is finite, which the same bound shows; it is
+///   added as the zero it is ([`JetAlgebra::add_positive_zero_owned`]).
 ///
 /// `the_mammillary_step_gives_the_bits_of_the_step_that_computed_every_term` holds the step to
 /// the one that computed everything, on every carrier.
@@ -112,37 +162,78 @@ pub(crate) fn advance<T: JetAlgebra>(
         .iter()
         .map(T::is_positive_zero)
         .collect();
+    // Asked of the carrier first, so that a recording, which does not answer, decides nothing
+    // it did not decide before.
+    let step_bounded = || {
+        let bounded = elapsed.entries_within(BOUNDED_OPERANDS);
+        bounded.is_some()
+            && all_within::<T>([bounded])
+            && no_infusion.all()
+            && no_forcing.iter().copied().all(LaneMask::all)
+    };
+    let quiet = step_bounded();
     // Each mode's growth, convolutions and zero-term masks, formed before any row reads them, so
     // that each compartment's amount below is one owned carrier taking its terms in the order the
     // mode-by-mode loop added them (issue #434: the same operations, without a copy of the
     // amount per term).
-    let mode_terms: Vec<ModeTerms<T>> = modes
+    let mode_terms: Vec<ModeTerms<'_, T>> = modes
         .eigenvalues
         .iter()
         .map(|lambda| {
             let exp_lambda_dt = elapsed.grow(lambda);
-            let infusion_convolution = segment_convolution(lambda, &zero, elapsed, &exp_lambda_dt);
-            let infusion_term_is_zero = no_infusion.and_then(|| infusion_convolution.is_finite());
+            let mut terms = ModeTerms {
+                lambda,
+                exp_lambda_dt,
+                infusion_convolution: std::cell::OnceCell::new(),
+                infusion_term_is_zero: MaskOf::<T>::splat(true),
+                depots: Vec::with_capacity(inputs.depot_rates.len()),
+            };
+            let bounded = quiet
+                && all_within::<T>([
+                    lambda.entries_within(BOUNDED_OPERANDS),
+                    terms.exp_lambda_dt.entries_within(BOUNDED_OPERANDS),
+                ]);
+            if bounded {
+                for rate in inputs.depot_rates {
+                    let convolution =
+                        segment_convolution(lambda, rate, elapsed, &terms.exp_lambda_dt);
+                    terms.depots.push((
+                        convolution,
+                        std::cell::OnceCell::new(),
+                        MaskOf::<T>::splat(true),
+                    ));
+                }
+                // Every rate is `+0.0` and, with each depot's convolution short of overflow,
+                // every convolution and difference finite: each term is a zero in every lane.
+                if all_within::<T>(terms.depots.iter().map(|(convolution, _, _)| {
+                    convolution.entries_within(BOUNDED_DEPOT_CONVOLUTION)
+                })) {
+                    return terms;
+                }
+                terms.infusion_term_is_zero =
+                    no_infusion.and_then(|| terms.infusion_convolution(&zero, elapsed).is_finite());
+                for (i, no_forcing) in no_forcing.iter().enumerate() {
+                    terms.depots[i].2 = no_forcing
+                        .and_then(|| terms.forcing_difference(i, &zero, elapsed).is_finite());
+                }
+                return terms;
+            }
+            // Formed in the order the step has always formed them.
+            let infusion_convolution = terms.infusion_convolution(&zero, elapsed);
+            terms.infusion_term_is_zero = no_infusion.and_then(|| infusion_convolution.is_finite());
             // Per depot: its convolution with this mode, the difference the forcing term
             // multiplies, and the lanes in which that term is a zero.
-            let depots: Vec<(T, T, MaskOf<T>)> = inputs
-                .depot_rates
-                .iter()
-                .enumerate()
-                .map(|(i, rate)| {
-                    let depot_convolution =
-                        segment_convolution(lambda, rate, elapsed, &exp_lambda_dt);
-                    let forcing_diff = infusion_convolution.subtract(&depot_convolution);
-                    let forcing_term_is_zero = no_forcing[i].and_then(|| forcing_diff.is_finite());
-                    (depot_convolution, forcing_diff, forcing_term_is_zero)
-                })
-                .collect();
-            ModeTerms {
-                exp_lambda_dt,
-                infusion_convolution,
-                infusion_term_is_zero,
-                depots,
+            for (i, rate) in inputs.depot_rates.iter().enumerate() {
+                let convolution = segment_convolution(lambda, rate, elapsed, &terms.exp_lambda_dt);
+                terms.depots.push((
+                    convolution,
+                    std::cell::OnceCell::new(),
+                    MaskOf::<T>::splat(true),
+                ));
+                let difference = terms.forcing_difference(i, &zero, elapsed);
+                terms.depots[i].2 = no_forcing[i].and_then(|| difference.is_finite());
             }
+            terms
         })
         .collect();
     let mut new_state = Vec::with_capacity(compartments.len());
@@ -169,13 +260,13 @@ pub(crate) fn advance<T: JetAlgebra>(
                     amount.add_owned(
                         &row[0]
                             .multiply(inputs.infusion_rate)
-                            .multiply_owned(&terms.infusion_convolution),
+                            .multiply_owned(terms.infusion_convolution(&zero, elapsed)),
                     )
                 },
             );
 
             for (i, rate) in inputs.depot_rates.iter().enumerate() {
-                let (depot_convolution, forcing_diff, forcing_term_is_zero) = &terms.depots[i];
+                let (depot_convolution, _, forcing_term_is_zero) = &terms.depots[i];
                 let bolus_term = row[0]
                     .multiply(rate)
                     .multiply_owned(&depot_amounts[i])
@@ -190,7 +281,7 @@ pub(crate) fn advance<T: JetAlgebra>(
                         amount.add_owned(
                             &row[0]
                                 .multiply(&inputs.depot_forcing_rate[i])
-                                .multiply_owned(forcing_diff),
+                                .multiply_owned(terms.forcing_difference(i, &zero, elapsed)),
                         )
                     },
                 );
@@ -206,13 +297,24 @@ pub(crate) fn advance<T: JetAlgebra>(
     // decays at `rate`, constant forcing `F` ramps it toward `F/rate`).
     for (i, rate) in inputs.depot_rates.iter().enumerate() {
         let decay = elapsed.decay(rate);
-        let steady_state = elapsed.times_owned(
-            inputs.depot_forcing_rate[i].multiply(&one_minus_exp_neg_over(&elapsed.times(rate))),
-        );
-        let advanced = depot_amounts[i]
-            .clone()
-            .multiply_owned(&decay)
-            .add_owned(&steady_state);
+        let quiet = quiet
+            && all_within::<T>([rate.entries_within(BOUNDED_OPERANDS)])
+            && T::Scalar::splat(0.0).at_most(rate.value()).all();
+        let advanced = if quiet {
+            depot_amounts[i]
+                .clone()
+                .multiply_owned(&decay)
+                .add_positive_zero_owned()
+        } else {
+            let steady_state = elapsed.times_owned(
+                inputs.depot_forcing_rate[i]
+                    .multiply(&one_minus_exp_neg_over(&elapsed.times(rate))),
+            );
+            depot_amounts[i]
+                .clone()
+                .multiply_owned(&decay)
+                .add_owned(&steady_state)
+        };
         keep_where(still, &mut depot_amounts[i], advanced);
     }
 }
@@ -607,6 +709,70 @@ mod tests {
             state_bits::<C>(&lane_of(&laned, 1)),
             state_bits::<C>(&still)
         );
+    }
+
+    /// The bound [`advance`] reads a convolution's finiteness from (issue #434): with every entry
+    /// of the eigenvalue, the growth and the step within [`BOUNDED_OPERANDS`] in magnitude (here
+    /// at it, of either sign), every entry of the convolution at a zero rate is finite and below
+    /// `2^200` at fourth order, in the series band, at its edge and out of it, over a step with
+    /// a derivative and without; and so is the series of a depot's own step.
+    #[test]
+    fn a_convolution_of_operands_within_the_bound_is_finite_and_far_from_overflow() {
+        use mantra_model::HigherOrderDual;
+        let bound = BOUNDED_OPERANDS;
+        let filled = |value: f64, flip: usize| {
+            let mut jet = <HigherOrderDual as JetAlgebra>::constant(value, 3);
+            let sign = |i: usize| {
+                if (i + flip).is_multiple_of(3) {
+                    -bound
+                } else {
+                    bound
+                }
+            };
+            for (i, entry) in jet.d1.iter_mut().enumerate() {
+                *entry = sign(i);
+            }
+            for (i, entry) in jet.d2.as_flat_mut_slice().iter_mut().enumerate() {
+                *entry = sign(i);
+            }
+            for (i, entry) in jet.d3.as_packed_mut_slice().iter_mut().enumerate() {
+                *entry = sign(i);
+            }
+            for (i, entry) in jet.d4.as_packed_mut_slice().iter_mut().enumerate() {
+                *entry = sign(i);
+            }
+            jet
+        };
+        let far = 2f64.powi(200);
+        let within = |jet: &HigherOrderDual| jet.entries_within(far).expect("the carrier answers");
+        let zero = <HigherOrderDual as JetAlgebra>::constant(0.0, 3);
+        // `(eigenvalue, step)` values: in the band, at its edge, just past it with the smallest
+        // divisor the bound allows, and far past it.
+        for (lambda, step) in [
+            (-1e-3, 1.0),
+            (-0.5 / bound, bound),
+            (-0.5001 / bound, bound),
+            (-bound, bound),
+            (-bound, 1.0 / bound),
+        ] {
+            for flip in 0..3 {
+                let lambda = filled(lambda, flip);
+                let growth = filled(1.0, flip + 1);
+                for elapsed in [Elapsed::Fixed(step), Elapsed::Dual(filled(step, flip + 2))] {
+                    assert!(all_within::<HigherOrderDual>([
+                        lambda.entries_within(bound),
+                        growth.entries_within(bound),
+                        elapsed.entries_within(bound),
+                    ]));
+                    let convolution = segment_convolution(&lambda, &zero, &elapsed, &growth);
+                    assert!(within(&convolution), "{convolution:?}");
+                    // A depot's rate is not negative where its step leaves the series out.
+                    let rate = lambda.scale(-1.0);
+                    let series = one_minus_exp_neg_over(&elapsed.times(&rate));
+                    assert!(within(&series), "{series:?}");
+                }
+            }
+        }
     }
 
     #[test]

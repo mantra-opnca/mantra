@@ -181,6 +181,10 @@ pub trait LaneScalar:
     fn is_finite(self) -> Self::Mask;
     /// Exactly `+0.0`: `-0.0` compares equal to zero and is not it.
     fn is_positive_zero(self) -> Self::Mask;
+    /// The lanes whose magnitude is at most `bound` (a NaN's is not), or `None` from a scalar
+    /// that does not answer: the recording scalar, whose answer would be a guard of its program
+    /// (issue #434). A kernel asking it computes what the answer would have let it leave out.
+    fn within_magnitude(self, bound: f64) -> Option<Self::Mask>;
     /// Each lane of `when_set` where the mask is set and of `otherwise` where it is not.
     fn select(mask: Self::Mask, when_set: Self, otherwise: Self) -> Self;
     /// [`crate::binary_scale::binary_scale`] of each lane (issue #356): the power of two a
@@ -255,6 +259,11 @@ impl LaneScalar for f64 {
     #[inline]
     fn is_positive_zero(self) -> bool {
         crate::is_positive_zero(self)
+    }
+
+    #[inline]
+    fn within_magnitude(self, bound: f64) -> Option<bool> {
+        Some(self.abs() <= bound)
     }
 
     #[inline]
@@ -372,6 +381,13 @@ impl<const L: usize> LaneScalar for F64x<L> {
     }
 
     #[inline]
+    fn within_magnitude(self, bound: f64) -> Option<MaskX<L>> {
+        Some(MaskX(std::array::from_fn(|lane| {
+            self.0[lane].abs() <= bound
+        })))
+    }
+
+    #[inline]
     fn select(mask: MaskX<L>, when_set: Self, otherwise: Self) -> Self {
         Self(std::array::from_fn(|lane| {
             if mask.0[lane] {
@@ -427,6 +443,14 @@ pub trait JetAlgebra: Clone {
     /// ([`DualNumber::is_positive_zero`]). A carrier may answer unset for a lane that is: the
     /// kernel then computes the term it could have left out.
     fn is_positive_zero(&self) -> MaskOf<Self>;
+    /// The lanes whose value and every derivative entry are at most `bound` in magnitude (a
+    /// NaN's is not), or `None` from a carrier that does not answer
+    /// ([`LaneScalar::within_magnitude`], [`DualNumber::entries_within`]): a kernel then
+    /// computes what the bound would have shown it need not.
+    fn entries_within(&self, bound: f64) -> Option<MaskOf<Self>> {
+        let _ = bound;
+        None
+    }
     /// [`DualNumber::add_positive_zero_owned`], in every lane.
     fn add_positive_zero_owned(self) -> Self;
     /// Each lane of `when_set` where the mask is set and of `otherwise` where it is not, value
@@ -548,6 +572,11 @@ impl<T: DualNumber> JetAlgebra for T {
     #[inline]
     fn is_positive_zero(&self) -> bool {
         DualNumber::is_positive_zero(self)
+    }
+
+    #[inline]
+    fn entries_within(&self, bound: f64) -> Option<bool> {
+        DualNumber::entries_within(self, bound)
     }
 
     #[inline]

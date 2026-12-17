@@ -239,6 +239,19 @@ impl<const N: usize, S: LaneScalar> SecondOrderFixed<N, S> {
         ok
     }
 
+    /// [`crate::lanes::JetAlgebra::entries_within`]: `None` from a scalar that does not answer,
+    /// asked of the value before anything is recorded.
+    fn jet_entries_within(&self, bound: f64) -> Option<S::Mask> {
+        let mut ok = self.value.within_magnitude(bound)?;
+        for i in 0..N {
+            ok = ok.and(self.gradient[i].within_magnitude(bound)?);
+            for j in 0..N {
+                ok = ok.and(self.hessian[i][j].within_magnitude(bound)?);
+            }
+        }
+        Some(ok)
+    }
+
     #[inline]
     fn jet_add_positive_zero(mut self) -> Self {
         let zero = S::splat(0.0);
@@ -392,6 +405,10 @@ impl<const N: usize> DualNumber for SecondOrderFixed<N> {
     // The non-short-circuiting `&` fold of the dynamic carrier: the same predicate, branchless.
     fn is_finite(&self) -> bool {
         self.jet_is_finite()
+    }
+
+    fn entries_within(&self, bound: f64) -> Option<bool> {
+        self.jet_entries_within(bound)
     }
 
     fn derivative_order(&self) -> usize {
@@ -679,6 +696,16 @@ impl<const N: usize, S: LaneScalar> FirstOrderFixed<N, S> {
         ok
     }
 
+    /// [`crate::lanes::JetAlgebra::entries_within`]: `None` from a scalar that does not answer,
+    /// asked of the value before anything is recorded.
+    fn jet_entries_within(&self, bound: f64) -> Option<S::Mask> {
+        let mut ok = self.value.within_magnitude(bound)?;
+        for i in 0..N {
+            ok = ok.and(self.derivatives[i].within_magnitude(bound)?);
+        }
+        Some(ok)
+    }
+
     #[inline]
     fn jet_add_positive_zero(mut self) -> Self {
         let zero = S::splat(0.0);
@@ -838,6 +865,10 @@ impl<const N: usize> DualNumber for FirstOrderFixed<N> {
 
     fn is_finite(&self) -> bool {
         self.jet_is_finite()
+    }
+
+    fn entries_within(&self, bound: f64) -> Option<bool> {
+        self.jet_entries_within(bound)
     }
 
     fn derivative_order(&self) -> usize {
@@ -1692,6 +1723,11 @@ macro_rules! jet_algebra {
             #[inline]
             fn is_exact_zero(&self) -> <$scalar as LaneScalar>::Mask {
                 self.jet_is_exact_zero()
+            }
+
+            #[inline]
+            fn entries_within(&self, bound: f64) -> Option<<$scalar as LaneScalar>::Mask> {
+                self.jet_entries_within(bound)
             }
 
             #[inline]

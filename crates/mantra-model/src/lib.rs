@@ -13334,6 +13334,14 @@ pub trait DualNumber: Clone {
         false
     }
 
+    /// Whether the value and every derivative entry are at most `bound` in magnitude (a NaN's is
+    /// not), or `None` from a carrier that does not answer (issue #434): a kernel that leaves out
+    /// a term it can show is a finite zero from such a bound then computes it. A carrier answers
+    /// only of the numbers it holds as they are: one in binary units ([`Scaled`]) does not.
+    fn entries_within(&self, _bound: f64) -> Option<bool> {
+        None
+    }
+
     /// `self + z` for a `z` whose value and every derivative entry is `+0.0`: every entry `x`
     /// becomes `x + 0.0`, which is `x` unless `x` is `-0.0` and then `+0.0`. The default adds a
     /// zero constant; an override produces the same bits without building one.
@@ -14079,6 +14087,14 @@ impl DualNumber for ForwardValue {
         is_positive_zero(self.value) && self.derivatives.iter().copied().all(is_positive_zero)
     }
 
+    fn entries_within(&self, bound: f64) -> Option<bool> {
+        Some(
+            std::iter::once(&self.value)
+                .chain(&self.derivatives)
+                .all(|entry| entry.abs() <= bound),
+        )
+    }
+
     fn add_positive_zero_owned(mut self) -> Self {
         self.value += 0.0;
         for derivative in &mut self.derivatives {
@@ -14702,6 +14718,15 @@ impl DualNumber for SecondOrderDual {
         is_positive_zero(self.value)
             && self.gradient.iter().copied().all(is_positive_zero)
             && self.hessian.as_flat().iter().copied().all(is_positive_zero)
+    }
+
+    fn entries_within(&self, bound: f64) -> Option<bool> {
+        Some(
+            std::iter::once(&self.value)
+                .chain(&self.gradient)
+                .chain(self.hessian.as_flat())
+                .all(|entry| entry.abs() <= bound),
+        )
     }
 
     fn add_positive_zero_owned(mut self) -> Self {

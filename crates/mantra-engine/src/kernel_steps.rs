@@ -41,6 +41,15 @@ impl<T: JetAlgebra> Elapsed<T> {
         }
     }
 
+    /// [`JetAlgebra::entries_within`] of the interval: `None` from a carrier that does not
+    /// answer.
+    pub fn entries_within(&self, bound: f64) -> Option<MaskOf<T>> {
+        match self {
+            Self::Fixed(value) => value.within_magnitude(bound),
+            Self::Dual(dual) => dual.entries_within(bound),
+        }
+    }
+
     /// `rate * elapsed`.
     pub fn times(&self, rate: &T) -> T {
         match self {

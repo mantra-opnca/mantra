@@ -808,6 +808,11 @@ impl LaneScalar for Recorded {
         self.host(HostFunction::BinaryScale)
     }
 
+    // No answer: one would be a guard holding the program to inputs of that size.
+    fn within_magnitude(self, _bound: f64) -> Option<RecordedMask> {
+        None
+    }
+
     fn select(mask: RecordedMask, when_set: Self, otherwise: Self) -> Self {
         Self {
             at: push(ScalarOp::Select {
