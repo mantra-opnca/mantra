@@ -1,26 +1,40 @@
 use clap::Parser;
 
 fn main() -> anyhow::Result<()> {
-    install_kernel_jit();
-    match mantra_cli::execute(mantra_cli::Cli::parse(), &mantra_cli::Terminal)? {
+    let exit =
+        with_kernel_jit(|| mantra_cli::execute(mantra_cli::Cli::parse(), &mantra_cli::Terminal));
+    match exit? {
         mantra_cli::Exit::Success => Ok(()),
         mantra_cli::Exit::Failure => std::process::exit(1),
     }
 }
 
-/// Issue #425: the binary compiles the engine's kernel steps to machine code where it can, on a
-/// background thread, and runs a compiled step only where it gives the engine's own bits, so no
-/// result depends on it. `MANTRA_KERNEL_JIT=off` runs the engine's steps alone. The library, and
-/// so the R package, never links the code generator (`check_optional_backends.py`).
+/// Issue #425: the binary compiles the engine's kernel steps and `generic_ode` tapes to machine
+/// code where it can, and runs compiled code only where it gives the engine's own bits, so no
+/// result depends on it. The higher-order closed-form steps are compiled on a background thread
+/// (`kernel_program::higher_order_steps`); a solve's tape is recorded and compiled at the first
+/// point it meets (`kernel_program::tape_program`). `MANTRA_KERNEL_JIT=off` runs the engine's
+/// own code alone; `MANTRA_KERNEL_JIT=stats` prints, on stderr at exit, what ran compiled. The
+/// library, and so the R package, never links the code generator (`check_optional_backends.py`).
 #[cfg(feature = "kernel-jit")]
-fn install_kernel_jit() {
-    if std::env::var_os("MANTRA_KERNEL_JIT").is_some_and(|value| value == "off") {
-        return;
+fn with_kernel_jit<R>(work: impl FnOnce() -> R) -> R {
+    use mantra_engine::kernel_program::{higher_order_steps, tape_program::TapePrograms};
+    use std::sync::Arc;
+    let setting = std::env::var_os("MANTRA_KERNEL_JIT");
+    if setting.as_ref().is_some_and(|value| value == "off") {
+        return work();
     }
-    mantra_engine::kernel_program::higher_order_steps::install(std::sync::Arc::new(
-        mantra_kernel_jit::Cranelift,
-    ));
+    higher_order_steps::install(Arc::new(mantra_kernel_jit::Cranelift));
+    let tapes = TapePrograms::new(Arc::new(mantra_kernel_jit::Cranelift));
+    let result = tapes.run(work);
+    if setting.is_some_and(|value| value == "stats") {
+        eprintln!("kernel JIT steps: {:?}", higher_order_steps::statistics());
+        eprintln!("kernel JIT tapes: {:?}", tapes.statistics());
+    }
+    result
 }
 
 #[cfg(not(feature = "kernel-jit"))]
-fn install_kernel_jit() {}
+fn with_kernel_jit<R>(work: impl FnOnce() -> R) -> R {
+    work()
+}
