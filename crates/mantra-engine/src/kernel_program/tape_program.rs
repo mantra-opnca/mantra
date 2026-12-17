@@ -186,6 +186,12 @@ impl TapeProgram {
         })
     }
 
+    /// The derivative coordinates of every leaf and output, fixed when the closure was built.
+    /// A tape that reads no state leaf has the same width as one that reads several.
+    pub(crate) fn width(&self) -> usize {
+        self.width
+    }
+
     /// The tape at `inputs` into `outputs`, or `false` where no program answers and the caller
     /// walks the tape.
     pub(crate) fn run(&mut self, plan: &ExecutableModelPlan) -> bool {

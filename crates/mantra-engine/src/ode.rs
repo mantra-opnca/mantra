@@ -5213,7 +5213,9 @@ impl IndexedLeaves {
             program.inputs.push(leaf.value);
             program.inputs.extend_from_slice(&leaf.derivatives);
         }
-        let dimension = self.state.first().map_or(0, |leaf| leaf.derivatives.len());
+        // The program's own width: a right-hand side that reads no state has no state leaf to
+        // read it from (issue #425; `segmented_iov`'s `TRAJ' = slope` met that).
+        let dimension = program.width();
         if !program.run(plan) {
             return false;
         }

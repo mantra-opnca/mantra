@@ -175,6 +175,99 @@ fn points(jobs: &[Job], threads: usize) -> Vec<Point> {
     .unwrap()
 }
 
+/// The package `model` on the integrator, the first subject of `events` at the sweep's two
+/// effect vectors, inside `backend`'s tape programs against outside any: panics on the first
+/// result that differs in a bit or in its error, or where no program answered.
+///
+/// For a shape no fixture holds. A right-hand side that reads no state (`A' = R_i`) has no
+/// state leaf, and a closure that took its derivative width from one unpacked a width-1
+/// program at width 0 and handed the Jacobian an empty derivative (`segmented_iov`, issue
+/// #425).
+pub fn package(backend: Arc<dyn ProgramBackend>, model: &str, events: &str) {
+    let plan = load_model_package(model.as_bytes())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+        .with_generic_ode_backend(mantra_model::CompiledGenericOdeBackend::Integrator)
+        .unwrap();
+    assert!(
+        plan.ode_tape_leaf_ids().is_some(),
+        "the package runs no tape"
+    );
+    let subject = subjects_of(events).swap_remove(0);
+    let bound = mantra_engine::covariates::bind_subject_covariates(&plan, &subject)
+        .unwrap()
+        .unwrap_or_else(|| plan.clone());
+    let jobs: Vec<Job> = etas(plan.eta_ids.len())
+        .into_iter()
+        .map(|eta| Job {
+            model: "inline".to_owned(),
+            plan: plan.clone(),
+            bound: bound.clone(),
+            subject: subject.clone(),
+            eta,
+        })
+        .collect();
+    let walked = points(&jobs, 1);
+    assert!(
+        walked.iter().all(|point| point.second_order.is_ok()),
+        "{walked:?}"
+    );
+    let programs = TapePrograms::new(backend);
+    let programmed = programs.run(|| points(&jobs, 1));
+    assert_eq!(walked, programmed);
+    let statistics = programs.statistics();
+    assert!(statistics.in_program > 0, "{statistics:?}");
+    assert!(statistics.second_order_in_program > 0, "{statistics:?}");
+}
+
+/// `A' = R + ETA`: a right-hand side that reads no state, `segmented_iov`'s linear slope with
+/// its occasion effect left out.
+pub const STATELESS_MODEL: &str = r#"{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "stateless-right-hand-side",
+    "parameters": [
+      {"id": "R", "value": 1.0, "unit": {"symbol": "mg/h"}, "domain": "real", "role": "structural"},
+      {"id": "SIGMA_ADD", "value": 0.3, "unit": {"symbol": "mg"}, "domain": "nonnegative", "role": "residual"}
+    ],
+    "random_effects": [{"id": "IIV", "effects": ["ETA"], "covariance": [[0.04]]}],
+    "individual_parameters": [
+      {"id": "R_i", "unit": {"symbol": "mg/h"},
+       "expression": {"op": "add", "args": [{"op": "fixed", "id": "R"}, {"op": "random_effect", "id": "ETA"}]}}
+    ],
+    "components": [
+      {"kind": "generic_ode", "id": "TRAJ", "compartments": ["A"],
+       "derivatives": [{"op": "individual", "id": "R_i"}],
+       "dosing": {"mode": "routes", "iv": {"compartment": "A"}}}
+    ],
+    "endpoints": [
+      {"id": "DV", "component": "TRAJ", "prediction": {"compartment": {"id": "A"}},
+       "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [],
+  "extensions": {}
+}"#;
+
+pub const STATELESS_EVENTS: &str = r#"{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+  "records": [
+    {"subject": "s0", "time": 0.0, "order": 0, "source_row": 0, "kind": "observation", "value": -0.6},
+    {"subject": "s0", "time": 2.0, "order": 0, "source_row": 1, "kind": "observation", "value": 2.16},
+    {"subject": "s0", "time": 4.0, "order": 0, "source_row": 2, "kind": "observation", "value": 4.02},
+    {"subject": "s0", "time": 6.0, "order": 0, "source_row": 3, "kind": "observation", "value": 6.96}
+  ]
+}"#;
+
+fn subjects_of(events: &str) -> Vec<SubjectEvents> {
+    let document = load_event_document(events.as_bytes()).unwrap();
+    compile_event_document(&document.document).unwrap().subjects
+}
+
 /// Runs every job outside any tape programs, inside `backend`'s on one worker, and inside a
 /// second set of `backend`'s on four, and panics on the first result that differs in a bit or
 /// in its error, where a set answered fewer tape evaluations than the walk did (on four
