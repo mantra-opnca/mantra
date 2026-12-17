@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 
 use mantra_data::{compile_event_document, load_event_document, SubjectEvents};
 use mantra_engine::kernel_program::compiled::CompiledSteps;
-use mantra_engine::kernel_program::{FirstOrderProgram, SecondOrderProgram, ValueProgram};
+use mantra_engine::kernel_program::{
+    FirstOrderProgram, SecondOrderProgram, SubjectModeSensitivities, ValueProgram,
+};
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
 
 fn fixture_directories() -> Vec<PathBuf> {
@@ -90,7 +92,9 @@ impl Tally {
 /// program.
 pub fn sweep(steps: Option<&CompiledSteps<'_>>) {
     let solver = RuntimePolicy::default().generic_ode_solver;
-    let (mut value, mut first, mut second, mut simulation) = (
+    let (mut value, mut first, mut second, mut simulation, mut mode, mut sensitivity) = (
+        Tally::default(),
+        Tally::default(),
         Tally::default(),
         Tally::default(),
         Tally::default(),
@@ -171,6 +175,48 @@ pub fn sweep(steps: Option<&CompiledSteps<'_>>) {
                 let bound = mantra_engine::covariates::bind_subject_covariates(&plan, subject)
                     .unwrap()
                     .unwrap_or_else(|| plan.clone());
+                // The joint first-order sensitivities an expected-information metric reads.
+                let mut any_in_program = false;
+                for eta in etas(q) {
+                    let pass = mantra_engine::kernel_program::sensitivities_pass(
+                        &bound, subject, &eta, solver,
+                    );
+                    let engine = mantra_engine::simulate_subject_with_sensitivities(
+                        &bound, subject, &eta, solver,
+                    );
+                    assert_eq!(
+                        format!("{:?}", pass.result.as_ref().map_err(ToString::to_string)),
+                        format!("{:?}", engine.as_ref().map_err(ToString::to_string)),
+                        "{model:?} sensitivities"
+                    );
+                    sensitivity.count(pass.in_program);
+                    any_in_program |= pass.in_program;
+                }
+                if any_in_program {
+                    sensitivity.plans += 1;
+                }
+
+                // The conditional-mode search's second-order eta pass, on the plan the
+                // per-subject function takes (bound).
+                let mut sensitivities = SubjectModeSensitivities::new(&bound, subject, solver);
+                if sensitivities.in_program() {
+                    mode.plans += 1;
+                }
+                for eta in etas(q) {
+                    let before = sensitivities.passes_in_program();
+                    let pass = sensitivities.at(&eta);
+                    let engine = mantra_engine::simulate_subject_with_second_order_sensitivities(
+                        &bound, subject, &eta, solver,
+                    );
+                    // Debug forms: every field, a `-0.0` and a NaN told apart.
+                    assert_eq!(
+                        format!("{:?}", pass.as_ref().map_err(ToString::to_string)),
+                        format!("{:?}", engine.as_ref().map_err(ToString::to_string)),
+                        "{model:?} mode sensitivities"
+                    );
+                    mode.count(sensitivities.passes_in_program() > before);
+                }
+
                 let second_order =
                     SecondOrderProgram::new(&bound, q, solver).map(|program| match steps {
                         Some(steps) => program.with_compiled_steps(steps),
@@ -251,6 +297,8 @@ pub fn sweep(steps: Option<&CompiledSteps<'_>>) {
         ("first order", &first),
         ("second order", &second),
         ("simulation", &simulation),
+        ("mode sensitivities", &mode),
+        ("first-order sensitivities", &sensitivity),
     ] {
         eprintln!(
             "{name}: {} plans, {} points in a program, {} through the per-subject function; \
@@ -263,4 +311,6 @@ refused: {:?}",
     assert!(simulation.in_program >= 300, "{}", simulation.in_program);
     assert!(first.in_program >= 300, "{}", first.in_program);
     assert!(second.in_program >= 300, "{}", second.in_program);
+    assert!(mode.in_program >= 300, "{}", mode.in_program);
+    assert!(sensitivity.in_program >= 300, "{}", sensitivity.in_program);
 }

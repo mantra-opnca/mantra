@@ -210,7 +210,7 @@ pub(crate) fn prior_moment_law(
     let zero_latent = vec![vec![0.0; d]; basis.latent_dimension()];
     for (ordinal, (w, _)) in nodes.iter().enumerate() {
         let eta = basis.eta(w);
-        let sensitivities = mantra_engine::simulate_subject_with_sensitivities(
+        let sensitivities = mantra_engine::kernel_program::simulate_subject_with_sensitivities(
             plan,
             subject,
             &eta,

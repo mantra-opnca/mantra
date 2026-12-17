@@ -5674,16 +5674,52 @@ fn observation_nll_gradient_hessian_in_f64(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<SubjectModeCarrier> {
-    telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::Hessian);
-    let q = eta.len();
     let sensitivities =
         simulate_subject_with_second_order_sensitivities(model, subject, eta, generic_ode_solver)?;
+    observation_nll_gradient_hessian_of(model, eta, &sensitivities)
+}
+
+/// [`observation_nll_gradient_hessian_internal`] through `sensitivities`, the subject's
+/// second-order eta sensitivities as [`kernel_program::SubjectModeSensitivities`] gives them:
+/// the per-subject function where the subject has no program, and the same bits where it has
+/// one (issue #425).
+pub(crate) fn observation_nll_gradient_hessian_through(
+    sensitivities: &mut kernel_program::SubjectModeSensitivities<'_>,
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<SubjectModeCarrier> {
+    sensitivities
+        .at(eta)
+        .and_then(|computed| observation_nll_gradient_hessian_of(model, eta, &computed))
+        .map_err(|error| {
+            log_space::name_uncovered_pass(
+                model,
+                subject,
+                eta,
+                generic_ode_solver,
+                "the eta-only second-order pass (the conditional-mode search)",
+                error,
+            )
+        })
+}
+
+/// The observation term and its eta gradient and Hessian from the subject's second-order eta
+/// sensitivities.
+fn observation_nll_gradient_hessian_of(
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+    sensitivities: &[PredictionSecondOrderSensitivity],
+) -> Result<SubjectModeCarrier> {
+    telemetry::record_conditional_nll_call(telemetry::ConditionalOrder::Hessian);
+    let q = eta.len();
     let mut observation_nll_val = 0.0;
     let mut gradient = vec![0.0; q];
     let mut hessian = vec![vec![0.0; q]; q];
     let mut predictions = Vec::with_capacity(sensitivities.len());
     let mut endpoints = objective_decomposition::EndpointTerms::new(model.endpoints.len());
-    for sensitivity in &sensitivities {
+    for sensitivity in sensitivities {
         predictions.push(sensitivity.prediction.clone());
         let endpoint_idx = sensitivity.prediction.endpoint;
         // Issue #81 axis 3 phase 4a: a Subject-level residual-effect binding on this record's
@@ -5796,7 +5832,7 @@ fn observation_nll_gradient_hessian_in_f64(
         }
     }
     let (chain_nll, chain_gradient, chain_hessian) =
-        hidden_markov::eta_second_order(model, &sensitivities, q, &mut endpoints)?;
+        hidden_markov::eta_second_order(model, sensitivities, q, &mut endpoints)?;
     observation_nll_val += chain_nll;
     for i in 0..q {
         gradient[i] += chain_gradient[i];
@@ -10024,14 +10060,21 @@ fn evaluate_subject_from_one_start(
     };
     let start = search_basis.start_coordinates();
 
+    // Issue #425: the search's passes run in the subject's programs, built once for the
+    // search, where the plan and subject have them; each is the per-subject function's bits.
+    let subject_value = std::cell::RefCell::new(kernel_program::SubjectValue::new(
+        model,
+        subject,
+        policy.generic_ode_solver,
+    ));
+    let mode_sensitivities = std::cell::RefCell::new(
+        kernel_program::SubjectModeSensitivities::new(model, subject, policy.generic_ode_solver),
+    );
     let objective = |w: &[f64]| {
-        observation_nll_at_eta(
-            model,
-            subject,
-            &search_basis.eta(w),
-            policy.generic_ode_solver,
-        )
-        .map(|value| search_basis.objective(w, value))
+        subject_value
+            .borrow_mut()
+            .observation_nll(&search_basis.eta(w))
+            .map(|value| search_basis.objective(w, value))
     };
     let search_failure = |error: &MantraError,
                           error_kind: SubjectErrorKind,
@@ -10057,7 +10100,8 @@ fn evaluate_subject_from_one_start(
         (Vec::new(), 0, true, None, None)
     } else if policy.eta_optimizer == EtaOptimizerMode::TrustRegion {
         let gradient_hessian = |w: &[f64]| {
-            let carrier = observation_nll_gradient_hessian_internal(
+            let carrier = observation_nll_gradient_hessian_through(
+                &mut mode_sensitivities.borrow_mut(),
                 model,
                 subject,
                 &search_basis.eta(w),
@@ -10107,7 +10151,8 @@ fn evaluate_subject_from_one_start(
             let eta = search_basis.eta(w);
             match policy.eta_optimizer {
                 EtaOptimizerMode::DampedNewton => {
-                    let carrier = observation_nll_gradient_hessian_internal(
+                    let carrier = observation_nll_gradient_hessian_through(
+                        &mut mode_sensitivities.borrow_mut(),
                         model,
                         subject,
                         &eta,
@@ -10179,7 +10224,8 @@ fn evaluate_subject_from_one_start(
     // one, recomputed otherwise.
     let observation = match last_eval {
         Some(eval) if converged => eval,
-        _ => match observation_nll_gradient_hessian_internal(
+        _ => match observation_nll_gradient_hessian_through(
+            &mut mode_sensitivities.borrow_mut(),
             model,
             subject,
             &eta,

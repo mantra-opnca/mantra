@@ -253,7 +253,7 @@ impl<'a> WeightedResidualCost<'a> {
         let p = plan.fixed_parameter_ids.len();
         let bound = mantra_engine::covariates::bind_subject_covariates(plan, subject)?;
         let plan = bound.as_ref().unwrap_or(plan);
-        let sensitivities = mantra_engine::simulate_subject_with_sensitivities(
+        let sensitivities = mantra_engine::kernel_program::simulate_subject_with_sensitivities(
             plan,
             subject,
             &[],

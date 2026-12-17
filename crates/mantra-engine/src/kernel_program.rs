@@ -394,6 +394,27 @@ impl Kernel {
         }
     }
 
+    /// The kernel's individual values at `eta` seeded to second order in `eta` alone.
+    fn eta_second_order_values(
+        self,
+        model: &ExecutableModelPlan,
+        eta: &[f64],
+    ) -> Result<Vec<SecondOrderDual>> {
+        match self {
+            Self::OneCompartment => {
+                let values = model.second_order_individual_values(eta)?;
+                Ok([values.clearance, values.volume]
+                    .into_iter()
+                    .chain(values.absorption_rate)
+                    .collect())
+            }
+            Self::Mammillary => model.second_order_mammillary_values(eta),
+            Self::MichaelisMenten => model.second_order_michaelis_menten_values(eta),
+            Self::ZeroOrderElimination => model.second_order_zero_order_elimination_values(eta),
+            Self::MatrixExponential => Err(leaves_not_values()),
+        }
+    }
+
     /// The kernel's individual values at `eta` seeded to second order in the joint
     /// `[fixed_log; eta]` coordinate.
     fn joint_second_order_values(
@@ -669,6 +690,254 @@ fn refuse_chains_and_lumped_effects(
         ));
     }
     Ok(())
+}
+
+/// [`crate::simulate_subject_with_sensitivities`], bit for bit and error for error, through the
+/// subject's program where the plan and subject have one and through that function otherwise
+/// (issue #425): the joint first-order pass an expected-information metric reads once per
+/// subject. The plan is the one the per-subject function takes.
+pub fn simulate_subject_with_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<crate::PredictionSensitivity>> {
+    sensitivities_pass(model, subject, eta, generic_ode_solver).result
+}
+
+/// [`simulate_subject_with_sensitivities`] with whether the program computed it.
+pub fn sensitivities_pass(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Pass<Vec<crate::PredictionSensitivity>> {
+    let computed = first_order_sensitivities_program(model, subject)
+        .ok()
+        .and_then(|(kernel, mut program)| {
+            let width = model.fixed_parameter_ids.len() + eta.len();
+            with_fixed_first_order_width!(
+                width,
+                Carrier => first_order_sensitivities::<Carrier>(kernel, &mut program, model, subject, eta),
+                otherwise first_order_sensitivities::<mantra_model::ForwardValue>(
+                    kernel, &mut program, model, subject, eta
+                )
+            )
+        });
+    match computed {
+        Some(sensitivities) => Pass {
+            result: Ok(sensitivities),
+            in_program: true,
+        },
+        None => Pass {
+            result: crate::simulate_subject_with_sensitivities(
+                model,
+                subject,
+                eta,
+                generic_ode_solver,
+            ),
+            in_program: false,
+        },
+    }
+}
+
+/// The program [`simulate_subject_with_sensitivities`] runs, or why there is none.
+fn first_order_sensitivities_program(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> std::result::Result<(Kernel, SubjectProgram), ProgramRefusal> {
+    const WHO: &str = "simulate_subject_with_sensitivities";
+    let kernel = Kernel::of(model)?;
+    crate::reject_occasion_level_random_effects(model, WHO)
+        .and_then(|()| crate::reject_group_level_random_effects(model, WHO))
+        .and_then(|()| crate::reject_non_subject_residual_effect_bindings(model, WHO))
+        .map_err(|error| ProgramRefusal::Plan(error.to_string()))?;
+    refuse_chains_and_lumped_effects(model)?;
+    Ok((kernel, SubjectProgram::new(kernel, model, subject)?))
+}
+
+/// One joint first-order pass over the carrier `C`, or `None` where the program does not
+/// complete it: the seeds of `FirstOrderProgram`'s pass, each read-out's derivatives split at
+/// the fixed coordinates as the per-subject function splits them.
+fn first_order_sensitivities<C: FirstOrderCarrier + AsDerivatives + ProgramCarrier>(
+    kernel: Kernel,
+    program: &mut SubjectProgram,
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Option<Vec<crate::PredictionSensitivity>> {
+    if dose_events::styles::first_order(model, eta).is_some() {
+        return None;
+    }
+    let (leaves, values, initial);
+    let seeds = if kernel.takes_leaves() {
+        leaves = crate::ode::seed_fixed_and_random(model, eta);
+        Seeds::Leaves(&leaves)
+    } else {
+        values = kernel.values(model, eta, true).ok()?;
+        initial = initial_state::first_order(model, subject, eta).ok()?;
+        Seeds::Values {
+            values: &values,
+            initial: initial.at_start(),
+        }
+    };
+    let p = model.fixed_parameter_ids.len();
+    let SubjectProgram { columns, rows, .. } = program;
+    let mut out = Vec::with_capacity(rows.len());
+    let mut next = 0;
+    let completed = kernel.run(columns, model, seeds, C::lower, None, |read_out: &C| {
+        let mut prediction = rows[next].clone();
+        next += 1;
+        prediction.prediction = mantra_model::DualNumber::value(read_out);
+        let derivatives = read_out.derivatives();
+        out.push(crate::PredictionSensitivity {
+            prediction,
+            fixed_log_derivatives: derivatives[..p].to_vec(),
+            eta_derivatives: derivatives[p..].to_vec(),
+        });
+    });
+    (completed && next == rows.len()).then_some(out)
+}
+
+/// One subject's second-order eta sensitivities at many latent vectors under one plan (issue
+/// #425): what a conditional-mode search reads at each of its iterates.
+/// [`Self::at`] is [`crate::simulate_subject_with_second_order_sensitivities`], bit for bit,
+/// through the subject's program where the plan and subject have one and through that function
+/// otherwise. The plan is the one the per-subject function takes: bound to the subject's
+/// covariates.
+pub struct SubjectModeSensitivities<'a> {
+    model: &'a ExecutableModelPlan,
+    subject: &'a SubjectEvents,
+    generic_ode_solver: GenericOdeSolverPolicy,
+    program: Option<(Kernel, SubjectProgram)>,
+    in_program: u64,
+}
+
+impl<'a> SubjectModeSensitivities<'a> {
+    pub fn new(
+        model: &'a ExecutableModelPlan,
+        subject: &'a SubjectEvents,
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Self {
+        let program = Self::program(model, subject).ok();
+        Self {
+            model,
+            subject,
+            generic_ode_solver,
+            program,
+            in_program: 0,
+        }
+    }
+
+    fn program(
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+    ) -> std::result::Result<(Kernel, SubjectProgram), ProgramRefusal> {
+        const WHO: &str = "simulate_subject_with_second_order_sensitivities";
+        let kernel = Kernel::of(model)?;
+        crate::reject_occasion_level_random_effects(model, WHO)
+            .and_then(|()| crate::reject_group_level_random_effects(model, WHO))
+            .and_then(|()| crate::reject_non_subject_residual_effect_bindings(model, WHO))
+            .map_err(|error| ProgramRefusal::Plan(error.to_string()))?;
+        if !model.held_zero_omega_indices().is_empty() {
+            return Err(ProgramRefusal::Plan(
+                "the plan holds a random effect at zero variance".into(),
+            ));
+        }
+        refuse_chains_and_lumped_effects(model)?;
+        // Bound to the subject's covariates, as a value program's subject is.
+        let bound = crate::covariates::bind_subject_covariates(model, subject)
+            .map_err(|error| ProgramRefusal::Records(error.to_string()))?
+            .map(Box::new);
+        let mut program = SubjectProgram::new(kernel, bound.as_deref().unwrap_or(model), subject)?;
+        program.bound = bound;
+        Ok((kernel, program))
+    }
+
+    /// Whether the subject's passes run in a program.
+    pub fn in_program(&self) -> bool {
+        self.program.is_some()
+    }
+
+    /// How many passes the program computed.
+    pub fn passes_in_program(&self) -> u64 {
+        self.in_program
+    }
+
+    /// [`crate::simulate_subject_with_second_order_sensitivities`] at `eta`.
+    pub fn at(&mut self, eta: &[f64]) -> Result<Vec<crate::PredictionSecondOrderSensitivity>> {
+        let (model, subject) = (self.model, self.subject);
+        let computed = self.program.as_mut().and_then(|(kernel, program)| {
+            with_fixed_second_order_width!(
+                eta.len(),
+                Carrier => Self::pass::<Carrier>(*kernel, program, model, subject, eta),
+                otherwise Self::pass::<SecondOrderDual>(*kernel, program, model, subject, eta)
+            )
+        });
+        match computed {
+            Some(sensitivities) => {
+                self.in_program += 1;
+                Ok(sensitivities)
+            }
+            None => crate::simulate_subject_with_second_order_sensitivities(
+                self.model,
+                self.subject,
+                eta,
+                self.generic_ode_solver,
+            ),
+        }
+    }
+
+    /// One pass over the carrier `C`, or `None` where the program does not complete it.
+    fn pass<C: SecondOrderCarrier + ProgramCarrier>(
+        kernel: Kernel,
+        program: &mut SubjectProgram,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+    ) -> Option<Vec<crate::PredictionSecondOrderSensitivity>> {
+        // The seeds of the kernels' second-order pass under `SecondOrderSeeding::Eta` for a
+        // stream with no dose resolved at execution.
+        if dose_events::styles::second_order(model, eta).is_some() {
+            return None;
+        }
+        let (leaves, values, initial);
+        let seeds = if kernel.takes_leaves() {
+            leaves = crate::ode::seed_eta_second_order(model, eta);
+            Seeds::Leaves(&leaves)
+        } else {
+            values = kernel.eta_second_order_values(model, eta).ok()?;
+            initial = initial_state::second_order(model, subject, eta).ok()?;
+            Seeds::Values {
+                values: &values,
+                initial: initial.at_start(),
+            }
+        };
+        let q = eta.len();
+        let SubjectProgram { columns, rows, .. } = program;
+        let mut out = Vec::with_capacity(rows.len());
+        let mut next = 0;
+        let completed = kernel.run(
+            columns,
+            model,
+            seeds,
+            |value: &SecondOrderDual| C::lower(value.clone()),
+            None,
+            |read_out: &C| {
+                let mut prediction = rows[next].clone();
+                next += 1;
+                prediction.prediction = mantra_model::DualNumber::value(read_out);
+                out.push(crate::PredictionSecondOrderSensitivity {
+                    prediction,
+                    eta_gradient: read_out.gradient_entries().to_vec(),
+                    eta_hessian: (0..q)
+                        .map(|index| read_out.hessian_row(index).to_vec())
+                        .collect(),
+                });
+            },
+        );
+        (completed && next == rows.len()).then_some(out)
+    }
 }
 
 /// What a value program holds of a plan: [`crate::observation_nll_at_eta`] and

@@ -211,8 +211,8 @@ pub use pathway_overlap::{
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
-    evaluate_subject, evaluate_subject_seeded, iov_lumped, simulate_subject_with_sensitivities,
-    solve_cholesky, PredictionRecordState, PredictionSensitivity, SubjectModeCache,
+    evaluate_subject, evaluate_subject_seeded, iov_lumped, solve_cholesky, PredictionRecordState,
+    PredictionSensitivity, SubjectModeCache,
 };
 use mantra_manifolds::CovarianceChart;
 #[cfg(test)]
@@ -238,7 +238,13 @@ fn subject_sensitivities(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionSensitivity>> {
     if model.iov_lumped.is_empty() {
-        simulate_subject_with_sensitivities(model, subject, eta, generic_ode_solver)
+        // Issue #425: through the subject's kernel program where it has one, bit for bit.
+        mantra_engine::kernel_program::simulate_subject_with_sensitivities(
+            model,
+            subject,
+            eta,
+            generic_ode_solver,
+        )
     } else {
         iov_lumped::simulate_subject_with_iov_lumped_sensitivities(model, subject, eta)
     }
