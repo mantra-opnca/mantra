@@ -44,7 +44,20 @@ MANTRA_OPTIMIZERS = optimizer_catalog.default_first(local_only=True)  # every lo
 # Run only on the ODE cases: that is where they were measured, and on analytic kernels the predictor is what moved convergence.
 ARM_FLAGS = {"rtr@adaptive+predictor": ("rtr", ["--rtr-curvature", "adaptive", "--eta-predictor", "accepted-step"])}
 ODE_ONLY_ARMS = set(ARM_FLAGS)
-FERX_OPTIMIZERS = ["nlopt_lbfgs", "bfgs", "slsqp", "mma", "bobyqa", "trust_region"]
+# Issue #434: every MANTRA arm forces `--generic-ode-backend integrator` (comparable with FeRx when
+# FeRx integrated every ODE). FeRx now solves an affine system in closed form, so an affine case
+# also runs the comparable optimizers on MANTRA's own backend choice (the matrix exponential),
+# named `<optimizer>@default-backend`.
+DEFAULT_BACKEND_CASES = {"warfarin_ode_laplace"}
+DEFAULT_BACKEND_ARMS = ["rtr@default-backend", "lbfgs@default-backend"]
+FERX_OPTIMIZERS = ["nlopt_lbfgs", "bfgs", "slsqp", "mma", "bobyqa"]
+# Issue #434: FeRx's `trust_region` refuses every case here before it runs (ferx-core
+# `src/api/validation.rs`, `E_OPTIMIZER_AGQ`): its gradient is the FOCE closed form, so under
+# `method = laplace` it would descend on another function than the one scored. Run under FOCE it
+# would fit another named objective, so it is recorded as excluded, never as a failed arm.
+FERX_EXCLUDED = {"trust_region": "FeRx refuses optimizer = trust_region for method = laplace "
+                 "(E_OPTIMIZER_AGQ): its gradient is the FOCE closed form; no FeRx trust-region arm "
+                 "fits the Laplace objective"}
 ONE_THREAD = {**os.environ, "RAYON_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
 
 
@@ -75,8 +88,10 @@ def mantra_arm(case, template, mapping, optimizer, tmp, tag, max_iter=300):
     sm["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
     mpath, opath = Path(tmp) / f"{tag}.model.json", Path(tmp) / f"{tag}.fit.json"
     mpath.write_bytes(json.dumps(model).encode())
-    base_optimizer, extra_flags = ARM_FLAGS.get(optimizer, (optimizer, []))
-    cmd = [str(MANTRA), "fit", "--generic-ode-backend", "integrator", str(mpath), str(case / "mantra/events.json"), "--optimizer", base_optimizer, "--threads", "1",
+    default_backend = optimizer.endswith("@default-backend")
+    base_optimizer, extra_flags = ARM_FLAGS.get(optimizer, (optimizer.split("@")[0] if default_backend else optimizer, []))
+    backend = [] if default_backend else ["--generic-ode-backend", "integrator"]
+    cmd = [str(MANTRA), "fit", *backend, str(mpath), str(case / "mantra/events.json"), "--optimizer", base_optimizer, "--threads", "1",
            "--max-iterations", str(max_iter), "--output", str(opath), "--no-uncertainty", *extra_flags]
     if mapping.get("mantra_ode_solver"):
         cmd += ["--generic-ode-solver-value-only", mapping["mantra_ode_solver"]]
@@ -147,6 +162,7 @@ def write_report(rows):
                      "objective": "MANTRA exact one-node Laplace re-scored at each arm's final parameters (nats, all constants)",
                      "wall_time": "process wall clock. MANTRA also reports wall_seconds_net_of_fixed = wall minus the wall of a one-iteration run of the same case (startup, evaluation and report writing); FeRx's process wall is raw",
                      "iteration_units": "each tool's own outer iteration count; not the same unit",
+                     "ferx_excluded": FERX_EXCLUDED,
                      "host": os.uname().machine + " " + os.uname().sysname},
         "rows": rows}, indent=1) + "\n").encode())
 
@@ -167,7 +183,8 @@ with tempfile.TemporaryDirectory() as tmp:
         is_ode = mapping["tolerance_class"].startswith("ode")
         # ODE cases: FeRx runs at tolerances matched to MANTRA's fixed 1e-8 (its own default is 1e-4/1e-6, far looser); one extra
         # arm keeps FeRx's default so the effect of the tolerance alone is visible.
-        arms = [("mantra", o) for o in MANTRA_OPTIMIZERS + (sorted(ODE_ONLY_ARMS) if is_ode else [])] + [("ferx", o) for o in FERX_OPTIMIZERS] + ([("ferx", "nlopt_lbfgs@default-tol")] if is_ode else [])
+        arms = [("mantra", o) for o in MANTRA_OPTIMIZERS + (sorted(ODE_ONLY_ARMS) if is_ode else [])
+                + (DEFAULT_BACKEND_ARMS if name in DEFAULT_BACKEND_CASES else [])] + [("ferx", o) for o in FERX_OPTIMIZERS] + ([("ferx", "nlopt_lbfgs@default-tol")] if is_ode else [])
         if "--tools" in args:
             arms = [a for a in arms if a[0] in args[args.index("--tools") + 1].split(",")]
         case_rows = []

@@ -155,7 +155,9 @@ if timing_path.exists():
     TIMING_LABEL = {("laplace", "mantra"): "MANTRA LaplaceContinuous (rtr)", ("laplace", "ferx"): "FeRx laplace",
                     ("focei", "mantra"): "MANTRA expected-curvature Laplace (rtr)", ("focei", "ferx"): "FeRx FOCE-I",
                     ("foce", "mantra"): "MANTRA conditional FO law (trust region)", ("foce", "ferx"): "FeRx FOCE",
-                    ("fo", "mantra"): "MANTRA FO law (trust region)"}
+                    ("fo", "mantra"): "MANTRA FO law (trust region)",
+                    # Issue #434: the affine case on MANTRA's own backend choice (matrix exponential).
+                    ("laplace@default-backend", "mantra"): "MANTRA LaplaceContinuous (rtr), default backend"}
     timing_rows = []
     for r in timing["rows"]:
         status = (f"failed: {r.get('reason', '')[:60]}" if r["failed"] else ("converged" if r["converged"] else "not converged"))
@@ -249,7 +251,7 @@ if bench_path.exists():
             m = [r for r in bench["rows"] if r["case"] == case and r["tool"] == tool and r["optimizer"] == opt and not r["failed"]]
             return m[0]["wall_seconds"] if m else None
         fx = wall("ferx", "nlopt_lbfgs")
-        for opt in ("rtr", "rtr@adaptive+predictor", "lbfgs"):
+        for opt in ("rtr", "rtr@adaptive+predictor", "lbfgs", "rtr@default-backend", "lbfgs@default-backend"):
             w = wall("mantra", opt)
             if w and fx:
                 gap_rows.append([case, f"`{opt}`", f"{w:.2f}", f"{fx:.2f}", f"{w / fx:.2f}x"])
@@ -263,7 +265,10 @@ if bench_path.exists():
                      f"{bench['protocol'].get('timeout_seconds', 900)} s (the ODE cases used 180 s, because several MANTRA optimizers are known to be slow on ODEs and only the fast arms are of interest); a timeout is a recorded failure.\n\n"
                      "**Fastest converged arm per tool**\n\n" + fastest_tbl + "\n\n"
                      "**ODE cases: raw process wall against FeRx's `nlopt_lbfgs`** (same one thread; the tables below report MANTRA net of its fixed one-iteration cost, this one does not)\n\n" + gap_tbl + "\n\n"
-                     "Reading and caveats: FeRx's `bfgs` and `lbfgs` both resolve to its `nlopt_lbfgs` (identical rows), and its `trust_region` refuses the Laplace objective. "
+                     "Reading and caveats: FeRx's `bfgs` and `lbfgs` both resolve to its `nlopt_lbfgs` (identical rows), and its `trust_region` refuses the Laplace objective"
+                     + (" by name (`E_OPTIMIZER_AGQ`: its gradient is the FOCE closed form), so it is left out of the arms (issue #434). "
+                        "Arms named `@default-backend` (issue #434) run the affine ODE case on MANTRA's own backend choice, the matrix exponential, beside the forced integrator. "
+                        if "ferx_excluded" in bench["protocol"] else ". ") +
                      "MANTRA's `natural-gradient` and `fisher` hit the 300-iteration cap unconverged on every case (up to 13 nats above the best on warfarin). "
                      "`joint-simultaneous` is the cheapest MANTRA arm per fit but counts one evaluation (its closure is not an iterate-by-iterate objective call) and did not converge on the Michaelis-Menten case. "
                      "On the ODE cases FeRx runs at `ode_reltol = 1e-8`, `ode_abstol = 1e-10`, matched to MANTRA's fixed 1e-8; FeRx's own default is 1e-4/1e-6, and one extra arm (`nlopt_lbfgs@default-tol`) shows what that tolerance alone is worth (see the ODE gap table below). "

@@ -1392,6 +1392,15 @@ first-order-cost:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/first_order_cost.py . run
     python3 validation/scripts/render_first_order_cost.py .
 
+# Issue #434, on demand: a LaplaceContinuous fit's wall time on the six FeRx cases at each stage
+# listed in validation/laplace_fit_cost/stages.json, every stage's `mantra` built in a worktree under
+# target/ and run in one sitting, single-threaded (rtr, rtr's conventional step, lbfgs, bfgs); every
+# stage must write every fit's same bytes. FeRx's rows are its committed benchmark's.
+laplace-fit-cost:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/laplace_fit_cost.py .
+    python3 validation/scripts/render_laplace_fit_cost.py .
+    python3 validation/scripts/verify_laplace_fit_cost.py .
+
 # Issue #411, on demand: a generic_ode sensitivity solve's per-call leaf bookkeeping at each stage listed in
 # validation/generic_ode_leaf_cost/stages.json, every stage's commit built in a worktree under target/ and
 # run in one sitting, single-threaded: the Fujita QSP local fit (fetched at a pinned commit, needs network

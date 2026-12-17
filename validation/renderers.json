@@ -1239,6 +1239,14 @@
   ]
  },
  {
+  "script": "render_laplace_fit_cost.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/laplace_fit_cost/reports/laplace_fit_cost.json"
+  ]
+ },
+ {
   "script": "render_generic_ode_leaf_cost.py",
   "args": [],
   "write": true,

@@ -1,0 +1,19 @@
+{
+ "stages": [
+  {
+   "label": "baseline",
+   "revision": "8648ee833e17c47ad3f4994fbf5f65ab9f577ba8",
+   "change": "before issue #434 (#425's kernel programs merged, #433 and #435 landed)"
+  },
+  {
+   "label": "one write per point",
+   "revision": "03d3b0ce5ec753b65970c1e6c8e6155f897e1cda",
+   "change": "a fit's trial point written once (`with_free_population_values`, issue #304's path) where each block's setter compiled the package again"
+  },
+  {
+   "label": "value pass with no tangent",
+   "revision": "c5510aa8f1ee170e3e06227a4774527dcc55eb1d",
+   "change": "the matrix-exponential value pass seeded at no tangent width, where it carried and discarded a first-order tangent"
+  }
+ ]
+}

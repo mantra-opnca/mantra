@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Render `validation/laplace_fit_cost/README.md` from its report (issue #434), and fail where a
+stage changed a result: every arm must give the same output bytes at every stage, since #434
+changes the cost of a fit and never what it computes. `--check` writes nothing and fails when the
+page is out of date.
+
+    python3 validation/scripts/render_laplace_fit_cost.py [ROOT] [--check]
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import evidence_tier  # noqa: E402
+from laplace_fit_cost import CASES, FERX_PAIRS  # noqa: E402
+from readme_blocks import table  # noqa: E402
+
+TITLE = "The cost of a LaplaceContinuous fit on the FeRx cases (issue #434)"
+RECIPE = "laplace-fit-cost"
+
+
+def fail(message):
+    raise SystemExit(f"validation/laplace_fit_cost: {message}")
+
+
+def key(row):
+    return (row["case"], row["optimizer"], row["backend"])
+
+
+def gate(report):
+    first = report["stages"][0]["result"]["arms"]
+    for stage in report["stages"]:
+        for row in stage["result"]["arms"]:
+            if "failed" in row:
+                fail(f"{stage['label']}: {key(row)} failed: {row['failed']}")
+        bytes_ = {key(r): r["output_sha256"] for r in stage["result"]["arms"]}
+        for row in first:
+            if bytes_.get(key(row)) != row["output_sha256"]:
+                fail(f"{stage['label']}: {key(row)} gave other output bytes than {report['stages'][0]['label']}")
+
+
+def provenance(report):
+    ferx = report["ferx"]
+    return (f"Run at `{(report.get('head') or 'unknown')[:8]}`"
+            + (" on a modified tree" if report.get("working_tree_dirty") else "")
+            + f", every stage on {report['threads']} thread in one sitting on {report['host']} "
+            f"(load average {report['load_average_at_start'][0]:.2f} at the start). FeRx's rows are "
+            f"`{ferx['report']}`" + (f" (run at `{ferx['head'][:8]}`)" if ferx.get("head") else "") + ".")
+
+
+def stages_block(report):
+    rows = [[s["label"], f"`{s['revision'][:8]}`", s["change"]] for s in report["stages"]]
+    return table(["stage", "commit", "change"], ["---", "---", "---"], rows)
+
+
+def arm(stage, case, optimizer, backend="plan"):
+    return next(r for r in stage["result"]["arms"]
+                if r["case"] == case and r["optimizer"] == optimizer and r["backend"] == backend)
+
+
+def ferx_wall(report, case, optimizer):
+    pair = FERX_PAIRS.get(optimizer)
+    row = next((r for r in report["ferx"]["rows"] if r["case"] == case and r["optimizer"] == pair), None)
+    return row
+
+
+def cost_block(report):
+    first, last = report["stages"][0], report["stages"][-1]
+    rows = []
+    for case in CASES:
+        backends = sorted({r["backend"] for r in first["result"]["arms"] if r["case"] == case},
+                          key=lambda b: b != "plan")
+        for backend in backends:
+            for optimizer in ("lbfgs", "bfgs", "rtr", "rtr conventional"):
+                a, b = arm(first, case, optimizer, backend), arm(last, case, optimizer, backend)
+                ferx = ferx_wall(report, case, optimizer) if backend == "plan" else None
+                rows.append([
+                    f"`{case}`" + ("" if backend == "plan" else " (integrator)"),
+                    f"`{optimizer}`",
+                    f"{a['wall_seconds'] * 1000:.1f}",
+                    f"{b['wall_seconds'] * 1000:.1f}",
+                    f"{a['wall_seconds'] / b['wall_seconds']:.2f}x",
+                    str(b["iterations"]),
+                    f"{b['wall_seconds'] * 1000 / b['iterations']:.2f}",
+                    f"{b['evaluations'].get('objective', 0)} / {b['evaluations'].get('gradient', 0)} / "
+                    f"{b['evaluations'].get('metric', 0)}",
+                    "" if ferx is None else f"{ferx['wall_seconds'] * 1000:.1f} (`{FERX_PAIRS[optimizer]}`, "
+                                            f"{ferx['iterations']} it)",
+                    "" if ferx is None else f"{b['wall_seconds'] / ferx['wall_seconds']:.2f}",
+                ])
+    head = ["case", "optimizer", f"{first['label']}: ms", f"{last['label']}: ms", "speed-up", "iterations",
+            "ms per iteration", "objective / gradient / metric evaluations", "FeRx ms", "MANTRA / FeRx"]
+    return table(head, ["---", "---"] + ["---:"] * (len(head) - 2), rows)
+
+
+def fixed_block(report):
+    rows = []
+    for case in CASES:
+        walls = [next(f for f in s["result"]["fixed"] if f["case"] == case)["wall_seconds"] * 1000
+                 for s in report["stages"]]
+        rows.append([f"`{case}`", *[f"{w:.1f}" for w in walls]])
+    return table(["case", *[f"{s['label']}: ms" for s in report["stages"]]],
+                 ["---"] + ["---:"] * len(report["stages"]), rows)
+
+
+def bits_block(report):
+    count = len(report["stages"][0]["result"]["arms"])
+    return (f"Every stage gives each of the {count} arms the same output bytes (the fit's whole JSON "
+            f"result, hashed), which this page's renderer checks, and every repeat of an arm gave the "
+            f"same bytes as its first run.")
+
+
+def reading_block(report):
+    first, last = report["stages"][0], report["stages"][-1]
+
+    def ratio(case, optimizer, backend="plan"):
+        return arm(first, case, optimizer, backend)["wall_seconds"] / arm(last, case, optimizer, backend)["wall_seconds"]
+
+    closed = ["one_cpt_iv_bolus", "warfarin_laplace", "warfarin_block_omega_laplace", "two_cpt_iv"]
+    lbfgs = [ratio(c, "lbfgs") for c in closed]
+    gaps = []
+    for case in CASES:
+        ferx = ferx_wall(report, case, "lbfgs")
+        if ferx:
+            gaps.append(arm(last, case, "lbfgs")["wall_seconds"] / ferx["wall_seconds"])
+    conventional = [arm(last, c, "rtr")["iterations"] / arm(last, c, "rtr conventional")["iterations"] for c in closed]
+    return (f"On the four closed-form cases the landed stages make an `lbfgs` fit "
+            f"{min(lbfgs):.2f}x to {max(lbfgs):.2f}x faster, and the affine `warfarin_ode_laplace` on its own "
+            f"(matrix-exponential) backend {ratio('warfarin_ode_laplace', 'lbfgs'):.2f}x. Against FeRx's "
+            f"`nlopt_lbfgs` from the committed benchmark, MANTRA's `lbfgs` now takes {min(gaps):.2f} to "
+            f"{max(gaps):.2f} times FeRx's wall time. The conventional trust-region step takes "
+            f"{min(conventional):.1f} to {max(conventional):.1f} times fewer iterations than `rtr`'s own step "
+            f"on the closed-form cases, at the same result.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("root", nargs="?", default=".")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    layer = Path(args.root) / "validation/laplace_fit_cost"
+    report = json.loads((layer / "reports" / "laplace_fit_cost.json").read_text())
+    gate(report)
+    blocks = {"provenance": provenance(report), "stages": stages_block(report), "cost": cost_block(report),
+              "fixed": fixed_block(report), "bits": bits_block(report), "reading": reading_block(report)}
+    if args.check:
+        evidence_tier.check_readme_blocks(layer, "full", blocks, TITLE, RECIPE, "render_laplace_fit_cost.py")
+    else:
+        print(evidence_tier.splice_readme_blocks(layer, "full", blocks, TITLE, RECIPE))
+
+
+if __name__ == "__main__":
+    main()

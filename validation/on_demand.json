@@ -1238,6 +1238,9 @@
   "accelerator-spike": {
    "class": "record",
    "external": "an NVIDIA device, the CUDA toolkit and its NVRTC library"
+  },
+  "laplace-fit-cost": {
+   "class": "record"
   }
  }
 }

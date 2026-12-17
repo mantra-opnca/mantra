@@ -90,15 +90,23 @@ def rescore(case, template, mapping, method, params, omega, tmp, tag):
     if out.returncode != 0:
         return None
     doc = json.loads(out.stdout[out.stdout.find("{"):])
-    key = METHODS[method]["rescore"]
+    key = METHODS[method.split("@")[0]]["rescore"]
     return doc["objective"] if key is None else (doc.get("lower_laplace") or {}).get(key, {}).get("objective")
+
+
+# Issue #434: an affine case also runs the Laplace fit on MANTRA's own backend choice (the matrix
+# exponential), beside the forced integrator, as the method `laplace@default-backend`.
+DEFAULT_BACKEND_CASES = {"warfarin_ode_laplace"}
 
 
 def mantra_once(case, template, mapping, method, tmp, tag):
     point = json.loads((case / "points.json").read_text())[0]
     mpath = model_at(template, point["mantra"]["parameters"], point["mantra"]["covariance"], Path(tmp) / f"{tag}.model.json")
     opath = Path(tmp) / f"{tag}.fit.json"
-    cmd = [str(MANTRA), "fit", "--generic-ode-backend", "integrator", str(mpath), str(case / "mantra/events.json"),
+    default_backend = method.endswith("@default-backend")
+    method = method.split("@")[0]
+    backend = [] if default_backend else ["--generic-ode-backend", "integrator"]
+    cmd = [str(MANTRA), "fit", *backend, str(mpath), str(case / "mantra/events.json"),
            *METHODS[method]["mantra"], "--threads", "1", "--max-iterations", "300", "--output", str(opath), "--no-uncertainty"]
     if mapping.get("mantra_ode_solver"):
         cmd += ["--generic-ode-solver-value-only", mapping["mantra_ode_solver"]]
@@ -177,11 +185,14 @@ def main():
                         continue
                     row = arm(case, template, mapping, method, tool, tmp)
                     rows.append(row)
+                    if tool == "mantra" and method == "laplace" and name in DEFAULT_BACKEND_CASES:
+                        rows.append(arm(case, template, mapping, "laplace@default-backend", tool, tmp))
                     print(f"{name:30s} {method:8s} {tool:6s} {row['median_wall_seconds']:8.2f}s "
                           f"{'FAILED ' + row.get('reason', '') if row['failed'] else ('conv' if row['converged'] else 'not-conv')}", flush=True)
     # The gap of each tool's re-scored objective to the better of the pair, per case and method.
     for r in rows:
-        pair = [x["rescored_objective"] for x in rows if x["case"] == r["case"] and x["method"] == r["method"]
+        pair = [x["rescored_objective"] for x in rows if x["case"] == r["case"]
+                and x["method"].split("@")[0] == r["method"].split("@")[0]
                 and x.get("rescored_objective") is not None]
         if r.get("rescored_objective") is not None and pair:
             r["gap_to_best_nats"] = r["rescored_objective"] - min(pair)

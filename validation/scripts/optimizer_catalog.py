@@ -42,13 +42,15 @@ def default_first(local_only=False):
     `local_only` leaves out the population searches (issue #306), which need a search request
     declared for the model they search and take no per-iteration step, the recovery stages
     (issues #305, #307), which optimize another objective, and the posterior samplers (issue #304),
-    which need a population prior and return draws,
+    which need a population prior and return draws, NPAG (issue #304), a stage that estimates a
+    discrete mixing distribution and refuses a Laplace fit by name (issue #434: the optimizer
+    benchmark recorded it as a failed arm in every case),
     and the penalized fit (issue #368), which needs declared coefficient groups.
     """
     specs = [s for s in catalog()
              if not (local_only and s["family"] in ("population-search", "first-order-trust-region",
                                                     "expectation-maximization", "evaluation",
-                                                    "posterior-sampling",
+                                                    "posterior-sampling", "nonparametric",
                                                     "penalized-proximal-newton"))]
     return [s["name"] for s in specs if s["status"] == "default"] + [s["name"] for s in specs if s["status"] != "default"]
 
