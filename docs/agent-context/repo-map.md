@@ -57,7 +57,9 @@ crates/
                        a solve, for work run in a `TapePrograms`, at first and second order;
                        `higher_order_steps` and `higher_order_tapes`: the third- and fourth-order
                        closed-form steps and tapes, compiled on a background thread once a process
-                       installs a back end; the `mantra` binary installs both)
+                       installs a back end; the `mantra` binary installs both);
+                       `factored_joint` (#434): the declared factored joint pass, its refusals by
+                       name (`refusal`) and its composition through the individual values
   mantra-kernel-jit    optional (#425, research): recorded scalar programs compiled by Cranelift
                        (`CompiledProgram`, the `Cranelift` back end of the engine's kernel programs),
                        held to the interpreter's bits. The only crate with a code generator among its

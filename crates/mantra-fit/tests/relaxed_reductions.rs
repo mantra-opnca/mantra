@@ -63,6 +63,7 @@ fn policy(mode: NumericalMode, threads: usize) -> RuntimePolicy {
     RuntimePolicy {
         execution: ExecutionPolicy {
             numerical_mode: mode,
+            ..ExecutionPolicy::default()
         },
         num_threads: Some(threads),
         ..RuntimePolicy::default()
@@ -542,6 +543,7 @@ fn a_relaxed_fit_names_its_mode_and_ends_where_the_strict_fit_does() {
             let policy = RuntimePolicy {
                 execution: ExecutionPolicy {
                     numerical_mode: mode,
+                    ..ExecutionPolicy::default()
                 },
                 num_threads: Some(threads),
                 ..base.clone()

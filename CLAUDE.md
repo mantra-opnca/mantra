@@ -81,6 +81,7 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
   bits; `first_order_allocations` holds a sampler gradient's allocation count. So do kernel
   programs (#425, research, `kernel_program.rs`): one subject at many latent vectors, refused by name;
   compiled code (`mantra-kernel-jit`) holds the same bits and runs only in the `mantra` binary.
+  The factored joint pass (#434, `--joint-pass factored`) is declared: same derivative to rounding.
 
 Analysis requests and research capabilities:
 

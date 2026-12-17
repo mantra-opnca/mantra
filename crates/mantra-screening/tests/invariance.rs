@@ -32,6 +32,7 @@ fn run(threads: Option<usize>, mode: NumericalMode, runtime: &Runtime) -> Result
         num_threads: threads,
         execution: ExecutionPolicy {
             numerical_mode: mode,
+            ..ExecutionPolicy::default()
         },
         ..RuntimePolicy::default()
     };

@@ -48,6 +48,7 @@ fn thread_invariance(root: &std::path::Path) -> Value {
             num_threads: Some(threads),
             execution: ExecutionPolicy {
                 numerical_mode: mode,
+                ..ExecutionPolicy::default()
             },
             ..RuntimePolicy::default()
         };

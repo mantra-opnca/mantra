@@ -1,6 +1,7 @@
 use mantra_types::math;
 pub mod agq;
 pub mod expected_curvature;
+pub mod factored_joint;
 pub use agq::{
     evaluate_population_with_approximation,
     evaluate_population_with_approximation_and_mixture_cache, reject_adaptive_quadrature_scope,
@@ -7847,6 +7848,39 @@ pub fn conditional_nll_joint_derivatives(
     }
 }
 
+/// [`conditional_nll_joint_derivatives`] by the realization `joint_pass` names (issue #434):
+/// the direct pass, or the factored one ([`factored_joint`]), which takes the kernel through its
+/// individual values and agrees with the direct pass to rounding. A plan the factored pass does
+/// not cover is refused by name, never passed to the direct one.
+pub fn conditional_nll_joint_derivatives_realized(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    max_order: u8,
+    policy: GradingPolicy,
+    generic_ode_solver: GenericOdeSolverPolicy,
+    joint_pass: mantra_types::JointPassRealization,
+) -> Result<HigherOrderDual> {
+    match joint_pass {
+        mantra_types::JointPassRealization::Direct => conditional_nll_joint_derivatives(
+            model,
+            subject,
+            eta,
+            max_order,
+            policy,
+            generic_ode_solver,
+        ),
+        mantra_types::JointPassRealization::Factored => {
+            let name = "conditional_nll_joint_derivatives (factored joint pass)";
+            reject_occasion_level_random_effects(model, name)?;
+            reject_group_level_random_effects(model, name)?;
+            reject_non_subject_residual_effect_bindings(model, name)?;
+            let joint = ConditionalJoint::new(model)?;
+            factored_joint::conditional_nll(&joint, subject, eta, max_order, policy)
+        }
+    }
+}
+
 /// A plan a joint conditional derivative is taken on: checked, and with the plan its kernel pass
 /// runs on. The derivative is [`Self::compose`] of that pass, so a caller that takes the pass
 /// some other way (several subjects in one lane pass, `lane_passes`) composes with the source the
@@ -7891,12 +7925,6 @@ impl<'a> ConditionalJoint<'a> {
         let r = model.residual_parameter_count();
         let q = eta.len();
         let n = p + r + q;
-        let chart = model.residual_chart_derivatives();
-        let sigma: Vec<f64> = model
-            .residual_parameter_values()
-            .into_iter()
-            .map(|(_, value)| value)
-            .collect();
         let shadow_residuals: &[usize] = self
             .shadow
             .as_ref()
@@ -7917,6 +7945,64 @@ impl<'a> ConditionalJoint<'a> {
                 Grading::dense(),
             ),
         };
+        let sigma_duals = self.residual_duals(eta, max_order, &total);
+        for sensitivity in sensitivities {
+            let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
+            if hidden_markov::is_hidden_markov(&endpoint.residual) {
+                continue;
+            }
+            let pred = widen_structural_folded(&sensitivity.dual, p, r, q, shadow_residuals);
+            // A likelihood that reads the state (issue #197): the state as the pass carried it,
+            // widened as the prediction is.
+            let local = if state_likelihood::reads_state(&sensitivity.prediction) {
+                let state: Vec<HigherOrderDual> =
+                    state_likelihood::carried_higher(&sensitivity.prediction)?
+                        .iter()
+                        .map(|dual| widen_structural_folded(dual, p, r, q, shadow_residuals))
+                        .collect();
+                state_likelihood::record_nll(
+                    model,
+                    &sensitivity.prediction,
+                    &endpoint.residual,
+                    &pred,
+                    &sigma_duals[endpoint.residual_range.clone()],
+                    &state,
+                )?
+            } else {
+                record_nll_dual(
+                    &sensitivity.prediction,
+                    &endpoint.residual,
+                    &pred,
+                    &sigma_duals[endpoint.residual_range.clone()],
+                )?
+            };
+            let Some(local) = local else {
+                continue;
+            };
+            total = total.add_owned(&local);
+        }
+        add_hidden_markov_dual(model, sensitivities, p, r, q, n, &sigma_duals, total)
+    }
+
+    /// Every residual parameter's carrier in the joint `[fixed_log; residual_log; eta]`
+    /// coordinate in `total`'s shape: seeded on its chart, a relation's dependent slot composed
+    /// from its source, and a subject-level residual effect applied.
+    pub(crate) fn residual_duals(
+        &self,
+        eta: &[f64],
+        max_order: u8,
+        total: &HigherOrderDual,
+    ) -> Vec<HigherOrderDual> {
+        let model = self.model;
+        let p = model.fixed_parameter_ids.len();
+        let r = model.residual_parameter_count();
+        let n = total.dimension();
+        let chart = model.residual_chart_derivatives();
+        let sigma: Vec<f64> = model
+            .residual_parameter_values()
+            .into_iter()
+            .map(|(_, value)| value)
+            .collect();
         let mut sigma_duals: Vec<HigherOrderDual> = sigma
             .iter()
             .zip(&chart)
@@ -7966,42 +8052,7 @@ impl<'a> ConditionalJoint<'a> {
                 .clone()
                 .multiply_owned(&effect_dual.exp_owned());
         }
-        for sensitivity in sensitivities {
-            let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
-            if hidden_markov::is_hidden_markov(&endpoint.residual) {
-                continue;
-            }
-            let pred = widen_structural_folded(&sensitivity.dual, p, r, q, shadow_residuals);
-            // A likelihood that reads the state (issue #197): the state as the pass carried it,
-            // widened as the prediction is.
-            let local = if state_likelihood::reads_state(&sensitivity.prediction) {
-                let state: Vec<HigherOrderDual> =
-                    state_likelihood::carried_higher(&sensitivity.prediction)?
-                        .iter()
-                        .map(|dual| widen_structural_folded(dual, p, r, q, shadow_residuals))
-                        .collect();
-                state_likelihood::record_nll(
-                    model,
-                    &sensitivity.prediction,
-                    &endpoint.residual,
-                    &pred,
-                    &sigma_duals[endpoint.residual_range.clone()],
-                    &state,
-                )?
-            } else {
-                record_nll_dual(
-                    &sensitivity.prediction,
-                    &endpoint.residual,
-                    &pred,
-                    &sigma_duals[endpoint.residual_range.clone()],
-                )?
-            };
-            let Some(local) = local else {
-                continue;
-            };
-            total = total.add_owned(&local);
-        }
-        add_hidden_markov_dual(model, sensitivities, p, r, q, n, &sigma_duals, total)
+        sigma_duals
     }
 }
 

@@ -241,6 +241,13 @@ pub fn fit_with_optimizer(
     // A lane count with no lane pass is refused here, whether or not this optimizer has a pass
     // to offer.
     let lanes = mantra_engine::lane_passes::requested(policy)?;
+    // A plan the factored joint pass does not cover is refused before any evaluation, not at
+    // its first subject, where a captured failure would hold it (issue #434).
+    if !policy.execution.joint_pass.is_direct() {
+        if let Some(reason) = mantra_engine::factored_joint::refusal(initial) {
+            return Err(mantra_engine::factored_joint::refused(reason));
+        }
+    }
     validate_eta_predictor_policy(optimizer, policy)?;
     validate_rtr_curvature_policy(optimizer, initial, policy)?;
     config.validate_for(optimizer.spec().family, optimizer.spec().entry_point)?;

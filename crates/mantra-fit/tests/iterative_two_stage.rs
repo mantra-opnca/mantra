@@ -860,6 +860,7 @@ fn the_relaxed_mode_is_thread_invariant_named_and_ends_where_strict_does() {
         let policy = RuntimePolicy {
             execution: ExecutionPolicy {
                 numerical_mode: mode,
+                ..ExecutionPolicy::default()
             },
             num_threads: Some(threads),
             ..RuntimePolicy::default()

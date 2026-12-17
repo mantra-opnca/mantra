@@ -616,6 +616,19 @@ pub struct RuntimePolicyArgs {
     /// says so in its result's `execution` entry.
     #[arg(long, default_value = "strict", value_parser = ["strict", "relaxed"])]
     numerical_mode: String,
+    /// How a subject's joint conditional derivative of third or fourth order is taken (issue
+    /// #434): `direct` carries the joint coordinate through the kernel; `factored` runs the kernel
+    /// over its individual values and scores each record over them and the residual parameters,
+    /// then takes the sum into the joint coordinate by Faa di Bruno's formula. The same
+    /// derivative, not the same bits: like `--numerical-mode relaxed`, a factored fit agrees with
+    /// the direct one to a tolerance (`docs/execution-contract.md`) and says so in its result's
+    /// `execution` entry. Refused by name for a plan whose records read the parameters other
+    /// than through the kernel's individual values (`generic_ode`, transit absorption and
+    /// matrix-exponential kernels, initial amounts or doses read from the parameters, lumped
+    /// occasion effects, series-backed covariates, hidden chains, likelihoods that read the
+    /// state).
+    #[arg(long, default_value = "direct", value_parser = clap::builder::PossibleValuesParser::new(types::JointPassRealization::NAMES))]
+    joint_pass: String,
     #[arg(long)]
     capture_failures: bool,
     #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
@@ -638,6 +651,8 @@ impl RuntimePolicyArgs {
                     "relaxed" => types::NumericalMode::Relaxed,
                     _ => types::NumericalMode::Strict,
                 },
+                joint_pass: types::JointPassRealization::parse(&self.joint_pass)
+                    .ok_or_else(|| anyhow::anyhow!("unknown joint pass `{}`", self.joint_pass))?,
             },
             capture_subject_failures: self.capture_failures,
             retry_captured_subjects: self.retry_captured_subjects

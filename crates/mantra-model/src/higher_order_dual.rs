@@ -1087,6 +1087,86 @@ impl<S: LaneScalar> HigherOrderDual<S> {
     }
 }
 
+/// The retained `d3` and `d4` slots of one shape with their packed positions, each tuple
+/// nondecreasing, for [`HigherOrderDual::compose_through`] (issue #434): the positions indexing
+/// would rank at every slot of every call, worked out once per shape.
+#[derive(Debug)]
+struct FaaDiBrunoPlan {
+    d3: Vec<(usize, [usize; 3])>,
+    d4: Vec<(usize, [usize; 4])>,
+}
+
+/// A shape's dimension, `d3`/`d4` gradings and whether it has a `d4`.
+type FaaDiBrunoKey = (usize, Grading, Grading, bool);
+
+thread_local! {
+    // One slot, compared by equality, as `EMBED_PLAN`: a fit composes every subject in one shape.
+    // Per thread, so it cannot reach a result's bits.
+    static FAA_DI_BRUNO_PLAN: std::cell::RefCell<
+        Option<(FaaDiBrunoKey, std::rc::Rc<FaaDiBrunoPlan>)>,
+    > = const { std::cell::RefCell::new(None) };
+}
+
+fn faa_di_bruno_plan(shape: &HigherOrderDual) -> std::rc::Rc<FaaDiBrunoPlan> {
+    let n = shape.dimension();
+    let key = (
+        n,
+        shape.d3.grading(),
+        shape.d4.grading(),
+        shape.max_order >= 4,
+    );
+    FAA_DI_BRUNO_PLAN.with(|cache| {
+        if let Some((cached, plan)) = cache.borrow().as_ref() {
+            if *cached == key {
+                return plan.clone();
+            }
+        }
+        let d3 = retained_indices_order3(n, key.1)
+            .iter()
+            .map(|&idx| {
+                let mut sorted = idx;
+                sorted.sort_unstable();
+                (key.1.packed_offset(&sorted, n), sorted)
+            })
+            .collect();
+        let d4 = if key.3 {
+            retained_indices_order4(n, key.2)
+                .iter()
+                .map(|&idx| {
+                    let mut sorted = idx;
+                    sorted.sort_unstable();
+                    (key.2.packed_offset(&sorted, n), sorted)
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let plan = std::rc::Rc::new(FaaDiBrunoPlan { d3, d4 });
+        *cache.borrow_mut() = Some((key, plan.clone()));
+        plan
+    })
+}
+
+/// The six orderings of three indices (repeats where they repeat).
+fn permutations3([a, b, c]: [usize; 3]) -> [[usize; 3]; 6] {
+    [
+        [a, b, c],
+        [a, c, b],
+        [b, a, c],
+        [b, c, a],
+        [c, a, b],
+        [c, b, a],
+    ]
+}
+
+/// The twenty-four orderings of four indices (repeats where they repeat).
+fn permutations4([a, b, c, d]: [usize; 4]) -> Vec<[usize; 4]> {
+    permutations3([b, c, d])
+        .into_iter()
+        .flat_map(|[x, y, z]| [[a, x, y, z], [x, a, y, z], [x, y, a, z], [x, y, z, a]])
+        .collect()
+}
+
 /// What an [`HigherOrderDual::embed_graded`] reads its copies from: the map, the destination's
 /// width and both sides' `d3`/`d4` gradings.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1106,19 +1186,28 @@ struct EmbedPlan {
     d4: Vec<(usize, usize)>,
 }
 
+/// The two most recent embedding plans, the latest first.
+type EmbedPlans = [Option<(EmbedPlanKey, std::rc::Rc<EmbedPlan>)>; 2];
+
 thread_local! {
-    // One slot, compared by equality: a closure's records widen with the same map and shapes many
-    // times in a row (the reasoning of `tensor`'s `ORDER3_CACHE`). Per thread, so it cannot reach
-    // a result's bits.
-    static EMBED_PLAN: std::cell::RefCell<Option<(EmbedPlanKey, std::rc::Rc<EmbedPlan>)>> =
-        const { std::cell::RefCell::new(None) };
+    // Two slots, compared by equality: a closure's records widen with the same map and shapes many
+    // times in a row (the reasoning of `tensor`'s `ORDER3_CACHE`), and the factored joint pass
+    // alternates two maps per subject (its values widened, its records padded). Per thread, so it
+    // cannot reach a result's bits.
+    static EMBED_PLAN: std::cell::RefCell<EmbedPlans> =
+        const { std::cell::RefCell::new([None, None]) };
 }
 
 fn embed_plan(key: EmbedPlanKey) -> std::rc::Rc<EmbedPlan> {
     EMBED_PLAN.with(|cache| {
-        if let Some((cached, plan)) = cache.borrow().as_ref() {
-            if *cached == key {
-                return plan.clone();
+        {
+            let mut slots = cache.borrow_mut();
+            if let Some(hit) = slots
+                .iter()
+                .position(|slot| slot.as_ref().is_some_and(|(cached, _)| *cached == key))
+            {
+                slots.swap(0, hit);
+                return slots[0].as_ref().expect("the slot just matched").1.clone();
             }
         }
         let m = key.slot_map.len();
@@ -1160,7 +1249,9 @@ fn embed_plan(key: EmbedPlanKey) -> std::rc::Rc<EmbedPlan> {
             Vec::new()
         };
         let plan = std::rc::Rc::new(EmbedPlan { d3, d4 });
-        *cache.borrow_mut() = Some((key, plan.clone()));
+        let mut slots = cache.borrow_mut();
+        slots[1] = slots[0].take();
+        slots[0] = Some((key, plan.clone()));
         plan
     })
 }
@@ -1401,6 +1492,334 @@ impl HigherOrderDual {
             }
         }
         dual
+    }
+
+    /// `outer(inner[0], ..., inner[u - 1])` in the shape of `shape` (its dimension, order and
+    /// grading): the jet of a composition by Faà di Bruno's formula (issue #434), `outer` holding
+    /// the derivatives of a function of `u` coordinates (every slot retained) and each inner
+    /// carrier one argument's jet over `shape`'s coordinates, in that shape or a denser one. Each
+    /// retained slot of the result is the sum over the set partitions of its indices; the sums
+    /// over the arguments are staged, each contraction formed once (`p`, `q`, `r` below), so the
+    /// cost is that of a few carriers of the result's shape, not of a carrier product per
+    /// monomial. A retained slot reads only slots on subsets of its indices, which every grading
+    /// retains with it. Exact: the composition's derivatives, summed in a fixed order, not the
+    /// bits of the same function evaluated on the inner carriers.
+    pub fn compose_through(outer: &Self, inner: &[Self], shape: &Self) -> Self {
+        assert_eq!(
+            outer.dimension(),
+            inner.len(),
+            "one inner carrier per outer coordinate"
+        );
+        let n = shape.dimension();
+        assert!(
+            inner.iter().all(|argument| argument.dimension() == n),
+            "every argument is over the result's coordinates"
+        );
+        let order = shape.max_order;
+        assert!(
+            outer.max_order >= order && inner.iter().all(|a| a.max_order >= order),
+            "the outer and inner jets are of the result's order"
+        );
+        // An argument with no derivative (a literal) is in no term: every term reads a
+        // derivative of each argument it names.
+        let active: Vec<usize> = (0..inner.len())
+            .filter(|&a| !inner[a].has_no_derivative())
+            .collect();
+        let arguments: Vec<&Self> = active.iter().map(|&a| &inner[a]).collect();
+        let u = active.len();
+        // The outer jet's derivatives in the active arguments, every ordering of an index written.
+        let f1: Vec<f64> = active.iter().map(|&a| outer.d1[a]).collect();
+        let mut f2 = vec![0.0; u * u];
+        let mut f3 = vec![0.0; if order >= 3 { u * u * u } else { 0 }];
+        let mut f4 = vec![0.0; if order >= 4 { u * u * u * u } else { 0 }];
+        for a in 0..u {
+            for b in a..u {
+                let entry = outer.d2.get(active[a], active[b]);
+                f2[a * u + b] = entry;
+                f2[b * u + a] = entry;
+                for c in (b..u).filter(|_| order >= 3) {
+                    let entry = outer.d3[[active[a], active[b], active[c]]];
+                    for [x, y, z] in permutations3([a, b, c]) {
+                        f3[(x * u + y) * u + z] = entry;
+                    }
+                    for d in (c..u).filter(|_| order >= 4) {
+                        let entry = outer.d4[[active[a], active[b], active[c], active[d]]];
+                        for [w, x, y, z] in permutations4([a, b, c, d]) {
+                            f4[((w * u + x) * u + y) * u + z] = entry;
+                        }
+                    }
+                }
+            }
+        }
+        Self::compose_dense(outer.value, &f1, &f2, &f3, &f4, &arguments, shape)
+    }
+
+    /// Whether every derivative entry is zero (a literal, or a value no coordinate reaches).
+    fn has_no_derivative(&self) -> bool {
+        let n = self.dimension();
+        self.d1.iter().all(|&entry| entry == 0.0)
+            && (0..n).all(|i| (i..n).all(|j| self.d2.get(i, j) == 0.0))
+            && self.d3.as_packed_slice().iter().all(|&entry| entry == 0.0)
+            && self.d4.as_packed_slice().iter().all(|&entry| entry == 0.0)
+    }
+
+    /// [`Self::compose_through`] over the outer derivatives as dense arrays in the arguments
+    /// (`f2[a u + b]` and so on, every ordering written).
+    fn compose_dense(
+        value: f64,
+        f1: &[f64],
+        f2: &[f64],
+        f3: &[f64],
+        f4: &[f64],
+        inner: &[&Self],
+        shape: &Self,
+    ) -> Self {
+        let u = inner.len();
+        let n = shape.dimension();
+        let order = shape.max_order;
+        let mut out = shape.zeros_like();
+        out.value = value;
+        let plan = faa_di_bruno_plan(&out);
+        // An argument in the result's grading is read at the result's packed positions.
+        let packed: Vec<bool> = inner
+            .iter()
+            .map(|argument| {
+                argument.d3.grading() == out.d3.grading()
+                    && (order < 4 || argument.d4.grading() == out.d4.grading())
+            })
+            .collect();
+        let a1 = |i: usize, a: usize| inner[a].d1[i];
+        let v2 = |a: usize, i: usize, j: usize| inner[a].d2.get(i, j);
+        let v3 = |a: usize, index: [usize; 3]| {
+            if inner[a].d3.retains(index) {
+                inner[a].d3[index]
+            } else {
+                0.0
+            }
+        };
+        let v4 = |a: usize, index: [usize; 4]| {
+            if inner[a].d4.retains(index) {
+                inner[a].d4[index]
+            } else {
+                0.0
+            }
+        };
+        // d1: sum_a f_a v_a,i
+        for i in 0..n {
+            let mut sum = 0.0;
+            for (a, f) in f1.iter().enumerate() {
+                sum += f * a1(i, a);
+            }
+            out.d1[i] = sum;
+        }
+        // p2[i][b] = sum_a f_ab v_a,i; q2[i][j][b] = sum_a f_ab v_a,ij (both orders of i, j).
+        let mut p2 = vec![0.0; n * u];
+        for i in 0..n {
+            for b in 0..u {
+                let mut sum = 0.0;
+                for a in 0..u {
+                    sum += f2[a * u + b] * a1(i, a);
+                }
+                p2[i * u + b] = sum;
+            }
+        }
+        let mut q2 = vec![0.0; n * n * u];
+        for i in 0..n {
+            for j in i..n {
+                if !out.d2.retains(i, j) {
+                    continue;
+                }
+                for b in 0..u {
+                    let mut sum = 0.0;
+                    for a in 0..u {
+                        sum += f2[a * u + b] * v2(a, i, j);
+                    }
+                    q2[(i * n + j) * u + b] = sum;
+                    q2[(j * n + i) * u + b] = sum;
+                }
+                let mut sum = 0.0;
+                for (a, f) in f1.iter().enumerate() {
+                    sum += f * v2(a, i, j);
+                }
+                for b in 0..u {
+                    sum += p2[i * u + b] * a1(j, b);
+                }
+                out.d2.set_symmetric(i, j, sum);
+            }
+        }
+        if order < 3 {
+            return out;
+        }
+        // p33[i][j][c] = sum_ab f_abc v_a,i v_b,j, symmetric in i, j.
+        let mut p3 = vec![0.0; n * u * u];
+        for i in 0..n {
+            for b in 0..u {
+                for c in 0..u {
+                    let mut sum = 0.0;
+                    for a in 0..u {
+                        sum += f3[(a * u + b) * u + c] * a1(i, a);
+                    }
+                    p3[(i * u + b) * u + c] = sum;
+                }
+            }
+        }
+        let mut p33 = vec![0.0; n * n * u];
+        for i in 0..n {
+            for j in i..n {
+                for c in 0..u {
+                    let mut sum = 0.0;
+                    for b in 0..u {
+                        sum += p3[(i * u + b) * u + c] * a1(j, b);
+                    }
+                    p33[(i * n + j) * u + c] = sum;
+                    p33[(j * n + i) * u + c] = sum;
+                }
+            }
+        }
+        let pair = |i: usize, j: usize| i * n + j;
+        let v3_at = |a: usize, position: usize, index: [usize; 3]| {
+            if packed[a] {
+                inner[a].d3.as_packed_slice()[position]
+            } else {
+                v3(a, index)
+            }
+        };
+        for &(position, [i, j, k]) in &plan.d3 {
+            let mut sum = 0.0;
+            for (a, f) in f1.iter().enumerate() {
+                sum += f * v3_at(a, position, [i, j, k]);
+            }
+            for b in 0..u {
+                sum += q2[pair(i, j) * u + b] * a1(k, b);
+                sum += q2[pair(i, k) * u + b] * a1(j, b);
+                sum += q2[pair(j, k) * u + b] * a1(i, b);
+            }
+            for c in 0..u {
+                sum += p33[pair(i, j) * u + c] * a1(k, c);
+            }
+            out.d3.as_packed_mut_slice()[position] = sum;
+        }
+        if order < 4 {
+            return out;
+        }
+        let triple = |i: usize, j: usize, k: usize| (i * n + j) * n + k;
+        // q3[ijk][b] = sum_a f_ab v_a,ijk over sorted retained triples.
+        let mut q3 = vec![0.0; n * n * n * u];
+        for &(position, [i, j, k]) in &plan.d3 {
+            for b in 0..u {
+                let mut sum = 0.0;
+                for a in 0..u {
+                    sum += f2[a * u + b] * v3_at(a, position, [i, j, k]);
+                }
+                q3[triple(i, j, k) * u + b] = sum;
+            }
+        }
+        // r2[ij][k][c] = sum_ab f_abc v_a,ij v_b,k over sorted pairs.
+        let mut r2 = vec![0.0; n * n * n * u];
+        let mut r = vec![0.0; u * u];
+        for i in 0..n {
+            for j in i..n {
+                if !out.d2.retains(i, j) {
+                    continue;
+                }
+                for b in 0..u {
+                    for c in 0..u {
+                        let mut sum = 0.0;
+                        for a in 0..u {
+                            sum += f3[(a * u + b) * u + c] * v2(a, i, j);
+                        }
+                        r[b * u + c] = sum;
+                    }
+                }
+                for k in 0..n {
+                    for c in 0..u {
+                        let mut sum = 0.0;
+                        for b in 0..u {
+                            sum += r[b * u + c] * a1(k, b);
+                        }
+                        r2[triple(i, j, k) * u + c] = sum;
+                    }
+                }
+            }
+        }
+        // p444[ijk][d] = sum_abc f_abcd v_a,i v_b,j v_c,k over sorted triples.
+        let mut p4 = vec![0.0; n * u * u * u];
+        for i in 0..n {
+            for b in 0..u {
+                for c in 0..u {
+                    for d in 0..u {
+                        let mut sum = 0.0;
+                        for a in 0..u {
+                            sum += f4[((a * u + b) * u + c) * u + d] * a1(i, a);
+                        }
+                        p4[((i * u + b) * u + c) * u + d] = sum;
+                    }
+                }
+            }
+        }
+        let mut p44 = vec![0.0; n * n * u * u];
+        for i in 0..n {
+            for j in i..n {
+                for c in 0..u {
+                    for d in 0..u {
+                        let mut sum = 0.0;
+                        for b in 0..u {
+                            sum += p4[((i * u + b) * u + c) * u + d] * a1(j, b);
+                        }
+                        p44[(pair(i, j) * u + c) * u + d] = sum;
+                    }
+                }
+            }
+        }
+        let mut p444 = vec![0.0; n * n * n * u];
+        for i in 0..n {
+            for j in i..n {
+                for k in j..n {
+                    for d in 0..u {
+                        let mut sum = 0.0;
+                        for c in 0..u {
+                            sum += p44[(pair(i, j) * u + c) * u + d] * a1(k, c);
+                        }
+                        p444[triple(i, j, k) * u + d] = sum;
+                    }
+                }
+            }
+        }
+        for &(position, [i, j, k, l]) in &plan.d4 {
+            let mut sum = 0.0;
+            for a in 0..u {
+                sum += f1[a]
+                    * if packed[a] {
+                        inner[a].d4.as_packed_slice()[position]
+                    } else {
+                        v4(a, [i, j, k, l])
+                    };
+            }
+            for b in 0..u {
+                sum += q3[triple(i, j, k) * u + b] * a1(l, b);
+                sum += q3[triple(i, j, l) * u + b] * a1(k, b);
+                sum += q3[triple(i, k, l) * u + b] * a1(j, b);
+                sum += q3[triple(j, k, l) * u + b] * a1(i, b);
+            }
+            for b in 0..u {
+                sum += q2[pair(i, j) * u + b] * v2(b, k, l);
+                sum += q2[pair(i, k) * u + b] * v2(b, j, l);
+                sum += q2[pair(i, l) * u + b] * v2(b, j, k);
+            }
+            for c in 0..u {
+                sum += r2[triple(i, j, k) * u + c] * a1(l, c);
+                sum += r2[triple(i, k, j) * u + c] * a1(l, c);
+                sum += r2[triple(i, l, j) * u + c] * a1(k, c);
+                sum += r2[triple(j, k, i) * u + c] * a1(l, c);
+                sum += r2[triple(j, l, i) * u + c] * a1(k, c);
+                sum += r2[triple(k, l, i) * u + c] * a1(j, c);
+            }
+            for d in 0..u {
+                sum += p444[triple(i, j, k) * u + d] * a1(l, d);
+            }
+            out.d4.as_packed_mut_slice()[position] = sum;
+        }
+        out
     }
 
     /// `1/self`, evaluated as a scalar composition with the exact first-through-fourth
@@ -2377,6 +2796,87 @@ mod tests {
         let mut d = HigherOrderDual::constant(value, n);
         d.d1[index] = 1.0;
         d
+    }
+
+    #[test]
+    fn a_composition_by_faa_di_bruno_is_the_jet_of_the_function_of_its_arguments() {
+        // `g(h(x))` two ways: `compose_through` of `g`'s jet in its arguments with `h`'s jets,
+        // and `g` evaluated on `h`'s jets; every retained slot agrees to rounding, on a dense
+        // carrier and on the two gradings the Laplace closures run under.
+        let g = |u: &[HigherOrderDual]| {
+            u[0].multiply(&u[1])
+                .add(&u[2].exp())
+                .add(&u[0].multiply(&u[1]).multiply(&u[2]).multiply(&u[2]))
+                .add(&u[1].divide(&u[0].add(&u[2].multiply(&u[2]))))
+        };
+        for (policy, theta, order) in [
+            (GradingPolicy::Dense, 0, 4),
+            (GradingPolicy::Hessian, 2, 4),
+            (GradingPolicy::Gradient, 2, 3),
+        ] {
+            let n = 5;
+            let x: Vec<HigherOrderDual> = (0..n)
+                .map(|i| {
+                    HigherOrderDual::seeded_coordinate_through_order(
+                        0.3 + 0.2 * i as f64,
+                        n,
+                        order,
+                        theta,
+                        policy,
+                        i,
+                        [1.0, 0.0, 0.0, 0.0],
+                        None,
+                    )
+                })
+                .collect();
+            let inner = vec![
+                x[0].multiply(&x[2]).exp(),
+                x[1].add(&x[3].multiply(&x[3])).add(&x[4].multiply(&x[0])),
+                x[2].divide(&x[4].add(&x[1])),
+            ];
+            let local: Vec<HigherOrderDual> = inner
+                .iter()
+                .enumerate()
+                .map(|(a, value)| {
+                    HigherOrderDual::seeded_coordinate_through_order(
+                        value.value,
+                        inner.len(),
+                        order,
+                        0,
+                        GradingPolicy::Dense,
+                        a,
+                        [1.0, 0.0, 0.0, 0.0],
+                        None,
+                    )
+                })
+                .collect();
+            let composed = HigherOrderDual::compose_through(&g(&local), &inner, &inner[0]);
+            let direct = g(&inner);
+            let close = |left: f64, right: f64, slot: &str| {
+                assert!(
+                    (left - right).abs() <= 1e-12 * right.abs().max(1.0),
+                    "{policy:?} {slot}: composed {left} against {right}"
+                );
+            };
+            close(composed.value, direct.value, "value");
+            for i in 0..n {
+                close(composed.d1[i], direct.d1[i], "d1");
+                for j in 0..n {
+                    close(composed.d2.get(i, j), direct.d2.get(i, j), "d2");
+                    for k in 0..n {
+                        assert_eq!(composed.d3.retains([i, j, k]), direct.d3.retains([i, j, k]));
+                        if direct.d3.retains([i, j, k]) {
+                            close(composed.d3[[i, j, k]], direct.d3[[i, j, k]], "d3");
+                        }
+                        for l in (0..n).filter(|_| order >= 4) {
+                            if direct.d4.retains([i, j, k, l]) {
+                                close(composed.d4[[i, j, k, l]], direct.d4[[i, j, k, l]], "d4");
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]

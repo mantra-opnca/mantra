@@ -112,6 +112,47 @@ pub enum ReductionOrder {
     PairwiseTree,
 }
 
+/// How a subject's joint conditional derivative of third or fourth order is taken (issue #434):
+/// the same derivative, computed two ways.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum JointPassRealization {
+    /// The kernel carries the joint `[fixed_log; eta]` coordinate through every amount.
+    #[default]
+    Direct,
+    /// The kernel carries its individual values as coordinates of their own, the records are
+    /// scored over them and the residual parameters, and the sum is taken into the joint
+    /// coordinate once per subject by Faà di Bruno's formula (`mantra_engine::factored_joint`).
+    /// Exact, but not the direct pass's bits: it agrees with it to rounding, held by a declared
+    /// tolerance in `docs/execution-contract.md`. Opt-in, named in the result of a fit run under
+    /// it, and refused by name for a plan whose records read the parameters other than through
+    /// the kernel's individual values.
+    Factored,
+}
+
+impl JointPassRealization {
+    pub const NAMES: &'static [&'static str] = &["direct", "factored"];
+
+    pub fn is_direct(&self) -> bool {
+        *self == Self::Direct
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Direct => "direct",
+            Self::Factored => "factored",
+        }
+    }
+
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "direct" => Some(Self::Direct),
+            "factored" => Some(Self::Factored),
+            _ => None,
+        }
+    }
+}
+
 /// How a result may be computed, as opposed to what is computed (issue #17). The number of
 /// threads is not here on purpose: it never changes a result.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -119,6 +160,9 @@ pub enum ReductionOrder {
 pub struct ExecutionPolicy {
     #[serde(default)]
     pub numerical_mode: NumericalMode,
+    /// How a joint conditional derivative of third or fourth order is taken (issue #434).
+    #[serde(default, skip_serializing_if = "JointPassRealization::is_direct")]
+    pub joint_pass: JointPassRealization,
 }
 
 impl ExecutionPolicy {
@@ -139,6 +183,7 @@ impl ExecutionPolicy {
         ExecutionProvenance {
             numerical_mode: self.numerical_mode,
             reduction: self.reduction(),
+            joint_pass: self.joint_pass,
         }
     }
 }
@@ -151,6 +196,8 @@ impl ExecutionPolicy {
 pub struct ExecutionProvenance {
     pub numerical_mode: NumericalMode,
     pub reduction: ReductionOrder,
+    #[serde(default, skip_serializing_if = "JointPassRealization::is_direct")]
+    pub joint_pass: JointPassRealization,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

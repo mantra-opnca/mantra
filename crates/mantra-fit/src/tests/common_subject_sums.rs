@@ -43,6 +43,7 @@ fn the_sums_a_step_is_judged_on_are_taken_in_the_declared_order() {
         let policy = RuntimePolicy {
             execution: ExecutionPolicy {
                 numerical_mode: mode,
+                ..ExecutionPolicy::default()
             },
             ..RuntimePolicy::default()
         };

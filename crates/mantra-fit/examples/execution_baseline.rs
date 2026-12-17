@@ -793,6 +793,7 @@ fn scaling_now_run(
                         lanes: in_lanes,
                         execution: ExecutionPolicy {
                             numerical_mode: mode,
+                            ..ExecutionPolicy::default()
                         },
                         ..policy(count)
                     };
@@ -1175,6 +1176,7 @@ fn relaxed_fits_run(root: &Path, reports: &Path) -> Result<(), Box<dyn std::erro
             let policy = RuntimePolicy {
                 execution: ExecutionPolicy {
                     numerical_mode: mode,
+                    ..ExecutionPolicy::default()
                 },
                 ..policy(count)
             };

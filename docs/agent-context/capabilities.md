@@ -253,6 +253,21 @@ The general first-order path (issue #341, `docs/execution-contract.md`,
   (`kernel_program::simulate_subject_with_sensitivities`) run through subject programs where the
   plan has one, the per-subject function otherwise, bit for bit.
 
+The **factored joint pass** (issue #434, `docs/execution-contract.md` "The factored joint pass",
+`mantra-engine`'s `factored_joint.rs`) is a declared runtime realization of the Laplace closure's
+third- and fourth-order joint derivative, not a cost change that holds bits:
+`ExecutionPolicy::joint_pass = factored` (`--joint-pass factored`) runs the kernel over its
+individual values as coordinates of their own, scores the records over them and the residual
+parameters, and takes the sum into the joint coordinate once per subject by Faà di Bruno's formula
+(`HigherOrderDual::compose_through`). The value is the direct pass's bits, the derivatives agree to
+rounding (held per entry by `the_factored_pass_is_the_direct_pass_derivative_on_every_admitted_kernel`),
+a fit under it names it in `execution` and is thread-invariant, and the default (`direct`) is
+byte-identical. It covers the one-compartment, mammillary, Michaelis-Menten and zero-order kernels;
+every plan whose records read the joint coordinate another way is refused by name before the fit
+(`factored_joint::refusal`), never sent to the direct pass. Under `--lanes` it runs each subject in
+turn. Do not make it a default or a fallback without the owner's decision on the
+`validation/laplace_fit_cost/` measurements.
+
 A **population prior** (issue #202, `docs/population-priors.md`) is an analysis request,
 `mantra.population-prior/v1alpha1` (`FitConfig::population_prior`, `mantra fit --population-prior`),
 never part of a model package: declared factors (`scalar` normal/lognormal/student_t/beta/

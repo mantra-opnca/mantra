@@ -20,6 +20,7 @@ an analysis request, and changing any of it never changes which model is being f
 | Prepared population | what is computed once per run instead of once per pass | `mantra-engine::prepared` | never |
 | Lanes | how many subjects, quadrature nodes or mixture classes one kernel pass carries | `RuntimePolicy.lanes`, `mantra fit --lanes`; `mantra-engine::lane_passes` | never |
 | Numerical mode | the order a population's contributions are summed in | `RuntimePolicy.execution`, `mantra fit --numerical-mode`; `mantra-exec::reduce` | the last bits, in the relaxed mode only |
+| Joint pass | the coordinate a subject's third- or fourth-order joint derivative is carried in | `RuntimePolicy.execution.joint_pass`, `mantra fit --joint-pass`; `mantra-engine::factored_joint` | to rounding, in the factored pass only (section "The factored joint pass") |
 | Batch boundary | what a backend other than this process is handed, and what it must hand back | `mantra-exec::backend` | by a declared tolerance, for a backend that declares one |
 
 `mantra-exec` is the only crate that depends on rayon (`just check` enforces it), so a parallel
@@ -422,6 +423,48 @@ moves. A tape leaf the maps lack keeps the map path, which names it on each call
 sensitivity closure under transit dosing, whose forcing reads the maps.
 `indexed_leaves_walk_the_maps_bits` holds the slices to the maps' bits, and
 `validation/generic_ode_leaf_cost/` records the cost before and after.
+
+## The factored joint pass (issue #434)
+
+The Laplace closure reads each subject's conditional objective with its derivatives in the joint
+coordinate `[fixed_log; residual_log; eta]`: third order under the gradient grading for a
+gradient, fourth under the Hessian grading for `rtr`'s metric and the observed-information
+uncertainty. The **direct** pass (the default) seeds the kernel's individual values in that
+coordinate and carries every amount and every record's likelihood at its width. A record reads
+the joint coordinate only through `u = [v; s]`, the kernel's `m` individual values and the `r`
+residual parameters, so the **factored** pass (`RuntimePolicy.execution.joint_pass = factored`,
+`--joint-pass factored`) runs the kernel over `v` as `m` coordinates of their own, scores and sums
+the records over `u`, and takes the sum into the joint coordinate once per subject by Faà di
+Bruno's formula (`HigherOrderDual::compose_through`, its sums over `u` staged so the cost is a few
+carriers of the joint shape) with the joint jets of `v`, seeded as the direct pass seeds them, and
+of `s`, seeded as `ConditionalJoint` seeds them. The kernels and likelihoods are their own code
+over another coordinate; nothing is implemented twice.
+
+- **What it changes.** The value is the direct pass's bits. The derivatives are the same
+  derivatives summed in another order: every entry of each order within `1e-11` of that order's
+  largest entry plus `1e-10` of its own size, on every fixture of each admitted kernel at both
+  orders (`factored_joint`'s
+  `the_factored_pass_is_the_direct_pass_derivative_on_every_admitted_kernel`; measured at most
+  `1.3e-14` of the largest entry on the FeRx cases). A fit under it is not the direct fit's bits,
+  records `"execution": {"joint_pass": "factored", ...}` in its result, and is the same bits at
+  every thread count. A direct fit records nothing, so its result is the bytes it was.
+- **What it covers.** The one-compartment, mammillary, Michaelis-Menten and zero-order kernels
+  over individual values. A plan whose records read the joint coordinate any other way is refused
+  by name before any evaluation (`factored_joint::refusal`, `mantra-fit`'s dispatch and the
+  population closures): a kernel that reads the plan's leaves (`generic_ode`, transit absorption,
+  matrix-exponential), lumped occasion effects, a series-backed covariate, initial amounts or a
+  dose read from the parameters, a structural read of a covariance cell or a residual parameter,
+  a hidden chain, and a likelihood that reads the state. It is never a fallback either way.
+- **Where it runs.** Every closure that takes the joint pass through `subject_axis` (the
+  single-level Laplace closures and the adaptive Gauss-Hermite node passes); a lane pass is the
+  direct pass's, so under `--lanes` the factored pass runs each subject in turn. A path that takes
+  no joint pass (first-order laws, the expected-curvature closure's record jets) is unchanged under
+  either value.
+- **Why.** On two_cpt_iv a fourth-order subject pass is `2.7x` faster and a third-order one `1.9x`
+  (`warfarin_laplace` `2.2x` and `1.5x`): the kernel carries `m` dense coordinates where it carried
+  the joint width. The pass is straight-line work over fixed shapes, with no decision that depends
+  on a value, which is the form a compiled or device program takes. `validation/laplace_fit_cost/`
+  measures fits under both.
 
 ## Model-triggered events (issue #194)
 

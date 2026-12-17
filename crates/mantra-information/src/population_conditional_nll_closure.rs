@@ -2986,13 +2986,15 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
 ) -> Result<SubjectLaplaceImplicitFunctionTheoremClosure> {
     let held = laplace_at_mode(model, subject, policy, precomputed, cache)?;
     let pass = laplace_joint_pass(model, policy);
-    let higher = mantra_engine::conditional_nll_joint_derivatives(
+    crate::subject_axis::refuse_uncovered_joint_pass(model, policy)?;
+    let higher = mantra_engine::conditional_nll_joint_derivatives_realized(
         held.plan(),
         subject,
         held.eta(),
         pass.max_order,
         pass.grading,
         policy.generic_ode_solver,
+        policy.execution.joint_pass,
     )?;
     laplace_closure_at_mode(&held, policy, precomputed, &higher)
 }

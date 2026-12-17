@@ -360,6 +360,10 @@
       "additionalProperties": false,
       "description": "How a result may be computed, as opposed to what is computed (issue #17). The number of\nthreads is not here on purpose: it never changes a result.",
       "properties": {
+        "joint_pass": {
+          "$ref": "#/$defs/JointPassRealization",
+          "description": "How a joint conditional derivative of third or fourth order is taken (issue #434)."
+        },
         "numerical_mode": {
           "$ref": "#/$defs/NumericalMode",
           "default": "strict"
@@ -486,6 +490,21 @@
         }
       },
       "type": "object"
+    },
+    "JointPassRealization": {
+      "description": "How a subject's joint conditional derivative of third or fourth order is taken (issue #434):\nthe same derivative, computed two ways.",
+      "oneOf": [
+        {
+          "const": "direct",
+          "description": "The kernel carries the joint `[fixed_log; eta]` coordinate through every amount.",
+          "type": "string"
+        },
+        {
+          "const": "factored",
+          "description": "The kernel carries its individual values as coordinates of their own, the records are\nscored over them and the residual parameters, and the sum is taken into the joint\ncoordinate once per subject by Faà di Bruno's formula (`mantra_engine::factored_joint`).\nExact, but not the direct pass's bits: it agrees with it to rounding, held by a declared\ntolerance in `docs/execution-contract.md`. Opt-in, named in the result of a fit run under\nit, and refused by name for a plan whose records read the parameters other than through\nthe kernel's individual values.",
+          "type": "string"
+        }
+      ]
     },
     "LaplaceGradientBackend": {
       "description": "Selects the exact algorithm used when only the population `LaplaceContinuous` gradient is\nrequired. The concrete variants differentiate the same objective and retain the conditional\nmode's dependence on population parameters. `ImplicitAdjoint` uses the mode equation's adjoint\nlinear solve and does not form `d(eta_hat)/d(theta)` or the population Hessian.\n\n`Auto` (the default, issue #253) is not a third algorithm but a request to pick one when a fit\nstarts: `mantra_fit::fit_with_optimizer` resolves it to `ImplicitAdjoint` for a `generic_ode`\nplan under `bfgs`/`lbfgs`/`rbfgs` (measured 2.5-6x faster there, `validation/generic_ode_speed`)\nand to `FullImplicitClosure` everywhere else — `rtr` (whose matrix-free Hessian action makes\nthe adjoint 3.5-4x slower), the other optimizers, `eta_predictor != off`, `population_mixture`\nplans, and every analytical or matrix-exponential kernel, which therefore run exactly as\nbefore. The concrete choice is reported in `FitResult::laplace_gradient_backend`. Every other\nconsumer (information, uncertainty, geometry) treats `Auto` as `FullImplicitClosure`; an\nexplicit `FullImplicitClosure` or `ImplicitAdjoint` is never overridden.",

@@ -124,6 +124,7 @@ where
     T: Send,
 {
     let lanes = mantra_engine::lane_passes::requested(policy)?;
+    refuse_uncovered_joint_pass(pass.model, policy)?;
     if lanes == 1 {
         return map_subjects(population, policy, stage, |subject| {
             in_turn(subject, policy, pass, &before, &after)
@@ -142,8 +143,23 @@ where
     accept(population, policy, stage, results)
 }
 
+/// A plan the policy's factored joint pass does not cover, refused before any subject runs, so
+/// that no captured failure holds the refusal (issue #434).
+pub(crate) fn refuse_uncovered_joint_pass(
+    model: &mantra_model::ExecutableModelPlan,
+    policy: &RuntimePolicy,
+) -> Result<()> {
+    if policy.execution.joint_pass.is_direct() {
+        return Ok(());
+    }
+    match mantra_engine::factored_joint::refusal(model) {
+        Some(reason) => Err(mantra_engine::factored_joint::refused(reason)),
+        None => Ok(()),
+    }
+}
+
 /// One subject's three parts in turn: `before`, the joint conditional derivative where it left
-/// off, `after`.
+/// off (by the policy's joint pass, `ExecutionPolicy::joint_pass`), `after`.
 pub(crate) fn in_turn<Held: AtJointPass, T>(
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
@@ -153,13 +169,14 @@ pub(crate) fn in_turn<Held: AtJointPass, T>(
 ) -> Result<T> {
     mantra_model::with_graded_literals(pass.grading, pass.literals, || {
         let held = before(subject)?;
-        let derivative = mantra_engine::conditional_nll_joint_derivatives(
+        let derivative = mantra_engine::conditional_nll_joint_derivatives_realized(
             held.plan(),
             subject,
             held.eta(),
             pass.max_order,
             pass.grading,
             policy.generic_ode_solver,
+            policy.execution.joint_pass,
         )?;
         after(subject, &held, derivative)
     })
@@ -183,12 +200,16 @@ where
     Held: AtJointPass + Sync + Send,
     T: Send,
 {
+    refuse_uncovered_joint_pass(pass.model, policy)?;
     let offered_in_turn = std::sync::atomic::AtomicUsize::new(0);
     let (results, offered, in_lanes) =
         mantra_engine::prepared::region(subjects, policy.num_threads, || {
-            if !mantra_engine::lane_passes::conditional_passes_would_share_lanes(
-                pass.model, subjects, lanes,
-            ) {
+            // A lane pass is the direct pass's; the factored pass runs each subject in turn.
+            if !policy.execution.joint_pass.is_direct()
+                || !mantra_engine::lane_passes::conditional_passes_would_share_lanes(
+                    pass.model, subjects, lanes,
+                )
+            {
                 // Every subject runs, as it does around a batch, so that what was offered does
                 // not depend on which subject a failure stopped the others at.
                 let results = mantra_exec::map(mantra_exec::Axis::Subject, order, |&index| {

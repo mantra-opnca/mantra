@@ -56,6 +56,9 @@
       "additionalProperties": false,
       "description": "How a report's numbers were computed: enough to say what they may be compared with bit for\nbit. Two reports with the same `ExecutionProvenance`, model, data and request agree exactly,\nwhatever thread counts produced them. Reports with different ones agree to a tolerance.",
       "properties": {
+        "joint_pass": {
+          "$ref": "#/$defs/JointPassRealization"
+        },
         "numerical_mode": {
           "$ref": "#/$defs/NumericalMode"
         },
@@ -278,6 +281,21 @@
         "status"
       ],
       "type": "object"
+    },
+    "JointPassRealization": {
+      "description": "How a subject's joint conditional derivative of third or fourth order is taken (issue #434):\nthe same derivative, computed two ways.",
+      "oneOf": [
+        {
+          "const": "direct",
+          "description": "The kernel carries the joint `[fixed_log; eta]` coordinate through every amount.",
+          "type": "string"
+        },
+        {
+          "const": "factored",
+          "description": "The kernel carries its individual values as coordinates of their own, the records are\nscored over them and the residual parameters, and the sum is taken into the joint\ncoordinate once per subject by Faà di Bruno's formula (`mantra_engine::factored_joint`).\nExact, but not the direct pass's bits: it agrees with it to rounding, held by a declared\ntolerance in `docs/execution-contract.md`. Opt-in, named in the result of a fit run under\nit, and refused by name for a plan whose records read the parameters other than through\nthe kernel's individual values.",
+          "type": "string"
+        }
+      ]
     },
     "MetricOperator": {
       "oneOf": [
