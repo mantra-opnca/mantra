@@ -229,11 +229,10 @@ impl SnapshotWriter {
         }
     }
 
-    /// [`prune`] of this writer's directory.
-    pub fn prune_others(&self) {
-        if let Some(dir) = self.path.parent() {
-            prune(dir, &self.path);
-        }
+    /// The directory [`prune`] clears of other runs' snapshots, and this run's own, which it
+    /// keeps: the reporter prunes outside its locks (issue #436).
+    pub fn prune_target(&self) -> Option<(PathBuf, PathBuf)> {
+        Some((self.path.parent()?.to_path_buf(), self.path.clone()))
     }
 
     /// Takes the latest coalesced update now, due or not: before a milestone, so what came
@@ -298,8 +297,9 @@ pub const STALE_KEPT: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Removes the snapshots other runs left behind: ended ones written more than [`ENDED_KEPT`]
 /// ago, and those of this host's processes that are gone, written more than [`STALE_KEPT`] ago.
-/// Every run calls it once from its reporter thread, so a script or test suite that starts many
-/// commands leaves at most the last few minutes of them.
+/// Every run calls it once from its reporter thread, at the thread's first idle moment and never
+/// before the run's own lines (issue #436), so a script or test suite that starts many commands
+/// leaves at most the last few minutes of them.
 pub fn prune(dir: &Path, own: &Path) {
     let now = std::time::SystemTime::now();
     for (path, snapshot) in read_all(dir) {

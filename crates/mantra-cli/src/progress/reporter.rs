@@ -341,6 +341,174 @@ struct Running {
     /// `None` when only the snapshot is kept.
     sink: Option<Sink>,
     finished: Receiver<()>,
+    /// What the thread keeps, and its queue, for `finish` to take over (issue #436).
+    work: Arc<Mutex<Work>>,
+    receiver: Arc<Mutex<Receiver<Message>>>,
+}
+
+/// What the reporter thread keeps between wake-ups. Everything that decides a line is here,
+/// behind one lock, so the lines keep one sequence whichever side writes them: the thread, or
+/// [`Reporter::finish`] where the thread has not written the run's end in time (issue #436).
+struct Work {
+    controller: Controller,
+    keeper: Option<SnapshotWriter>,
+    milestones: Receiver<Milestone>,
+    shared: Arc<Shared>,
+    output: Arc<Mutex<Output>>,
+    clock: Clock,
+    started_unix_ms: u64,
+    taken: u64,
+    /// `run_started` was written.
+    begun: bool,
+    /// A `Finished` message was handled.
+    ended: bool,
+    /// The run's last wake-up was handled; nothing is written after it.
+    done: bool,
+}
+
+impl Work {
+    fn write(&self, events: Vec<super::event::ProgressEvent>) {
+        if events.is_empty() {
+            return;
+        }
+        if let Ok(mut output) = self.output.lock() {
+            for event in &events {
+                output.render(event);
+            }
+        }
+    }
+
+    /// `run_started` and the snapshot's first write, once, whichever side gets here first.
+    fn begin(&mut self) {
+        if self.begun {
+            return;
+        }
+        self.begun = true;
+        let events = self.controller.start(self.started_unix_ms, BTreeMap::new());
+        self.write(events);
+        if let Some(keeper) = self.keeper.as_mut() {
+            keeper.start(self.started_unix_ms);
+            keeper.write(Duration::ZERO, true);
+        }
+    }
+
+    /// One wake-up on `message`. Returns whether the queue is closed: the run's last wake-up,
+    /// after which nothing more is written.
+    fn wake(&mut self, message: std::result::Result<Message, RecvTimeoutError>) -> bool {
+        self.begin();
+        let now = (self.clock)();
+        let mut events = Vec::new();
+        #[cfg(test)]
+        let mut settled = None;
+        let mut ended = false;
+        let arrived: Vec<Milestone> = self.milestones.try_iter().collect();
+        if !arrived.is_empty() {
+            // What the producer reported before the milestone is shown before it: a run's last
+            // generation before its stop.
+            if let Some((snapshot, coalesced)) = self.shared.take(&mut self.taken) {
+                events.extend(self.controller.snapshot(now, snapshot, coalesced));
+            }
+            if let Some(keeper) = self.keeper.as_mut() {
+                keeper.flush(now, |cursor| self.shared.take(cursor));
+            }
+        }
+        for milestone in arrived {
+            if let Some(keeper) = self.keeper.as_mut() {
+                keeper.milestone(now, milestone.clone());
+            }
+            events.extend(self.controller.milestone(now, milestone));
+        }
+        let stop = match message {
+            Ok(Message::Lifecycle(lifecycle)) => {
+                ended = matches!(lifecycle, Lifecycle::Finished(_));
+                if let Some(keeper) = self.keeper.as_mut() {
+                    keeper.lifecycle(now, lifecycle.clone());
+                }
+                events.extend(self.controller.lifecycle(now, lifecycle));
+                false
+            }
+            #[cfg(test)]
+            Ok(Message::Settle(acknowledge)) => {
+                settled = Some(acknowledge);
+                false
+            }
+            Err(RecvTimeoutError::Timeout) => false,
+            Err(RecvTimeoutError::Disconnected) => true,
+        };
+        self.ended |= ended;
+        if !stop {
+            events.extend(self.controller.tick(now));
+            if self.controller.snapshot_due(now) {
+                if let Some((snapshot, coalesced)) = self.shared.take(&mut self.taken) {
+                    events.extend(self.controller.snapshot(now, snapshot, coalesced));
+                }
+            }
+            if let Some(keeper) = self.keeper.as_mut() {
+                keeper.tick(now, |cursor| self.shared.take(cursor));
+            }
+        }
+        self.write(events);
+        if let Some(keeper) = self.keeper.as_mut() {
+            let dump = snapshot::dump_requested();
+            keeper.write(now, dump || ended || stop);
+            if dump {
+                dump_to_terminal(&self.output, &keeper.snapshot(now));
+            }
+        }
+        #[cfg(test)]
+        if let Some(acknowledge) = settled {
+            let _ = acknowledge.send(());
+        }
+        if stop {
+            if let Ok(mut output) = self.output.lock() {
+                output.clear_line();
+            }
+            self.done = true;
+        }
+        stop
+    }
+}
+
+/// How long [`Reporter::finish`] waits for the thread to let go of the queue before it takes the
+/// run over (issue #436); a thread that holds it longer is writing to a stalled sink.
+const TAKE_OVER_WAIT: Duration = Duration::from_millis(250);
+
+/// The end of a run whose thread has not written it within [`FINISH_WAIT`] (issue #436): under
+/// load the thread may not have been scheduled since it started. What is queued is handled here,
+/// by the thread's own wake-up, so the lines still end in the run's outcome; a job's state reads
+/// a zero exit whose feed does not end in a completed run as a failure. The thread, when it next
+/// runs, finds the run done and writes nothing. A thread in the middle of a wake-up (a stalled
+/// sink) keeps the run, and this returns after [`TAKE_OVER_WAIT`].
+fn take_over(work: &Mutex<Work>, receiver: &Mutex<Receiver<Message>>) {
+    let deadline = Instant::now() + TAKE_OVER_WAIT;
+    let receiver = loop {
+        match receiver.try_lock() {
+            Ok(receiver) => break receiver,
+            Err(std::sync::TryLockError::WouldBlock) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            Err(_) => return,
+        }
+    };
+    let Ok(mut work) = work.try_lock() else {
+        return;
+    };
+    while !work.done {
+        let message = receiver
+            .try_recv()
+            .map_err(|_| RecvTimeoutError::Disconnected);
+        work.wake(message);
+    }
+}
+
+#[cfg(test)]
+type Gate = Arc<(Mutex<bool>, std::sync::Condvar)>;
+
+#[cfg(test)]
+thread_local! {
+    /// A gate the next reporter started on this thread waits at after `run_started`: a reporter
+    /// thread the scheduler does not run (issue #436).
+    static HOLD_NEXT: std::cell::RefCell<Option<Gate>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Where a run keeps its status snapshot (issue #417), and how often it rewrites it.
@@ -469,7 +637,7 @@ impl Reporter {
         }));
         let (sender, receiver) = mpsc::sync_channel(LIFECYCLE_QUEUE);
         let (finished_sender, finished) = mpsc::sync_channel(1);
-        let mut controller = Controller::new(
+        let controller = Controller::new(
             command,
             resolved.verbosity,
             resolved.interval,
@@ -479,101 +647,67 @@ impl Reporter {
         let started_unix_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_millis() as u64);
-        let mut keeper = target.and_then(|target| {
+        let keeper = target.and_then(|target| {
             SnapshotWriter::create(&target.dir, command, target.interval, started_unix_ms)
         });
-        let thread_shared = Arc::clone(&shared);
-        let thread_output = Arc::clone(&output);
+        // Other runs' snapshots are pruned once, at the thread's first idle moment and outside
+        // every lock, so it never stands between a run's messages and its lines (issue #436).
+        let mut prune = keeper.as_ref().and_then(SnapshotWriter::prune_target);
+        let work = Arc::new(Mutex::new(Work {
+            controller,
+            keeper,
+            milestones,
+            shared: Arc::clone(&shared),
+            output: Arc::clone(&output),
+            clock,
+            started_unix_ms,
+            taken: 0,
+            begun: false,
+            ended: false,
+            done: false,
+        }));
+        let receiver = Arc::new(Mutex::new(receiver));
+        let thread_work = Arc::clone(&work);
+        let thread_receiver = Arc::clone(&receiver);
+        #[cfg(test)]
+        let hold = HOLD_NEXT.with(|next| next.borrow_mut().take());
         let spawned = std::thread::Builder::new()
             .name("mantra-progress".into())
             .spawn(move || {
-                let write = |events: Vec<super::event::ProgressEvent>| {
-                    if events.is_empty() {
-                        return;
-                    }
-                    if let Ok(mut output) = thread_output.lock() {
-                        for event in &events {
-                            output.render(event);
-                        }
-                    }
-                };
-                write(controller.start(started_unix_ms, BTreeMap::new()));
-                if let Some(keeper) = keeper.as_mut() {
-                    keeper.start(started_unix_ms);
-                    keeper.write(Duration::ZERO, true);
-                    keeper.prune_others();
+                if let Ok(mut work) = thread_work.lock() {
+                    work.begin();
                 }
-                let mut taken = 0;
+                #[cfg(test)]
+                if let Some(hold) = hold {
+                    let (released, wake) = &*hold;
+                    let mut released = released.lock().unwrap();
+                    while !*released {
+                        released = wake.wait(released).unwrap();
+                    }
+                }
                 loop {
-                    let message = receiver.recv_timeout(POLL);
-                    let now = clock();
-                    let mut events = Vec::new();
-                    #[cfg(test)]
-                    let mut settled = None;
-                    let mut ended = false;
-                    let arrived: Vec<Milestone> = milestones.try_iter().collect();
-                    if !arrived.is_empty() {
-                        // What the producer reported before the milestone is shown before it: a
-                        // run's last generation before its stop.
-                        if let Some((snapshot, coalesced)) = thread_shared.take(&mut taken) {
-                            events.extend(controller.snapshot(now, snapshot, coalesced));
-                        }
-                        if let Some(keeper) = keeper.as_mut() {
-                            keeper.flush(now, |cursor| thread_shared.take(cursor));
-                        }
-                    }
-                    for milestone in arrived {
-                        if let Some(keeper) = keeper.as_mut() {
-                            keeper.milestone(now, milestone.clone());
-                        }
-                        events.extend(controller.milestone(now, milestone));
-                    }
-                    let stop = match message {
-                        Ok(Message::Lifecycle(lifecycle)) => {
-                            ended = matches!(lifecycle, Lifecycle::Finished(_));
-                            if let Some(keeper) = keeper.as_mut() {
-                                keeper.lifecycle(now, lifecycle.clone());
-                            }
-                            events.extend(controller.lifecycle(now, lifecycle));
-                            false
-                        }
-                        #[cfg(test)]
-                        Ok(Message::Settle(acknowledge)) => {
-                            settled = Some(acknowledge);
-                            false
-                        }
-                        Err(RecvTimeoutError::Timeout) => false,
-                        Err(RecvTimeoutError::Disconnected) => true,
+                    // A message is taken off the queue only under the receiver's lock and handled
+                    // before that lock is let go, so `finish` taking the run over never loses one.
+                    let (stop, idle) = {
+                        let Ok(receiver) = thread_receiver.lock() else {
+                            return;
+                        };
+                        let message = receiver.recv_timeout(POLL);
+                        let idle = matches!(message, Err(RecvTimeoutError::Timeout));
+                        let Ok(mut work) = thread_work.lock() else {
+                            return;
+                        };
+                        let stop = work.done || work.wake(message);
+                        (stop, idle && !work.ended)
                     };
-                    if !stop {
-                        events.extend(controller.tick(now));
-                        if controller.snapshot_due(now) {
-                            if let Some((snapshot, coalesced)) = thread_shared.take(&mut taken) {
-                                events.extend(controller.snapshot(now, snapshot, coalesced));
-                            }
-                        }
-                        if let Some(keeper) = keeper.as_mut() {
-                            keeper.tick(now, |cursor| thread_shared.take(cursor));
-                        }
-                    }
-                    write(events);
-                    if let Some(keeper) = keeper.as_mut() {
-                        let dump = snapshot::dump_requested();
-                        keeper.write(now, dump || ended || stop);
-                        if dump {
-                            dump_to_terminal(&thread_output, &keeper.snapshot(now));
-                        }
-                    }
-                    #[cfg(test)]
-                    if let Some(acknowledge) = settled {
-                        let _ = acknowledge.send(());
-                    }
                     if stop {
-                        if let Ok(mut output) = thread_output.lock() {
-                            output.clear_line();
-                        }
                         let _ = finished_sender.send(());
                         return;
+                    }
+                    if idle {
+                        if let Some((dir, own)) = prune.take() {
+                            snapshot::prune(&dir, &own);
+                        }
                     }
                 }
             });
@@ -588,6 +722,8 @@ impl Reporter {
                 output,
                 sink: shows.then_some(resolved.sink),
                 finished,
+                work,
+                receiver,
             })),
             failures: Mutex::new(BTreeMap::new()),
             on: shows,
@@ -671,7 +807,7 @@ impl Reporter {
     }
 
     /// Ends the run: the last events are written, and a redrawn line is closed, before this
-    /// returns or, with a stalled sink, after at most [`FINISH_WAIT`].
+    /// returns or, with a stalled sink, after at most [`FINISH_WAIT`] and [`TAKE_OVER_WAIT`].
     pub fn finish(&self, outcome: Outcome) {
         let Some(running) = self.running.lock().ok().and_then(|mut slot| slot.take()) else {
             return;
@@ -680,11 +816,17 @@ impl Reporter {
             .sender
             .try_send(Message::Lifecycle(Lifecycle::Finished(outcome)));
         let Running {
-            sender, finished, ..
+            sender,
+            finished,
+            work,
+            receiver,
+            ..
         } = running;
         // The thread drains the queue, then sees the channel closed.
         drop(sender);
-        let _ = finished.recv_timeout(FINISH_WAIT);
+        if finished.recv_timeout(FINISH_WAIT).is_err() {
+            take_over(&work, &receiver);
+        }
     }
 
     /// Called before a warning or a result is printed: a redrawn status line is erased first. A
@@ -1001,6 +1143,102 @@ mod tests {
             }),
         );
         reporter.finish(Outcome::Completed);
+    }
+
+    fn jsonl_events(collect: &Collect) -> Vec<ProgressEvent> {
+        String::from_utf8(collect.0.lock().unwrap().clone())
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    }
+
+    /// Issue #436: a job whose reporter thread wrote `run_started` and was then not scheduled
+    /// again before its process ended was recorded as failed, its feed ending at `run_started`.
+    #[test]
+    fn a_run_ends_in_its_outcome_when_the_thread_is_never_scheduled_again() {
+        let gate: Gate = Arc::default();
+        HOLD_NEXT.with(|next| *next.borrow_mut() = Some(Arc::clone(&gate)));
+        let collect = Collect::default();
+        let reporter = Reporter::with_writer(
+            resolved(
+                ProgressFormat::Jsonl,
+                Verbosity::Verbose,
+                Duration::from_millis(250),
+            ),
+            "explore",
+            Writer::Stream(Box::new(collect.clone())),
+        );
+        {
+            let _phase = reporter.phase("explore");
+            reporter.warning("a warning before the end");
+        }
+        let finishing = Instant::now();
+        reporter.finish(Outcome::Completed);
+        assert!(finishing.elapsed() < FINISH_WAIT + Duration::from_secs(1));
+        let events = jsonl_events(&collect);
+        let kinds: Vec<EventKind> = events.iter().map(|event| event.event).collect();
+        assert_eq!(kinds.first(), Some(&EventKind::RunStarted), "{kinds:?}");
+        assert_eq!(kinds.last(), Some(&EventKind::RunCompleted), "{kinds:?}");
+        assert!(kinds.contains(&EventKind::PhaseStarted), "{kinds:?}");
+        assert!(kinds.contains(&EventKind::PhaseCompleted), "{kinds:?}");
+        for (index, event) in events.iter().enumerate() {
+            assert_eq!(event.sequence, index as u64, "{kinds:?}");
+        }
+        // Let the thread go: it finds the run done and writes nothing more.
+        let (released, wake) = &*gate;
+        *released.lock().unwrap() = true;
+        wake.notify_all();
+        std::thread::sleep(POLL * 4);
+        assert_eq!(jsonl_events(&collect), events);
+    }
+
+    /// Issue #436: other runs' snapshots are still pruned, once the thread is idle, and the run's
+    /// own is kept.
+    #[test]
+    fn other_runs_ended_snapshots_are_pruned_when_the_thread_is_idle() {
+        let dir = std::env::temp_dir().join(format!(
+            "mantra-reporter-prune-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let ended = snapshot::StatusSnapshot {
+            schema_version: snapshot::STATUS_SNAPSHOT_SCHEMA.to_string(),
+            pid: 1,
+            hostname: mantra_api::jobs::state::local_hostname(),
+            command: "fit".into(),
+            started_unix_ms: 0,
+            elapsed_ms: 0,
+            writes: 1,
+            events: Vec::new(),
+            ended: true,
+        };
+        let old = dir.join("1.json");
+        std::fs::write(&old, serde_json::to_vec(&ended).unwrap()).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&old)
+            .unwrap()
+            .set_modified(SystemTime::now() - snapshot::ENDED_KEPT - Duration::from_secs(60))
+            .unwrap();
+        let reporter = Reporter::snapshot_only(
+            "fit",
+            SnapshotTarget {
+                dir: dir.clone(),
+                interval: Duration::from_millis(250),
+            },
+        );
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while old.exists() && Instant::now() < deadline {
+            std::thread::sleep(POLL);
+        }
+        assert!(!old.exists(), "an ended snapshot from long ago is pruned");
+        reporter.finish(Outcome::Completed);
+        let own = snapshot::snapshot_path(&dir, std::process::id());
+        assert!(snapshot::read(&own).unwrap().ended);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
