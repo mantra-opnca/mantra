@@ -625,7 +625,9 @@ def prepared_counters_block(report, before):
         f"now ends with the conditional-Hessian audit (issue #271) and searches each mode from the "
         f"prior mean too (issue #392), which bind each subject again; and a mode search's passes "
         f"bind each subject once per kernel program rather than once per evaluation (issue #425), "
-        f"so a covariate model binds fewer times than it did.",
+        f"so a covariate model whose subjects run in a program binds fewer times than it did "
+        f"(the numeric one); one whose subjects do not (the categorical one) binds the earlier "
+        f"count plus one per subject for each of the two closing passes.",
         "",
         table(["Model", "Subjects", "Subject bindings", "Plan bodies copied",
                "Model compilations", "Scans of what the plan reads"],

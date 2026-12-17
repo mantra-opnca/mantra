@@ -53,28 +53,7 @@ control patch if it no longer applies to the baseline's source. Each move, with 
 gate's cases differed and why, is in the History section at the end of this page.
 
 <!-- generated:invariance:begin -->
-Baseline `9a46f19496` against `ecc348d42d`: **319 of 349 cases identical**; 30 differ as declared.
-
-Before comparison both builds' outputs are parsed and any declared wire change is applied to them (`migrate_wire`), so every value the two formats share must still be identical. What is declared to differ:
-
-| Cases | Differ | Why |
-|---|---:|---|
-| `canonicalize/bfgs` | 1 | issue #278: the long first step that ended this fit 'converged' at 143.32 after four iterations is refused; six iterations reach 10.21 |
-| `canonicalize/lbfgs` | 1 | issue #278: the long first step that ended this fit 'converged' at 143.32 after four iterations is refused; six iterations reach 2.46 |
-| `stopping/lbfgs/loose-gradient` | 1 | issue #278: a trial that delivered under one percent of its predicted decrease is refused; same optimum, the plateau stops nearer it |
-| `stopping/lbfgs/plateau` | 1 | issue #278: a trial that delivered under one percent of its predicted decrease is refused; same optimum, the plateau stops nearer it |
-| `stopping/lbfgs/to-convergence` | 1 | issue #278: a trial that delivered under one percent of its predicted decrease is refused; same optimum, the plateau stops nearer it |
-| `stopping/euclidean/loose-gradient` | 1 | issue #278: a trial that delivered under one percent of its predicted decrease is refused; same optimum, the plateau stops nearer it |
-| `stopping/euclidean/plateau` | 1 | issue #278: a trial that delivered under one percent of its predicted decrease is refused; same optimum, the plateau stops nearer it |
-| `stopping/euclidean/to-convergence` | 1 | issue #278: a trial that delivered under one percent of its predicted decrease is refused; same optimum, the plateau stops nearer it |
-| `*/joint-simultaneous*` | 14 | issue #282: the trace's gradient_norm is the norm over (theta, w); every other leaf is identical |
-| `occasion/inexact-inner` | 1 | issue #276: this fit of the three-subject occasion fixture refuses by name the trials that land on a block with no Laplace term; its estimates are identical |
-| `occasion/warm-start` | 1 | issue #276: this fit of the three-subject occasion fixture refuses by name the trials that land on a block with no Laplace term; its estimates are identical |
-| `occasion/warm-start-with-predictor` | 1 | issue #276: this fit of the three-subject occasion fixture refuses by name the trials that land on a block with no Laplace term; its estimates are identical |
-| `stopping/occasion/loose-gradient` | 1 | issue #276: this fit of the three-subject occasion fixture refuses by name the trials that land on a block with no Laplace term; its estimates are identical |
-| `stopping/occasion/plateau` | 1 | issue #276: this fit of the three-subject occasion fixture refuses by name the trials that land on a block with no Laplace term; its estimates are identical |
-| `stopping/occasion/to-convergence` | 1 | issue #276: this fit of the three-subject occasion fixture refuses by name the trials that land on a block with no Laplace term; its estimates are identical |
-| `uncertainty/occasion/*` | 2 | issue #276: draws at which a subject has no Laplace term are failed draws, where they were counted successful on a shifted value; issue #283: the connection-aware report's one draw read where every subject's mode search stopped short names them and is counted in the dOFV summary |
+Baseline `71eef7a3c8` against `b59cbe4912`: **371 of 371 cases identical**.
 
 Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `9a46f19496`): **161 of 349 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 
@@ -644,14 +623,14 @@ section is the regenerated total.
 | The counts below | `mantra-fit`: `tests/plan_binding.rs`, compared with the committed report by `just check` | none: counts |
 
 <!-- generated:prepared-counters:begin -->
-One fit of each model (rtr, 8 iterations, 2 threads unless the row says otherwise). A cell `a to b` is the count with only the plan shared (the first step below), then the count now. The subject bindings are those of the earlier count plus one per subject, for the conditional-Hessian audit a fit now ends with (issue #271).
+One fit of each model (rtr, 8 iterations, 2 threads unless the row says otherwise). A cell `a to b` is the count with only the plan shared (the first step below), then the count now. A fit now ends with the conditional-Hessian audit (issue #271) and searches each mode from the prior mean too (issue #392), which bind each subject again; and a mode search's passes bind each subject once per kernel program rather than once per evaluation (issue #425), so a covariate model whose subjects run in a program binds fewer times than it did (the numeric one); one whose subjects do not (the categorical one) binds the earlier count plus one per subject for each of the two closing passes.
 
 | Model | Subjects | Subject bindings | Plan bodies copied | Model compilations | Scans of what the plan reads |
 |---|---:|---:|---:|---:|---:|
-| numeric covariate (validation/covariates) | 60 | 8,847 | 0 to 0 | 2,211 to 87 | 2,229 to 105 |
-| categorical covariate (validation/categorical_covariates, sex) | 60 | 2,700 | 2,580 to 34 | 1,968 to 80 | 3,185 to 131 |
-| no covariate (validation/basic) | 8 | 0 | 0 to 0 | 301 to 77 | 317 to 93 |
-| occasion model, 4 iterations (validation/iov_lumped_eta) | 50 | 0 | 0 to 0 | 10,516 to 226 | 2,505 to 55 |
+| numeric covariate (validation/covariates) | 60 | 8,206 to 5,400 | 0 to 0 | 2,211 to 87 | 2,229 to 105 |
+| categorical covariate (validation/categorical_covariates, sex) | 60 | 2,580 to 2,700 | 2,580 to 34 | 1,968 to 80 | 3,185 to 131 |
+| no covariate (validation/basic) | 8 | 0 to 0 | 0 to 0 | 301 to 77 | 317 to 93 |
+| occasion model, 4 iterations (validation/iov_lumped_eta) | 50 | 0 to 0 | 0 to 0 | 10,516 to 226 | 2,505 to 55 |
 <!-- generated:prepared-counters:end -->
 
 How to read it:

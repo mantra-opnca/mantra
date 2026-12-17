@@ -3,8 +3,8 @@
   "issue": 17,
   "rows": [
     {
-      "closing_prior_mean_binds": 581,
-      "covariate_plan_binds": 8847,
+      "closing_prior_mean_binds": 180,
+      "covariate_plan_binds": 5400,
       "plan_body_copies": 0,
       "plan_compiles": 87,
       "plan_data_read_scans": 105,

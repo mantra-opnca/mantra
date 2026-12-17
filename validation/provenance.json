@@ -840,6 +840,12 @@
    "recipe": "execution-layer-counters",
    "working_tree_dirty": false
   },
+  "validation/execution/reports/execution_prepared_counters.json": {
+   "finished": "2026-12-17T07:29:30Z",
+   "head": "c130e1bc98f0b2e9db940949d3f88130f02866c8",
+   "recipe": "execution-prepared-counters",
+   "working_tree_dirty": false
+  },
   "validation/explore/reports/agq_surface_evidence.json": {
    "finished": "2026-10-17T11:36:29Z",
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
