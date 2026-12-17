@@ -1,10 +1,12 @@
-//! Higher-order one-compartment steps run as compiled programs (issue #425).
+//! Higher-order kernel steps run as compiled programs (issue #425): the one-compartment and the
+//! mammillary (spectral) steps.
 //!
 //! A Laplace closure's joint pass carries every quantity on the third- or fourth-order carrier
 //! (`HigherOrderDual`), whose arithmetic is a loop over a table of slot pairs. The same step
-//! recorded on that carrier ([`HigherOrderStep`]) is one straight line of `f64` operations, and
+//! recorded on that carrier (`kernel_steps`' own step over [`HigherOrderDual`] of recorded
+//! numbers, [`HigherOrderStep::record`]) is one straight line of `f64` operations, and
 //! compiled to machine code it runs 1.6x to 5x faster than the carrier's own arithmetic at widths
-//! 9 to 5 (`validation/kernel_program/`), holding its bits. The program grows with the fourth
+//! 9 to 5 on the one-compartment step, holding its bits. The program grows with the fourth
 //! power of the width, so it is compiled only by a back end that makes code (the interpreter is
 //! slower than the carrier) and only below [`MAX_OPERATIONS`].
 //!
@@ -26,11 +28,148 @@ use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
-use mantra_model::lanes::recorded::ScalarProgram;
-use mantra_model::HigherOrderDual;
+use mantra_model::lanes::recorded::{record, Recorded, RecordingRefusal, ScalarProgram};
+use mantra_model::lanes::{JetAlgebra, LaneScalar};
+use mantra_model::{HigherOrderDual, HigherOrderShape};
 
 use super::compiled::{ProgramBackend, RunnableProgram};
-use super::step_program::HigherOrderStep;
+use crate::kernel_steps::one_compartment::OneCompartmentRates;
+use crate::kernel_steps::{mammillary, one_compartment, Elapsed};
+
+/// Which step, and how many carriers of each part it reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum HigherOrderKernel {
+    /// `v`, `k` and, with a depot, `ka` and `ka - k`; then the central amount, the depot amount
+    /// and the infusion rate. Returns the central and depot amounts.
+    OneCompartment { depot: bool },
+    /// The eigenvalues (one per compartment), the projectors (mode, row, column), the
+    /// compartments' amounts, the depots' amounts, the infusion rate, the depots' rate
+    /// constants and their constant input rates. Returns the compartments' and the depots'
+    /// amounts.
+    Mammillary { compartments: usize, depots: usize },
+}
+
+/// A step of one kernel over carriers of given shapes: the key of its programs. A program's
+/// inputs are the interval, then each carrier's entries as
+/// [`HigherOrderDual::push_entries`] gives them, in the kernel's order.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct HigherOrderStep {
+    kernel: HigherOrderKernel,
+    shapes: Vec<HigherOrderShape>,
+}
+
+impl HigherOrderStep {
+    fn inputs(&self) -> usize {
+        1 + self
+            .shapes
+            .iter()
+            .map(HigherOrderShape::entries)
+            .sum::<usize>()
+    }
+
+    /// Records the step at `at`: the program of the arm those inputs take, and the shapes of the
+    /// carriers it returns, which its outputs are laid out by.
+    #[allow(clippy::type_complexity)]
+    fn record(
+        &self,
+        at: &[f64],
+    ) -> Result<(ScalarProgram, Vec<HigherOrderShape>), RecordingRefusal> {
+        assert_eq!(at.len(), self.inputs(), "the step's inputs");
+        let returned = std::cell::RefCell::new(Vec::new());
+        let (program, _) = record(at, |numbers| {
+            let mut first = 1;
+            let carriers = self
+                .shapes
+                .iter()
+                .map(|shape| {
+                    let carrier =
+                        HigherOrderDual::<Recorded>::from_entries(shape, &numbers[first..]);
+                    first += shape.entries();
+                    carrier
+                })
+                .collect();
+            let out = step(self.kernel, numbers[0], carriers);
+            *returned.borrow_mut() = out.iter().map(HigherOrderDual::shape).collect();
+            let mut entries = Vec::new();
+            for carrier in &out {
+                carrier.push_entries(&mut entries);
+            }
+            entries
+        })?;
+        Ok((program, returned.into_inner()))
+    }
+}
+
+/// The engine's step over a kernel's carriers, in the order [`HigherOrderKernel`] gives: the
+/// carriers it returns.
+fn step<S>(
+    kernel: HigherOrderKernel,
+    interval: S,
+    carriers: Vec<HigherOrderDual<S>>,
+) -> Vec<HigherOrderDual<S>>
+where
+    S: LaneScalar,
+    HigherOrderDual<S>: JetAlgebra<Scalar = S>,
+{
+    let elapsed = Elapsed::Fixed(interval);
+    let mut carriers = carriers.into_iter();
+    let mut next = |count: usize| carriers.by_ref().take(count).collect::<Vec<_>>();
+    match kernel {
+        HigherOrderKernel::OneCompartment { depot } => {
+            let mut rates = next(if depot { 4 } else { 2 }).into_iter();
+            let (v, k) = (rates.next().unwrap(), rates.next().unwrap());
+            let absorption = rates.next().zip(rates.next());
+            let rates = OneCompartmentRates::from_parts(v, k, absorption);
+            let mut amounts = next(3);
+            let infusion_rate = amounts.pop().unwrap();
+            let (central, gut) = amounts.split_at_mut(1);
+            one_compartment::advance(
+                &mut central[0],
+                &mut gut[0],
+                &infusion_rate,
+                &elapsed,
+                &rates,
+            );
+            amounts
+        }
+        HigherOrderKernel::Mammillary {
+            compartments,
+            depots,
+        } => {
+            let eigenvalues = next(compartments);
+            let mut flat = next(compartments * compartments * compartments).into_iter();
+            let projectors: Vec<Vec<Vec<_>>> = (0..compartments)
+                .map(|_| {
+                    (0..compartments)
+                        .map(|_| flat.by_ref().take(compartments).collect())
+                        .collect()
+                })
+                .collect();
+            let mut amounts = next(compartments);
+            let mut depot_amounts = next(depots);
+            let infusion_rate = next(1).pop().unwrap();
+            let depot_rates = next(depots);
+            let depot_forcing_rate = next(depots);
+            let depot_rates: Vec<&_> = depot_rates.iter().collect();
+            mammillary::advance(
+                &mut amounts,
+                &mut depot_amounts,
+                &mammillary::Inputs {
+                    infusion_rate: &infusion_rate,
+                    depot_rates: &depot_rates,
+                    depot_forcing_rate: &depot_forcing_rate,
+                },
+                &mammillary::Modes {
+                    eigenvalues: &eigenvalues,
+                    projectors: &projectors,
+                },
+                &elapsed,
+            );
+            amounts.extend(depot_amounts);
+            amounts
+        }
+    }
+}
 
 /// The largest program compiled: a bound on the code generator's memory and time. A step of a
 /// wider carrier stays the engine's. At width 9 (order four, Hessian-graded) the oral step is
@@ -42,8 +181,8 @@ pub const MAX_PATHS: usize = 8;
 /// One arm: the recording it was made from, and its program.
 struct Path {
     recorded: ScalarProgram,
-    /// The shapes of the central and depot amounts the arm returns.
-    returns: [mantra_model::HigherOrderShape; 2],
+    /// The shapes of the carriers the arm returns.
+    returns: Vec<HigherOrderShape>,
     program: Box<dyn RunnableProgram>,
 }
 
@@ -71,7 +210,6 @@ static REFUSED: AtomicU64 = AtomicU64::new(0);
 static COMPILE_NANOSECONDS: AtomicU64 = AtomicU64::new(0);
 static COMPILED_STEPS: AtomicU64 = AtomicU64::new(0);
 static ENGINE_STEPS: AtomicU64 = AtomicU64::new(0);
-static MIXED_SHAPES: AtomicU64 = AtomicU64::new(0);
 static CLOSED_STEPS: AtomicU64 = AtomicU64::new(0);
 
 /// Installs `backend` for every higher-order step of this process from now on. Only the first
@@ -93,7 +231,7 @@ pub fn install(backend: Arc<dyn ProgramBackend>) -> bool {
             let installed = INSTALLED.get().expect("installed above");
             for (step, inputs) in receiver {
                 let begun = Instant::now();
-                learn(installed, step, &inputs);
+                learn(installed, &step, &inputs);
                 COMPILE_NANOSECONDS.fetch_add(begun.elapsed().as_nanos() as u64, Ordering::Relaxed);
                 installed
                     .table
@@ -126,10 +264,8 @@ pub struct HigherOrderStepStatistics {
     /// Steps a program ran.
     pub compiled_steps: u64,
     /// Steps of a carrier a program could run that the engine's step ran: an arm not compiled
-    /// yet, refused, too large, past [`MAX_PATHS`], or carriers of different shapes.
+    /// yet, refused, too large or past [`MAX_PATHS`].
     pub engine_steps: u64,
-    /// Of those, steps whose rates had different shapes, which no program is recorded for.
-    pub mixed_shapes: u64,
     /// Of those, steps of a shape closed to programs: [`closed_shapes`] says why.
     pub closed_steps: u64,
 }
@@ -141,7 +277,6 @@ pub fn statistics() -> HigherOrderStepStatistics {
         compile_seconds: COMPILE_NANOSECONDS.load(Ordering::Relaxed) as f64 * 1.0e-9,
         compiled_steps: COMPILED_STEPS.load(Ordering::Relaxed),
         engine_steps: ENGINE_STEPS.load(Ordering::Relaxed),
-        mixed_shapes: MIXED_SHAPES.load(Ordering::Relaxed),
         closed_steps: CLOSED_STEPS.load(Ordering::Relaxed),
     }
 }
@@ -150,15 +285,6 @@ pub fn statistics() -> HigherOrderStepStatistics {
 #[inline]
 pub(crate) fn in_force() -> bool {
     IN_FORCE.load(Ordering::Acquire)
-}
-
-/// A one-compartment step's rates on the higher-order carrier, as the engine formed them: `v`,
-/// `k` and, with a depot, `ka` and `ka - k`.
-#[derive(Clone, Copy)]
-pub(crate) struct OneCompartmentRateCarriers<'a> {
-    pub(crate) v: &'a HigherOrderDual,
-    pub(crate) k: &'a HigherOrderDual,
-    pub(crate) absorption: Option<(&'a HigherOrderDual, &'a HigherOrderDual)>,
 }
 
 /// Bumped whenever the shared table gains a path or closes a shape: a thread's cache of it is
@@ -181,44 +307,24 @@ thread_local! {
     static LOCAL: RefCell<Local> = RefCell::new(Local::default());
 }
 
-/// Steps the one-compartment amounts over `interval` under `rates` by a compiled program, where
-/// one holds the arm: `true` with `central` and `gut` written, the engine's bits. `false` where
-/// the engine's step must take it; the arm is then queued for compiling.
+/// Steps `kernel`'s carriers over `interval` by a compiled program, where one holds the arm:
+/// the carriers the step returns, the engine's bits. `None` where the engine's step must take
+/// it; the arm is then handed to the compiling thread.
 pub(crate) fn advance(
-    central: &mut HigherOrderDual,
-    gut: &mut HigherOrderDual,
-    infusion_rate: &HigherOrderDual,
+    kernel: HigherOrderKernel,
     interval: f64,
-    rates: OneCompartmentRateCarriers<'_>,
-) -> bool {
-    let Some(installed) = INSTALLED.get() else {
-        return false;
-    };
+    carriers: &[&HigherOrderDual],
+) -> Option<Vec<HigherOrderDual>> {
+    let installed = INSTALLED.get()?;
     // An interval that is zero, negative or not a number: the engine's step, which returns at
     // once on a zero and reports the others.
     if interval.is_nan() || interval <= 0.0 {
-        return false;
+        return None;
     }
-    let absorption = rates.absorption;
-    let shape = rates.v.shape();
-    let same = [rates.k.shape()]
-        .into_iter()
-        .chain(
-            absorption
-                .iter()
-                .flat_map(|(ka, ka_minus_k)| [ka.shape(), ka_minus_k.shape()]),
-        )
-        .all(|other| other == shape);
-    if !same {
-        ENGINE_STEPS.fetch_add(1, Ordering::Relaxed);
-        MIXED_SHAPES.fetch_add(1, Ordering::Relaxed);
-        return false;
-    }
-    let step = HigherOrderStep::new(
-        shape,
-        [central.shape(), gut.shape(), infusion_rate.shape()],
-        absorption.is_some(),
-    );
+    let step = HigherOrderStep {
+        kernel,
+        shapes: carriers.iter().map(|carrier| carrier.shape()).collect(),
+    };
     LOCAL.with(|local| {
         let mut local = local.borrow_mut();
         let local = &mut *local;
@@ -228,49 +334,53 @@ pub(crate) fn advance(
             local.requested.clear();
             local.generation = generation;
         }
-        let paths = local.paths.entry(step).or_insert_with(|| {
+        if !local.paths.contains_key(&step) {
             let table = installed
                 .table
                 .lock()
                 .expect("no holder of the step table panics");
-            (!table.closed.contains_key(&step))
-                .then(|| table.paths.get(&step).cloned().unwrap_or_default())
-        });
-        let Some(paths) = paths else {
+            let held = (!table.closed.contains_key(&step))
+                .then(|| table.paths.get(&step).cloned().unwrap_or_default());
+            drop(table);
+            local.paths.insert(step.clone(), held);
+        }
+        let Some(paths) = &local.paths[&step] else {
             ENGINE_STEPS.fetch_add(1, Ordering::Relaxed);
             CLOSED_STEPS.fetch_add(1, Ordering::Relaxed);
-            return false;
+            return None;
         };
         let inputs = &mut local.inputs;
         inputs.clear();
-        rates.v.push_entries(inputs);
-        rates.k.push_entries(inputs);
-        if let Some((ka, ka_minus_k)) = absorption {
-            ka.push_entries(inputs);
-            ka_minus_k.push_entries(inputs);
-        }
         inputs.push(interval);
-        central.push_entries(inputs);
-        gut.push_entries(inputs);
-        infusion_rate.push_entries(inputs);
+        for carrier in carriers {
+            carrier.push_entries(inputs);
+        }
         for path in paths.iter() {
-            let [central_shape, gut_shape] = path.returns;
-            let entries = central_shape.entries();
-            local.outputs.resize(entries + gut_shape.entries(), 0.0);
+            let total = path.returns.iter().map(HigherOrderShape::entries).sum();
+            local.outputs.resize(total, 0.0);
             if path.program.run(inputs, &mut local.outputs) {
-                *central = HigherOrderDual::from_entries(&central_shape, &local.outputs);
-                *gut = HigherOrderDual::from_entries(&gut_shape, &local.outputs[entries..]);
+                let mut first = 0;
+                let out = path
+                    .returns
+                    .iter()
+                    .map(|shape| {
+                        let carrier = HigherOrderDual::from_entries(shape, &local.outputs[first..]);
+                        first += shape.entries();
+                        carrier
+                    })
+                    .collect();
                 COMPILED_STEPS.fetch_add(1, Ordering::Relaxed);
-                return true;
+                return Some(out);
             }
         }
         ENGINE_STEPS.fetch_add(1, Ordering::Relaxed);
-        if paths.len() < MAX_PATHS && local.requested.insert(step) {
+        if paths.len() < MAX_PATHS && !local.requested.contains(&step) {
+            local.requested.insert(step.clone());
             let mut table = installed
                 .table
                 .lock()
                 .expect("no holder of the step table panics");
-            if table.pending.insert(step) {
+            if table.pending.insert(step.clone()) {
                 drop(table);
                 let _ = installed
                     .queue
@@ -279,16 +389,16 @@ pub(crate) fn advance(
                     .send((step, inputs.clone()));
             }
         }
-        false
+        None
     })
 }
 
 /// On the compiling thread: records the arm `inputs` take, compiles it and publishes it, unless
 /// it is held already, the shape is full, or the step cannot be made a program (which closes
 /// the shape).
-fn learn(installed: &Installed, step: HigherOrderStep, inputs: &[f64]) {
+fn learn(installed: &Installed, step: &HigherOrderStep, inputs: &[f64]) {
     let (recorded, returns) = match step.record(inputs) {
-        Ok((recorded, _, returns)) => (recorded, returns),
+        Ok(recorded) => recorded,
         Err(_) => {
             close(installed, step, "the step could not be recorded");
             return;
@@ -307,11 +417,7 @@ fn learn(installed: &Installed, step: HigherOrderStep, inputs: &[f64]) {
             .table
             .lock()
             .expect("no holder of the step table panics");
-        let held = table
-            .paths
-            .get(&step)
-            .map(Vec::as_slice)
-            .unwrap_or_default();
+        let held = table.paths.get(step).map(Vec::as_slice).unwrap_or_default();
         if held.iter().any(|path| path.recorded == recorded) || held.len() >= MAX_PATHS {
             return;
         }
@@ -332,21 +438,25 @@ fn learn(installed: &Installed, step: HigherOrderStep, inputs: &[f64]) {
         .table
         .lock()
         .expect("no holder of the step table panics");
-    table.paths.entry(step).or_default().push(Arc::new(Path {
-        recorded,
-        returns,
-        program,
-    }));
+    table
+        .paths
+        .entry(step.clone())
+        .or_default()
+        .push(Arc::new(Path {
+            recorded,
+            returns,
+            program,
+        }));
     GENERATION.fetch_add(1, Ordering::Release);
 }
 
-fn close(installed: &Installed, step: HigherOrderStep, reason: &'static str) {
+fn close(installed: &Installed, step: &HigherOrderStep, reason: &'static str) {
     installed
         .table
         .lock()
         .expect("no holder of the step table panics")
         .closed
-        .insert(step, reason);
+        .insert(step.clone(), reason);
     GENERATION.fetch_add(1, Ordering::Release);
 }
 

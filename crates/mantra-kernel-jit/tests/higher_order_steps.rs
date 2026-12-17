@@ -1,6 +1,6 @@
 //! The Laplace closure's fourth- and third-order joint passes with their one-compartment steps
 //! compiled by Cranelift (issue #425), against the same passes with none installed, on every
-//! one-compartment package of the repository (the only kernel these programs step).
+//! one-compartment and mammillary package of the repository (the kernels these programs step).
 //!
 //! One test in its own binary: installing a back end is once per process, so the passes with
 //! none are taken first, then the back end is installed, then the passes run once to queue the
@@ -54,7 +54,7 @@ fn subjects(path: &Path) -> Option<Vec<SubjectEvents>> {
 /// One pass: the carrier's entries as bits, or the error's text.
 type Outcome = Result<Vec<u64>, String>;
 
-/// Every (one-compartment package, subject, effect vector, order) pass of the sweep, in order.
+/// Every (one-compartment or mammillary package, subject, effect vector, order) pass of the sweep, in order.
 fn passes() -> Vec<(String, Outcome)> {
     let solver = RuntimePolicy::default().generic_ode_solver;
     let mut outcomes = Vec::new();
@@ -65,7 +65,10 @@ fn passes() -> Vec<(String, Outcome)> {
             .collect();
         for model in files(&directory, ".model.json") {
             let Some(plan) = plan(&model) else { continue };
-            if !matches!(plan.kernel, CompiledComponent::OneCompartmentLinear(_)) {
+            if !matches!(
+                plan.kernel,
+                CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::MammillaryLinear(_)
+            ) {
                 continue;
             }
             let q = plan.eta_ids.len();

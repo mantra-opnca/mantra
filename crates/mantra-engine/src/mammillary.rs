@@ -2524,6 +2524,71 @@ fn propagate<T: DualNumber>(
 
 /// Advances `state` to `target` under `disposition`, by the step that is written once for one
 /// lane and for several (`kernel_steps::mammillary::advance`).
+/// The spectral step by [`crate::kernel_program::higher_order_steps::advance`] where `T` is the
+/// higher-order carrier and the interval is fixed: `true` with the amounts written, `false` where
+/// the engine's step must take it.
+fn compiled_spectral_step<T: DualNumber>(
+    compartments: &mut [T],
+    depot_amounts: &mut [T],
+    inputs: &crate::kernel_steps::mammillary::Inputs<'_, T>,
+    eigenvalues: &[T],
+    projectors: &[Vec<Vec<T>>],
+    elapsed: &crate::kernel_steps::Elapsed<T>,
+) -> bool {
+    let crate::kernel_steps::Elapsed::Fixed(interval) = elapsed else {
+        return false;
+    };
+    let size = compartments.len();
+    let carriers = || {
+        let mut carriers = Vec::new();
+        for value in eigenvalues
+            .iter()
+            .chain(projectors.iter().flatten().flatten())
+            .chain(compartments.iter())
+            .chain(depot_amounts.iter())
+            .chain(std::iter::once(inputs.infusion_rate))
+            .chain(inputs.depot_rates.iter().copied())
+            .chain(inputs.depot_forcing_rate.iter())
+        {
+            carriers.push(value.as_higher_order()?);
+        }
+        Some(carriers)
+    };
+    if eigenvalues.len() != size
+        || inputs.depot_rates.len() != depot_amounts.len()
+        || inputs.depot_forcing_rate.len() != depot_amounts.len()
+        || projectors.len() != size
+        || projectors.iter().any(|projector| {
+            projector.len() != size || projector.iter().any(|row| row.len() != size)
+        })
+    {
+        return false;
+    }
+    let Some(carriers) = carriers() else {
+        return false;
+    };
+    let kernel = crate::kernel_program::higher_order_steps::HigherOrderKernel::Mammillary {
+        compartments: size,
+        depots: depot_amounts.len(),
+    };
+    let Some(out) =
+        crate::kernel_program::higher_order_steps::advance(kernel, *interval, &carriers)
+    else {
+        return false;
+    };
+    for (amount, advanced) in compartments
+        .iter_mut()
+        .chain(depot_amounts.iter_mut())
+        .zip(out)
+    {
+        match amount.as_higher_order_mut() {
+            Some(amount) => *amount = advanced,
+            None => return false,
+        }
+    }
+    true
+}
+
 fn propagate_to<T: DualNumber>(
     state: &mut MammillaryState<T>,
     target: &crate::dose_events::EventTime<T>,
@@ -2549,6 +2614,20 @@ fn propagate_to<T: DualNumber>(
         depot_forcing_rate: &state.depot_forcing_rate,
     };
     match disposition.propagator()? {
+        // Issue #425: a step of the higher-order carrier runs as a compiled program where one
+        // holds its arm, with the engine's bits; otherwise the engine's step.
+        Propagator::Spectral {
+            eigenvalues,
+            projectors,
+        } if crate::kernel_program::higher_order_steps::in_force()
+            && compiled_spectral_step(
+                &mut state.compartments,
+                &mut state.depot_amounts,
+                &inputs,
+                eigenvalues,
+                projectors,
+                &elapsed,
+            ) => {}
         Propagator::Spectral {
             eigenvalues,
             projectors,

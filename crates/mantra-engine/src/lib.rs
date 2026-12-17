@@ -893,29 +893,46 @@ fn higher_order_one_compartment_step<T: DualNumber>(
     state: &mut State<T>,
     interval: f64,
     rates: &OneCompartmentRates<T>,
-) -> Option<bool> {
-    let absorption = match (&rates.ka, rates.ka_minus_k()) {
-        (Some(ka), Some(ka_minus_k)) => {
-            Some((ka.as_higher_order()?, ka_minus_k.as_higher_order()?))
+) -> bool {
+    let carriers = || {
+        let mut carriers = vec![rates.v.as_higher_order()?, rates.k.as_higher_order()?];
+        match (&rates.ka, rates.ka_minus_k()) {
+            (Some(ka), Some(ka_minus_k)) => {
+                carriers.extend([ka.as_higher_order()?, ka_minus_k.as_higher_order()?])
+            }
+            (None, None) => {}
+            _ => return None,
         }
-        (None, None) => None,
-        _ => return None,
+        carriers.extend([
+            state.central.as_higher_order()?,
+            state.gut.as_higher_order()?,
+            state.infusion_rate.as_higher_order()?,
+        ]);
+        Some(carriers)
     };
-    let rates = kernel_program::higher_order_steps::OneCompartmentRateCarriers {
-        v: rates.v.as_higher_order()?,
-        k: rates.k.as_higher_order()?,
-        absorption,
+    let Some(carriers) = carriers() else {
+        return false;
     };
-    let infusion_rate = state.infusion_rate.as_higher_order()?;
-    let gut = state.gut.as_higher_order_mut()?;
-    let central = state.central.as_higher_order_mut()?;
-    Some(kernel_program::higher_order_steps::advance(
-        central,
-        gut,
-        infusion_rate,
-        interval,
-        rates,
-    ))
+    let kernel = kernel_program::higher_order_steps::HigherOrderKernel::OneCompartment {
+        depot: rates.ka.is_some(),
+    };
+    let Some([central, gut]) =
+        kernel_program::higher_order_steps::advance(kernel, interval, &carriers)
+            .and_then(|out| <[HigherOrderDual; 2]>::try_from(out).ok())
+    else {
+        return false;
+    };
+    match (
+        state.central.as_higher_order_mut(),
+        state.gut.as_higher_order_mut(),
+    ) {
+        (Some(central_amount), Some(gut_amount)) => {
+            *central_amount = central;
+            *gut_amount = gut;
+            true
+        }
+        _ => false,
+    }
 }
 
 /// Advances `state` to `target` under `rates`: the elapsed time of this subject's schedule, then
@@ -942,12 +959,10 @@ fn propagate_to<T: DualNumber>(
     // its arm, with the engine's bits; otherwise the engine's step below.
     if kernel_program::higher_order_steps::in_force() {
         if let kernel_steps::Elapsed::Fixed(interval) = &elapsed {
-            if let Some(stepped) = higher_order_one_compartment_step(state, *interval, rates) {
-                if stepped {
-                    state.time = target.value;
-                    state.dual_time = target.dual.clone();
-                    return Ok(());
-                }
+            if higher_order_one_compartment_step(state, *interval, rates) {
+                state.time = target.value;
+                state.dual_time = target.dual.clone();
+                return Ok(());
             }
         }
     }
