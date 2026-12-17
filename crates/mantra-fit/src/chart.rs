@@ -371,6 +371,28 @@ pub(crate) fn apply_coordinates(
     model: &ExecutableModelPlan,
     coordinates: &JointCoordinates,
 ) -> Result<ExecutableModelPlan> {
+    // Fixed effects, residual parameters and Omega alone: one write, and no recompilation where
+    // values reach nothing else (`ExecutableModelPlan::with_free_population_values`, issue #304;
+    // held equal to the chained setters on every fixture by `tests/population_values.rs`). Each
+    // chained setter compiled the package again: on `warfarin_laplace` under `lbfgs`, three
+    // compilations a point were a fifth of the fit (issue #434). A point the one write refuses
+    // goes through the chained setters, so a refusal keeps their order and their words.
+    if coordinates.frem().is_empty()
+        && coordinates.pi().is_empty()
+        && coordinates.rho().is_empty()
+        && coordinates.sigma_group().is_empty()
+        && coordinates.weights().is_empty()
+    {
+        if let Ok(lower) = model.free_omega_lower_at(coordinates.omega()) {
+            if let Ok(plan) = model.with_free_population_values(
+                coordinates.fixed(),
+                coordinates.residual(),
+                lower.as_deref(),
+            ) {
+                return Ok(plan);
+            }
+        }
+    }
     let with_fixed = model.with_free_fixed_coordinates(coordinates.fixed())?;
     // Each covariance is set by the factor its coordinates name (issue #278): a point of a
     // log-Cholesky chart is a covariance whatever its pivots, and is refused only where a pivot
