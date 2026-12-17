@@ -606,18 +606,26 @@ def prepared_counters_block(report, before):
         # Issue #392: a single-level fit's closing evaluation also searches every mode from the
         # prior mean, one more evaluation at the final point, whose binds the test counts apart.
         closing = row.get("closing_prior_mean_binds", 0)
-        if row["covariate_plan_binds"] != old["covariate_plan_binds"] + audit + closing:
-            fail(f"`{row['workload']}`: covariate_plan_binds changed by other than the closing "
-                 "audit's one per subject and the closing evaluation's prior-mean start, so the "
-                 "two fits did different work")
-        rows.append([row["workload"], row["subjects"], f"{row['covariate_plan_binds']:,}"]
+        # Issue #425: a mode search's passes run through the subject's kernel program, which binds
+        # the subject once when it is built, so the binds can only fall below the earlier count
+        # with those two passes added; a model binds now exactly where it bound before.
+        if row["covariate_plan_binds"] > old["covariate_plan_binds"] + audit + closing:
+            fail(f"`{row['workload']}`: covariate_plan_binds rose above the earlier count with the "
+                 "closing audit's one per subject and the closing evaluation's prior-mean start")
+        if (row["covariate_plan_binds"] == 0) != (old["covariate_plan_binds"] == 0):
+            fail(f"`{row['workload']}`: a model binds a covariate now where it did not, or the "
+                 "reverse, so the two fits did different work")
+        rows.append([row["workload"], row["subjects"]]
                     + [f"{old[key]:,} to {row[key]:,}"
-                       for key in ("plan_body_copies", "plan_compiles", "plan_data_read_scans")])
+                       for key in ("covariate_plan_binds", "plan_body_copies", "plan_compiles",
+                                   "plan_data_read_scans")])
     return "\n".join([
         f"One fit of each model ({report['fit']} unless the row says otherwise). A cell `a to b` "
-        f"is the count with only the plan shared (the first step below), then the count now. The "
-        f"subject bindings are those of the earlier count plus one per subject, for the "
-        f"conditional-Hessian audit a fit now ends with (issue #271).",
+        f"is the count with only the plan shared (the first step below), then the count now. A fit "
+        f"now ends with the conditional-Hessian audit (issue #271) and searches each mode from the "
+        f"prior mean too (issue #392), which bind each subject again; and a mode search's passes "
+        f"bind each subject once per kernel program rather than once per evaluation (issue #425), "
+        f"so a covariate model binds fewer times than it did.",
         "",
         table(["Model", "Subjects", "Subject bindings", "Plan bodies copied",
                "Model compilations", "Scans of what the plan reads"],
