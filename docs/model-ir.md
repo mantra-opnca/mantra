@@ -2533,9 +2533,21 @@ except `quad_form`, which involves no elimination: a near-singular matrix is nev
 silently, and `det` of a singular matrix is an error because elimination cannot carry its
 derivative through a vanishing pivot.
 
-**Where it is legal.** Individual-parameter and likelihood expressions. A `generic_ode` component
-whose derivatives reach a `linear_algebra` node (directly or through an individual parameter) is
-rejected at compile time, because the lowered tape has no matrix operation. The unit check infers
+**Where it is legal.** Individual-parameter and likelihood expressions, and (issue #433)
+`generic_ode` derivatives, directly or through an individual parameter, with the state among the
+entries. The lowered tape holds the node as one operation over its entries' slots and evaluates it
+with the same elimination as the tree walk, so the two agree to the bit on every carrier (value,
+first, second and the third- and fourth-order closures, tangents). The two decisions elimination
+makes on values, the pivot row and the singular test, are the carrier's: a recorded tape program
+(issue #425) writes them as guards, so a program holds wherever the pivots fall as recorded and
+stops elsewhere, and compiled code gives the walk's bits. A state at which the matrix is singular
+is the same named `Numerical` error on the tape and the walk, which an integrator treats as any
+right-hand side with no value there. The lane carriers have no form of it and refuse a tape that
+holds one by name. The affine-state proof (issue #139) reads a node over no state as a coefficient
+and refuses one over the state as `nonlinear_operation` `linear_algebra`, so such a component runs
+on the integrator. `fixtures/generic_ode_michaelis_menten_linear_algebra.model.json` writes
+Michaelis-Menten elimination as a 2x2 `solve` whose pivot row swaps, checked against the
+Lambert-W oracle with its derivatives. The unit check infers
 each entry and leaves the result's unit unconstrained with a note, since a covariance-like matrix
 mixes units `u_i u_j` and no single rule is sound. The PharmPy adapter rejects the operator
 explicitly rather than translating it lossily. The independent reference evaluator computes the

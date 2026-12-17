@@ -1814,6 +1814,16 @@ impl DualNumber for RecordedHigherOrderTapeJet {
         }
     }
 
+    fn magnitude_exceeds(&self, other: &Self) -> bool {
+        self.0.value.magnitude_exceeds(other.0.value)
+    }
+
+    fn negligible_pivot(&self, entries: &[Self], tolerance: f64) -> bool {
+        self.0
+            .value
+            .negligible_pivot(entries.iter().map(|entry| entry.0.value), tolerance)
+    }
+
     fn is_finite(&self) -> bool {
         <HigherOrderDual<Recorded> as crate::lanes::JetAlgebra>::is_finite(&self.0).all()
     }

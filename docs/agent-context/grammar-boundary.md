@@ -16,7 +16,10 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   read a covariance cell or a residual parameter in an explicit `form`
   (variance vs SD, never defaulted) and are differentiated exactly on the plain
   single-level Laplace chain, and the scalar-output `linear_algebra` node (#68: `solve`, `det`,
-  `inverse_entry`, `quad_form` over an `n x n` matrix of expressions, `omega` cells included); `docs/model-ir.md` is the exact inventory.
+  `inverse_entry`, `quad_form` over an `n x n` matrix of expressions, `omega` cells included), legal in
+  `generic_ode` derivatives too since #433: one tape operation evaluated by the walk's elimination, its pivot
+  and singular decisions guards of a recorded program, refused by name on the lane carriers and read by the
+  affine proof as a coefficient only where it reads no state; `docs/model-ir.md` is the exact inventory.
 - Compilation resolves the graph into an `ExecutableModelPlan`. Every
   production algorithm (simulation, `LaplaceContinuous`, information, fitting,
   geometry, CLI, R bindings, and adapters) consumes that plan — never

@@ -688,6 +688,35 @@ impl Recorded {
         self.value
     }
 
+    /// [`crate::DualNumber::magnitude_exceeds`] of two recorded values: `|best| < |self|` as a
+    /// guard of the program, neither value pinned (issue #433).
+    pub(crate) fn magnitude_exceeds(self, best: Self) -> bool {
+        best.abs()
+            .less_than(self.abs())
+            .decide_on_one_path("an elimination's pivot choice")
+    }
+
+    /// [`crate::DualNumber::negligible_pivot`] of a recorded pivot against recorded `entries`,
+    /// as one guard. `tolerance * max|a|` is `max(tolerance * |a|)` to the bit (a product with a
+    /// positive constant rounds monotonically), so the test is an `or` over the entries; a NaN
+    /// entry, which the `f64` maximum skips, satisfies no `<=`.
+    pub(crate) fn negligible_pivot(
+        self,
+        entries: impl IntoIterator<Item = Self>,
+        tolerance: f64,
+    ) -> bool {
+        let magnitude = self.abs();
+        let tolerance: Self = LaneScalar::splat(tolerance);
+        let mut negligible = magnitude
+            .equals(magnitude)
+            .not()
+            .or(magnitude.less_than(LaneScalar::splat(1e-300)));
+        for entry in entries {
+            negligible = negligible.or(magnitude.at_most(tolerance * entry.abs()));
+        }
+        negligible.decide_on_one_path("an elimination's singular test")
+    }
+
     fn compare(op: ScalarOp, value: bool, constant: bool) -> RecordedMask {
         RecordedMask {
             at: push(op),
@@ -817,6 +846,15 @@ impl RecordedMask {
     /// recording takes every arm.
     fn disagrees(self) -> bool {
         !self.constant && with_recording(|recording| recording.all_arms)
+    }
+
+    /// [`Self::decide`] for a source that cannot compute both arms and select (elimination's
+    /// pivot order, issue #433): a recording of every arm is refused by name.
+    fn decide_on_one_path(self, what: &str) -> bool {
+        if self.disagrees() {
+            refuse_recording(format!("{what} takes one path and cannot record every arm"));
+        }
+        self.decide()
     }
 
     /// The mask's value, as host code branching on it reads it: guarded, unless it is a constant.

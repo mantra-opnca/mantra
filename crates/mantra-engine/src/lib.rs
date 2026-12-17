@@ -11765,6 +11765,85 @@ mod tests {
         }
     }
 
+    /// Issue #433: a `generic_ode` whose derivative is Michaelis-Menten elimination written as a
+    /// 2x2 `linear_algebra` solve (with `Km_i` a `det`) solves to the independent Lambert-W oracle
+    /// (`mantra_reference::nonlinear_ode`) with its joint `[log Vmax, log Km, eta]` gradient and
+    /// Hessian, within ten times the errors the same oracle measures on the plain-arithmetic
+    /// fixture (`validation/ode/reports/one_compartment_michaelis_menten_second_order.json`).
+    #[test]
+    fn a_linear_algebra_right_hand_side_solves_to_the_michaelis_menten_oracle() {
+        let root = format!("{}/../../fixtures", env!("CARGO_MANIFEST_DIR"));
+        let model = mantra_model::load_model_package(
+            &std::fs::read(format!(
+                "{root}/generic_ode_michaelis_menten_linear_algebra.model.json"
+            ))
+            .unwrap(),
+        )
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let population = mantra_data::compile_event_document(
+            &mantra_data::load_event_document(
+                &std::fs::read(format!(
+                    "{root}/one_compartment_iv_bolus_michaelis_menten.events.json"
+                ))
+                .unwrap(),
+            )
+            .unwrap()
+            .document,
+        )
+        .unwrap();
+        let eta = [0.15];
+        let (vmax, km, dose) = (40.0 * mantra_types::math::exp(eta[0]), 80.0, 100.0);
+        let mut solver = RuntimePolicy::default().generic_ode_solver;
+        solver.backend = mantra_model::GenericOdeBackendChoice::Integrator;
+        let records = simulate_subject_with_joint_second_order_sensitivities(
+            &model,
+            &population.subjects[0],
+            &eta,
+            solver,
+        )
+        .unwrap();
+        assert!(records.len() >= 6);
+        // `log Vmax` and `eta` both act on `Vmax_i` as `d/dc = Vmax_i`; `log Km` on `Km_i`.
+        let cluster = [0usize, 1, 0];
+        let values = [vmax, km];
+        for record in &records {
+            let time = record.prediction.time;
+            let (state, gradient, hessian) =
+                mantra_reference::nonlinear_ode::michaelis_menten_state_and_second_order_sensitivity(
+                    vmax, km, dose, time,
+                );
+            assert!(
+                (record.prediction.prediction - state).abs() < 1e-6,
+                "t = {time}: {} against {state}",
+                record.prediction.prediction
+            );
+            for a in 0..3 {
+                let expected = values[cluster[a]] * gradient[cluster[a]];
+                assert!(
+                    (record.gradient[a] - expected).abs() < 3.4e-7,
+                    "t = {time}, gradient {a}: {} against {expected}",
+                    record.gradient[a]
+                );
+                for b in 0..3 {
+                    let (ca, cb) = (cluster[a], cluster[b]);
+                    let expected = if ca == cb {
+                        values[ca] * values[ca] * hessian[ca][ca] + values[ca] * gradient[ca]
+                    } else {
+                        values[ca] * values[cb] * hessian[ca][cb]
+                    };
+                    assert!(
+                        (record.hessian[a][b] - expected).abs() < 1.8e-6,
+                        "t = {time}, hessian ({a}, {b}): {} against {expected}",
+                        record.hessian[a][b]
+                    );
+                }
+            }
+        }
+    }
+
     /// The oral fixture with its Omega rebuilt from a perturbed Cholesky factor: `scale`
     /// multiplies the whole factor, `log_l00_shift` is added to the log of its first diagonal
     /// entry and `l10_shift` to its `(1, 0)` entry.

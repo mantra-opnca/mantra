@@ -1158,6 +1158,16 @@ impl<const N: usize> DualNumber for RecordedTapeJet<N> {
         }
     }
 
+    fn magnitude_exceeds(&self, other: &Self) -> bool {
+        self.0.value.magnitude_exceeds(other.0.value)
+    }
+
+    fn negligible_pivot(&self, entries: &[Self], tolerance: f64) -> bool {
+        self.0
+            .value
+            .negligible_pivot(entries.iter().map(|entry| entry.0.value), tolerance)
+    }
+
     fn is_finite(&self) -> bool {
         self.0.jet_is_finite().all()
     }
@@ -1423,6 +1433,16 @@ impl<const N: usize> DualNumber for RecordedSecondOrderTapeJet<N> {
         } else {
             self.add(other).scale(0.5)
         }
+    }
+
+    fn magnitude_exceeds(&self, other: &Self) -> bool {
+        self.0.value.magnitude_exceeds(other.0.value)
+    }
+
+    fn negligible_pivot(&self, entries: &[Self], tolerance: f64) -> bool {
+        self.0
+            .value
+            .negligible_pivot(entries.iter().map(|entry| entry.0.value), tolerance)
     }
 
     fn is_finite(&self) -> bool {

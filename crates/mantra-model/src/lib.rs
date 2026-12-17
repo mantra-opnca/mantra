@@ -1310,6 +1310,36 @@ inverse_entry only, and each is required there"
 
     /// Evaluates over any carrier from already-evaluated children.
     pub(crate) fn apply<T: DualNumber>(&self, matrix: &[T], vector: &[T]) -> Result<T> {
+        self.shape().apply(matrix, vector)
+    }
+
+    /// What the node computes, apart from its children: what a `generic_ode` tape holds
+    /// (issue #433).
+    pub(crate) fn shape(&self) -> LinearAlgebraShape {
+        LinearAlgebraShape {
+            function: self.function,
+            n: self.n,
+            index: self.index,
+            row: self.row,
+            col: self.col,
+        }
+    }
+}
+
+/// A validated [`LinearAlgebra`] without its children: the tree walk and the `generic_ode` tape
+/// (issue #433) both evaluate through [`Self::apply`], so the two give one result.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct LinearAlgebraShape {
+    function: LinearAlgebraFunction,
+    n: usize,
+    index: Option<usize>,
+    row: Option<usize>,
+    col: Option<usize>,
+}
+
+impl LinearAlgebraShape {
+    /// Evaluates over any carrier from already-evaluated children.
+    pub(crate) fn apply<T: DualNumber>(&self, matrix: &[T], vector: &[T]) -> Result<T> {
         match self.function {
             LinearAlgebraFunction::Solve => {
                 let x = linalg::solve_vector("solve", self.n, matrix, vector)?;
@@ -13167,6 +13197,23 @@ pub trait DualNumber: Clone {
     fn special_unary(&self, op: SpecialUnary) -> Result<Self>;
     fn min(&self, other: &Self) -> Self;
     fn max(&self, other: &Self) -> Self;
+    /// Elimination's pivot choice (issue #68): whether `|self|` exceeds `|other|` in value. A
+    /// recorded carrier (issue #433) writes the comparison into its program as a guard rather
+    /// than pinning either value, so a program holds wherever the pivot order is the recorded one.
+    fn magnitude_exceeds(&self, other: &Self) -> bool {
+        self.value().abs() > other.value().abs()
+    }
+    /// Elimination's singular test (issue #68): whether a pivot of this value is negligible
+    /// against the matrix `entries` — not a number, at most `tolerance * max|entry|`, or below
+    /// `1e-300`. Guarded by a recorded carrier as [`Self::magnitude_exceeds`] is.
+    fn negligible_pivot(&self, entries: &[Self], tolerance: f64) -> bool {
+        let magnitude = self.value().abs();
+        let scale = entries
+            .iter()
+            .map(|entry| entry.value().abs())
+            .fold(0.0, f64::max);
+        magnitude.is_nan() || magnitude <= tolerance * scale || magnitude < 1e-300
+    }
     fn is_finite(&self) -> bool;
     /// The highest derivative order this value carries: 1 for a gradient, 2 with a Hessian.
     fn derivative_order(&self) -> usize;
@@ -15297,6 +15344,13 @@ pub(crate) enum TapeOp {
     Max(usize, usize),
     /// `(lambda, arg)` — see `Expression::BoxCox`.
     BoxCox(usize, usize),
+    /// `Expression::LinearAlgebra` (issue #433): the slots of its matrix entries (row-major) and
+    /// of its vector, evaluated by the walk's own [`LinearAlgebraShape::apply`].
+    LinearAlgebra {
+        shape: LinearAlgebraShape,
+        matrix: Vec<usize>,
+        vector: Vec<usize>,
+    },
     /// `select`'s tape lowering (issue #187, Stage 2): `lhs`/`rhs` are ordinary already-computed
     /// slots (the condition, always a `Constant`/`Covariate` per `expression_reads_only_data`, so
     /// unconditionally cheap and safe to compute either way). `then_range`/`otherwise_range` are
@@ -15858,15 +15912,25 @@ fn lower_tape_expression(
         }};
     }
     let slot = match expression {
-        // The tape has no matrix operation, so a `generic_ode` component whose derivatives reach
-        // a `linear_algebra` expression (directly or through an individual parameter) is an
-        // explicit rejection rather than a partial lowering.
-        Expression::LinearAlgebra(_) => {
-            return Err(MantraError::Validation(
-                "linear_algebra is not supported in generic_ode derivatives or in the individual \
-parameters they reference"
-                    .into(),
-            ));
+        // Issue #433: one operation over its children's slots, evaluated as the walk evaluates
+        // the node.
+        Expression::LinearAlgebra(node) => {
+            node.validate()?;
+            let matrix = node
+                .matrix
+                .iter()
+                .map(|entry| Ok(lower!(entry)))
+                .collect::<Result<Vec<_>>>()?;
+            let vector = node
+                .vector
+                .iter()
+                .map(|entry| Ok(lower!(entry)))
+                .collect::<Result<Vec<_>>>()?;
+            push!(TapeOp::LinearAlgebra {
+                shape: node.shape(),
+                matrix,
+                vector,
+            })
         }
         Expression::Network(_) => return Err(network_not_lowered()),
         Expression::ConversionFactor { .. } => return Err(conversion_factor_not_lowered()),
@@ -16544,6 +16608,16 @@ fn execute_tape_op<T: DualNumber>(
         TapeOp::Min(left, right) => dup(&scratch[*left]).min_owned(&scratch[*right]),
         TapeOp::Max(left, right) => dup(&scratch[*left]).max_owned(&scratch[*right]),
         TapeOp::BoxCox(lambda, arg) => eval_box_cox(&scratch[*lambda], &scratch[*arg]),
+        TapeOp::LinearAlgebra {
+            shape,
+            matrix,
+            vector,
+        } => {
+            let gather = |slots: &[usize]| -> Vec<T> {
+                slots.iter().map(|&slot| scratch[slot].clone()).collect()
+            };
+            shape.apply(&gather(matrix), &gather(vector))?
+        }
         // Never reached directly (issue #187, Stage 2): `execute_tape_ops_in_range`'s
         // `select_branch_starts` lookup always intercepts a `Select` op itself, running only the
         // branch actually taken instead of calling this generic per-op dispatcher on it.
@@ -36076,33 +36150,135 @@ got {a1}"
         }
     }
 
-    /// The lowered `generic_ode` tape has no matrix operation, so a derivative that reaches a
-    /// `linear_algebra` node through an individual parameter is an explicit compile error.
+    /// Issue #433: a `generic_ode` derivative that reads `linear_algebra` directly (a 2x2 `solve`
+    /// over the state) and through an individual parameter (`Km_i` a `det`) compiles, and its
+    /// tape gives the tree walk's bits on the first-, second- and fourth-order carriers, where the
+    /// pivot row swaps (every positive amount) and where it does not (an empty compartment). The
+    /// fixture's solve is Michaelis-Menten elimination, `Vmax C / (Km + C)`, which is checked as
+    /// that closed form, written out here. A state where the matrix is singular is refused by
+    /// name by both evaluators.
     #[test]
-    fn linear_algebra_is_rejected_when_a_generic_ode_derivative_reaches_it() {
-        let mut document: serde_json::Value = serde_json::from_slice(include_bytes!(
-            "../../../fixtures/generic_ode_transit_fixed_n.model.json"
-        ))
-        .unwrap();
-        let entry = |value: f64| serde_json::json!({"op": "constant", "value": value});
-        let clearance = document["scientific_model"]["individual_parameters"]
-            .as_array_mut()
-            .unwrap()
-            .iter_mut()
-            .find(|parameter| parameter["id"] == "CL_i")
-            .unwrap();
-        clearance["expression"] = serde_json::json!({
-            "op": "linear_algebra", "function": "det", "n": 1, "matrix": [entry(2.0)]});
-        // Loading already validates the package, so the rejection may surface there or in compile.
-        let error = match load_model_package(serde_json::to_vec(&document).unwrap().as_slice()) {
-            Err(error) => error,
-            Ok(loaded) => loaded.package.compile().unwrap_err(),
-        }
-        .to_string();
-        assert!(
-            error.contains("linear_algebra is not supported in generic_ode"),
-            "{error}"
+    fn a_generic_ode_derivative_reads_linear_algebra_as_the_walk_does() {
+        let bytes = include_bytes!(
+            "../../../fixtures/generic_ode_michaelis_menten_linear_algebra.model.json"
         );
+        let plan = load_model_package(bytes)
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let eta = [0.2];
+        let (vmax, km) = (40.0 * crate::math::exp(eta[0]), 80.0);
+        let central = SemanticId("Central".into());
+        let entries_of = |value: &HigherOrderDual| {
+            let mut entries = Vec::new();
+            value.push_entries(&mut entries);
+            entries
+                .iter()
+                .map(|entry| entry.to_bits())
+                .collect::<Vec<_>>()
+        };
+        for amount in [0.0, 30.0, 500.0] {
+            // First order, the state carrying derivatives of its own.
+            let (fixed, random) = plan.seed_fixed_and_random(&eta);
+            let width = fixed.values().next().unwrap().derivatives.len();
+            let state = BTreeMap::from([(
+                central.clone(),
+                ForwardValue {
+                    value: amount,
+                    derivatives: (0..width).map(|k| 0.25 - 0.5 * k as f64).collect(),
+                },
+            )]);
+            let mut scratch = Vec::new();
+            plan.ode_tape_forward(&fixed, &random, &state, &mut scratch)
+                .unwrap();
+            let tape = plan.ode_tape_compartment(&scratch, 0).unwrap().clone();
+            let walk = plan
+                .ode_derivative_forward(0, &fixed, &random, &state)
+                .unwrap();
+            assert_eq!(tape.value.to_bits(), walk.value.to_bits(), "{amount}");
+            assert_eq!(
+                tape.derivatives
+                    .iter()
+                    .map(|d| d.to_bits())
+                    .collect::<Vec<_>>(),
+                walk.derivatives
+                    .iter()
+                    .map(|d| d.to_bits())
+                    .collect::<Vec<_>>(),
+                "{amount}"
+            );
+            let closed_form = -vmax * amount / (km + amount);
+            assert!(
+                (tape.value - closed_form).abs() <= 1e-13 * closed_form.abs().max(1.0),
+                "{amount}: {} against {closed_form}",
+                tape.value
+            );
+
+            // Second order.
+            let (fixed, random) = plan.seed_joint_second_order(&eta, None, None, None, &[]);
+            let dimension = fixed.values().next().unwrap().gradient.len();
+            let mut hessian = FlatSquare::zeros(dimension);
+            hessian.as_flat_mut()[0] = 0.75;
+            let state = BTreeMap::from([(
+                central.clone(),
+                SecondOrderDual {
+                    value: amount,
+                    gradient: (0..dimension).map(|k| 0.5 + k as f64).collect(),
+                    hessian,
+                },
+            )]);
+            let mut scratch = Vec::new();
+            plan.ode_tape_forward(&fixed, &random, &state, &mut scratch)
+                .unwrap();
+            let tape = plan.ode_tape_compartment(&scratch, 0).unwrap().clone();
+            let walk = plan
+                .ode_derivative_forward(0, &fixed, &random, &state)
+                .unwrap();
+            assert_eq!(tape, walk, "{amount}");
+
+            // Fourth order, dense.
+            let (fixed, random) =
+                plan.seed_joint_higher_order_through_directed(&eta, 4, GradingPolicy::Dense, None);
+            let dimension = fixed.values().next().unwrap().dimension();
+            let state = BTreeMap::from([(
+                central.clone(),
+                HigherOrderDual::seeded_coordinate_through_order(
+                    amount,
+                    dimension,
+                    4,
+                    0,
+                    GradingPolicy::Dense,
+                    1,
+                    [0.5, -0.25, 0.125, 0.0625],
+                    None,
+                ),
+            )]);
+            let mut scratch = Vec::new();
+            plan.ode_tape_forward(&fixed, &random, &state, &mut scratch)
+                .unwrap();
+            let tape = plan.ode_tape_compartment(&scratch, 0).unwrap().clone();
+            let walk = plan
+                .ode_derivative_forward(0, &fixed, &random, &state)
+                .unwrap();
+            assert_eq!(entries_of(&tape), entries_of(&walk), "{amount}");
+        }
+
+        // `det [[C, 1], [Km + 2C, 1]] = -(Km + C)`: singular at `C = -Km`.
+        let (fixed, random) = plan.seed_fixed_and_random(&eta);
+        let width = fixed.values().next().unwrap().derivatives.len();
+        let state = BTreeMap::from([(central, ForwardValue::constant(-km, width))]);
+        let mut scratch = Vec::new();
+        let tape = plan
+            .ode_tape_forward(&fixed, &random, &state, &mut scratch)
+            .unwrap_err()
+            .to_string();
+        let walk = plan
+            .ode_derivative_forward(0, &fixed, &random, &state)
+            .unwrap_err()
+            .to_string();
+        assert!(tape.contains("numerically singular"), "{tape}");
+        assert_eq!(tape, walk);
     }
 
     /// A 5x5 system (the size of the motivating baseline-covariance case) whose entries depend on

@@ -1,0 +1,65 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "generic-ode-michaelis-menten-linear-algebra",
+    "parameters": [
+      {"id": "VMAX", "value": 40.0, "unit": {"symbol": "mg/h"}, "domain": "positive", "role": "structural"},
+      {"id": "KM", "value": 80.0, "unit": {"symbol": "mg"}, "domain": "positive", "role": "structural"},
+      {"id": "SIGMA_ADD", "value": 0.5, "unit": {"symbol": "mg"}, "domain": "nonnegative", "role": "residual"}
+    ],
+    "random_effects": [
+      {"id": "IIV", "effects": ["ETA_VMAX"], "covariance": [[0.09]]}
+    ],
+    "individual_parameters": [
+      {"id": "Vmax_i", "unit": {"symbol": "mg/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "VMAX"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_VMAX"}}]}},
+      {"id": "Km_i", "unit": {"symbol": "mg"}, "expression": {
+        "op": "linear_algebra", "function": "det", "n": 2,
+        "matrix": [
+          {"op": "fixed", "id": "KM"}, {"op": "constant", "value": 1.0},
+          {"op": "constant", "value": 0.0}, {"op": "constant", "value": 1.0}
+        ]
+      }}
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "PK",
+        "compartments": ["Central"],
+        "derivatives": [
+          {
+            "op": "negate",
+            "arg": {
+              "op": "linear_algebra",
+              "function": "solve",
+              "n": 2,
+              "matrix": [
+                {"op": "state", "id": "Central"},
+                {"op": "constant", "value": 1.0},
+                {"op": "add", "args": [
+                  {"op": "individual", "id": "Km_i"},
+                  {"op": "multiply", "args": [{"op": "constant", "value": 2.0}, {"op": "state", "id": "Central"}]}
+                ]},
+                {"op": "constant", "value": 1.0}
+              ],
+              "vector": [
+                {"op": "individual", "id": "Km_i"},
+                {"op": "add", "args": [
+                  {"op": "multiply", "args": [{"op": "individual", "id": "Vmax_i"}, {"op": "state", "id": "Central"}]},
+                  {"op": "individual", "id": "Km_i"}
+                ]}
+              ],
+              "index": 0
+            }
+          }
+        ],
+        "dosing": {"mode": "direct", "dose_compartment": "Central"}
+      }
+    ],
+    "endpoints": [
+      {"id": "DV", "component": "PK", "prediction": {"compartment": {"id": "Central"}}, "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": ["pk.generic_ode", "route.iv_bolus", "iiv.lognormal"],
+  "extensions": {}
+}

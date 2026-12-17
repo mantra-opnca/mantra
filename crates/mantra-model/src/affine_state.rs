@@ -958,6 +958,42 @@ mod tests {
         assert_reproduces_tape(&plan);
     }
 
+    /// Issue #433: a `linear_algebra` node that reads no state is a coefficient like any other
+    /// state-free expression, evaluated by the walk the tape shares; one that reads the state is
+    /// refused by its own name.
+    #[test]
+    fn a_state_free_linear_algebra_coefficient_is_affine_and_a_state_reading_one_is_not() {
+        let matrix = |corner: Value| json!([fixed("CL"), constant(0.5), constant(0.25), corner]);
+        let rate = json!({
+            "op": "linear_algebra", "function": "inverse_entry", "n": 2,
+            "matrix": matrix(fixed("V1")), "row": 1, "col": 1
+        });
+        let input = json!({
+            "op": "linear_algebra", "function": "det", "n": 2, "matrix": matrix(fixed("Q"))
+        });
+        let plan = plan([
+            plus(vec![
+                unary("negate", times(vec![rate, state("Central")])),
+                input,
+            ]),
+            minus(state("Central"), state("Peripheral")),
+        ]);
+        let form = plan.generic_ode_affine_state().unwrap().form().unwrap();
+        assert_eq!(form.nonzero_rates(), 3);
+        assert_eq!(form.constant_terms(), 1);
+        assert_reproduces_tape(&plan);
+
+        assert_eq!(
+            central_reason(json!({
+                "op": "linear_algebra", "function": "det", "n": 2,
+                "matrix": matrix(state("Central"))
+            })),
+            NotAffineReason::NonlinearOperation {
+                op: "linear_algebra".into()
+            }
+        );
+    }
+
     #[test]
     fn a_state_free_derivative_is_a_constant_input() {
         let plan = plan([

@@ -11,8 +11,8 @@ use crate::lanes::recorded::{RecordingRefusal, ScalarProgram, ScalarScratch};
 use crate::{
     execute_tape_ops_in_range, record_tape, record_tape_higher_order, run_every_op,
     with_graded_literals, DualNumber, FirstOrderFixed, GenericOdeTape, GradingPolicy,
-    HigherOrderDual, HigherOrderShape, SecondOrderFixed, SelectComparison, SemanticId,
-    SpecialUnary, TapeLeaves, TapeOp,
+    HigherOrderDual, HigherOrderShape, LinearAlgebraFunction, LinearAlgebraShape, SecondOrderFixed,
+    SelectComparison, SemanticId, SpecialUnary, TapeLeaves, TapeOp,
 };
 
 /// A tape of `arity` state leaves and one operation on them.
@@ -50,6 +50,86 @@ fn select_tape(cmp: SelectComparison) -> GenericOdeTape {
     tape.select_branch_starts = BTreeMap::from([(3, 5)]);
     tape.output_slot = vec![5];
     tape
+}
+
+/// Each `linear_algebra` function over the three state leaves: 2x2 matrices, and a 3x3
+/// circulant solve whose pivot rows change across the grid.
+fn linear_algebra_ops() -> Vec<(String, TapeOp)> {
+    let op = |function,
+              n,
+              matrix: Vec<usize>,
+              vector: Vec<usize>,
+              index,
+              cell: Option<(usize, usize)>| {
+        TapeOp::LinearAlgebra {
+            shape: LinearAlgebraShape {
+                function,
+                n,
+                index,
+                row: cell.map(|(row, _)| row),
+                col: cell.map(|(_, col)| col),
+            },
+            matrix,
+            vector,
+        }
+    };
+    vec![
+        (
+            "linear_algebra solve".into(),
+            op(
+                LinearAlgebraFunction::Solve,
+                2,
+                vec![0, 1, 2, 0],
+                vec![1, 2],
+                Some(1),
+                None,
+            ),
+        ),
+        (
+            "linear_algebra det".into(),
+            op(
+                LinearAlgebraFunction::Det,
+                2,
+                vec![0, 1, 1, 2],
+                vec![],
+                None,
+                None,
+            ),
+        ),
+        (
+            "linear_algebra inverse_entry".into(),
+            op(
+                LinearAlgebraFunction::InverseEntry,
+                2,
+                vec![0, 1, 2, 0],
+                vec![],
+                None,
+                Some((0, 1)),
+            ),
+        ),
+        (
+            "linear_algebra quad_form".into(),
+            op(
+                LinearAlgebraFunction::QuadForm,
+                2,
+                vec![0, 1, 1, 2],
+                vec![0, 2],
+                None,
+                None,
+            ),
+        ),
+        (
+            "linear_algebra solve 3x3".into(),
+            op(
+                LinearAlgebraFunction::Solve,
+                3,
+                vec![0, 1, 2, 1, 2, 0, 2, 0, 1],
+                vec![2, 1, 0],
+                Some(2),
+                None,
+            ),
+        ),
+    ]
 }
 
 /// The tape walked over `state` on a carrier: the output, or `None` for the walk's error.
@@ -441,6 +521,12 @@ fn every_tape_operation_recorded_is_the_walk_to_the_bit() {
         SelectComparison::Ge,
     ] {
         cases.push((format!("select {cmp:?}"), select_tape(cmp), 3));
+    }
+    // Issue #433: elimination's pivot order and singular test are guards, so a program holds
+    // wherever the pivots fall as recorded; the grid's ties and zeros give singular matrices,
+    // which the walk refuses and the recording with it.
+    for (name, op) in linear_algebra_ops() {
+        cases.push((name, tape_of(3, op), 3));
     }
     // An operation whose decisions are guards holds at points other than its own. A branch
     // that reads a value (a power at a base that is not positive, a square root or a gamma

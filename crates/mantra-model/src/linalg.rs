@@ -5,7 +5,9 @@
 //! pivoting selects the row of largest `|value()|`: a plain-value branch, not a subgradient choice
 //! (which row is best conditioned does not change under an infinitesimal perturbation of a
 //! well-posed system). No step skips an entry whose *value* is zero, because a zero-valued carrier
-//! can still hold a nonzero derivative.
+//! can still hold a nonzero derivative. The two decisions on values, the pivot row and the
+//! singular test, are the carrier's ([`DualNumber::magnitude_exceeds`],
+//! [`DualNumber::negligible_pivot`]), so a recorded carrier guards them (issue #433).
 
 use crate::DualNumber;
 use mantra_types::{MantraError, Result};
@@ -15,12 +17,6 @@ pub const MAX_DIMENSION: usize = 16;
 
 /// Relative pivot threshold: a pivot below `SINGULAR_TOLERANCE * max|A_ij|` is a singular system.
 const SINGULAR_TOLERANCE: f64 = 1e-12;
-
-fn scale_of<T: DualNumber>(a: &[T]) -> f64 {
-    a.iter()
-        .map(|entry| entry.value().abs())
-        .fold(0.0, f64::max)
-}
 
 fn singular(function: &str) -> MantraError {
     MantraError::Numerical(format!(
@@ -40,7 +36,6 @@ fn eliminate<T: DualNumber>(
 ) -> Result<(Vec<Vec<T>>, T)> {
     debug_assert_eq!(a.len(), n * n);
     let width = n + rhs.first().map_or(0, Vec::len);
-    let scale = scale_of(a);
     let mut aug: Vec<Vec<T>> = (0..n)
         .map(|i| {
             let mut row = a[i * n..(i + 1) * n].to_vec();
@@ -52,18 +47,12 @@ fn eliminate<T: DualNumber>(
     let mut determinant = T::constant(1.0, dimension);
     for col in 0..n {
         let mut pivot_row = col;
-        let mut pivot_magnitude = aug[col][col].value().abs();
         for row in col + 1..n {
-            let magnitude = aug[row][col].value().abs();
-            if magnitude > pivot_magnitude {
-                pivot_magnitude = magnitude;
+            if aug[row][col].magnitude_exceeds(&aug[pivot_row][col]) {
                 pivot_row = row;
             }
         }
-        if pivot_magnitude.is_nan()
-            || pivot_magnitude <= SINGULAR_TOLERANCE * scale
-            || pivot_magnitude < 1e-300
-        {
+        if aug[pivot_row][col].negligible_pivot(a, SINGULAR_TOLERANCE) {
             return Err(singular(function));
         }
         if pivot_row != col {

@@ -63,6 +63,9 @@ pub(crate) fn operands(op: &TapeOp) -> Vec<usize> {
             Vec::new()
         }
         TapeOp::Add(args) | TapeOp::Multiply(args) => args.clone(),
+        TapeOp::LinearAlgebra { matrix, vector, .. } => {
+            matrix.iter().chain(vector).copied().collect()
+        }
         TapeOp::Subtract(a, b)
         | TapeOp::Divide(a, b)
         | TapeOp::Pow(a, b)
