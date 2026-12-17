@@ -527,53 +527,57 @@ thread_local! {
     // grading), so a single-slot last-used cache -- an equality check against two small fields, no
     // hashing -- is the right structure, not a general-purpose map. Caching is per-thread (never
     // shared across threads), so this can't affect cross-thread bitwise invariance.
-    static ORDER3_CACHE: RefCell<CachedIndices<3>> = const { RefCell::new(None) };
-    static ORDER4_CACHE: RefCell<CachedIndices<4>> = const { RefCell::new(None) };
+    //
+    // Issue #434: a Laplace fit's closure alternates a few shapes within one subject (the
+    // joint pass's coordinate, the moving basis's composed coordinate, the factored pass's own),
+    // and a single slot rebuilt the set at every switch. The cache keeps the last
+    // `INDEX_CACHE_SLOTS` shapes, most recent first: still equality checks, no hashing.
+    static ORDER3_CACHE: RefCell<CachedIndices<3>> = const { RefCell::new(Vec::new()) };
+    static ORDER4_CACHE: RefCell<CachedIndices<4>> = const { RefCell::new(Vec::new()) };
 }
 
-type CachedIndices<const K: usize> = Option<((usize, Grading), Rc<Vec<[usize; K]>>)>;
+/// How many `(dim, grading)` shapes each order's retained-index cache keeps.
+const INDEX_CACHE_SLOTS: usize = 4;
+
+type CachedIndices<const K: usize> = Vec<((usize, Grading), Rc<Vec<[usize; K]>>)>;
+
+/// The retained order-`K` indices of `(dim, grading)` from `cache`, built and kept (most recent
+/// first, the oldest of [`INDEX_CACHE_SLOTS`] dropped) where it has none.
+fn cached_indices<const K: usize>(
+    cache: &RefCell<CachedIndices<K>>,
+    dim: usize,
+    grading: Grading,
+) -> Rc<Vec<[usize; K]>> {
+    let mut cache = cache.borrow_mut();
+    if let Some(position) = cache.iter().position(|(key, _)| *key == (dim, grading)) {
+        if position > 0 {
+            let hit = cache.remove(position);
+            cache.insert(0, hit);
+        }
+        return cache[0].1.clone();
+    }
+    let value: Rc<Vec<[usize; K]>> = Rc::new(
+        retained_indices(dim, grading, K)
+            .into_iter()
+            .map(|idx| std::array::from_fn(|a| idx[a]))
+            .collect(),
+    );
+    cache.truncate(INDEX_CACHE_SLOTS - 1);
+    cache.insert(0, ((dim, grading), value.clone()));
+    value
+}
 
 /// Every retained order-3 canonical multi-index under `grading` — replaces the
 /// `for i in 0..n { for j in i..n { for k in j..n {...} } }` nests in `higher_order_dual.rs`.
-/// Memoized (last `(dim, grading)` used) per thread; see `ORDER3_CACHE`'s comment. Iterate with
-/// `for &idx in retained_indices_order3(dim, grading).iter() { ... }`.
+/// Memoized (the last few `(dim, grading)` used) per thread; see `ORDER3_CACHE`'s comment.
+/// Iterate with `for &idx in retained_indices_order3(dim, grading).iter() { ... }`.
 pub fn retained_indices_order3(dim: usize, grading: Grading) -> Rc<Vec<[usize; 3]>> {
-    ORDER3_CACHE.with(|cache| {
-        let mut cache = cache.borrow_mut();
-        if let Some((key, value)) = cache.as_ref() {
-            if *key == (dim, grading) {
-                return value.clone();
-            }
-        }
-        let value: Rc<Vec<[usize; 3]>> = Rc::new(
-            retained_indices(dim, grading, 3)
-                .into_iter()
-                .map(|idx| [idx[0], idx[1], idx[2]])
-                .collect(),
-        );
-        *cache = Some(((dim, grading), value.clone()));
-        value
-    })
+    ORDER3_CACHE.with(|cache| cached_indices(cache, dim, grading))
 }
 
 /// The order-4 sibling of [`retained_indices_order3`].
 pub fn retained_indices_order4(dim: usize, grading: Grading) -> Rc<Vec<[usize; 4]>> {
-    ORDER4_CACHE.with(|cache| {
-        let mut cache = cache.borrow_mut();
-        if let Some((key, value)) = cache.as_ref() {
-            if *key == (dim, grading) {
-                return value.clone();
-            }
-        }
-        let value: Rc<Vec<[usize; 4]>> = Rc::new(
-            retained_indices(dim, grading, 4)
-                .into_iter()
-                .map(|idx| [idx[0], idx[1], idx[2], idx[3]])
-                .collect(),
-        );
-        *cache = Some(((dim, grading), value.clone()));
-        value
-    })
+    ORDER4_CACHE.with(|cache| cached_indices(cache, dim, grading))
 }
 
 /// A packed read location in a `HigherOrderDual`: the derivative order in the top three bits

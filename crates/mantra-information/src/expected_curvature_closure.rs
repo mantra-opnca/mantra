@@ -302,7 +302,7 @@ fn subject_closure(
     cache: Option<&SubjectModeCache>,
     with_hessian: bool,
 ) -> Result<SubjectClosure> {
-    let held = laplace_at_mode(model, subject, policy, precomputed, cache)?;
+    let held = laplace_at_mode(model, subject, policy, precomputed, cache, None)?;
     if held.reads_omega_cells() {
         return Err(MantraError::Unsupported(format!(
             "{ENTRY}: a free omega cell read (issue #97) is not folded into the expected-curvature \

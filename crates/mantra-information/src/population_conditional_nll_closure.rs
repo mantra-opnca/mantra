@@ -2212,7 +2212,8 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
     precomputed: &OmegaPrecomputedDerivatives,
     cache: Option<&SubjectModeCache>,
 ) -> Result<SubjectImplicitFunctionTheoremClosure> {
-    conditional_closure_in(model, subject, policy, precomputed, cache, false)
+    conditional_closure_in(model, subject, policy, precomputed, cache, false, None)
+        .map(|(closure, _)| closure)
 }
 
 /// The subject's conditional mode and its sensitivity `d eta_hat / d theta`, eliminated in the
@@ -2224,7 +2225,8 @@ pub(crate) fn subject_mode_and_sensitivity_moving(
     policy: &RuntimePolicy,
     precomputed: &OmegaPrecomputedDerivatives,
 ) -> Result<SubjectImplicitFunctionTheoremClosure> {
-    conditional_closure_in(model, subject, policy, precomputed, None, true)
+    conditional_closure_in(model, subject, policy, precomputed, None, true, None)
+        .map(|(closure, _)| closure)
 }
 
 /// [`subject_implicit_function_theorem_closure_with_precomputed_cached`], with the random effects
@@ -2237,6 +2239,12 @@ pub(crate) fn subject_mode_and_sensitivity_moving(
 /// conditional objective without the prior's normalizing term `0.5 ln|Omega|`, which the Laplace
 /// term does not have (`moving_joint_blocks_from`). `eta_hat` and `eta_theta_sensitivity` are the
 /// same in either.
+///
+/// With `joint` and a factored joint pass in the policy (issue #434), the second-order part of
+/// the observation term at the mode is read from the joint pass of that order and grading,
+/// taken there instead of a second-order pass of its own and returned beside the closure for
+/// the caller that would take it next: the factored pass's derivatives are the direct pass's to
+/// rounding, its value the direct pass's bits.
 #[allow(clippy::needless_range_loop)]
 fn conditional_closure_in(
     model: &ExecutableModelPlan,
@@ -2245,7 +2253,11 @@ fn conditional_closure_in(
     precomputed: &OmegaPrecomputedDerivatives,
     cache: Option<&SubjectModeCache>,
     moving: bool,
-) -> Result<SubjectImplicitFunctionTheoremClosure> {
+    joint: Option<(u8, GradingPolicy)>,
+) -> Result<(
+    SubjectImplicitFunctionTheoremClosure,
+    Option<HigherOrderDual>,
+)> {
     // Issue #97, stage 3: the conditional-nll-only closure is not folded; the Laplace closures
     // that build on it hand it a plan whose omega reads are already fixed coordinates.
     reject_omega_cell_reads(
@@ -2282,12 +2294,24 @@ fn conditional_closure_in(
         ),
         None => {
             let seed = cache.and_then(|c| c.seed_for(&subject.subject));
-            let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
-            (
-                evaluation.eta,
-                evaluation.eta_whitened,
-                evaluation.converged,
-            )
+            // Issue #434: a search from a mode its own search converged at under these
+            // parameter values stops at its first test; that test is read from what the earlier
+            // search read there, and the search runs only where it fails.
+            let answered = seed.zip(cache).and_then(|(seed, c)| {
+                c.mode_gradient_for(&subject.subject)
+                    .and_then(|at| mantra_engine::warm_start_converged(model, policy, seed, at))
+            });
+            match answered {
+                Some((eta, z)) => (eta, z, true),
+                None => {
+                    let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
+                    (
+                        evaluation.eta,
+                        evaluation.eta_whitened,
+                        evaluation.converged,
+                    )
+                }
+            }
         }
     };
     let q = eta_hat.len();
@@ -2296,12 +2320,29 @@ fn conditional_closure_in(
     // the basis where `Omega` is the identity, which is where this closure eliminates eta (issue
     // #280): the eta-basis blocks hold `Omega^-1` and its derivatives, and solving against them
     // loses the result as `Omega` goes singular.
-    let observation = mantra_engine::observation_nll_joint_gradient_hessian(
-        model,
-        subject,
-        &eta_hat,
-        policy.generic_ode_solver,
-    )?;
+    let (observation, higher) = match joint.filter(|_| !policy.execution.joint_pass.is_direct()) {
+        Some((max_order, grading)) => {
+            let higher = mantra_engine::conditional_nll_joint_derivatives_realized(
+                model,
+                subject,
+                &eta_hat,
+                max_order,
+                grading,
+                policy.generic_ode_solver,
+                policy.execution.joint_pass,
+            )?;
+            (second_order_part(&higher), Some(higher))
+        }
+        None => (
+            mantra_engine::observation_nll_joint_gradient_hessian(
+                model,
+                subject,
+                &eta_hat,
+                policy.generic_ode_solver,
+            )?,
+            None,
+        ),
+    };
     if model.frem().is_some() && !moving {
         return Err(MantraError::Unsupported(
             "a FREM plan's covariate term is differentiated in the moving basis only; the \
@@ -2388,20 +2429,38 @@ fn conditional_closure_in(
         }
     }
 
-    Ok(SubjectImplicitFunctionTheoremClosure {
-        eta_hat,
-        eta_theta_sensitivity,
-        gradient,
-        hessian: total_hessian,
-        converged,
-        eta_hessian_damping,
-        whitened: WhitenedMode {
-            z,
-            sensitivity: whitened_sensitivity,
-            h_lower: whitened_lower,
-            blocks,
+    Ok((
+        SubjectImplicitFunctionTheoremClosure {
+            eta_hat,
+            eta_theta_sensitivity,
+            gradient,
+            hessian: total_hessian,
+            converged,
+            eta_hessian_damping,
+            whitened: WhitenedMode {
+                z,
+                sensitivity: whitened_sensitivity,
+                h_lower: whitened_lower,
+                blocks,
+            },
         },
-    })
+        higher,
+    ))
+}
+
+/// The value, gradient and dense Hessian of a joint derivative (issue #434): the second-order
+/// pass's result read from a pass of higher order, whose Hessian is whole under every grading
+/// the Laplace closure takes (`Gradient`, `Hessian`).
+fn second_order_part(higher: &HigherOrderDual) -> mantra_engine::lane_passes::JointGradientHessian {
+    let n = higher.d1.len();
+    debug_assert!(
+        (0..n).all(|i| (i..n).all(|j| higher.d2.retains(i, j))),
+        "the Laplace closure's joint pass keeps its Hessian whole"
+    );
+    let hessian = (0..n)
+        .map(|i| (0..n).map(|j| higher.d2.get(i, j)).collect())
+        .collect();
+    (higher.value, higher.d1.clone(), hessian)
 }
 
 /// Computes `SubjectImplicitFunctionTheoremClosure` for one subject. See the module doc for the
@@ -2984,18 +3043,21 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
     precomputed: &OmegaPrecomputedDerivatives,
     cache: Option<&SubjectModeCache>,
 ) -> Result<SubjectLaplaceImplicitFunctionTheoremClosure> {
-    let held = laplace_at_mode(model, subject, policy, precomputed, cache)?;
     let pass = laplace_joint_pass(model, policy);
     crate::subject_axis::refuse_uncovered_joint_pass(model, policy)?;
-    let higher = mantra_engine::conditional_nll_joint_derivatives_realized(
-        held.plan(),
-        subject,
-        held.eta(),
-        pass.max_order,
-        pass.grading,
-        policy.generic_ode_solver,
-        policy.execution.joint_pass,
-    )?;
+    let mut held = laplace_at_mode(model, subject, policy, precomputed, cache, Some(pass))?;
+    let higher = match held.take_joint_derivative() {
+        Some(higher) => higher,
+        None => mantra_engine::conditional_nll_joint_derivatives_realized(
+            held.plan(),
+            subject,
+            held.eta(),
+            pass.max_order,
+            pass.grading,
+            policy.generic_ode_solver,
+            policy.execution.joint_pass,
+        )?,
+    };
     laplace_closure_at_mode(&held, policy, precomputed, &higher)
 }
 
@@ -3019,6 +3081,9 @@ pub(crate) struct LaplaceAtMode<'a> {
     base: SubjectImplicitFunctionTheoremClosure,
     /// The inverse of the conditional Hessian there, `I + B^T A B`.
     h_inverse: Vec<Vec<f64>>,
+    /// The joint derivative at the mode, where the factored pass took it already for `base`'s
+    /// second-order part (issue #434); the closure takes it from here instead of again.
+    higher: Option<HigherOrderDual>,
 }
 
 impl LaplaceAtMode<'_> {
@@ -3043,6 +3108,10 @@ impl AtJointPass for LaplaceAtMode<'_> {
 
     fn eta(&self) -> &[f64] {
         &self.base.eta_hat
+    }
+
+    fn take_joint_derivative(&mut self) -> Option<HigherOrderDual> {
+        self.higher.take()
     }
 }
 
@@ -3148,6 +3217,7 @@ pub(crate) fn laplace_at_mode<'a>(
     policy: &RuntimePolicy,
     precomputed: &OmegaPrecomputedDerivatives,
     cache: Option<&SubjectModeCache>,
+    joint: Option<JointPass<'_>>,
 ) -> Result<LaplaceAtMode<'a>> {
     let fold = OmegaCellFold::new(model, precomputed)?;
     let unfolded = fold.as_ref().map_or(model, |fold| &fold.plan);
@@ -3164,13 +3234,14 @@ pub(crate) fn laplace_at_mode<'a>(
     // `individual_parameter_definitions`), so binding here is safe regardless of how deep this
     // closure's own call tree goes.
     let bound = mantra_engine::covariates::bind_subject_covariates(unfolded, subject)?;
-    let base = conditional_closure_in(
+    let (base, higher) = conditional_closure_in(
         bound.as_ref().unwrap_or(unfolded),
         subject,
         policy,
         precomputed,
         cache,
         true,
+        joint.map(|pass| (pass.max_order, pass.grading)),
     )?;
     let q = base.whitened.h_lower.len();
     let mut h_inverse = vec![vec![0.0; q]; q];
@@ -3188,6 +3259,7 @@ pub(crate) fn laplace_at_mode<'a>(
         bound,
         base,
         h_inverse,
+        higher,
     })
 }
 
@@ -3951,7 +4023,16 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_subject_level_ca
                 literals: &literals,
                 ..laplace_joint_pass(model, policy)
             },
-            |subject| laplace_at_mode(model, subject, policy, &omega_precomputed, cache),
+            |subject| {
+                laplace_at_mode(
+                    model,
+                    subject,
+                    policy,
+                    &omega_precomputed,
+                    cache,
+                    Some(laplace_joint_pass(model, policy)),
+                )
+            },
             |subject,
              held,
              higher|
@@ -4558,7 +4639,16 @@ mod tests {
                                 literals,
                                 ..laplace_joint_pass(&model, &policy)
                             },
-                            |subject| laplace_at_mode(&model, subject, &policy, &precomputed, None),
+                            |subject| {
+                                laplace_at_mode(
+                                    &model,
+                                    subject,
+                                    &policy,
+                                    &precomputed,
+                                    None,
+                                    Some(laplace_joint_pass(&model, &policy)),
+                                )
+                            },
                             |_, held, higher| {
                                 laplace_closure_at_mode(held, &policy, &precomputed, &higher)
                             },
@@ -4909,8 +4999,8 @@ mod tests {
                 // closure eliminates in the plan's factor, and the two profiles agree only to the
                 // mode's own tolerance (their second-order blocks differ by terms that carry the
                 // latent gradient, zero at an exact mode).
-                let base =
-                    conditional_closure_in(&model, subject, &exact, &precomputed, None, true)
+                let (base, _) =
+                    conditional_closure_in(&model, subject, &exact, &precomputed, None, true, None)
                         .unwrap();
                 // The two jets have different widths, so the adaptive stepper's shared error norm picks different
                 // steps and the gradients agree to the solver tolerance (rtol 1e-8), not bit for bit.

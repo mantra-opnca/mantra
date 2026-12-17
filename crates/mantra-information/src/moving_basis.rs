@@ -41,8 +41,8 @@
 //! and a held group as the constant factor the plan carries for it.
 
 use mantra_model::{
-    retained_indices_order3, retained_indices_order4, ExecutableModelPlan, GradingPolicy,
-    HigherOrderDual,
+    compose_plan, retained_indices_order3, retained_indices_order4, ComposePlanKey,
+    ExecutableModelPlan, GradingPolicy, HigherOrderDual,
 };
 use mantra_types::{MantraError, Result};
 
@@ -863,14 +863,31 @@ impl MovingBasis {
                 }
             }
         }
+        // Each retained slot is written at its packed offset from the memoized plan (issue
+        // #434), the offset its index would resolve to.
+        let (g3, g4) = (out.d3.grading(), out.d4.grading());
+        let plan = |order: usize| {
+            compose_plan(ComposePlanKey {
+                dim: dimension,
+                order,
+                g3,
+                g4,
+            })
+        };
         if order >= 3 {
-            for &slot in retained_indices_order3(dimension, out.d3.grading()).iter() {
-                out.d3[slot] = value_of(&slot);
+            let offsets = plan(3);
+            let indices = retained_indices_order3(dimension, g3);
+            let packed = out.d3.as_packed_mut_slice();
+            for (slot, &offset) in indices.iter().zip(&offsets.own) {
+                packed[offset as usize] = value_of(slot);
             }
         }
         if order >= 4 {
-            for &slot in retained_indices_order4(dimension, out.d4.grading()).iter() {
-                out.d4[slot] = value_of(&slot);
+            let offsets = plan(4);
+            let indices = retained_indices_order4(dimension, g4);
+            let packed = out.d4.as_packed_mut_slice();
+            for (slot, &offset) in indices.iter().zip(&offsets.own) {
+                packed[offset as usize] = value_of(slot);
             }
         }
         Ok(out)

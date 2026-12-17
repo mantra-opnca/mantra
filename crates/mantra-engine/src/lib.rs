@@ -606,6 +606,14 @@ pub struct SubjectEvaluation {
     #[serde(skip)]
     #[schemars(skip)]
     pub conditional_covariance_whitened: Option<Vec<Vec<f64>>>,
+    /// The observation term's eta gradient at `eta`, where the conditional-mode search converged
+    /// there on its gradient test, with the parameter values it was computed under (issue
+    /// #434): what a later search from `eta` under the same values reads at its first test,
+    /// which [`warm_start_converged`] takes without a pass. Never part of the report, and never
+    /// part of what the evaluation says: two evaluations compare equal whatever it holds.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub mode_observation_gradient: ModeRecord,
     /// On a FREM plan (issue #212), the part of `laplace_nll` that does not depend on the
     /// response data: the observed covariates' marginal density `-ln phi(z_O; mu_O, Omega_OO)`
     /// minus the transform's log-Jacobian in recorded units. `laplace_nll` minus it is the
@@ -7633,13 +7641,9 @@ fn record_nll_dual(
     pred: &HigherOrderDual,
     sigma_duals: &[HigherOrderDual],
 ) -> Result<Option<HigherOrderDual>> {
-    if matches!(
-        prediction.record_state,
-        PredictionRecordState::Excluded | PredictionRecordState::Missing
-    ) {
+    if !record_is_scored(prediction, residual)? {
         return Ok(None);
     }
-    require_scorable_record(prediction, residual)?;
     if let ResidualError::Custom(ref custom) = residual {
         return Ok(Some(custom_likelihood::evaluate_custom_nll_dual(
             prediction,
@@ -7648,6 +7652,30 @@ fn record_nll_dual(
             sigma_duals,
         )?));
     }
+    built_in_record_nll(prediction, residual, pred, sigma_duals)
+}
+
+/// Whether [`record_nll_dual`] scores the record: not an excluded or missing one, and refused by
+/// name where it has no density (issue #312).
+pub(crate) fn record_is_scored(prediction: &Prediction, residual: &ResidualError) -> Result<bool> {
+    if matches!(
+        prediction.record_state,
+        PredictionRecordState::Excluded | PredictionRecordState::Missing
+    ) {
+        return Ok(false);
+    }
+    require_scorable_record(prediction, residual)?;
+    Ok(true)
+}
+
+/// [`record_nll_dual`] of a record whose likelihood is a built-in kind (not `custom`), already
+/// checked scorable ([`record_is_scored`]), on any carrier: the observed or censored term, or none.
+pub(crate) fn built_in_record_nll<T: DualNumber>(
+    prediction: &Prediction,
+    residual: &ResidualError,
+    pred: &T,
+    sigma_duals: &[T],
+) -> Result<Option<T>> {
     if let Some(value) = prediction.observation {
         Ok(Some(higher_order_likelihood::observed_nll_dual(
             value,
@@ -9919,6 +9947,112 @@ fn hidden_chain_cold_starts(model: &ExecutableModelPlan) -> Vec<Vec<f64>> {
     starts
 }
 
+/// The observation term's eta gradient a conditional-mode search read at the mode it converged
+/// on by its gradient test, and the plan's parameter values it read it under (issue #434).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModeObservationGradient {
+    plan: mantra_model::PlanValueIdentity,
+    eta: Vec<u64>,
+    gradient: Vec<f64>,
+}
+
+/// What a converged search read at its mode, where it kept it
+/// ([`SubjectEvaluation::mode_observation_gradient`]). A cache of the search, not a result: it
+/// compares equal to any other, so an evaluation's equality is that of what it reports.
+#[derive(Debug, Clone, Default)]
+pub struct ModeRecord(Option<ModeObservationGradient>);
+
+impl ModeRecord {
+    /// What the search read at its mode, if it kept it.
+    pub fn get(&self) -> Option<&ModeObservationGradient> {
+        self.0.as_ref()
+    }
+}
+
+impl PartialEq for ModeRecord {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl ModeObservationGradient {
+    fn new(plan: mantra_model::PlanValueIdentity, eta: &[f64], gradient: Vec<f64>) -> Self {
+        Self {
+            plan,
+            eta: eta.iter().map(|value| value.to_bits()).collect(),
+            gradient,
+        }
+    }
+}
+
+/// A conditional-mode search of a subject from `seed` under `model` and `policy`, answered
+/// without a pass where it stops at its first test (issue #434): the eta and whitened mode it
+/// returns there, or `None`, and the caller runs the search.
+///
+/// `at_seed` is what a converged search read at `seed`. Under the same parameter values the
+/// observation term at `seed` is the same bits, so its gradient is the one this search would
+/// read at its first iterate, wherever that iterate's eta is `seed` to the bit. The basis, its
+/// start and the convergence test are the search's own ([`evaluate_subject_from_one_start`]
+/// under the damped Newton search and no identifiability screen): where the test passes the
+/// search would return its start, and this returns what it would, bit for bit; anywhere it
+/// cannot be sure it returns `None`. The whitened mode is `None` where the evaluation's would be
+/// (a held-zero effect).
+pub fn warm_start_converged(
+    model: &ExecutableModelPlan,
+    policy: &RuntimePolicy,
+    seed: &[f64],
+    at_seed: &ModeObservationGradient,
+) -> Option<(Vec<f64>, Option<Vec<f64>>)> {
+    let q = model.eta_dimension();
+    if policy.unidentifiable_eta_policy != UnidentifiableEtaPolicy::Ignore
+        || policy.eta_optimizer != EtaOptimizerMode::DampedNewton
+        || policy.eta_max_iterations == 0
+        || model.population_mixture.is_some()
+        // A FREM subject's curvature reads the whitened mode, so the evaluation after the
+        // search could end otherwise at the trial's eta.
+        || model.frem().is_some()
+        || seed.len() != q
+        || at_seed.gradient.len() != q
+        || at_seed.eta.len() != q
+        || seed
+            .iter()
+            .zip(&at_seed.eta)
+            .any(|(value, bits)| value.to_bits() != *bits)
+        || model.value_identity().as_ref() != Some(&at_seed.plan)
+    {
+        return None;
+    }
+    let held_zero = model.held_zero_omega_indices();
+    let free: Vec<usize> = (0..q).filter(|k| !held_zero.contains(k)).collect();
+    let held: Vec<usize> = held_zero.iter().copied().collect();
+    let basis = EtaSearchBasis::new(model, free, held)
+        .ok()?
+        .for_search()
+        .started_at(seed)
+        .ok()?;
+    if basis.dimension() == 0 {
+        return None;
+    }
+    let start = basis.start_coordinates();
+    let eta = basis.eta(&start);
+    if eta
+        .iter()
+        .zip(seed)
+        .any(|(a, b)| a.to_bits() != b.to_bits())
+    {
+        return None;
+    }
+    let gradient = basis.gradient(&start, &at_seed.gradient);
+    // The search's own test, `norm <= tolerance`, so that a norm that is not a number fails it.
+    let stops = basis.gradient_norm(&gradient) <= policy.eta_tolerance;
+    if !stops {
+        return None;
+    }
+    let z = basis.whitening.whitened(&start);
+    let whitened = (z.len() == eta.len()).then_some(z);
+    Some((eta, whitened))
+}
+
 /// A subject's conditional-mode search from one start: `seed`, or the prior mean.
 fn evaluate_subject_from_one_start(
     model: &ExecutableModelPlan,
@@ -9955,6 +10089,8 @@ fn evaluate_subject_from_one_start(
             partial_state: None,
         });
     }
+    // The plan as given, before a subject is bound to it (issue #434, [`warm_start_converged`]).
+    let unbound = model;
     // Bind this subject's declared covariate and categorical covariate values, if the model reads
     // either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a provable no-op (no clone,
     // same `model` reference) for every model that reads neither. Re-validates a rare id
@@ -10406,12 +10542,26 @@ fn evaluate_subject_from_one_start(
         ),
         _ => None,
     };
+    // The observation gradient at the mode the search converged on by its gradient test, for a
+    // later search from this mode under the same parameter values (issue #434).
+    let mode_observation_gradient = if converged
+        && !stopped_at_noise_floor
+        && !shrinks
+        && policy.eta_optimizer == EtaOptimizerMode::DampedNewton
+    {
+        unbound
+            .value_identity()
+            .map(|plan| ModeObservationGradient::new(plan, &eta, observation.gradient.clone()))
+    } else {
+        None
+    };
 
     Ok(SubjectEvaluation {
         quadrature: None,
         expected_curvature_log_determinant: None,
         eta_whitened,
         conditional_covariance_whitened,
+        mode_observation_gradient: ModeRecord(mode_observation_gradient),
         subject: subject.subject.clone(),
         eta,
         conditional_nll,
@@ -10761,6 +10911,9 @@ struct PredictorState {
 #[derive(Debug, Clone, Default)]
 pub struct SubjectModeCache {
     eta_hat: std::collections::BTreeMap<SubjectId, Vec<f64>>,
+    /// What the search that found each recorded mode read there, where it converged on its
+    /// gradient test (issue #434, [`warm_start_converged`]); always the recorded mode's own.
+    mode_gradients: std::collections::BTreeMap<SubjectId, ModeObservationGradient>,
     predictor: Option<PredictorState>,
     /// Issue #256: conditional modes the caller vouches are converged *for the model every call in the current scope
     /// uses* (see [`Self::set_verified_modes`]); empty outside such a scope.
@@ -10806,7 +10959,15 @@ impl SubjectModeCache {
     /// Record (or overwrite) one subject's accepted `eta_hat`. Call only from an accept-commit
     /// point in an optimizer's outer loop.
     pub fn record(&mut self, subject: SubjectId, eta: Vec<f64>) {
+        self.mode_gradients.remove(&subject);
         self.eta_hat.insert(subject, eta);
+    }
+
+    /// What the search that found this subject's recorded mode read there, if it converged on
+    /// its gradient test (issue #434): with [`warm_start_converged`], a search from that mode
+    /// under the same parameter values is answered without a pass.
+    pub fn mode_gradient_for(&self, subject: &SubjectId) -> Option<&ModeObservationGradient> {
+        self.mode_gradients.get(subject)
     }
 
     /// Opens a verified-mode scope (issue #256): every subject of `evaluation` whose conditional-mode search ended on its
@@ -10890,6 +11051,10 @@ impl SubjectModeCache {
     pub fn record_from_population(&mut self, evaluation: &PopulationEvaluation) {
         for subject_eval in &evaluation.subjects {
             self.record(subject_eval.subject.clone(), subject_eval.eta.clone());
+            if let Some(gradient) = subject_eval.mode_observation_gradient.get() {
+                self.mode_gradients
+                    .insert(subject_eval.subject.clone(), gradient.clone());
+            }
         }
     }
 

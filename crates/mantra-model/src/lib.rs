@@ -26,6 +26,7 @@ pub mod frem_trajectory;
 pub mod gauss_hermite;
 pub mod held;
 mod higher_order_dual;
+mod higher_order_fixed;
 pub mod lanes;
 pub mod linalg;
 mod mammillary_backend;
@@ -106,10 +107,11 @@ pub use higher_order_dual::{
     literal_shapes, with_graded_literals, with_theta_linear_literals, GradingPolicy,
     HigherOrderDual, HigherOrderShape, LiteralShapes,
 };
+pub use higher_order_fixed::HigherOrderFixed;
 pub use network_fusion::NetworkFusion;
 pub use tensor::{
-    canonical_tuples, retained_indices_order3, retained_indices_order4, Grading, Tensor2, Tensor3,
-    Tensor4,
+    canonical_tuples, compose_plan, retained_indices_order3, retained_indices_order4,
+    ComposePlanKey, Grading, Tensor2, Tensor3, Tensor4,
 };
 
 pub use mantra_types::{
@@ -5752,6 +5754,18 @@ pub struct IndividualValues<T> {
 /// `values`, refused where the clearance or volume, or the absorption rate, is not positive and
 /// finite: the one check every evaluation of the one-compartment kernel's individual values ends
 /// with.
+/// What a `mammillary_linear` evaluation says of an individual value that is not positive and
+/// finite, by the tree walk and by the tape alike.
+pub(crate) const MAMMILLARY_VALUES_REFUSAL: &str =
+    "mammillary_linear individual clearances, volumes, depot rate constants, and dose fractions \
+     must be positive and finite";
+/// The Michaelis-Menten kernel's, as [`MAMMILLARY_VALUES_REFUSAL`].
+pub(crate) const MICHAELIS_MENTEN_VALUES_REFUSAL: &str =
+    "one_compartment_michaelis_menten individual Vmax, Km, and volume must be positive and finite";
+/// The zero-order elimination kernel's, as [`MAMMILLARY_VALUES_REFUSAL`].
+pub(crate) const ZERO_ORDER_ELIMINATION_VALUES_REFUSAL: &str =
+    "one_compartment_zero_order_elimination individual K0 and volume must be positive and finite";
+
 fn checked_individual_values<T: DualNumber>(
     values: IndividualValues<T>,
 ) -> Result<IndividualValues<T>> {
@@ -6671,6 +6685,33 @@ struct Derived {
     levelled: std::sync::RwLock<LevelledBodies>,
     /// The Cholesky factors of the body's prior covariances (issue #278).
     prior_factors: prior_factors::PriorFactorCache,
+    /// This body's structure ([`PlanValueIdentity`], issue #434): shared by every body written
+    /// from it in its values alone, and by no other.
+    structure: std::sync::OnceLock<std::sync::Arc<StructureToken>>,
+}
+
+/// A body's structure, compared by address (issue #434).
+#[derive(Debug)]
+struct StructureToken;
+
+/// A plan as far as a subject's observation term can tell (issue #434): its structure, and the
+/// bits of every declared parameter's value. Two plans with equal identities give one subject
+/// the same observation term at every eta, bit for bit: their bodies differ at most in the
+/// values `ExecutableModelPlan::with_free_population_values` writes (the parameters, the
+/// residual values they give, and `omega`, which that update refuses wherever an expression
+/// reads it), and neither binds a subject. The identity holds its structure, so an address is
+/// never reused while it is compared.
+#[derive(Debug, Clone)]
+pub struct PlanValueIdentity {
+    structure: std::sync::Arc<StructureToken>,
+    parameters: Vec<u64>,
+}
+
+impl PartialEq for PlanValueIdentity {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.structure, &other.structure)
+            && self.parameters == other.parameters
+    }
 }
 
 impl Derived {
@@ -6687,6 +6728,9 @@ impl Derived {
         }
         if let Some(tape) = self.individual_tape.get() {
             let _ = carried.individual_tape.set(tape.clone());
+        }
+        if let Some(structure) = self.structure.get() {
+            let _ = carried.structure.set(std::sync::Arc::clone(structure));
         }
         carried
     }
@@ -11314,11 +11358,7 @@ changes within the subject, so the instant would move with it (issue #303)",
             .iter()
             .any(|value| !value.value().is_finite() || value.value() <= 0.0)
         {
-            return Err(MantraError::Numerical(
-                "mammillary_linear individual clearances, volumes, depot rate constants, and \
-dose fractions must be positive and finite"
-                    .into(),
-            ));
+            return Err(MantraError::Numerical(MAMMILLARY_VALUES_REFUSAL.into()));
         }
         Ok(values)
     }
@@ -11375,6 +11415,27 @@ dose fractions must be positive and finite"
 
     /// The `mammillary_linear` analogue of `second_order_individual_values`: exact eta-gradient
     /// and eta-Hessian of each value `mammillary_values` returns, in the same fixed order.
+    /// The value-reading kernel's individual values at `eta`, seeded to second order in `eta`
+    /// alone, on the carrier `T` from slots (issue #434): what `second_order_individual_values`,
+    /// [`Self::second_order_mammillary_values`] and their Michaelis-Menten and zero-order
+    /// siblings return, in that order and to the bit, where `seed(value, k)` is the standard
+    /// basis seed of effect `k` and `T` has `SecondOrderDual`'s arithmetic (`SecondOrderFixed`
+    /// does). `None` where the expressions do not lower or a leaf cannot be seeded from slots,
+    /// and the caller walks the expressions; an error is the walk's.
+    pub fn eta_second_order_kernel_values<T: DualNumber>(
+        &self,
+        eta: &[f64],
+        seed: impl Fn(f64, usize) -> T,
+    ) -> Result<Option<Vec<T>>> {
+        if eta.len() != self.eta_ids.len() {
+            return Ok(None);
+        }
+        match self.individual_tape() {
+            Some(tape) => tape.eta_values(self, eta, seed),
+            None => Ok(None),
+        }
+    }
+
     pub fn second_order_mammillary_values(&self, eta: &[f64]) -> Result<Vec<SecondOrderDual>> {
         self.mammillary_eta_dimension_check(eta)?;
         let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, None, &[]);
@@ -11485,9 +11546,7 @@ dose fractions must be positive and finite"
             .any(|value| !value.value().is_finite() || value.value() <= 0.0)
         {
             return Err(MantraError::Numerical(
-                "one_compartment_michaelis_menten individual Vmax, Km, and volume must be \
-positive and finite"
-                    .into(),
+                MICHAELIS_MENTEN_VALUES_REFUSAL.into(),
             ));
         }
         Ok(values)
@@ -11655,9 +11714,7 @@ positive and finite"
             .any(|value| !value.value().is_finite() || value.value() <= 0.0)
         {
             return Err(MantraError::Numerical(
-                "one_compartment_zero_order_elimination individual K0 and volume must be \
-positive and finite"
-                    .into(),
+                ZERO_ORDER_ELIMINATION_VALUES_REFUSAL.into(),
             ));
         }
         Ok(values)
@@ -11813,6 +11870,29 @@ positive and finite"
             .iter()
             .find(|p| p.id == *id)
             .map(|p| p.value)
+    }
+
+    /// This plan's [`PlanValueIdentity`], or `None` for a plan that binds a subject (issue #434).
+    pub fn value_identity(&self) -> Option<PlanValueIdentity> {
+        if self.binding != SubjectBinding::default() {
+            return None;
+        }
+        Some(PlanValueIdentity {
+            structure: std::sync::Arc::clone(self.structure_token()),
+            parameters: self
+                .model
+                .parameters
+                .iter()
+                .map(|parameter| parameter.value.to_bits())
+                .collect(),
+        })
+    }
+
+    pub(crate) fn structure_token(&self) -> &std::sync::Arc<StructureToken> {
+        self.shared
+            .derived
+            .structure
+            .get_or_init(|| std::sync::Arc::new(StructureToken))
     }
 
     /// The compiled analytical one-compartment kernel, or an explicit `Unsupported` error for a

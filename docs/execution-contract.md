@@ -438,7 +438,12 @@ the records over `u`, and takes the sum into the joint coordinate once per subje
 Bruno's formula (`HigherOrderDual::compose_through`, its sums over `u` staged so the cost is a few
 carriers of the joint shape) with the joint jets of `v`, seeded as the direct pass seeds them, and
 of `s`, seeded as `ConditionalJoint` seeds them. The kernels and likelihoods are their own code
-over another coordinate; nothing is implemented twice.
+over another coordinate; nothing is implemented twice. The kernel and the records' sums run on a
+fixed-width jet (`mantra_model::HigherOrderFixed<M, P3, P4>`: `Copy`, on the stack, every slot's
+operands fixed at compile time) up to eight values and records over eight coordinates, past that
+on `HigherOrderDual`. The Laplace closure then reads the observation term's value, gradient and
+Hessian at the mode from that pass, where the direct pass takes a second-order joint pass of its
+own for them (`conditional_closure_in`, `AtJointPass::take_joint_derivative`).
 
 - **What it changes.** The value is the direct pass's bits. The derivatives are the same
   derivatives summed in another order: every entry of each order within `1e-11` of that order's
@@ -460,11 +465,41 @@ over another coordinate; nothing is implemented twice.
   direct pass's, so under `--lanes` the factored pass runs each subject in turn. A path that takes
   no joint pass (first-order laws, the expected-curvature closure's record jets) is unchanged under
   either value.
-- **Why.** On two_cpt_iv a fourth-order subject pass is `2.7x` faster and a third-order one `1.9x`
-  (`warfarin_laplace` `2.2x` and `1.5x`): the kernel carries `m` dense coordinates where it carried
-  the joint width. The pass is straight-line work over fixed shapes, with no decision that depends
-  on a value, which is the form a compiled or device program takes. `validation/laplace_fit_cost/`
-  measures fits under both.
+- **Why.** On two_cpt_iv a fourth-order subject pass is `5.9x` faster and a third-order one `4.9x`
+  (`warfarin_laplace` `4.7x` and `4.2x`): the kernel carries `m` dense coordinates where it carried
+  the joint width, on the stack. The pass is straight-line work over fixed shapes, with no decision
+  that depends on a value, which is the form a compiled or device program takes.
+  `validation/laplace_fit_cost/` measures fits under both.
+
+## A Laplace fit's cost at the same bits (issue #434)
+
+Every change below is on by default and leaves every result's bits as they were;
+`validation/laplace_fit_cost/` measures each against the commit before it.
+
+- **One write per trial point.** A trial's plan is the current one written in its values
+  (`ExecutableModelPlan::with_free_population_values`), with what its structure gives carried, not
+  three compilations.
+- **A value pass with no tangent** on the matrix exponential, at the bits a first-order seed gives.
+- **The mammillary step's infusion convolution** is left unformed where no input runs and a bound
+  on its operands shows it finite.
+- **Planned offsets.** An embedded jet is copied by a cached offset plan, a graded tensor's retained
+  indices come from a cache of the last few gradings (`tensor::cached_indices`), and
+  `MovingBasis::compose` writes its third- and fourth-order entries through the composition plan's
+  packed offsets.
+- **A search that would stop at once is not run.** A converged mode search keeps the observation
+  term's eta gradient it read at its mode (`SubjectEvaluation::mode_observation_gradient`, with the
+  plan's `PlanValueIdentity`: a structure token carried across value-only writes and the bits of
+  every parameter value). A later search from that mode under a plan of the same identity
+  (`mantra_engine::warm_start_converged`) builds the search's basis and start and applies its first
+  test to that gradient: where the test passes, the search would return its start, and that start
+  is returned without a pass. It is used where a closure searches from the modes of the evaluation
+  it was handed, as a quasi-Newton gradient does at the point its line search accepted. The
+  identifiability screen, the other mode optimizers, a mixture and FREM are not answered so.
+  `warm_start_converged.rs` holds it to the search on both sides of the test.
+- **Individual values from slots.** A mode search's eta pass takes the value-reading kernels'
+  individual values from the plan's individual tape (#341's, now built for the mammillary,
+  Michaelis-Menten and zero-order kernels too) on its own fixed-width carrier, where it walked each
+  expression on heap jets keyed by name (`the_eta_second_order_slot_path_is_the_tree_walk_to_the_bit`).
 
 ## Model-triggered events (issue #194)
 

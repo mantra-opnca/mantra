@@ -77,6 +77,7 @@ impl ExecutableModelPlan {
         self.data_reads();
         self.residual_parameter_id_slice();
         self.individual_tape();
+        self.structure_token();
         let mut body = self.shared.body.clone();
         body.omega = block
             .map(|block| block.covariance.clone())

@@ -22,14 +22,15 @@
 use mantra_data::SubjectEvents;
 use mantra_model::{
     CompiledComponent, DualNumber, ExecutableModelPlan, Grading, GradingPolicy, HigherOrderDual,
-    JointJetSeeding,
+    HigherOrderFixed, JointJetSeeding, ResidualError,
 };
 use mantra_types::{MantraError, Result};
 
 use crate::initial_state::InitialState;
 use crate::{
-    dose_events, hidden_markov, mammillary, michaelis_menten, record_nll_dual, state_likelihood,
-    widen_structural, zero_order_elimination, ActiveCovariates, ConditionalJoint, Prediction,
+    built_in_record_nll, dose_events, hidden_markov, mammillary, michaelis_menten,
+    record_is_scored, record_nll_dual, state_likelihood, widen_structural, zero_order_elimination,
+    ActiveCovariates, ConditionalJoint, Prediction,
 };
 
 /// Why `model` has no factored joint pass, if it has none: each is a path by which a record's
@@ -125,55 +126,254 @@ pub(crate) fn conditional_nll(
         GradingPolicy::Gradient
     };
     let outer = mantra_model::with_graded_literals(local, &[(m, 0), (u, 0)], || {
-        let coordinate = |value: f64, dimension: usize, index: usize| {
-            HigherOrderDual::seeded_coordinate_through_order(
-                value,
-                dimension,
-                max_order,
-                0,
-                local,
-                index,
-                [1.0, 0.0, 0.0, 0.0],
-                None,
-            )
-        };
-        let seeds = values
+        let point: Vec<f64> = values
             .iter()
-            .enumerate()
-            .map(|(a, value)| coordinate(value.value, m, a))
+            .chain(&residuals)
+            .map(|value| value.value)
             .collect();
-        let rows = kernel_pass(model, subject, seeds)?;
-        let sigma: Vec<HigherOrderDual> = residuals
-            .iter()
-            .enumerate()
-            .map(|(a, residual)| coordinate(residual.value, u, m + a))
-            .collect();
-        let slots: Vec<usize> = (0..m).collect();
-        let mut total = HigherOrderDual::dimension_zeros_graded(
-            u,
-            max_order,
-            local.tensor3_grading(0),
-            local.tensor4_grading(0),
-        );
-        for (prediction, dual) in &rows {
-            if state_likelihood::reads_state(prediction) {
-                return Err(refused("a likelihood reads the state"));
-            }
-            let endpoint = &model.endpoints[prediction.endpoint];
-            let pred = dual.embed(&slots, u, 0);
-            if let Some(term) = record_nll_dual(
-                prediction,
-                &endpoint.residual,
-                &pred,
-                &sigma[endpoint.residual_range.clone()],
-            )? {
-                total = total.add_owned(&term);
-            }
-        }
-        Ok(total)
+        outer_term(model, subject, &point, m, max_order, local)
     })?;
     let inner: Vec<HigherOrderDual> = values.into_iter().chain(residuals).collect();
     Ok(HigherOrderDual::compose_through(&outer, &inner, &shape))
+}
+
+/// The subject's records summed over `u = [v; s]` at `point`, the kernel's `m` individual values
+/// then the residual parameters, as a dense carrier of `u` coordinates under `local`'s gradings:
+/// on fixed-width jets where the widths allow and no likelihood is `custom` (whose expression
+/// walk takes the dynamic carrier), on the dynamic carrier otherwise. Each record's term is the
+/// one [`record_nll_dual`] adds.
+fn outer_term(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    point: &[f64],
+    m: usize,
+    max_order: u8,
+    local: GradingPolicy,
+) -> Result<HigherOrderDual> {
+    let r = point.len() - m;
+    let custom = model
+        .endpoints
+        .iter()
+        .any(|endpoint| matches!(endpoint.residual, ResidualError::Custom(_)));
+    macro_rules! fixed {
+        ($m:literal, $p3:literal, $p4:literal, $u:literal, $q3:literal, $q4:literal) => {
+            outer_term_fixed::<$m, $p3, $p4, $u, $q3, $q4>(model, subject, point, local)
+        };
+    }
+    if !custom {
+        match (m, r, max_order >= 4) {
+            (1, 0, false) => return fixed!(1, 1, 0, 1, 1, 0),
+            (2, 0, false) => return fixed!(2, 4, 0, 2, 4, 0),
+            (3, 0, false) => return fixed!(3, 10, 0, 3, 10, 0),
+            (4, 0, false) => return fixed!(4, 20, 0, 4, 20, 0),
+            (5, 0, false) => return fixed!(5, 35, 0, 5, 35, 0),
+            (6, 0, false) => return fixed!(6, 56, 0, 6, 56, 0),
+            (7, 0, false) => return fixed!(7, 84, 0, 7, 84, 0),
+            (8, 0, false) => return fixed!(8, 120, 0, 8, 120, 0),
+            (1, 1, false) => return fixed!(1, 1, 0, 2, 4, 0),
+            (1, 2, false) => return fixed!(1, 1, 0, 3, 10, 0),
+            (1, 3, false) => return fixed!(1, 1, 0, 4, 20, 0),
+            (1, 4, false) => return fixed!(1, 1, 0, 5, 35, 0),
+            (2, 1, false) => return fixed!(2, 4, 0, 3, 10, 0),
+            (2, 2, false) => return fixed!(2, 4, 0, 4, 20, 0),
+            (2, 3, false) => return fixed!(2, 4, 0, 5, 35, 0),
+            (2, 4, false) => return fixed!(2, 4, 0, 6, 56, 0),
+            (3, 1, false) => return fixed!(3, 10, 0, 4, 20, 0),
+            (3, 2, false) => return fixed!(3, 10, 0, 5, 35, 0),
+            (3, 3, false) => return fixed!(3, 10, 0, 6, 56, 0),
+            (3, 4, false) => return fixed!(3, 10, 0, 7, 84, 0),
+            (4, 1, false) => return fixed!(4, 20, 0, 5, 35, 0),
+            (4, 2, false) => return fixed!(4, 20, 0, 6, 56, 0),
+            (4, 3, false) => return fixed!(4, 20, 0, 7, 84, 0),
+            (4, 4, false) => return fixed!(4, 20, 0, 8, 120, 0),
+            (5, 1, false) => return fixed!(5, 35, 0, 6, 56, 0),
+            (5, 2, false) => return fixed!(5, 35, 0, 7, 84, 0),
+            (5, 3, false) => return fixed!(5, 35, 0, 8, 120, 0),
+            (6, 1, false) => return fixed!(6, 56, 0, 7, 84, 0),
+            (6, 2, false) => return fixed!(6, 56, 0, 8, 120, 0),
+            (7, 1, false) => return fixed!(7, 84, 0, 8, 120, 0),
+            (1, 0, true) => return fixed!(1, 1, 1, 1, 1, 1),
+            (2, 0, true) => return fixed!(2, 4, 5, 2, 4, 5),
+            (3, 0, true) => return fixed!(3, 10, 15, 3, 10, 15),
+            (4, 0, true) => return fixed!(4, 20, 35, 4, 20, 35),
+            (5, 0, true) => return fixed!(5, 35, 70, 5, 35, 70),
+            (6, 0, true) => return fixed!(6, 56, 126, 6, 56, 126),
+            (7, 0, true) => return fixed!(7, 84, 210, 7, 84, 210),
+            (8, 0, true) => return fixed!(8, 120, 330, 8, 120, 330),
+            (1, 1, true) => return fixed!(1, 1, 1, 2, 4, 5),
+            (1, 2, true) => return fixed!(1, 1, 1, 3, 10, 15),
+            (1, 3, true) => return fixed!(1, 1, 1, 4, 20, 35),
+            (1, 4, true) => return fixed!(1, 1, 1, 5, 35, 70),
+            (2, 1, true) => return fixed!(2, 4, 5, 3, 10, 15),
+            (2, 2, true) => return fixed!(2, 4, 5, 4, 20, 35),
+            (2, 3, true) => return fixed!(2, 4, 5, 5, 35, 70),
+            (2, 4, true) => return fixed!(2, 4, 5, 6, 56, 126),
+            (3, 1, true) => return fixed!(3, 10, 15, 4, 20, 35),
+            (3, 2, true) => return fixed!(3, 10, 15, 5, 35, 70),
+            (3, 3, true) => return fixed!(3, 10, 15, 6, 56, 126),
+            (3, 4, true) => return fixed!(3, 10, 15, 7, 84, 210),
+            (4, 1, true) => return fixed!(4, 20, 35, 5, 35, 70),
+            (4, 2, true) => return fixed!(4, 20, 35, 6, 56, 126),
+            (4, 3, true) => return fixed!(4, 20, 35, 7, 84, 210),
+            (4, 4, true) => return fixed!(4, 20, 35, 8, 120, 330),
+            (5, 1, true) => return fixed!(5, 35, 70, 6, 56, 126),
+            (5, 2, true) => return fixed!(5, 35, 70, 7, 84, 210),
+            (5, 3, true) => return fixed!(5, 35, 70, 8, 120, 330),
+            (6, 1, true) => return fixed!(6, 56, 126, 7, 84, 210),
+            (6, 2, true) => return fixed!(6, 56, 126, 8, 120, 330),
+            (7, 1, true) => return fixed!(7, 84, 210, 8, 120, 330),
+            _ => {}
+        }
+    }
+    outer_term_dynamic(model, subject, point, m, max_order, local)
+}
+
+/// [`outer_term`] on fixed-width jets: the kernel over `M` coordinates, the records over `U`.
+fn outer_term_fixed<
+    const M: usize,
+    const P3: usize,
+    const P4: usize,
+    const U: usize,
+    const Q3: usize,
+    const Q4: usize,
+>(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    point: &[f64],
+    local: GradingPolicy,
+) -> Result<HigherOrderDual> {
+    let seeds = (0..M)
+        .map(|a| HigherOrderFixed::<M, P3, P4>::coordinate(point[a], a))
+        .collect();
+    let rows = kernel_pass(model, subject, seeds)?;
+    let sigma: Vec<HigherOrderFixed<U, Q3, Q4>> = (M..U)
+        .map(|a| HigherOrderFixed::coordinate(point[a], a))
+        .collect();
+    let mut total = HigherOrderFixed::<U, Q3, Q4>::zero_value(0.0);
+    for (prediction, dual) in &rows {
+        if state_likelihood::reads_state(prediction) {
+            return Err(refused("a likelihood reads the state"));
+        }
+        let residual = &model.endpoints[prediction.endpoint].residual;
+        if !record_is_scored(prediction, residual)? {
+            continue;
+        }
+        let range = model.endpoints[prediction.endpoint].residual_range.clone();
+        let pred = dual.widen::<U, Q3, Q4>();
+        if let Some(term) = built_in_record_nll(prediction, residual, &pred, &sigma[range])? {
+            total = total.add(&term);
+        }
+    }
+    Ok(total.to_higher_order(local.tensor3_grading(0), local.tensor4_grading(0)))
+}
+
+/// [`outer_term`] on the dynamic carrier, the kernel on a fixed-width jet where its width allows
+/// ([`kernel_rows`]).
+fn outer_term_dynamic(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    point: &[f64],
+    m: usize,
+    max_order: u8,
+    local: GradingPolicy,
+) -> Result<HigherOrderDual> {
+    let u = point.len();
+    let coordinate = |value: f64, dimension: usize, index: usize| {
+        HigherOrderDual::seeded_coordinate_through_order(
+            value,
+            dimension,
+            max_order,
+            0,
+            local,
+            index,
+            [1.0, 0.0, 0.0, 0.0],
+            None,
+        )
+    };
+    let rows = kernel_rows(model, subject, &point[..m], max_order, local, &coordinate)?;
+    let sigma: Vec<HigherOrderDual> = (m..u).map(|a| coordinate(point[a], u, a)).collect();
+    let slots: Vec<usize> = (0..m).collect();
+    let mut total = HigherOrderDual::dimension_zeros_graded(
+        u,
+        max_order,
+        local.tensor3_grading(0),
+        local.tensor4_grading(0),
+    );
+    for (prediction, dual) in &rows {
+        if state_likelihood::reads_state(prediction) {
+            return Err(refused("a likelihood reads the state"));
+        }
+        let endpoint = &model.endpoints[prediction.endpoint];
+        let pred = dual.embed(&slots, u, 0);
+        if let Some(term) = record_nll_dual(
+            prediction,
+            &endpoint.residual,
+            &pred,
+            &sigma[endpoint.residual_range.clone()],
+        )? {
+            total = total.add_owned(&term);
+        }
+    }
+    Ok(total)
+}
+
+/// The widest kernel the pass carries on a fixed-width jet ([`HigherOrderFixed`]); a kernel with
+/// more individual values runs on the dynamic carrier.
+const FIXED_WIDTH_LIMIT: usize = 8;
+
+/// The kernel's pass over its `m` individual values as coordinates of their own, through
+/// `max_order`, each row's prediction a dense carrier of `m` coordinates under `local`'s gradings:
+/// on a fixed-width jet up to [`FIXED_WIDTH_LIMIT`] values, on the dynamic carrier past it.
+fn kernel_rows(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    values: &[f64],
+    max_order: u8,
+    local: GradingPolicy,
+    coordinate: &dyn Fn(f64, usize, usize) -> HigherOrderDual,
+) -> Result<Vec<(Prediction, HigherOrderDual)>> {
+    let m = values.len();
+    macro_rules! fixed {
+        ($m:literal, $p3:literal, $p4:literal) => {{
+            let seeds = values
+                .iter()
+                .enumerate()
+                .map(|(a, &value)| HigherOrderFixed::<$m, $p3, $p4>::coordinate(value, a))
+                .collect();
+            let (d3, d4) = (local.tensor3_grading(0), local.tensor4_grading(0));
+            Ok(kernel_pass(model, subject, seeds)?
+                .into_iter()
+                .map(|(prediction, dual)| (prediction, dual.to_higher_order(d3, d4)))
+                .collect())
+        }};
+    }
+    match (m, max_order >= 4) {
+        (1, false) => fixed!(1, 1, 0),
+        (2, false) => fixed!(2, 4, 0),
+        (3, false) => fixed!(3, 10, 0),
+        (4, false) => fixed!(4, 20, 0),
+        (5, false) => fixed!(5, 35, 0),
+        (6, false) => fixed!(6, 56, 0),
+        (7, false) => fixed!(7, 84, 0),
+        (8, false) => fixed!(8, 120, 0),
+        (1, true) => fixed!(1, 1, 1),
+        (2, true) => fixed!(2, 4, 5),
+        (3, true) => fixed!(3, 10, 15),
+        (4, true) => fixed!(4, 20, 35),
+        (5, true) => fixed!(5, 35, 70),
+        (6, true) => fixed!(6, 56, 126),
+        (7, true) => fixed!(7, 84, 210),
+        (8, true) => fixed!(8, 120, 330),
+        _ => {
+            debug_assert!(m > FIXED_WIDTH_LIMIT || m == 0);
+            let seeds = values
+                .iter()
+                .enumerate()
+                .map(|(a, &value)| coordinate(value, m, a))
+                .collect();
+            kernel_pass(model, subject, seeds)
+        }
+    }
 }
 
 /// The kernel's individual values at `eta`, seeded in the joint `[fixed_log; eta]` coordinate,
@@ -206,11 +406,11 @@ fn joint_values(
 
 /// The kernel's pass from `values` in its `unpack` order, with no initial amounts, no dose read
 /// from the parameters and no breakpoint (what [`refusal`] admits).
-fn kernel_pass(
+fn kernel_pass<T: DualNumber>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
-    mut values: Vec<HigherOrderDual>,
-) -> Result<Vec<(Prediction, HigherOrderDual)>> {
+    mut values: Vec<T>,
+) -> Result<Vec<(Prediction, T)>> {
     let initial = InitialState::constant(Vec::new());
     let (breakpoints, categorical_breakpoints, active_covariates) =
         crate::initial_series_covariate_state(model, subject)?;
@@ -224,11 +424,8 @@ fn kernel_pass(
             let ka = (values.len() > 2).then(|| values.remove(2));
             let volume = values.remove(1);
             let clearance = values.remove(0);
-            let recompute = |_: &ActiveCovariates| -> Result<(
-                HigherOrderDual,
-                HigherOrderDual,
-                Option<HigherOrderDual>,
-            )> { Err(no_recompute()) };
+            let recompute =
+                |_: &ActiveCovariates| -> Result<(T, T, Option<T>)> { Err(no_recompute()) };
             crate::simulate_subject_forward(
                 model,
                 subject,

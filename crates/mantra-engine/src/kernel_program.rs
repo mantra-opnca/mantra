@@ -902,41 +902,60 @@ impl<'a> SubjectModeSensitivities<'a> {
         if dose_events::styles::second_order(model, eta).is_some() {
             return None;
         }
-        let (leaves, values, initial);
-        let seeds = if kernel.takes_leaves() {
-            leaves = crate::ode::seed_eta_second_order(model, eta);
-            Seeds::Leaves(&leaves)
-        } else {
-            values = kernel.eta_second_order_values(model, eta).ok()?;
-            initial = initial_state::second_order(model, subject, eta).ok()?;
-            Seeds::Values {
-                values: &values,
-                initial: initial.at_start(),
-            }
-        };
         let q = eta.len();
         let SubjectProgram { columns, rows, .. } = program;
         let mut out = Vec::with_capacity(rows.len());
         let mut next = 0;
-        let completed = kernel.run(
-            columns,
-            model,
-            seeds,
-            |value: &SecondOrderDual| C::lower(value.clone()),
-            None,
-            |read_out: &C| {
-                let mut prediction = rows[next].clone();
-                next += 1;
-                prediction.prediction = mantra_model::DualNumber::value(read_out);
-                out.push(crate::PredictionSecondOrderSensitivity {
-                    prediction,
-                    eta_gradient: read_out.gradient_entries().to_vec(),
-                    eta_hessian: (0..q)
-                        .map(|index| read_out.hessian_row(index).to_vec())
-                        .collect(),
-                });
-            },
-        );
+        let read = |read_out: &C| {
+            let mut prediction = rows[next].clone();
+            next += 1;
+            prediction.prediction = mantra_model::DualNumber::value(read_out);
+            out.push(crate::PredictionSecondOrderSensitivity {
+                prediction,
+                eta_gradient: read_out.gradient_entries().to_vec(),
+                eta_hessian: (0..q)
+                    .map(|index| read_out.hessian_row(index).to_vec())
+                    .collect(),
+            });
+        };
+        let lower = |value: &SecondOrderDual| C::lower(value.clone());
+        let completed = if kernel.takes_leaves() {
+            let leaves = crate::ode::seed_eta_second_order(model, eta);
+            kernel.run(columns, model, Seeds::Leaves(&leaves), lower, None, read)
+        } else {
+            // Issue #434: the individual values from slots on the pass's own carrier, the
+            // expressions walked on the dynamic one only where they do not lower; the same
+            // entries either way.
+            let seed = |value: f64, index: usize| {
+                let mut seed = <C as mantra_model::DualNumber>::constant(value, q);
+                seed.gradient_entries_mut()[index] = 1.0;
+                seed
+            };
+            let on_slots = model.eta_second_order_kernel_values(eta, seed).ok()?;
+            let initial = initial_state::second_order(model, subject, eta).ok()?;
+            match on_slots {
+                Some(values) => {
+                    let initial: Vec<Option<C>> = initial
+                        .at_start()
+                        .iter()
+                        .map(|amount| amount.as_ref().map(lower))
+                        .collect();
+                    let seeds = Seeds::Values {
+                        values: &values,
+                        initial: &initial,
+                    };
+                    kernel.run(columns, model, seeds, C::clone, None, read)
+                }
+                None => {
+                    let values = kernel.eta_second_order_values(model, eta).ok()?;
+                    let seeds = Seeds::Values {
+                        values: &values,
+                        initial: initial.at_start(),
+                    };
+                    kernel.run(columns, model, seeds, lower, None, read)
+                }
+            }
+        };
         (completed && next == rows.len()).then_some(out)
     }
 }

@@ -17,11 +17,13 @@
 
 use std::collections::BTreeMap;
 
-use mantra_types::{Result, SemanticId};
+use mantra_types::{MantraError, Result, SemanticId};
 
 use crate::{
-    build_generic_ode_tape, execute_tape_ops_in_range, run_every_op, CompiledComponent, DualNumber,
-    ExecutableModelPlan, Expression, ForwardValue, GenericOdeTape, IndividualValues, TapeLeaves,
+    build_generic_ode_tape, checked_individual_values, execute_tape_ops_in_range, run_every_op,
+    CompiledComponent, DualNumber, ExecutableModelPlan, Expression, ForwardValue, GenericOdeTape,
+    IndividualValues, TapeLeaves, MAMMILLARY_VALUES_REFUSAL, MICHAELIS_MENTEN_VALUES_REFUSAL,
+    ZERO_ORDER_ELIMINATION_VALUES_REFUSAL,
 };
 
 /// Where one of the tape's fixed leaves takes its value from.
@@ -38,6 +40,16 @@ enum FixedSource {
     Data,
 }
 
+/// Which kernel's values a tape computes, and how its tree-walk checks them.
+#[derive(Debug)]
+enum TapeKernel {
+    /// The one-compartment clearance, volume and absorption rate (`checked_individual_values`).
+    OneCompartment { absorption: bool },
+    /// A list of values each of which must be positive and finite, refused in these words
+    /// (`mammillary_values_forward` and its Michaelis-Menten and zero-order siblings).
+    Positive { refusal: &'static str },
+}
+
 /// The kernel's individual parameters on a tape, with where each leaf is seeded from.
 #[derive(Debug)]
 pub(crate) struct IndividualTape {
@@ -46,27 +58,46 @@ pub(crate) struct IndividualTape {
     /// For each random leaf, its index among the plan's effects; `None` for any other random
     /// leaf, which sends the evaluation to the tree-walk.
     random: Vec<Option<usize>>,
-    absorption: bool,
+    kernel: TapeKernel,
 }
 
 impl IndividualTape {
-    /// The tape of `plan`'s one-compartment clearance, volume and absorption rate; `None` for
-    /// any other kernel, or where the lowering refuses one of their expressions.
+    /// The tape of the individual values `plan`'s value-reading kernel reads, in the order its
+    /// tree-walk returns them (issue #341 for the one-compartment kernel; issue #434 for the
+    /// mammillary, Michaelis-Menten and zero-order ones); `None` for any other kernel, or where
+    /// the lowering refuses one of their expressions.
     pub(crate) fn build(plan: &ExecutableModelPlan) -> Option<Self> {
-        let CompiledComponent::OneCompartmentLinear(kernel) = &plan.kernel else {
-            return None;
+        let (ids, kernel) = match &plan.kernel {
+            CompiledComponent::OneCompartmentLinear(kernel) => {
+                let mut ids = vec![kernel.clearance.clone(), kernel.volume.clone()];
+                ids.extend(kernel.absorption_rate.clone());
+                let absorption = kernel.absorption_rate.is_some();
+                (ids, TapeKernel::OneCompartment { absorption })
+            }
+            CompiledComponent::MammillaryLinear(kernel) => (
+                ExecutableModelPlan::mammillary_component_ids(kernel),
+                TapeKernel::Positive {
+                    refusal: MAMMILLARY_VALUES_REFUSAL,
+                },
+            ),
+            CompiledComponent::OneCompartmentMichaelisMenten(kernel) => (
+                ExecutableModelPlan::michaelis_menten_component_ids(kernel),
+                TapeKernel::Positive {
+                    refusal: MICHAELIS_MENTEN_VALUES_REFUSAL,
+                },
+            ),
+            CompiledComponent::OneCompartmentZeroOrderElimination(kernel) => (
+                ExecutableModelPlan::zero_order_elimination_component_ids(kernel),
+                TapeKernel::Positive {
+                    refusal: ZERO_ORDER_ELIMINATION_VALUES_REFUSAL,
+                },
+            ),
+            _ => return None,
         };
-        let mut outputs = vec![
-            Expression::Individual {
-                id: kernel.clearance.clone(),
-            },
-            Expression::Individual {
-                id: kernel.volume.clone(),
-            },
-        ];
-        if let Some(rate) = &kernel.absorption_rate {
-            outputs.push(Expression::Individual { id: rate.clone() });
-        }
+        let outputs: Vec<Expression> = ids
+            .into_iter()
+            .map(|id| Expression::Individual { id })
+            .collect();
         let definitions: BTreeMap<SemanticId, &Expression> = plan
             .individual_parameter_definitions
             .iter()
@@ -106,8 +137,98 @@ impl IndividualTape {
             tape,
             fixed,
             random,
-            absorption: kernel.absorption_rate.is_some(),
+            kernel,
         })
+    }
+
+    /// The kernel's individual values at `eta` with every fixed leaf a constant of dimension
+    /// `eta.len()` and each effect `seed(eta[k], k)`, checked as the kernel's tree-walk checks
+    /// them: on `T = SecondOrderDual` with the standard basis seeds, the values
+    /// `ExecutableModelPlan::second_order_mammillary_values` and its siblings return, to the bit,
+    /// and on any carrier of the same arithmetic (`SecondOrderFixed`) the same entries (issue
+    /// #434). `None` where a leaf cannot be seeded here.
+    pub(crate) fn eta_values<T: DualNumber>(
+        &self,
+        plan: &ExecutableModelPlan,
+        eta: &[f64],
+        seed: impl Fn(f64, usize) -> T,
+    ) -> Result<Option<Vec<T>>> {
+        let dimension = eta.len();
+        let mut fixed = Vec::with_capacity(self.fixed.len());
+        for (source, id) in self.fixed.iter().zip(&self.tape.fixed_leaves) {
+            // As `extend_fixed_with_covariates` lays the tree-walk's map out over the
+            // parameters' constants.
+            let datum = plan
+                .omega_leaf_values
+                .get(id)
+                .or_else(|| plan.binding.resolved_mixture_class.get(id))
+                .or_else(|| plan.binding.resolved_covariates.get(id));
+            let value = match (datum, source) {
+                (Some(value), _) => *value,
+                (None, FixedSource::Parameter { parameter, .. }) => {
+                    plan.model.parameters[*parameter].value
+                }
+                (None, FixedSource::Data) => return Ok(None),
+            };
+            fixed.push(T::constant(value, dimension));
+        }
+        let mut random = Vec::with_capacity(self.random.len());
+        for index in &self.random {
+            let Some(index) = *index else {
+                return Ok(None);
+            };
+            random.push(seed(eta[index], index));
+        }
+        let ops = self.tape.ops.len();
+        let mut scratch = vec![T::constant(0.0, 0); ops];
+        execute_tape_ops_in_range(
+            &self.tape.ops,
+            &self.tape.select_branch_starts,
+            0..ops,
+            None,
+            dimension,
+            TapeLeaves::Slices {
+                fixed: &fixed,
+                random: &random,
+                state: &[],
+            },
+            &mut scratch,
+            &mut run_every_op,
+        )?;
+        let values: Vec<T> = self
+            .tape
+            .output_slot
+            .iter()
+            .map(|&slot| scratch[slot].clone())
+            .collect();
+        match self.kernel {
+            TapeKernel::OneCompartment { absorption } => {
+                let mut values = values.into_iter();
+                let (Some(clearance), Some(volume)) = (values.next(), values.next()) else {
+                    return Ok(None);
+                };
+                let checked = checked_individual_values(IndividualValues {
+                    clearance,
+                    volume,
+                    absorption_rate: if absorption { values.next() } else { None },
+                })?;
+                Ok(Some(
+                    [checked.clearance, checked.volume]
+                        .into_iter()
+                        .chain(checked.absorption_rate)
+                        .collect(),
+                ))
+            }
+            TapeKernel::Positive { refusal } => {
+                if values
+                    .iter()
+                    .any(|value| !value.value().is_finite() || value.value() <= 0.0)
+                {
+                    return Err(MantraError::Numerical(refusal.into()));
+                }
+                Ok(Some(values))
+            }
+        }
     }
 
     /// The kernel's individual values with their gradient in the joint `[fixed_log; eta]`
@@ -141,6 +262,10 @@ impl IndividualTape {
         eta: &[f64],
         differentiated: bool,
     ) -> Result<Option<IndividualValues<ForwardValue>>> {
+        // The one-compartment kernel's values alone; another kernel's are a list.
+        let TapeKernel::OneCompartment { absorption } = self.kernel else {
+            return Ok(None);
+        };
         let p = plan.fixed_parameter_ids.len();
         let dimension = if differentiated {
             p + plan.eta_ids.len()
@@ -217,7 +342,7 @@ impl IndividualTape {
         Ok(Some(IndividualValues {
             clearance: output(0),
             volume: output(1),
-            absorption_rate: self.absorption.then(|| output(2)),
+            absorption_rate: absorption.then(|| output(2)),
         }))
     }
 }
@@ -347,5 +472,195 @@ mod tests {
         );
         assert!(compared > 300 && on_tape > 250, "{compared} {on_tape}");
         assert!(values_on_tape > 250, "{values_on_tape}");
+    }
+
+    fn second_order_bits(values: &[crate::SecondOrderDual]) -> Vec<u64> {
+        values
+            .iter()
+            .flat_map(|value| {
+                let q = value.gradient.len();
+                std::iter::once(value.value)
+                    .chain(value.gradient.iter().copied())
+                    .chain((0..q).flat_map(move |i| (0..q).map(move |j| value.hessian[i][j])))
+            })
+            .map(f64::to_bits)
+            .collect()
+    }
+
+    /// The tree-walk's second-order values in `eta` of the plan's value-reading kernel.
+    fn walked_eta_second_order(
+        plan: &ExecutableModelPlan,
+        eta: &[f64],
+    ) -> Result<Vec<crate::SecondOrderDual>> {
+        match &plan.kernel {
+            CompiledComponent::OneCompartmentLinear(_) => {
+                let values = plan.second_order_individual_values(eta)?;
+                Ok([values.clearance, values.volume]
+                    .into_iter()
+                    .chain(values.absorption_rate)
+                    .collect())
+            }
+            CompiledComponent::MammillaryLinear(_) => plan.second_order_mammillary_values(eta),
+            CompiledComponent::OneCompartmentMichaelisMenten(_) => {
+                plan.second_order_michaelis_menten_values(eta)
+            }
+            CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+                plan.second_order_zero_order_elimination_values(eta)
+            }
+            _ => unreachable!("only value-reading kernels are compared"),
+        }
+    }
+
+    /// The slot path's values on the fixed carrier of width `N`, raised to the dynamic one.
+    fn on_fixed<const N: usize>(
+        plan: &ExecutableModelPlan,
+        eta: &[f64],
+    ) -> Option<Vec<crate::SecondOrderDual>> {
+        let values = plan
+            .eta_second_order_kernel_values(eta, |v, i| {
+                crate::SecondOrderFixed::<N>::from_dynamic(&eta_seed(v, i, N))
+            })
+            .ok()??;
+        Some(
+            values
+                .iter()
+                .map(crate::SecondOrderFixed::to_dynamic)
+                .collect(),
+        )
+    }
+
+    fn eta_seed(value: f64, index: usize, q: usize) -> crate::SecondOrderDual {
+        let mut seed = crate::SecondOrderDual::constant(value, q);
+        seed.gradient[index] = 1.0;
+        seed
+    }
+
+    /// On every package of the repository whose kernel reads individual values (one
+    /// compartment, mammillary, Michaelis-Menten, zero-order elimination), its covariates bound,
+    /// at several effect vectors and population points (issue #434): the slot path's values
+    /// seeded to second order in the effects are the tree-walk's to the bit on the dynamic
+    /// carrier and hold the same entries on the fixed one, and an error is the tree-walk's.
+    /// Fails under a component taken in another order than the tree-walk's, a refusal in other
+    /// words, a seed or datum another than the tree-walk's, or a carrier operation that rounds
+    /// differently.
+    #[test]
+    fn the_eta_second_order_slot_path_is_the_tree_walk_to_the_bit() {
+        let (mut compared, mut on_tape, mut kernels) = (0, 0, BTreeMap::new());
+        let mut fixed_compared = 0;
+        for path in packages() {
+            let Ok(loaded) = load_model_package(&std::fs::read(&path).unwrap()) else {
+                continue;
+            };
+            let Ok(plan) = loaded.package.compile() else {
+                continue;
+            };
+            let kind = match plan.kernel {
+                CompiledComponent::OneCompartmentLinear(_) => "one_compartment",
+                CompiledComponent::MammillaryLinear(_) => "mammillary",
+                CompiledComponent::OneCompartmentMichaelisMenten(_) => "michaelis_menten",
+                CompiledComponent::OneCompartmentZeroOrderElimination(_) => "zero_order",
+                _ => continue,
+            };
+            // The eta pass's plans: one subject level, no occasion, period or group effect.
+            if plan.occasion_block.is_some()
+                || plan.period_block.is_some()
+                || !plan.group_chain.is_empty()
+                || plan.eta_ids.is_empty()
+            {
+                continue;
+            }
+            let covariates: BTreeMap<SemanticId, f64> = plan
+                .covariate_ids()
+                .into_iter()
+                .enumerate()
+                .map(|(i, id)| (id, 0.7 + 0.45 * i as f64))
+                .collect();
+            let plan = if covariates.is_empty() {
+                plan
+            } else {
+                match plan.with_covariates(&covariates) {
+                    Ok(bound) => bound,
+                    Err(_) => continue,
+                }
+            };
+            let fixed0 = plan.free_fixed_coordinates();
+            let residual = plan.free_residual_log_coordinates();
+            for (k, step) in [0.0, 0.2, -0.35].into_iter().enumerate() {
+                let fixed: Vec<f64> = fixed0
+                    .iter()
+                    .enumerate()
+                    .map(|(i, v)| v + step * mantra_types::math::sin(1.1 * i as f64 + k as f64))
+                    .collect();
+                let Ok(moved) = plan.with_free_population_values(&fixed, &residual, None) else {
+                    continue;
+                };
+                let q = moved.eta_ids.len();
+                for scale in [0.0, 0.4, -1.3] {
+                    let eta: Vec<f64> = (0..q)
+                        .map(|j| scale * mantra_types::math::cos(0.8 * j as f64 + 0.1))
+                        .collect();
+                    let walked = walked_eta_second_order(&moved, &eta);
+                    let slotted =
+                        moved.eta_second_order_kernel_values(&eta, |v, i| eta_seed(v, i, q));
+                    match (&walked, &slotted) {
+                        (_, Ok(None)) => {}
+                        (Ok(a), Ok(Some(b))) => {
+                            assert_eq!(
+                                second_order_bits(a),
+                                second_order_bits(b),
+                                "{}: eta {eta:?}",
+                                path.display()
+                            );
+                            let raised = match q {
+                                1 => on_fixed::<1>(&moved, &eta),
+                                2 => on_fixed::<2>(&moved, &eta),
+                                3 => on_fixed::<3>(&moved, &eta),
+                                4 => on_fixed::<4>(&moved, &eta),
+                                _ => None,
+                            };
+                            if let Some(raised) = raised {
+                                assert_eq!(
+                                    second_order_bits(a),
+                                    second_order_bits(&raised),
+                                    "{}: fixed carrier at eta {eta:?}",
+                                    path.display()
+                                );
+                                fixed_compared += 1;
+                            }
+                            on_tape += 1;
+                            *kernels.entry(kind).or_insert(0) += 1;
+                        }
+                        (Err(a), Err(b)) => {
+                            assert_eq!(a.to_string(), b.to_string(), "{}", path.display());
+                            on_tape += 1;
+                        }
+                        _ => panic!(
+                            "{}: tree-walk {:?}, slots {:?}",
+                            path.display(),
+                            walked.as_ref().err(),
+                            slotted.as_ref().err()
+                        ),
+                    }
+                    compared += 1;
+                }
+            }
+        }
+        eprintln!(
+            "{compared} points compared, {on_tape} on the tape ({fixed_compared} on the fixed \
+             carrier), by kernel {kernels:?}"
+        );
+        assert!(compared > 300 && on_tape > 250, "{compared} {on_tape}");
+        assert!(fixed_compared > 250, "{fixed_compared}");
+        for kind in [
+            "one_compartment",
+            "mammillary",
+            "michaelis_menten",
+            "zero_order",
+        ] {
+            assert!(
+                kernels.get(kind).is_some_and(|n| *n > 0),
+                "{kind}: {kernels:?}"
+            );
+        }
     }
 }

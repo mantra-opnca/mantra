@@ -77,6 +77,12 @@ fn accept<'a, T>(
 pub(crate) trait AtJointPass {
     fn plan(&self) -> &ExecutableModelPlan;
     fn eta(&self) -> &[f64];
+    /// The joint derivative `before` took already at [`Self::eta`] under the task's pass, if it
+    /// did (issue #434: the factored pass read the closure's second-order part from it); the
+    /// task then takes no pass of its own.
+    fn take_joint_derivative(&mut self) -> Option<HigherOrderDual> {
+        None
+    }
 }
 
 /// The joint conditional derivative a subject's task takes: its order (three or four) and the
@@ -168,16 +174,19 @@ pub(crate) fn in_turn<Held: AtJointPass, T>(
     after: impl Fn(&SubjectEvents, &Held, HigherOrderDual) -> Result<T>,
 ) -> Result<T> {
     mantra_model::with_graded_literals(pass.grading, pass.literals, || {
-        let held = before(subject)?;
-        let derivative = mantra_engine::conditional_nll_joint_derivatives_realized(
-            held.plan(),
-            subject,
-            held.eta(),
-            pass.max_order,
-            pass.grading,
-            policy.generic_ode_solver,
-            policy.execution.joint_pass,
-        )?;
+        let mut held = before(subject)?;
+        let derivative = match held.take_joint_derivative() {
+            Some(derivative) => derivative,
+            None => mantra_engine::conditional_nll_joint_derivatives_realized(
+                held.plan(),
+                subject,
+                held.eta(),
+                pass.max_order,
+                pass.grading,
+                policy.generic_ode_solver,
+                policy.execution.joint_pass,
+            )?,
+        };
         after(subject, &held, derivative)
     })
 }

@@ -25,14 +25,16 @@
 //! machinery for the orders they don't cover.
 use mantra_types::math;
 
-use mantra_model::{DualNumber, HigherOrderDual, ResidualError, SpecialUnary};
+#[cfg(test)]
+use mantra_model::HigherOrderDual;
+use mantra_model::{DualNumber, ResidualError, SpecialUnary};
 use mantra_types::{MantraError, Result};
 
 /// `nll = 0.5*(ln(2*pi*v) + r*r/v)`, the Gaussian-family link shared by the additive-family and
 /// log-normal observed branches — the dual-arithmetic mirror of
 /// `likelihood_derivatives::gaussian_style_nll_sensitivities`'s formula (not its hand-derived
 /// partials).
-fn gaussian_dual(r: HigherOrderDual, v: HigherOrderDual) -> Result<HigherOrderDual> {
+fn gaussian_dual<T: DualNumber>(r: T, v: T) -> Result<T> {
     let log_term = v
         .clone()
         .scale_owned(2.0 * std::f64::consts::PI)
@@ -45,15 +47,15 @@ fn gaussian_dual(r: HigherOrderDual, v: HigherOrderDual) -> Result<HigherOrderDu
 /// dual-arithmetic mirror of `likelihood_derivatives::censored_link_derivatives`, built on the
 /// grammar's tail-stable `LogNdtr` special function (value and derivatives to fourth order, with
 /// the inverse Mills ratio in the far lower tail; issue #249).
-fn censored_link_dual(z: HigherOrderDual) -> Result<HigherOrderDual> {
+fn censored_link_dual<T: DualNumber>(z: T) -> Result<T> {
     Ok(z.special_unary_owned(SpecialUnary::LogNdtr)?
         .scale_owned(-1.0))
 }
 
 /// `d` if its value is a variance a record can be scored with, or the refusal (issue #312): the
 /// dual-number mirror of `likelihood_derivatives`'s check.
-fn positive_variance(d: HigherOrderDual, context: &str) -> Result<HigherOrderDual> {
-    crate::zero_variance::positive_variance(d.value, context)?;
+fn positive_variance<T: DualNumber>(d: T, context: &str) -> Result<T> {
+    crate::zero_variance::positive_variance(d.value(), context)?;
     Ok(d)
 }
 
@@ -61,11 +63,11 @@ fn positive_variance(d: HigherOrderDual, context: &str) -> Result<HigherOrderDua
 /// mirroring `ResidualError::variance`'s smooth (unfloored) formula exactly — `sigma_duals` is in
 /// `residual_parameter_ids` order (`[sigma_add]`, `[sigma_prop]`, or `[sigma_add, sigma_prop]`).
 /// `LogNormal` is handled directly by its callers, matching `likelihood_derivatives`'s own split.
-fn variance_dual(
+fn variance_dual<T: DualNumber>(
     residual: &ResidualError,
-    pred: &HigherOrderDual,
-    sigma_duals: &[HigherOrderDual],
-) -> Result<HigherOrderDual> {
+    pred: &T,
+    sigma_duals: &[T],
+) -> Result<T> {
     match residual {
         ResidualError::Additive { .. } => {
             Ok(sigma_duals[0].clone().multiply_owned(&sigma_duals[0]))
@@ -113,31 +115,30 @@ fn variance_dual(
 /// `nll` for an observed (continuous) record as a full `HigherOrderDual`, over whatever joint
 /// coordinate `pred` and `sigma_duals` are themselves expressed in (the caller is responsible for
 /// seeding/widening them into a shared coordinate — see `conditional_nll_joint_higher_order_derivatives`).
-pub(crate) fn observed_nll_dual(
+pub(crate) fn observed_nll_dual<T: DualNumber>(
     observation: f64,
-    pred: &HigherOrderDual,
+    pred: &T,
     residual: &ResidualError,
-    sigma_duals: &[HigherOrderDual],
-) -> Result<HigherOrderDual> {
+    sigma_duals: &[T],
+) -> Result<T> {
     let n = pred.dimension();
     match residual {
         ResidualError::LogNormal { .. } => {
-            if observation <= 0.0 || pred.value <= 0.0 {
+            if observation <= 0.0 || pred.value() <= 0.0 {
                 return Err(MantraError::Numerical(
                     "lognormal observations and predictions must be positive".into(),
                 ));
             }
             let sigma_log = &sigma_duals[0];
             let variance = sigma_log.multiply(sigma_log);
-            let u =
-                HigherOrderDual::constant(math::ln(observation), n).subtract_owned(&pred.log()?);
+            let u = T::constant(math::ln(observation), n).subtract_owned(&pred.log()?);
             let nll = gaussian_dual(u, variance)?;
-            Ok(nll.add_owned(&HigherOrderDual::constant(math::ln(observation), n)))
+            Ok(nll.add_owned(&T::constant(math::ln(observation), n)))
         }
         _ => {
             let variance =
                 positive_variance(variance_dual(residual, pred, sigma_duals)?, "nll_dual")?;
-            let r = HigherOrderDual::constant(observation, n).subtract_owned(pred);
+            let r = T::constant(observation, n).subtract_owned(pred);
             gaussian_dual(r, variance)
         }
     }
@@ -145,29 +146,29 @@ pub(crate) fn observed_nll_dual(
 
 /// `nll` for a censored (BLQ) record as a full `HigherOrderDual`, over the same shared coordinate
 /// convention as `observed_nll_dual`.
-pub(crate) fn censored_nll_dual(
+pub(crate) fn censored_nll_dual<T: DualNumber>(
     lloq: f64,
-    pred: &HigherOrderDual,
+    pred: &T,
     residual: &ResidualError,
-    sigma_duals: &[HigherOrderDual],
-) -> Result<HigherOrderDual> {
+    sigma_duals: &[T],
+) -> Result<T> {
     let n = pred.dimension();
     match residual {
         ResidualError::LogNormal { .. } => {
-            if pred.value <= 0.0 {
+            if pred.value() <= 0.0 {
                 return Err(MantraError::Numerical(
                     "lognormal prediction must be positive".into(),
                 ));
             }
             let sigma_log = &sigma_duals[0];
-            let w = HigherOrderDual::constant(math::ln(lloq), n).subtract_owned(&pred.log()?);
+            let w = T::constant(math::ln(lloq), n).subtract_owned(&pred.log()?);
             let z = w.divide_owned(sigma_log);
             censored_link_dual(z)
         }
         _ => {
             let variance =
                 positive_variance(variance_dual(residual, pred, sigma_duals)?, "nll_dual")?;
-            let w = HigherOrderDual::constant(lloq, n).subtract_owned(pred);
+            let w = T::constant(lloq, n).subtract_owned(pred);
             let s = variance.sqrt_owned()?;
             let z = w.divide_owned(&s);
             censored_link_dual(z)

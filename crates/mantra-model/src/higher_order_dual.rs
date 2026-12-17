@@ -2107,7 +2107,7 @@ fn log_in_binary_units<S: LaneScalar>(
 }
 
 /// The logarithm and its first four derivatives at `x0`, as [`DualNumber::log`] forms them.
-fn log_outer<S: LaneScalar>(x0: S) -> [S; 5] {
+pub(crate) fn log_outer<S: LaneScalar>(x0: S) -> [S; 5] {
     [
         x0.ln(),
         S::splat(1.0) / x0,

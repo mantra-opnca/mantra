@@ -332,6 +332,7 @@ fn subject_mixture_closure(
                     policy,
                     &held.precomputed,
                     Some(&held.warm_start),
+                    None,
                 ))
             })
             .collect();
