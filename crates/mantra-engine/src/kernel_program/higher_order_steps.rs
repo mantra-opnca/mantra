@@ -181,8 +181,10 @@ pub const MAX_PATHS: usize = 8;
 /// One arm: the recording it was made from, and its program.
 struct Path {
     recorded: ScalarProgram,
-    /// The shapes of the carriers the arm returns.
-    returns: Vec<HigherOrderShape>,
+    /// The shapes of the carriers the arm returns, and each one's entry count.
+    returns: Vec<(HigherOrderShape, usize)>,
+    /// How many numbers the arm writes.
+    outputs: usize,
     program: Box<dyn RunnableProgram>,
 }
 
@@ -296,6 +298,9 @@ static GENERATION: AtomicU64 = AtomicU64::new(0);
 struct Local {
     generation: u64,
     paths: HashMap<HigherOrderStep, Option<Vec<Arc<Path>>>>,
+    /// The last step's key and what the table held for it: consecutive steps of a pass mostly
+    /// share their shapes, and are matched against it without hashing.
+    last: Option<(HigherOrderStep, Option<Vec<Arc<Path>>>)>,
     /// Shapes this thread has handed an arm of to the compiling thread since the table last
     /// changed: it asks no more until it does.
     requested: HashSet<HigherOrderStep>,
@@ -321,10 +326,6 @@ pub(crate) fn advance(
     if interval.is_nan() || interval <= 0.0 {
         return None;
     }
-    let step = HigherOrderStep {
-        kernel,
-        shapes: carriers.iter().map(|carrier| carrier.shape()).collect(),
-    };
     LOCAL.with(|local| {
         let mut local = local.borrow_mut();
         let local = &mut *local;
@@ -332,19 +333,38 @@ pub(crate) fn advance(
         if local.generation != generation {
             local.paths.clear();
             local.requested.clear();
+            local.last = None;
             local.generation = generation;
         }
-        if !local.paths.contains_key(&step) {
-            let table = installed
-                .table
-                .lock()
-                .expect("no holder of the step table panics");
-            let held = (!table.closed.contains_key(&step))
-                .then(|| table.paths.get(&step).cloned().unwrap_or_default());
-            drop(table);
-            local.paths.insert(step.clone(), held);
+        let same_as_last = local.last.as_ref().is_some_and(|(step, _)| {
+            step.kernel == kernel
+                && step.shapes.len() == carriers.len()
+                && step
+                    .shapes
+                    .iter()
+                    .zip(carriers)
+                    .all(|(shape, carrier)| *shape == carrier.shape())
+        });
+        if !same_as_last {
+            let step = HigherOrderStep {
+                kernel,
+                shapes: carriers.iter().map(|carrier| carrier.shape()).collect(),
+            };
+            if !local.paths.contains_key(&step) {
+                let table = installed
+                    .table
+                    .lock()
+                    .expect("no holder of the step table panics");
+                let held = (!table.closed.contains_key(&step))
+                    .then(|| table.paths.get(&step).cloned().unwrap_or_default());
+                drop(table);
+                local.paths.insert(step.clone(), held);
+            }
+            let held = local.paths[&step].clone();
+            local.last = Some((step, held));
         }
-        let Some(paths) = &local.paths[&step] else {
+        let (step, held) = local.last.as_ref().expect("set above");
+        let Some(paths) = held else {
             ENGINE_STEPS.fetch_add(1, Ordering::Relaxed);
             CLOSED_STEPS.fetch_add(1, Ordering::Relaxed);
             return None;
@@ -356,16 +376,15 @@ pub(crate) fn advance(
             carrier.push_entries(inputs);
         }
         for path in paths.iter() {
-            let total = path.returns.iter().map(HigherOrderShape::entries).sum();
-            local.outputs.resize(total, 0.0);
+            local.outputs.resize(path.outputs, 0.0);
             if path.program.run(inputs, &mut local.outputs) {
                 let mut first = 0;
                 let out = path
                     .returns
                     .iter()
-                    .map(|shape| {
+                    .map(|(shape, entries)| {
                         let carrier = HigherOrderDual::from_entries(shape, &local.outputs[first..]);
-                        first += shape.entries();
+                        first += entries;
                         carrier
                     })
                     .collect();
@@ -386,7 +405,7 @@ pub(crate) fn advance(
                     .queue
                     .lock()
                     .expect("no holder of the compile queue panics")
-                    .send((step, inputs.clone()));
+                    .send((step.clone(), inputs.clone()));
             }
         }
         None
@@ -438,12 +457,17 @@ fn learn(installed: &Installed, step: &HigherOrderStep, inputs: &[f64]) {
         .table
         .lock()
         .expect("no holder of the step table panics");
+    let returns: Vec<(HigherOrderShape, usize)> = returns
+        .into_iter()
+        .map(|shape| (shape, shape.entries()))
+        .collect();
     table
         .paths
         .entry(step.clone())
         .or_default()
         .push(Arc::new(Path {
             recorded,
+            outputs: returns.iter().map(|(_, entries)| entries).sum(),
             returns,
             program,
         }));

@@ -84,24 +84,40 @@ fn passes() -> Vec<(String, Outcome)> {
                             scale * (1.0 + 0.37 * k as f64) * if k % 2 == 0 { 1.0 } else { -1.0 }
                         })
                         .collect();
-                    for order in [4, 3] {
-                        let pass = if order == 4 {
-                            mantra_engine::conditional_nll_joint_higher_order_derivatives(
-                                &plan,
-                                subject,
-                                &eta,
-                                GradingPolicy::Hessian,
-                                solver,
-                            )
+                    let p = plan.fixed_parameter_ids.len();
+                    let r = plan.residual_parameter_count();
+                    // Dense literals, and the graded ones a Laplace closure builds its pass
+                    // under (`laplace_literal_shapes`), whose amounts start graded.
+                    for (order, graded) in [(4, false), (3, false), (4, true), (3, true)] {
+                        let policy = if order == 4 {
+                            GradingPolicy::Hessian
                         } else {
-                            mantra_engine::conditional_nll_joint_third_order_derivatives(
-                                &plan,
-                                subject,
-                                &eta,
-                                GradingPolicy::Gradient,
-                                solver,
-                            )
+                            GradingPolicy::Gradient
                         };
+                        let literals: &[(usize, usize)] = if graded {
+                            &[(p + q, p), (p + r + q, p + r)]
+                        } else {
+                            &[]
+                        };
+                        let pass = mantra_model::with_graded_literals(policy, literals, || {
+                            if order == 4 {
+                                mantra_engine::conditional_nll_joint_higher_order_derivatives(
+                                    &plan,
+                                    subject,
+                                    &eta,
+                                    GradingPolicy::Hessian,
+                                    solver,
+                                )
+                            } else {
+                                mantra_engine::conditional_nll_joint_third_order_derivatives(
+                                    &plan,
+                                    subject,
+                                    &eta,
+                                    GradingPolicy::Gradient,
+                                    solver,
+                                )
+                            }
+                        });
                         let outcome = pass
                             .map(|jet| {
                                 let mut entries = Vec::new();
@@ -109,7 +125,10 @@ fn passes() -> Vec<(String, Outcome)> {
                                 entries.iter().map(|entry| entry.to_bits()).collect()
                             })
                             .map_err(|error| error.to_string());
-                        outcomes.push((format!("{model:?} order {order} eta {scale}"), outcome));
+                        outcomes.push((
+                            format!("{model:?} order {order} graded {graded} eta {scale}"),
+                            outcome,
+                        ));
                     }
                 }
             }
