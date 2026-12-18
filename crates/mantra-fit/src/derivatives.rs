@@ -114,7 +114,8 @@ pub(crate) enum GradientUse {
 /// error-controlled step. On the integrator, the default third/fourth-order method (`bdf`) steps
 /// on a norm over the whole augmented state, derivative slots included, so a jet of another
 /// width takes other steps and its gradient moves at the solver's tolerance (`4.6e-9` relative on
-/// the Michaelis-Menten `generic_ode` fixture). `rodas4_jet` and `tsit45_jet` (issue #434) step on
+/// the Michaelis-Menten `generic_ode` fixture). `rodas4_jet`, `tsit45_jet` (issue #434) and
+/// `vern7_jet` (issue #437) step on
 /// the primal alone (`rodas4_jet_stages`, `tsit45_jet`'s error norm), which both jets compute by the
 /// same arithmetic. A gradient-only
 /// optimizer reaches this on an integrated plan only with the full closure declared: `Auto` gives
@@ -124,7 +125,9 @@ fn steps_independent_of_jet_width(candidate: &ExecutableModelPlan, policy: &Runt
     !candidate.is_numerically_integrated(solver.backend)
         || matches!(
             solver.higher_order,
-            GenericOdeSolverMethod::Rodas4Jet | GenericOdeSolverMethod::Tsit45Jet
+            GenericOdeSolverMethod::Rodas4Jet
+                | GenericOdeSolverMethod::Tsit45Jet
+                | GenericOdeSolverMethod::Vern7Jet
         )
 }
 

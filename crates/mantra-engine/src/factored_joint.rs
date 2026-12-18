@@ -56,15 +56,17 @@ pub fn refusal(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> O
             if integrates(model, solver)
                 && !matches!(
                     solver.higher_order,
-                    GenericOdeSolverMethod::Rodas4Jet | GenericOdeSolverMethod::Tsit45Jet
+                    GenericOdeSolverMethod::Rodas4Jet
+                        | GenericOdeSolverMethod::Tsit45Jet
+                        | GenericOdeSolverMethod::Vern7Jet
                 )
             {
                 return Some(
                     "the integrator's higher-order method solves a generic_ode's third- and \
                      fourth-order system augmented by every derivative it carries, under one \
                      error control, so a pass over the individual values would take other steps; \
-                     `tsit45_jet` and `rodas4_jet` (`--generic-ode-solver-higher-order`) test the \
-                     state alone and are covered, as is the matrix exponential"
+                     `tsit45_jet`, `vern7_jet` and `rodas4_jet` (`--generic-ode-solver-higher-order`) \
+                     test the state alone and are covered, as is the matrix exponential"
                         .into(),
                 );
             }

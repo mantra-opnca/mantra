@@ -30641,6 +30641,13 @@ pub enum GenericOdeSolverMethod {
     /// solve integrates a window or an output, and with transit dosing. A stiff model exhausts
     /// its budget and fails by name; nothing falls back.
     Tsit45Jet,
+    /// Issue #437: Verner's 7(6) pair (ten stages, not first-same-as-last) over the same
+    /// physical-width jet-valued state as `Tsit45Jet`, by the same value-only step decisions, so
+    /// every order takes the same steps. It has no continuous extension: a step lands on every
+    /// output time, and a solve that reads the solution inside a step (a model event's threshold
+    /// or guard), a window or output integral, a directional solve and transit dosing are refused
+    /// by name. Fewer steps than `Tsit45Jet` at tight tolerances; a stiff model fails by name.
+    Vern7Jet,
 }
 
 /// Per-derivative-order `generic_ode` solver selection (issue #137). A single scalar is

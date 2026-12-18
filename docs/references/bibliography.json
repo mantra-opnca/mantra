@@ -6022,6 +6022,50 @@
         "checked_on": "2026-12-18",
         "pending_reason": "book not read (Chapman & Hall/CRC, ISBN 9781315372488 per Crossref; the second edition is often cited as 2016); MANTRA's code cites 'Zucchini and MacDonald' without an edition; need the pseudo-residual chapter"
       }
+    },
+    {
+      "key": "verner2010",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Verner",
+          "given": "J. H."
+        }
+      ],
+      "title": "Numerically optimal Runge-Kutta pairs with interpolants",
+      "container": "Numerical Algorithms",
+      "year": 2010,
+      "volume": "53",
+      "issue": "2-3",
+      "pages": "383-396",
+      "doi": "10.1007/s11075-009-9290-3",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "Springer article, no readable copy fetched."
+      }
+    },
+    {
+      "key": "sciml_ordinarydiffeq_verner",
+      "type": "software",
+      "authors": [
+        {
+          "family": "SciML (OrdinaryDiffEq.jl)"
+        }
+      ],
+      "title": "OrdinaryDiffEq.jl: OrdinaryDiffEqVerner/src/verner_tableaus.jl",
+      "container": "SciML (GitHub)",
+      "url": "https://github.com/SciML/OrdinaryDiffEq.jl/blob/b0c4b0f0dd1b1765c5c3b83393fdcd9efa57abff/lib/OrdinaryDiffEqVerner/src/verner_tableaus.jl",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "software_source",
+          "url": "https://raw.githubusercontent.com/SciML/OrdinaryDiffEq.jl/b0c4b0f0dd1b1765c5c3b83393fdcd9efa57abff/lib/OrdinaryDiffEqVerner/src/verner_tableaus.jl"
+        }
+      }
     }
   ]
 }

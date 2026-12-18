@@ -33,6 +33,7 @@ mod switch_jumps;
 pub use dose_events::EventScopedValues;
 mod bolus_only_lanes;
 pub mod dense;
+mod explicit_flat;
 mod first_order_lanes;
 mod generic_ode_exponential;
 pub mod group_chain_execution;

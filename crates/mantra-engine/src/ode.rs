@@ -2155,12 +2155,15 @@ fn rodas4_jet_unimplemented_order() -> MantraError {
 /// `second_order` and `higher_order`. The directional (matrix-free, issue #128) solves carry a
 /// decision's tangent of an infusion's rate and of a transit history, which the jet right-hand
 /// side does not take: they refuse it by name and fall back to nothing.
-fn tsit45_jet_directional_unsupported() -> MantraError {
-    MantraError::Unsupported(
-        "GenericOdeSolverMethod::Tsit45Jet does not run the directional (matrix-free) solves; \
-         select bdf, esdirk34, tsit45 or rodas4 for --generic-ode-solver-first-order on this path"
-            .into(),
-    )
+fn tsit45_jet_directional_unsupported(method: GenericOdeSolverMethod) -> MantraError {
+    let name = crate::tsit45_jet::ExplicitPair::of(method)
+        .map_or("GenericOdeSolverMethod::Tsit45Jet", |pair| {
+            pair.method_name()
+        });
+    MantraError::Unsupported(format!(
+        "{name} does not run the directional (matrix-free) solves; select bdf, esdirk34, tsit45 \
+         or rodas4 for --generic-ode-solver-first-order on this path"
+    ))
 }
 
 /// The absolute time a segment's right-hand-side closures add to the solver's own time: diffsol
@@ -2172,7 +2175,8 @@ fn closure_time_base(method: GenericOdeSolverMethod, segment_start: f64) -> f64 
     match method {
         GenericOdeSolverMethod::Rodas4
         | GenericOdeSolverMethod::Rodas4Jet
-        | GenericOdeSolverMethod::Tsit45Jet => 0.0,
+        | GenericOdeSolverMethod::Tsit45Jet
+        | GenericOdeSolverMethod::Vern7Jet => 0.0,
         _ => segment_start,
     }
 }
@@ -2986,25 +2990,28 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
                 .next()
                 .expect("single target produces one result")
         }
-        GenericOdeSolverMethod::Tsit45Jet => crate::tsit45_jet::drive_first_order(
-            plan,
-            &compartment_ids,
-            fixed,
-            random,
-            smooth,
-            &infusion_rates,
-            state.compartments.clone(),
-            state.time,
-            &[target],
-            rtol,
-            &tolerances.atol_for_states(&ode.compartments)?,
-            telemetry::SolveOrder::First,
-            tolerances.step_budget,
-            None,
-        )?
-        .into_iter()
-        .next()
-        .expect("single target produces one result"),
+        GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
+            crate::tsit45_jet::drive_first_order(
+                crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
+                plan,
+                &compartment_ids,
+                fixed,
+                random,
+                smooth,
+                &infusion_rates,
+                state.compartments.clone(),
+                state.time,
+                &[target],
+                rtol,
+                &tolerances.atol_for_states(&ode.compartments)?,
+                telemetry::SolveOrder::First,
+                tolerances.step_budget,
+                None,
+            )?
+            .into_iter()
+            .next()
+            .expect("single target produces one result")
+        }
     };
 
     Ok(OdeState {
@@ -3618,9 +3625,10 @@ fn solve_ode_run(
                 })
                 .collect()
         }
-        GenericOdeSolverMethod::Tsit45Jet => {
+        GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
             let abs_targets: Vec<f64> = dts.iter().map(|&dt| base_time + dt).collect();
             let raw = crate::tsit45_jet::drive_first_order(
+                crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
                 plan,
                 &compartment_ids,
                 fixed,
@@ -4051,25 +4059,28 @@ fn solve_ode_segment_value_only(
             extract(&results[0])
         }
         GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
-        GenericOdeSolverMethod::Tsit45Jet => tsit45_jet_value_run(
-            ode,
-            plan,
-            &state.compartments,
-            &state.infusion_rates,
-            fixed,
-            random,
-            smooth,
-            state.time,
-            &[target],
-            tolerances,
-            crate::model_events_detect::again(&mut watch),
-        )?
-        .into_iter()
-        .next()
-        .expect("single target produces one result")
-        .into_iter()
-        .map(|value| ForwardValue::constant(value, dimension))
-        .collect(),
+        GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
+            tsit45_jet_value_run(
+                method,
+                ode,
+                plan,
+                &state.compartments,
+                &state.infusion_rates,
+                fixed,
+                random,
+                smooth,
+                state.time,
+                &[target],
+                tolerances,
+                crate::model_events_detect::again(&mut watch),
+            )?
+            .into_iter()
+            .next()
+            .expect("single target produces one result")
+            .into_iter()
+            .map(|value| ForwardValue::constant(value, dimension))
+            .collect()
+        }
     };
 
     Ok(OdeState {
@@ -4145,10 +4156,11 @@ fn solve_ode_segment_output_integral(
         GenericOdeSolverMethod::Rodas4
             | GenericOdeSolverMethod::Rodas4Jet
             | GenericOdeSolverMethod::Tsit45Jet
+            | GenericOdeSolverMethod::Vern7Jet
     ) {
         return Err(MantraError::Unsupported(
             "ode_output_integral needs a diffsol-backed generic_ode solver (bdf, esdirk34 or \
-             tsit45); the native steppers (rodas4, rodas4_jet, tsit45_jet) have no output \
+             tsit45); the native steppers (rodas4, rodas4_jet, tsit45_jet, vern7_jet) have no output \
              integration"
                 .into(),
         ));
@@ -4270,7 +4282,8 @@ fn solve_ode_segment_output_integral(
         GenericOdeSolverMethod::Tsit45 => drive!(problem.tsit45()),
         GenericOdeSolverMethod::Rodas4
         | GenericOdeSolverMethod::Rodas4Jet
-        | GenericOdeSolverMethod::Tsit45Jet => unreachable!(),
+        | GenericOdeSolverMethod::Tsit45Jet
+        | GenericOdeSolverMethod::Vern7Jet => unreachable!(),
     };
     if !integral.is_finite() {
         return Err(MantraError::Numerical(
@@ -4642,8 +4655,9 @@ fn solve_ode_run_value_only(
             );
         }
         GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
-        GenericOdeSolverMethod::Tsit45Jet => {
+        GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
             let raw = tsit45_jet_value_run(
+                method,
                 ode,
                 plan,
                 &state.compartments,
@@ -4678,6 +4692,7 @@ fn solve_ode_run_value_only(
 /// and a value-only watcher sees each accepted step with its continuous extension.
 #[allow(clippy::too_many_arguments)]
 fn tsit45_jet_value_run(
+    method: GenericOdeSolverMethod,
     ode: &CompiledOdeComponent,
     plan: &ExecutableModelPlan,
     compartments: &[ForwardValue],
@@ -4696,6 +4711,7 @@ fn tsit45_jet_value_run(
             .collect()
     };
     let raw = crate::tsit45_jet::drive_first_order(
+        crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
         plan,
         &ode.compartments,
         &values(fixed),
@@ -7745,7 +7761,9 @@ fn solve_ode_segment_directional(
             extract(&results[0])
         }
         GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
-        GenericOdeSolverMethod::Tsit45Jet => return Err(tsit45_jet_directional_unsupported()),
+        GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
+            return Err(tsit45_jet_directional_unsupported(method))
+        }
     };
 
     Ok(OdeState {
@@ -8053,7 +8071,9 @@ fn solve_ode_run_directional(
             );
         }
         GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
-        GenericOdeSolverMethod::Tsit45Jet => return Err(tsit45_jet_directional_unsupported()),
+        GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
+            return Err(tsit45_jet_directional_unsupported(method))
+        }
     }
 
     Ok(results)
@@ -11259,25 +11279,28 @@ fn solve_ode_segment_second_order(
                 .next()
                 .expect("single target produces one result")
         }
-        GenericOdeSolverMethod::Tsit45Jet => crate::tsit45_jet::drive_second_order(
-            plan,
-            &compartment_ids,
-            fixed,
-            random,
-            smooth,
-            &infusion_rates,
-            state.compartments.clone(),
-            state.time,
-            &[target],
-            rtol,
-            &tolerances.atol_for_states(&ode.compartments)?,
-            order,
-            tolerances.step_budget,
-            None,
-        )?
-        .into_iter()
-        .next()
-        .expect("single target produces one result"),
+        GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
+            crate::tsit45_jet::drive_second_order(
+                crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
+                plan,
+                &compartment_ids,
+                fixed,
+                random,
+                smooth,
+                &infusion_rates,
+                state.compartments.clone(),
+                state.time,
+                &[target],
+                rtol,
+                &tolerances.atol_for_states(&ode.compartments)?,
+                order,
+                tolerances.step_budget,
+                None,
+            )?
+            .into_iter()
+            .next()
+            .expect("single target produces one result")
+        }
     };
 
     Ok(OdeStateSecondOrder {
@@ -11363,7 +11386,9 @@ fn solve_ode_run_second_order(
     // diffsol problem is built for them.
     if matches!(
         method,
-        GenericOdeSolverMethod::Rodas4Jet | GenericOdeSolverMethod::Tsit45Jet
+        GenericOdeSolverMethod::Rodas4Jet
+            | GenericOdeSolverMethod::Tsit45Jet
+            | GenericOdeSolverMethod::Vern7Jet
     ) {
         let at_start = targets.iter().take_while(|&&t| t == base_time).count();
         let remaining_targets = &targets[at_start..];
@@ -11386,6 +11411,7 @@ fn solve_ode_run_second_order(
             )?
         } else {
             crate::tsit45_jet::drive_second_order(
+                crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
                 plan,
                 &ode.compartments,
                 fixed,
@@ -11704,7 +11730,9 @@ fn solve_ode_run_second_order(
                     .map(|(y, &time)| extract(y, time)),
             );
         }
-        GenericOdeSolverMethod::Rodas4Jet | GenericOdeSolverMethod::Tsit45Jet => {
+        GenericOdeSolverMethod::Rodas4Jet
+        | GenericOdeSolverMethod::Tsit45Jet
+        | GenericOdeSolverMethod::Vern7Jet => {
             unreachable!("the jet steppers are driven before the packed system is built")
         }
     }
@@ -14337,24 +14365,27 @@ fn solve_ode_segment_higher_order(
                 .next()
                 .expect("single target produces one result")
         }
-        GenericOdeSolverMethod::Tsit45Jet => crate::tsit45_jet::drive_higher_order(
-            plan,
-            &compartment_ids,
-            fixed,
-            random,
-            smooth,
-            &infusion_rates,
-            state.compartments.clone(),
-            state.time,
-            &[target],
-            rtol,
-            &tolerances.atol_for_states(&ode.compartments)?,
-            telemetry::SolveOrder::Higher,
-            tolerances.step_budget,
-        )?
-        .into_iter()
-        .next()
-        .expect("single target produces one result"),
+        GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
+            crate::tsit45_jet::drive_higher_order(
+                crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
+                plan,
+                &compartment_ids,
+                fixed,
+                random,
+                smooth,
+                &infusion_rates,
+                state.compartments.clone(),
+                state.time,
+                &[target],
+                rtol,
+                &tolerances.atol_for_states(&ode.compartments)?,
+                telemetry::SolveOrder::Higher,
+                tolerances.step_budget,
+            )?
+            .into_iter()
+            .next()
+            .expect("single target produces one result")
+        }
     };
 
     Ok(OdeStateHigherOrder {
@@ -14435,7 +14466,9 @@ fn solve_ode_run_higher_order(
     // right-hand-side closure or diffsol problem is built for them.
     if matches!(
         method,
-        GenericOdeSolverMethod::Rodas4Jet | GenericOdeSolverMethod::Tsit45Jet
+        GenericOdeSolverMethod::Rodas4Jet
+            | GenericOdeSolverMethod::Tsit45Jet
+            | GenericOdeSolverMethod::Vern7Jet
     ) {
         let at_start = targets.iter().take_while(|&&t| t == base_time).count();
         let remaining_targets = &targets[at_start..];
@@ -14458,6 +14491,7 @@ fn solve_ode_run_higher_order(
             )?
         } else {
             crate::tsit45_jet::drive_higher_order(
+                crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
                 plan,
                 &ode.compartments,
                 fixed,
@@ -14778,7 +14812,9 @@ fn solve_ode_run_higher_order(
                     .map(|(y, &time)| extract(y, time)),
             );
         }
-        GenericOdeSolverMethod::Rodas4Jet | GenericOdeSolverMethod::Tsit45Jet => {
+        GenericOdeSolverMethod::Rodas4Jet
+        | GenericOdeSolverMethod::Tsit45Jet
+        | GenericOdeSolverMethod::Vern7Jet => {
             unreachable!("the jet steppers are driven before the packed system is built")
         }
     }

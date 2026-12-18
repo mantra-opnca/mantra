@@ -2086,6 +2086,24 @@ fn rising_amount(t: f64, eta_k: f64) -> f64 {
     value
 }
 
+/// `vern7_jet` (issue #437) has no continuous extension, so a threshold located inside a step is
+/// refused by name at the value-only solve, never stepped past.
+#[test]
+fn vern7_jet_refuses_a_threshold_by_name() {
+    let plan = compile(TWO_COMPARTMENT);
+    let policy = GenericOdeSolverPolicy {
+        value_only: mantra_model::GenericOdeSolverMethod::Vern7Jet,
+        ..integrator()
+    };
+    let error = simulate_subject(&plan, &two_compartment_subject(), &[0.1, 0.1], policy)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("Vern7Jet") && error.contains("continuous extension"),
+        "{error}"
+    );
+}
+
 #[test]
 fn a_rising_threshold_is_located_and_its_derivatives_are_exact() {
     let plan = compile(TWO_COMPARTMENT);

@@ -61,7 +61,10 @@ crates/
                        `factored_joint` (#434): the declared factored joint pass, its refusals by
                        name (`refusal`) and its composition through the individual values;
                        `tsit45_jet` (#434): the declared explicit Tsitouras 5(4) stepper over the
-                       physical jets, every step decided by the state's value alone
+                       physical jets, every step decided by the state's value alone, and its
+                       entry points for `vern7_jet` (#437); `explicit_flat` (#437): the explicit
+                       pairs' drive over the jets' flat entries (the carrier drive's bits where a
+                       recorded program is in force) and the Verner 7(6) tableau
   mantra-kernel-jit    optional (#425, research): recorded scalar programs compiled by Cranelift
                        (`CompiledProgram`, the `Cranelift` back end of the engine's kernel programs),
                        held to the interpreter's bits. The only crate with a code generator among its

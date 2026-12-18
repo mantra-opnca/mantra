@@ -4431,6 +4431,52 @@
       ]
     },
     {
+      "method": "vern7-jet",
+      "name": "GenericOdeSolverMethod::Vern7Jet",
+      "title": "Verner 7(6) on the derivative jets",
+      "surfaces": [
+        {
+          "command": "mantra",
+          "flag": "--generic-ode-solver-value-only",
+          "value": "vern7_jet"
+        },
+        {
+          "command": "mantra",
+          "flag": "--generic-ode-solver-first-order",
+          "value": "vern7_jet"
+        },
+        {
+          "command": "mantra",
+          "flag": "--generic-ode-solver-second-order",
+          "value": "vern7_jet"
+        },
+        {
+          "command": "mantra",
+          "flag": "--generic-ode-solver-higher-order",
+          "value": "vern7_jet"
+        }
+      ],
+      "doc": "docs/architecture.md",
+      "variant": "MANTRA's own construction (issue #437, `explicit_flat.rs`): Verner's most efficient 7(6) pair stepped over the state's jets held as flat entries, every decision (error test, starting step, budget) taken on the value alone, so every derivative order takes the same steps; the derivative slots are not error-controlled. The pair's own interpolant is not used: a step lands on every output time, and a solve that reads inside a step is refused. Controller bounds as `tsit45_jet`.",
+      "credits": [
+        {
+          "key": "verner2010",
+          "role": "origin",
+          "claim": "Source of the 7(6) pair whose coefficients the jet stepper holds.",
+          "status": "pending",
+          "pending_reason": "Springer article, no readable copy fetched."
+        },
+        {
+          "key": "sciml_ordinarydiffeq_verner",
+          "role": "software_precedent",
+          "claim": "OrdinaryDiffEq.jl's `Vern7Tableau` holds the same 58 nonzero coefficients (c2 = 0.005, a031 = -1.07679012345679, b1 = 0.04715561848627222, btilde10 = -0.02029518466335628), compared entry by entry against MANTRA's.",
+          "locator": "lib/OrdinaryDiffEqVerner/src/verner_tableaus.jl, `Vern7Tableau(::Type{T}, ::Type{T2}) where {T <: CompiledFloats, ...}` (commit b0c4b0f0dd1b)",
+          "quote": "a031 = convert(T, -1.07679012345679)",
+          "status": "verified"
+        }
+      ]
+    },
+    {
       "method": "ode-auto",
       "name": "GenericOdeSolverMethod::Auto",
       "title": "Automatic generic_ode solver choice",

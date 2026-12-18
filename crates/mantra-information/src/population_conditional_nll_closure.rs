@@ -4336,13 +4336,15 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_network_forward(
     // decision 2026-11-23): its Newton matrix is the physical state's width in jet arithmetic,
     // where the widened `bdf` system's Jacobian grows with the square of the weights (measured
     // slope 1.64 against 1.05 from 67 to 981 weights), and its step decisions read primal values
-    // only, so the gradient is exact for its own steps. A declared `tsit45_jet` (issue #434) is
-    // the other jet stepper whose steps read the primal alone, and is kept.
+    // only, so the gradient is exact for its own steps. A declared `tsit45_jet` (issue #434) or
+    // `vern7_jet` (issue #437) is another jet stepper whose steps read the primal alone, and is
+    // kept.
     let jet_stepper;
     let policy = if matches!(
         policy.generic_ode_solver.higher_order,
         mantra_model::GenericOdeSolverMethod::Rodas4Jet
             | mantra_model::GenericOdeSolverMethod::Tsit45Jet
+            | mantra_model::GenericOdeSolverMethod::Vern7Jet
     ) {
         policy
     } else {

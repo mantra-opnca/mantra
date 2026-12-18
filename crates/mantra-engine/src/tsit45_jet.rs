@@ -28,6 +28,7 @@ use mantra_model::{
 };
 use mantra_types::{math, MantraError, OdeSolverFailureKind, Result, SemanticId};
 
+use crate::explicit_flat::{ExplicitTableau, FlatJet, FlatOutcome, FlatRhs};
 use crate::kernel_program::tape_program::TapeProgram;
 use crate::rodas4::MIN_RELATIVE_STEP;
 use crate::rodas4_jet::{
@@ -138,6 +139,19 @@ static TSIT5: LazyLock<Tableau> = LazyLock::new(|| {
     Tableau { c, a, d, beta }
 });
 
+/// The tableau as [`crate::explicit_flat`]'s drive steps it: the same numbers.
+static TSIT5_FLAT: LazyLock<ExplicitTableau> = LazyLock::new(|| ExplicitTableau {
+    stages: STAGES,
+    c: TSIT5.c.to_vec(),
+    a: (0..STAGES).map(|i| TSIT5.a[i][..i].to_vec()).collect(),
+    b: TSIT5.a[STAGES - 1][..STAGES - 1].to_vec(),
+    first_same_as_last: true,
+    d: TSIT5.d.to_vec(),
+    error_exponent: ERROR_EXPONENT,
+    beta: Some(TSIT5.beta.iter().map(|row| row.to_vec()).collect()),
+    name: "tsit45_jet",
+});
+
 /// `y + sum_j (h w_j) k_j` over the stages whose weight is not zero, in stage order.
 fn combine<T: DualNumber>(y: &[T], stages: &[Vec<T>], weights: &[f64], h: f64) -> Vec<T> {
     let mut out = Vec::new();
@@ -241,13 +255,41 @@ fn error_norm<T: DualNumber>(
     (sum_sq / n as f64).sqrt()
 }
 
+/// The explicit pair a jet drive steps (issue #437): `Tsit45Jet`'s Tsitouras 5(4), or
+/// `Vern7Jet`'s Verner 7(6), which has no carrier drive of its own and runs over entries only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ExplicitPair {
+    Tsit5,
+    Vern7,
+}
+
+impl ExplicitPair {
+    /// The pair of an explicit jet method; `None` for every other method.
+    pub(crate) fn of(method: mantra_model::GenericOdeSolverMethod) -> Option<Self> {
+        use mantra_model::GenericOdeSolverMethod as M;
+        match method {
+            M::Tsit45Jet => Some(Self::Tsit5),
+            M::Vern7Jet => Some(Self::Vern7),
+            M::Bdf | M::Auto | M::Tsit45 | M::Esdirk34 | M::Rodas4 | M::Rodas4Jet => None,
+        }
+    }
+
+    pub(crate) fn method_name(self) -> &'static str {
+        match self {
+            Self::Tsit5 => "GenericOdeSolverMethod::Tsit45Jet",
+            Self::Vern7 => "GenericOdeSolverMethod::Vern7Jet",
+        }
+    }
+}
+
 /// Advances a physical-width jet-valued state from `y0` at `base_time` through every one of
 /// `targets` (absolute, ascending, none before `base_time`), one state per target. Its signature
 /// is [`crate::rodas4_jet::drive_rodas4_jet_run`]'s with the value-only solve's watcher: `dense`,
 /// when given, is shown every accepted step with its continuous extension (the segment's `begin`
 /// is the caller's).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn drive_tsit45_jet_run<T: DualNumber>(
+pub(crate) fn drive_tsit45_jet_run<T: FlatJet>(
+    pair: ExplicitPair,
     plan: &ExecutableModelPlan,
     compartments: &[SemanticId],
     fixed: &BTreeMap<SemanticId, T>,
@@ -263,6 +305,26 @@ pub(crate) fn drive_tsit45_jet_run<T: DualNumber>(
     budget: usize,
     dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<Vec<Vec<T>>> {
+    if pair == ExplicitPair::Vern7 {
+        return drive_flat_first(
+            pair,
+            plan,
+            compartments,
+            fixed,
+            random,
+            continuous,
+            infusion_rates,
+            y0,
+            base_time,
+            targets,
+            rtol,
+            atol,
+            solve_order,
+            budget,
+            dense,
+            None,
+        );
+    }
     drive_with_program(
         plan,
         compartments,
@@ -321,11 +383,7 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
     }
     let t_stop = *targets.last().expect("non-empty targets");
     let n = compartments.len();
-    let dimension = fixed
-        .values()
-        .chain(random.values())
-        .next()
-        .map_or(0, DualNumber::dimension);
+    let dimension = crate::rodas4_jet::jet_dimension(&y0, fixed, random);
     let fixed_at_start;
     let fixed = if continuous.is_empty() {
         fixed
@@ -549,11 +607,205 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
     result
 }
 
+/// [`drive_with_program`], over the state's entries where the right-hand side's recorded program
+/// is in force and no leaf varies in time (`crate::explicit_flat`, issue #437): the same steps
+/// and the same bits, with every stage combination a loop over contiguous entries. Where a
+/// derivative takes another layout than the state's, the carrier drive solves from the start.
+#[allow(clippy::too_many_arguments)]
+fn drive_flat_first<T: FlatJet>(
+    pair: ExplicitPair,
+    plan: &ExecutableModelPlan,
+    compartments: &[SemanticId],
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+    continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    infusion_rates: &[f64],
+    y0: Vec<T>,
+    base_time: f64,
+    targets: &[f64],
+    rtol: f64,
+    atol: &[f64],
+    solve_order: telemetry::SolveOrder,
+    budget: usize,
+    mut dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
+    mut program: Option<Box<dyn RhsProgram<T>>>,
+) -> Result<Vec<Vec<T>>> {
+    let transit = matches!(
+        &plan.kernel,
+        mantra_model::CompiledComponent::GenericOde(ode)
+            if matches!(ode.dosing, mantra_model::CompiledGenericOdeDosing::Transit { .. })
+    );
+    if pair == ExplicitPair::Vern7 {
+        return drive_vern7(
+            plan,
+            compartments,
+            fixed,
+            random,
+            continuous,
+            infusion_rates,
+            &y0,
+            base_time,
+            targets,
+            rtol,
+            atol,
+            solve_order,
+            budget,
+            dense.is_some(),
+            transit,
+            program,
+        );
+    }
+    if program.is_some() && continuous.is_empty() && !targets.is_empty() && !transit {
+        let dimension = crate::rodas4_jet::jet_dimension(&y0, fixed, random);
+        if let Some(leaves) = JetRhsLeaves::resolve(plan, compartments, fixed, random, continuous) {
+            let leaves = leaves.with_program(program.take());
+            if leaves.takes_entries() {
+                let problem = FlatRhs {
+                    plan,
+                    compartments,
+                    fixed,
+                    random,
+                    continuous,
+                    leaves: Some(&leaves),
+                    infusion_rates,
+                    dimension,
+                };
+                match crate::explicit_flat::drive(
+                    &TSIT5_FLAT,
+                    &problem,
+                    &y0,
+                    base_time,
+                    targets,
+                    rtol,
+                    atol,
+                    solve_order,
+                    budget,
+                    dense.as_mut().map(|watch| &mut **watch as _),
+                ) {
+                    FlatOutcome::Solved(result) => return result,
+                    FlatOutcome::OtherShape => {}
+                }
+            }
+            program = leaves.into_program();
+        }
+    }
+    drive_with_program(
+        plan,
+        compartments,
+        fixed,
+        random,
+        continuous,
+        infusion_rates,
+        y0,
+        base_time,
+        targets,
+        rtol,
+        atol,
+        solve_order,
+        budget,
+        dense,
+        program,
+    )
+}
+
+/// `Vern7Jet`'s drive (issue #437): the flat drive under Verner's pair, every right-hand side by
+/// the recorded program where one is in force and the carriers' walk otherwise. Refused by name:
+/// a dense watcher (the pair has no continuous extension), transit dosing (the jet right-hand side
+/// carries no transit input), and a derivative whose layout differs from the state's.
+#[allow(clippy::too_many_arguments)]
+fn drive_vern7<T: FlatJet>(
+    plan: &ExecutableModelPlan,
+    compartments: &[SemanticId],
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+    continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    infusion_rates: &[f64],
+    y0: &[T],
+    base_time: f64,
+    targets: &[f64],
+    rtol: f64,
+    atol: &[f64],
+    solve_order: telemetry::SolveOrder,
+    budget: usize,
+    dense: bool,
+    transit: bool,
+    program: Option<Box<dyn RhsProgram<T>>>,
+) -> Result<Vec<Vec<T>>> {
+    if targets.is_empty() {
+        return Ok(Vec::new());
+    }
+    if transit {
+        return Err(MantraError::Unsupported(
+            "GenericOdeSolverMethod::Vern7Jet does not support transit dosing: its jet \
+right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instead"
+                .into(),
+        ));
+    }
+    if dense {
+        return Err(MantraError::Unsupported(
+            "GenericOdeSolverMethod::Vern7Jet has no continuous extension, so it cannot locate a \
+model event's threshold or decide a guard inside a step; select tsit45_jet or bdf for the \
+value-only solve of a plan with model events"
+                .into(),
+        ));
+    }
+    let dimension = crate::rodas4_jet::jet_dimension(y0, fixed, random);
+    // A leaf that varies in time enters the maps at the solve's start, as the carrier drive has it;
+    // the leaves read it at each stage's time.
+    let fixed_at_start;
+    let fixed = if continuous.is_empty() {
+        fixed
+    } else {
+        let mut map = fixed.clone();
+        for (id, interpolator) in continuous {
+            map.insert(
+                id.clone(),
+                T::constant(interpolator.value_at(base_time), dimension),
+            );
+        }
+        fixed_at_start = map;
+        &fixed_at_start
+    };
+    let leaves = JetRhsLeaves::resolve(plan, compartments, fixed, random, continuous)
+        .map(|leaves| leaves.with_program(program));
+    let problem = FlatRhs {
+        plan,
+        compartments,
+        fixed,
+        random,
+        continuous,
+        leaves: leaves.as_ref(),
+        infusion_rates,
+        dimension,
+    };
+    match crate::explicit_flat::drive(
+        &crate::explicit_flat::VERN7,
+        &problem,
+        y0,
+        base_time,
+        targets,
+        rtol,
+        atol,
+        solve_order,
+        budget,
+        None,
+    ) {
+        FlatOutcome::Solved(result) => result,
+        FlatOutcome::OtherShape => Err(MantraError::Unsupported(
+            "GenericOdeSolverMethod::Vern7Jet steps the state's jets as one layout of entries, and \
+this right-hand side returns derivatives of another (a third- or fourth-order carrier whose \
+gradings differ from the state's); select tsit45_jet or bdf for this order"
+                .into(),
+        )),
+    }
+}
+
 /// The third- and fourth-order drive, with the right-hand-side tape's compiled program over the
 /// carrier where one is installed (`kernel_program::higher_order_tapes`, the `mantra` binary),
 /// the walk's bits wherever its guards hold.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn drive_higher_order(
+    pair: ExplicitPair,
     plan: &ExecutableModelPlan,
     compartments: &[SemanticId],
     fixed: &BTreeMap<SemanticId, mantra_model::HigherOrderDual>,
@@ -570,7 +822,8 @@ pub(crate) fn drive_higher_order(
 ) -> Result<Vec<Vec<mantra_model::HigherOrderDual>>> {
     let program = HigherOrderProgram::for_plan(plan, fixed, random, continuous)
         .map(|program| -> Box<dyn RhsProgram<_>> { Box::new(program) });
-    drive_with_program(
+    drive_flat_first(
+        pair,
         plan,
         compartments,
         fixed,
@@ -596,7 +849,8 @@ pub(crate) fn drive_higher_order(
 /// recorded program over `F` (issue #425), where one is in force (the `mantra` binary), the walk's
 /// bits wherever its guards hold.
 #[allow(clippy::too_many_arguments)]
-fn drive_converted<T: DualNumber, F: DualNumber + FlatCarrier<f64> + 'static>(
+fn drive_converted<T: DualNumber, F: FlatJet + FlatCarrier<f64> + 'static>(
+    pair: ExplicitPair,
     to: impl Fn(&T) -> F,
     back: impl Fn(&F) -> T,
     program: Option<TapeProgram>,
@@ -628,7 +882,8 @@ fn drive_converted<T: DualNumber, F: DualNumber + FlatCarrier<f64> + 'static>(
             head: None,
         })
     });
-    let raw = drive_with_program(
+    let raw = drive_flat_first(
+        pair,
         plan,
         compartments,
         &convert(fixed),
@@ -669,6 +924,7 @@ macro_rules! stack_entry {
         $(#[$doc])*
         #[allow(clippy::too_many_arguments)]
         pub(crate) fn $name(
+            pair: ExplicitPair,
             plan: &ExecutableModelPlan,
             compartments: &[SemanticId],
             fixed: &BTreeMap<SemanticId, $heap>,
@@ -686,12 +942,12 @@ macro_rules! stack_entry {
         ) -> Result<Vec<Vec<$heap>>> {
             match shared_width(fixed.values().chain(random.values()).chain(&y0), $width) {
                 $(Some($n) => drive_converted::<$heap, $stack>(
-                    $to, $back, $program(plan, $n), plan, compartments, fixed, random,
+                    pair, $to, $back, $program(plan, $n), plan, compartments, fixed, random,
                     continuous, infusion_rates, y0, base_time, targets, rtol, atol, solve_order,
                     budget, dense,
                 ),)*
                 _ => drive_tsit45_jet_run(
-                    plan, compartments, fixed, random, continuous, infusion_rates, y0, base_time,
+                    pair, plan, compartments, fixed, random, continuous, infusion_rates, y0, base_time,
                     targets, rtol, atol, solve_order, budget, dense,
                 ),
             }
@@ -786,6 +1042,7 @@ mod tests {
         let programs = crate::kernel_program::tape_program::TapePrograms::new(std::sync::Arc::new(
             crate::kernel_program::compiled::Interpreter,
         ));
+        let flat_before = crate::explicit_flat::flat_solves();
         for width in [0, 1, 3, 8, 9] {
             let directions: Vec<Vec<f64>> = (0..width)
                 .map(|k| {
@@ -799,6 +1056,7 @@ mod tests {
                 let order = telemetry::SolveOrder::First;
                 if stack {
                     drive_first_order(
+                        ExplicitPair::Tsit5,
                         &plan,
                         &compartments,
                         &fixed,
@@ -816,6 +1074,7 @@ mod tests {
                     )
                 } else {
                     drive_tsit45_jet_run(
+                        ExplicitPair::Tsit5,
                         &plan,
                         &compartments,
                         &fixed,
@@ -868,6 +1127,7 @@ mod tests {
                 let order = telemetry::SolveOrder::Second;
                 if stack {
                     drive_second_order(
+                        ExplicitPair::Tsit5,
                         &plan,
                         &compartments,
                         &fixed,
@@ -885,6 +1145,7 @@ mod tests {
                     )
                 } else {
                     drive_tsit45_jet_run(
+                        ExplicitPair::Tsit5,
                         &plan,
                         &compartments,
                         &fixed,
@@ -918,5 +1179,9 @@ mod tests {
         let statistics = programs.statistics();
         assert!(statistics.in_program > 1000, "{statistics:?}");
         assert!(statistics.second_order_in_program > 100, "{statistics:?}");
+        // The programs' solves ran over entries (issue #437), at every width a stack carrier takes
+        // (four first-order, three second-order): the stack drive above compared the drive over
+        // entries with the heap carriers' drive.
+        assert!(crate::explicit_flat::flat_solves() >= flat_before + 7);
     }
 }

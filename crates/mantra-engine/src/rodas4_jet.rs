@@ -90,6 +90,33 @@ pub(crate) trait RhsProgram<T> {
         scratch: &mut Vec<T>,
         held: bool,
     ) -> bool;
+
+    /// [`Self::run`] at a state given as entries (issue #437): `state` holds every state leaf's
+    /// entries, in the tape's state-leaf order, each leaf of the carrier `shape` names. What the
+    /// program wrote, each compartment's derivative entries in compartment order, or why the
+    /// caller must walk the tape.
+    fn run_entries(
+        &mut self,
+        plan: &ExecutableModelPlan,
+        fixed: &[T],
+        random: &[T],
+        state: &[f64],
+        shape: &<T as crate::explicit_flat::FlatJet>::Shape,
+        held: bool,
+    ) -> EntriesRun<'_>
+    where
+        T: crate::explicit_flat::FlatJet;
+}
+
+/// What [`RhsProgram::run_entries`] gives (issue #437).
+pub(crate) enum EntriesRun<'a> {
+    /// No program answered: the caller walks the tape.
+    Walk,
+    /// A program answered, writing compartments' derivatives of another shape than the state's
+    /// (a carrier the flat drive does not hold): the caller drives the carriers instead.
+    OtherShape,
+    /// Each compartment's derivative entries, one after another in compartment order.
+    Entries(&'a [f64]),
 }
 
 /// A right-hand-side tape's recorded program over a fixed-width carrier `T`
@@ -149,6 +176,41 @@ impl<T: DualNumber> RhsProgram<T> for LeafProgram<T> {
             scratch[slot] = from(output);
         }
         true
+    }
+
+    fn run_entries(
+        &mut self,
+        plan: &ExecutableModelPlan,
+        fixed: &[T],
+        random: &[T],
+        state: &[f64],
+        _shape: &<T as crate::explicit_flat::FlatJet>::Shape,
+        held: bool,
+    ) -> EntriesRun<'_>
+    where
+        T: crate::explicit_flat::FlatJet,
+    {
+        let Self {
+            program,
+            push,
+            head,
+            ..
+        } = self;
+        match *head {
+            Some(head) if held => program.inputs.truncate(head),
+            _ => {
+                program.inputs.clear();
+                for leaf in fixed.iter().chain(random) {
+                    push(leaf, &mut program.inputs);
+                }
+                *head = Some(program.inputs.len());
+            }
+        }
+        program.inputs.extend_from_slice(state);
+        if !program.run(plan) {
+            return EntriesRun::Walk;
+        }
+        EntriesRun::Entries(&program.outputs)
     }
 }
 
@@ -218,6 +280,24 @@ impl RhsProgram<mantra_model::HigherOrderDual> for HigherOrderProgram {
             scratch[slot].clone_from(derivative);
         }
         true
+    }
+
+    fn run_entries(
+        &mut self,
+        _plan: &ExecutableModelPlan,
+        _fixed: &[mantra_model::HigherOrderDual],
+        _random: &[mantra_model::HigherOrderDual],
+        state: &[f64],
+        shape: &mantra_model::HigherOrderShape,
+        _held: bool,
+    ) -> EntriesRun<'_> {
+        match self.tape.run_entries(state, *shape) {
+            None => EntriesRun::Walk,
+            Some((_, returns)) if returns.iter().any(|(returned, _)| returned != shape) => {
+                EntriesRun::OtherShape
+            }
+            Some((entries, _)) => EntriesRun::Entries(entries),
+        }
     }
 }
 
@@ -310,6 +390,11 @@ impl<T: DualNumber> JetRhsLeaves<T> {
         self
     }
 
+    /// The recorded program these leaves held.
+    pub(crate) fn into_program(self) -> Option<Box<dyn RhsProgram<T>>> {
+        self.program.map(std::cell::RefCell::into_inner)
+    }
+
     /// The tape at these leaves and the state `state` (in the tape's leaf order) by its recorded
     /// program, written where the walk writes it; `false` where the walk must run.
     fn run_in_program(
@@ -334,6 +419,18 @@ impl<T: DualNumber> JetRhsLeaves<T> {
     /// Walks the tape at state `y`; the bits of [`ExecutableModelPlan::ode_tape_forward`] on the
     /// maps these leaves were resolved from, whether its recorded program or the walk ran.
     fn forward(&self, plan: &ExecutableModelPlan, y: &[T], t: f64, scratch: &mut Vec<T>) -> bool {
+        self.forward_from(plan, y, t, scratch, true)
+    }
+
+    /// [`Self::forward`], trying the recorded program first only where `try_program`.
+    fn forward_from(
+        &self,
+        plan: &ExecutableModelPlan,
+        y: &[T],
+        t: f64,
+        scratch: &mut Vec<T>,
+        try_program: bool,
+    ) -> bool {
         let timed;
         let fixed = if self.continuous.is_empty() {
             &self.fixed
@@ -346,7 +443,7 @@ impl<T: DualNumber> JetRhsLeaves<T> {
             timed = values;
             &timed
         };
-        if self.program.is_some() {
+        if try_program && self.program.is_some() {
             let in_program = if self.state_compartment.is_empty() {
                 self.run_in_program(plan, fixed, y, scratch)
             } else {
@@ -384,6 +481,106 @@ impl<T: DualNumber> JetRhsLeaves<T> {
             crate::step_trace::record_tape_evaluation(y.iter().map(DualNumber::value), !ok);
         }
         ok
+    }
+}
+
+/// The number of coordinates a drive's constants carry (a failed evaluation's NaN, an infusion's
+/// rate): the state's, which every stage is summed into, and the leaves' only for a state with no
+/// compartment. A tape that reads no fixed or random leaf (a hidden Markov chain's states, #437)
+/// has none to read it from.
+pub(crate) fn jet_dimension<T: DualNumber>(
+    y0: &[T],
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+) -> usize {
+    y0.iter()
+        .chain(fixed.values())
+        .chain(random.values())
+        .next()
+        .map_or(0, DualNumber::dimension)
+}
+
+/// What [`JetRhsLeaves::forward_entries`] did (issue #437).
+pub(crate) enum EntriesForward {
+    /// The recorded program wrote every compartment's derivative entries.
+    Written,
+    /// No program answered: the caller walks the tape on carriers.
+    Walk,
+    /// The program's derivatives are of another shape than the state's.
+    OtherShape,
+}
+
+impl<T: crate::explicit_flat::FlatJet> JetRhsLeaves<T> {
+    /// Whether the drive over entries (`crate::explicit_flat`) can take its right-hand side from
+    /// these leaves: a recorded program is in force and no leaf varies in time.
+    pub(crate) fn takes_entries(&self) -> bool {
+        self.program.is_some() && self.continuous.is_empty()
+    }
+
+    /// The tape at the state whose compartments' entries are `y` (compartment order, `entries`
+    /// per compartment, every one of carrier shape `shape`) by its recorded program, each
+    /// compartment's derivative entries written into `out` in compartment order: the entries of
+    /// what [`Self::forward`] writes where its program answers. `permuted` is a buffer for the
+    /// state in the tape's leaf order where it is not the compartments'.
+    pub(crate) fn forward_entries(
+        &self,
+        plan: &ExecutableModelPlan,
+        y: &[f64],
+        entries: usize,
+        shape: &T::Shape,
+        permuted: &mut Vec<f64>,
+        out: &mut [f64],
+    ) -> EntriesForward {
+        let Some(program) = self.program.as_ref() else {
+            return EntriesForward::Walk;
+        };
+        let state = if self.state_compartment.is_empty() {
+            y
+        } else {
+            permuted.clear();
+            for &compartment in &self.state_compartment {
+                permuted.extend_from_slice(&y[compartment * entries..(compartment + 1) * entries]);
+            }
+            permuted.as_slice()
+        };
+        let mut program = program.borrow_mut();
+        match program.run_entries(plan, &self.fixed, &self.random, state, shape, true) {
+            EntriesRun::Walk => EntriesForward::Walk,
+            EntriesRun::OtherShape => EntriesForward::OtherShape,
+            EntriesRun::Entries(written) => {
+                if written.len() != out.len() {
+                    return EntriesForward::OtherShape;
+                }
+                out.copy_from_slice(written);
+                EntriesForward::Written
+            }
+        }
+    }
+
+    /// [`evaluate_jet_rhs_into`] with the tape walked, never its program (which the caller has
+    /// asked already).
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn walk_into(
+        &self,
+        plan: &ExecutableModelPlan,
+        compartments: &[SemanticId],
+        scratch: &mut Vec<T>,
+        infusion_rates: &[f64],
+        dimension: usize,
+        y: &[T],
+        t: f64,
+        out: &mut Vec<T>,
+    ) {
+        let ok = self.forward_from(plan, y, t, scratch, false);
+        write_rhs_outputs(
+            plan,
+            compartments,
+            ok,
+            scratch,
+            infusion_rates,
+            dimension,
+            out,
+        );
     }
 }
 
@@ -459,6 +656,29 @@ pub(crate) fn evaluate_jet_rhs_into<T: DualNumber>(
             crate::ode::tape_forward(plan, &timed, random, &state_map, scratch).is_ok()
         }
     };
+    write_rhs_outputs(
+        plan,
+        compartments,
+        ok,
+        scratch,
+        infusion_rates,
+        dimension,
+        out,
+    );
+}
+
+/// Each compartment's derivative from a tape evaluation that did (`ok`) or did not complete,
+/// with the constant inflow of an active finite-duration dose: [`evaluate_jet_rhs_into`]'s
+/// outputs.
+fn write_rhs_outputs<T: DualNumber>(
+    plan: &ExecutableModelPlan,
+    compartments: &[SemanticId],
+    ok: bool,
+    scratch: &[T],
+    infusion_rates: &[f64],
+    dimension: usize,
+    out: &mut Vec<T>,
+) {
     out.truncate(compartments.len());
     for i in 0..compartments.len() {
         let derivative = if ok {
@@ -947,7 +1167,7 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
     }
     let t_stop = *targets.last().expect("non-empty targets");
     let n = compartments.len();
-    let dimension = fixed.values().next().map_or(0, DualNumber::dimension);
+    let dimension = jet_dimension(&y0, fixed, random);
     // A right-hand side that reads the event time or a smooth covariate (issue #303) is evaluated
     // at each stage's absolute time, with the `f_t` term.
     let non_autonomous = !continuous.is_empty();

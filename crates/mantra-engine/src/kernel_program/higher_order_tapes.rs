@@ -39,6 +39,10 @@ struct TapeKey {
     literals: LiteralShapes,
 }
 
+/// What [`HigherOrderTape::run_entries`] answers: each compartment's derivative entries, one
+/// after another, and the shape and entry count of each.
+pub(crate) type EntriesAnswer<'a> = (&'a [f64], &'a [(HigherOrderShape, usize)]);
+
 /// One branch: the recording it was made from, and its program.
 struct Path {
     recorded: ScalarProgram,
@@ -200,6 +204,10 @@ pub(crate) struct HigherOrderTape {
     paths: Option<Vec<Arc<Path>>>,
     /// Whether this closure has handed a branch of its key over since `paths` was read.
     requested: bool,
+    /// The state leaves' shapes of the call being answered, kept across calls.
+    state_shapes: Vec<HigherOrderShape>,
+    /// The path that answered the last [`Self::run_entries`].
+    last: Option<Arc<Path>>,
 }
 
 impl HigherOrderTape {
@@ -240,6 +248,8 @@ impl HigherOrderTape {
             generation: u64::MAX,
             paths: None,
             requested: false,
+            state_shapes: Vec::new(),
+            last: None,
         })
     }
 
@@ -253,17 +263,80 @@ impl HigherOrderTape {
         for id in &self.state_ids {
             state.get(id)?.push_entries(&mut self.inputs);
         }
-        let key_holds = self.key.as_ref().is_some_and(|key| {
-            key.shapes[self.head_shapes.len()..]
+        let mut shapes = std::mem::take(&mut self.state_shapes);
+        shapes.clear();
+        for id in &self.state_ids {
+            match state.get(id) {
+                Some(leaf) => shapes.push(leaf.shape()),
+                None => {
+                    self.state_shapes = shapes;
+                    return None;
+                }
+            }
+        }
+        let path = self.run_inputs(&shapes);
+        self.state_shapes = shapes;
+        let path = path?;
+        let fits = self.carriers.len() == path.returns.len()
+            && self
+                .carriers
                 .iter()
-                .zip(&self.state_ids)
-                .all(|(shape, id)| state.get(id).is_some_and(|leaf| leaf.shape() == *shape))
-        });
+                .zip(&path.returns)
+                .all(|(carrier, (shape, _))| carrier.shape() == *shape);
+        let mut first = 0;
+        if fits {
+            for (carrier, (_, entries)) in self.carriers.iter_mut().zip(&path.returns) {
+                carrier.set_entries(&self.outputs[first..]);
+                first += entries;
+            }
+        } else {
+            self.carriers = path
+                .returns
+                .iter()
+                .map(|(shape, entries)| {
+                    let carrier = HigherOrderDual::from_entries(shape, &self.outputs[first..]);
+                    first += entries;
+                    carrier
+                })
+                .collect();
+        }
+        Some(&self.carriers)
+    }
+
+    /// [`Self::run`] at a state given as entries (issue #437): every state leaf of shape `shape`,
+    /// their entries `state` in the tape's state-leaf order. Each compartment's derivative entries,
+    /// one after another, with the shape and entry count of each, by a program that holds; `None`
+    /// where the walk must answer, as [`Self::run`].
+    pub(crate) fn run_entries(
+        &mut self,
+        state: &[f64],
+        shape: HigherOrderShape,
+    ) -> Option<EntriesAnswer<'_>> {
+        self.inputs.truncate(self.head);
+        self.inputs.extend_from_slice(state);
+        let mut shapes = std::mem::take(&mut self.state_shapes);
+        shapes.clear();
+        shapes.resize(self.state_ids.len(), shape);
+        let path = self.run_inputs(&shapes);
+        self.state_shapes = shapes;
+        let path = path?;
+        // The path is held by the table as long as the process; the clone keeps the borrow of
+        // `self.outputs` apart from it.
+        self.last = Some(path);
+        let path = self.last.as_ref().expect("set above");
+        Some((&self.outputs, &path.returns))
+    }
+
+    /// The tape at `self.inputs`, whose state leaves have `state_shapes`, by a program that holds:
+    /// the path that answered, its outputs in `self.outputs`.
+    fn run_inputs(&mut self, state_shapes: &[HigherOrderShape]) -> Option<Arc<Path>> {
+        let key_holds = self
+            .key
+            .as_ref()
+            .is_some_and(|key| key.shapes[self.head_shapes.len()..] == *state_shapes);
         if !key_holds {
             let mut shapes = self.head_shapes.clone();
-            for id in &self.state_ids {
-                shapes.push(state.get(id)?.shape());
-            }
+            shapes.extend_from_slice(state_shapes);
             self.key = Some(TapeKey {
                 tape: self.plan.ode_tape_identity()?,
                 shapes,
@@ -295,31 +368,8 @@ impl HigherOrderTape {
             if !path.program.run(&self.inputs, &mut self.outputs) {
                 continue;
             }
-            let fits = self.carriers.len() == path.returns.len()
-                && self
-                    .carriers
-                    .iter()
-                    .zip(&path.returns)
-                    .all(|(carrier, (shape, _))| carrier.shape() == *shape);
-            let mut first = 0;
-            if fits {
-                for (carrier, (_, entries)) in self.carriers.iter_mut().zip(&path.returns) {
-                    carrier.set_entries(&self.outputs[first..]);
-                    first += entries;
-                }
-            } else {
-                self.carriers = path
-                    .returns
-                    .iter()
-                    .map(|(shape, entries)| {
-                        let carrier = HigherOrderDual::from_entries(shape, &self.outputs[first..]);
-                        first += entries;
-                        carrier
-                    })
-                    .collect();
-            }
             IN_PROGRAM.fetch_add(1, Ordering::Relaxed);
-            return Some(&self.carriers);
+            return Some(path.clone());
         }
         WALKED.fetch_add(1, Ordering::Relaxed);
         if paths.len() < MAX_PATHS && !self.requested {

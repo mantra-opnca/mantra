@@ -61,7 +61,9 @@ pub struct Cli {
     /// (default), `auto` (`tsit45`, falling back to `bdf` on a stiffness failure; issue #251),
     /// `tsit45`, `esdirk34`, `rodas4`, `rodas4_jet` (not at value-only) or `tsit45_jet` (issue
     /// #434: `tsit45` on the physical-width jets, every step decided by the state's value alone,
-    /// so every order takes the same steps; not on the matrix-free directional path). Omitting a
+    /// so every order takes the same steps; not on the matrix-free directional path) or
+    /// `vern7_jet` (issue #437: Verner's 7(6) pair the same way, a step landing on every output
+    /// time; refused with model events, windows, outputs and transit dosing). Omitting a
     /// `--generic-ode-solver-*` flag keeps that order's default: `bdf`, except `auto` at second order.
     #[arg(long, global = true, value_name = "METHOD")]
     generic_ode_solver_value_only: Option<String>,
@@ -645,7 +647,7 @@ pub struct RuntimePolicyArgs {
     /// the direct one to a tolerance (`docs/execution-contract.md`) and says so in its result's
     /// `execution` entry. A `generic_ode` is covered through the individual parameters its
     /// dynamics read, on the matrix exponential or, integrated, under a higher-order method whose
-    /// steps read the state alone (`tsit45_jet`, `rodas4_jet`). Refused by name for a plan whose
+    /// steps read the state alone (`tsit45_jet`, `vern7_jet`, `rodas4_jet`). Refused by name for a plan whose
     /// records read the parameters other than through the kernel's individual values (transit
     /// absorption and matrix-exponential kernels, a `generic_ode` its factored dynamics do not
     /// cover or integrated under another higher-order method, initial amounts or doses read from
@@ -840,9 +842,10 @@ fn parse_generic_ode_solver_method(value: &str) -> Result<model::GenericOdeSolve
         "rodas4" => Ok(model::GenericOdeSolverMethod::Rodas4),
         "rodas4_jet" => Ok(model::GenericOdeSolverMethod::Rodas4Jet),
         "tsit45_jet" => Ok(model::GenericOdeSolverMethod::Tsit45Jet),
+        "vern7_jet" => Ok(model::GenericOdeSolverMethod::Vern7Jet),
         other => anyhow::bail!(
             "unrecognized generic_ode solver method '{other}' (expected bdf, auto, tsit45, \
-             esdirk34, rodas4, rodas4_jet, or tsit45_jet)"
+             esdirk34, rodas4, rodas4_jet, tsit45_jet, or vern7_jet)"
         ),
     }
 }
@@ -10832,6 +10835,7 @@ mod tests {
             ("rodas4", M::Rodas4),
             ("rodas4_jet", M::Rodas4Jet),
             ("tsit45_jet", M::Tsit45Jet),
+            ("vern7_jet", M::Vern7Jet),
         ] {
             let first = solver_policy(&["--generic-ode-solver-first-order", text]).unwrap();
             assert_eq!(first.first_order, method, "{text}");
@@ -10850,7 +10854,7 @@ mod tests {
         assert_eq!(
             message(&["--generic-ode-solver-value-only", "euler"]),
             "unrecognized generic_ode solver method 'euler' (expected bdf, auto, tsit45, esdirk34, \
-             rodas4, rodas4_jet, or tsit45_jet)"
+             rodas4, rodas4_jet, tsit45_jet, or vern7_jet)"
         );
         assert_eq!(
             message(&["--generic-ode-state-atol", "central"]),

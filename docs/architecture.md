@@ -89,7 +89,26 @@ straight-line form a fixed-width carrier, a recorded program or a device takes; 
 fails by name. Its value, first- and second-order drives run on the stack carriers (`FirstOrderFixed<N>`,
 `SecondOrderFixed<N>`, up to eight coordinates) and every order's right-hand side takes the tape's recorded program
 where one is in force (issue #425: the `mantra` binary), each the heap walk's bits
-(`the_stack_drive_is_the_heap_drive_to_the_bit`, `tests/higher_order_tapes.rs`). The directional (matrix-free) solves, an output integral and transit dosing refuse it by name. A
+(`the_stack_drive_is_the_heap_drive_to_the_bit`, `tests/higher_order_tapes.rs`). The directional (matrix-free) solves, an output integral and transit dosing refuse it by name.
+Where a recorded program is in force and no leaf varies in time, the drive holds the state's jets as one flat array of
+their entries (`mantra-engine`'s `explicit_flat.rs`, issue #437): the carriers' sums and scalings act entry by entry,
+so a stage combination is a loop over contiguous numbers doing each carrier's operations in the same order, and the
+program reads its state and writes its derivatives as those entries, with no jet built or copied per stage. It is the
+carrier drive's bits (the same test, at every width and order, and every `generic_ode` fixture's fit against
+`MANTRA_KERNEL_JIT=off`), it runs wherever it qualifies, and a derivative of another layout than the state's (a
+higher-order carrier whose gradings differ) sends the solve back to the carrier drive from its start. On
+`mm_oral_ode`'s factored `tsit45_jet` fit (one thread) it took `lbfgs` from 2.9 s to 1.7 s and `rtr` from 1.8 s to
+1.1 s, byte-identical. `vern7_jet` (issue #437, declared) is Verner's most efficient 7(6) pair (ten stages, not
+first-same-as-last; the digits are `OrdinaryDiffEq.jl`'s, compared entry by entry, and its 85 order-7 and 37 embedded
+order-6 conditions are tested) on the same flat drive under the same value-only decisions, so it too computes one
+value at every order. It keeps no interpolant: a step lands on every output time, and a solve that reads inside a step
+(a model event's threshold or guard), the directional solves, an output integral and transit dosing refuse it by
+name, as does a derivative whose layout differs from the state's. Its measured order against the matrix exponential
+separates it from `tsit45_jet`'s (`each_pair_converges_at_its_order_against_the_closed_form`); on `mm_oral_ode`'s
+factored fit it took `lbfgs` 1.2 s at the default tolerances (`tsit45_jet` 1.7 s, and nearer the tight-tolerance
+objective) and 3.0 s at FeRx's `1e-11`/`1e-13` (`tsit45_jet` 5.8 s). A drive with no tape reading any parameter (a
+hidden chain's states) takes its constants' width from the state (`rodas4_jet::jet_dimension`): it took it from the
+leaves and, with none, panicked under `tsit45_jet` and `rodas4_jet` at third order. A
 `Smooth`-imputed series is continuous with a slope that changes at each declared point, so every `generic_ode` solve
 stops at those points as it does at a dose (`covariates::generic_ode_breakpoints`, issue #34): stepped across, the
 error the integrator left there moved with the parameters at the scale of `rtol`, which a fit read as noise in its

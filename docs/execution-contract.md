@@ -306,7 +306,7 @@ of it is in a model package, a hash or a result.
   higher-order stepper, `bdf`, whose error norm is taken over the widened state, derivative slots
   included, so a narrower jet takes other steps and its gradient moves at the solver's tolerance
   (`4.6e-9` relative on the Michaelis-Menten `generic_ode` fixture; issue #435). Under a declared
-  `rodas4_jet` or `tsit45_jet` (issue #434) higher-order stepper, each of which steps on the value
+  `rodas4_jet`, `tsit45_jet` (issue #434) or `vern7_jet` (issue #437) higher-order stepper, each of which steps on the value
   alone, the two jets take the same steps and the integrated plan takes the third-order closure
   too, bit for bit (the same test, both backends); on `mm_oral_ode` `rodas4_jet` costs 8x to 10x
   `bdf` at higher order, so it is no speedup there. A gradient-only optimizer on an integrated plan reaches the closure only when
@@ -463,7 +463,7 @@ own for them (`conditional_closure_in`, `AtJointPass::take_joint_derivative`).
   (`the_factored_pass_is_the_direct_pass_derivative_on_an_affine_generic_ode`, on
   `two_compartment_iv_bolus` and `warfarin_ode_laplace`). A `generic_ode` the integrator solves
   is covered under a higher-order method whose error test reads the state alone, so that both
-  passes take the same steps and the value is the same bits: `tsit45_jet` (issue #434), every
+  passes take the same steps and the value is the same bits: `tsit45_jet` (issue #434) and `vern7_jet` (issue #437), every
   entry within `1e-11` of its own size plus a tenth of its order's largest (measured `3.1e-13`)
   (`the_factored_pass_is_the_direct_pass_derivative_on_an_integrated_generic_ode_under_tsit45_jet`),
   and `rodas4_jet`, within `1e-9` (measured `1.7e-10`; the stage solves carry a sum's other order
@@ -476,7 +476,7 @@ own for them (`conditional_closure_in`, `AtJointPass::take_joint_derivative`).
   whose dynamics read a parameter, a random effect or a covariance cell directly, or that the
   rewrite does not reach (model events, clock switches, a transit input, a lowered component, a
   network's lowered definitions), a `generic_ode` the integrator solves under any higher-order
-  method but `tsit45_jet` and `rodas4_jet` (`bdf`, the default, and the other diffsol steppers solve the third-
+  method but `tsit45_jet`, `vern7_jet` and `rodas4_jet` (`bdf`, the default, and the other diffsol steppers solve the third-
   and fourth-order system augmented by every derivative it carries, under one error norm over
   every slot and one Newton test, so a pass over the individual values takes other steps: the
   value moved by `1.3e-7` on the Michaelis-Menten fixture and `1.6e-4` on `mm_oral_ode`), lumped
