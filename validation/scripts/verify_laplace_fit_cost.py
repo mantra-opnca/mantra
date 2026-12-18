@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from laplace_fit_cost import CASES  # noqa: E402
-from render_laplace_fit_cost import arm, gate  # noqa: E402
+from render_laplace_fit_cost import arm, declared, gate  # noqa: E402
 
 CLOSED = ["one_cpt_iv_bolus", "warfarin_laplace", "warfarin_block_omega_laplace", "two_cpt_iv"]
 
@@ -51,6 +51,35 @@ def main():
     for case in CASES:
         a, b = arm(last, case, "rtr"), arm(last, case, "rtr conventional")
         check(abs(a["objective"] - b["objective"]) <= 1e-6, f"{case}: the conventional step's objective")
+    # "Leaving the infusion convolution unformed makes two_cpt_iv faster under lbfgs and rtr."
+    offsets = next(s for s in stages if s["label"] == "planned offsets")
+    unformed = next(s for s in stages if s["label"] == "infusion convolution left unformed")
+    for optimizer in ("lbfgs", "rtr"):
+        check(arm(unformed, "two_cpt_iv", optimizer)["wall_seconds"]
+              < arm(offsets, "two_cpt_iv", optimizer)["wall_seconds"],
+              f"two_cpt_iv {optimizer}: the unformed convolution is faster")
+    # The declared realizations, at the last stage: every one converges on the closed-form cases
+    # within 1e-6 nats of the default's objective; the factored pass is refused by name on the two
+    # cases whose kernels read the plan's leaves; it makes lbfgs and rtr faster than the default on
+    # every closed-form case; and under lbfgs its adjoint gradient is what auto takes.
+    rows = last["result"].get("declared")
+    check(rows, "the last stage measured the declared realizations")
+    for row in rows:
+        base = arm(last, row["case"], row["optimizer"])
+        if row["case"] in CLOSED:
+            check("failed" not in row and row["converged"], f"{row['realization']} {row['case']} {row['optimizer']}")
+            check(abs(row["objective"] - base["objective"]) <= 1e-6,
+                  f"{row['realization']} {row['case']} {row['optimizer']}: its objective")
+        elif row["realization"].startswith("factored"):
+            check("factored joint pass" in row.get("failed", ""),
+                  f"{row['realization']} {row['case']}: refused by name")
+    for case in CLOSED:
+        for optimizer in ("lbfgs", "rtr"):
+            check(declared(last, "factored", case, optimizer)["wall_seconds"]
+                  < arm(last, case, optimizer)["wall_seconds"], f"{case} {optimizer}: the factored pass is faster")
+        for optimizer in ("lbfgs", "bfgs"):
+            check(declared(last, "factored", case, optimizer)["gradient_backend"] == "implicit_adjoint",
+                  f"{case} {optimizer}: auto takes the adjoint under the factored pass")
     print("validation/laplace_fit_cost: every claim holds")
 
 

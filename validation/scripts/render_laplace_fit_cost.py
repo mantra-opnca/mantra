@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_tier  # noqa: E402
-from laplace_fit_cost import CASES, FERX_PAIRS  # noqa: E402
+from laplace_fit_cost import CASES, DECLARED, FERX_PAIRS  # noqa: E402
 from readme_blocks import table  # noqa: E402
 
 TITLE = "The cost of a LaplaceContinuous fit on the FeRx cases (issue #434)"
@@ -94,6 +94,42 @@ def cost_block(report):
     return table(head, ["---", "---"] + ["---:"] * (len(head) - 2), rows)
 
 
+def declared(stage, realization, case, optimizer):
+    return next((r for r in stage["result"].get("declared", []) if r["realization"] == realization
+                 and r["case"] == case and r["optimizer"] == optimizer), None)
+
+
+def declared_block(report):
+    last = report["stages"][-1]
+    rows, refusals = [], {}
+    for case in CASES:
+        for optimizer in ("lbfgs", "bfgs", "rtr", "rtr conventional"):
+            base = arm(last, case, optimizer)
+            cells = [f"`{case}`", f"`{optimizer}`",
+                     f"{base['wall_seconds'] * 1000:.1f} ({base['iterations']} it)"]
+            differences = []
+            for realization in DECLARED:
+                row = declared(last, realization, case, optimizer)
+                if row is None:
+                    cells.append("")
+                elif "failed" in row:
+                    cells.append("refused")
+                    refusals.setdefault(case, row["failed"])
+                else:
+                    cells.append(f"{row['wall_seconds'] * 1000:.1f} ({base['wall_seconds'] / row['wall_seconds']:.2f}x, "
+                                 f"{row['iterations']} it)")
+                    differences.append(abs(row["objective"] - base["objective"]))
+            cells.append(f"{max(differences):.1e}" if differences else "")
+            rows.append(cells)
+    head = ["case", "optimizer", f"{last['label']}: default ms",
+            *[f"{realization}: ms" for realization in DECLARED], "largest objective difference (nats)"]
+    text = table(head, ["---", "---"] + ["---:"] * (len(head) - 2), rows)
+    if refusals:
+        text += "\n\nRefused by name, before any evaluation: " + "; ".join(
+            f"`{case}` ({message.replace('`', '').replace('|', '/')})" for case, message in refusals.items()) + "."
+    return text
+
+
 def fixed_block(report):
     rows = []
     for case in CASES:
@@ -125,13 +161,34 @@ def reading_block(report):
         if ferx:
             gaps.append(arm(last, case, "lbfgs")["wall_seconds"] / ferx["wall_seconds"])
     conventional = [arm(last, c, "rtr")["iterations"] / arm(last, c, "rtr conventional")["iterations"] for c in closed]
-    return (f"On the four closed-form cases the landed stages make an `lbfgs` fit "
+    text = (f"On the four closed-form cases the landed stages make an `lbfgs` fit "
             f"{min(lbfgs):.2f}x to {max(lbfgs):.2f}x faster, and the affine `warfarin_ode_laplace` on its own "
             f"(matrix-exponential) backend {ratio('warfarin_ode_laplace', 'lbfgs'):.2f}x. Against FeRx's "
             f"`nlopt_lbfgs` from the committed benchmark, MANTRA's `lbfgs` now takes {min(gaps):.2f} to "
             f"{max(gaps):.2f} times FeRx's wall time. The conventional trust-region step takes "
             f"{min(conventional):.1f} to {max(conventional):.1f} times fewer iterations than `rtr`'s own step "
             f"on the closed-form cases, at the same result.")
+    if not last["result"].get("declared"):
+        return text
+
+    def wall(realization, case, optimizer):
+        return declared(last, realization, case, optimizer)["wall_seconds"]
+
+    def speedup(realization, optimizer):
+        return [arm(last, c, optimizer)["wall_seconds"] / wall(realization, c, optimizer) for c in closed]
+
+    factored_lbfgs, factored_rtr = speedup("factored", "lbfgs"), speedup("factored", "rtr")
+    adjoint = [wall("factored closure", c, "lbfgs") / wall("factored", c, "lbfgs") for c in closed]
+    factored_gaps = [wall("factored", c, "lbfgs") / ferx_wall(report, c, "lbfgs")["wall_seconds"]
+                     for c in closed if ferx_wall(report, c, "lbfgs")]
+    return text + (
+        f"\n\nUnder the declared factored joint pass, a realization whose derivatives are the default's to "
+        f"rounding and whose fits are not its bits, an `lbfgs` fit on the closed-form cases is "
+        f"{min(factored_lbfgs):.2f}x to {max(factored_lbfgs):.2f}x faster than the last stage's default and "
+        f"an `rtr` fit {min(factored_rtr):.2f}x to {max(factored_rtr):.2f}x. Within it the adjoint gradient, "
+        f"which `auto` takes there, makes `lbfgs` {min(adjoint):.2f}x to {max(adjoint):.2f}x faster than the "
+        f"factored closure. Factored `lbfgs` takes {min(factored_gaps):.2f} to {max(factored_gaps):.2f} times "
+        f"FeRx's `nlopt_lbfgs` wall time.")
 
 
 def main():
@@ -143,7 +200,8 @@ def main():
     report = json.loads((layer / "reports" / "laplace_fit_cost.json").read_text())
     gate(report)
     blocks = {"provenance": provenance(report), "stages": stages_block(report), "cost": cost_block(report),
-              "fixed": fixed_block(report), "bits": bits_block(report), "reading": reading_block(report)}
+              "declared": declared_block(report), "fixed": fixed_block(report), "bits": bits_block(report),
+              "reading": reading_block(report)}
     if args.check:
         evidence_tier.check_readme_blocks(layer, "full", blocks, TITLE, RECIPE, "render_laplace_fit_cost.py")
     else:

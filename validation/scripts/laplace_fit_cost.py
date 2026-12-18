@@ -15,8 +15,12 @@ step (issue #413, no box), `lbfgs` and `bfgs`, each on the plan's own backend; o
 Each arm records its median wall time over its repeats, its iterations, the evaluations its
 iterations record, and a hash of the fit's output bytes; every stage must give every arm the same
 bytes, since issue #434 changes the cost of a fit and never its result. A run capped at one
-iteration (`lbfgs`) gives each case's fixed cost. FeRx's rows are read from the committed
-optimizer benchmark, not rerun. Writes `reports/laplace_fit_cost.json` and
+iteration (`lbfgs`) gives each case's fixed cost. At the last stage only, the declared
+realizations (`DECLARED`: the factored joint pass, under which `auto` gives the gradient-only
+optimizers the adjoint gradient, the same with the closure held, and the adjoint on the direct pass)
+run on every case, a refusal by name recorded as one; they are not the default's bits and are
+compared with the last stage's default arm. FeRx's rows are read from the committed optimizer
+benchmark, not rerun. Writes `reports/laplace_fit_cost.json` and
 `assets/laplace_fit_cost.{png,svg}`; the README is rendered by `render_laplace_fit_cost.py`.
 """
 
@@ -52,6 +56,17 @@ INTEGRATOR_ARMS = {"warfarin_ode_laplace"}
 # FeRx's comparable optimizers (`bench_optimizers.py`); its `trust_region` refuses the Laplace
 # objective by name (`E_OPTIMIZER_AGQ`) and has no row.
 FERX_PAIRS = {"lbfgs": "nlopt_lbfgs", "bfgs": "bfgs"}
+# Declared realizations (issue #434), run at the last stage only, on the plan's own backend: they
+# are not the default's bits, so they have no place in the same-bytes gate. Each is compared with
+# the last stage's default arm. Under `auto` the factored pass gives `lbfgs` and `bfgs` the adjoint
+# gradient; "factored closure" holds the closure to show what the adjoint adds, and "adjoint" is
+# the adjoint on the direct pass.
+DECLARED = {
+    "factored": (["--joint-pass", "factored"], OPTIMIZERS),
+    "factored closure": (["--joint-pass", "factored", "--laplace-gradient-backend", "full-implicit-closure"],
+                         ("lbfgs", "bfgs")),
+    "adjoint": (["--laplace-gradient-backend", "implicit-adjoint"], ("lbfgs", "bfgs")),
+}
 FERX_REPORT = "validation/ferx/reports/optimizer_benchmark.json"
 QUICK_SECONDS = 2.0
 
@@ -95,12 +110,13 @@ def arms():
                 yield case, optimizer, "integrator"
 
 
-def fit(binary, root, case, model, optimizer, backend, out, max_iterations=300):
+def fit(binary, root, case, model, optimizer, backend, out, max_iterations=300, extra=()):
     directory = root / "validation/ferx/cases" / case
     mapping = json.loads((directory / "mapping.json").read_text())
     output = out / "fit.json"
+    output.unlink(missing_ok=True)
     command = [str(binary), "fit", str(model), str(directory / "mantra/events.json"),
-               *OPTIMIZERS[optimizer], "--threads", "1", "--max-iterations", str(max_iterations),
+               *OPTIMIZERS[optimizer], *extra, "--threads", "1", "--max-iterations", str(max_iterations),
                "--no-uncertainty", "--output", str(output)]
     if backend == "integrator":
         command += ["--generic-ode-backend", "integrator"]
@@ -120,24 +136,25 @@ def fit(binary, root, case, model, optimizer, backend, out, max_iterations=300):
             evaluations[kind] = evaluations.get(kind, 0) + count
     return {"wall_seconds": wall, "iterations": len(result["iterations"]), "converged": result["converged"],
             "objective": result["objective"], "evaluations": evaluations,
+            "gradient_backend": result.get("laplace_gradient_backend"),
             "output_sha256": hashlib.sha256(raw).hexdigest()}
 
 
-def timed(binary, root, case, model, optimizer, backend, out, max_iterations=300):
+def timed(binary, root, case, model, optimizer, backend, out, max_iterations=300, extra=()):
     """Median wall over five runs (three past `QUICK_SECONDS`); every run must give the same bytes."""
-    runs = [fit(binary, root, case, model, optimizer, backend, out, max_iterations)]
+    runs = [fit(binary, root, case, model, optimizer, backend, out, max_iterations, extra)]
     if "failed" in runs[0]:
         return runs[0]
     repeats = 5 if runs[0]["wall_seconds"] < QUICK_SECONDS else 3
     while len(runs) < repeats:
-        runs.append(fit(binary, root, case, model, optimizer, backend, out, max_iterations))
+        runs.append(fit(binary, root, case, model, optimizer, backend, out, max_iterations, extra))
     if len({r.get("output_sha256") for r in runs}) != 1:
         raise SystemExit(f"{case} {optimizer} {backend}: repeats gave different output bytes")
     walls = [r["wall_seconds"] for r in runs]
     return {**runs[0], "wall_seconds": statistics.median(walls), "walls": walls}
 
 
-def measure(root, stage, out):
+def measure(root, stage, out, declared=False):
     tree = worktree(root, stage["revision"])
     env = dict(os.environ, CARGO_TARGET_DIR=str(root / TARGET))
     sh(["cargo", "build", "-q", "--release", "-p", "mantra-cli"], tree, env=env)
@@ -154,7 +171,20 @@ def measure(root, stage, out):
     for case in CASES:
         row = timed(binary, root, case, models[case], "lbfgs", "plan", out, max_iterations=1)
         fixed.append({"case": case, "wall_seconds": row["wall_seconds"]})
-    return {"arms": rows, "fixed": fixed}
+    result = {"arms": rows, "fixed": fixed}
+    if declared:
+        result["declared"] = []
+        for realization, (flags, optimizers) in DECLARED.items():
+            for case in CASES:
+                for optimizer in optimizers:
+                    row = timed(binary, root, case, models[case], optimizer, "plan", out, extra=flags)
+                    result["declared"].append({"realization": realization, "case": case,
+                                               "optimizer": optimizer, **row})
+                    print(f"  {realization:17s} {case:30s} {optimizer:17s} "
+                          + (f"REFUSED {row['failed']}" if "failed" in row
+                             else f"{row['wall_seconds'] * 1000:9.1f} ms {row['iterations']:4d} iterations"),
+                          file=sys.stderr)
+    return result
 
 
 def ferx_reference(root):
@@ -173,12 +203,24 @@ def figure(report, assets):
 
     import dashboard_style as style
 
+    from matplotlib.colors import LinearSegmentedColormap
+
     style.use()
     stages = report["stages"]
+    # The stages are ordered, so they take one sequential ramp; the declared bar and FeRx keep
+    # colours of their own.
+    ramp = LinearSegmentedColormap.from_list("stages", [style.PURPLE, style.BLUE, style.TEAL])
+    colours = [ramp(k / max(1, len(stages) - 1)) for k in range(len(stages))]
     ferx = {(r["case"], r["optimizer"]): r["wall_seconds"] for r in report["ferx"]["rows"]}
     panels = [("lbfgs", "nlopt_lbfgs"), ("rtr", None)]
+    declared = stages[-1]["result"].get("declared", [])
+    series = len(stages) + (1 if declared else 0)
     fig, axes = plt.subplots(1, 2, figsize=(14, 5.5))
-    width = 0.8 / len(stages)
+    width = 0.8 / series
+
+    def offset(k):
+        return (k - (series - 1) / 2) * width
+
     for ax, (optimizer, pair) in zip(axes, panels):
         for k, stage in enumerate(stages):
             walls = []
@@ -186,8 +228,15 @@ def figure(report, assets):
                 row = next(r for r in stage["result"]["arms"]
                            if r["case"] == case and r["optimizer"] == optimizer and r["backend"] == "plan")
                 walls.append(row["wall_seconds"] * 1000)
-            ax.bar([i + (k - (len(stages) - 1) / 2) * width for i in range(len(CASES))], walls, width,
-                   color=style.SERIES[k % len(style.SERIES)], label=stage["label"])
+            ax.bar([i + offset(k) for i in range(len(CASES))], walls, width,
+                   color=colours[k], label=stage["label"])
+        # The declared factored pass at the last stage, where it covers the case.
+        for i, case in enumerate(CASES):
+            row = next((r for r in declared if r["realization"] == "factored" and r["case"] == case
+                        and r["optimizer"] == optimizer and "failed" not in r), None)
+            if row:
+                ax.bar(i + offset(len(stages)), row["wall_seconds"] * 1000, width, color=style.BG_CARD,
+                       edgecolor=style.ORANGE, hatch="////")
         if pair:
             for i, case in enumerate(CASES):
                 if (case, pair) in ferx:
@@ -197,12 +246,15 @@ def figure(report, assets):
         ax.set_xticks(range(len(CASES)), CASES, rotation=25, ha="right", fontsize=9)
         ax.set_ylabel("median wall per fit (ms, one thread)")
         ax.set_title(f"`{optimizer}`, the plan's own backend", fontsize=10)
-    handles = [Patch(color=style.SERIES[k % len(style.SERIES)], label=s["label"]) for k, s in enumerate(stages)]
+    handles = [Patch(color=colours[k], label=s["label"]) for k, s in enumerate(stages)]
+    if declared:
+        handles.append(Patch(facecolor=style.BG_CARD, edgecolor=style.ORANGE,
+                             hatch="////", label="last stage, declared `--joint-pass factored`"))
     handles.append(Line2D([], [], color=style.PINK, linestyle="--", label="FeRx `nlopt_lbfgs` (committed benchmark)"))
-    fig.legend(handles=handles, loc="lower center", ncol=len(handles), fontsize=9, frameon=False)
-    fig.suptitle("A LaplaceContinuous fit's wall time by stage (issue #434), same output bytes at every stage",
-                 fontsize=12)
-    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    fig.legend(handles=handles, loc="lower center", ncol=4, fontsize=9, frameon=False)
+    fig.suptitle("A LaplaceContinuous fit's wall time by stage (issue #434); every stage gives the default's "
+                 "output bytes, the hatched bar is a declared realization", fontsize=12)
+    fig.tight_layout(rect=(0, 0.14, 1, 1))
     for ext in ("png", "svg"):
         fig.savefig(assets / f"laplace_fit_cost.{ext}", dpi=150 if ext == "png" else None,
                     metadata={"Date": None} if ext == "svg" else None)
@@ -226,9 +278,10 @@ def main():
     load = os.getloadavg()
     stages = []
     with tempfile.TemporaryDirectory(prefix="laplace_fit_cost_") as tmp:
-        for stage in plan["stages"]:
+        for k, stage in enumerate(plan["stages"]):
             print(f"{stage['label']}: {stage['revision'][:10]}", file=sys.stderr)
-            stages.append({**stage, "result": measure(root, stage, Path(tmp))})
+            last = k == len(plan["stages"]) - 1
+            stages.append({**stage, "result": measure(root, stage, Path(tmp), declared=last)})
     report = {"schema": "mantra.laplace-fit-cost/v1alpha1", "issue": 434, "threads": 1,
               "host": os.uname().machine + " " + os.uname().sysname,
               "load_average_at_start": load, "stages": stages, "ferx": ferx_reference(root)}

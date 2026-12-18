@@ -12,7 +12,13 @@ Each stage's commit is checked out under `target/`, its `mantra` binary built th
 stage runs the same command lines in one sitting. The stages change the cost of a fit and never its
 result, so every stage must write every arm's fit with the same bytes; the renderer fails otherwise.
 
-On demand: `just on-demand laplace-fit-cost` (it builds each stage, about fifteen minutes a stage).
+At the last stage the declared realizations of issue #434 run beside the default: the factored joint
+pass (`--joint-pass factored`), under which `auto` gives `lbfgs` and `bfgs` the adjoint gradient
+contracted in the individual values, the same pass with the full closure held, and the adjoint on
+the direct pass. They are not the default's bits, so they stand outside the same-bytes gate and are
+compared with the last stage's default arm by objective.
+
+On demand: `just on-demand laplace-fit-cost` (it builds each stage; about two hours for seven).
 
 <!-- provenance:start -->
 <!-- provenance:end -->
@@ -49,6 +55,26 @@ issue #434. In short:
 - **Warm starts hold.** A subject's mode search takes 2.9 Newton steps per evaluation on average
   in a warfarin fit (`--solver-telemetry`).
 
+## Where the later stages went (hand profiles)
+
+- **The mammillary step.** A per-subject probe at the mode put 90% of a third-order joint pass on
+  `two_cpt_iv` in the kernel, a large share of it forming an infusion convolution on steps where no
+  infusion runs (leaving it unformed took a hand-timed `lbfgs` fit from 177 to 126 ms). It is now
+  left unformed where a bound on its operands shows it finite.
+- **The joint coordinate is the cost.** The kernel carried every amount at the joint width
+  `[fixed; residual; eta]`, where every record reads it only through the kernel's few individual
+  values and the residual parameters. The declared factored pass runs the kernel over those values
+  on a fixed-width stack jet and composes once per subject; it is not the default's bits, so the
+  owner decides whether it becomes the default from this page.
+- **Mode searches were the rest.** With the factored pass, the trial evaluations were 45% of an
+  `lbfgs` fit on `two_cpt_iv`: about half of that the mode searches' eta pass on the mammillary
+  kernel, about a tenth walking each individual-value expression by name. The landed stages read
+  those values from slots and answer a warm search that would stop at once from its stored
+  gradient.
+- **The adjoint adds what the closure composes and drops.** The full closure composes the subject's
+  third-order joint jet and contracts it; the adjoint contracts it in the individual values instead,
+  which the factored pass makes cheap, and `auto` takes it there for the gradient-only optimizers.
+
 ## Cost by arm
 
 Median wall time of a whole fit (process start, compilation, fit, writing the result), the first
@@ -59,6 +85,15 @@ included.
 <!-- cost:end -->
 
 ![Wall time per fit by stage](assets/laplace_fit_cost.png)
+
+## Declared realizations at the last stage
+
+Median wall time of a whole fit, its speed-up over the last stage's default arm and its iterations;
+the last column is the largest difference from the default arm's objective among the realizations
+that ran.
+
+<!-- declared:start -->
+<!-- declared:end -->
 
 ## Fixed cost
 

@@ -14,6 +14,26 @@
    "label": "value pass with no tangent",
    "revision": "c5510aa8f1ee170e3e06227a4774527dcc55eb1d",
    "change": "the matrix-exponential value pass seeded at no tangent width, where it carried and discarded a first-order tangent"
+  },
+  {
+   "label": "planned offsets",
+   "revision": "e46df69dc23c2cf6cb7716707fbd9bd0d080d27d",
+   "change": "an embedded jet copied by a cached offset plan, a log-determinant's latent third order read once, and mammillary amounts stepped without a copy per term"
+  },
+  {
+   "label": "infusion convolution left unformed",
+   "revision": "4708e120b334c0bac77c6f3b7ed2fc3ed271f55f",
+   "change": "a mammillary step's infusion convolution left unformed where no input runs and a bound on its operands shows it finite"
+  },
+  {
+   "label": "warm searches answered, slot values",
+   "revision": "c1d70088ce8d657e1c7198d5928b620c3a884a94",
+   "change": "a warm mode search that would stop at once answered from its stored gradient, a mode search's individual values read from slots on a fixed-width carrier, retained indices cached by grading"
+  },
+  {
+   "label": "value pass from slots",
+   "revision": "070d0de6c9ec4a755685f44bfcf05c33213e96d8",
+   "change": "a trial's value pass reads its individual values from slots, Omega's second inverse derivatives formed on first read, the moving basis's mixed entries read through a dense offset map"
   }
  ]
 }
