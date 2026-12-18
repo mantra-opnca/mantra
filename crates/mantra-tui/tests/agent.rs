@@ -5,6 +5,9 @@
 //! is refused, a broken, failing or hung agent is said so, and the workspace without an agent is
 //! the same workspace. `on_demand_*` asks a real model (`just on-demand tui-agent`).
 
+// Off unix the tests that use some of these are compiled out (issue #369).
+#![cfg_attr(not(unix), allow(dead_code, unused_imports))]
+
 use mantra_tui::action::Action;
 use mantra_tui::agent::{AgentConfig, ProposalStatus};
 use mantra_tui::theme::Theme;
@@ -81,6 +84,8 @@ fn without_an_agent_the_palette_says_so_and_nothing_else_changes() {
 }
 
 #[test]
+// Unix only (issue #369): the stand-in agent `tests/fixtures/fake-agent` is a shell script.
+#[cfg(unix)]
 fn an_agent_sees_the_redacted_screen_and_the_commands_and_proposes_only_what_is_accepted() {
     let mut app = workspace(Some(&fake_agent()));
     ask(&mut app, "echo what do you see");
@@ -193,6 +198,8 @@ fn an_agent_sees_the_redacted_screen_and_the_commands_and_proposes_only_what_is_
 }
 
 #[test]
+// Unix only (issue #369): the stand-in agent `tests/fixtures/fake-agent` is a shell script.
+#[cfg(unix)]
 fn a_broken_failing_or_hung_agent_is_said_so_and_leaves_the_workspace_as_it_was() {
     let mut app = workspace(Some(&fake_agent()));
     for (question, said) in [
@@ -230,6 +237,8 @@ fn draw(app: &mut App) -> String {
 }
 
 #[test]
+// Unix only (issue #369): the stand-in agent `tests/fixtures/fake-agent` is a shell script.
+#[cfg(unix)]
 fn the_agent_page_says_what_it_waits_for_and_shows_the_answer_with_each_proposals_effect() {
     // No agent configured: the page says how to configure one.
     let mut none = workspace(None);
@@ -339,6 +348,8 @@ fn on_demand_a_hub_agent_answers_through_the_contract() {
 }
 
 #[test]
+// Unix only (issue #369): the stand-in agent `tests/fixtures/fake-agent` is a shell script.
+#[cfg(unix)]
 fn a_later_request_carries_the_sessions_earlier_exchanges_and_what_became_of_them() {
     let mut app = workspace(Some(&fake_agent()));
     ask(&mut app, "propose a fit");
@@ -385,6 +396,8 @@ fn a_later_request_carries_the_sessions_earlier_exchanges_and_what_became_of_the
 }
 
 #[test]
+// Unix only (issue #369): the stand-in agent `tests/fixtures/fake-agent` is a shell script.
+#[cfg(unix)]
 fn a_request_reports_a_fits_own_convergence_flag_never_its_run_status() {
     // The golden bundle: a completed run whose fit states its own flag.
     let mut app = App::open(
@@ -409,6 +422,8 @@ fn a_request_reports_a_fits_own_convergence_flag_never_its_run_status() {
 }
 
 #[test]
+// Unix only (issue #369): the stand-in agent `tests/fixtures/fake-agent` is a shell script.
+#[cfg(unix)]
 fn a_scripted_wait_lets_a_headless_run_accept_a_proposal_after_it_arrives() {
     // Waits for the answer, then accepts: the proposal runs as the agent's.
     let mut app = workspace(Some(&fake_agent()));

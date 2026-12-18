@@ -122,8 +122,8 @@ fn the_tables_of_a_fit_and_its_comparison_print_the_reports_numbers() {
     // The header names the fit's own objective and file.
     assert!(
         tables.starts_with(&format!(
-            "Objective LaplaceContinuous of {}/estimates.json (fit_result).",
-            b
+            "Objective LaplaceContinuous of {} (fit_result).",
+            bundle.join("estimates.json").display()
         )),
         "{tables}"
     );

@@ -4,6 +4,12 @@
 //! the manager's own answer, each way a reconciliation can end, a cancellation that cannot reach
 //! the manager's queue, and a retrieval asked for too early. Sites here are this machine, run
 //! through `sh`, with managers written as shell lines.
+//!
+//! A test that runs the site is unix only (issue #369): the site is this machine, so its staging
+//! root must be a POSIX absolute path, and its transport and managers are `sh` lines. The two that
+//! only load a profile run everywhere, with a POSIX staging root that is never touched.
+
+#![cfg_attr(not(unix), allow(dead_code, unused_imports))]
 
 use mantra_jobs::{
     JobId, JobRequest, JobResult, RemoteState, SubmissionOutcome, Submitter, JOB_REQUEST_SCHEMA,
@@ -32,6 +38,13 @@ fn profile(dir: &Path, manager: Value) -> Value {
         "site": {"staging_root": s(&dir.join("site")), "mantra": "/bin/true", "timeout_seconds": 5},
         "manager": manager,
     })
+}
+
+/// `profile` with a staging root that is a POSIX absolute path on every platform, for a test that
+/// loads the profile and runs nothing at the site.
+fn loaded_only(mut profile: Value) -> Value {
+    profile["site"]["staging_root"] = json!("/srv/mantra-staging");
+    profile
 }
 
 fn load(dir: &Path, document: &Value) -> Result<Site, SiteError> {
@@ -99,10 +112,10 @@ type Edit = Box<dyn Fn(&mut Value)>;
 #[test]
 fn every_refusal_of_a_profile_names_its_field() {
     let dir = scratch("profile");
-    let good = profile(
+    let good = loaded_only(profile(
         &dir,
         batch("echo job 1 {script}", "echo Q {manager_id}", json!({})),
-    );
+    ));
     assert!(load(&dir, &good).is_ok());
     let cases: Vec<(&str, Edit)> = vec![
         (
@@ -185,7 +198,7 @@ fn every_refusal_of_a_profile_names_its_field() {
         .to_string()
         .contains("the execution profile"));
     assert!(Site::load(&dir.join("missing.json")).is_err());
-    let local = load(&dir, &profile(&dir, json!({"kind": "direct"}))).unwrap();
+    let local = load(&dir, &loaded_only(profile(&dir, json!({"kind": "direct"})))).unwrap();
     assert_eq!(local.profile.site_description(), "this machine (direct)");
     assert_eq!(lifecycle::capabilities(&local).last().unwrap(), "find");
 }
@@ -193,7 +206,7 @@ fn every_refusal_of_a_profile_names_its_field() {
 #[test]
 fn hooks_are_the_profiles_bytes_or_nothing_loads() {
     let dir = scratch("hooks");
-    let mut document = profile(&dir, json!({"kind": "direct"}));
+    let mut document = loaded_only(profile(&dir, json!({"kind": "direct"})));
     document["hooks"] = json!({"lua": "hooks.lua", "sha256": "0".repeat(64)});
     let missing = load(&dir, &document).err().unwrap().to_string();
     assert!(missing.contains("hooks.lua"), "{missing}");
@@ -219,6 +232,7 @@ fn hooks_are_the_profiles_bytes_or_nothing_loads() {
 }
 
 #[test]
+#[cfg(unix)]
 fn the_transport_tells_its_own_failures_from_the_commands() {
     let dir = scratch("transport");
     let mut document = profile(&dir, json!({"kind": "direct"}));
@@ -284,6 +298,7 @@ fn the_transport_tells_its_own_failures_from_the_commands() {
 }
 
 #[test]
+#[cfg(unix)]
 fn a_check_of_a_site_whose_mantra_is_another_version_or_missing_says_so() {
     let dir = scratch("check");
     let mut document = profile(
@@ -318,6 +333,7 @@ fn a_check_of_a_site_whose_mantra_is_another_version_or_missing_says_so() {
 }
 
 #[test]
+#[cfg(unix)]
 fn a_submission_the_manager_refuses_or_answers_without_an_id_is_never_taken_as_acknowledged() {
     let dir = scratch("submit");
     let refused = load(
@@ -403,6 +419,7 @@ fn a_submission_the_manager_refuses_or_answers_without_an_id_is_never_taken_as_a
 }
 
 #[test]
+#[cfg(unix)]
 fn a_status_that_fails_or_a_hook_that_errs_is_unknown_and_kept_raw() {
     let dir = scratch("status");
     let site = load(
@@ -438,6 +455,7 @@ fn a_status_that_fails_or_a_hook_that_errs_is_unknown_and_kept_raw() {
 }
 
 #[test]
+#[cfg(unix)]
 fn a_reconciliation_finds_one_job_none_or_several_and_never_submits() {
     let dir = scratch("reconcile");
     // The manager's answer has no id, and asking it by name fails at first (no answer file):
@@ -486,6 +504,7 @@ fn a_reconciliation_finds_one_job_none_or_several_and_never_submits() {
 }
 
 #[test]
+#[cfg(unix)]
 fn a_site_with_no_manager_is_reconciled_by_its_supervisor_record() {
     let dir = scratch("direct");
     let mut document = profile(&dir, json!({"kind": "direct"}));
@@ -513,6 +532,7 @@ fn a_site_with_no_manager_is_reconciled_by_its_supervisor_record() {
 }
 
 #[test]
+#[cfg(unix)]
 fn an_output_result_is_retrieved_whole_and_never_over_a_path() {
     let dir = scratch("output");
     let site = load(
@@ -562,6 +582,7 @@ fn an_output_result_is_retrieved_whole_and_never_over_a_path() {
 }
 
 #[test]
+#[cfg(unix)]
 fn a_flag_value_input_is_staged_and_a_direct_sites_supervisor_is_asked_by_its_pid() {
     let dir = scratch("flags");
     let site = load(&dir, &profile(&dir, json!({"kind": "direct"}))).unwrap();
@@ -624,6 +645,7 @@ fn a_flag_value_input_is_staged_and_a_direct_sites_supervisor_is_asked_by_its_pi
 }
 
 #[test]
+#[cfg(unix)]
 fn a_status_hook_that_errs_leaves_the_raw_answer_unknown() {
     let dir = scratch("statushook");
     let source = b"api_version = 1\nfunction parse_submit(o, e) return string.match(o, 'job (%d+)') end\nfunction map_status(raw) error('cannot read ' .. raw) end\n";
@@ -655,6 +677,7 @@ fn a_status_hook_that_errs_leaves_the_raw_answer_unknown() {
 }
 
 #[test]
+#[cfg(unix)]
 fn an_exit_record_written_between_the_copy_and_the_status_is_still_read() {
     // The supervisor writes its exit record and then ends, and the manager forgets the job when
     // it does. Here the record appears exactly while the manager is asked (after the records

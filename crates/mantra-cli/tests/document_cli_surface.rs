@@ -92,6 +92,20 @@ fn s(path: &Path) -> &str {
     path.to_str().unwrap()
 }
 
+/// A draft's path as a repair names it: bare where every character is shell-safe, else quoted
+/// (a Windows path, by its backslashes; issue #369).
+fn word(path: &Path) -> String {
+    let text = s(path);
+    if text
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || "/._-".contains(c))
+    {
+        text.to_string()
+    } else {
+        format!("'{}'", text.replace('\'', "'\\''"))
+    }
+}
+
 fn listing(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir)
         .unwrap()
@@ -911,9 +925,9 @@ fn status_names_unresolved_choices_and_the_owners_repairs() {
         "vpc-request (mantra.vpc-request/v1alpha1): not passed"
     );
     let next = lines.iter().position(|l| *l == "next:").unwrap();
-    assert!(
-        lines[next + 1].starts_with("  mantra document choose ")
-            && lines[next + 1].ends_with("bogus.draft.json '/binning' edges"),
+    assert_eq!(
+        lines[next + 1],
+        format!("  mantra document choose {} '/binning' edges", word(&draft)),
         "{text}"
     );
 
@@ -981,9 +995,10 @@ fn status_names_unresolved_choices_and_the_owners_repairs() {
         .collect();
     assert!(
         next.iter().any(|n| n.starts_with("mantra document set ")
-            && n.ends_with(
-                "version.draft.json /schema_version --string mantra.vpc-request/v1alpha1, or migrate it with mantra document migrate"
-            )),
+            && n.ends_with(&format!(
+                "{} /schema_version --string mantra.vpc-request/v1alpha1, or migrate it with mantra document migrate",
+                word(&draft)
+            ))),
         "{next:?}"
     );
     assert!(!next.iter().any(|n| n.contains("DRAFT")), "{next:?}");

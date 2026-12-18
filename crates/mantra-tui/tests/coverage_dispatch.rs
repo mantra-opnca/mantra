@@ -5,6 +5,9 @@
 //! path rows, and the keys a panel does not bind. Each test holds what the status line says and
 //! what the workspace did (or did not) change, write or select.
 
+// Off unix the tests that use some of these are compiled out (issue #369).
+#![cfg_attr(not(unix), allow(dead_code, unused_imports))]
+
 use mantra_api::project::fixtures::STORE_FIXTURE;
 use mantra_api::project::{Agent, Recorder};
 use mantra_tui::action::Action;
@@ -847,6 +850,8 @@ fn answered(app: &mut App) {
 }
 
 #[test]
+// Unix only (issue #369): the stand-in agent `tests/fixtures/fake-agent` is a shell script.
+#[cfg(unix)]
 fn a_proposal_is_rejected_alone_an_accepted_one_that_fails_is_said_so_and_the_page_returns() {
     let fake = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-agent");
     let mut app = App::open(

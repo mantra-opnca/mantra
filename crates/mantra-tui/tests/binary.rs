@@ -1,6 +1,9 @@
 //! The `mantra-ui` executable off-screen: `--headless`, `--script`, `--frames`, `--dump`,
 //! `--measure` and every `--theme`, plus the refusals it gives before any terminal is touched.
 
+// Off unix the tests that use some of these are compiled out (issue #369).
+#![cfg_attr(not(unix), allow(dead_code, unused_imports))]
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -150,6 +153,8 @@ fn a_forced_panic_in_a_headless_run_is_reported_and_exits_nonzero() {
 }
 
 #[test]
+// Unix only (issue #369): the stand-in agent `tests/fixtures/fake-agent` is a shell script.
+#[cfg(unix)]
 fn a_headless_script_waits_for_the_agent_then_accepts_its_proposal() {
     // Issue #430 item 7: `wait-agent` holds the script until the answer is in, so `accept` finds it.
     let agent = Path::new(env!("CARGO_MANIFEST_DIR"))

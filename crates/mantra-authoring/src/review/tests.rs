@@ -240,7 +240,11 @@ fn a_covariate_requires_binding_and_a_draft_says_what_is_unavailable() {
 fn a_mixture_is_restated_and_every_field_is_counted_once() {
     let mixture = model_files()
         .into_iter()
-        .filter(|p| p.to_string_lossy().contains("population_mixture/fixtures"))
+        .filter(|p| {
+            p.to_string_lossy()
+                .replace('\\', "/")
+                .contains("population_mixture/fixtures")
+        })
         .map(|p| package(&std::fs::read(p).unwrap()))
         .find(|p| p.scientific_model.population_mixture.is_some())
         .expect("a mixture fixture");
