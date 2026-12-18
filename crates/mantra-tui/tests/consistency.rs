@@ -87,7 +87,19 @@ fn arguments_are_read_as_a_shell_reads_them_and_an_open_quote_is_refused() {
     assert!(split_arguments("\"a b")
         .unwrap_err()
         .contains("quote is not closed"));
+    #[cfg(unix)]
     assert!(split_arguments("a\\").unwrap_err().contains("backslash"));
+    // On Windows a backslash separates names; it escapes only a space or a quote, and nothing
+    // inside quotes (issue #369).
+    #[cfg(windows)]
+    {
+        assert_eq!(
+            split_arguments(r#"C:\a\ b\c.json "C:\d e\" C:\"#).unwrap(),
+            vec![r"C:\a b\c.json", r"C:\d e\", r"C:\"]
+        );
+        assert_eq!(last_word(r"open C:\x\y"), (5, r"C:\x\y".to_string()));
+        assert_eq!(escape_word(r"C:\my runs"), r"C:\my\ runs");
+    }
     // The last word is what a completion replaces, wherever its quote stands.
     assert_eq!(last_word("open a\\ b"), (5, "a b".to_string()));
     assert_eq!(last_word("open \"a b"), (5, "a b".to_string()));
