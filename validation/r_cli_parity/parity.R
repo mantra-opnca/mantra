@@ -1033,6 +1033,12 @@ parity_cases <- function() {
     case("evaluate-population (single-level)", "evaluate-population",
       function(out) mantra::mantra_evaluate_population(oral_model, oral_events),
       function(out) c("evaluate-population", oral_model, oral_events)),
+    # Issue #248: the objective, eta derivatives and population derivatives at a declared point.
+    case("evaluate-point", "evaluate-point",
+      function(out) mantra::mantra_evaluate_point(oral_model, oral_events,
+        point = file.path(parity, "oral.evaluation-point.json"), chart = "natural"),
+      function(out) c("evaluate-point", oral_model, oral_events,
+        "--point", file.path(parity, "oral.evaluation-point.json"), "--chart", "natural")),
     case("evaluate-population (occasion)", "evaluate-population",
       function(out) mantra::mantra_evaluate_population(
         "validation/iov_lumped_eta/fixtures/initial_occasion.model.json",

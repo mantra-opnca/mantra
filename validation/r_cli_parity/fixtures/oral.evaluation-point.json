@@ -1,0 +1,25 @@
+{
+  "schema_version": "mantra.evaluation-point/v1alpha1",
+  "parameters": {
+    "CL": 4.4,
+    "SIGMA_PROP": 0.12
+  },
+  "covariance": [
+    [
+      0.1,
+      0.02,
+      0.0
+    ],
+    [
+      0.02,
+      0.08,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.15
+    ]
+  ],
+  "eta": "mode"
+}

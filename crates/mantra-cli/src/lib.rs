@@ -22,6 +22,7 @@ pub mod document_adapters;
 pub mod document_catalog;
 pub mod document_cli;
 pub mod effect_discovery_cli;
+pub mod evaluate_point_cli;
 pub mod figure_cli;
 mod fitted;
 pub mod frem_cli;
@@ -207,6 +208,7 @@ impl Command {
             Command::Explore { output, .. } => ("explore", output.is_none()),
             Command::ExploreSensitivity { output, .. } => ("explore-sensitivity", output.is_none()),
             Command::EvaluatePopulation { output, .. } => ("evaluate-population", output.is_none()),
+            Command::EvaluatePoint { output, .. } => ("evaluate-point", output.is_none()),
             Command::Diagnostics { output, .. } => ("diagnostics", output.is_none()),
             Command::Information { output, .. } => ("information", output.is_none()),
             Command::Decode { output, .. } => ("decode", output.is_none()),
@@ -1553,6 +1555,25 @@ enum Command {
         bundle: Option<PathBuf>,
         #[arg(long)]
         overwrite: bool,
+    },
+    /// The `LaplaceContinuous` objective of a single-level model at a declared point (issue #248):
+    /// the point's parameter values and covariance replace the package's; each subject's
+    /// conditional term `Q_i` with its exact eta score and Hessian at the point's eta (`zero`,
+    /// `mode` or given per subject); and the population objective with its exact implicit-adjoint
+    /// gradient and observed Hessian in the chart `--chart` names, every coordinate named.
+    EvaluatePoint {
+        model: PathBuf,
+        events: PathBuf,
+        /// The `mantra.evaluation-point/v1alpha1` document.
+        #[arg(long)]
+        point: PathBuf,
+        /// The chart of the population gradient and Hessian: `natural` (the declared values and
+        /// the covariance's cells, by the full chain rule) or `fit` (the fitting coordinates). No
+        /// default.
+        #[arg(long, value_enum)]
+        chart: evaluate_point_cli::PointChart,
+        #[arg(long)]
+        output: Option<PathBuf>,
     },
     /// Population diagnostics at the package's parameters: each subject's conditional mode with
     /// its standard errors and individual parameters, eta and epsilon shrinkage, per-record
@@ -7652,6 +7673,23 @@ fn run(
         }
         Command::Discriminate { action } => {
             return discriminate_cli::run(ctx, action, generic_ode_solver);
+        }
+        Command::EvaluatePoint {
+            model: source,
+            events,
+            point,
+            chart,
+            output,
+        } => {
+            evaluate_point_cli::run(
+                ctx,
+                generic_ode_solver,
+                &source,
+                &events,
+                &point,
+                chart,
+                output.as_deref(),
+            )?;
         }
         Command::CausalEr {
             runtime,

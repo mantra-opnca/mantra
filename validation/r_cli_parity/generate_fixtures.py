@@ -7,6 +7,7 @@
   observations from a fixed-seed generator so the file is reproducible.
 - `simultaneous.stage-request.json`: a `compose-stage` request for the one mode that needs no
   upstream fit.
+- `oral.evaluation-point.json`: an `evaluate-point` point of the oral fixture (issue #248).
 
     python3 validation/r_cli_parity/generate_fixtures.py [ROOT] [--check]
 """
@@ -168,6 +169,13 @@ def main():
         "simultaneous.stage-request.json": {
             "schema_version": "mantra.composition-stage/v1alpha1",
             "mode": "simultaneous",
+        },
+        # `evaluate-point` (issue #248) on the oral fixture, away from its declared values.
+        "oral.evaluation-point.json": {
+            "schema_version": "mantra.evaluation-point/v1alpha1",
+            "parameters": {"CL": 4.4, "SIGMA_PROP": 0.12},
+            "covariance": [[0.1, 0.02, 0.0], [0.02, 0.08, 0.0], [0.0, 0.0, 0.15]],
+            "eta": "mode",
         },
     }
     stale = []

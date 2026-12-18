@@ -165,6 +165,7 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
         "covariate-search-request",
         &[("search-covariates", "request")],
     ),
+    ("evaluation-point", &[("evaluate-point", "point")]),
     (
         "held-out-density-request",
         &[("held-out-density", "request")],

@@ -56,6 +56,9 @@
         },
         {
           "command": "laplace-adequacy"
+        },
+        {
+          "command": "evaluate-point"
         }
       ],
       "doc": "docs/architecture.md",
