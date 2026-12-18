@@ -173,3 +173,9 @@ Continuous-time identification, dynamic interventions, joint hierarchical fittin
 and event with latent exposure, doubly robust estimators, informative censoring and competing
 events, and DAG-based identification are G3 follow-ons. Occasion- and group-level popPK fits are
 refused by name. [`validation/causal_er/`](../validation/causal_er/) is the evidence.
+
+## References
+
+- Braniff N. Causal exposure-response analysis: estimands, time-varying confounding, and the
+  parametric g-formula. *CPT Pharmacometrics Syst Pharmacol* 2026;15(10):e70346.
+  doi:10.1002/psp4.70346.

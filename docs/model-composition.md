@@ -242,7 +242,10 @@ artifact (`mantra.composition-stage/v1alpha1`) that never changes either child. 
 compose-stage` builds it from the composition, its children, the events and the upstream child's
 own fit (a `mantra fit` result on that child's data), and writes an ordinary package, a held-
 parameter request (issue #199), an event document and a stage record. `mantra fit` then fits it
-like any other model. The modes are the sequential methods of Zhang, Beal and Sheiner (2003):
+like any other model. `ppp_and_d`, `ppp` and `ipp` are sequential methods compared by Zhang, Beal
+and Sheiner (2003; doi:10.1023/B:JOPA.0000012998.04442.1f); `ippse` is the IPPSE method of Lacroix,
+Friberg and Karlsson (2012; doi:10.1007/s10928-012-9240-x); `simultaneous` fits both children at
+once, and `replay` is MANTRA's own:
 
 | mode | the upstream child | its random effects | its data | objective |
 |---|---|---|---|---|

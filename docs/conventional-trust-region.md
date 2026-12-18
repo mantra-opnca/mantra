@@ -11,7 +11,7 @@
 `rtr` takes the Riemannian trust-region step: the truncated conjugate-gradient solve of the
 trust-region subproblem in the fit's own metric. That step is unchanged, and it stays the default.
 `trust_region_step` is an analysis request that replaces that step, for one fit, with the
-conventional interior trust region of Coleman and Li (1996), over a declared box of the chart
+conventional interior trust region of Coleman and Li (1994, 1996), over a declared box of the chart
 coordinates. The rules are those of fides 0.8.2 (Fröhlich and Sorger 2022). The default,
 `riemannian`, serializes to nothing, so every existing request, fingerprint and result keeps its
 bytes.
@@ -110,7 +110,7 @@ Refused by name, before any evaluation:
 At the iterate `x`, with gradient `g` and Hessian model `H`, all in unit-scaled chart coordinates,
 and radius `Delta`:
 
-1. **Affine scaling** (Coleman and Li's Definition 2). Each coordinate has a distance `v_i` to the
+1. **Affine scaling** (Coleman and Li 1994, Definition 2, as fides cites it). Each coordinate has a distance `v_i` to the
    side its gradient points toward: the upper side where `g_i < 0`, else the lower. With `dv_i = 1`
    where that side is declared, `v_i = x_i - side`. Where it is not, `v_i = sign(g_i)` and
    `dv_i = 0`. Then `D = diag(sqrt|v|)`.

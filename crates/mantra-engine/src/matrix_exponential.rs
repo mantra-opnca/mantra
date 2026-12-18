@@ -4,10 +4,11 @@
 //!
 //! Per AGENTS.md ("The production and reference paths may share types, but not scientific algorithms"):
 //! - `mantra-reference::ode::expm` implements a 30-term Taylor series with scaling and squaring.
-//! - This module implements **Higham-style Padé [6/6] scaling and squaring with LU decomposition**
-//!   (Higham 2005 / Al-Mohy & Higham 2009). The rational Padé approximant $R_{6,6}(X) = [Q_6(X)]^{-1} P_6(X)$
-//!   is evaluated via Paterson-Stockmeyer polynomial evaluation and solved via Gaussian elimination with
-//!   partial pivoting, followed by $m$ successive matrix squarings.
+//! - This module implements **Padé [6/6] scaling and squaring with LU decomposition**, with the
+//!   scaling threshold `θ_6` of Higham (2005, Table 2.1); it is neither Higham's degree-13
+//!   algorithm nor Al-Mohy and Higham's (2009). The rational Padé approximant
+//!   $R_{6,6}(X) = [Q_6(X)]^{-1} P_6(X)$ is evaluated by the odd/even split `U`, `V` and solved by
+//!   Gaussian elimination with partial pivoting, followed by $m$ successive matrix squarings.
 //!
 //! # Transfer Matrix Geometry
 //!
@@ -72,7 +73,7 @@ pub fn matrix_exp(a: &DMatrix<f64>) -> Result<DMatrix<f64>> {
     let scale = 0.5_f64.powi(m);
     let x = a * scale;
 
-    // Polynomial powers via Paterson-Stockmeyer
+    // The even powers the odd/even split needs
     let id = DMatrix::<f64>::identity(n, n);
     let x2 = &x * &x;
     let x4 = &x2 * &x2;

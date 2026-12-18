@@ -158,8 +158,8 @@ const PADE_C5: f64 = 1.0 / 15840.0;
 const PADE_C6: f64 = 1.0 / 665280.0;
 
 /// `exp(a)` for a square matrix `a`, with exact derivatives through whatever order `T` supports.
-/// Mirrors `matrix_exponential::matrix_exp`'s Higham-style Padé [6/6] scaling-and-squaring
-/// (Higham 2005 / Al-Mohy & Higham 2009) term-for-term, replacing its `nalgebra` arithmetic and LU
+/// Mirrors `matrix_exponential::matrix_exp`'s Padé [6/6] scaling-and-squaring (threshold from
+/// Higham 2005, Table 2.1) term-for-term, replacing its `nalgebra` arithmetic and LU
 /// solve with the generic `mat_*`/`lu_solve` above.
 pub(crate) fn matrix_exp_dual<T: DualNumber>(a: &Mat<T>) -> Result<Mat<T>> {
     let n = a.len();

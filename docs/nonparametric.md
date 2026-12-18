@@ -15,12 +15,17 @@ are references for the method; no compatibility with either is claimed.
 
 ## Not Pmetrics's likelihood
 
-Pmetrics (LAPKB) originated NPAG, and its implementation defines the method. In it, the residual
-standard deviation is the assay-error polynomial evaluated at the **observation**,
-`sd = gamma (c0 + c1 y + c2 y^2 + c3 y^3)` (pharmsol, Pmetrics's backend, computes it so for every
-nonparametric algorithm). MANTRA's `npag` departs from that definition. It scores every record with
-the package's own residual error, whose variance is a function of the **prediction**, as every other
-MANTRA likelihood is; nlmixr2est's `npag` does the same.
+NPAG was developed at the USC Laboratory of Applied Pharmacokinetics (Leary et al. 2001, as Yamada et
+al. 2021 cite it; described in full there) and runs in Pmetrics (Neely et al. 2012), which integrated the
+existing NPAG program. Yamada et al. write the likelihood with the assay-error polynomial at the
+model **prediction** (their eq. 7), and give the polynomial at the **observation**,
+`sd = gamma (c0 + c1 y + c2 y^2 + c3 y^3)` (their eq. 9), as an approximation used for
+computational stability that, in their words, "violates the conditions of maximum likelihood".
+Pmetrics evaluates the polynomial at the observation (pharmsol, LAPKB's Rust library, computes it so
+for every nonparametric algorithm). MANTRA's `npag` departs from Pmetrics's implementation, not from
+the published likelihood: it scores every record with the package's own residual error, whose
+variance is a function of the prediction, as every other MANTRA likelihood is; nlmixr2est's `npag`
+does the same.
 
 The two are different likelihoods whenever the error depends on the level: proportional, power or
 combined error, or any Pmetrics polynomial with a non-constant term. They coincide only where the
@@ -175,3 +180,6 @@ atoms, the stage recovers the atoms' locations and shares and moves the residual
 Pmetrics's NPAG on the same data on demand. Pmetrics's assay error is computed from the observation,
 not the prediction, so its NPAG maximizes another likelihood; the study scores every support under
 both.
+
+Full citations for the works named here, with the section each claim was checked against:
+`mantra references npag` (`docs/references/README.md`).

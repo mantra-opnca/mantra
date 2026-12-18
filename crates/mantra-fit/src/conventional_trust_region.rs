@@ -821,7 +821,7 @@ pub(crate) fn conventional_step(
         delta,
     };
 
-    // The subspace (Coleman and Li 1996, Figure 12): the Newton direction alone where the
+    // The subspace (Coleman and Li 1994, Figure 12, as fides 0.8.2's `steps.py` cites it): the Newton direction alone where the
     // scaled model is convex and its minimum lies inside the radius; the Newton direction and the
     // scaled gradient where it is convex otherwise; the direction of most negative curvature and
     // the scaled sign of the gradient where it is not.

@@ -690,8 +690,10 @@ Each reads only the request's `candidates` and `surface` sections, plus its own 
     `SE(b) / |b|` (its equation 11). The group form is MANTRA's: one over the root of the group's
     Wald statistic per column, which does not depend on the columns' units.
   - As in PsN, the weights are computed once, on every subject, and held in every fold.
-  - **Its default rule departs from PsN's.** PsN takes the penalty at the cross-validation minimum
-    and then drops a group whose standardized coefficients are all at or below 0.005. MANTRA's
+  - **Its default rule departs from PsN's.** PsN walks its constraint `t` upward from `start_t`
+    and takes the value before the cross-validated prediction OFV first increases (or `stop_t`),
+    then drops a coefficient whose |theta| times its adaptive coefficient is at or below 0.005
+    (PsN 5.7.2 lasso user guide, algorithm step 6). MANTRA's
     undeclared rule for AALASSO is `one_se`, with no cutoff (owner's decision, 2026-12-01).
     `rule: min` is PsN's procedure, cutoff included. Both were arms of the recorded runs:
     - PMX-CovEval, eleven scenarios: the minimum was never exact (mean PPV 0.37, four pairs

@@ -625,5 +625,6 @@ The declarations, the samplers' treatment, and the route from PostRe are
   <https://mc-stan.org/docs/stan-users-guide/regression.html>
 - **[S8]** Bauer RJ. *NONMEM Users Guide: Introduction to NONMEM 7.5.1*, §I.41 *A Note on Setting up
   Prior Information*, §I.49 *Options to Include Various Constants to the Objective Function* (`PRIORC`). <https://nmhelp.tingjieguo.com/guides/intro7.pdf>
-- **[S9]** Johnston et al. Bayesian estimation in NONMEM. *CPT: Pharmacometrics & Systems
-  Pharmacology* 2024. <https://doi.org/10.1002/psp4.13088>
+- **[S9]** Johnston CK, Waterhouse T, Wiens M, Mondick J, French J, Gillespie WR. Bayesian
+  estimation in NONMEM. *CPT: Pharmacometrics & Systems Pharmacology* 2024;13(2):192-207.
+  <https://doi.org/10.1002/psp4.13088>

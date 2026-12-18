@@ -1,7 +1,8 @@
 //! The no-U-turn sampler (issue #304, `docs/extended-inference.md` section 5, "Kernels").
 //!
-//! Multinomial NUTS with the generalized U-turn criterion checked across and between subtrees
-//! (Betancourt 2017, *A Conceptual Introduction to Hamiltonian Monte Carlo*, appendix A), a
+//! Multinomial NUTS with the generalized U-turn criterion (Betancourt 2017, *A Conceptual
+//! Introduction to Hamiltonian Monte Carlo*, appendix A) checked across the trajectory and, as
+//! Stan's `base_nuts` adds, between subtrees, a
 //! diagonal Euclidean metric, step size by Nesterov dual averaging (Hoffman and Gelman 2014) and
 //! the metric by windowed variance adaptation. The algorithm is Stan's (`base_nuts`,
 //! `stepsize_adaptation`, `windowed_adaptation`, `var_adaptation`, `base_hmc::init_stepsize`), and

@@ -170,8 +170,8 @@ below the limit is the weighted fraction. On a nominal-time design a uniform ban
 between sampling times: between 12 and 24 h it carries the 12 h records forward, and it flattens a
 sharp peak.
 
-**Additive quantile regression** (`additive_quantile_regression {lambda}`; Jamsen, Patel, Nyberg et
-al., *CPT Pharmacometrics Syst Pharmacol* 2018, after Koenker, Ng & Portnoy 1994). For each
+**Additive quantile regression** (`additive_quantile_regression {lambda}`; Jamsen, Patel, Nieforth and
+Kirkpatrick, *CPT Pharmacometrics Syst Pharmacol* 2018;7(10):678-686, after Koenker, Ng & Portnoy 1994). For each
 percentile `tau`, the function `g`, piecewise linear with knots at the distinct x, that minimizes
 
     sum_i rho_tau(y_i - g(x_i)) + lambda sum_j rho_(1/2)(s_(j+1) - s_j)
@@ -210,8 +210,9 @@ the regression's `tau = 1/2` fit with its own `lambda` (`smoothing.prediction_la
 by name from both sides. The correction depends on the bins. `validation/vpc` holds it to R's
 `vpc` 1.2.4 within `1e-14`.
 
-**Reference correction** (Ibrahim, Jonsson & Bergstrand, *AAPS J* 2025;27:86; the equations as the
-authors' PAGE abstract gives them):
+**Reference correction** (Ibrahim, Jonsson & Bergstrand, PAGE 32 (2024) Abstr 11053, whose equation
+numbers are used here; and *AAPS J* 2025;27:86, where the same equations are eq. 2 and eq. 1 with a
+lower bound `lb`, which MANTRA takes as 0):
 
     rcY*_ij = Y_ij PRED_ij,ref / PRED_ij                                                (eq. 2)
     rcY_ij  = exp( ln PRED_ij,ref + (ln rcY*_ij - ln PRED_ij,ref)
@@ -225,7 +226,9 @@ rescales on the log scale about `ln PRED_ref` by the ratio of two standard devia
 the N replicates: of the reference dataset's simulations (`--reference-simulation`, the same fitted
 model) and of the analysis dataset's simulations after eq. 2. The abstract writes the denominator as
 `rcY*_ij,ref`; MANTRA reads it as the eq.-2-corrected simulations of the analysis dataset, the only
-reading under which the correction gives the analysis variability the reference variability. Both
+reading under which the correction gives the analysis variability the reference variability, and the
+one the AAPS J paper states (p. 3: the standard deviation of the log of the simulated `rcY*_ij` only,
+without the observations). Both
 standard deviations are the sample SDs (n - 1) of the logs of the replicates' values that are positive
 and not censored by either limit; a record with fewer than two such values on either side is left
 uncorrected by eq. 1. The reference description is printed on the figure.

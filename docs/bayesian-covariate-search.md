@@ -298,9 +298,9 @@ carries the large effects.
 
 ## References
 
-- Pourzanjani A, Davis J. The regularized horseshoe for covariate selection improves convenience
-  [title as catalogued in `refs/`, truncated there]. CPT Pharmacometrics Syst Pharmacol. 2026.
-  doi:10.1002/psp4.70198.
+- Pourzanjani A, Davis C. The regularized horseshoe for covariate selection improves convenience
+  and predictive performance in population PK/PD models. CPT Pharmacometrics Syst Pharmacol.
+  2026;15(2):e70198. doi:10.1002/psp4.70198.
 - Piironen J, Vehtari A. Sparsity information and regularization in the horseshoe and other
   shrinkage priors. Electron J Stat. 2017;11:5018-5051.
 - Park T, Casella G. The Bayesian lasso. J Am Stat Assoc. 2008;103:681-686.

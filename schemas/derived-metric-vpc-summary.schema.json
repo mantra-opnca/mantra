@@ -366,7 +366,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Reference correction (Ibrahim, Jonsson & Bergstrand 2025) against a record-matched\nreference dataset, with or without the variability correction.",
+          "description": "Reference correction (Ibrahim, Jonsson & Bergstrand: PAGE 32 (2024) Abstr 11053, whose\nequation numbers are used here; AAPS J 2025 numbers them the other way) against a\nrecord-matched reference dataset, with or without the variability correction.",
           "properties": {
             "kind": {
               "const": "reference",

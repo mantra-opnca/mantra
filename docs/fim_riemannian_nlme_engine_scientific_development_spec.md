@@ -134,7 +134,7 @@ These are not peripheral utilities: validating them is a central purpose of the 
 
 The goal is not to suppress failures. The weak existing recovery for several richer mechanisms should define the initial challenge set and motivate population-aware FIMs, robust criteria, model averaging, or explicit “indeterminate” outcomes.
 
-Relevant internal sources are the [`opnca` tensor specification](https://github.com/jprybylski/opnca/blob/main/docs/opnca_tensor_native_specification.md), [information-geometry report](https://github.com/jprybylski/opnca/blob/main/docs/opnca_information_geometry_research.md), [FIM calibration report](https://github.com/jprybylski/opnca/blob/main/validation/ml/fim_analysis/README.md), and [issue #35](https://github.com/jprybylski/opnca/issues/35).
+Relevant internal sources are the [`opnca` tensor specification](https://github.com/mantra-opnca/opnca/blob/main/docs/opnca_tensor_native_specification.md), [information-geometry report](https://github.com/mantra-opnca/opnca/blob/main/docs/opnca_information_geometry_research.md), [FIM calibration report](https://github.com/mantra-opnca/opnca/blob/main/validation/ml/fim_analysis/README.md), and [issue #35](https://github.com/mantra-opnca/opnca/issues/35).
 
 ---
 
@@ -1638,11 +1638,11 @@ The best answer to the last question is not “another Rust NONMEM clone.” It 
 
 ### Internal foundation
 
-- [`opnca`: Tensor-Native Operator NCA](https://github.com/jprybylski/opnca)
-- [`opnca` tensor-native specification](https://github.com/jprybylski/opnca/blob/main/docs/opnca_tensor_native_specification.md)
-- [`opnca` information-geometry research](https://github.com/jprybylski/opnca/blob/main/docs/opnca_information_geometry_research.md)
-- [`opnca` FIM screening calibration](https://github.com/jprybylski/opnca/blob/main/validation/ml/fim_analysis/README.md)
-- [`opnca` issue #35](https://github.com/jprybylski/opnca/issues/35)
+- [`opnca`: Tensor-Native Operator NCA](https://github.com/mantra-opnca/opnca)
+- [`opnca` tensor-native specification](https://github.com/mantra-opnca/opnca/blob/main/docs/opnca_tensor_native_specification.md)
+- [`opnca` information-geometry research](https://github.com/mantra-opnca/opnca/blob/main/docs/opnca_information_geometry_research.md)
+- [`opnca` FIM screening calibration](https://github.com/mantra-opnca/opnca/blob/main/validation/ml/fim_analysis/README.md)
+- [`opnca` issue #35](https://github.com/mantra-opnca/opnca/issues/35)
 
 ### NLME inference and derivatives
 

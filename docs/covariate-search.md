@@ -61,7 +61,8 @@ Stepwise selection with PsN `scmplus`'s search changes (Svensson and Jonsson 202
 - **Retest.** When the reduced forward search ends, the stashed groups are tested again (`retest`,
   set by default). The forward search then continues over the whole scope with no more reduction.
   Those steps are reported with phase `forward_retest`.
-- **Stages.** `stages` lists group ids per stage. A later stage's groups enter the forward search
+- **Stages.** Stage-wise filtering is Svensson and Jonsson's (2022), not a PsN `scmplus` option:
+  `stages` lists group ids per stage. A later stage's groups enter the forward search
   only when no group of the earlier stages is added any more. A group in no stage belongs to a
   last one.
 - The backward phase is the stepwise search's.

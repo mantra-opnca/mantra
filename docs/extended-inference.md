@@ -114,7 +114,7 @@ difference.
 | NONMEM `EONLY=1` after SAEM | importance evaluation at a fixed point | `importance-sampling` (issue #54) | as above |
 | NONMEM `METHOD=BAYES` | MCMC, Gibbs/Metropolis blocks | `metropolis-gibbs` | NONMEM's block order, priors (`NWPRI`, see #202) and output |
 | NONMEM `METHOD=NUTS` | Hamiltonian Monte Carlo, no-U-turn | `nuts` | its implementation; the algorithm reference is Hoffman and Gelman (2014) and Betancourt (2017), as in Stan |
-| Pmetrics / LAPKB `NPAG` | NPML by primal-dual interior point and adaptive grid (Yamada et al. 2021) | `npag` | the likelihood itself: Pmetrics, NPAG's originator, evaluates its assay-error polynomial (and $\gamma$) at the observation, and `npag` evaluates the package's residual error at the prediction, a departure from the method's definition (section 6, `docs/nonparametric.md`); support in individual-parameter space; Faure initial grid |
+| Pmetrics / LAPKB `NPAG` | NPML by primal-dual interior point and adaptive grid (Yamada et al. 2021) | `npag` | the likelihood itself: Pmetrics evaluates its assay-error polynomial (and $\gamma$) at the observation (Yamada et al. 2021 eq. 9, an approximation the paper says violates maximum likelihood), and `npag` evaluates the package's residual error at the prediction, as the paper's eq. 7 does: a departure from Pmetrics's implementation (section 6, `docs/nonparametric.md`); support in individual-parameter space; Faure initial grid |
 | nlmixr2est 7.0.2 `imp`, `impmap` | MCEM, `mapIter = 0` or `1`, mirroring NONMEM's names | `importance-em` | its defaults (`isample = 300`, `df = 0`, automatic scale between `iscaleMin` and `iscaleMax`) |
 | nlmixr2est 7.0.2 `npag` | NPML on a Sobol' grid | `npag` | residual parameters by extended least squares at posterior-mean random effects, not by the marginal likelihood (its `residOptimize` documentation) |
 
@@ -373,9 +373,11 @@ includes a record refused for zero residual variance whose observation lies outs
 acceptance statistic and depth, the leapfrog steps (each one gradient evaluation, the cost an
 effective sample size is read against), and E-BFMI, Betancourt's (2016) estimator
 $\sum_{n\ge1}(E_n-E_{n-1})^2 / \sum_n (E_n-\bar E)^2$ over the sampling phase's energies; with the
-step size and mass diagonal the warm-up ended with. Below 0.3, E-BFMI is flagged.
+step size and mass diagonal the warm-up ended with. Below 0.3, E-BFMI is flagged (Stan's practice;
+the threshold is not in Betancourt 2016).
 
-The checks between a trajectory's two parts (Betancourt's additional U-turn criteria) read the
+The checks between a trajectory's two parts (Stan's `base_nuts` adds them to Betancourt's
+generalized criterion, which is stated across the whole trajectory) read the
 old trajectory's outer edge on the side being extended: extending forward, the old forward end
 becomes the backward part's forward edge. An earlier version read the inner end of the last
 subtree instead, so the trajectory built depended on where in it the transition started. That
@@ -513,9 +515,10 @@ unqualified chain stays in the run's counts. Chains are never selected.
 The support points are random-effect vectors $\eta_k$ in a declared box. A subject's likelihood at
 a support point is its observation term with its own covariates applied:
 $\Psi_{ik} = e^{-\mathrm{obs}_i(\eta_k;\,\lambda)}$, the package's residual error evaluated at the
-prediction. **This departs from NPAG as its originator defines it.** Pmetrics evaluates the
-assay-error standard deviation at the observation, so for any level-dependent error its $\Psi$ is
-another likelihood. Each tool maximizes its own: `validation/nonparametric` scores the supports under
+prediction. **This departs from Pmetrics's NPAG**, which evaluates the assay-error standard
+deviation at the observation (Yamada et al. 2021 eq. 9); Yamada et al.'s own likelihood (eq. 7)
+evaluates it at the prediction. For any level-dependent error Pmetrics's $\Psi$ is another
+likelihood. Each tool maximizes its own: `validation/nonparametric` scores the supports under
 both, and `docs/nonparametric.md` states the difference. For a fixed grid the weights maximize the
 concave $\sum_i \log (\Psi p)_i$ over the simplex. NPAG solves the unnormalized form (Yamada et
 al. 2021, Appendix A):
@@ -536,8 +539,9 @@ states it:
 - relaxed complementarity $\Lambda y = \mu \mathbf 1$;
 - $\mu = \sigma\,\lambda^\top y / K$, with $\sigma = 1$ where $\mu$ has reached the tolerance
   and the complementarity residual has not, and otherwise the largest of $(1-\delta_1)^2$,
-  $(1-\delta_2)^2$ and $(\rho-\mu)/(\rho+100\mu)$, capped at 0.3. The paper's typeset formula
-  for $\sigma$ is not legible in its public copy; this is the form of LAPKB's implementation,
+  $(1-\delta_2)^2$ and $(\rho-\mu)/(\rho+100\mu)$, capped at 0.3. The paper's formula
+  for $\sigma$ (Appendix A.3.2 of the publisher's open-access copy) has unbalanced parentheses and
+  an undefined $\tau$ in $|\rho-\mu|/(\rho+100\tau)$; this is the form of LAPKB's implementation,
   which the paper describes (`nonparametric::interior_point`);
 - the primal step $\delta_1$ and the dual step $\delta_2$ taken apart, each 0.99995 of the step
   to the boundary, at most 1;
@@ -845,8 +849,8 @@ Open, decided from evidence at:
     and the certificate held.
   - No bootstrap unless declared.
   - Pmetrics runs on demand from its own R library.
-  - The likelihood difference from Pmetrics is documented as a departure from NPAG's originating
-    definition (section 6), not as an equivalent.
+  - The likelihood difference from Pmetrics is documented as a departure from Pmetrics's
+    implementation (section 6), not as an equivalent.
 
 Superseded: the issue's first acceptance item asked for separately bounded implementation issues;
 the owner's decision to build here replaces it. A residual found during the work that is not the
@@ -858,7 +862,7 @@ same investigation continuing is filed as its own issue.
   Leary R, Tatarinova T, Schumitzky A. An algorithm for nonparametric estimation of a multivariate
   mixing distribution with applications to population pharmacokinetics. *Pharmaceutics*
   2021;13(1):42. <https://doi.org/10.3390/pharmaceutics13010042> (Algorithms 1 to 3, section 2.9,
-  Appendix A; read from the NSF public-access copy, <https://par.nsf.gov/biblio/10356744>).
+  Appendix A; open access (CC BY 4.0), <https://www.mdpi.com/1999-4923/13/1/42>).
 - Lindsay BG. The geometry of mixture likelihoods: a general theory. *Ann. Statist.* 1983;11:86-94.
 - Schumitzky A. Nonparametric EM algorithms for estimating prior distributions. *Appl. Math.
   Comput.* 1991;45:143-157.
@@ -869,6 +873,8 @@ same investigation continuing is filed as its own issue.
 - Hoffman MD, Gelman A. The No-U-Turn sampler. *J. Mach. Learn. Res.* 2014;15:1593-1623.
   <https://www.jmlr.org/papers/v15/hoffman14a.html>
 - Betancourt M. A conceptual introduction to Hamiltonian Monte Carlo. arXiv:1701.02434, 2017.
+- Betancourt M. Diagnosing suboptimal cotangent disintegrations in Hamiltonian Monte Carlo.
+  arXiv:1604.00695, 2016 (Section 3.1, E-BFMI).
 - Stan Reference Manual, *MCMC sampling* and *Transforms*. <https://mc-stan.org/docs/reference-manual/>
 - Vehtari A, Gelman A, Simpson D, Carpenter B, Bürkner PC. Rank-normalization, folding, and
   localization: an improved R-hat for assessing convergence of MCMC. *Bayesian Anal.*

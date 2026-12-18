@@ -300,8 +300,9 @@ pub enum Correction {
         /// correction and is excluded by name from both sides.
         lower_bound: f64,
     },
-    /// Reference correction (Ibrahim, Jonsson & Bergstrand 2025) against a record-matched
-    /// reference dataset, with or without the variability correction.
+    /// Reference correction (Ibrahim, Jonsson & Bergstrand: PAGE 32 (2024) Abstr 11053, whose
+    /// equation numbers are used here; AAPS J 2025 numbers them the other way) against a
+    /// record-matched reference dataset, with or without the variability correction.
     Reference {
         /// What the reference dataset fixes (the reference covariates, dose and time), as the
         /// figure states it.

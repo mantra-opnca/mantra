@@ -39,7 +39,8 @@ pub(crate) const PADE: [f64; 7] = [
 /// The norm up to which the Padé [6/6] approximant is used without scaling: Higham's `θ_6`, the
 /// largest `θ` with `h̃(θ)/θ <= 2^-53` where `h̃` sums the absolute values of the series
 /// coefficients of `log(exp(-x) r_6(x))` (Higham 2005, "The scaling and squaring method for the
-/// matrix exponential revisited", Table 2.3: `5.4e-1`), so a scaled generator's exponential has a
+/// matrix exponential revisited", Table 2.1: `5.4e-1`, to two figures; the digits here were
+/// computed for MANTRA), so a scaled generator's exponential has a
 /// backward error at unit roundoff. It was `1.87` before issue #284, a bound with a truncation
 /// error near `1e-9` per scaled exponential.
 pub(crate) const PADE_THETA: f64 = 0.541_466_095_120_896_7;
