@@ -437,6 +437,7 @@ Commands, and values of method-selecting flags, that run no published method of 
 | `project resolve-figure` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project export-figure` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `project show` |  | modeling-project store operations (records, comparisons, decisions, figures) |
+| `project artifact` |  | modeling-project store operations (records, comparisons, decisions, figures) |
 | `model new` |  | typed model-editing operations on a package |
 | `model show` |  | typed model-editing operations on a package |
 | `model check` |  | typed model-editing operations on a package |

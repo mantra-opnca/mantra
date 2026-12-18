@@ -5092,6 +5092,10 @@
       "reason": "modeling-project store operations (records, comparisons, decisions, figures)"
     },
     {
+      "command": "project artifact",
+      "reason": "modeling-project store operations (records, comparisons, decisions, figures)"
+    },
+    {
       "command": "model new",
       "reason": "typed model-editing operations on a package"
     },

@@ -406,6 +406,22 @@ fn a_restricted_archive_declares_withheld_and_external_payloads_and_what_they_st
         "{:?}",
         table.rows[1].result_note
     );
+    // `project artifact` (issue #430) refuses the external estimates and an attempt with no
+    // run by name.
+    let error = imported
+        .run_artifact("import-20261018-130000-0001", "fit_estimates")
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("is external"), "{error}");
+    let error = imported
+        .run_artifact("fit-20261018-130000-0002", "fit_estimates")
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("recorded no run"), "{error}");
+    let (_, configuration) = imported
+        .run_artifact(&run.run_id, "fit_configuration")
+        .unwrap();
+    assert_eq!(configuration.kind, "fit_configuration");
     // Re-exporting the restricted project carries the states; nothing becomes "missing".
     let again = export_archive(
         &imported,

@@ -191,6 +191,19 @@ mantra_project_transform(project = "trial-project", revision = analysis$model,
   name = "extended")
 ```
 
+A run's artifacts are read by kind, without finding the payload's digest by hand:
+
+```sh
+mantra project artifact --project trial-project FIT_TWO --kind fit_estimates
+mantra project artifact --project trial-project FIT_TWO --kind population_evaluation \
+  --output evaluation.json
+```
+
+The run is named by its id, the attempt that recorded it, or a ref to either. The artifact's bytes
+are checked against the digest the run records before they are written; a run that holds no
+artifact of the kind lists the kinds it holds, and one whose artifact is withheld, external,
+collected or altered is refused by that word.
+
 `mantra project lineage --project trial-project base` lists what a revision came from and what
 came from it, with each edge's capture, its analyses and attempts, corrected views, and the
 comparisons and decisions that name them.

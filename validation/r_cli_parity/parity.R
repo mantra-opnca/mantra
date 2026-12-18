@@ -1537,6 +1537,11 @@ parity_cases <- function() {
       function(out) mantra::mantra_project_show(project = store, id = "base", payloads = TRUE),
       function(out) c("project", "show", "--project", store, "base", "--payloads"),
       report = "stdout"),
+    # Issue #430: a run's artifact by kind, through a ref to its attempt.
+    case("project artifact", "project artifact",
+      function(out) mantra::mantra_project_artifact(project = store, id = "golden", kind = "fit_estimates"),
+      function(out) c("project", "artifact", "--project", store, "golden", "--kind", "fit_estimates"),
+      report = "stdout"),
     case("project verify", "project verify",
       function(out) mantra::mantra_project_verify(project = store),
       function(out) c("project", "verify", "--project", store),

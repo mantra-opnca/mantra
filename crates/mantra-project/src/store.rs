@@ -1319,6 +1319,80 @@ impl Store {
         self.read_manifest(RUNS_DIR, id)
     }
 
+    /// The one artifact of `kind` a run holds (issue #430: `mantra project artifact`), with the
+    /// run it was read from. `id` is a run id or an attempt id, the latter read through the run
+    /// it recorded. Refused by name: an id that is neither, an attempt that recorded no run, a
+    /// run that holds no artifact of `kind` (its kinds listed), one that holds more than one, and
+    /// a payload in any state but present (withheld, external, collected, missing, altered:
+    /// its bytes no longer hash to its digest).
+    pub fn run_artifact(
+        &self,
+        id: &str,
+        kind: &str,
+    ) -> Result<(RunRecord, crate::run_record::RecordArtifactEntry)> {
+        let run_id = if id.starts_with("run-") {
+            id.to_string()
+        } else if mantra_jobs::JobId::parse(id).is_ok() {
+            let attempt = self.attempt(id)?;
+            attempt.run_id.ok_or_else(|| {
+                StoreError::Invalid(format!(
+                    "attempt {id} recorded no run (it is {}); it has no artifacts",
+                    attempt.execution.state.word()
+                ))
+            })?
+        } else {
+            let (manifest_kind, _) = self.manifest_by_id(id)?;
+            return Err(StoreError::Invalid(format!(
+                "{id} is a {manifest_kind}, not a run or an attempt; only a run holds artifacts"
+            )));
+        };
+        let run = self.run(&run_id)?;
+        let matching: Vec<_> = run.artifacts.iter().filter(|a| a.kind == kind).collect();
+        let entry = match matching.as_slice() {
+            [one] => (*one).clone(),
+            [] => {
+                let kinds: std::collections::BTreeSet<&str> =
+                    run.artifacts.iter().map(|a| a.kind.as_str()).collect();
+                return Err(StoreError::Invalid(format!(
+                    "run {run_id} holds no artifact of kind `{kind}`; its kinds are {}",
+                    if kinds.is_empty() {
+                        "none".to_string()
+                    } else {
+                        kinds.into_iter().collect::<Vec<_>>().join(", ")
+                    }
+                )));
+            }
+            many => {
+                return Err(StoreError::Invalid(format!(
+                    "run {run_id} holds {} artifacts of kind `{kind}` ({}); name one by its \
+                     digest instead",
+                    many.len(),
+                    many.iter()
+                        .map(|a| format!("{} at {}", a.name, a.path))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )));
+            }
+        };
+        match self.payload_state(&entry.digest) {
+            PayloadState::Present => Ok((run, entry)),
+            PayloadState::Altered {
+                actual_hex,
+                actual_size,
+            } => Err(StoreError::Invalid(format!(
+                "artifact `{kind}` ({}) of run {run_id} does not match its digest: the store's \
+                 object {} hashes to {actual_hex} ({actual_size} bytes)",
+                entry.path, entry.digest
+            ))),
+            other => Err(StoreError::Invalid(format!(
+                "artifact `{kind}` ({}) of run {run_id} is {}: {}",
+                entry.path,
+                other.word(),
+                serde_json::to_string(&other).unwrap_or_default()
+            ))),
+        }
+    }
+
     /// Any manifest by id, as JSON, with the kind its id names.
     pub fn manifest_by_id(&self, id: &str) -> Result<(&'static str, serde_json::Value)> {
         let dir = match id.split(':').next() {

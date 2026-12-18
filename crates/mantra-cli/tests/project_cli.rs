@@ -558,6 +558,177 @@ fn record_attempt_ingests_a_standalone_bundle_and_the_committed_store_opens() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+/// Issue #430 item 2: `project artifact` writes a run's artifact by kind, checked against its
+/// digest, from a run id, an attempt id or a ref; every other case is refused by name.
+#[test]
+fn project_artifact_writes_a_runs_artifact_by_kind_checked_against_its_digest() {
+    let dir = scratch("artifact");
+    let project = dir.join("project");
+    let p = s(&project);
+    json(&["project", "init", &p, "--name", "artifact"]);
+    let attempt = json(&[
+        "project",
+        "record-attempt",
+        "--project",
+        &p,
+        "--bundle",
+        GOLDEN,
+        "--name",
+        "golden",
+    ]);
+    let attempt_id = attempt["attempt_id"].as_str().unwrap().to_string();
+    let run_id = attempt["run_id"].as_str().unwrap().to_string();
+    let estimates = fs::read(root().join(GOLDEN).join("estimates.json")).unwrap();
+    let printed = |id: &str| {
+        let output = mantra(&[
+            "project",
+            "artifact",
+            "--project",
+            &p,
+            id,
+            "--kind",
+            "fit_estimates",
+        ]);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        output.stdout
+    };
+    // The same artifact by ref, attempt id and run id; stdout is the bytes, ended by a newline.
+    for id in ["golden", attempt_id.as_str(), run_id.as_str()] {
+        let mut expected = estimates.clone();
+        if expected.last() != Some(&b'\n') {
+            expected.push(b'\n');
+        }
+        assert_eq!(printed(id), expected, "{id}");
+    }
+    // `--output` writes the exact bytes and prints nothing.
+    let written = dir.join("estimates.json");
+    let output = mantra(&[
+        "project",
+        "artifact",
+        "--project",
+        &p,
+        "golden",
+        "--kind",
+        "fit_estimates",
+        "--output",
+        &s(&written),
+    ]);
+    assert!(output.status.success());
+    assert!(output.stdout.is_empty());
+    assert_eq!(fs::read(&written).unwrap(), estimates);
+
+    // A kind the run does not hold lists the kinds it does.
+    let text = failure(&[
+        "project",
+        "artifact",
+        "--project",
+        &p,
+        "golden",
+        "--kind",
+        "no_such_kind",
+    ]);
+    assert!(
+        text.contains("holds no artifact of kind `no_such_kind`")
+            && text.contains("its kinds are")
+            && text.contains("fit_estimates"),
+        "{text}"
+    );
+    // A manifest that is not a run or an attempt.
+    let text = failure(&[
+        "project",
+        "artifact",
+        "--project",
+        &p,
+        attempt["analysis_id"].as_str().unwrap(),
+        "--kind",
+        "fit_estimates",
+    ]);
+    assert!(text.contains("not a run or an attempt"), "{text}");
+
+    // Two artifacts of one kind: the run record edited to name the configuration's kind twice.
+    let record_path = project
+        .join("manifests/runs")
+        .join(format!("{run_id}.json"));
+    let original = fs::read(&record_path).unwrap();
+    let mut record: Value = serde_json::from_slice(&original).unwrap();
+    let artifacts = record["artifacts"].as_array_mut().unwrap();
+    let kind = artifacts[0]["kind"].clone();
+    artifacts[1]["kind"] = kind.clone();
+    let mut permissions = fs::metadata(&record_path).unwrap().permissions();
+    #[allow(clippy::permissions_set_readonly_false)]
+    permissions.set_readonly(false);
+    fs::set_permissions(&record_path, permissions).unwrap();
+    fs::write(&record_path, serde_json::to_vec_pretty(&record).unwrap()).unwrap();
+    let text = failure(&[
+        "project",
+        "artifact",
+        "--project",
+        &p,
+        "golden",
+        "--kind",
+        kind.as_str().unwrap(),
+    ]);
+    assert!(text.contains("holds 2 artifacts of kind"), "{text}");
+    fs::write(&record_path, &original).unwrap();
+
+    // An object whose bytes no longer hash to its digest, then one that is gone.
+    let shown = json(&["project", "show", "--project", &p, &run_id]);
+    let digest = shown["manifest"]["artifacts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["kind"] == "fit_estimates")
+        .unwrap()["digest"]["hex"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let object = project
+        .join("objects/sha256")
+        .join(&digest[..2])
+        .join(&digest);
+    let mut permissions = fs::metadata(&object).unwrap().permissions();
+    #[allow(clippy::permissions_set_readonly_false)]
+    permissions.set_readonly(false);
+    fs::set_permissions(&object, permissions).unwrap();
+    fs::write(&object, b"{\"tampered\": true}").unwrap();
+    for extra in [None, Some(dir.join("tampered.json"))] {
+        let mut args = vec![
+            "project".to_string(),
+            "artifact".into(),
+            "--project".into(),
+            p.clone(),
+            "golden".into(),
+            "--kind".into(),
+            "fit_estimates".into(),
+        ];
+        if let Some(path) = &extra {
+            args.extend(["--output".into(), s(path)]);
+        }
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let text = failure(&args);
+        assert!(text.contains("does not match its digest"), "{text}");
+        if let Some(path) = extra {
+            assert!(!path.exists(), "nothing written for an altered artifact");
+        }
+    }
+    fs::remove_file(&object).unwrap();
+    let text = failure(&[
+        "project",
+        "artifact",
+        "--project",
+        &p,
+        "golden",
+        "--kind",
+        "fit_estimates",
+    ]);
+    assert!(text.contains("is missing"), "{text}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_step_that_is_not_a_bundle_writing_command_or_names_a_result_path_is_refused() {
     let project = project_with_step("refused");

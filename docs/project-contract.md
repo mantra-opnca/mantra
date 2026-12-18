@@ -292,7 +292,13 @@ portability and migration (Stage 2).
   `record-attempt` sets a ref; `show`, `new-step` and `materialize` take an id or a ref name.
   `show` prints one shape, `mantra.project-show/v1alpha1` (issue #430): the manifest's `kind`,
   the `id` the argument resolved to, the `manifest`, and `payloads`, each payload the manifest
-  names with its state under `--payloads` and null without it.
+  names with its state under `--payloads` and null without it. `project artifact ID --kind KIND
+  [--output FILE]` (issue #430) writes the one artifact of that kind a run holds, the run named
+  by its id, an attempt's id or a ref, read from the store and checked against its digest
+  (`Store::run_artifact`): stdout carries it as text, `--output` its exact bytes. A run with no
+  artifact of the kind (its kinds listed), with two, an attempt that recorded no run, and an
+  artifact that is withheld, external, collected, missing or no longer matches its digest are
+  refused by name.
 - **The run-record destination** is the CLI's one `Ctx::write_bundle`: under the hidden
   `--record-run PROJECT --attempt ID` that `submit` injects, the builder's bytes are published to
   the store and its manifest (`RunBundleBuilder::manifest`, the same computation the bundle
