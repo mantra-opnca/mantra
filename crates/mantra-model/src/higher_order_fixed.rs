@@ -485,6 +485,11 @@ impl<const M: usize, const P3: usize, const P4: usize> DualNumber for HigherOrde
         self.d1.to_vec()
     }
 
+    /// The default's answer (the value and gradient exactly zero), read in place (issue #434).
+    fn is_exact_zero(&self) -> bool {
+        self.value == 0.0 && self.d1.iter().all(|d| *d == 0.0)
+    }
+
     fn value(&self) -> f64 {
         self.value
     }

@@ -320,17 +320,11 @@ pub(crate) fn expm<T: JetAlgebra>(a: &[Vec<T>], t: T::Scalar) -> (Matrix<T>, Ref
     (exponential.into_rows(), refused)
 }
 
-/// [`expm`] of a [`Dense`] matrix.
-fn expm_dense<T: JetAlgebra>(a: &Dense<T>, t: T::Scalar) -> (Dense<T>, Refused<MaskOf<T>>) {
-    let mut refused = Refused::<MaskOf<T>>::none();
+/// The 1-norm of the value part of `a t` (its largest absolute column sum) and each lane's
+/// scaling power `m`, the least with `2^-m * norm <= PADE_THETA` (0 for an infinite norm, which
+/// [`expm_dense`] refuses).
+fn scaling<T: JetAlgebra>(a: &Dense<T>, t: T::Scalar) -> (T::Scalar, SmallVec<[i32; 8]>) {
     let n = a.rows();
-    if n == 0 {
-        return (Dense::empty(), refused);
-    }
-    let dimension = a.at(0, 0).dimension();
-    let lanes = T::Scalar::LANES;
-
-    // The 1-norm of the value part of `a t`: its largest absolute column sum.
     let mut norm = T::Scalar::splat(0.0);
     for j in 0..n {
         let mut column_sum = T::Scalar::splat(0.0);
@@ -339,16 +333,26 @@ fn expm_dense<T: JetAlgebra>(a: &Dense<T>, t: T::Scalar) -> (Dense<T>, Refused<M
         }
         norm = T::Scalar::select(norm.less_than(column_sum), column_sum, norm);
     }
+    let depth = (0..T::Scalar::LANES)
+        .map(|lane| scaling_depth(norm.lane(lane)).unwrap_or(0))
+        .collect();
+    (norm, depth)
+}
+
+/// [`expm`] of a [`Dense`] matrix.
+fn expm_dense<T: JetAlgebra>(a: &Dense<T>, t: T::Scalar) -> (Dense<T>, Refused<MaskOf<T>>) {
+    let mut refused = Refused::<MaskOf<T>>::none();
+    let n = a.rows();
+    if n == 0 {
+        return (Dense::empty(), refused);
+    }
+    let dimension = a.at(0, 0).dimension();
+    let (norm, depth) = scaling(a, t);
     // No power of two halves an infinite norm into range.
     refused.unbounded = norm.equals(T::Scalar::splat(f64::INFINITY));
     if refused.unbounded.all() {
         return (Dense::empty(), refused);
     }
-
-    // Each lane's scaling power `m`: the least with `2^-m * norm <= PADE_THETA`.
-    let depth: SmallVec<[i32; 8]> = (0..lanes)
-        .map(|lane| scaling_depth(norm.lane(lane)).unwrap_or(0))
-        .collect();
     let scale = T::Scalar::from_lanes(|lane| 0.5_f64.powi(depth[lane]) * t.lane(lane));
     let x = a.map(|entry| entry.scale_by(scale));
 
@@ -451,17 +455,39 @@ pub(crate) fn advance<T: JetAlgebra>(
 /// second computation gives; a sampling grid repeats its intervals. Whoever holds a memo clears
 /// it whenever the generator or the inflow changes. Only an exponential with no refused lane is
 /// kept, and a parameter-dependent interval is never kept.
+///
+/// An interval `2^k` times a kept one whose scaling power is `k` more takes the kept exponential
+/// squared `k` times: [`expm_dense`] scales both to the same matrix (a power of two times an
+/// interval is exact), so its approximant is the same, and its squarings of it are the kept
+/// one's and `k` more, the same operations in the same order. A sampling grid that doubles its
+/// intervals takes one product per interval.
 pub(crate) struct ExponentialMemo<T> {
-    entries: Vec<(Vec<u64>, Dense<T>)>,
+    entries: Vec<MemoEntry<T>>,
+    /// How many exponentials were derived by squaring.
+    #[cfg(test)]
+    derivations: usize,
+}
+
+struct MemoEntry<T> {
+    /// Each lane's interval, by its bits.
+    interval: SmallVec<[u64; 8]>,
+    /// Each lane's scaling power.
+    depth: SmallVec<[i32; 8]>,
+    exponential: Dense<T>,
 }
 
 /// The intervals a memo keeps; past them a new one is computed and not kept.
 const MEMO_CAPACITY: usize = 32;
 
+/// The most squarings an exponential is derived through from a kept one.
+const MEMO_DOUBLINGS: i32 = 8;
+
 impl<T: JetAlgebra> ExponentialMemo<T> {
     pub(crate) fn new() -> Self {
         Self {
             entries: Vec::new(),
+            #[cfg(test)]
+            derivations: 0,
         }
     }
 
@@ -471,11 +497,47 @@ impl<T: JetAlgebra> ExponentialMemo<T> {
     }
 
     fn position(&self, interval: T::Scalar) -> Option<usize> {
-        self.entries.iter().position(|(key, _)| {
-            key.iter()
+        self.entries.iter().position(|entry| {
+            entry
+                .interval
+                .iter()
                 .enumerate()
                 .all(|(lane, bits)| interval.lane(lane).to_bits() == *bits)
         })
+    }
+
+    /// The exponential of `generator` over `interval` as a kept one squared, where an interval
+    /// `2^k` times `interval / 2^k` is kept with a scaling power `k` less in every lane; the
+    /// fewest squarings that reach it. `depth` is the interval's own scaling power.
+    fn derived(
+        &self,
+        interval: T::Scalar,
+        norm: T::Scalar,
+        depth: &[i32],
+        dimension: usize,
+    ) -> Option<Dense<T>> {
+        let lanes = T::Scalar::LANES;
+        if (0..lanes).any(|lane| !norm.lane(lane).is_finite()) {
+            return None;
+        }
+        for k in 1..=MEMO_DOUBLINGS.min(depth.iter().copied().min().unwrap_or(0)) {
+            let factor = 2.0_f64.powi(k);
+            let held = self.entries.iter().find(|entry| {
+                (0..lanes).all(|lane| {
+                    (f64::from_bits(entry.interval[lane]) * factor).to_bits()
+                        == interval.lane(lane).to_bits()
+                        && entry.depth[lane] + k == depth[lane]
+                })
+            });
+            if let Some(held) = held {
+                let mut exponential = multiply(&held.exponential, &held.exponential, dimension);
+                for _ in 1..k {
+                    exponential = multiply(&exponential, &exponential, dimension);
+                }
+                return Some(exponential);
+            }
+        }
+        None
     }
 }
 
@@ -514,19 +576,33 @@ fn advance_through<T: JetAlgebra>(
     let computed;
     let (exponential, refused) = match held {
         Some((memo, interval)) => match memo.position(interval) {
-            Some(index) => (&memo.entries[index].1, Refused::none()),
+            Some(index) => (&memo.entries[index].exponential, Refused::none()),
             None => {
-                let (exponential, refused) = exponential_of(rates, inflows, elapsed, n, dimension);
+                let generator = augmented(rates, inflows, n, dimension);
+                let (norm, depth) = scaling(&generator, interval);
+                let (exponential, refused) = match memo.derived(interval, norm, &depth, dimension) {
+                    Some(exponential) => {
+                        #[cfg(test)]
+                        {
+                            memo.derivations += 1;
+                        }
+                        (exponential, Refused::none())
+                    }
+                    None => expm_over_dense(&generator, elapsed),
+                };
                 let refused = refused.except(still);
                 if refused.lanes().any() || memo.entries.len() >= MEMO_CAPACITY {
                     computed = exponential;
                     (&computed, refused)
                 } else {
-                    let key = (0..T::Scalar::LANES)
-                        .map(|lane| interval.lane(lane).to_bits())
-                        .collect();
-                    memo.entries.push((key, exponential));
-                    (&memo.entries[memo.entries.len() - 1].1, refused)
+                    memo.entries.push(MemoEntry {
+                        interval: (0..T::Scalar::LANES)
+                            .map(|lane| interval.lane(lane).to_bits())
+                            .collect(),
+                        depth,
+                        exponential,
+                    });
+                    (&memo.entries[memo.entries.len() - 1].exponential, refused)
                 }
             }
         },
@@ -563,6 +639,16 @@ fn exponential_of<T: JetAlgebra>(
     n: usize,
     dimension: usize,
 ) -> (Dense<T>, Refused<MaskOf<T>>) {
+    expm_over_dense(&augmented(rates, inflows, n, dimension), elapsed)
+}
+
+/// The augmented generator `[[rates, inflows], [0, 0]]`.
+fn augmented<T: JetAlgebra>(
+    rates: &[Vec<T>],
+    inflows: &[T],
+    n: usize,
+    dimension: usize,
+) -> Dense<T> {
     let mut generator = Dense::zeros(n + 1, n + 1, dimension);
     for i in 0..n {
         for j in 0..n {
@@ -570,7 +656,7 @@ fn exponential_of<T: JetAlgebra>(
         }
         *generator.at_mut(i, n) = inflows[i].clone();
     }
-    expm_over_dense(&generator, elapsed)
+    generator
 }
 
 /// The `matrix_exponential` kernel's state over one subject per lane.
@@ -1665,6 +1751,75 @@ mod tests {
     fn a_remembered_exponential_is_the_fresh_one_to_the_bit() {
         the_memo_gives_the_bits_a_fresh_exponential_gives::<SecondOrderFixed<2, F64x<2>>>();
         the_memo_gives_the_bits_a_fresh_exponential_gives::<FirstOrderFixed<2, F64x<2>>>();
+    }
+
+    fn doubled_intervals_square_a_kept_exponential<C: TwoLanes>() {
+        // The augmented generator's norm puts every interval here past the approximant's range,
+        // so each doubling raises the scaling power by one: 1, 2 and 4 are each the last one
+        // squared, 16 is 4 squared twice and 3 is 0.75 squared twice.
+        let chain = [0.5, 1.0, 2.0, 4.0, 16.0, 0.75, 3.0];
+        let a = one::<C>(0.0, [3.0, 0.5]);
+        let mut fresh = a.amounts.clone();
+        let mut remembered = a.amounts.clone();
+        let mut memo = ExponentialMemo::new();
+        for &interval in &chain {
+            let elapsed = Elapsed::<C::One>::Fixed(LaneScalar::splat(interval));
+            advance(&a.rates, &a.inflows, &mut fresh, &elapsed);
+            advance_remembering(&a.rates, &a.inflows, &mut remembered, &elapsed, &mut memo);
+            let bits = |amounts: &[C::One]| amounts.iter().map(C::bits).collect::<Vec<_>>();
+            assert_eq!(bits(&fresh), bits(&remembered), "{interval}");
+        }
+        assert_eq!(memo.derivations, 5);
+        // Two lanes, the second at twice the first's interval and another generator: a lane is
+        // derived only with every lane, from an entry that doubles each.
+        let b = one::<C>(0.125, [3.0, 0.5]);
+        let both = lanes::<C>(&a, &b);
+        let mut fresh = both.amounts.clone();
+        let mut remembered = both.amounts.clone();
+        let mut memo = ExponentialMemo::new();
+        for &interval in &chain {
+            let elapsed = Elapsed::<C>::Fixed(<C as JetAlgebra>::Scalar::from_lanes(|lane| {
+                interval * (1 + lane) as f64
+            }));
+            advance(&both.rates, &both.inflows, &mut fresh, &elapsed);
+            advance_remembering(
+                &both.rates,
+                &both.inflows,
+                &mut remembered,
+                &elapsed,
+                &mut memo,
+            );
+            for lane in 0..2 {
+                let bits = |amounts: &[C]| {
+                    amounts
+                        .iter()
+                        .map(|amount| C::bits(&amount.lane(lane)))
+                        .collect::<Vec<_>>()
+                };
+                assert_eq!(bits(&fresh), bits(&remembered), "{interval} lane {lane}");
+            }
+        }
+        assert_eq!(memo.derivations, 5);
+        // Control: a kept exponential squared once at an interval whose scaling power is not one
+        // more (both in range) is not the fresh one's bits, which is why the power is compared.
+        let small = one::<C>(0.0, [0.0, 0.0]);
+        let tiny = Elapsed::<C::One>::Fixed(LaneScalar::splat(0.01));
+        let twice = Elapsed::<C::One>::Fixed(LaneScalar::splat(0.02));
+        let (kept, _) = exponential_of(&small.rates, &small.inflows, &tiny, 2, 2);
+        let (direct, _) = exponential_of(&small.rates, &small.inflows, &twice, 2, 2);
+        let squared = multiply(&kept, &kept, 2);
+        assert_ne!(
+            squared.entries.iter().map(C::bits).collect::<Vec<_>>(),
+            direct.entries.iter().map(C::bits).collect::<Vec<_>>()
+        );
+    }
+
+    /// An interval a power of two times a kept one, its scaling power that many more, takes the
+    /// kept exponential squared: the bits a fresh one gives, scalar and in lanes.
+    #[test]
+    fn a_doubled_interval_squares_the_kept_exponential_to_the_bit() {
+        doubled_intervals_square_a_kept_exponential::<SecondOrderFixed<2, F64x<2>>>();
+        doubled_intervals_square_a_kept_exponential::<FirstOrderFixed<2, F64x<2>>>();
     }
 
     /// An endpoint of this kernel reads its own compartment, so the lanes of one step can read

@@ -553,7 +553,15 @@ Every change below is on by default and leaves every result's bits as they were;
   keyed by the interval's bits and cleared wherever the generator or an infusion changes; an
   exponential with a refused lane is never kept). `expm` is a pure function of its operands, so
   the remembered matrix is the fresh one's bits
-  (`a_remembered_exponential_is_the_fresh_one_to_the_bit`, with a stale-memo control).
+  (`a_remembered_exponential_is_the_fresh_one_to_the_bit`, with a stale-memo control). An interval
+  `2^k` times a remembered one whose scaling power is `k` more takes the remembered exponential
+  squared `k` times: both scale the generator to the same matrix (a power of two times an interval
+  is exact), so the approximant is the same and the squarings are the remembered one's and `k`
+  more, so a sampling grid that doubles its intervals (0.5, 1, 2, 4 h) takes one product per
+  interval (`a_doubled_interval_squares_the_kept_exponential_to_the_bit`, scalar and in lanes,
+  with a control where the power does not rise). The stack carriers answer the kernel's
+  exact-zero test in place, where the default formed the gradient as a vector for every factor of
+  every product.
 - **Flat matrices.** The exponential's products, Padé solve and squarings hold each matrix as one
   flat row-major array, inline up to sixteen entries (`kernel_steps::matrix_exponential::Dense`),
   where each row was a heap vector; every product and elimination runs in the order it ran

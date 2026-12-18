@@ -287,6 +287,12 @@ impl<const N: usize> DualNumber for SecondOrderFixed<N> {
         self.gradient.to_vec()
     }
 
+    /// The default's answer (the value and gradient exactly zero), read in place: a kernel asks
+    /// it of every factor of a matrix product (issue #434).
+    fn is_exact_zero(&self) -> bool {
+        self.value == 0.0 && self.gradient.iter().all(|g| *g == 0.0)
+    }
+
     fn value(&self) -> f64 {
         self.value
     }
@@ -737,6 +743,11 @@ impl<const N: usize> DualNumber for FirstOrderFixed<N> {
 
     fn gradient_vector(&self) -> Vec<f64> {
         self.derivatives.to_vec()
+    }
+
+    /// The default's answer (the value and gradient exactly zero), read in place (issue #434).
+    fn is_exact_zero(&self) -> bool {
+        self.value == 0.0 && self.derivatives.iter().all(|d| *d == 0.0)
     }
 
     fn value(&self) -> f64 {
