@@ -39,6 +39,11 @@
    "label": "exponential on flat matrices",
    "revision": "8cad639796e710b75b56739e61557eb3b14ca8d0",
    "change": "the matrix exponential's value pass on a stack carrier, its operands held in flat matrices and its exponentials memoized within a solve; the factored pass extended to generic_ode (declared)"
+  },
+  {
+   "label": "doubled intervals squared",
+   "revision": "ba0e79203ccbefe9bda561ddeb63a832e25007ae",
+   "change": "an interval twice a remembered one (its scaling power one more) takes the remembered exponential squared, and the stack carriers answer the exact-zero test without forming a vector"
   }
  ]
 }

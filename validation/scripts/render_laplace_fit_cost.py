@@ -196,6 +196,24 @@ def reading_block(report):
             f"it gives {parts}, against FeRx's `nlopt_lbfgs` at {ferx_ode['wall_seconds'] * 1000:.0f} ms "
             f"({ferx_ode['iterations']} iterations). These are fits of another solve of the same ODE, not "
             f"the default's bits; the table above gives each one's objective difference.")
+        predicted = [(realization, optimizer, declared(last, realization, "mm_oral_ode", optimizer))
+                     for realization, optimizer in (("factored tsit45_jet adaptive predictor", "rtr"),
+                                                    ("factored tsit45_jet predictor", "rtr conventional"))]
+        predicted = [(r, o, row) for r, o, row in predicted if row and "failed" not in row]
+        if predicted:
+            integrated += " With the declared eta predictor as well, " + ", ".join(
+                f"`{optimizer}` (`{realization}`) takes {row['wall_seconds'] * 1000:.0f} ms "
+                f"({row['wall_seconds'] / ferx_ode['wall_seconds']:.2f} times FeRx)"
+                for realization, optimizer, row in predicted) + "."
+    ode_factored = [declared(last, "factored", "warfarin_ode_laplace", optimizer) for optimizer in ("lbfgs", "bfgs")]
+    ferx_affine = {optimizer: ferx_wall(report, "warfarin_ode_laplace", optimizer) for optimizer in ("lbfgs", "bfgs")}
+    if all(row and "failed" not in row for row in ode_factored) and all(ferx_affine.values()):
+        integrated += (
+            "\n\nOn the affine `warfarin_ode_laplace`, on its own (matrix-exponential) backend under the "
+            "factored pass, " + ", ".join(
+                f"`{optimizer}` takes {row['wall_seconds'] * 1000:.1f} ms against FeRx's "
+                f"`{FERX_PAIRS[optimizer]}` {ferx_affine[optimizer]['wall_seconds'] * 1000:.1f} ms"
+                for optimizer, row in zip(("lbfgs", "bfgs"), ode_factored)) + ".")
     return text + integrated + (
         f"\n\nUnder the declared factored joint pass, a realization whose derivatives are the default's to "
         f"rounding and whose fits are not its bits, an `lbfgs` fit on the closed-form cases is "

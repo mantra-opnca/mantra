@@ -67,6 +67,7 @@ FERX_PAIRS = {"lbfgs": "nlopt_lbfgs", "bfgs": "bfgs"}
 TSIT45_JET = [flag for order in ("value-only", "first-order", "second-order", "higher-order")
               for flag in (f"--generic-ode-solver-{order}", "tsit45_jet")]
 INTEGRATED = ("mm_oral_ode",)
+PREDICTOR = ["--eta-predictor", "accepted-step", "--laplace-gradient-backend", "full-implicit-closure"]
 DECLARED = {
     "factored": (["--joint-pass", "factored"], OPTIMIZERS, CASES),
     "factored closure": (["--joint-pass", "factored", "--laplace-gradient-backend", "full-implicit-closure"],
@@ -74,6 +75,12 @@ DECLARED = {
     "adjoint": (["--laplace-gradient-backend", "implicit-adjoint"], ("lbfgs", "bfgs"), CASES),
     "tsit45_jet": (TSIT45_JET, OPTIMIZERS, INTEGRATED),
     "factored tsit45_jet": (["--joint-pass", "factored", *TSIT45_JET], OPTIMIZERS, INTEGRATED),
+    # The trust regions with the declared eta predictor (issue #138), which takes the closure's
+    # gradient; `rtr` with its adaptive curvature as well (issue #256).
+    "factored tsit45_jet predictor": (["--joint-pass", "factored", *TSIT45_JET, *PREDICTOR],
+                                      ("rtr conventional",), INTEGRATED),
+    "factored tsit45_jet adaptive predictor": (["--joint-pass", "factored", *TSIT45_JET, *PREDICTOR,
+                                                "--rtr-curvature", "adaptive"], ("rtr",), INTEGRATED),
 }
 FERX_REPORT = "validation/ferx/reports/optimizer_benchmark.json"
 QUICK_SECONDS = 2.0
@@ -223,7 +230,8 @@ def figure(report, assets):
     # FeRx's trust region refuses the Laplace objective, so its `nlopt_lbfgs` is the line on both.
     panels = [("lbfgs", "nlopt_lbfgs"), ("rtr", "nlopt_lbfgs")]
     declared = stages[-1]["result"].get("declared", [])
-    hatched = [(realization, hatch) for realization, hatch in (("factored", "////"), ("factored tsit45_jet", "xxx"))
+    hatched = [(realization, hatch) for realization, hatch in (("factored", "////"), ("factored tsit45_jet", "xxx"),
+                                                               ("factored tsit45_jet adaptive predictor", "..."))
                if any(r["realization"] == realization and "failed" not in r for r in declared)]
     series = len(stages) + len(hatched)
     fig, axes = plt.subplots(1, 2, figsize=(14, 5.5))
