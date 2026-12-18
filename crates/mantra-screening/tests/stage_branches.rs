@@ -1319,7 +1319,7 @@ fn an_occasion_level_fit_with_a_refused_uncertainty_request_keeps_its_fit_and_na
         Some("npde_not_defined_for_occasion_plans")
     );
     assert!(fitted.diagnostics.is_none());
-    assert_eq!(output.fit.artifact, "candidates/cand:occasion.fit.json");
+    assert_eq!(output.fit.artifact, "candidates/cand_occasion.fit.json");
 }
 
 #[test]

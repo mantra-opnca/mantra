@@ -10,7 +10,8 @@ use mantra_authoring::TransformOperation;
 use mantra_data::{compile_event_document, load_event_document};
 use mantra_model::RuntimePolicy;
 use mantra_screening::{
-    screen, Axis, CatalogReference, OccasionInner, OccasionObjectiveSpec, Runtime, CATALOG_V2_ID,
+    candidate_artifact, screen, Axis, CatalogReference, OccasionInner, OccasionObjectiveSpec,
+    Runtime, CATALOG_V2_ID,
 };
 use serde_json::{json, Value};
 use support::*;
@@ -203,7 +204,7 @@ fn an_occasion_level_candidate_is_screened_through_every_stage() {
         StageStatus::Completed
     );
     // The fit artifact is the occasion-aware fitter's own result, tagged by its structure.
-    let bytes = &screened.artifacts[&format!("candidates/{}.fit.json", occasion.candidate_id)];
+    let bytes = &screened.artifacts[&candidate_artifact(&occasion.candidate_id, "fit")];
     let fit = mantra_fit::AnyFitResult::from_json(bytes).unwrap();
     assert_eq!(
         fit.latent_structure(),

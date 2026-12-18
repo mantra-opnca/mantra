@@ -40,7 +40,8 @@ Paths on the command line or `open PATH` in the palette, in any mix, nothing reg
   `MANTRA_JOBS_ROOT`, the project's `jobs/`, the user's state directory).
 
 `open` reads its argument as a shell does: quotes and backslashes keep a space, an open quote is
-refused, a path typed or pasted exactly as it is on disk (spaces and all) is one path, `~/` is
+refused (on Windows a backslash separates a path's names: it escapes only a space or a quote
+outside quotes, and nothing inside them, #369), a path typed or pasted exactly as it is on disk (spaces and all) is one path, `~/` is
 the home directory, and a path that does not exist is refused rather than listed. Wherever a
 command's argument is a path (`open`, `bind`, `jobs`, `export`, `report PATH`, `model save|new`)
 the paths it could be are listed under the palette after the command's own row: `Tab` completes

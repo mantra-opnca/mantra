@@ -114,7 +114,7 @@ fn an_applied_edit_is_not_a_ready_model_and_the_contract_says_which() {
     // The next commands name this file, not a placeholder.
     let next = status["next"][0].as_str().unwrap();
     assert!(
-        next.starts_with(&format!("mantra model add-component {m} ")),
+        next.starts_with(&format!("mantra model add-component {} ", shell_word(&m))),
         "{next}"
     );
     assert_eq!(status["unread"][0]["code"], "unread_parameter");
@@ -802,7 +802,10 @@ fn a_mistake_is_reported_with_its_path_value_choices_and_repair() {
     );
     assert_eq!(
         finding["repair"],
-        format!("mantra model add-individual {m} CLX_i --unit UNIT --expression EXPRESSION")
+        format!(
+            "mantra model add-individual {} CLX_i --unit UNIT --expression EXPRESSION",
+            shell_word(m)
+        )
     );
 
     // A unit mismatch: the compiler's finding, at the declaration it names, with the operation.
@@ -903,15 +906,20 @@ fn a_mistake_is_reported_with_its_path_value_choices_and_repair() {
 }
 
 fn sha256(path: &str) -> String {
-    let output = Command::new("shasum")
-        .args(["-a", "256", path])
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&output.stdout)
-        .split_whitespace()
-        .next()
-        .unwrap()
-        .to_string()
+    mantra_api::bundle::compute_sha256(&fs::read(path).unwrap())
+}
+
+/// A path as a repair command names it: bare when every character is shell-safe, else quoted
+/// (a Windows path, by its backslashes, is quoted).
+fn shell_word(path: &str) -> String {
+    if path
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '_' | '-' | '+' | ':' | '~'))
+    {
+        path.to_string()
+    } else {
+        format!("'{}'", path.replace('\'', "'\\''"))
+    }
 }
 
 /// A batch is built leaf by leaf without touching the model, previewed, and committed whole;

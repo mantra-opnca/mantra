@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 fn root() -> PathBuf {
@@ -79,7 +79,7 @@ const BOUNDARY: Case = Case {
 impl Case {
     /// A request named by an absolute path is read there; any other is a committed fixture.
     fn request_path(self) -> String {
-        if self.request.starts_with('/') {
+        if Path::new(self.request).is_absolute() {
             self.request.to_owned()
         } else {
             fixture(&format!("{}.request.json", self.request))

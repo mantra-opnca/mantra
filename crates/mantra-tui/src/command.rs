@@ -673,19 +673,32 @@ impl Palette {
     }
 }
 
+/// Whether a backslash, followed by `next` and inside the quote `quote` (if any), takes `next` as
+/// it is. On unix it does, outside quotes and inside double quotes, as a shell reads it. On
+/// Windows a backslash separates a path's names (issue #369): it escapes only whitespace or a
+/// quote outside quotes, and nothing inside them, so `C:\a b\c` is written `C:\a\ b\c` or quoted.
+fn escapes(quote: Option<char>, next: Option<char>) -> bool {
+    if cfg!(windows) {
+        quote.is_none() && next.is_some_and(|c| c.is_whitespace() || matches!(c, '"' | '\''))
+    } else {
+        matches!(quote, None | Some('"'))
+    }
+}
+
 /// Splits a command's argument into words the way a shell reads them: whitespace separates,
-/// double or single quotes keep it, a backslash takes the next character as it is. An
-/// unterminated quote is refused rather than guessed at.
+/// double or single quotes keep it, a backslash takes the next character as it is (on Windows,
+/// only a whitespace or quote character; [`escapes`]). An unterminated quote is refused rather
+/// than guessed at.
 pub fn split_arguments(text: &str) -> Result<Vec<String>, String> {
     let mut words = Vec::new();
     let mut word = String::new();
     let mut started = false;
     let mut quote: Option<char> = None;
-    let mut chars = text.chars();
+    let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
         match (quote, c) {
             (Some(q), c) if c == q => quote = None,
-            (Some('"'), '\\') | (None, '\\') => match chars.next() {
+            (_, '\\') if escapes(quote, chars.peek().copied()) => match chars.next() {
                 Some(next) => {
                     word.push(next);
                     started = true;
@@ -725,7 +738,7 @@ pub fn last_word(input: &str) -> (usize, String) {
     let mut word = String::new();
     let mut in_word = false;
     let mut quote: Option<char> = None;
-    let mut chars = input.char_indices();
+    let mut chars = input.char_indices().peekable();
     while let Some((i, c)) = chars.next() {
         if !in_word && !c.is_whitespace() {
             in_word = true;
@@ -734,7 +747,7 @@ pub fn last_word(input: &str) -> (usize, String) {
         }
         match (quote, c) {
             (Some(q), c) if c == q => quote = None,
-            (Some('"'), '\\') | (None, '\\') => {
+            (_, '\\') if escapes(quote, chars.peek().map(|&(_, next)| next)) => {
                 if let Some((_, next)) = chars.next() {
                     word.push(next);
                 }
@@ -752,11 +765,12 @@ pub fn last_word(input: &str) -> (usize, String) {
     (start, word)
 }
 
-/// A path written so [`split_arguments`] reads it back as one word.
+/// A path written so [`split_arguments`] reads it back as one word (on Windows a backslash is
+/// left as it is: it separates the path's names).
 pub fn escape_word(text: &str) -> String {
     let mut out = String::new();
     for c in text.chars() {
-        if c.is_whitespace() || matches!(c, '"' | '\'' | '\\') {
+        if c.is_whitespace() || matches!(c, '"' | '\'') || (c == '\\' && !cfg!(windows)) {
             out.push('\\');
         }
         out.push(c);
@@ -776,7 +790,9 @@ pub struct PathCompletion {
 /// Completes `partial` to the longest prefix its matches share. `None` where the directory
 /// does not read.
 pub fn complete_path(partial: &str) -> Option<PathCompletion> {
-    let (directory, prefix) = match partial.rfind('/') {
+    // On Windows a backslash separates names as well as a slash does.
+    let separator = |c: char| c == '/' || (cfg!(windows) && c == '\\');
+    let (directory, prefix) = match partial.rfind(separator) {
         Some(i) => (&partial[..=i], &partial[i + 1..]),
         None => ("", partial),
     };

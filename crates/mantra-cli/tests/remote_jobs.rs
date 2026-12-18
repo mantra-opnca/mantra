@@ -4,6 +4,13 @@
 //! short), and a small batch manager with a queue and its own ways of misleading (completion
 //! reported before the exit record, a word nobody mapped). The site's `mantra` is this build's.
 //! `validation/remote_execution/` runs the same lifecycle against Slurm over ssh in a container.
+//!
+//! Unix only (issue #369): the site is this machine, so its staging root must be a POSIX
+//! absolute path, and the stand-in transport and manager are shell scripts, which Windows cannot
+//! run as programs. A Windows client reaches a POSIX site over its transport; that site is not
+//! this machine.
+
+#![cfg(unix)]
 
 use serde_json::{json, Value};
 use std::fs;

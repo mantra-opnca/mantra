@@ -119,11 +119,11 @@ pub fn record_screening(store: &Store, inputs: &RecordingInputs<'_>) -> Result<R
         let id = &record.candidate_id;
         let model_bytes = inputs
             .artifacts
-            .get(&format!("candidates/{id}.model.json"))
+            .get(&crate::candidate_artifact(id, "model"))
             .ok_or_else(|| MantraError::Validation(format!("no package artifact for {id}")))?;
         let fit_bytes = inputs
             .artifacts
-            .get(&format!("candidates/{id}.fit.json"))
+            .get(&crate::candidate_artifact(id, "fit"))
             .ok_or_else(|| MantraError::Validation(format!("no fit artifact for {id}")))?;
         let derivation = &record.derivations[0];
         let revision = if derivation.operations.is_empty() && derivation.composition.is_none() {

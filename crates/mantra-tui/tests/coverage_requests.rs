@@ -812,6 +812,8 @@ fn the_review_page_says_when_there_is_nothing_to_run_and_what_writes_a_record_or
 }
 
 #[test]
+// Unix only (issue #369): the stand-in agent `tests/fixtures/fake-agent` is a shell script.
+#[cfg(unix)]
 fn an_answered_proposal_shows_on_the_review_page_as_accepted_refused_or_rejected() {
     let dir = scratch("agent");
     let mut app = workspace(&dir, MODEL, EVENTS);
@@ -929,6 +931,8 @@ fn the_binary_opens_a_project_and_refuses_an_empty_agent_before_any_terminal() {
 }
 
 #[test]
+// Unix only (issue #369): the stand-in agent `tests/fixtures/fake-agent` is a shell script.
+#[cfg(unix)]
 fn an_agent_given_to_the_binary_or_by_its_variable_answers_from_the_palette() {
     let agent = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/fake-agent")

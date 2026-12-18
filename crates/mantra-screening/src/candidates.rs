@@ -237,6 +237,24 @@ pub fn candidate_id_of_hash(semantic_hash: &str) -> String {
     format!("cand:{}", &semantic_hash[..semantic_hash.len().min(16)])
 }
 
+/// The path of a candidate's artifact of `kind` (`model`, `fit`, `fitted.model`, `diagnostics`)
+/// in a screening bundle. A file is named by the candidate id with each `:` written `_`, as its
+/// checkpoint is (`mantra_jobs::Checkpoint`): a `:` is no portable file name, and on Windows it
+/// names an alternate data stream of a file called `cand` (issue #369).
+pub fn candidate_artifact(candidate_id: &str, kind: &str) -> String {
+    format!("{}.{kind}.json", candidate_artifact_prefix(candidate_id))
+}
+
+/// The common prefix of every artifact path of a candidate, its trailing `.` included.
+fn candidate_artifact_prefix(candidate_id: &str) -> String {
+    format!("candidates/{}", candidate_id.replace(':', "_"))
+}
+
+/// Whether `path` is one of the candidate's artifacts.
+pub fn is_candidate_artifact(candidate_id: &str, path: &str) -> bool {
+    path.starts_with(&format!("{}.", candidate_artifact_prefix(candidate_id)))
+}
+
 fn unmaterialized_id(derivation: &Derivation) -> Result<String> {
     let hash = mantra_data::canonical_hash(&derivation.axes)?;
     Ok(format!("cand:unmaterialized:{}", &hash[..16]))

@@ -83,6 +83,10 @@ whatever `core.autocrlf` says, which the hashed fixtures need. Run `just` from G
 as on every platform: the justfile syncs `.venv` from `uv.lock`, puts `.venv\Scripts` first on
 `PATH` and gives it a `python3.exe` copied from its `python.exe`, so neither a machine interpreter
 nor pyenv-win's batch shim is read. The profiling examples need pprof, which samples only on unix.
+`cargo test --workspace` is meant to pass on Windows (issue #369); the tests that stand in for a
+remote site, its manager or a workspace agent with a shell script, or need a POSIX staging root,
+are compiled for unix only, each saying why. `just check` on Windows is best effort, not a gate:
+macOS (and unix generally) is where the gates are run.
 
 The scientific model hash is invariant to rebinding. Dataset bindings, analysis
 requests, and runtime policy remain detachable and independently versioned.

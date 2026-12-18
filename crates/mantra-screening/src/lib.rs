@@ -25,9 +25,9 @@ pub mod separation;
 pub mod stages;
 
 pub use candidates::{
-    candidate_id_of_hash, enumerate, AxisArity, CandidateGraph, CandidateNode, ConstraintViolation,
-    Derivation, DuplicateClass, GraphCounts, Materialization, ResourceEstimate,
-    CANDIDATE_GRAPH_SCHEMA,
+    candidate_artifact, candidate_id_of_hash, enumerate, is_candidate_artifact, AxisArity,
+    CandidateGraph, CandidateNode, ConstraintViolation, Derivation, DuplicateClass, GraphCounts,
+    Materialization, ResourceEstimate, CANDIDATE_GRAPH_SCHEMA,
 };
 pub use catalog::{
     Catalog, CatalogAxis, CompatibilityRule, Mechanism, RuleKind, BASE_MECHANISM, CATALOG_V1_ID,
@@ -578,26 +578,20 @@ pub fn screen(
     for node in &graph.nodes {
         if node.compiled() {
             artifacts.insert(
-                format!("candidates/{}.model.json", node.candidate_id),
+                candidate_artifact(&node.candidate_id, "model"),
                 node.bytes.clone(),
             );
         }
     }
     for (id, evaluation) in &evaluations {
         if let Some(fit) = &evaluation.fit {
-            artifacts.insert(format!("candidates/{id}.fit.json"), pretty(fit)?);
+            artifacts.insert(candidate_artifact(id, "fit"), pretty(fit)?);
         }
         if let Some(package) = &evaluation.fitted_package {
-            artifacts.insert(
-                format!("candidates/{id}.fitted.model.json"),
-                pretty(package)?,
-            );
+            artifacts.insert(candidate_artifact(id, "fitted.model"), pretty(package)?);
         }
         if let Some(diagnostics) = &evaluation.diagnostics {
-            artifacts.insert(
-                format!("candidates/{id}.diagnostics.json"),
-                pretty(diagnostics)?,
-            );
+            artifacts.insert(candidate_artifact(id, "diagnostics"), pretty(diagnostics)?);
         }
     }
     let ledger = ledger
@@ -605,7 +599,7 @@ pub fn screen(
         .map(|mut record| {
             record.artifacts = artifacts
                 .keys()
-                .filter(|k| k.starts_with(&format!("candidates/{}.", record.candidate_id)))
+                .filter(|k| is_candidate_artifact(&record.candidate_id, k))
                 .cloned()
                 .collect();
             record
