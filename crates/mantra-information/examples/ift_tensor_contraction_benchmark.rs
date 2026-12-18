@@ -421,7 +421,7 @@ fn matrix_calculus_tensor_contractions(
                     let co_b = b - (p + r);
                     let mut value = 0.0;
                     for l in 0..q {
-                        value += precomputed.d2_omega_inv[co_a][co_b][k][l] * eta_hat[l];
+                        value += precomputed.d2_omega_inv()[co_a][co_b][k][l] * eta_hat[l];
                     }
                     value
                 } else {
@@ -493,7 +493,7 @@ fn matrix_calculus_tensor_contractions(
                     } else if is_omega(a) && is_omega(b) {
                         let co_a = a - (p + r);
                         let co_b = b - (p + r);
-                        precomputed.d2_omega_inv[co_a][co_b][k][l]
+                        precomputed.d2_omega_inv()[co_a][co_b][k][l]
                     } else {
                         0.0
                     };

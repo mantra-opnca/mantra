@@ -1098,7 +1098,9 @@ impl<'a> ValueProgram<'a> {
         if dose_events::styles::value_style(model, eta).is_some() {
             return None;
         }
-        let (leaves, values, initial);
+        type Value = mantra_model::FirstOrderFixed<0>;
+        let lower = <Value as FirstOrderCarrier>::lower;
+        let (leaves, values, initial, on_slots, initial_on_slots);
         let seeds = if self.kernel.takes_leaves() {
             // `MatrixExponentialDispatch::simulate_subject` seeds every leaf's derivative and
             // returns the predictions alone; a carrier's value does not read its derivatives,
@@ -1119,6 +1121,35 @@ impl<'a> ValueProgram<'a> {
             leaves = (value_of(fixed), value_of(random));
             Seeds::Leaves(&leaves)
         } else {
+            initial = initial_state::value_style(model, subject, eta).ok()?;
+            // Issue #434: the individual values from slots on the pass's own carrier, the
+            // expressions walked only where they do not lower; the same values either way.
+            on_slots = model.value_kernel_values::<Value>(eta).ok()?;
+            if let Some(slots) = &on_slots {
+                initial_on_slots = initial
+                    .at_start()
+                    .iter()
+                    .map(|amount| amount.as_ref().map(lower))
+                    .collect::<Vec<Option<Value>>>();
+                let mut next = 0;
+                return self
+                    .kernel
+                    .run(
+                        columns,
+                        model,
+                        Seeds::Values {
+                            values: slots,
+                            initial: &initial_on_slots,
+                        },
+                        Value::clone,
+                        self.steps,
+                        |read_out: &Value| {
+                            rows[next].prediction = mantra_model::DualNumber::value(read_out);
+                            next += 1;
+                        },
+                    )
+                    .then_some(());
+            }
             values = self.kernel.values(model, eta, false).ok()?;
             if values
                 .iter()
@@ -1127,7 +1158,6 @@ impl<'a> ValueProgram<'a> {
                 // Decision seeds: a value pass that carries derivatives.
                 return None;
             }
-            initial = initial_state::value_style(model, subject, eta).ok()?;
             Seeds::Values {
                 values: &values,
                 initial: initial.at_start(),
@@ -1139,9 +1169,9 @@ impl<'a> ValueProgram<'a> {
                 columns,
                 model,
                 seeds,
-                <mantra_model::FirstOrderFixed<0> as FirstOrderCarrier>::lower,
+                lower,
                 self.steps,
-                |read_out: &mantra_model::FirstOrderFixed<0>| {
+                |read_out: &Value| {
                     rows[next].prediction = mantra_model::DualNumber::value(read_out);
                     next += 1;
                 },

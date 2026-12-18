@@ -245,13 +245,26 @@ impl SubjectLaplaceHessianVectorOperator {
         let m = precomputed.chart_dimension();
 
         let higher = shared_third_order_jet(jets, &subject.subject, &eta_hat, p + r + q, || {
-            conditional_nll_joint_third_order_derivatives(
-                model,
-                subject,
-                &eta_hat,
-                GradingPolicy::Gradient,
-                policy.generic_ode_solver,
-            )
+            // Issue #434: under the factored joint pass the jet is that pass's.
+            if policy.execution.joint_pass.is_direct() {
+                conditional_nll_joint_third_order_derivatives(
+                    model,
+                    subject,
+                    &eta_hat,
+                    GradingPolicy::Gradient,
+                    policy.generic_ode_solver,
+                )
+            } else {
+                mantra_engine::conditional_nll_joint_derivatives_realized(
+                    model,
+                    subject,
+                    &eta_hat,
+                    3,
+                    GradingPolicy::Gradient,
+                    policy.generic_ode_solver,
+                    policy.execution.joint_pass,
+                )
+            }
         })?;
 
         // Issue #278: from here on the random effects are in the basis `eta = B(c) w` that moves
@@ -689,6 +702,7 @@ impl PopulationLaplaceHessianVectorOperator {
         // held-nonzero-tolerant) hands it is a genuine fitting coordinate. Reject explicitly
         // rather than silently misalign.
         model.reject_any_held("PopulationLaplaceHessianVectorOperator")?;
+        crate::subject_axis::refuse_uncovered_joint_pass(model, policy)?;
         let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
         let outer_model = model;
         let omega_fold = OmegaCellFold::new(model, &precomputed)?;

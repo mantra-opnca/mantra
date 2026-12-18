@@ -120,6 +120,26 @@ fn auto_gradient_backend_resolves_to_the_adjoint_only_where_it_is_faster() {
             "{kind:?} on generic_ode"
         );
     }
+    // Issue #434: under the declared factored joint pass a gradient-only optimizer takes the
+    // adjoint on an analytical kernel too; `rtr` keeps the closure.
+    let factored = RuntimePolicy {
+        execution: mantra_types::ExecutionPolicy {
+            joint_pass: mantra_types::JointPassRealization::Factored,
+            ..mantra_types::ExecutionPolicy::default()
+        },
+        ..RuntimePolicy::default()
+    };
+    for kind in [OptimizerKind::Bfgs, OptimizerKind::Lbfgs] {
+        assert_eq!(
+            resolve_gradient_backend(&analytical, kind, &factored),
+            B::ImplicitAdjoint,
+            "{kind:?} under the factored pass"
+        );
+    }
+    assert_eq!(
+        resolve_gradient_backend(&analytical, OptimizerKind::Rtr, &factored),
+        B::FullImplicitClosure
+    );
     let predictor = RuntimePolicy {
         eta_predictor: EtaPredictorMode::AcceptedStep,
         ..auto.clone()

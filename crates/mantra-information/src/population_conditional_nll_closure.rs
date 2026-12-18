@@ -35,7 +35,7 @@
 //! Omega-coordinate gradient as `1 / lambda_min^2` when `Omega` went singular.
 use mantra_types::math;
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use mantra_exec::reduce::Accumulator;
 
@@ -448,9 +448,8 @@ pub struct OmegaPrecomputedDerivatives {
     /// Subject-independent; `Arc`-shared so per-subject consumers (e.g.
     /// `SubjectLaplaceHessianVectorOperator`) can retain a reference without deep-cloning it.
     pub d1_omega_inv: Arc<Vec<Vec<Vec<f64>>>>,
-    /// `d²(Omega^-1)/d(theta_a)/d(theta_b)` for each coordinate pair (a, b) in 0..m (symmetric q x q matrix).
-    /// Subject-independent; `Arc`-shared for the same reason as [`Self::d1_omega_inv`].
-    pub d2_omega_inv: Arc<Vec<Vec<Vec<Vec<f64>>>>>,
+    /// [`Self::d2_omega_inv`], once read.
+    d2_omega_inv: OnceLock<Arc<Vec<Vec<Vec<Vec<f64>>>>>>,
     /// `SpdPoint` chart Jacobian: `J[row][c] = d(Omega[a][b])/d(theta_c)`.
     pub omega_jacobian: Vec<Vec<f64>>,
     /// `SpdPoint` chart Hessian: `S[row][c][e] = d²(Omega[a][b])/d(theta_c)/d(theta_e)`.
@@ -906,67 +905,11 @@ impl OmegaPrecomputedDerivatives {
             d1_omega_inv.push(m_c);
         }
 
-        // 2. D2: d²(Omega^-1)/d(theta_a)/d(theta_b) = -Omega^-1 * K_ab * Omega^-1 + M_a * Omega * M_b + M_b * Omega * M_a
-        let mut w = Vec::with_capacity(m);
-        for a in 0..m {
-            w.push(matrix_multiply(&d1_omega_inv[a], omega));
-        }
-
-        let mut d2_omega_inv = vec![vec![vec![vec![0.0; q]; q]; m]; m];
-        for a in 0..m {
-            for b in 0..=a {
-                let mut k_ab = vec![vec![0.0; q]; q];
-                let mut row_idx = 0;
-                let mut is_nonzero = false;
-                for i in 0..q {
-                    for j in 0..=i {
-                        let val = omega_second[row_idx][a][b];
-                        if val != 0.0 {
-                            is_nonzero = true;
-                        }
-                        k_ab[i][j] = val;
-                        k_ab[j][i] = val;
-                        row_idx += 1;
-                    }
-                }
-                let term1 = if is_nonzero {
-                    let t_k = matrix_multiply(&k_ab, &omega_inverse);
-                    let mut neg_inv_k_inv = matrix_multiply(&omega_inverse, &t_k);
-                    for i in 0..q {
-                        for j in 0..q {
-                            neg_inv_k_inv[i][j] = -neg_inv_k_inv[i][j];
-                        }
-                    }
-                    neg_inv_k_inv
-                } else {
-                    vec![vec![0.0; q]; q]
-                };
-                let term2 = matrix_multiply(&w[a], &d1_omega_inv[b]);
-                let mut val = vec![vec![0.0; q]; q];
-                for i in 0..q {
-                    for j in 0..q {
-                        val[i][j] = term1[i][j] + term2[i][j] + term2[j][i];
-                    }
-                }
-                for i in 0..q {
-                    for j in (i + 1)..q {
-                        let avg = 0.5 * (val[i][j] + val[j][i]);
-                        val[i][j] = avg;
-                        val[j][i] = avg;
-                    }
-                }
-                d2_omega_inv[a][b] = val.clone();
-                if a != b {
-                    d2_omega_inv[b][a] = val;
-                }
-            }
-        }
-
         Ok(Self {
             omega: omega.to_vec(),
             omega_inverse,
             d1_omega_inv: Arc::new(d1_omega_inv),
-            d2_omega_inv: Arc::new(d2_omega_inv),
+            d2_omega_inv: OnceLock::new(),
             omega_jacobian,
             omega_second,
             omega_rows,
@@ -975,6 +918,91 @@ impl OmegaPrecomputedDerivatives {
             basis: None,
         })
     }
+
+    /// `d²(Omega^-1)/d(theta_a)/d(theta_b)` for each coordinate pair `(a, b)` in `0..m` (a
+    /// symmetric `q x q` matrix), formed on first read (issue #434: the moving-basis closures
+    /// never read it, and it is most of the set's construction). Subject-independent;
+    /// `Arc`-shared for the same reason as [`Self::d1_omega_inv`].
+    pub fn d2_omega_inv(&self) -> &Arc<Vec<Vec<Vec<Vec<f64>>>>> {
+        self.d2_omega_inv.get_or_init(|| {
+            Arc::new(second_omega_inverse_derivatives(
+                &self.omega,
+                &self.omega_inverse,
+                &self.d1_omega_inv,
+                &self.omega_second,
+                self.m,
+            ))
+        })
+    }
+}
+
+/// [`OmegaPrecomputedDerivatives::d2_omega_inv`]: `-Omega^-1 K_ab Omega^-1 + M_a Omega M_b +
+/// M_b Omega M_a` with `M_c` the first derivatives and `K_ab` the chart's second derivative of
+/// `Omega`.
+#[allow(clippy::needless_range_loop)]
+fn second_omega_inverse_derivatives(
+    omega: &[Vec<f64>],
+    omega_inverse: &[Vec<f64>],
+    d1_omega_inv: &[Vec<Vec<f64>>],
+    omega_second: &[Vec<Vec<f64>>],
+    m: usize,
+) -> Vec<Vec<Vec<Vec<f64>>>> {
+    let q = omega.len();
+    let mut w = Vec::with_capacity(m);
+    for a in 0..m {
+        w.push(matrix_multiply(&d1_omega_inv[a], omega));
+    }
+
+    let mut d2_omega_inv = vec![vec![vec![vec![0.0; q]; q]; m]; m];
+    for a in 0..m {
+        for b in 0..=a {
+            let mut k_ab = vec![vec![0.0; q]; q];
+            let mut row_idx = 0;
+            let mut is_nonzero = false;
+            for i in 0..q {
+                for j in 0..=i {
+                    let val = omega_second[row_idx][a][b];
+                    if val != 0.0 {
+                        is_nonzero = true;
+                    }
+                    k_ab[i][j] = val;
+                    k_ab[j][i] = val;
+                    row_idx += 1;
+                }
+            }
+            let term1 = if is_nonzero {
+                let t_k = matrix_multiply(&k_ab, omega_inverse);
+                let mut neg_inv_k_inv = matrix_multiply(omega_inverse, &t_k);
+                for i in 0..q {
+                    for j in 0..q {
+                        neg_inv_k_inv[i][j] = -neg_inv_k_inv[i][j];
+                    }
+                }
+                neg_inv_k_inv
+            } else {
+                vec![vec![0.0; q]; q]
+            };
+            let term2 = matrix_multiply(&w[a], &d1_omega_inv[b]);
+            let mut val = vec![vec![0.0; q]; q];
+            for i in 0..q {
+                for j in 0..q {
+                    val[i][j] = term1[i][j] + term2[i][j] + term2[j][i];
+                }
+            }
+            for i in 0..q {
+                for j in (i + 1)..q {
+                    let avg = 0.5 * (val[i][j] + val[j][i]);
+                    val[i][j] = avg;
+                    val[j][i] = avg;
+                }
+            }
+            d2_omega_inv[a][b] = val.clone();
+            if a != b {
+                d2_omega_inv[b][a] = val;
+            }
+        }
+    }
+    d2_omega_inv
 }
 
 /// Where a closure finds its coordinates in the joint derivative it is handed.
@@ -1642,7 +1670,7 @@ fn half_logdet_jet_without_omega_reads(
                 })
             } else if is_omega(a) && is_omega(b) {
                 let (co_a, co_b) = (a - free_len, b - free_len);
-                half_trace_product(h_inverse, &whitened_omega.d2_omega_inv[co_a][co_b])
+                half_trace_product(h_inverse, &whitened_omega.d2_omega_inv()[co_a][co_b])
             } else {
                 0.0
             };
@@ -2839,16 +2867,76 @@ fn adjoint_gradient_in_scope(
             model
         };
     let seed = cache.and_then(|c| c.seed_for(&subject.subject));
-    let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
-    let z_hat = evaluation.eta_whitened;
-    let eta_hat = evaluation.eta;
-    let converged = evaluation.converged;
+    // Issue #434: as in `conditional_closure_in`, a search from a mode its own search converged
+    // at under these parameter values is answered from what that search read there.
+    let answered = seed.zip(cache).and_then(|(seed, c)| {
+        c.mode_gradient_for(&subject.subject)
+            .and_then(|at| mantra_engine::warm_start_converged(model, policy, seed, at))
+    });
+    let (eta_hat, z_hat, converged) = match answered {
+        Some((eta, z)) => (eta, z, true),
+        None => {
+            let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
+            (
+                evaluation.eta,
+                evaluation.eta_whitened,
+                evaluation.converged,
+            )
+        }
+    };
     let p_full = model.fixed_parameter_ids.len();
     let r_full = model.residual_parameter_count();
     let free_positions = free_theta_prefix_positions(model);
     let free_len = free_positions.len();
     let q = eta_hat.len();
     let theta_dim = free_len + precomputed.chart_dimension();
+    let factored = !policy.execution.joint_pass.is_direct();
+
+    // Issue #434: under the factored joint pass the adjoint's contractions are taken in the
+    // individual values (`factored_adjoint`), and the joint third-order derivative is never
+    // formed. A FREM plan's covariate term and a network's weights read the composed jet.
+    if factored && network.is_none() && grading == GradingPolicy::Gradient && model.frem().is_none()
+    {
+        let joint =
+            mantra_engine::conditional_nll_joint_factors(model, subject, &eta_hat, 3, grading)?;
+        let whitening = precomputed.whitening()?;
+        let basis = precomputed.moving_basis()?;
+        let z = crate::whitened_eta::whitened_mode(&whitening.lower, &eta_hat, z_hat.as_deref())?;
+        let w = basis.latent_mode(&z)?;
+        let adjoint = crate::factored_adjoint::factored_adjoint_gradient(
+            &joint,
+            p_full + r_full,
+            &free_positions,
+            basis,
+            &w,
+        )?;
+        if adjoint.stop_gradient.len() != theta_dim {
+            return Err(MantraError::Validation(format!(
+                "the factored adjoint gradient has {} coordinates where the plan has {theta_dim}",
+                adjoint.stop_gradient.len()
+            )));
+        }
+        let gradient = adjoint
+            .stop_gradient
+            .iter()
+            .zip(&adjoint.ebe_sensitivity_correction)
+            .map(|(stop, correction)| stop + correction)
+            .collect();
+        return Ok((
+            SubjectLaplaceAdjointGradient {
+                subject: subject.subject.clone(),
+                eta_hat,
+                gradient,
+                stop_gradient: adjoint.stop_gradient,
+                ebe_sensitivity_correction: adjoint.ebe_sensitivity_correction,
+                adjoint: adjoint.mu,
+                adjoint_solve_relative_residual: adjoint.adjoint_solve_relative_residual,
+                converged,
+                eta_hessian_damping: adjoint.eta_hessian_damping,
+            },
+            None,
+        ));
+    }
 
     let raw = shared_third_order_jet(
         jets,
@@ -2856,13 +2944,25 @@ fn adjoint_gradient_in_scope(
         &eta_hat,
         p_full + r_full + q,
         || {
-            conditional_nll_joint_third_order_derivatives(
-                model,
-                subject,
-                &eta_hat,
-                grading,
-                policy.generic_ode_solver,
-            )
+            if factored {
+                mantra_engine::conditional_nll_joint_derivatives_realized(
+                    model,
+                    subject,
+                    &eta_hat,
+                    3,
+                    grading,
+                    policy.generic_ode_solver,
+                    policy.execution.joint_pass,
+                )
+            } else {
+                conditional_nll_joint_third_order_derivatives(
+                    model,
+                    subject,
+                    &eta_hat,
+                    grading,
+                    policy.generic_ode_solver,
+                )
+            }
         },
     )?;
     let higher = &raw;
@@ -3532,7 +3632,7 @@ pub(crate) fn mode_second_order(
     let eta_pos = |k: usize| layout.latent_offset + k;
     let is_omega = |c: usize| c >= free_len;
     let d2_omega_inv = |co_a: usize, co_b: usize, k: usize, l: usize| {
-        omega.map_or(0.0, |omega| omega.d2_omega_inv[co_a][co_b][k][l])
+        omega.map_or(0.0, |omega| omega.d2_omega_inv()[co_a][co_b][k][l])
     };
     // The slots of `higher` the loops below read once for every pair of coordinates, read from
     // the packed tensors once: its all-latent blocks, and its blocks with one of its own
@@ -3648,7 +3748,7 @@ pub(crate) fn mode_second_derivative(
     let d1_omega_inv =
         |co: usize, k: usize, l: usize| omega.map_or(0.0, |omega| omega.d1_omega_inv[co][k][l]);
     let d2_omega_inv = |co_a: usize, co_b: usize, k: usize, l: usize| {
-        omega.map_or(0.0, |omega| omega.d2_omega_inv[co_a][co_b][k][l])
+        omega.map_or(0.0, |omega| omega.d2_omega_inv()[co_a][co_b][k][l])
     };
     let latent3: Vec<f64> = (0..q * q * q)
         .map(|at| higher.d3[[eta_pos(at / (q * q)), eta_pos(at / q % q), eta_pos(at % q)]])
@@ -4174,6 +4274,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached_shared(
         model,
         "population_laplace_nll_implicit_adjoint_gradient_cached",
     )?;
+    crate::subject_axis::refuse_uncovered_joint_pass(model, policy)?;
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
     let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
@@ -4224,6 +4325,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_network_forward(
         model,
         "population_laplace_nll_implicit_adjoint_gradient_network_forward",
     )?;
+    crate::subject_axis::refuse_uncovered_joint_pass(model, policy)?;
     // The higher-order pass runs on the jet stepper whatever the policy names (issue #103, owner
     // decision 2026-11-23): its Newton matrix is the physical state's width in jet arithmetic,
     // where the widened `bdf` system's Jacobian grows with the square of the weights (measured
@@ -4290,6 +4392,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_network_reverse(
         Err(why) => return Ok(Err(why)),
     };
     let reduced = &reduction.plan;
+    crate::subject_axis::refuse_uncovered_joint_pass(reduced, policy)?;
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
     let precomputed = OmegaPrecomputedDerivatives::for_omega(reduced)?;
@@ -4452,6 +4555,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_batched_cached(
         model,
         "population_laplace_nll_implicit_adjoint_gradient_batched_cached",
     )?;
+    crate::subject_axis::refuse_uncovered_joint_pass(model, policy)?;
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
     let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;

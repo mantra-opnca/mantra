@@ -816,6 +816,70 @@ pub fn compose_plan(key: ComposePlanKey) -> Rc<ComposePlan> {
     COMPOSE_MEMO.with(|memo| memo.borrow_mut().get(key, ComposePlan::build))
 }
 
+/// The identity of one [`DenseOffsets`]: an order-`order` (3 or 4) tensor over `dim`
+/// coordinates under `grading`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DenseOffsetsKey {
+    pub dim: usize,
+    pub order: usize,
+    pub grading: Grading,
+}
+
+/// For every index tuple over `[0, dim)^order` in row-major order, the packed offset
+/// `Tensor3`/`Tensor4` indexing resolves it to (the tuple sorted), or [`DenseOffsets::DROPPED`]
+/// where the grading does not retain it (issue #434): a reader of many tuples finds each slot
+/// with one load where indexing sorts the tuple and sums binomials.
+#[derive(Debug)]
+pub struct DenseOffsets {
+    pub offsets: Vec<u32>,
+}
+
+impl DenseOffsets {
+    /// The entry of a tuple the grading drops.
+    pub const DROPPED: u32 = u32::MAX;
+
+    fn build(key: DenseOffsetsKey) -> Self {
+        let DenseOffsetsKey {
+            dim,
+            order,
+            grading,
+        } = key;
+        assert!(
+            order == 3 || order == 4,
+            "dense offsets cover orders 3 and 4"
+        );
+        let len = dim.pow(order as u32);
+        let mut offsets = Vec::with_capacity(len);
+        let mut tuple = [0usize; 4];
+        for flat in 0..len {
+            let mut rest = flat;
+            for position in (0..order).rev() {
+                tuple[position] = rest % dim;
+                rest /= dim;
+            }
+            let mut sorted = tuple;
+            sorted[..order].sort_unstable();
+            let sorted = &sorted[..order];
+            offsets.push(if grading.retains_sorted(sorted) {
+                grading.offset(sorted, dim) as u32
+            } else {
+                Self::DROPPED
+            });
+        }
+        DenseOffsets { offsets }
+    }
+}
+
+thread_local! {
+    static DENSE_OFFSETS_MEMO: RefCell<PlanMemo<DenseOffsetsKey, DenseOffsets>> =
+        const { RefCell::new(PlanMemo::new()) };
+}
+
+/// The memoized [`DenseOffsets`] for `key` (the memo of [`leibniz_plan`]).
+pub fn dense_offsets(key: DenseOffsetsKey) -> Rc<DenseOffsets> {
+    DENSE_OFFSETS_MEMO.with(|memo| memo.borrow_mut().get(key, DenseOffsets::build))
+}
+
 /// The identity of one [`SumPlan`]: the gradings of the two tensors a sum or difference reads
 /// and of the tensor it writes, at one order (3 or 4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

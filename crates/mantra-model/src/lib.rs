@@ -110,8 +110,9 @@ pub use higher_order_dual::{
 pub use higher_order_fixed::HigherOrderFixed;
 pub use network_fusion::NetworkFusion;
 pub use tensor::{
-    canonical_tuples, compose_plan, retained_indices_order3, retained_indices_order4,
-    ComposePlanKey, Grading, Tensor2, Tensor3, Tensor4,
+    canonical_tuples, compose_plan, dense_offsets, retained_indices_order3,
+    retained_indices_order4, ComposePlanKey, DenseOffsets, DenseOffsetsKey, Grading, Tensor2,
+    Tensor3, Tensor4,
 };
 
 pub use mantra_types::{
@@ -11413,8 +11414,6 @@ changes within the subject, so the instant would move with it (issue #303)",
         self.mammillary_values_forward(&fixed, &random)
     }
 
-    /// The `mammillary_linear` analogue of `second_order_individual_values`: exact eta-gradient
-    /// and eta-Hessian of each value `mammillary_values` returns, in the same fixed order.
     /// The value-reading kernel's individual values at `eta`, seeded to second order in `eta`
     /// alone, on the carrier `T` from slots (issue #434): what `second_order_individual_values`,
     /// [`Self::second_order_mammillary_values`] and their Michaelis-Menten and zero-order
@@ -11427,15 +11426,40 @@ changes within the subject, so the instant would move with it (issue #303)",
         eta: &[f64],
         seed: impl Fn(f64, usize) -> T,
     ) -> Result<Option<Vec<T>>> {
+        self.kernel_values_on_slots(eta, eta.len(), seed)
+    }
+
+    /// The value-reading kernel's individual values at `eta` with no derivative, on the carrier
+    /// `T` from slots (issue #434): what `individual_values`, [`Self::mammillary_values`] and
+    /// their Michaelis-Menten and zero-order siblings return, in that order and to the bit, where
+    /// `T` has `ForwardValue`'s arithmetic on its value (`FirstOrderFixed<0>` does). `None`
+    /// where [`Self::eta_second_order_kernel_values`] has none, or where the walk's value seeds
+    /// carry a decision block's derivatives.
+    pub fn value_kernel_values<T: DualNumber>(&self, eta: &[f64]) -> Result<Option<Vec<T>>> {
+        if self.decision_seeds.is_some() {
+            return Ok(None);
+        }
+        self.kernel_values_on_slots(eta, 0, |value, _| T::constant(value, 0))
+    }
+
+    /// The kernel's individual values from slots, every constant of width `dimension`.
+    fn kernel_values_on_slots<T: DualNumber>(
+        &self,
+        eta: &[f64],
+        dimension: usize,
+        seed: impl Fn(f64, usize) -> T,
+    ) -> Result<Option<Vec<T>>> {
         if eta.len() != self.eta_ids.len() {
             return Ok(None);
         }
         match self.individual_tape() {
-            Some(tape) => tape.eta_values(self, eta, seed),
+            Some(tape) => tape.eta_values(self, eta, dimension, seed),
             None => Ok(None),
         }
     }
 
+    /// The `mammillary_linear` analogue of `second_order_individual_values`: exact eta-gradient
+    /// and eta-Hessian of each value `mammillary_values` returns, in the same fixed order.
     pub fn second_order_mammillary_values(&self, eta: &[f64]) -> Result<Vec<SecondOrderDual>> {
         self.mammillary_eta_dimension_check(eta)?;
         let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, None, &[]);

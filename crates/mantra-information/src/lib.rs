@@ -19,6 +19,7 @@ pub use block_evaluations::{
 mod latent_elimination;
 mod log_sum_exp_mixture;
 pub use latent_elimination::BlockRegularization;
+mod factored_adjoint;
 mod moving_basis;
 pub use moving_basis::MovingBasis;
 mod omega_cell_fold;
@@ -6409,11 +6410,12 @@ mod tests {
                             coord_contraction +=
                                 inv_first[row][k][l] * precomputed.omega_second[row][a][b];
                         }
-                        let diff = (precomputed.d2_omega_inv[a][b][k][l] - coord_contraction).abs();
+                        let diff =
+                            (precomputed.d2_omega_inv()[a][b][k][l] - coord_contraction).abs();
                         assert!(
                             diff < 1e-12,
                             "D2 mismatch at a={a}, b={b}, k={k}, l={l}: diff={diff}, precomputed={}, coord_contraction={coord_contraction}",
-                            precomputed.d2_omega_inv[a][b][k][l]
+                            precomputed.d2_omega_inv()[a][b][k][l]
                         );
                     }
                 }

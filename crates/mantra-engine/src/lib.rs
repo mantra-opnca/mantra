@@ -7909,6 +7909,25 @@ pub fn conditional_nll_joint_derivatives_realized(
     }
 }
 
+/// The factored joint pass's two factors of the derivative
+/// [`conditional_nll_joint_derivatives_realized`] gives under `JointPassRealization::Factored`:
+/// the records summed over the individual values and residual parameters, and those coordinates'
+/// joint jets (issue #434). A plan the factored pass does not cover is refused by name.
+pub fn conditional_nll_joint_factors(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    max_order: u8,
+    policy: GradingPolicy,
+) -> Result<factored_joint::JointFactors> {
+    let name = "conditional_nll_joint_factors (factored joint pass)";
+    reject_occasion_level_random_effects(model, name)?;
+    reject_group_level_random_effects(model, name)?;
+    reject_non_subject_residual_effect_bindings(model, name)?;
+    let joint = ConditionalJoint::new(model)?;
+    factored_joint::factors(&joint, subject, eta, max_order, policy).map(|(factors, _)| factors)
+}
+
 /// A plan a joint conditional derivative is taken on: checked, and with the plan its kernel pass
 /// runs on. The derivative is [`Self::compose`] of that pass, so a caller that takes the pass
 /// some other way (several subjects in one lane pass, `lane_passes`) composes with the source the

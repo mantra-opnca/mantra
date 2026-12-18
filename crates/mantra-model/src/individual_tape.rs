@@ -141,19 +141,20 @@ impl IndividualTape {
         })
     }
 
-    /// The kernel's individual values at `eta` with every fixed leaf a constant of dimension
-    /// `eta.len()` and each effect `seed(eta[k], k)`, checked as the kernel's tree-walk checks
-    /// them: on `T = SecondOrderDual` with the standard basis seeds, the values
-    /// `ExecutableModelPlan::second_order_mammillary_values` and its siblings return, to the bit,
-    /// and on any carrier of the same arithmetic (`SecondOrderFixed`) the same entries (issue
-    /// #434). `None` where a leaf cannot be seeded here.
+    /// The kernel's individual values at `eta` with every fixed leaf a constant of width
+    /// `dimension` and each effect `seed(eta[k], k)`, checked as the kernel's tree-walk checks
+    /// them: on `T = SecondOrderDual` with the standard basis seeds and `dimension = eta.len()`,
+    /// the values `ExecutableModelPlan::second_order_mammillary_values` and its siblings return,
+    /// to the bit, and on any carrier of the same arithmetic (`SecondOrderFixed`) the same
+    /// entries; with width 0 and constant seeds, the values `mammillary_values` and its siblings
+    /// return (issue #434). `None` where a leaf cannot be seeded here.
     pub(crate) fn eta_values<T: DualNumber>(
         &self,
         plan: &ExecutableModelPlan,
         eta: &[f64],
+        dimension: usize,
         seed: impl Fn(f64, usize) -> T,
     ) -> Result<Option<Vec<T>>> {
-        let dimension = eta.len();
         let mut fixed = Vec::with_capacity(self.fixed.len());
         for (source, id) in self.fixed.iter().zip(&self.tape.fixed_leaves) {
             // As `extend_fixed_with_covariates` lays the tree-walk's map out over the
@@ -511,6 +512,62 @@ mod tests {
         }
     }
 
+    /// The tree-walk's values alone of the plan's value-reading kernel.
+    fn walked_values(plan: &ExecutableModelPlan, eta: &[f64]) -> Result<Vec<ForwardValue>> {
+        match &plan.kernel {
+            CompiledComponent::OneCompartmentLinear(_) => {
+                let values = plan.individual_values_by_tree_walk(eta)?;
+                Ok([values.clearance, values.volume]
+                    .into_iter()
+                    .chain(values.absorption_rate)
+                    .collect())
+            }
+            CompiledComponent::MammillaryLinear(_) => plan.mammillary_values(eta),
+            CompiledComponent::OneCompartmentMichaelisMenten(_) => {
+                plan.michaelis_menten_values(eta)
+            }
+            CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+                plan.zero_order_elimination_values(eta)
+            }
+            _ => unreachable!("only value-reading kernels are compared"),
+        }
+    }
+
+    fn value_bits(values: &[ForwardValue]) -> Vec<u64> {
+        values
+            .iter()
+            .flat_map(|value| std::iter::once(value.value).chain(value.derivatives.iter().copied()))
+            .map(f64::to_bits)
+            .collect()
+    }
+
+    /// The value path from slots against the tree-walk: the same bits on `ForwardValue` and on
+    /// `FirstOrderFixed<0>`, or the same error; `true` where it ran on slots.
+    fn value_path_is_the_walk(plan: &ExecutableModelPlan, eta: &[f64], path: &str) -> bool {
+        let walked = walked_values(plan, eta);
+        let dynamic = plan.value_kernel_values::<ForwardValue>(eta);
+        let fixed = plan.value_kernel_values::<crate::FirstOrderFixed<0>>(eta);
+        match (&walked, &dynamic, &fixed) {
+            (_, Ok(None), Ok(None)) => false,
+            (Ok(a), Ok(Some(b)), Ok(Some(c))) => {
+                assert_eq!(value_bits(a), value_bits(b), "{path}: values at {eta:?}");
+                let c: Vec<u64> = c.iter().map(|v| v.value().to_bits()).collect();
+                assert_eq!(value_bits(a), c, "{path}: fixed values at {eta:?}");
+                true
+            }
+            (Err(a), Err(b), Err(c)) => {
+                assert_eq!(a.to_string(), b.to_string(), "{path}");
+                assert_eq!(a.to_string(), c.to_string(), "{path}");
+                true
+            }
+            _ => panic!(
+                "{path}: value tree-walk {:?}, slots {:?}",
+                walked.as_ref().err(),
+                dynamic.as_ref().err()
+            ),
+        }
+    }
+
     /// The slot path's values on the fixed carrier of width `N`, raised to the dynamic one.
     fn on_fixed<const N: usize>(
         plan: &ExecutableModelPlan,
@@ -546,7 +603,7 @@ mod tests {
     #[test]
     fn the_eta_second_order_slot_path_is_the_tree_walk_to_the_bit() {
         let (mut compared, mut on_tape, mut kernels) = (0, 0, BTreeMap::new());
-        let mut fixed_compared = 0;
+        let (mut fixed_compared, mut values_compared) = (0, 0);
         for path in packages() {
             let Ok(loaded) = load_model_package(&std::fs::read(&path).unwrap()) else {
                 continue;
@@ -599,6 +656,11 @@ mod tests {
                     let eta: Vec<f64> = (0..q)
                         .map(|j| scale * mantra_types::math::cos(0.8 * j as f64 + 0.1))
                         .collect();
+                    values_compared += usize::from(value_path_is_the_walk(
+                        &moved,
+                        &eta,
+                        &path.display().to_string(),
+                    ));
                     let walked = walked_eta_second_order(&moved, &eta);
                     let slotted =
                         moved.eta_second_order_kernel_values(&eta, |v, i| eta_seed(v, i, q));
@@ -651,6 +713,7 @@ mod tests {
         );
         assert!(compared > 300 && on_tape > 250, "{compared} {on_tape}");
         assert!(fixed_compared > 250, "{fixed_compared}");
+        assert!(values_compared > 250, "{values_compared}");
         for kind in [
             "one_compartment",
             "mammillary",

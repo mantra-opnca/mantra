@@ -461,10 +461,25 @@ own for them (`conditional_closure_in`, `AtJointPass::take_joint_derivative`).
   dose read from the parameters, a structural read of a covariance cell or a residual parameter,
   a hidden chain, and a likelihood that reads the state. It is never a fallback either way.
 - **Where it runs.** Every closure that takes the joint pass through `subject_axis` (the
-  single-level Laplace closures and the adaptive Gauss-Hermite node passes); a lane pass is the
-  direct pass's, so under `--lanes` the factored pass runs each subject in turn. A path that takes
-  no joint pass (first-order laws, the expected-curvature closure's record jets) is unchanged under
-  either value.
+  single-level Laplace closures and the adaptive Gauss-Hermite node passes), the implicit-adjoint
+  gradient (`--laplace-gradient-backend implicit-adjoint`) and the Laplace Hessian-vector operator;
+  a lane pass is the direct pass's, so under `--lanes` the factored pass runs each subject in turn.
+  The adjoint gradient's population entries and the Hessian-vector operator refuse an uncovered
+  plan by name as the closures do. A path that takes no joint pass (first-order laws, the
+  expected-curvature closure's record jets) is unchanged under either value.
+- **The adjoint gradient in the individual values.** Under the factored pass the implicit-adjoint
+  gradient of a plain single-level plan (no network, no FREM) never composes the third-order
+  joint jet. It needs that jet only contracted: with `A = B H^-1 B'` in the moving basis, the
+  Laplace term's derivative is `S_z = J_z'(L_uuu[P] + L_uu k) + 2 sum u_i,az Y_ia + sum L_i <A,
+  u_i,eez>` in `u`'s own derivatives (`P = J_e A J_e'`, `k_i = <A, u_i,ee>`, `Y = L_uu J_e A`),
+  and the chart coordinates of Omega are one contraction of `N` with `dB` (`mantra-information`'s
+  `factored_adjoint.rs`, `MovingBasis::contract_chart_derivative`). It is the direct adjoint
+  gradient to rounding on every kernel and covariance structure
+  (`tests/factored_adjoint_gradient.rs`), and the same bits at every thread count. Under the
+  factored pass the `auto` gradient backend gives `bfgs`, `lbfgs` and `rbfgs` this gradient on
+  every kernel the pass covers (`mantra_fit::resolve_gradient_backend`; about 10% faster than the
+  factored closure under `lbfgs` on the FeRx cases); `rtr` keeps the closure, and a direct-pass
+  fit resolves as it did.
 - **Why.** On two_cpt_iv a fourth-order subject pass is `5.9x` faster and a third-order one `4.9x`
   (`warfarin_laplace` `4.7x` and `4.2x`): the kernel carries `m` dense coordinates where it carried
   the joint width, on the stack. The pass is straight-line work over fixed shapes, with no decision
@@ -496,10 +511,14 @@ Every change below is on by default and leaves every result's bits as they were;
   it was handed, as a quasi-Newton gradient does at the point its line search accepted. The
   identifiability screen, the other mode optimizers, a mixture and FREM are not answered so.
   `warm_start_converged.rs` holds it to the search on both sides of the test.
-- **Individual values from slots.** A mode search's eta pass takes the value-reading kernels'
-  individual values from the plan's individual tape (#341's, now built for the mammillary,
-  Michaelis-Menten and zero-order kernels too) on its own fixed-width carrier, where it walked each
-  expression on heap jets keyed by name (`the_eta_second_order_slot_path_is_the_tree_walk_to_the_bit`).
+- **Individual values from slots.** A mode search's eta pass and a trial's value pass take the
+  value-reading kernels' individual values from the plan's individual tape (#341's, now built for
+  the mammillary, Michaelis-Menten and zero-order kernels too) on their own fixed-width carriers,
+  where they walked each expression on heap jets keyed by name
+  (`the_eta_second_order_slot_path_is_the_tree_walk_to_the_bit`, which holds both).
+- **Omega's second inverse derivatives on first read.** A closure's chart derivatives of Omega
+  form the fourth-order tensor of its inverse's second derivatives only when a reader asks for it
+  (`OmegaPrecomputedDerivatives::d2_omega_inv`): a gradient never reads it.
 
 ## Model-triggered events (issue #194)
 

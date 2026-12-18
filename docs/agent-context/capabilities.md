@@ -265,8 +265,12 @@ a fit under it names it in `execution` and is thread-invariant, and the default 
 byte-identical. It covers the one-compartment, mammillary, Michaelis-Menten and zero-order kernels;
 every plan whose records read the joint coordinate another way is refused by name before the fit
 (`factored_joint::refusal`), never sent to the direct pass. Under `--lanes` it runs each subject in
-turn. Do not make it a default or a fallback without the owner's decision on the
-`validation/laplace_fit_cost/` measurements.
+turn. Under it the implicit-adjoint gradient never composes the third-order jet: it contracts the
+Laplace term in the individual values (`mantra-information`'s `factored_adjoint.rs`, the direct
+adjoint gradient to rounding), and the `auto` gradient backend picks that gradient for `bfgs`,
+`lbfgs` and `rbfgs` on every covered kernel (owner's decision, 2026-12-17). Do not make the pass a
+default or a fallback without the owner's decision on the `validation/laplace_fit_cost/`
+measurements.
 
 A **population prior** (issue #202, `docs/population-priors.md`) is an analysis request,
 `mantra.population-prior/v1alpha1` (`FitConfig::population_prior`, `mantra fit --population-prior`),

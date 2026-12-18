@@ -41,8 +41,8 @@
 //! and a held group as the constant factor the plan carries for it.
 
 use mantra_model::{
-    compose_plan, retained_indices_order3, retained_indices_order4, ComposePlanKey,
-    ExecutableModelPlan, GradingPolicy, HigherOrderDual,
+    compose_plan, dense_offsets, retained_indices_order3, retained_indices_order4, ComposePlanKey,
+    DenseOffsets, DenseOffsetsKey, ExecutableModelPlan, GradingPolicy, HigherOrderDual,
 };
 use mantra_types::{MantraError, Result};
 
@@ -722,6 +722,40 @@ impl MovingBasis {
         Ok((composed.value, composed.d1, hessian))
     }
 
+    /// `<N, dB/dc_a>` for each chart coordinate `a`, with `N` a matrix of `B`'s shape (one row per
+    /// random effect, one column per latent coordinate): what a functional that reads `B` linearly
+    /// at fixed `N` changes by along the chart (issue #434, the factored adjoint gradient). A
+    /// chart coordinate's entry is `rate N[row][column]` over the cells it writes, and a held
+    /// cell's dependent entry (issue #209) adds its slope along each coordinate, as in
+    /// [`Self::compose_gradient`], which is this with `N = g_eta w'`.
+    pub fn contract_chart_derivative(&self, n: &[Vec<f64>]) -> Result<Vec<f64>> {
+        let q = self.factor.len();
+        if n.len() != q || n.iter().any(|row| row.len() != self.latent) {
+            return Err(MantraError::Validation(format!(
+                "a matrix to contract with the basis's chart derivative must be {q} by {}",
+                self.latent
+            )));
+        }
+        let along = |cells: &[(usize, usize)]| -> f64 {
+            cells.iter().map(|&(row, column)| n[row][column]).sum()
+        };
+        let mut out: Vec<f64> = self
+            .cells
+            .iter()
+            .zip(&self.rate)
+            .map(|(cells, rate)| rate * along(cells))
+            .collect();
+        for entry in &self.dependent {
+            let moved = along(&entry.cells);
+            if moved != 0.0 {
+                for (a, &slope) in entry.first.iter().enumerate() {
+                    out[a] += slope * moved;
+                }
+            }
+        }
+        Ok(out)
+    }
+
     /// The gradient of `(theta, c, w) -> f(theta, B(c) w)` over `[theta (theta_count); c; w]` from
     /// `gradient`, that of `f` over `[theta; eta]`: the first order of [`Self::compose`] with no
     /// jet, for a caller that needs no second derivative (a posterior sampler's leapfrog step,
@@ -907,16 +941,31 @@ impl MovingBasis {
         let q = self.factor.len();
         let k = self.latent;
         let n = jet.d1.len();
+        // Each retained slot of order three and four by one load from its tuple's packed offset
+        // (issue #434): the entry `jet.d3[[i, j, l]]` reads, where it is retained.
+        let offsets = |order: usize, dim: usize, grading| {
+            dense_offsets(DenseOffsetsKey {
+                dim,
+                order,
+                grading,
+            })
+        };
+        let order3 = (jet.max_order >= 3 && jet.d3.dim() == n)
+            .then(|| (offsets(3, n, jet.d3.grading()), jet.d3.as_packed_slice()));
+        let order4 = (jet.max_order >= 4 && jet.d4.dim() == n)
+            .then(|| (offsets(4, n, jet.d4.grading()), jet.d4.as_packed_slice()));
+        let read = |table: &Option<(std::rc::Rc<DenseOffsets>, &[f64])>, flat: usize| {
+            table.as_ref().and_then(|(offsets, packed)| {
+                let offset = offsets.offsets[flat];
+                (offset != DenseOffsets::DROPPED).then(|| packed[offset as usize])
+            })
+        };
         let source = |slot: &[usize]| -> Option<f64> {
             match *slot {
                 [i] => Some(jet.d1[i]),
                 [i, j] => jet.d2.retains(i, j).then(|| jet.d2.get(i, j)),
-                [i, j, l] => (jet.max_order >= 3 && jet.d3.dim() == n && jet.d3.retains([i, j, l]))
-                    .then(|| jet.d3[[i, j, l]]),
-                [i, j, l, o] => {
-                    (jet.max_order >= 4 && jet.d4.dim() == n && jet.d4.retains([i, j, l, o]))
-                        .then(|| jet.d4[[i, j, l, o]])
-                }
+                [i, j, l] => read(&order3, (i * n + j) * n + l),
+                [i, j, l, o] => read(&order4, ((i * n + j) * n + l) * n + o),
                 _ => None,
             }
         };

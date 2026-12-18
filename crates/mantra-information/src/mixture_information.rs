@@ -1507,6 +1507,7 @@ population_mixture-bearing plan"
                 .into(),
         )
     })?;
+    crate::subject_axis::refuse_uncovered_joint_pass(model, policy)?;
 
     let names = theta_parameter_names(model);
     let theta_dim = names.len();

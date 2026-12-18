@@ -35,7 +35,10 @@ pub(crate) fn joint_simultaneous_production_config(
 /// `bfgs`/`lbfgs`/`rbfgs`, without `eta_predictor`, without a `population_mixture` — `rbfgs`
 /// rejects the adjoint for one) and `FullImplicitClosure` everywhere else, so every other kernel
 /// and optimizer — `rtr` above all, whose matrix-free Hessian action makes the adjoint 3.5-4x slower
-/// — runs as it did before `Auto` existed.
+/// — runs as it did before `Auto` existed. Under the declared factored joint pass (issue #434) the
+/// same optimizers take the adjoint on every kernel the pass covers: contracted in the individual
+/// values it was about 10% faster than the factored closure under `lbfgs` on the FeRx cases. A
+/// direct-pass fit resolves as before.
 pub fn resolve_gradient_backend(
     plan: &ExecutableModelPlan,
     optimizer: OptimizerKind,
@@ -49,8 +52,11 @@ pub fn resolve_gradient_backend(
     // A plan with networks takes the adjoint under a gradient-only optimizer on every kernel: its
     // weights are what the full closure's jet grows with (issue #103).
     let networks = !plan.model.networks.is_empty();
+    let factored = policy.execution.joint_pass == mantra_types::JointPassRealization::Factored;
     if gradient_only
-        && (networks || plan.is_numerically_integrated(policy.generic_ode_solver.backend))
+        && (networks
+            || factored
+            || plan.is_numerically_integrated(policy.generic_ode_solver.backend))
         && plan.population_mixture.is_none()
         && policy.eta_predictor == EtaPredictorMode::Off
     {

@@ -93,6 +93,35 @@ pub(crate) fn conditional_nll(
     max_order: u8,
     policy: GradingPolicy,
 ) -> Result<HigherOrderDual> {
+    let (factors, shape) = factors(joint, subject, eta, max_order, policy)?;
+    Ok(HigherOrderDual::compose_through(
+        &factors.outer,
+        &factors.inner,
+        &shape,
+    ))
+}
+
+/// The two factors [`conditional_nll`] composes: what a reader that contracts the joint
+/// derivative with fixed weights can contract in `u` instead, never forming it (the adjoint
+/// gradient under the factored pass, `mantra-information`'s `factored_adjoint`).
+#[derive(Debug, Clone)]
+pub struct JointFactors {
+    /// The subject's records summed over `u = [v; s]`: a dense carrier of `u`'s coordinates
+    /// through the pass's order, every slot retained.
+    pub outer: HigherOrderDual,
+    /// Each coordinate of `u` as a joint jet over `[fixed_log; residual_log; eta]` under the
+    /// pass's grading, `v`'s in the kernel's `unpack` order, then `s`'s.
+    pub inner: Vec<HigherOrderDual>,
+}
+
+/// [`JointFactors`] at `eta`, with the shape the composed derivative takes.
+pub(crate) fn factors(
+    joint: &ConditionalJoint<'_>,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    max_order: u8,
+    policy: GradingPolicy,
+) -> Result<(JointFactors, HigherOrderDual)> {
     let model = joint.model;
     if let Some(reason) = refusal(model) {
         return Err(refused(reason));
@@ -134,7 +163,7 @@ pub(crate) fn conditional_nll(
         outer_term(model, subject, &point, m, max_order, local)
     })?;
     let inner: Vec<HigherOrderDual> = values.into_iter().chain(residuals).collect();
-    Ok(HigherOrderDual::compose_through(&outer, &inner, &shape))
+    Ok((JointFactors { outer, inner }, shape))
 }
 
 /// The subject's records summed over `u = [v; s]` at `point`, the kernel's `m` individual values

@@ -44,7 +44,8 @@ fn a_factored_fit_names_its_pass_and_ends_where_the_direct_fit_does() {
         ..FitConfig::default()
     };
     // `rtr` reads the fourth-order pass for its metric, `lbfgs` under the full closure the
-    // third-order one for its gradient.
+    // third-order one for its gradient, and `lbfgs` under `Auto` the adjoint gradient, which the
+    // factored pass contracts in the individual values (the direct fit runs the closure there).
     let closure = RuntimePolicy {
         laplace_gradient_backend: LaplaceGradientBackend::FullImplicitClosure,
         ..RuntimePolicy::default()
@@ -52,6 +53,7 @@ fn a_factored_fit_names_its_pass_and_ends_where_the_direct_fit_does() {
     for (optimizer, base) in [
         (OptimizerKind::Rtr, RuntimePolicy::default()),
         (OptimizerKind::Lbfgs, closure),
+        (OptimizerKind::Lbfgs, RuntimePolicy::default()),
     ] {
         let fit = |pass: JointPassRealization, threads: usize| -> FitResult {
             let policy = policy(&base, pass, threads);
@@ -64,6 +66,20 @@ fn a_factored_fit_names_its_pass_and_ends_where_the_direct_fit_does() {
             .contains("joint_pass"));
 
         let factored = fit(JointPassRealization::Factored, 2);
+        if optimizer == OptimizerKind::Lbfgs
+            && base.laplace_gradient_backend == LaplaceGradientBackend::Auto
+        {
+            assert_eq!(
+                (
+                    direct.laplace_gradient_backend,
+                    factored.laplace_gradient_backend
+                ),
+                (
+                    Some(LaplaceGradientBackend::FullImplicitClosure),
+                    Some(LaplaceGradientBackend::ImplicitAdjoint)
+                )
+            );
+        }
         let written = serde_json::to_value(&factored).unwrap();
         assert_eq!(
             written["execution"],
