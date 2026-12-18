@@ -367,3 +367,83 @@ pub(crate) fn factored_adjoint_gradient(
         eta_hessian_damping,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A jet over `n` coordinates through `order` with every derivative zero.
+    fn constant(value: f64, n: usize, order: u8) -> HigherOrderDual {
+        HigherOrderDual::constant_through_order(value, n, order)
+    }
+
+    /// The refusal's message, or a panic naming what was returned instead.
+    fn refusal<T>(result: Result<T>) -> String {
+        match result {
+            Err(MantraError::Validation(message)) => message,
+            Err(other) => panic!("another error: {other}"),
+            Ok(_) => panic!("accepted"),
+        }
+    }
+
+    /// A pass whose factors lack what the contractions read is refused by name, never read as
+    /// zeros: the records' jet below third order or over another width, joint jets over other
+    /// widths or fewer coordinates than the fixed and residual ones, and a value whose joint jet
+    /// carries no third-order slot. A well-formed pass is accepted (the control), and a moving
+    /// basis over another number of random effects is refused.
+    #[test]
+    fn factors_without_the_slots_the_contractions_read_are_refused_by_name() {
+        let pass =
+            |outer: HigherOrderDual, inner: Vec<HigherOrderDual>| JointFactors { outer, inner };
+        let records = "the records' third-order jet";
+        let joint = "over `[fixed; residual; eta]`";
+        let slot = "a third-order slot";
+        let mut second_order = constant(0.0, 3, 2);
+        second_order.d1[0] = 1.0;
+        let cases = [
+            (
+                pass(constant(1.0, 2, 2), vec![constant(0.0, 3, 3); 2]),
+                1,
+                records,
+            ),
+            (
+                pass(constant(1.0, 3, 3), vec![constant(0.0, 3, 3); 2]),
+                1,
+                records,
+            ),
+            (
+                pass(
+                    constant(1.0, 2, 3),
+                    vec![constant(0.0, 3, 3), constant(0.0, 4, 3)],
+                ),
+                1,
+                joint,
+            ),
+            (
+                pass(constant(1.0, 2, 3), vec![constant(0.0, 3, 3); 2]),
+                4,
+                joint,
+            ),
+            (pass(constant(1.0, 2, 3), vec![second_order; 2]), 1, slot),
+        ];
+        for (index, (factored, theta_count, expected)) in cases.iter().enumerate() {
+            let message = refusal(factors(factored, *theta_count));
+            assert!(message.contains(expected), "case {index}: {message}");
+        }
+        let well_formed = pass(constant(1.0, 2, 3), vec![constant(0.0, 3, 3); 2]);
+        let Ok((_, n)) = factors(&well_formed, 1) else {
+            panic!("a well-formed pass is refused");
+        };
+        assert_eq!(n, 3);
+
+        let basis = MovingBasis::of_factor(&[vec![1.0]]);
+        let message = refusal(factored_adjoint_gradient(
+            &well_formed,
+            1,
+            &[0],
+            &basis,
+            &[0.0],
+        ));
+        assert!(message.contains("does not match"), "{message}");
+    }
+}
