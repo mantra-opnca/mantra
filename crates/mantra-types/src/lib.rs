@@ -137,13 +137,6 @@ impl JointPassRealization {
         *self == Self::Direct
     }
 
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Direct => "direct",
-            Self::Factored => "factored",
-        }
-    }
-
     pub fn parse(name: &str) -> Option<Self> {
         match name {
             "direct" => Some(Self::Direct),
@@ -377,5 +370,31 @@ pub mod omit {
 
     pub fn none(count: &usize) -> bool {
         *count == 0
+    }
+}
+
+#[cfg(test)]
+mod joint_pass_tests {
+    use super::JointPassRealization;
+
+    /// Every name the CLI offers parses to its realization and only `direct` is the default an
+    /// execution entry leaves out; a name not offered is refused, never read as the default.
+    #[test]
+    fn every_offered_joint_pass_name_parses_and_no_other_does() {
+        let parsed: Vec<_> = JointPassRealization::NAMES
+            .iter()
+            .map(|name| JointPassRealization::parse(name))
+            .collect();
+        assert_eq!(
+            parsed,
+            [
+                Some(JointPassRealization::Direct),
+                Some(JointPassRealization::Factored)
+            ]
+        );
+        assert!(JointPassRealization::default().is_direct());
+        assert!(!JointPassRealization::Factored.is_direct());
+        assert_eq!(JointPassRealization::parse("reverse"), None);
+        assert_eq!(JointPassRealization::parse("Direct"), None);
     }
 }
