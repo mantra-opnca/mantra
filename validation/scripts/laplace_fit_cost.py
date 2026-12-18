@@ -51,6 +51,8 @@ OPTIMIZERS = {
     "lbfgs": ["--optimizer", "lbfgs"],
     "bfgs": ["--optimizer", "bfgs"],
 }
+# The order the tables read the arms in: the gradient-only optimizers, then the trust regions.
+REPORTED = sorted(OPTIMIZERS, key=lambda name: name.startswith("rtr"))
 # The FeRx benchmarks force the integrator on this affine case; the plan's own backend is the
 # matrix exponential.
 INTEGRATOR_ARMS = {"warfarin_ode_laplace"}

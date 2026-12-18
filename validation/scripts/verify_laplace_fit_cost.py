@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from laplace_fit_cost import CASES  # noqa: E402
+from laplace_fit_cost import CASES, REPORTED  # noqa: E402
 from render_laplace_fit_cost import arm, declared, gate  # noqa: E402
 
 CLOSED = ["one_cpt_iv_bolus", "warfarin_laplace", "warfarin_block_omega_laplace", "two_cpt_iv"]
@@ -43,7 +43,7 @@ def main():
     # "Seeding the exponential's value pass with no tangent makes warfarin_ode_laplace on its own
     # backend faster under every optimizer."
     values = next(s for s in stages if s["label"] == "value pass with no tangent")
-    for optimizer in ("lbfgs", "bfgs", "rtr", "rtr conventional"):
+    for optimizer in REPORTED:
         check(arm(values, "warfarin_ode_laplace", optimizer)["wall_seconds"]
               < arm(one_write, "warfarin_ode_laplace", optimizer)["wall_seconds"],
               f"warfarin_ode_laplace {optimizer}: the value pass with no tangent is faster")

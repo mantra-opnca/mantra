@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_tier  # noqa: E402
-from laplace_fit_cost import CASES, DECLARED, FERX_PAIRS  # noqa: E402
+from laplace_fit_cost import CASES, DECLARED, FERX_PAIRS, REPORTED  # noqa: E402
 from readme_blocks import table  # noqa: E402
 
 TITLE = "The cost of a LaplaceContinuous fit on the FeRx cases (issue #434)"
@@ -72,7 +72,7 @@ def cost_block(report):
         backends = sorted({r["backend"] for r in first["result"]["arms"] if r["case"] == case},
                           key=lambda b: b != "plan")
         for backend in backends:
-            for optimizer in ("lbfgs", "bfgs", "rtr", "rtr conventional"):
+            for optimizer in REPORTED:
                 a, b = arm(first, case, optimizer, backend), arm(last, case, optimizer, backend)
                 ferx = ferx_wall(report, case, optimizer) if backend == "plan" else None
                 rows.append([
@@ -103,7 +103,7 @@ def declared_block(report):
     last = report["stages"][-1]
     rows, refusals = [], {}
     for case in CASES:
-        for optimizer in ("lbfgs", "bfgs", "rtr", "rtr conventional"):
+        for optimizer in REPORTED:
             base = arm(last, case, optimizer)
             cells = [f"`{case}`", f"`{optimizer}`",
                      f"{base['wall_seconds'] * 1000:.1f} ({base['iterations']} it)"]
@@ -184,7 +184,7 @@ def reading_block(report):
     integrated = ""
     ferx_ode = ferx_wall(report, "mm_oral_ode", "lbfgs")
     jets = {optimizer: declared(last, "factored tsit45_jet", "mm_oral_ode", optimizer)
-            for optimizer in ("lbfgs", "bfgs", "rtr", "rtr conventional")}
+            for optimizer in REPORTED}
     if ferx_ode and all(row and "failed" not in row for row in jets.values()):
         parts = ", ".join(f"`{optimizer}` {row['wall_seconds'] * 1000:.0f} ms ({row['iterations']} iterations, "
                           f"{row['wall_seconds'] / ferx_ode['wall_seconds']:.2f} times FeRx)"
