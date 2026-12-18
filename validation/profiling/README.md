@@ -173,11 +173,11 @@ $$
 | `n` | Dense d0-d4 bytes | Packed bytes | Reduction | Owned composite time | Owned multiply/composite allocations |
 |---:|---:|---:|---:|---:|---:|
 | 5 | 6,248 | 1,088 | 5.74x | 0.003 ms | 0 / 0 |
-| 10 | 88,888 | 8,368 | 10.62x | 0.021 ms | 0 / 0 |
-| 13 | 247,528 | 19,664 | 12.59x | 0.049 ms | 0 / 0 |
-| 20 | 1,347,368 | 86,528 | 15.57x | 0.232 ms | 0 / 0 |
-| 32 | 8,659,208 | 475,208 | 18.22x | 1.478 ms | 0 / 0 |
-| 56 | 80,106,440 | 3,913,400 | 20.47x | 15.977 ms | 0 / 0 |
+| 10 | 88,888 | 8,368 | 10.62x | 0.020 ms | 0 / 0 |
+| 13 | 247,528 | 19,664 | 12.59x | 0.048 ms | 0 / 0 |
+| 20 | 1,347,368 | 86,528 | 15.57x | 0.235 ms | 0 / 0 |
+| 32 | 8,659,208 | 475,208 | 18.22x | 1.417 ms | 0 / 0 |
+| 56 | 80,106,440 | 3,913,400 | 20.47x | 14.392 ms | 0 / 0 |
 <!-- generated:storage:end -->
 
 Timings are characterization data from this machine, not a portable performance guarantee.

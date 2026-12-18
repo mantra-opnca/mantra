@@ -11,6 +11,22 @@
       "constant_terms": 2
     },
     {
+      "path": "fixtures/generic_ode_michaelis_menten_linear_algebra.model.json",
+      "model": "generic-ode-michaelis-menten-linear-algebra",
+      "compartments": 1,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Central",
+          "reason": {
+            "kind": "nonlinear_operation",
+            "op": "linear_algebra"
+          }
+        }
+      ]
+    },
+    {
       "path": "fixtures/generic_ode_multi_route.model.json",
       "model": "two-compartment-depot-multi-route-generic-ode",
       "compartments": 3,

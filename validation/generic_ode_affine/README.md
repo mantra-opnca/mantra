@@ -57,9 +57,9 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 |:--|--:|
 | affine | 26 |
 | affine, with constant input | 42 |
-| not affine | 83 |
+| not affine | 84 |
 | does not compile | 3 |
-| **total** | 154 |
+| **total** | 155 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
@@ -67,7 +67,7 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 |:--|--:|
 | product of state-reading factors | 9 |
 | state in a denominator | 34 |
-| nonlinear operation on the state | 4 |
+| nonlinear operation on the state | 5 |
 | coefficient reads a smooth covariate | 10 |
 | transit input | 9 |
 | term reads the event time | 20 |
@@ -82,6 +82,7 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | package | compartments | verdict | detail |
 |:--|--:|:--|:--|
 | `fixtures/frem/linear_ordinal.model.json` | 2 | affine, with constant input | 0 rates, 2 constant terms |
+| `fixtures/generic_ode_michaelis_menten_linear_algebra.model.json` | 1 | not affine | `linear_algebra` of the state in dCentral/dt |
 | `fixtures/generic_ode_multi_route.model.json` | 3 | affine | 6 rates, 0 constant terms |
 | `fixtures/generic_ode_multi_route_transit.model.json` | 1 | not affine | transit input |
 | `fixtures/generic_ode_transit_fixed_n.model.json` | 1 | not affine | transit input |

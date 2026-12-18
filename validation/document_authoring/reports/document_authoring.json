@@ -2429,8 +2429,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 188,
-        "described_fields": 84
+        "fields": 189,
+        "described_fields": 85
       },
       {
         "key": "geometry-request",
@@ -2457,8 +2457,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 386,
-        "described_fields": 96
+        "fields": 388,
+        "described_fields": 98
       },
       {
         "key": "laplace-adequacy-report",
@@ -2712,8 +2712,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 101,
-        "described_fields": 43
+        "fields": 102,
+        "described_fields": 44
       },
       {
         "key": "posterior-predictive",
@@ -2725,8 +2725,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 113,
-        "described_fields": 47
+        "fields": 114,
+        "described_fields": 48
       },
       {
         "key": "global-search-request",
@@ -2863,8 +2863,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 92,
-        "described_fields": 38
+        "fields": 93,
+        "described_fields": 39
       },
       {
         "key": "parameter-uncertainty-request",
@@ -2892,8 +2892,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 327,
-        "described_fields": 110
+        "fields": 328,
+        "described_fields": 111
       },
       {
         "key": "sir-request",
@@ -2920,8 +2920,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 823,
-        "described_fields": 253
+        "fields": 824,
+        "described_fields": 254
       },
       {
         "key": "held-parameter-request",
@@ -3009,8 +3009,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 291,
-        "described_fields": 100
+        "fields": 292,
+        "described_fields": 101
       },
       {
         "key": "simulation-report-with-parameter-uncertainty",
@@ -3022,8 +3022,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 113,
-        "described_fields": 38
+        "fields": 114,
+        "described_fields": 39
       },
       {
         "key": "group-parameter-uncertainty-request",
@@ -3051,8 +3051,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 285,
-        "described_fields": 101
+        "fields": 286,
+        "described_fields": 102
       },
       {
         "key": "group-occasion-parameter-uncertainty-request",
@@ -3080,8 +3080,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 285,
-        "described_fields": 101
+        "fields": 286,
+        "described_fields": 102
       },
       {
         "key": "occasion-schedule-report",
@@ -3540,8 +3540,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 110,
-        "described_fields": 45
+        "fields": 111,
+        "described_fields": 46
       },
       {
         "key": "covariate-screening-report",
@@ -3579,8 +3579,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 2963,
-        "described_fields": 1280
+        "fields": 2965,
+        "described_fields": 1282
       },
       {
         "key": "screening-candidate-graph",
@@ -4113,8 +4113,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 2962,
-        "described_fields": 1612
+        "fields": 2971,
+        "described_fields": 1621
       },
       {
         "key": "fit-stage-request",
@@ -4195,8 +4195,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 2911,
-        "described_fields": 1585
+        "fields": 2920,
+        "described_fields": 1594
       },
       {
         "key": "first-order-evaluation",
@@ -4208,8 +4208,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 86,
-        "described_fields": 24
+        "fields": 87,
+        "described_fields": 25
       },
       {
         "key": "objective-decomposition-report",
@@ -4509,7 +4509,7 @@
       {
         "keyword": "$ref",
         "supported": true,
-        "nodes": 10756,
+        "nodes": 10774,
         "entries": 208
       },
       {
@@ -4533,7 +4533,7 @@
       {
         "keyword": "const",
         "supported": true,
-        "nodes": 8580,
+        "nodes": 8622,
         "entries": 208
       },
       {
@@ -4545,7 +4545,7 @@
       {
         "keyword": "description",
         "supported": true,
-        "nodes": 22179,
+        "nodes": 22245,
         "entries": 211
       },
       {
@@ -4647,7 +4647,7 @@
       {
         "keyword": "oneOf",
         "supported": true,
-        "nodes": 2173,
+        "nodes": 2189,
         "entries": 182
       },
       {
@@ -4683,7 +4683,7 @@
       {
         "keyword": "type",
         "supported": true,
-        "nodes": 43410,
+        "nodes": 43452,
         "entries": 211
       },
       {

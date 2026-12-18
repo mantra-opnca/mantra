@@ -365,7 +365,7 @@ The matrix comes from `mantra document schemas --format json`.
 <!-- coverage-summary:end -->
 
 <!-- descriptions:start -->
-Of the 66 contracts built here, 14 describe every field. Over all 211 contracts, 21480 of 39473 fields carry a description.
+Of the 66 contracts built here, 14 describe every field. Over all 211 contracts, 21514 of 39507 fields carry a description.
 <!-- descriptions:end -->
 
 The contracts that are inputs. "Owner layers" lists the checks the contract's owner adds after
@@ -496,8 +496,8 @@ The `execution` layer is never run here; only the consumer runs.
 | `postre-bank-check` | output | a command writes it | typed | 5 of 25 |
 | `mie-bioequivalence-report` | output | a command writes it | typed | 296 of 371 |
 | `mie-bioequivalence-design-report` | output | a command writes it | typed | 338 of 469 |
-| `fit-benchmark-report` | output | a command writes it | typed | 84 of 188 |
-| `geometry-report` | output | a command writes it | typed | 96 of 386 |
+| `fit-benchmark-report` | output | a command writes it | typed | 85 of 189 |
+| `geometry-report` | output | a command writes it | typed | 98 of 388 |
 | `laplace-adequacy-report` | output | a command writes it | typed | 31 of 94 |
 | `derived-metric-report` | output | a command writes it | typed | 368 of 510 |
 | `model-event-trace` | output | a command writes it | typed | 29 of 70 |
@@ -508,21 +508,21 @@ The `execution` layer is never run here; only the consumer runs.
 | `surface-exploration-point` | stream_row | a line of a stream a command writes | typed | 15 of 33 |
 | `surface-exploration-stream` | stream_header | a line of a stream a command writes | typed | 10 of 13 |
 | `population-prior-check` | output | a command writes it | typed | 20 of 47 |
-| `population-prior-predictive` | output | a command writes it | typed | 43 of 101 |
-| `posterior-predictive` | output | a command writes it | typed | 47 of 113 |
+| `population-prior-predictive` | output | a command writes it | typed | 44 of 102 |
+| `posterior-predictive` | output | a command writes it | typed | 48 of 114 |
 | `global-search-candidate` | stream_row | a line of a stream a command writes | typed | 26 of 34 |
 | `global-search-stream` | stream_header | a line of a stream a command writes | typed | 2 of 6 |
 | `local-sensitivity-report` | output | a command writes it | typed | 18 of 54 |
 | `output-trace-sensitivity-report` | output | a command writes it | typed | 66 of 151 |
 | `experimental-design-report` | output | a command writes it | typed | 220 of 571 |
 | `design-comparison-certificate` | output | a command writes it | typed | 21 of 50 |
-| `simulation-report` | output | a command writes it | typed | 38 of 92 |
-| `parameter-uncertainty-report` | output | a command writes it | typed | 110 of 327 |
-| `sir-report` | output | a command writes it | typed | 253 of 823 |
-| `occasion-parameter-uncertainty-report` | output | a command writes it | typed | 100 of 291 |
-| `simulation-report-with-parameter-uncertainty` | output | a command writes it | typed | 38 of 113 |
-| `group-parameter-uncertainty-report` | output | a command writes it | typed | 101 of 285 |
-| `group-occasion-parameter-uncertainty-report` | output | a command writes it | typed | 101 of 285 |
+| `simulation-report` | output | a command writes it | typed | 39 of 93 |
+| `parameter-uncertainty-report` | output | a command writes it | typed | 111 of 328 |
+| `sir-report` | output | a command writes it | typed | 254 of 824 |
+| `occasion-parameter-uncertainty-report` | output | a command writes it | typed | 101 of 292 |
+| `simulation-report-with-parameter-uncertainty` | output | a command writes it | typed | 39 of 114 |
+| `group-parameter-uncertainty-report` | output | a command writes it | typed | 102 of 286 |
+| `group-occasion-parameter-uncertainty-report` | output | a command writes it | typed | 102 of 286 |
 | `occasion-schedule-report` | output | a command writes it | typed | 24 of 54 |
 | `segmentation-report` | output | a command writes it | typed | 26 of 59 |
 | `ordered-time-report` | output | a command writes it | typed | 16 of 33 |
@@ -547,9 +547,9 @@ The `execution` layer is never run here; only the consumer runs.
 | `frem-construction-report` | output | a command writes it | typed | 39 of 74 |
 | `frem-report` | output | a command writes it | typed | 91 of 161 |
 | `frem-prediction-report` | output | a command writes it | typed | 18 of 37 |
-| `frem-simulation-report` | output | a command writes it | typed | 45 of 110 |
+| `frem-simulation-report` | output | a command writes it | typed | 46 of 111 |
 | `covariate-screening-report` | output | a command writes it | typed | 221 of 384 |
-| `screening-report` | output | a command writes it | typed | 1280 of 2963 |
+| `screening-report` | output | a command writes it | typed | 1282 of 2965 |
 | `screening-candidate-graph` | output | a command writes it | typed | 750 of 1409 |
 | `project-archive` | record | a command keeps it | typed | 16 of 28 |
 | `data-correction` | record | a command keeps it | typed | 9 of 9 |
@@ -576,12 +576,12 @@ The `execution` layer is never run here; only the consumer runs.
 | `survival-vpc-summary` | output | a command writes it | typed | 44 of 75 |
 | `derived-metric-vpc-summary` | output | a command writes it | typed | 393 of 501 |
 | `nca-check-summary` | output | a command writes it | typed | 56 of 102 |
-| `fit-pipeline-result` | output | a command writes it | typed | 1612 of 2962 |
+| `fit-pipeline-result` | output | a command writes it | typed | 1621 of 2971 |
 | `tuning-plan` | output | a command writes it | typed | 28 of 58 |
 | `tuning-inventory` | output | a command writes it | typed | 33 of 63 |
 | `tuning-report` | output | a command writes it | typed | 33 of 56 |
-| `stage-result` | output | a command writes it | typed | 1585 of 2911 |
-| `first-order-evaluation` | output | a command writes it | typed | 24 of 86 |
+| `stage-result` | output | a command writes it | typed | 1594 of 2920 |
+| `first-order-evaluation` | output | a command writes it | typed | 25 of 87 |
 | `objective-decomposition-report` | output | a command writes it | typed | 89 of 191 |
 | `model-map` | output | a command writes it | typed | 30 of 46 |
 | `model-map-tables` | output | a command writes it | typed | 11 of 64 |
@@ -612,13 +612,13 @@ keyword would make its contract `refused`, with the keyword and its pointer name
 |---|---|---:|---:|
 | `$defs` | yes | 208 | 208 |
 | `$id` | yes | 211 | 211 |
-| `$ref` | yes | 10756 | 208 |
+| `$ref` | yes | 10774 | 208 |
 | `$schema` | yes | 211 | 211 |
 | `additionalProperties` | yes | 8627 | 206 |
 | `anyOf` | yes | 2298 | 145 |
-| `const` | yes | 8580 | 208 |
+| `const` | yes | 8622 | 208 |
 | `default` | yes | 1252 | 98 |
-| `description` | yes | 22179 | 211 |
+| `description` | yes | 22245 | 211 |
 | `enum` | yes | 914 | 146 |
 | `format` | yes | 9135 | 191 |
 | `format:double` | yes | 5851 | 162 |
@@ -635,13 +635,13 @@ keyword would make its contract `refused`, with the keyword and its pointer name
 | `maximum` | yes | 22 | 12 |
 | `minItems` | yes | 123 | 46 |
 | `minimum` | yes | 3232 | 178 |
-| `oneOf` | yes | 2173 | 182 |
+| `oneOf` | yes | 2189 | 182 |
 | `patternProperties` | yes | 9 | 5 |
 | `prefixItems` | yes | 49 | 19 |
 | `properties` | yes | 9326 | 211 |
 | `required` | yes | 9034 | 211 |
 | `title` | yes | 228 | 211 |
-| `type` | yes | 43410 | 211 |
+| `type` | yes | 43452 | 211 |
 | `unevaluatedProperties` | yes | 2 | 2 |
 | `uniqueItems` | yes | 1 | 1 |
 <!-- vocabulary:end -->

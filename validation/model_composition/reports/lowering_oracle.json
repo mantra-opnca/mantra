@@ -2800,16 +2800,50 @@
       "subjects": 2
     },
     {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "derivatives_not_compared": "unsupported feature: conditional_nll_joint_gradient_hessian was given a plan that reads a free omega cell (issue #97): promote the cell to a fixed coordinate with ExecutableModelPlan::with_omega_cell_coordinates and fold the result onto the covariance chart, or its gradient would silently omit d(prediction)/d(omega)",
       "fixture": "validation/linear_algebra/fixtures/five_by_five_marginal_initial.model.json",
       "kind": "one_compartment_linear",
-      "reason": "validation error: the one_compartment_linear component written as a generic_ode: validation error: linear_algebra is not supported in generic_ode derivatives or in the individual parameters they reference",
-      "status": "refused"
+      "laplace_objective": {
+        "closed_form": 14.44471412777831,
+        "generic_ode": 14.444714127778317,
+        "relative_gap": 4.600556085930675e-16
+      },
+      "max_relative_gap": {
+        "prediction": 2.704669794681626e-16
+      },
+      "smallest_prediction_at_modes": 0.384432750268925,
+      "status": "lowered",
+      "subjects": 2
     },
     {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "derivatives_not_compared": "unsupported feature: conditional_nll_joint_gradient_hessian was given a plan that reads a free omega cell (issue #97): promote the cell to a fixed coordinate with ExecutableModelPlan::with_omega_cell_coordinates and fold the result onto the covariance chart, or its gradient would silently omit d(prediction)/d(omega)",
       "fixture": "validation/linear_algebra/fixtures/five_by_five_solve_initial.model.json",
       "kind": "one_compartment_linear",
-      "reason": "validation error: the one_compartment_linear component written as a generic_ode: validation error: linear_algebra is not supported in generic_ode derivatives or in the individual parameters they reference",
-      "status": "refused"
+      "laplace_objective": {
+        "closed_form": 10.481761920735702,
+        "generic_ode": 10.481761920735677,
+        "relative_gap": 2.1659564031449633e-15
+      },
+      "max_relative_gap": {
+        "prediction": 2.9309384812318157e-16
+      },
+      "smallest_prediction_at_modes": 0.1396703325277113,
+      "status": "lowered",
+      "subjects": 2
     },
     {
       "accepted_shapes": [
@@ -2835,10 +2869,27 @@
       "subjects": 2
     },
     {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
+      "derivatives_not_compared": "unsupported feature: conditional_nll_joint_gradient_hessian was given a plan that reads a free omega cell (issue #97): promote the cell to a fixed coordinate with ExecutableModelPlan::with_omega_cell_coordinates and fold the result onto the covariance chart, or its gradient would silently omit d(prediction)/d(omega)",
       "fixture": "validation/linear_algebra/fixtures/solve_initial.model.json",
       "kind": "one_compartment_linear",
-      "reason": "validation error: the one_compartment_linear component written as a generic_ode: validation error: linear_algebra is not supported in generic_ode derivatives or in the individual parameters they reference",
-      "status": "refused"
+      "laplace_objective": {
+        "closed_form": 11.988560939204586,
+        "generic_ode": 11.988560939204584,
+        "relative_gap": 1.3676317551380976e-16
+      },
+      "max_relative_gap": {
+        "prediction": 2.0942850210661936e-16
+      },
+      "smallest_prediction_at_modes": 0.18830765421189583,
+      "status": "lowered",
+      "subjects": 2
     },
     {
       "fixture": "validation/mammillary/fixtures/complex_control_no_release.model.json",
