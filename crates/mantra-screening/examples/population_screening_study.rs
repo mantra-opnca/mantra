@@ -2258,7 +2258,10 @@ fn saved_screening(
         }
     }
     for record in &mut report.ledger {
-        let fit = artifacts.get(&format!("candidates/{}.fit.json", record.candidate_id));
+        let fit = artifacts.get(&mantra_screening::candidate_artifact(
+            &record.candidate_id,
+            "fit",
+        ));
         let Some(summary) = record
             .stages
             .objective
@@ -2595,7 +2598,7 @@ fn run_replicate(
         .sum();
     if let Some(intended) = &scenario.intended_use {
         for record in report.ledger.iter().filter(|r| r.fitted()) {
-            let path = format!("candidates/{}.fitted.model.json", record.candidate_id);
+            let path = mantra_screening::candidate_artifact(&record.candidate_id, "fitted.model");
             if let Some(value) = artifacts
                 .get(&path)
                 .and_then(|bytes| typical_prediction(bytes, intended))

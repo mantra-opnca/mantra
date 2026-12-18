@@ -558,7 +558,8 @@ observer sees reaches the report.
 `--bundle DIR` writes a verified run bundle (`command: screen-models`) with `screening.json`
 (`screening_report`), `screening-request.json` (`screening_request`, which enters a project
 analysis's fingerprint), `candidate-graph.json`, `catalog.json` and, per candidate,
-`candidates/<id>.model.json`, `.fitted.model.json`, `.fit.json` and `.diagnostics.json`. Under
+`candidates/<id>.model.json`, `.fitted.model.json`, `.fit.json` and `.diagnostics.json`, the id's
+`:` written `_` (`cand_1cf2752ef0b4c8e8.fit.json`: a `:` is no portable file name, #369). Under
 `--record-run PROJECT --attempt ID` (the hidden flags a project submission injects) the bundle is
 published as the attempt's run record and, in addition, every fitted candidate is registered as a
 model revision `transformed_from` the base revision by its typed operations, a `fit` analysis

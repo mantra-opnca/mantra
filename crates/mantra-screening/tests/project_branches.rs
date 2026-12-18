@@ -19,7 +19,9 @@ use mantra_project::{
     Derivation, ModelRevision, Project, Recorder, Store, StoreDeclaration, PROJECT_SCHEMA,
 };
 use mantra_screening::project::{locate, record_screening, RecordedScreening, RecordingInputs};
-use mantra_screening::{screen, Classification, DecisionOutcome, Runtime, ScreeningReport};
+use mantra_screening::{
+    candidate_artifact, screen, Classification, DecisionOutcome, Runtime, ScreeningReport,
+};
 use support::*;
 
 const ATTEMPT: &str = "screen-models-20261020-120000-00aa";
@@ -531,9 +533,9 @@ fn an_occasion_level_candidate_is_not_recorded_without_the_occasion_fitters_conf
     let (report, artifacts) = screened();
     let (reference, _) = reference_and_other(report);
     let mut artifacts = artifacts.clone();
-    artifacts.insert(format!("candidates/{reference}.model.json"), model);
+    artifacts.insert(candidate_artifact(&reference, "model"), model);
     artifacts.insert(
-        format!("candidates/{reference}.fit.json"),
+        candidate_artifact(&reference, "fit"),
         serde_json::to_vec_pretty(&fit).unwrap(),
     );
     let p = project("occasion-no-config", true, true);

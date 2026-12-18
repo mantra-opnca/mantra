@@ -6279,7 +6279,7 @@
               "iterations": 7,
               "evaluated_subjects": 8,
               "failed_subjects": 0,
-              "artifact": "candidates/cand:1cf2752ef0b4c8e8.fit.json"
+              "artifact": "candidates/cand_1cf2752ef0b4c8e8.fit.json"
             },
             "uncertainty": {
               "status": "completed",
@@ -7136,7 +7136,7 @@
                   "records_without_npde": 0,
                   "mean": 0.2239066236116094,
                   "variance": 1.2882363136019206,
-                  "artifact": "candidates/cand:1cf2752ef0b4c8e8.diagnostics.json"
+                  "artifact": "candidates/cand_1cf2752ef0b4c8e8.diagnostics.json"
                 }
               }
             }
@@ -7175,10 +7175,10 @@
         }
       },
       "artifacts": [
-        "candidates/cand:1cf2752ef0b4c8e8.diagnostics.json",
-        "candidates/cand:1cf2752ef0b4c8e8.fit.json",
-        "candidates/cand:1cf2752ef0b4c8e8.fitted.model.json",
-        "candidates/cand:1cf2752ef0b4c8e8.model.json"
+        "candidates/cand_1cf2752ef0b4c8e8.diagnostics.json",
+        "candidates/cand_1cf2752ef0b4c8e8.fit.json",
+        "candidates/cand_1cf2752ef0b4c8e8.fitted.model.json",
+        "candidates/cand_1cf2752ef0b4c8e8.model.json"
       ]
     },
     {
@@ -15505,7 +15505,7 @@
               "iterations": 15,
               "evaluated_subjects": 8,
               "failed_subjects": 0,
-              "artifact": "candidates/cand:882e608c5f09237e.fit.json"
+              "artifact": "candidates/cand_882e608c5f09237e.fit.json"
             },
             "uncertainty": {
               "status": "completed",
@@ -16558,7 +16558,7 @@
                   "records_without_npde": 0,
                   "mean": 0.5302368086094014,
                   "variance": 1.255682902102334,
-                  "artifact": "candidates/cand:882e608c5f09237e.diagnostics.json"
+                  "artifact": "candidates/cand_882e608c5f09237e.diagnostics.json"
                 }
               }
             }
@@ -16599,10 +16599,10 @@
         }
       },
       "artifacts": [
-        "candidates/cand:882e608c5f09237e.diagnostics.json",
-        "candidates/cand:882e608c5f09237e.fit.json",
-        "candidates/cand:882e608c5f09237e.fitted.model.json",
-        "candidates/cand:882e608c5f09237e.model.json"
+        "candidates/cand_882e608c5f09237e.diagnostics.json",
+        "candidates/cand_882e608c5f09237e.fit.json",
+        "candidates/cand_882e608c5f09237e.fitted.model.json",
+        "candidates/cand_882e608c5f09237e.model.json"
       ]
     }
   ],

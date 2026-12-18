@@ -10,7 +10,8 @@ use std::collections::BTreeMap;
 
 use mantra_authoring::{apply_operations, Gate, TransformOperation};
 use mantra_screening::{
-    dry_run, Axis, Catalog, Materialization, Proposal, Proposals, ScreeningRequest,
+    candidate_artifact, dry_run, Axis, Catalog, Materialization, Proposal, Proposals,
+    ScreeningRequest,
 };
 use support::*;
 
@@ -355,7 +356,7 @@ fn the_ledger_keeps_every_derivation_and_the_hash_of_every_emitted_package() {
         );
         match &record.materialization {
             Materialization::Compiled { semantic_hash, .. } => {
-                let path = format!("candidates/{}.model.json", record.candidate_id);
+                let path = candidate_artifact(&record.candidate_id, "model");
                 let emitted = mantra_model::load_model_package(&screened.artifacts[&path])
                     .unwrap()
                     .package
@@ -374,7 +375,7 @@ fn the_ledger_keeps_every_derivation_and_the_hash_of_every_emitted_package() {
                 assert_eq!(record.stages.objective.status, StageStatus::NotRun);
                 assert!(!screened
                     .artifacts
-                    .contains_key(&format!("candidates/{}.model.json", record.candidate_id)));
+                    .contains_key(&candidate_artifact(&record.candidate_id, "model")));
             }
         }
     }

@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 
 use mantra_data::load_event_document;
 use mantra_model::RuntimePolicy;
-use mantra_screening::{screen, Runtime, ScreeningReport, StageStatus};
+use mantra_screening::{candidate_artifact, screen, Runtime, ScreeningReport, StageStatus};
 use serde_json::Value;
 use support::*;
 
@@ -46,7 +46,7 @@ fn small_run_uncached() -> ScreeningReport {
     assert!(screened
         .artifacts
         .keys()
-        .all(|k| k.starts_with("candidates/cand:")));
+        .all(|k| k.starts_with("candidates/cand_")));
     screened.report
 }
 
@@ -258,7 +258,7 @@ fn the_small_space_is_screened_end_to_end() {
             );
             assert!(record
                 .artifacts
-                .contains(&format!("candidates/{}.fit.json", record.candidate_id)));
+                .contains(&candidate_artifact(&record.candidate_id, "fit")));
         }
     }
     // The comparison: the base candidate is the reference, every compiled candidate is listed.
@@ -595,7 +595,7 @@ fn the_intended_use_is_reported_and_read_by_no_decision() {
         .find(|r| r.axes.values().any(|p| p == "one_compartment"))
         .unwrap();
     let fitted = mantra_model::load_model_package(
-        &screened.artifacts[&format!("candidates/{}.fitted.model.json", base.candidate_id)],
+        &screened.artifacts[&candidate_artifact(&base.candidate_id, "fitted.model")],
     )
     .unwrap()
     .package;

@@ -610,7 +610,7 @@ pub fn run(
             boundary_diagnostics: boundary_diagnostics_of(&result),
             conditional_hessian_audit: result.conditional_hessian_audit().cloned(),
             block_evaluations: result.occasion().and_then(|r| r.block_evaluations.clone()),
-            artifact: format!("candidates/{candidate}.fit.json"),
+            artifact: crate::candidate_artifact(candidate, "fit"),
         },
         uncertainty,
         comparison_result,
@@ -836,7 +836,7 @@ fn in_sample_npde(
                 records_without_npde_by_state: by_state,
                 mean,
                 variance,
-                artifact: format!("candidates/{candidate}.diagnostics.json"),
+                artifact: crate::candidate_artifact(candidate, "diagnostics"),
             };
             (StageRecord::completed(summary), Some(diagnostics))
         }
