@@ -582,6 +582,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-engine --lib prior_whitened --test prior_whitened_curvature --test laplace_term_refusal`, `-p mantra-information --test group_chain_population_closure --test group_occasion_covariates --test block_regularization`, `-p mantra-fit --test conditional_hessian_audit --test conditional_hessian_audit_structured --test block_evaluations`, `-p mantra-cli --test conditional_hessian_audit_cli`); the issue's reproduction in `just check-heavy`; `just check` checks the README against the committed reports; the study, mutations and census on demand (`just laplace-curvature-study`, `just laplace-curvature-mutations`, `just block-evaluation-census`)"
   },
   {
+    "dir": "laplace_fit_cost",
+    "evidence": "A LaplaceContinuous fit's cost on the FeRx optimizer-benchmark cases, stage by stage (issue #434): wall time, iterations and evaluations of `rtr`, `rtr` conventional, `lbfgs` and `bfgs` on the six cases, one thread, each stage's commit measured by the same instrument in one sitting, every arm's fit bytes equal at every stage; the declared factored joint pass, its adjoint gradient and the `tsit45_jet` stepper at the last stage, against FeRx's comparable optimizers.",
+    "tier": "on demand",
+    "runs": "`just on-demand laplace-fit-cost` (builds and runs each stage's commit, under three hours); the bits each stage holds are tested every commit (`cargo test -p mantra-engine`, `-p mantra-information --test factored_adjoint_gradient`, `-p mantra-fit --test factored_joint_pass`)"
+  },
+  {
     "dir": "laplace_hessian_vector_spike",
     "evidence": "Research (issue #129 research questions 3 and 5): an exact matrix-free Hessian-vector product of the fixed-effect block of the Laplace population objective through a directional fourth-order jet on every kernel, and the uncertainty-boundary Schur-complement cost; wall-time and peak-memory benchmarks against the dense closure.",
     "tier": "on demand",

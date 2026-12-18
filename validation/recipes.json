@@ -1269,6 +1269,13 @@
    ],
    "seconds": 3171.0
   },
+  "laplace-fit-cost": {
+   "head": "44546af7df681db8ad69b52deba891104a12c8a6",
+   "reports": [
+    "validation/laplace_fit_cost/reports/laplace_fit_cost.json"
+   ],
+   "seconds": 9970.1
+  },
   "laplace-information-pilot": {
    "head": "9992a69cfc61ec77ec0fa3898aa9cd2cb2c28883",
    "reports": [
