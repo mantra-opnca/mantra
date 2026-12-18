@@ -332,10 +332,25 @@ fn two_fits_are_compared_decided_tabled_exported_moved_imported_and_materialized
         "--bundle",
         &s(&from_source),
     ]);
-    assert_eq!(
-        fs::read(bundle.join("manifest.json")).unwrap(),
-        fs::read(from_source.join("manifest.json")).unwrap()
+    // Byte for byte but its recorded environment, whose absolute paths the archive withheld
+    // (issue #430); the source project keeps its own.
+    let read = |path: &Path| -> Value {
+        serde_json::from_slice(&fs::read(path.join("manifest.json")).unwrap()).unwrap()
+    };
+    let (mut moved, mut source) = (read(&bundle), read(&from_source));
+    let moved_arguments = moved["environment"]["cli_args"].clone();
+    assert!(
+        moved_arguments
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|argument| !argument.as_str().unwrap().starts_with('/')),
+        "{moved_arguments}"
     );
+    assert_ne!(moved_arguments, source["environment"]["cli_args"]);
+    moved.as_object_mut().unwrap().remove("environment");
+    source.as_object_mut().unwrap().remove("environment");
+    assert_eq!(moved, source);
 
     // The restricted archive: data withheld, named everywhere it stops something.
     let restricted = dir.join("restricted");

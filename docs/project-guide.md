@@ -222,6 +222,17 @@ manifest and every payload once and imports into an empty directory. `--withhold
 data out and names the operations that then cannot run; the imported project does not verify as
 whole, and says which payloads are withheld.
 
+An archive leaves your machine, so its copies hold back what identifies you or it (issue #430);
+your project keeps everything as recorded. In each attempt and run, an absolute path on the
+recorded command line or in a binding's recorded call becomes relative to the project when it lies
+inside it and `<withheld>` when it does not. The exporter's user name is dropped from
+`archive.json`. Job records, where a hostname is kept, are never part of an archive.
+`withheld_fields` in `archive.json` names each field held back and the copies it changed. A record
+whose id is a hash over its content cannot change without changing that id: the user name in a
+revision, data record, comparison, decision or figure, and an analysis's recorded flags, ship as
+recorded and are listed under `retained_fields`. Importing the archive back into the project it
+came from keeps the project's own attempts and runs.
+
 ## 9. Bring in earlier work
 
 ```sh

@@ -69,6 +69,31 @@
       ],
       "type": "object"
     },
+    "IdentifyingField": {
+      "description": "A field of a copied manifest that can identify a person or a machine.",
+      "oneOf": [
+        {
+          "const": "environment.cli_args",
+          "description": "The recorded command line of an attempt or a run.",
+          "type": "string"
+        },
+        {
+          "const": "environment.frontend.call",
+          "description": "The call a binding recorded for an attempt or a run.",
+          "type": "string"
+        },
+        {
+          "const": "agent.user",
+          "description": "The recording user's name.",
+          "type": "string"
+        },
+        {
+          "const": "arguments",
+          "description": "An analysis's recorded flags.",
+          "type": "string"
+        }
+      ]
+    },
     "PayloadDisposition": {
       "description": "What the archive holds, or declares, for one payload.",
       "oneOf": [
@@ -167,6 +192,69 @@
           "type": "object"
         }
       ]
+    },
+    "RetainedField": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/IdentifyingField"
+        },
+        "manifests": {
+          "description": "The content-addressed manifests that hold it, by id.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "manifests",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "WithheldField": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/IdentifyingField"
+        },
+        "manifests": {
+          "description": "The copied manifests the treatment changed, by id; `archive` is the archive's own.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "treatment": {
+          "$ref": "#/$defs/WithheldTreatment"
+        }
+      },
+      "required": [
+        "field",
+        "treatment",
+        "manifests"
+      ],
+      "type": "object"
+    },
+    "WithheldTreatment": {
+      "description": "How an archive's copy holds a field back.",
+      "oneOf": [
+        {
+          "const": "paths_relative_or_withheld",
+          "description": "Every absolute path is made relative to the project root where it lies under it, and is\n`<withheld>` where it does not.",
+          "type": "string"
+        },
+        {
+          "const": "dropped",
+          "description": "The field is left out.",
+          "type": "string"
+        }
+      ]
     }
   },
   "$id": "mantra.project-archive/v1alpha1",
@@ -175,7 +263,8 @@
   "description": "`archive.json`.",
   "properties": {
     "agent": {
-      "$ref": "#/$defs/Agent"
+      "$ref": "#/$defs/Agent",
+      "description": "The exporter, with no user name: an archive leaves the machine it was made on."
     },
     "exported_at": {
       "description": "RFC 3339 UTC.",
@@ -215,8 +304,22 @@
       "minimum": 0,
       "type": "integer"
     },
+    "retained_fields": {
+      "description": "Identifying fields the archive ships as recorded because they sit inside a manifest whose\nid is a hash over its content: changing one would change the id every other record names.",
+      "items": {
+        "$ref": "#/$defs/RetainedField"
+      },
+      "type": "array"
+    },
     "schema_version": {
       "const": "mantra.project-archive/v1alpha1"
+    },
+    "withheld_fields": {
+      "description": "The identifying fields this archive's copies hold back (issue #430), each with the copied\nmanifests it changed. The exporting store keeps every field as it was recorded. Empty where\nthe export changed nothing, and in an archive written before the field existed.",
+      "items": {
+        "$ref": "#/$defs/WithheldField"
+      },
+      "type": "array"
     }
   },
   "required": [

@@ -405,6 +405,17 @@ portability and migration (Stage 2).
   named, and verifies; a payload whose bytes do not hash to its name is refused. `verify` is still
   "every payload present": a restricted project is not whole, and its withheld and external
   payloads are counted by their own words (`payloads_withheld`, `payloads_external`).
+  **Identifying fields** (issue #430): the exporting store keeps every field; the archive's
+  copies of attempts and runs have each absolute path in `environment.cli_args` (a whole argument
+  or a `--flag=PATH`) and each quoted one in `environment.frontend.call` made relative to the
+  project root where it lies under it, and `<withheld>` where it does not; `archive.json`'s
+  `agent.user` is dropped. `withheld_fields` names each field, its treatment
+  (`paths_relative_or_withheld`, `dropped`) and the copies it changed. A content-addressed
+  manifest is copied as it is, since its id is a hash over the field: `retained_fields` lists the
+  manifests that hold `agent.user` or an analysis `arguments` path. Job records, the only place a
+  hostname is kept, are never copied. An import into the store an archive came from accepts an
+  attempt or run that differs from its own only in `environment` when the archive declares
+  `withheld_fields`, and keeps its own (`an_export_withholds_paths_user_and_host_from_its_copies_and_merges_back`).
   `materialize` and `compare` refuse by the state's word. Standalone run export is
   `materialize`, unchanged, proven after a move to a clean root
   (`an_archive_moves_to_a_clean_root_imports_verifies_and_materializes`).

@@ -91,7 +91,68 @@ pub struct ArchiveManifest {
     pub operations_unavailable: Vec<String>,
     /// RFC 3339 UTC.
     pub exported_at: String,
+    /// The exporter, with no user name: an archive leaves the machine it was made on.
     pub agent: Agent,
+    /// The identifying fields this archive's copies hold back (issue #430), each with the copied
+    /// manifests it changed. The exporting store keeps every field as it was recorded. Empty where
+    /// the export changed nothing, and in an archive written before the field existed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub withheld_fields: Vec<WithheldField>,
+    /// Identifying fields the archive ships as recorded because they sit inside a manifest whose
+    /// id is a hash over its content: changing one would change the id every other record names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub retained_fields: Vec<RetainedField>,
+}
+
+/// The placeholder for an absolute path outside the project root in an archive's copy.
+pub const WITHHELD_VALUE: &str = "<withheld>";
+
+/// A field of a copied manifest that can identify a person or a machine.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+pub enum IdentifyingField {
+    /// The recorded command line of an attempt or a run.
+    #[serde(rename = "environment.cli_args")]
+    EnvironmentCliArgs,
+    /// The call a binding recorded for an attempt or a run.
+    #[serde(rename = "environment.frontend.call")]
+    EnvironmentFrontendCall,
+    /// The recording user's name.
+    #[serde(rename = "agent.user")]
+    AgentUser,
+    /// An analysis's recorded flags.
+    #[serde(rename = "arguments")]
+    AnalysisArguments,
+}
+
+/// How an archive's copy holds a field back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WithheldTreatment {
+    /// Every absolute path is made relative to the project root where it lies under it, and is
+    /// `<withheld>` where it does not.
+    PathsRelativeOrWithheld,
+    /// The field is left out.
+    Dropped,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WithheldField {
+    pub field: IdentifyingField,
+    pub treatment: WithheldTreatment,
+    /// The copied manifests the treatment changed, by id; `archive` is the archive's own.
+    pub manifests: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RetainedField {
+    pub field: IdentifyingField,
+    /// The content-addressed manifests that hold it, by id.
+    pub manifests: Vec<String>,
+    pub reason: String,
 }
 
 impl ArchiveManifest {
@@ -290,6 +351,15 @@ pub fn export_archive(
         manifests.insert(listing.to_string(), ids);
     }
     let refs = store.refs()?;
+    let copies = ExportCopies::of(store)?;
+    let mut withheld_fields = copies.withheld_fields();
+    if recorder.agent.user.is_some() {
+        withheld_fields.push(WithheldField {
+            field: IdentifyingField::AgentUser,
+            treatment: WithheldTreatment::Dropped,
+            manifests: vec!["archive".into()],
+        });
+    }
     let manifest = ArchiveManifest {
         schema_version: PROJECT_ARCHIVE_SCHEMA.into(),
         project_id: store.project().project_id.clone(),
@@ -299,7 +369,12 @@ pub fn export_archive(
         payloads,
         operations_unavailable,
         exported_at: recorder.recorded_at.clone(),
-        agent: recorder.agent.clone(),
+        agent: Agent {
+            frontend: recorder.agent.frontend.clone(),
+            user: None,
+        },
+        withheld_fields,
+        retained_fields: copies.retained_fields(),
     };
 
     let parent = target.parent().unwrap_or_else(|| Path::new("."));
@@ -321,7 +396,16 @@ pub fn export_archive(
         for (_, _, dir) in manifest_kinds() {
             for id in store.list_ids(dir)? {
                 let relative = manifest_path(dir, &id);
-                copy_file(&store.root().join(&relative), &staging.join(&relative))?;
+                match copies.rewritten.get(&(dir, id.clone())) {
+                    Some(bytes) => {
+                        let path = staging.join(&relative);
+                        if let Some(parent) = path.parent() {
+                            fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
+                        }
+                        fs::write(&path, bytes).map_err(|e| io(&path, e))?;
+                    }
+                    None => copy_file(&store.root().join(&relative), &staging.join(&relative))?,
+                }
             }
         }
         for payload in &manifest.payloads {
@@ -370,6 +454,219 @@ pub fn export_archive(
     }
     result?;
     Ok(manifest)
+}
+
+/// What an export changes in its copies (issue #430): attempts and runs, whose ids are not hashes
+/// over their content, have the absolute paths of their recorded command line and binding call
+/// made project-relative or withheld; a content-addressed manifest is copied as it is and its
+/// identifying fields are reported. Job records, the only place a hostname is kept, are never
+/// copied.
+struct ExportCopies {
+    rewritten: BTreeMap<(&'static str, String), Vec<u8>>,
+    changed: BTreeMap<IdentifyingField, Vec<String>>,
+    retained: BTreeMap<IdentifyingField, Vec<String>>,
+}
+
+impl ExportCopies {
+    fn of(store: &Store) -> Result<Self> {
+        let mut roots = vec![store.root().to_path_buf()];
+        if let Ok(canonical) = store.root().canonicalize() {
+            if !roots.contains(&canonical) {
+                roots.push(canonical);
+            }
+        }
+        let mut copies = Self {
+            rewritten: BTreeMap::new(),
+            changed: BTreeMap::new(),
+            retained: BTreeMap::new(),
+        };
+        for (kind, _, dir) in manifest_kinds() {
+            for id in store.list_ids(dir)? {
+                match kind {
+                    "attempt" => {
+                        let mut attempt = store.attempt(&id)?;
+                        if copies.redact(&id, &mut attempt.environment, &roots) {
+                            copies.rewrite(dir, &id, &attempt)?;
+                        }
+                    }
+                    "run" => {
+                        let mut run = store.run(&id)?;
+                        if copies.redact(&id, &mut run.environment, &roots) {
+                            copies.rewrite(dir, &id, &run)?;
+                        }
+                    }
+                    _ => {
+                        let path = store.root().join(manifest_path(dir, &id));
+                        let value: serde_json::Value = read_json(&path)?;
+                        if value
+                            .get("agent")
+                            .and_then(|agent| agent.get("user"))
+                            .is_some_and(|user| !user.is_null())
+                        {
+                            copies.retain(IdentifyingField::AgentUser, &id);
+                        }
+                        let holds_path = value
+                            .get("arguments")
+                            .and_then(serde_json::Value::as_array)
+                            .is_some_and(|arguments| {
+                                arguments
+                                    .iter()
+                                    .filter_map(|a| a.as_str())
+                                    .any(|argument| redact_argument(argument, &roots).is_some())
+                            });
+                        if holds_path {
+                            copies.retain(IdentifyingField::AnalysisArguments, &id);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(copies)
+    }
+
+    fn retain(&mut self, field: IdentifyingField, id: &str) {
+        self.retained.entry(field).or_default().push(id.to_string());
+    }
+
+    /// Redacts `environment` in place; true where anything changed.
+    fn redact(
+        &mut self,
+        id: &str,
+        environment: &mut mantra_interop::bundle::BundleEnvironment,
+        roots: &[PathBuf],
+    ) -> bool {
+        let mut changed = false;
+        for argument in &mut environment.cli_args {
+            if let Some(redacted) = redact_argument(argument, roots) {
+                *argument = redacted;
+                changed = true;
+            }
+        }
+        if changed {
+            self.changed
+                .entry(IdentifyingField::EnvironmentCliArgs)
+                .or_default()
+                .push(id.to_string());
+        }
+        if let Some(frontend) = environment.frontend.as_mut() {
+            let call = redact_call(&frontend.call, roots);
+            if call != frontend.call {
+                frontend.call = call;
+                self.changed
+                    .entry(IdentifyingField::EnvironmentFrontendCall)
+                    .or_default()
+                    .push(id.to_string());
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    fn rewrite<T: Serialize>(&mut self, dir: &'static str, id: &str, value: &T) -> Result<()> {
+        let mut bytes = serde_json::to_vec_pretty(value).map_err(|e| StoreError::Parse {
+            path: PathBuf::from(manifest_path(dir, id)),
+            error: e.to_string(),
+        })?;
+        bytes.push(b'\n');
+        self.rewritten.insert((dir, id.to_string()), bytes);
+        Ok(())
+    }
+
+    fn withheld_fields(&self) -> Vec<WithheldField> {
+        self.changed
+            .iter()
+            .map(|(field, manifests)| WithheldField {
+                field: *field,
+                treatment: WithheldTreatment::PathsRelativeOrWithheld,
+                manifests: manifests.clone(),
+            })
+            .collect()
+    }
+
+    fn retained_fields(&self) -> Vec<RetainedField> {
+        self.retained
+            .iter()
+            .map(|(field, manifests)| RetainedField {
+                field: *field,
+                manifests: manifests.clone(),
+                reason: "the manifest's id is a hash over its content; changing the field would \
+                         change the id other records name"
+                    .into(),
+            })
+            .collect()
+    }
+}
+
+/// Whether `text` is an absolute path on any platform a project is recorded on.
+fn is_absolute_path(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    text.starts_with('/')
+        || text.starts_with('\\')
+        || (bytes.len() >= 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && matches!(bytes[2], b'\\' | b'/'))
+}
+
+/// An absolute path made relative to the project root it lies under, or `<withheld>`.
+fn redact_path(text: &str, roots: &[PathBuf]) -> String {
+    for root in roots {
+        if let Ok(relative) = Path::new(text).strip_prefix(root) {
+            let relative = relative.to_string_lossy();
+            return if relative.is_empty() {
+                ".".into()
+            } else {
+                relative.into_owned()
+            };
+        }
+    }
+    WITHHELD_VALUE.into()
+}
+
+/// The archive's copy of one command-line argument, or `None` where it holds no absolute path:
+/// a path argument, or a `--flag=PATH`.
+fn redact_argument(argument: &str, roots: &[PathBuf]) -> Option<String> {
+    if is_absolute_path(argument) {
+        return Some(redact_path(argument, roots));
+    }
+    let (flag, value) = argument.split_once('=')?;
+    is_absolute_path(value).then(|| format!("{flag}={}", redact_path(value, roots)))
+}
+
+/// The archive's copy of a binding's recorded call: every quoted absolute path redacted.
+fn redact_call(call: &str, roots: &[PathBuf]) -> String {
+    let mut out = String::with_capacity(call.len());
+    let mut rest = call;
+    while let Some(open) = rest.find(['"', '\'']) {
+        let quote = rest[open..].chars().next().unwrap_or('"');
+        out.push_str(&rest[..=open]);
+        let after = &rest[open + 1..];
+        let Some(close) = after.find(quote) else {
+            out.push_str(after);
+            return out;
+        };
+        let inner = &after[..close];
+        if is_absolute_path(inner) {
+            out.push_str(&redact_path(inner, roots));
+        } else {
+            out.push_str(inner);
+        }
+        out.push(quote);
+        rest = &after[close + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Two copies of an attempt or a run that differ only in their recorded environment: the
+/// exporter's store and its archive's redacted copy (issue #430).
+fn same_but_environment(existing: &[u8], incoming: &[u8]) -> bool {
+    let parse = |bytes: &[u8]| -> Option<serde_json::Value> {
+        let mut value: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+        value.as_object_mut()?.remove("environment");
+        Some(value)
+    };
+    matches!((parse(existing), parse(incoming)), (Some(a), Some(b)) if a == b)
 }
 
 fn write_marker(
@@ -503,6 +800,18 @@ pub fn import_archive(archive: &Path, into: &Path) -> Result<(Store, StoreVerifi
             };
             let id = id_from_file_stem(dir, stem);
             let bytes = fs::read(&path).map_err(|e| io(&path, e))?;
+            // An archive whose copies withheld identifying fields merges back into the store it
+            // came from: that store keeps its own attempt or run as recorded.
+            let redacted = !manifest.withheld_fields.is_empty()
+                && (dir == ATTEMPTS_DIR || dir == RUNS_DIR)
+                && store.manifest_exists(dir, &id);
+            if redacted {
+                let existing = store.root().join(manifest_path(dir, &id));
+                let existing = fs::read(&existing).map_err(|e| io(&existing, e))?;
+                if existing != bytes && same_but_environment(&existing, &bytes) {
+                    continue;
+                }
+            }
             store.write_manifest_bytes(dir, &id, &bytes)?;
         }
     }
