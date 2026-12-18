@@ -56,6 +56,9 @@
         },
         {
           "command": "laplace-adequacy"
+        },
+        {
+          "command": "evaluate-point"
         }
       ],
       "doc": "docs/architecture.md",
@@ -5135,6 +5138,10 @@
     },
     {
       "command": "project show",
+      "reason": "modeling-project store operations (records, comparisons, decisions, figures)"
+    },
+    {
+      "command": "project artifact",
       "reason": "modeling-project store operations (records, comparisons, decisions, figures)"
     },
     {

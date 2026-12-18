@@ -191,6 +191,19 @@ mantra_project_transform(project = "trial-project", revision = analysis$model,
   name = "extended")
 ```
 
+A run's artifacts are read by kind, without finding the payload's digest by hand:
+
+```sh
+mantra project artifact --project trial-project FIT_TWO --kind fit_estimates
+mantra project artifact --project trial-project FIT_TWO --kind population_evaluation \
+  --output evaluation.json
+```
+
+The run is named by its id, the attempt that recorded it, or a ref to either. The artifact's bytes
+are checked against the digest the run records before they are written; a run that holds no
+artifact of the kind lists the kinds it holds, and one whose artifact is withheld, external,
+collected or altered is refused by that word.
+
 `mantra project lineage --project trial-project base` lists what a revision came from and what
 came from it, with each edge's capture, its analyses and attempts, corrected views, and the
 comparisons and decisions that name them.
@@ -208,6 +221,17 @@ A materialized run is a standalone bundle that verifies with no project. An arch
 manifest and every payload once and imports into an empty directory. `--withhold-data` leaves the
 data out and names the operations that then cannot run; the imported project does not verify as
 whole, and says which payloads are withheld.
+
+An archive leaves your machine, so its copies hold back what identifies you or it (issue #430);
+your project keeps everything as recorded. In each attempt and run, an absolute path on the
+recorded command line or in a binding's recorded call becomes relative to the project when it lies
+inside it and `<withheld>` when it does not. The exporter's user name is dropped from
+`archive.json`. Job records, where a hostname is kept, are never part of an archive.
+`withheld_fields` in `archive.json` names each field held back and the copies it changed. A record
+whose id is a hash over its content cannot change without changing that id: the user name in a
+revision, data record, comparison, decision or figure, and an analysis's recorded flags, ship as
+recorded and are listed under `retained_fields`. Importing the archive back into the project it
+came from keeps the project's own attempts and runs.
 
 ## 9. Bring in earlier work
 

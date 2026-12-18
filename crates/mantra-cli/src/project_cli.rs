@@ -716,6 +716,25 @@ pub enum ProjectCommand {
         #[arg(long)]
         payloads: bool,
     },
+    /// Writes the one artifact of a kind (`fit_estimates`, `population_evaluation`, ...) that a
+    /// run holds, read from the store and checked against its digest (issue #430). The run is
+    /// named by its id, by the id of the attempt that recorded it, or by a ref name. A run with
+    /// no artifact of the kind (its kinds are listed), with more than one, or whose artifact is
+    /// withheld, external, collected or no longer matches its digest is refused by name.
+    Artifact {
+        /// The project directory.
+        #[arg(long)]
+        project: PathBuf,
+        /// A run id (`run-...`), an attempt id or a ref name naming one.
+        id: String,
+        /// The artifact's kind, as the run record names it.
+        #[arg(long)]
+        kind: String,
+        /// Write the artifact's exact bytes here. Without it the artifact is printed on stdout
+        /// as text (a payload that is not UTF-8 needs `--output`).
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
 }
 
 impl ProjectCommand {
@@ -740,6 +759,7 @@ impl ProjectCommand {
             Self::Verify { .. } => "project-verify",
             Self::Ls { .. } => "project-ls",
             Self::Show { .. } => "project-show",
+            Self::Artifact { .. } => "project-artifact",
             Self::Compare { .. } => "project-compare",
             Self::Decide { .. } => "project-decide",
             Self::Runs { .. } => "project-runs",
@@ -1925,6 +1945,50 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                     payloads,
                 },
             )?;
+        }
+        ProjectCommand::Artifact {
+            project,
+            id,
+            kind,
+            output,
+        } => {
+            let store = open(&project)?;
+            let id = store.resolve(&id).map_err(anyhow::Error::msg)?;
+            let (run, entry) = store.run_artifact(&id, &kind).map_err(anyhow::Error::msg)?;
+            match output {
+                // Hashed as it is copied; bytes that do not match the digest are refused and
+                // the file removed.
+                Some(output) => store
+                    .copy_object_to(&entry.digest, &output)
+                    .map_err(anyhow::Error::msg)?,
+                None => {
+                    let bytes = store
+                        .read_object(&entry.digest)
+                        .map_err(anyhow::Error::msg)?;
+                    let read = project::Digest::of_bytes(&bytes);
+                    anyhow::ensure!(
+                        read == entry.digest,
+                        "artifact `{kind}` ({}) of run {} does not match its digest {}: the \
+                         bytes read hash to {} ({} bytes)",
+                        entry.path,
+                        run.run_id,
+                        entry.digest,
+                        read.hex,
+                        read.size_bytes
+                    );
+                    let text = String::from_utf8(bytes).map_err(|_| {
+                        anyhow::anyhow!(
+                            "artifact `{kind}` ({}) of run {} is not UTF-8 text; write it with \
+                             --output",
+                            entry.path,
+                            run.run_id
+                        )
+                    })?;
+                    // The frontend ends what it prints with a newline of its own.
+                    ctx.frontend
+                        .stdout(text.strip_suffix('\n').unwrap_or(&text));
+                }
+            }
         }
         ProjectCommand::Compare {
             project,

@@ -37,6 +37,11 @@ injects the feed's (`--progress on --progress-format jsonl --progress-file <dir>
 flags change no byte of a result (`docs/cli-output.md`; `validation/cli_progress/`), and the
 bundle's `environment.cli_args` records them as any other argument.
 
+A job directory names its host (`submitted_by.hostname`, `supervisor.json`'s `hostname`) and holds
+absolute paths. A project archive never copies one, and its copies of attempts and runs make the
+recorded command line's absolute paths project-relative or `<withheld>` (issue #430,
+`docs/project-contract.md`, the archive).
+
 ## 2. State
 
 `mantra_jobs::job_state(&JobFiles)` reads the files present and nothing else: no field anywhere

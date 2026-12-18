@@ -292,7 +292,13 @@ portability and migration (Stage 2).
   `record-attempt` sets a ref; `show`, `new-step` and `materialize` take an id or a ref name.
   `show` prints one shape, `mantra.project-show/v1alpha1` (issue #430): the manifest's `kind`,
   the `id` the argument resolved to, the `manifest`, and `payloads`, each payload the manifest
-  names with its state under `--payloads` and null without it.
+  names with its state under `--payloads` and null without it. `project artifact ID --kind KIND
+  [--output FILE]` (issue #430) writes the one artifact of that kind a run holds, the run named
+  by its id, an attempt's id or a ref, read from the store and checked against its digest
+  (`Store::run_artifact`): stdout carries it as text, `--output` its exact bytes. A run with no
+  artifact of the kind (its kinds listed), with two, an attempt that recorded no run, and an
+  artifact that is withheld, external, collected, missing or no longer matches its digest are
+  refused by name.
 - **The run-record destination** is the CLI's one `Ctx::write_bundle`: under the hidden
   `--record-run PROJECT --attempt ID` that `submit` injects, the builder's bytes are published to
   the store and its manifest (`RunBundleBuilder::manifest`, the same computation the bundle
@@ -399,6 +405,17 @@ portability and migration (Stage 2).
   named, and verifies; a payload whose bytes do not hash to its name is refused. `verify` is still
   "every payload present": a restricted project is not whole, and its withheld and external
   payloads are counted by their own words (`payloads_withheld`, `payloads_external`).
+  **Identifying fields** (issue #430): the exporting store keeps every field; the archive's
+  copies of attempts and runs have each absolute path in `environment.cli_args` (a whole argument
+  or a `--flag=PATH`) and each quoted one in `environment.frontend.call` made relative to the
+  project root where it lies under it, and `<withheld>` where it does not; `archive.json`'s
+  `agent.user` is dropped. `withheld_fields` names each field, its treatment
+  (`paths_relative_or_withheld`, `dropped`) and the copies it changed. A content-addressed
+  manifest is copied as it is, since its id is a hash over the field: `retained_fields` lists the
+  manifests that hold `agent.user` or an analysis `arguments` path. Job records, the only place a
+  hostname is kept, are never copied. An import into the store an archive came from accepts an
+  attempt or run that differs from its own only in `environment` when the archive declares
+  `withheld_fields`, and keeps its own (`an_export_withholds_paths_user_and_host_from_its_copies_and_merges_back`).
   `materialize` and `compare` refuse by the state's word. Standalone run export is
   `materialize`, unchanged, proven after a move to a clean root
   (`an_archive_moves_to_a_clean_root_imports_verifies_and_materializes`).

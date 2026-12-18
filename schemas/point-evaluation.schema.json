@@ -1,0 +1,268 @@
+{
+  "$defs": {
+    "EtaPoint": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EtaWord"
+        },
+        {
+          "additionalProperties": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "EtaWord": {
+      "enum": [
+        "zero",
+        "mode"
+      ],
+      "type": "string"
+    },
+    "EvaluationPoint": {
+      "additionalProperties": false,
+      "description": "A point of a single-level model: values that replace the package's own, and where each\nsubject's conditional term is evaluated.",
+      "properties": {
+        "covariance": {
+          "description": "The subject-level random-effect block's covariance, in its `effects` order, replacing the\npackage's (and any factor it declares). Only for a model with one subject-level block.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "eta": {
+          "$ref": "#/$defs/EtaPoint",
+          "description": "Where each subject's conditional term is evaluated: `zero`, `mode` (its conditional mode at\nthis point), or a vector per subject id in the model's declared eta order. A subject the\nmap does not name is an error."
+        },
+        "parameters": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "Natural values of population parameters, by id, replacing the package's. Every id must be\na free structural or residual parameter of the compiled model: an unknown id, or one the\nmodel determines from others, is refused by name.",
+          "type": "object"
+        },
+        "schema_version": {
+          "description": "Always `mantra.evaluation-point/v1alpha1`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "eta"
+      ],
+      "title": "mantra evaluation point",
+      "type": "object"
+    },
+    "EvaluationSource": {
+      "additionalProperties": false,
+      "description": "Semantic hash of the model package and event fingerprint behind an evaluation artifact.",
+      "properties": {
+        "event_fingerprint": {
+          "type": "string"
+        },
+        "model_hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_hash",
+        "event_fingerprint"
+      ],
+      "type": "object"
+    },
+    "PointChart": {
+      "description": "The chart the population gradient and Hessian are reported in. Never defaulted.",
+      "oneOf": [
+        {
+          "const": "natural",
+          "description": "Natural values: each structural and residual parameter as declared, and each free cell of\nthe random-effect covariance.",
+          "type": "string"
+        },
+        {
+          "const": "fit",
+          "description": "The fitting chart: each parameter on its domain's coordinate (`log_CL`, ...) and the\ncovariance on its log-Cholesky coordinates.",
+          "type": "string"
+        }
+      ]
+    },
+    "PopulationPoint": {
+      "additionalProperties": false,
+      "description": "The population objective at the point's parameters. Its value, gradient and Hessian place each\nsubject at its conditional mode, whatever the point's `eta` says.",
+      "properties": {
+        "coordinates": {
+          "description": "The coordinates of `gradient` and `hessian`, each named in the report's chart.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "damped_subjects": {
+          "description": "Subjects whose eta Hessian needed damping to factor at its mode.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "gradient": {
+          "description": "The exact gradient by the implicit adjoint at each subject's conditional mode.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "hessian": {
+          "description": "The exact observed Hessian by the implicit function theorem at the conditional modes.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "objective": {
+          "description": "The `LaplaceContinuous` objective, summed over subjects.",
+          "format": "double",
+          "type": "number"
+        },
+        "unconverged_subjects": {
+          "description": "Subjects whose conditional-mode search did not converge: the derivatives assume it did.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "objective",
+        "coordinates",
+        "gradient",
+        "hessian",
+        "unconverged_subjects",
+        "damped_subjects"
+      ],
+      "type": "object"
+    },
+    "SubjectPoint": {
+      "additionalProperties": false,
+      "description": "One subject's conditional term at the point's eta.",
+      "properties": {
+        "conditional_nll": {
+          "description": "`Q_i(eta)`: the records' negative log-likelihood plus the normalized Gaussian prior of eta.",
+          "format": "double",
+          "type": "number"
+        },
+        "eta": {
+          "description": "The eta evaluated: zero, the conditional mode, or the point's own.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "eta_hessian": {
+          "description": "`d2 Q_i/d eta2`, exact.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "eta_score": {
+          "description": "`dQ_i/d eta`, exact.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "conditional_nll",
+        "eta",
+        "eta_score",
+        "eta_hessian"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.point-evaluation/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra evaluate-point`'s report.",
+  "properties": {
+    "chart": {
+      "$ref": "#/$defs/PointChart",
+      "description": "The chart of `population.gradient` and `population.hessian`."
+    },
+    "eta_chart": {
+      "description": "The coordinates of every subject's `eta`, `eta_score` and `eta_hessian`: the model's\ndeclared random effects, in order, on their own scale (`declared_eta`).",
+      "type": "string"
+    },
+    "eta_ids": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "objective": {
+      "description": "The population objective's name: `LaplaceContinuous`.",
+      "type": "string"
+    },
+    "point": {
+      "$ref": "#/$defs/EvaluationPoint",
+      "description": "The point as read."
+    },
+    "population": {
+      "$ref": "#/$defs/PopulationPoint"
+    },
+    "schema_version": {
+      "const": "mantra.point-evaluation/v1alpha1"
+    },
+    "source": {
+      "$ref": "#/$defs/EvaluationSource",
+      "description": "The model and events evaluated."
+    },
+    "subjects": {
+      "items": {
+        "$ref": "#/$defs/SubjectPoint"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "objective",
+    "chart",
+    "source",
+    "point",
+    "eta_chart",
+    "eta_ids",
+    "subjects",
+    "population"
+  ],
+  "title": "MANTRA LaplaceContinuous objective, eta derivatives and population gradient and Hessian at a point (issue #248)",
+  "type": "object"
+}

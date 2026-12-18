@@ -471,5 +471,15 @@
   "project_id": "proj-20261017-120000-1a2b",
   "project_name": "warfarin-population",
   "refs_generation": 10,
-  "schema_version": "mantra.project-archive/v1alpha1"
+  "schema_version": "mantra.project-archive/v1alpha1",
+  "withheld_fields": [
+    {
+      "field": "environment.cli_args",
+      "manifests": [
+        "import-20261017-120000-0003",
+        "run-run-20261001035609"
+      ],
+      "treatment": "paths_relative_or_withheld"
+    }
+  ]
 }

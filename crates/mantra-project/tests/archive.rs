@@ -406,6 +406,22 @@ fn a_restricted_archive_declares_withheld_and_external_payloads_and_what_they_st
         "{:?}",
         table.rows[1].result_note
     );
+    // `project artifact` (issue #430) refuses the external estimates and an attempt with no
+    // run by name.
+    let error = imported
+        .run_artifact("import-20261018-130000-0001", "fit_estimates")
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("is external"), "{error}");
+    let error = imported
+        .run_artifact("fit-20261018-130000-0002", "fit_estimates")
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("recorded no run"), "{error}");
+    let (_, configuration) = imported
+        .run_artifact(&run.run_id, "fit_configuration")
+        .unwrap();
+    assert_eq!(configuration.kind, "fit_configuration");
     // Re-exporting the restricted project carries the states; nothing becomes "missing".
     let again = export_archive(
         &imported,
@@ -582,6 +598,201 @@ fn an_export_or_import_interrupted_midway_leaves_no_record_naming_incomplete_con
     assert!(whole.valid);
     assert_eq!(whole.counts["attempts"], 2);
     let _ = fs::remove_dir_all(&dir);
+}
+
+// ---- identifying fields (issue #430) --------------------------------------------------------
+
+/// Every file under `dir`, by its path relative to `dir`, with its bytes as text.
+fn texts(dir: &Path) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(next) = stack.pop() {
+        for entry in fs::read_dir(&next).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else {
+                let relative = path
+                    .strip_prefix(dir)
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned();
+                out.insert(
+                    relative,
+                    String::from_utf8_lossy(&fs::read(&path).unwrap()).into_owned(),
+                );
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn an_export_withholds_paths_user_and_host_from_its_copies_and_merges_back() {
+    let dir = scratch("identifying");
+    let store = populated(&dir);
+    let someone = Recorder {
+        agent: Agent {
+            frontend: "test".into(),
+            user: Some("someone".into()),
+        },
+        recorded_at: "2026-10-18T13:02:00Z".into(),
+    };
+    // A content-addressed record made by a named user: its id is a hash over that name.
+    let source = register_data(
+        &store,
+        b"ID,TIME,DV\n1,0,1\n",
+        DataKind::SourceCsv,
+        None,
+        &someone,
+    )
+    .unwrap();
+    let failed = store.attempt("fit-20261018-130000-0002").unwrap();
+    let inside = dir.join("inputs").join("events.csv");
+    let mut attempt = failed.clone();
+    attempt.attempt_id = "fit-20261018-130000-0003".into();
+    attempt.environment.cli_args = vec![
+        "/opt/someone/bin/mantra".into(),
+        "fit".into(),
+        inside.to_string_lossy().into_owned(),
+        "/Users/someone/private/model.json".into(),
+        format!("--output={}", dir.join("out.json").display()),
+        "--bundle=/Users/someone/private/bundle".into(),
+        "--max-iterations".into(),
+        "2".into(),
+    ];
+    attempt.environment.frontend = Some(mantra_interop::bundle::BundleFrontend {
+        name: "mantra-r".into(),
+        version: "0.1.0".into(),
+        call: "mantra_fit(model = \"/Users/someone/private/model.json\", events = 'e.json')".into(),
+    });
+    store.record_attempt(&attempt).unwrap();
+    // A job record that names its host: jobs are never part of an archive.
+    let job = dir.join("jobs").join("fit-20261018-130000-0003");
+    fs::create_dir_all(&job).unwrap();
+    fs::write(
+        job.join("supervisor.json"),
+        br#"{"hostname": "node07.cluster"}"#,
+    )
+    .unwrap();
+
+    let archive = dir.join("export");
+    let manifest = export_archive(&store, &archive, &ExportOptions::default(), &someone).unwrap();
+    let files = texts(&archive);
+    for (path, text) in &files {
+        assert!(!text.contains("node07"), "{path} names the host");
+        assert!(
+            !text.contains("/Users/someone"),
+            "{path} names a path outside the project"
+        );
+        assert!(
+            !text.contains("/opt/someone"),
+            "{path} names a path outside the project"
+        );
+        assert!(
+            !text.contains(&*dir.to_string_lossy()),
+            "{path} names the project's absolute root"
+        );
+    }
+    // The user's name is only where an id is a hash over it, and the archive says so.
+    let retained: Vec<&RetainedField> = manifest.retained_fields.iter().collect();
+    assert_eq!(retained.len(), 1, "{retained:?}");
+    assert_eq!(retained[0].field, IdentifyingField::AgentUser);
+    assert_eq!(retained[0].manifests, vec![source.data_id.clone()]);
+    for (path, text) in &files {
+        if text.contains("someone") {
+            assert!(path.starts_with("manifests/data/"), "{path} names the user");
+        }
+    }
+    assert_eq!(manifest.agent.user, None);
+    // The marker names each field withheld and the copies it changed.
+    let withheld: Vec<(IdentifyingField, WithheldTreatment, Vec<String>)> = manifest
+        .withheld_fields
+        .iter()
+        .map(|w| (w.field, w.treatment, w.manifests.clone()))
+        .collect();
+    assert_eq!(
+        withheld,
+        vec![
+            (
+                IdentifyingField::EnvironmentCliArgs,
+                WithheldTreatment::PathsRelativeOrWithheld,
+                vec!["fit-20261018-130000-0003".to_string()]
+            ),
+            (
+                IdentifyingField::EnvironmentFrontendCall,
+                WithheldTreatment::PathsRelativeOrWithheld,
+                vec!["fit-20261018-130000-0003".to_string()]
+            ),
+            (
+                IdentifyingField::AgentUser,
+                WithheldTreatment::Dropped,
+                vec!["archive".to_string()]
+            ),
+        ]
+    );
+    assert_eq!(read_archive(&archive).unwrap(), manifest);
+    // The copy keeps relative paths and flags; the store keeps what it recorded.
+    let copy: Attempt =
+        serde_json::from_str(&files["manifests/attempts/fit-20261018-130000-0003.json"]).unwrap();
+    assert_eq!(
+        copy.environment.cli_args,
+        vec![
+            "<withheld>",
+            "fit",
+            "inputs/events.csv",
+            "<withheld>",
+            "--output=out.json",
+            "--bundle=<withheld>",
+            "--max-iterations",
+            "2"
+        ]
+    );
+    assert_eq!(
+        copy.environment.frontend.as_ref().unwrap().call,
+        "mantra_fit(model = \"<withheld>\", events = 'e.json')"
+    );
+    assert_eq!(
+        store
+            .attempt("fit-20261018-130000-0003")
+            .unwrap()
+            .environment,
+        attempt.environment
+    );
+
+    // It imports into a new root, and merges back into the store it came from, which keeps its
+    // own records.
+    let into = scratch("identifying-into");
+    let (imported, verification) = import_archive(&archive, &into.join("project")).unwrap();
+    assert!(verification.valid, "{verification:?}");
+    assert_eq!(
+        imported
+            .attempt("fit-20261018-130000-0003")
+            .unwrap()
+            .environment,
+        copy.environment
+    );
+    let (merged, verification) = import_archive(&archive, &dir).unwrap();
+    assert!(verification.valid, "{verification:?}");
+    assert_eq!(
+        merged
+            .attempt("fit-20261018-130000-0003")
+            .unwrap()
+            .environment,
+        attempt.environment
+    );
+    // Without the marker, an attempt that differs is still a conflict.
+    let unmarked = into.join("unmarked");
+    copy_dir(&archive, &unmarked);
+    let mut bare = manifest.clone();
+    bare.withheld_fields.clear();
+    let path = unmarked.join("archive.json");
+    writable(&path);
+    fs::write(&path, serde_json::to_vec_pretty(&bare).unwrap()).unwrap();
+    let error = import_archive(&unmarked, &dir).unwrap_err().to_string();
+    assert!(error.contains("exists with different content"), "{error}");
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&into);
 }
 
 // ---- an archive's manifest directories, and the dispositions' words -----------------------

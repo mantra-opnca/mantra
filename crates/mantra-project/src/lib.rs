@@ -37,8 +37,9 @@ pub mod tuning;
 pub mod views;
 
 pub use archive::{
-    export_archive, import_archive, ArchiveManifest, ExportOptions, PayloadDisposition,
-    PROJECT_ARCHIVE_SCHEMA,
+    export_archive, import_archive, ArchiveManifest, ExportOptions, IdentifyingField,
+    PayloadDisposition, RetainedField, WithheldField, WithheldTreatment, PROJECT_ARCHIVE_SCHEMA,
+    WITHHELD_VALUE,
 };
 pub use authoring::{compose_models, import_model, revision_bytes, transform_model};
 pub use comparison::{compare, compare_loaded, Comparison, ComparisonBody, COMPARISON_SCHEMA};

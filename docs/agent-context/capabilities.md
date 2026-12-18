@@ -30,7 +30,10 @@ multiplies each by `exp(x^2)`; rules of up to 23 nodes are unchanged. `mantra la
 `laplace_information.rs`; `--fit` reads it at a fit's estimates, as `simulate --fit` does) compares the observed Hessian of `LaplaceContinuous` with the `N`-node grid's,
 itself checked against `2N` nodes, through the eigenvalues of one relative to the other: an observed
 information at the realized records, with named outcomes, never an expected information and never a
-qualification of a fit. Where Laplace's information can stand for the exact one, by regime, is the
+qualification of a fit. `mantra evaluate-point` (#248, `docs/architecture.md` "Evaluation at a
+point") reports `LaplaceContinuous` at a declared point, with each subject's exact eta score and
+Hessian and the population's exact gradient and observed Hessian in the chart the caller names
+(`natural` or `fit`, never defaulted); it moves no parameter. Where Laplace's information can stand for the exact one, by regime, is the
 recorded study `validation/laplace_information` (`mantra-reference`'s `marginal_information.rs` is its
 oracle): expected information within 10% except where the effects outnumber what the records pin down;
 observed information at a fit failing in one data set in ten at 30% or more below the limit; and the

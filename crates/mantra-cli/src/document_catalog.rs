@@ -363,6 +363,18 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             fit::CONVENTIONAL_TRUST_REGION_SCHEMA,
             "MANTRA box and units of rtr's conventional trust-region step (issue #413)",
         ),
+        reg::<crate::evaluate_point_cli::EvaluationPoint>(
+            Role::Input,
+            "evaluation-point",
+            crate::evaluate_point_cli::EVALUATION_POINT_SCHEMA,
+            "MANTRA evaluation point: parameter values, covariance and eta of a single-level model (issue #248)",
+        ),
+        reg::<crate::evaluate_point_cli::PointEvaluation>(
+            Role::Output,
+            "point-evaluation",
+            crate::evaluate_point_cli::POINT_EVALUATION_SCHEMA,
+            "MANTRA LaplaceContinuous objective, eta derivatives and population gradient and Hessian at a point (issue #248)",
+        ),
         reg::<fit::group_lasso::GroupLassoRequest>(
             Role::Input,
             "group-lasso-request",

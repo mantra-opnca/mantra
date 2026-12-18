@@ -1,0 +1,69 @@
+{
+  "$defs": {
+    "EtaPoint": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EtaWord"
+        },
+        {
+          "additionalProperties": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "EtaWord": {
+      "enum": [
+        "zero",
+        "mode"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.evaluation-point/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A point of a single-level model: values that replace the package's own, and where each\nsubject's conditional term is evaluated.",
+  "properties": {
+    "covariance": {
+      "description": "The subject-level random-effect block's covariance, in its `effects` order, replacing the\npackage's (and any factor it declares). Only for a model with one subject-level block.",
+      "items": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "type": "array"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "eta": {
+      "$ref": "#/$defs/EtaPoint",
+      "description": "Where each subject's conditional term is evaluated: `zero`, `mode` (its conditional mode at\nthis point), or a vector per subject id in the model's declared eta order. A subject the\nmap does not name is an error."
+    },
+    "parameters": {
+      "additionalProperties": {
+        "format": "double",
+        "type": "number"
+      },
+      "description": "Natural values of population parameters, by id, replacing the package's. Every id must be\na free structural or residual parameter of the compiled model: an unknown id, or one the\nmodel determines from others, is refused by name.",
+      "type": "object"
+    },
+    "schema_version": {
+      "const": "mantra.evaluation-point/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "eta"
+  ],
+  "title": "MANTRA evaluation point: parameter values, covariance and eta of a single-level model (issue #248)",
+  "type": "object"
+}

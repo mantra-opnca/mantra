@@ -566,6 +566,36 @@ resolves against typed dose tags, subject ids and declared covariates, materiali
 candidate event document per choice, and scores it with `compute_derived_metrics`. Decisions never
 enter the model package or its hash; see [`decision-analysis.md`](decision-analysis.md).
 
+## Evaluation at a point (issue #248)
+
+`mantra evaluate-point MODEL EVENTS --point P.json --chart natural|fit [--output FILE]`
+(`mantra-cli`'s `evaluate_point_cli.rs`) evaluates a single-level model's `LaplaceContinuous`
+objective at a declared point, for a comparison with another engine one point at a time. The point
+(`mantra.evaluation-point/v1alpha1`) carries optional natural `parameters` by id and the
+subject-level block's `covariance`, which replace the package's as the FeRx cases' `mantra` entry
+does (`validation/ferx/cases/*/points.json`); an id the model does not declare, or one that is not a
+free coordinate, is refused by name, and a covariance replaces a declared factor too. Its `eta` is
+`zero`, `mode` or a vector per subject id; a subject the map does not name is an error. The report
+(`mantra.point-evaluation/v1alpha1`) names its objective from `mantra_model::LAPLACE_CONTINUOUS_NAME`
+and its chart, and gives:
+
+- per subject, `Q_i` (the records' negative log-likelihood plus the normalized Gaussian prior of
+  eta), the eta used, and the exact eta score and Hessian (`conditional_nll_gradient_hessian`), in
+  the model's declared eta coordinates (`eta_chart: declared_eta`, `eta_ids`);
+- for the population, the objective, its exact gradient by the implicit adjoint and its observed
+  Hessian by the implicit function theorem, each at every subject's conditional mode whatever the
+  point's `eta` says, with every coordinate named. `fit` is the fitting chart (`log_CL`, ...,
+  `omega_log_cholesky_a_b`); `natural` is the declared values and the covariance's free cells
+  (`omega[ETA_V,ETA_CL]`), by the full chain rule `g_x = J^-T g_c`, `H_x = J^-T (H_c - sum_k g_x,k
+  d2 x_k/dc2) J^-1`. A point where `J` is singular (a `nonnegative` parameter at zero) is refused
+  by name. The chart is never defaulted.
+
+A fixed-effects model, occasion-, period- and group-level effects, non-subject residual-effect
+bindings, a population mixture, FREM and model-triggered events are refused by name before any
+work. Unconverged and damped subjects are listed. Evidence: `crates/mantra-cli/tests/
+evaluate_point_cli.rs` holds both charts' gradient and Hessian, and each subject's eta score and
+Hessian, to central differences of the command's own values.
+
 ## Identifiability assessment (issue #61)
 
 `mantra-identifiability` holds `mantra.identifiability-request/v1alpha1` and `-report/v1alpha1`

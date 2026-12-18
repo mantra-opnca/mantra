@@ -1033,6 +1033,12 @@ parity_cases <- function() {
     case("evaluate-population (single-level)", "evaluate-population",
       function(out) mantra::mantra_evaluate_population(oral_model, oral_events),
       function(out) c("evaluate-population", oral_model, oral_events)),
+    # Issue #248: the objective, eta derivatives and population derivatives at a declared point.
+    case("evaluate-point", "evaluate-point",
+      function(out) mantra::mantra_evaluate_point(oral_model, oral_events,
+        point = file.path(parity, "oral.evaluation-point.json"), chart = "natural"),
+      function(out) c("evaluate-point", oral_model, oral_events,
+        "--point", file.path(parity, "oral.evaluation-point.json"), "--chart", "natural")),
     case("evaluate-population (occasion)", "evaluate-population",
       function(out) mantra::mantra_evaluate_population(
         "validation/iov_lumped_eta/fixtures/initial_occasion.model.json",
@@ -1536,6 +1542,11 @@ parity_cases <- function() {
     case("project show", "project show",
       function(out) mantra::mantra_project_show(project = store, id = "base", payloads = TRUE),
       function(out) c("project", "show", "--project", store, "base", "--payloads"),
+      report = "stdout"),
+    # Issue #430: a run's artifact by kind, through a ref to its attempt.
+    case("project artifact", "project artifact",
+      function(out) mantra::mantra_project_artifact(project = store, id = "golden", kind = "fit_estimates"),
+      function(out) c("project", "artifact", "--project", store, "golden", "--kind", "fit_estimates"),
       report = "stdout"),
     case("project verify", "project verify",
       function(out) mantra::mantra_project_verify(project = store),
