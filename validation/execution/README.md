@@ -627,9 +627,9 @@ One fit of each model (rtr, 8 iterations, 2 threads unless the row says otherwis
 
 | Model | Subjects | Subject bindings | Plan bodies copied | Model compilations | Scans of what the plan reads |
 |---|---:|---:|---:|---:|---:|
-| numeric covariate (validation/covariates) | 60 | 8,206 to 5,400 | 0 to 0 | 2,211 to 87 | 2,229 to 105 |
-| categorical covariate (validation/categorical_covariates, sex) | 60 | 2,580 to 2,700 | 2,580 to 34 | 1,968 to 80 | 3,185 to 131 |
-| no covariate (validation/basic) | 8 | 0 to 0 | 0 to 0 | 301 to 77 | 317 to 93 |
+| numeric covariate (validation/covariates) | 60 | 8,206 to 5,400 | 0 to 0 | 2,211 to 36 | 2,229 to 37 |
+| categorical covariate (validation/categorical_covariates, sex) | 60 | 2,580 to 2,700 | 2,580 to 34 | 1,968 to 32 | 3,185 to 67 |
+| no covariate (validation/basic) | 8 | 0 to 0 | 0 to 0 | 301 to 32 | 317 to 33 |
 | occasion model, 4 iterations (validation/iov_lumped_eta) | 50 | 0 to 0 | 0 to 0 | 10,516 to 226 | 2,505 to 55 |
 <!-- generated:prepared-counters:end -->
 
@@ -659,6 +659,9 @@ the plans and the errors it would have produced itself, in the same order.
 
 The compilation and scan cells of the table above are the same fits before and after that
 change. The bindings are identical in both, as they must be: the fits compute the same thing. What one recompilation costs is in History (`73c0d782`).
+Since issue #434 a fit writes each trial point once (`with_free_population_values`), where each
+block's setter compiled the package again, which cut the compilations of the single-level fits by
+another factor of two to three; the occasion fitter's count is unchanged.
 
 ### One function for each repeated shape
 
