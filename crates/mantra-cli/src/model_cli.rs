@@ -912,6 +912,8 @@ pub fn result_kind(command: &str) -> &'static str {
         // #384); `schemas` and `show` print text unless `--format json`.
         "document export" | "document migrate" | "document build" => "file",
         "document schemas" | "document show" => "text",
+        // `references` prints text unless `--format json` (issue #427).
+        "references" => "text",
         name if name.starts_with("model ") => "model",
         _ => "report",
     }

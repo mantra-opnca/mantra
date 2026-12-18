@@ -96,9 +96,11 @@ on-demand *args:
     python3 validation/scripts/run_on_demand.py . {{args}}
 
 # Issue #174: rewrite every README block from its reports (`validation/renderers.json`). `just validation`
-# does this itself; run it after an on-demand study that wrote reports.
+# does this itself; run it after an on-demand study that wrote reports. Issue #427: also the method credits
+# page, `docs/references/README.md`, from `bibliography.json` and `methods.json` (a cargo test holds it).
 render:
     python3 validation/scripts/render_all.py .
+    cargo run -q -p mantra-cli -- references --format markdown > docs/references/README.md
 
 # Issue #279: every on-demand report (one `just validation` does not rewrite), the revision it was
 # computed at and how many commits have touched crates/*/src since, oldest first. A listing, not a

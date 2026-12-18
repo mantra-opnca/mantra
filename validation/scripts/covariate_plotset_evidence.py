@@ -346,7 +346,7 @@ def main():
                        "checks": [c.get("name") or "check" for c in ([entry["check"]] if entry.get("check") else [])
                                   + entry.get("checks", [])]}
                 if plot["outcome"] == "written":
-                    figure = m.json("project", "show", "--project", project, plot["figure_id"])
+                    figure = m.json("project", "show", "--project", project, plot["figure_id"])["manifest"]
                     figures[(name, plot["plot"])] = figure
                     specs[(name, plot["plot"])] = json.loads(object_bytes(project, figure["spec"]))
                     row["formats"] = [e["format"] for e in figure["exports"]]

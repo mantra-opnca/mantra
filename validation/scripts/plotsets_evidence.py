@@ -121,7 +121,7 @@ def build_project(m, project, scratch):
 
 
 def figure_of(m, project, figure_id):
-    return m.json("project", "show", "--project", project, figure_id)
+    return m.json("project", "show", "--project", project, figure_id)["manifest"]
 
 
 def export_text(m, project, figure_id, fmt, scratch, name):

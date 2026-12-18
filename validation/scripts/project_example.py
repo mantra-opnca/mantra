@@ -239,7 +239,7 @@ class Example:
                    transferred=sorted(transfer["parameters"]), kept_declared=transfer["kept_declared"], source_status=transfer["source_status"])
         two = self.submit("fit-two-compartment", "two-compartment-warm", "trial")
         self.claim("the two-compartment fit completes on the same data", two["execution"]["state"] == "completed", state=two["execution"]["state"])
-        runs = [self.run("project", "show", "--project", self.project, a["run_id"]) for a in (first, second, two)]
+        runs = [self.run("project", "show", "--project", self.project, a["run_id"])["manifest"] for a in (first, second, two)]
         self.claim("every result references the one canonical events payload, stored once",
                    len({r["events"]["digest"]["hex"] for r in runs}) == 1 and runs[0]["events"]["digest"]["hex"] == self.events_hex
                    and len(self.objects_holding(self.events_hex)) == 1,
@@ -297,7 +297,7 @@ class Example:
         stale = self.run("project", "stale", "--project", self.project)
         states = {self.aliases[a["analysis_id"]]: a["recomputation"]["state"] for a in stale["analyses"]}
         predicted = {self.aliases[a["analysis_id"]]: a["fingerprint_on_latest"] for a in stale["analyses"]}
-        redo_analysis = self.run("project", "show", "--project", self.project, redo["analysis_id"])
+        redo_analysis = self.run("project", "show", "--project", self.project, redo["analysis_id"])["manifest"]
         self.claim("the refit on the corrected cut is found by fingerprint; the other three still require recomputation",
                    states["analysis:fit-two-compartment"] == "recomputed" and predicted["analysis:fit-two-compartment"] == redo_analysis["fingerprint"]
                    and sorted(v for k, v in states.items() if k != "analysis:fit-two-compartment") == ["requires_recomputation"] * 3,
@@ -327,12 +327,12 @@ class Example:
         self.claim("R resolved the selected attempt's revision by its name and wrote its exact bytes",
                    r["selected_revision"] == self.aliasless("two-compartment-warm") and r["extracted_digest_matches"],
                    selected=self.aliases.get(r["selected_revision"]))
-        shown = self.run("project", "show", "--project", self.project, r["extended_revision"])
+        shown = self.run("project", "show", "--project", self.project, r["extended_revision"])["manifest"]
         self.claim("the CLI reads the revision R recorded: `transformed_from` the selected one, by the R frontend",
                    shown["derivation"]["kind"] == "transformed_from" and shown["derivation"]["source"] == r["selected_revision"]
                    and shown["agent"]["frontend"] == "mantra-r" and shown["capture"] == "recorded",
                    operations=[o["kind"] for o in shown["derivation"]["operations"]], frontend=shown["agent"]["frontend"])
-        attempt = self.run("project", "show", "--project", self.project, r["simulation_attempt"])
+        attempt = self.run("project", "show", "--project", self.project, r["simulation_attempt"])["manifest"]
         self.claim("the downstream simulation R submitted completed and is in the CLI's run table",
                    attempt["execution"]["state"] == "completed"
                    and any(row["attempt_id"] == r["simulation_attempt"] for row in self.run("project", "runs", "--project", self.project)["rows"]),
@@ -359,7 +359,7 @@ class Example:
                        verified["valid"], errors=verified.get("errors", []))
             bundle_manifest = json.loads((bundle / "manifest.json").read_text())
             refit = elsewhere / "refit.json"
-            analysis = self.run("project", "show", "--project", imported_dir, self.fits["fit-two-compartment"]["analysis_id"])
+            analysis = self.run("project", "show", "--project", imported_dir, self.fits["fit-two-compartment"]["analysis_id"])["manifest"]
             recorded = [part for key, value in sorted(analysis["arguments"].items())
                         for part in (f"--{key.replace('_', '-')}", str(value))]
             self.run("fit", bundle / bundle_manifest["model"]["path"], bundle / bundle_manifest["events"]["path"], *recorded, "--output", refit)
@@ -396,7 +396,7 @@ class Example:
         ingested = self.run("project", "record-attempt", "--project", self.project, "--bundle", self.p(LEGACY_BUNDLE), "--name", "legacy-fit")
         self.alias(ingested["attempt_id"], "attempt:legacy-fit")
         legacy_revision = self.run("project", "show", "--project", self.project,
-                                   self.run("project", "show", "--project", self.project, ingested["analysis_id"])["model"])
+                                   self.run("project", "show", "--project", self.project, ingested["analysis_id"])["manifest"]["model"])["manifest"]
         self.alias(legacy_revision["revision_id"], "legacy-bundle-model")
         self.claim("the legacy bundle becomes an attempt whose model is imported with unknown history, nothing invented",
                    legacy_revision["derivation"]["kind"] == "imported_from" and legacy_revision["capture"] == "unknown",

@@ -44,6 +44,14 @@ fn json_of(args: &[&str]) -> Value {
     serde_json::from_slice(&output.stdout).unwrap()
 }
 
+/// `project show`'s manifest, from its `mantra.project-show/v1alpha1` document (issue #430).
+fn manifest(args: &[&str]) -> Value {
+    let shown = json_of(args);
+    assert_eq!(shown["schema_version"], "mantra.project-show/v1alpha1");
+    assert!(shown["payloads"].is_null(), "no --payloads, no payloads");
+    shown["manifest"].clone()
+}
+
 fn s(path: &Path) -> String {
     path.display().to_string()
 }
@@ -224,7 +232,7 @@ fn a_sweep_selects_reruns_exports_and_agrees_with_a_fresh_execution() {
             .unwrap()
             .is_empty());
     }
-    let decision = json_of(&[
+    let decision = manifest(&[
         "project",
         "show",
         "--project",
@@ -264,7 +272,7 @@ fn a_sweep_selects_reruns_exports_and_agrees_with_a_fresh_execution() {
     ]);
     assert_ne!(rerun["attempt_id"].as_str().unwrap(), old);
     assert_eq!(rerun["activity"]["rerun_of"], old.as_str());
-    let original = json_of(&["project", "show", "--project", &s(&project), &old]);
+    let original = manifest(&["project", "show", "--project", &s(&project), &old]);
     assert_eq!(rerun["fingerprint"], original["fingerprint"]);
     assert_eq!(rerun["analysis_id"], original["analysis_id"]);
 

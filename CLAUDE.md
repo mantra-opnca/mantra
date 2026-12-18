@@ -113,6 +113,11 @@ Analysis requests and research capabilities:
 - **Tuning sweeps** (#176, `docs/tuning.md`, `mantra project tune`).
 - **Document authoring** (#384, `docs/document-authoring.md`, `mantra document`): every contract
   shown, checked by layer and built by typed operations or guided entry; never run, never defaulted.
+- **Method credits** (#427, `docs/references/README.md`, `mantra references`): a new or changed
+  method updates `docs/references/methods.json` and `bibliography.json` in the same commit; only
+  credits checked in the text are shown, and `tests/attribution.rs` fails on an unmapped surface.
+- **Command catalog** (#430, `mantra commands`, `mantra.command-spec/v1alpha1`): the parser's own
+  listing that R generates its functions from.
 - **QSP calibration** (#329 slices 1-2, `docs/qsp.md`, `mantra qsp`): a protocol's experiments as
   one compiled event document; `DeterministicMechanisticLikelihood` (the `FixedEffectsLikelihood`
   fit, unchanged; known SDs as record values) or `WeightedResidualCost`, each named and refused by

@@ -180,7 +180,7 @@ their retained effects (`posterior_sampling::posterior_predictive`,
 `validation/posterior_predictive` is the evidence; `validation/posterior_sbc` calibrates both samplers by simulation, and `validation/posterior_stan` compares them with Stan on demand). `DiscreteMixingContinuous` (issue #304, `docs/nonparametric.md`, `docs/extended-inference.md` section 6;
 optimizer `npag`, `--support-request`, `mantra-fit`'s `nonparametric/`, the matrix in `mantra-engine`'s
 `support_likelihood.rs`) is NPAG: a discrete mixing distribution of the random effects on a support in a
-declared box (the package's Omega never read; each record scored by the package's residual error at the prediction, a departure from Pmetrics, NPAG's originator, whose assay error is evaluated at the observation, stated as such in `docs/nonparametric.md`), by Burke's primal-dual interior point on each grid
+declared box (the package's Omega never read; each record scored by the package's residual error at the prediction, as Yamada et al. 2021 write the likelihood; a departure from Pmetrics's implementation, whose assay error is evaluated at the observation, stated as such in `docs/nonparametric.md`), by Burke's primal-dual interior point on each grid
 (`interior_point.rs`, the `N x N` system, rows scaled, a certificate on the grid and off-grid probes never
 called one) and Yamada et al.'s adaptive grid (`grid.rs`: condense, expand, the `eps` schedule, named stops),
 the shared parameters by rounds of the shared surrogate's EM step at fixed support (mu-referenced fixed
@@ -440,6 +440,26 @@ walk that reads only `document show`, holds each export to its target and its co
 build to the CLI's bytes, and holds the coverage matrix; `crates/mantra-document/tests/
 registered_type.rs` registers a type the builder has never seen. No moderated usability study was
 run, by owner decision; the scripted transcripts are the evidence.
+
+**Method credits** (issue #427, `docs/references/README.md`, `mantra-cli`'s `attribution.rs`,
+`mantra references [METHOD|KEY] [--format text|json|bibtex|markdown]`). Two checked-in records:
+`docs/references/bibliography.json` (`mantra.bibliography/v1alpha1`: each work's metadata from its
+Crossref or publisher record, the text that was read, `verified` or `pending` with the reason) and
+`docs/references/methods.json` (`mantra.method-attribution/v1alpha1`: each method's MANTRA name,
+the commands, flags and request fields that run it, how MANTRA's version departs from the cited
+works, and its credits, each with a role, the claim, a locator and a short quote; the
+method-selecting flags; the commands and values that credit nothing, with the reason). The binary
+and `run_args` parse through `attribution::cli_command()`, which adds each command's verified
+credits to its `--help` (a pointer under `-h`); `mantra commands` lists them per command
+(`credits`), from which R writes `@references`; `mantra references --format markdown` renders the
+README, pending list included. A credit is shown only when both its claim and its work are
+`verified`: a claim is verified only against a text that was read (open access, a preprint, a
+readable book page, official software documentation or a PDF the owner supplied), never a
+snippet or memory. `tests/attribution.rs` holds the two files consistent, every command and every
+value of each method-selecting flag (`--optimizer`, `--population-objective`, `--eta-optimizer`,
+...) credited or excluded, each surface's help carrying its credits and the README its rendering.
+`mantra commands` (issue #430, `mantra.command-spec/v1alpha1`) prints `command_spec()`, the
+parser's own listing that the R package generates its functions from.
 
 **QSP calibration across a protocol's experiments** (issue #329, slices 1 and 2 of five,
 `docs/qsp.md`, `mantra-qsp`, `mantra qsp compile|simulate|fit|profile`). Three analysis documents

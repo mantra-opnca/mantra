@@ -1,0 +1,240 @@
+{
+  "$defs": {
+    "ArgumentSpec": {
+      "additionalProperties": false,
+      "description": "One positional or flag.",
+      "properties": {
+        "action": {
+          "description": "`set`, `append`, `set_true`, `set_false`, `count` or `other`.",
+          "type": "string"
+        },
+        "default_values": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "documents": {
+          "description": "For a path: the catalog keys of the documents it reads.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "help": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "long": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max_values": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "min_values": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "not_a_document": {
+          "description": "For a path that is not a document: what it is."
+        },
+        "positional": {
+          "description": "The positional index, for a positional.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "possible_values": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "value_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value_type": {
+          "description": "`path`, `logical`, `integer`, `number`, `string` or `unknown`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "required",
+        "action",
+        "value_type",
+        "default_values",
+        "possible_values"
+      ],
+      "type": "object"
+    },
+    "CommandEntry": {
+      "additionalProperties": false,
+      "description": "One subcommand.",
+      "properties": {
+        "about": {
+          "description": "Its long description.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "arguments": {
+          "items": {
+            "$ref": "#/$defs/ArgumentSpec"
+          },
+          "type": "array"
+        },
+        "credits": {
+          "description": "The verified credits of the methods it runs (issue #427).",
+          "items": {
+            "$ref": "#/$defs/CreditSpec"
+          },
+          "type": "array"
+        },
+        "interactive": {
+          "description": "Interactive only: a binding generates no function for it.",
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "result": {
+          "description": "What stdout is: `report`, `model`, `text` or `file`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "interactive",
+        "result",
+        "arguments",
+        "credits"
+      ],
+      "type": "object"
+    },
+    "CreditSpec": {
+      "additionalProperties": false,
+      "description": "One verified credit of a method a command runs.",
+      "properties": {
+        "citation": {
+          "description": "The full citation.",
+          "type": "string"
+        },
+        "key": {
+          "description": "The bibliography key.",
+          "type": "string"
+        },
+        "method": {
+          "description": "The method, as `mantra references` names it.",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/Role",
+          "description": "What the work is credited for."
+        }
+      },
+      "required": [
+        "method",
+        "key",
+        "role",
+        "citation"
+      ],
+      "type": "object"
+    },
+    "Role": {
+      "description": "What a work is credited for.",
+      "oneOf": [
+        {
+          "const": "origin",
+          "description": "It originated the general method.",
+          "type": "string"
+        },
+        {
+          "const": "variant_implemented",
+          "description": "It gives the formulation MANTRA follows.",
+          "type": "string"
+        },
+        {
+          "const": "pharmacometric_introduction",
+          "description": "It introduced or adapted the method to pharmacometrics.",
+          "type": "string"
+        },
+        {
+          "const": "advocacy",
+          "description": "A tutorial or recommendation for its use.",
+          "type": "string"
+        },
+        {
+          "const": "software_precedent",
+          "description": "A tool's documented procedure that MANTRA mirrors.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.command-spec/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The command catalog.",
+  "properties": {
+    "commands": {
+      "description": "Every subcommand; a group's leaves by two words (`project init`).",
+      "items": {
+        "$ref": "#/$defs/CommandEntry"
+      },
+      "type": "array"
+    },
+    "global": {
+      "description": "The global flags every command takes.",
+      "items": {
+        "$ref": "#/$defs/ArgumentSpec"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.command-spec/v1alpha1"
+    },
+    "version": {
+      "description": "The `mantra` version the catalog was read from.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "version",
+    "global",
+    "commands"
+  ],
+  "title": "MANTRA command spec",
+  "type": "object"
+}

@@ -163,7 +163,7 @@ the R/CLI parity matrix by name, `list` and `status` are in it over the committe
 | `job sync JOB` | a remote job's records copied back, a cancellation carried to the site, the manager asked; prints the sync report | success; the state is in the report |
 | `job retrieve JOB` | an ended remote job's result copied back, verified, never over a path | failure where it cannot be |
 | `job list` | every job one level under the root, oldest first, each as its status report | success |
-| `job status JOB` | the `mantra.job-status/v1alpha1` report: the records, the state, the feed's last event, unreadable files | success; the state is in the report |
+| `job status JOB` | the `mantra.job-status/v1alpha1` report: the records, the state, the feed's last event, unreadable files | success for a job that exists, whatever its state, which is in the report; failure where `JOB` names no job directory (a `request.json`) |
 | `job attach JOB [--timeout D]` | echoes new feed lines (stderr, or the binding's status host) until the command has ended, prints the status | failure for a failed, cancelled or unknown job |
 | `job cancel JOB [--wait]` | creates `cancel`; an ended job is reported, not an error | success |
 | `job reconcile JOB --reason TEXT` | section 2; a remote job whose submission is uncertain is reconciled by asking its manager for it by name (no `--reason`) | failure where refused |

@@ -38,6 +38,14 @@ fn json_of(args: &[&str]) -> Value {
     serde_json::from_slice(&output.stdout).unwrap()
 }
 
+/// `project show`'s manifest, from its `mantra.project-show/v1alpha1` document (issue #430).
+fn manifest(args: &[&str]) -> Value {
+    let shown = json_of(args);
+    assert_eq!(shown["schema_version"], "mantra.project-show/v1alpha1");
+    assert!(shown["payloads"].is_null(), "no --payloads, no payloads");
+    shown["manifest"].clone()
+}
+
 fn failure(args: &[&str]) -> String {
     let output = mantra(args);
     assert!(
@@ -190,7 +198,7 @@ fn a_plotset_is_drawn_from_the_projects_runs_and_its_figures_verify_move_and_res
     let vpc_id = vpc["figure_id"].as_str().unwrap().to_string();
     let short = vpc["short_id"].as_str().unwrap().to_string();
     assert_eq!(short.len(), "fig:".len() + 12);
-    let manifest = json_of(&["project", "show", "--project", &p, &vpc_id]);
+    let manifest = manifest(&["project", "show", "--project", &p, &vpc_id]);
     assert_eq!(manifest["check"]["command"], "vpc");
     assert!(manifest["documents"]["vpc_request"]["hex"].is_string());
     assert_eq!(manifest["lifecycle"], "draft");
@@ -513,7 +521,7 @@ fn a_surface_plotset_records_its_html_page_and_a_copy_traces_back_to_it() {
     )));
     let svg = fs::read_to_string(exports.join("objective.svg")).unwrap();
     assert!(page.contains(svg.trim_start_matches("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")));
-    let manifest = json_of(&["project", "show", "--project", &p, &figure_id]);
+    let manifest = manifest(&["project", "show", "--project", &p, &figure_id]);
     let formats: Vec<&str> = manifest["exports"]
         .as_array()
         .unwrap()

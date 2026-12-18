@@ -63,6 +63,14 @@ fn json(args: &[&str]) -> Value {
     })
 }
 
+/// `project show`'s manifest, from its `mantra.project-show/v1alpha1` document (issue #430).
+fn manifest(args: &[&str]) -> Value {
+    let shown = json(args);
+    assert_eq!(shown["schema_version"], "mantra.project-show/v1alpha1");
+    assert!(shown["payloads"].is_null(), "no --payloads, no payloads");
+    shown["manifest"].clone()
+}
+
 fn failure(args: &[&str]) -> String {
     let output = mantra(args);
     assert!(
@@ -224,13 +232,13 @@ fn a_project_built_through_the_cli_runs_a_step_as_a_job_and_keeps_one_copy_of_it
     );
     assert!(objects_after > objects_before);
     let events_hex = {
-        let view = json(&["project", "show", "--project", &p, "trial"]);
+        let view = manifest(&["project", "show", "--project", &p, "trial"]);
         view["effective"]["digest"]["hex"]
             .as_str()
             .unwrap()
             .to_string()
     };
-    let run = json(&[
+    let run = manifest(&[
         "project",
         "show",
         "--project",
@@ -298,7 +306,7 @@ fn the_ordinary_copy_harness_siblings_chains_pre_execution_and_unrecorded_edits_
     let project = project_with_step("harness");
     let p = s(&project);
     let steps = project.join("steps");
-    let base = json(&["project", "show", "--project", &p, "base"])["revision_id"]
+    let base = manifest(&["project", "show", "--project", &p, "base"])["revision_id"]
         .as_str()
         .unwrap()
         .to_string();
@@ -314,7 +322,7 @@ fn the_ordinary_copy_harness_siblings_chains_pre_execution_and_unrecorded_edits_
     // origin and refreshes the origin; a copy made after that chains from the new revision.
     edit_model(&steps.join("s1/source/model.json"), 1.5);
     let a1b = submit(&project, "s1");
-    let analysis_1b = json(&[
+    let analysis_1b = manifest(&[
         "project",
         "show",
         "--project",
@@ -322,7 +330,7 @@ fn the_ordinary_copy_harness_siblings_chains_pre_execution_and_unrecorded_edits_
         a1b["analysis_id"].as_str().unwrap(),
     ]);
     let rev_1b = analysis_1b["model"].as_str().unwrap().to_string();
-    let revision_1b = json(&["project", "show", "--project", &p, &rev_1b]);
+    let revision_1b = manifest(&["project", "show", "--project", &p, &rev_1b]);
     assert_eq!(revision_1b["derivation"]["kind"], "transformed_from");
     assert_eq!(revision_1b["derivation"]["source"], base);
     assert_eq!(revision_1b["capture"], "unknown");
@@ -333,14 +341,14 @@ fn the_ordinary_copy_harness_siblings_chains_pre_execution_and_unrecorded_edits_
     copy_dir(&steps.join("s1"), &steps.join("s3"));
     edit_model(&steps.join("s3/source/model.json"), 1.75);
     let a3 = submit(&project, "s3");
-    let analysis_3 = json(&[
+    let analysis_3 = manifest(&[
         "project",
         "show",
         "--project",
         &p,
         a3["analysis_id"].as_str().unwrap(),
     ]);
-    let revision_3 = json(&[
+    let revision_3 = manifest(&[
         "project",
         "show",
         "--project",
@@ -357,14 +365,14 @@ fn the_ordinary_copy_harness_siblings_chains_pre_execution_and_unrecorded_edits_
     edit_model(&steps.join("s2/source/model.json"), 2.5);
     copy_dir(&steps.join("s2"), &steps.join("s4"));
     let a4 = submit(&project, "s4");
-    let analysis_4 = json(&[
+    let analysis_4 = manifest(&[
         "project",
         "show",
         "--project",
         &p,
         a4["analysis_id"].as_str().unwrap(),
     ]);
-    let revision_4 = json(&[
+    let revision_4 = manifest(&[
         "project",
         "show",
         "--project",
@@ -477,14 +485,14 @@ fn record_attempt_ingests_a_standalone_bundle_and_the_committed_store_opens() {
     assert_eq!(attempt["execution"]["state"], "completed");
     assert_eq!(attempt["run_id"], format!("run-{}", golden_bundle_id()));
     assert!(attempt.get("job").is_none());
-    let analysis = json(&[
+    let analysis = manifest(&[
         "project",
         "show",
         "--project",
         &p,
         attempt["analysis_id"].as_str().unwrap(),
     ]);
-    let revision = json(&[
+    let revision = manifest(&[
         "project",
         "show",
         "--project",
@@ -499,6 +507,18 @@ fn record_attempt_ingests_a_standalone_bundle_and_the_committed_store_opens() {
     assert_eq!(revision["capture"], "unknown");
     let shown = json(&["project", "show", "--project", &p, "golden", "--payloads"]);
     assert_eq!(shown["kind"], "attempt");
+    // Issue #430: one shape with or without `--payloads`; only `payloads` differs.
+    let bare = json(&["project", "show", "--project", &p, "golden"]);
+    assert_eq!(bare["schema_version"], "mantra.project-show/v1alpha1");
+    assert!(bare["payloads"].is_null());
+    assert!(shown["payloads"].is_array());
+    for key in ["schema_version", "kind", "id", "manifest"] {
+        assert_eq!(bare[key], shown[key], "{key}");
+    }
+    assert_eq!(
+        bare["id"], bare["manifest"]["attempt_id"],
+        "a ref resolves to its id"
+    );
     // A tampered bundle is refused with the verifier's words.
     let tampered = dir.join("tampered");
     copy_dir(&root().join(GOLDEN), &tampered);
@@ -528,7 +548,7 @@ fn record_attempt_ingests_a_standalone_bundle_and_the_committed_store_opens() {
     );
     assert_eq!(listing["revisions"].as_array().unwrap().len(), 7);
     assert_eq!(
-        json(&["project", "show", "--project", STORE_FIXTURE, "base"])["derivation"]["kind"],
+        manifest(&["project", "show", "--project", STORE_FIXTURE, "base"])["derivation"]["kind"],
         "created"
     );
     assert_eq!(
@@ -831,7 +851,7 @@ fn data_is_registered_with_its_binding_models_derive_by_name_and_steps_carry_req
     ]);
     assert_eq!(attempt["job"]["jobs_root"], "user");
     assert_eq!(attempt["execution"]["state"], "completed");
-    let analysis = json(&[
+    let analysis = manifest(&[
         "project",
         "show",
         "--project",
@@ -999,7 +1019,7 @@ fn a_submission_without_wait_prints_the_receipt_and_the_supervisor_records_the_a
     let attempt = loop {
         let shown = mantra(&["project", "show", "--project", &p, &attempt_id]);
         if shown.status.success() {
-            break serde_json::from_slice::<Value>(&shown.stdout).unwrap();
+            break serde_json::from_slice::<Value>(&shown.stdout).unwrap()["manifest"].clone();
         }
         assert!(
             started.elapsed() < std::time::Duration::from_secs(20),
@@ -1057,7 +1077,7 @@ fn a_step_passes_its_request_role_as_the_positional_request_of_explore() {
     ]);
     let attempt = submit(&project, "surface");
     assert_eq!(attempt["execution"]["state"], "completed", "{attempt}");
-    let run = json(&[
+    let run = manifest(&[
         "project",
         "show",
         "--project",
@@ -1071,7 +1091,7 @@ fn a_step_passes_its_request_role_as_the_positional_request_of_explore() {
         .map(|a| a["name"].as_str().unwrap())
         .collect();
     assert_eq!(artifacts, ["request", "report", "points"]);
-    let analysis = json(&[
+    let analysis = manifest(&[
         "project",
         "show",
         "--project",
@@ -1308,7 +1328,7 @@ fn a_fit_pipeline_step_runs_each_stage_as_an_attempt_linked_by_initialized_from(
     assert!(stages[0]["initialized_from"].is_null());
     assert_eq!(stages[1]["initialized_from"], fo_attempt);
     // The Laplace stage's revision records the transfer from the first-order attempt.
-    let revision = json(&[
+    let revision = manifest(&[
         "project",
         "show",
         "--project",
@@ -1366,14 +1386,32 @@ fn a_structured_fit_pipeline_runs_each_stage_as_a_linked_attempt() {
         "--request",
         "request=crates/mantra-cli/tests/fixtures/structured_short_then_laplace.pipeline.json",
     ]);
-    let run = submit(&project, "staged");
+    // Issue #430: without `--wait`, a versioned receipt naming the driver job and where its run
+    // will be; the driver is followed as any job.
+    let receipt = json(&[
+        "project",
+        "submit",
+        "--step",
+        &s(&project.join("steps").join("staged")),
+    ]);
+    assert_eq!(
+        receipt["schema_version"], "mantra.pipeline-submission/v1alpha1",
+        "{receipt:#}"
+    );
+    let job = receipt["pipeline_job"].as_str().unwrap();
+    assert!(job.starts_with("project-drive-pipeline-"), "{job}");
+    let attached = json(&["job", "attach", job, "--project", &p, "--timeout", "10m"]);
+    assert_eq!(attached["state"], "completed", "{attached:#}");
+    let run: Value =
+        serde_json::from_slice(&fs::read(receipt["run_output"].as_str().unwrap()).unwrap())
+            .unwrap();
     assert_eq!(run["authoritative_stage"], "laplace", "{run:#}");
     let stages = run["stages"].as_array().unwrap();
     assert_eq!(stages[0]["converged"], false, "{run:#}");
     assert_eq!(stages[1]["converged"], true, "{run:#}");
     let first = stages[0]["attempt_id"].as_str().unwrap();
     assert_eq!(stages[1]["initialized_from"], first);
-    let revision = json(&[
+    let revision = manifest(&[
         "project",
         "show",
         "--project",

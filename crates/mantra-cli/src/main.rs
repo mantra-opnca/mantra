@@ -1,8 +1,8 @@
-use clap::Parser;
-
 fn main() -> anyhow::Result<()> {
-    let exit =
-        with_kernel_jit(|| mantra_cli::execute(mantra_cli::Cli::parse(), &mantra_cli::Terminal));
+    // Parsed through the attribution parser, so `--help` carries each method's credit (#427).
+    let cli = mantra_cli::attribution::try_parse_from(std::env::args_os())
+        .unwrap_or_else(|error| error.exit());
+    let exit = with_kernel_jit(|| mantra_cli::execute(cli, &mantra_cli::Terminal));
     match exit? {
         mantra_cli::Exit::Success => Ok(()),
         mantra_cli::Exit::Failure => std::process::exit(1),

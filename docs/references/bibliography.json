@@ -1,0 +1,6027 @@
+{
+  "schema_version": "mantra.bibliography/v1alpha1",
+  "entries": [
+    {
+      "key": "aalen1978",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Aalen"
+        },
+        {
+          "family": "Johansen"
+        }
+      ],
+      "title": "An Empirical Transition Matrix for Non-homogeneous Markov Chains Based on Censored Observations",
+      "container": "Scandinavian Journal of Statistics",
+      "year": 1978,
+      "url": "https://www.jstor.org/stable/4615704",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "catalogue",
+        "checked_on": "2026-12-18",
+        "pending_reason": "no DOI; title and JSTOR URL from OpenAlex (W2485004161), which lists only 'Ren Johansen' as author and no volume/pages; JSTOR page blocks automated fetch; authors' given names, volume, issue and pages need a catalogue page"
+      }
+    },
+    {
+      "key": "absil2004",
+      "type": "proceedings",
+      "authors": [
+        {
+          "family": "Absil",
+          "given": "P.-A."
+        },
+        {
+          "family": "Baker",
+          "given": "C. G."
+        },
+        {
+          "family": "Gallivan",
+          "given": "K. A."
+        }
+      ],
+      "title": "Trust-region methods on Riemannian manifolds with applications in numerical linear algebra",
+      "container": "Proceedings of the 16th International Symposium on Mathematical Theory of Networks and Systems (MTNS2004), Leuven, Belgium, 5-9 July 2004",
+      "year": 2004,
+      "url": "https://sites.uclouvain.be/absil/Publi/RTR_MTNS04.htm",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "author_page (no DOI; matches Absil, Mahony & Sepulchre 2008 bibliography entry [ABG04])",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "author_preprint",
+          "url": "https://sites.uclouvain.be/absil/Publi/MTNS04_RTR/MTNS04_09.pdf"
+        }
+      }
+    },
+    {
+      "key": "absil2007",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Absil",
+          "given": "P.-A."
+        },
+        {
+          "family": "Baker",
+          "given": "C.G."
+        },
+        {
+          "family": "Gallivan",
+          "given": "K.A."
+        }
+      ],
+      "title": "Trust-Region Methods on Riemannian Manifolds",
+      "container": "Foundations of Computational Mathematics",
+      "year": 2007,
+      "volume": "7",
+      "issue": "3",
+      "pages": "303-330",
+      "doi": "10.1007/s10208-005-0179-9",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "author_preprint (version preprint compiled 5 July 2006, 'To appear in Foundations of Computational Mathematics')",
+          "url": "https://sites.uclouvain.be/absil/Publi/RTR/RTR_full25.pdf"
+        }
+      }
+    },
+    {
+      "key": "absil2008",
+      "type": "book",
+      "authors": [
+        {
+          "family": "Absil",
+          "given": "P.-A."
+        },
+        {
+          "family": "Mahony",
+          "given": "R."
+        },
+        {
+          "family": "Sepulchre",
+          "given": "R."
+        }
+      ],
+      "title": "Optimization Algorithms on Matrix Manifolds",
+      "year": 2008,
+      "publisher": "Princeton University Press",
+      "doi": "10.1515/9781400830244",
+      "isbn": "9781400830244",
+      "url": "https://press.princeton.edu/absil",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "book_pages (also ['http://assets.press.princeton.edu/chapters/absil/Absil_Chap8.pdf', 'http://assets.press.princeton.edu/chapters/absil/Absil_Bib.pdf'])",
+          "url": "http://assets.press.princeton.edu/chapters/absil/Absil_Chap7.pdf"
+        }
+      }
+    },
+    {
+      "key": "akaike1974",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Akaike",
+          "given": "H."
+        }
+      ],
+      "title": "A new look at the statistical model identification",
+      "container": "IEEE Transactions on Automatic Control",
+      "year": 1974,
+      "volume": "19",
+      "issue": "6",
+      "pages": "716-723",
+      "doi": "10.1109/tac.1974.1100705",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: IEEE Xplore; no open-access copy found (Europe PMC, Semantic Scholar); need PDF"
+      }
+    },
+    {
+      "key": "amari1998",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Amari",
+          "given": "Shun-ichi"
+        }
+      ],
+      "title": "Natural Gradient Works Efficiently in Learning",
+      "container": "Neural Computation",
+      "year": 1998,
+      "volume": "10",
+      "issue": "2",
+      "pages": "251-276",
+      "doi": "10.1162/089976698300017746",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://api.crossref.org/works/10.1162/089976698300017746"
+        }
+      }
+    },
+    {
+      "key": "armijo1966",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Armijo",
+          "given": "Larry"
+        }
+      ],
+      "title": "Minimization of functions having Lipschitz continuous first partial derivatives",
+      "container": "Pacific Journal of Mathematics",
+      "year": 1966,
+      "volume": "16",
+      "issue": "1",
+      "pages": "1-3",
+      "doi": "10.2140/pjm.1966.16.1",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://msp.org/pjm/1966/16-1/pjm-v16-n1-p01-s.pdf"
+        }
+      }
+    },
+    {
+      "key": "atkinson2007",
+      "type": "book",
+      "authors": [
+        {
+          "family": "Atkinson",
+          "given": "A C"
+        },
+        {
+          "family": "Donev",
+          "given": "A N"
+        },
+        {
+          "family": "Tobias",
+          "given": "R D"
+        }
+      ],
+      "title": "Optimum Experimental Designs, with SAS",
+      "year": 2007,
+      "publisher": "Oxford University PressOxford",
+      "doi": "10.1093/oso/9780199296590.001.0001",
+      "isbn": "['9780199296590', '9781383044034']",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: OUP book (Oxford Academic); need the chapters on D-, A-, c- and Ds-optimality"
+      }
+    },
+    {
+      "key": "auger2005",
+      "type": "proceedings",
+      "authors": [
+        {
+          "family": "Auger",
+          "given": "A."
+        },
+        {
+          "family": "Hansen",
+          "given": "N."
+        }
+      ],
+      "title": "A Restart CMA Evolution Strategy With Increasing Population Size",
+      "container": "2005 IEEE Congress on Evolutionary Computation",
+      "year": 2005,
+      "volume": "2",
+      "pages": "1769-1776",
+      "doi": "10.1109/CEC.2005.1554902",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "author_preprint",
+          "url": "http://www.cmap.polytechnique.fr/~nikolaus.hansen/cec2005ipopcmaes.pdf"
+        }
+      }
+    },
+    {
+      "key": "ayral2021",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Ayral",
+          "given": "Géraldine"
+        },
+        {
+          "family": "Si Abdallah",
+          "given": "Jean‐François"
+        },
+        {
+          "family": "Magnard",
+          "given": "Claude"
+        },
+        {
+          "family": "Chauvin",
+          "given": "Jonathan"
+        }
+      ],
+      "title": "A novel method based on unbiased correlations tests for covariate selection in nonlinear mixed effects models: The COSSAC approach",
+      "container": "CPT: Pharmacometrics & Systems Pharmacology",
+      "year": 2021,
+      "volume": "10",
+      "issue": "4",
+      "pages": "318-329",
+      "doi": "10.1002/psp4.12612",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8099437/"
+        }
+      }
+    },
+    {
+      "key": "bauer2019",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Bauer",
+          "given": "Robert J."
+        }
+      ],
+      "title": "NONMEM Tutorial Part II: Estimation Methods and Advanced Examples",
+      "container": "CPT: Pharmacometrics & Systems Pharmacology",
+      "year": 2019,
+      "volume": "8",
+      "issue": "8",
+      "pages": "538-556",
+      "doi": "10.1002/psp4.12422",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6709422/",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article (note PMC full-text XML, CC BY-NC-ND 4.0)",
+          "url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&id=6709422"
+        }
+      }
+    },
+    {
+      "key": "bauer2022",
+      "type": "software",
+      "authors": [
+        {
+          "family": "Bauer",
+          "given": "Robert J."
+        }
+      ],
+      "title": "NONMEM Users Guide: Introduction to NONMEM 7.5.1",
+      "container": "ICON plc",
+      "year": 2022,
+      "url": "https://nmhelp.tingjieguo.com/guides/intro7.pdf",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "software_documentation",
+          "url": "https://nmhelp.tingjieguo.com/guides/intro7.pdf"
+        }
+      }
+    },
+    {
+      "key": "baum1970",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Baum",
+          "given": "Leonard E."
+        },
+        {
+          "family": "Petrie",
+          "given": "Ted"
+        },
+        {
+          "family": "Soules",
+          "given": "George"
+        },
+        {
+          "family": "Weiss",
+          "given": "Norman"
+        }
+      ],
+      "title": "A Maximization Technique Occurring in the Statistical Analysis of Probabilistic Functions of Markov Chains",
+      "container": "The Annals of Mathematical Statistics",
+      "year": 1970,
+      "volume": "41",
+      "issue": "1",
+      "pages": "164-171",
+      "doi": "10.1214/aoms/1177697196",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "free at Project Euclid but 403 to automated fetch; need PDF"
+      }
+    },
+    {
+      "key": "bayard2004",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Bayard",
+          "given": "David S."
+        },
+        {
+          "family": "Jelliffe",
+          "given": "Roger W."
+        }
+      ],
+      "title": "A Bayesian approach to tracking patients having changing pharmacokinetic parameters",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics",
+      "year": 2004,
+      "volume": "31",
+      "issue": "1",
+      "pages": "75-107",
+      "doi": "10.1023/b:jopa.0000029490.76908.0c",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/15346853/ (via NCBI efetch)"
+        }
+      }
+    },
+    {
+      "key": "beal2001",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Beal",
+          "given": "Stuart L."
+        }
+      ],
+      "title": "Ways to Fit a PK Model with Some Data Below the Quantification Limit",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics",
+      "year": 2001,
+      "volume": "28",
+      "issue": "5",
+      "pages": "481-504",
+      "doi": "10.1023/A:1012299115260",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1023/A:1012299115260%22&resultType=core&format=json"
+        }
+      }
+    },
+    {
+      "key": "bergstrand2011",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Bergstrand",
+          "given": "Martin"
+        },
+        {
+          "family": "Hooker",
+          "given": "Andrew C."
+        },
+        {
+          "family": "Wallin",
+          "given": "Johan E."
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        }
+      ],
+      "title": "Prediction-Corrected Visual Predictive Checks for Diagnosing Nonlinear Mixed-Effects Models",
+      "container": "The AAPS Journal",
+      "year": 2011,
+      "volume": "13",
+      "issue": "2",
+      "pages": "143-151",
+      "doi": "10.1208/s12248-011-9255-z",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract_only",
+          "url": "https://link.springer.com/article/10.1208/s12248-011-9255-z"
+        },
+        "pending_reason": "abstract read; full text paywalled (Springer); PMC3085712 refused automated fetch; need PDF for the equation"
+      }
+    },
+    {
+      "key": "betancourt2016",
+      "type": "preprint",
+      "authors": [
+        {
+          "family": "Betancourt",
+          "given": "Michael"
+        }
+      ],
+      "title": "Diagnosing Suboptimal Cotangent Disintegrations in Hamiltonian Monte Carlo",
+      "container": "arXiv",
+      "year": 2016,
+      "url": "https://arxiv.org/abs/1604.00695",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "arxiv_preprint",
+          "url": "https://arxiv.org/abs/1604.00695v1"
+        }
+      }
+    },
+    {
+      "key": "betancourt2017",
+      "type": "preprint",
+      "authors": [
+        {
+          "family": "Betancourt",
+          "given": "Michael"
+        }
+      ],
+      "title": "A Conceptual Introduction to Hamiltonian Monte Carlo",
+      "container": "arXiv",
+      "year": 2017,
+      "url": "https://arxiv.org/abs/1701.02434",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "arxiv_preprint",
+          "url": "https://arxiv.org/abs/1701.02434v2"
+        }
+      }
+    },
+    {
+      "key": "bjugardnyberg2020",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Bjugård Nyberg",
+          "given": "Henrik"
+        },
+        {
+          "family": "Hooker",
+          "given": "Andrew C."
+        },
+        {
+          "family": "Bauer",
+          "given": "Robert J."
+        },
+        {
+          "family": "Aoki",
+          "given": "Yasunori"
+        }
+      ],
+      "title": "Saddle-Reset for Robust Parameter Estimation and Identifiability Analysis of Nonlinear Mixed Effects Models",
+      "container": "The AAPS Journal",
+      "year": 2020,
+      "volume": "22",
+      "issue": "4",
+      "pages": "90",
+      "doi": "10.1208/s12248-020-00471-y",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC7373158/fullTextXML"
+        }
+      }
+    },
+    {
+      "key": "blom1988",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Blom",
+          "given": "H.A.P."
+        },
+        {
+          "family": "Bar-Shalom",
+          "given": "Y."
+        }
+      ],
+      "title": "The interacting multiple model algorithm for systems with Markovian switching coefficients",
+      "container": "IEEE Transactions on Automatic Control",
+      "year": 1988,
+      "volume": "33",
+      "issue": "8",
+      "pages": "780-783",
+      "doi": "10.1109/9.1299",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: IEEE Xplore; need PDF"
+      }
+    },
+    {
+      "key": "box1964",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Box",
+          "given": "G. E. P."
+        },
+        {
+          "family": "Cox",
+          "given": "D. R."
+        }
+      ],
+      "title": "An Analysis of Transformations",
+      "container": "Journal of the Royal Statistical Society Series B: Statistical Methodology",
+      "year": 1964,
+      "volume": "26",
+      "issue": "2",
+      "pages": "211-243",
+      "doi": "10.1111/j.2517-6161.1964.tb00553.x",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Wiley/JSTOR; need PDF."
+      }
+    },
+    {
+      "key": "braniff2026",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Braniff",
+          "given": "Nathan"
+        }
+      ],
+      "title": "Causal Exposure‐Response Analysis: Estimands, Time‐Varying Confounding, and the Parametric g‐Formula",
+      "container": "CPT: Pharmacometrics & Systems Pharmacology",
+      "year": 2026,
+      "volume": "15",
+      "issue": "10",
+      "pages": "e70346",
+      "doi": "10.1002/psp4.70346",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13653037/"
+        }
+      }
+    },
+    {
+      "key": "brendel2006",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Brendel",
+          "given": "Karl"
+        },
+        {
+          "family": "Comets",
+          "given": "Emmanuelle"
+        },
+        {
+          "family": "Laffont",
+          "given": "Céline"
+        },
+        {
+          "family": "Laveille",
+          "given": "Christian"
+        },
+        {
+          "family": "Mentré",
+          "given": "France"
+        }
+      ],
+      "title": "Metrics for External Model Evaluation with an Application to the Population Pharmacokinetics of Gliclazide",
+      "container": "Pharmaceutical Research",
+      "year": 2006,
+      "volume": "23",
+      "issue": "9",
+      "pages": "2036-2049",
+      "doi": "10.1007/s11095-006-9067-5",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract_only",
+          "url": "https://link.springer.com/article/10.1007/s11095-006-9067-5"
+        }
+      }
+    },
+    {
+      "key": "broyden1970",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Broyden",
+          "given": "C. G."
+        }
+      ],
+      "title": "The Convergence of a Class of Double-rank Minimization Algorithms 1. General Considerations",
+      "container": "IMA Journal of Applied Mathematics",
+      "year": 1970,
+      "volume": "6",
+      "issue": "1",
+      "pages": "76-90",
+      "doi": "10.1093/imamat/6.1.76",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Oxford University Press; no Crossref abstract; need PDF"
+      }
+    },
+    {
+      "key": "brunton2016",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Brunton",
+          "given": "Steven L."
+        },
+        {
+          "family": "Proctor",
+          "given": "Joshua L."
+        },
+        {
+          "family": "Kutz",
+          "given": "J. Nathan"
+        }
+      ],
+      "title": "Discovering governing equations from data by sparse identification of nonlinear dynamical systems",
+      "container": "Proceedings of the National Academy of Sciences",
+      "year": 2016,
+      "volume": "113",
+      "issue": "15",
+      "pages": "3932-3937",
+      "doi": "10.1073/pnas.1517384113",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "arxiv_preprint (note arXiv v1 (11 Sep 2015) read; the PNAS version of record was not read)",
+          "url": "https://arxiv.org/abs/1509.03580v1"
+        }
+      }
+    },
+    {
+      "key": "byrd1988",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Byrd",
+          "given": "Richard H."
+        },
+        {
+          "family": "Schnabel",
+          "given": "Robert B."
+        },
+        {
+          "family": "Shultz",
+          "given": "Gerald A."
+        }
+      ],
+      "title": "Approximate solution of the trust region problem by minimization over two-dimensional subspaces",
+      "container": "Mathematical Programming",
+      "year": 1988,
+      "volume": "40",
+      "issue": "1-3",
+      "pages": "247-263",
+      "doi": "10.1007/BF01580735",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Springer; a 1986 DTIC report version exists (DOI 10.21236/ada176527) but DTIC was under maintenance"
+      }
+    },
+    {
+      "key": "caffo2005",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Caffo",
+          "given": "Brian S."
+        },
+        {
+          "family": "Jank",
+          "given": "Wolfgang"
+        },
+        {
+          "family": "Jones",
+          "given": "Galin L."
+        }
+      ],
+      "title": "Ascent-based Monte Carlo expectation-maximization",
+      "container": "Journal of the Royal Statistical Society Series B: Statistical Methodology",
+      "year": 2005,
+      "volume": "67",
+      "issue": "2",
+      "pages": "235-251",
+      "doi": "10.1111/j.1467-9868.2005.00499.x",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://api.crossref.org/works/10.1111/j.1467-9868.2005.00499.x"
+        }
+      }
+    },
+    {
+      "key": "carvalho2010",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Carvalho",
+          "given": "C. M."
+        },
+        {
+          "family": "Polson",
+          "given": "N. G."
+        },
+        {
+          "family": "Scott",
+          "given": "J. G."
+        }
+      ],
+      "title": "The horseshoe estimator for sparse signals",
+      "container": "Biometrika",
+      "year": 2010,
+      "volume": "97",
+      "issue": "2",
+      "pages": "465-480",
+      "doi": "10.1093/biomet/asq017",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Oxford Academic; the Duke working-paper URL Semantic Scholar lists returns 404"
+      }
+    },
+    {
+      "key": "chen2024",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Chen",
+          "given": "Xiaomei"
+        },
+        {
+          "family": "Nyberg",
+          "given": "Henrik B."
+        },
+        {
+          "family": "Donnelly",
+          "given": "Mark"
+        },
+        {
+          "family": "Zhao",
+          "given": "Liang"
+        },
+        {
+          "family": "Fang",
+          "given": "Lanyan"
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        },
+        {
+          "family": "Hooker",
+          "given": "Andrew C."
+        }
+      ],
+      "title": "Development and comparison of model‐integrated evidence approaches for bioequivalence studies with pharmacokinetic end points",
+      "container": "CPT: Pharmacometrics & Systems Pharmacology",
+      "year": 2024,
+      "volume": "13",
+      "issue": "10",
+      "pages": "1734-1747",
+      "doi": "10.1002/psp4.13216",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11494825/"
+        }
+      }
+    },
+    {
+      "key": "clopper1934",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Clopper",
+          "given": "C. J."
+        },
+        {
+          "family": "Pearson",
+          "given": "E. S."
+        }
+      ],
+      "title": "The Use of Confidence or Fiducial Limits Illustrated in the Case of the Binomial",
+      "container": "Biometrika",
+      "year": 1934,
+      "volume": "26",
+      "issue": "4",
+      "pages": "404-413",
+      "doi": "10.1093/biomet/26.4.404",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: OUP/JSTOR; need PDF"
+      }
+    },
+    {
+      "key": "cobb1993",
+      "type": "report",
+      "authors": [
+        {
+          "family": "Cobb",
+          "given": "Helen G."
+        },
+        {
+          "family": "Grefenstette",
+          "given": "John J."
+        }
+      ],
+      "title": "Genetic Algorithms for Tracking Changing Environments.",
+      "container": "Defense Technical Information Center report",
+      "year": 1993,
+      "doi": "10.21236/ADA294075",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "DTIC full text is public but apps.dtic.mil served a maintenance page during this session; retry https://apps.dtic.mil/sti/pdfs/ADA294075.pdf"
+      }
+    },
+    {
+      "key": "coleman1994",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Coleman",
+          "given": "Thomas F."
+        },
+        {
+          "family": "Li",
+          "given": "Yuying"
+        }
+      ],
+      "title": "On the convergence of interior-reflective Newton methods for nonlinear minimization subject to bounds",
+      "container": "Mathematical Programming",
+      "year": 1994,
+      "volume": "67",
+      "issue": "1-3",
+      "pages": "189-224",
+      "doi": "10.1007/BF01582221",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Springer; need PDF (fides attributes Definition 2 and Fig. 12 to this paper)"
+      }
+    },
+    {
+      "key": "coleman1996",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Coleman",
+          "given": "Thomas F."
+        },
+        {
+          "family": "Li",
+          "given": "Yuying"
+        }
+      ],
+      "title": "An Interior Trust Region Approach for Nonlinear Minimization Subject to Bounds",
+      "container": "SIAM Journal on Optimization",
+      "year": 1996,
+      "volume": "6",
+      "issue": "2",
+      "pages": "418-445",
+      "doi": "10.1137/0806023",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://api.crossref.org/works/10.1137/0806023"
+        }
+      }
+    },
+    {
+      "key": "comets2008",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Comets",
+          "given": "Emmanuelle"
+        },
+        {
+          "family": "Brendel",
+          "given": "Karl"
+        },
+        {
+          "family": "Mentré",
+          "given": "France"
+        }
+      ],
+      "title": "Computing normalised prediction distribution errors to evaluate nonlinear mixed-effect models: The npde add-on package for R",
+      "container": "Computer Methods and Programs in Biomedicine",
+      "year": 2008,
+      "volume": "90",
+      "issue": "2",
+      "pages": "154-166",
+      "doi": "10.1016/j.cmpb.2007.12.002",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "author_manuscript",
+          "url": "https://inserm.hal.science/inserm-00274332/document (HAL inserm-00274332v1, submitted 18 Apr 2008)"
+        }
+      }
+    },
+    {
+      "key": "constantine1996",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Constantine",
+          "given": "G."
+        },
+        {
+          "family": "Savits",
+          "given": "T."
+        }
+      ],
+      "title": "A Multivariate Faa di Bruno Formula with Applications",
+      "container": "Transactions of the American Mathematical Society",
+      "year": 1996,
+      "volume": "348",
+      "issue": "2",
+      "pages": "503-520",
+      "doi": "10.1090/S0002-9947-96-01501-2",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "ams.org bot check; need PDF."
+      }
+    },
+    {
+      "key": "delyon1999",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Delyon",
+          "given": "Bernard"
+        },
+        {
+          "family": "Lavielle",
+          "given": "Marc"
+        },
+        {
+          "family": "Moulines",
+          "given": "Eric"
+        }
+      ],
+      "title": "Convergence of a stochastic approximation version of the EM algorithm",
+      "container": "The Annals of Statistics",
+      "year": 1999,
+      "volume": "27",
+      "issue": "1",
+      "pages": "94-128",
+      "doi": "10.1214/aos/1018031103",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://api.crossref.org/works/10.1214/aos/1018031103"
+        }
+      }
+    },
+    {
+      "key": "dempster1977",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Dempster",
+          "given": "A. P."
+        },
+        {
+          "family": "Laird",
+          "given": "N. M."
+        },
+        {
+          "family": "Rubin",
+          "given": "D. B."
+        }
+      ],
+      "title": "Maximum Likelihood from Incomplete Data Via the EM Algorithm",
+      "container": "Journal of the Royal Statistical Society Series B: Statistical Methodology",
+      "year": 1977,
+      "volume": "39",
+      "issue": "1",
+      "pages": "1-22",
+      "doi": "10.1111/j.2517-6161.1977.tb01600.x",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract_page (note publisher-deposited Summary in the Crossref record)",
+          "url": "https://api.crossref.org/works/10.1111/j.2517-6161.1977.tb01600.x"
+        }
+      }
+    },
+    {
+      "key": "denney2015",
+      "type": "abstract",
+      "authors": [
+        {
+          "family": "Denney",
+          "given": "William S."
+        },
+        {
+          "family": "Duvvuri",
+          "given": "Sridhar"
+        },
+        {
+          "family": "Buckeridge",
+          "given": "Clare"
+        }
+      ],
+      "title": "Simple, Automatic Noncompartmental Analysis: The PKNCA R Package",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics (ACoP6 abstracts, supplement S1)",
+      "year": 2015,
+      "volume": "42",
+      "issue": "S1",
+      "pages": "11-107 (abstract S65)",
+      "doi": "10.1007/s10928-015-9432-2",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "Crossref record is the whole ACoP6 abstract collection (no authors); the abstract's title, authors and S65 come from PKNCA's CRAN citation page (https://cran.r-project.org/web/packages/PKNCA/citation.html); abstract itself paywalled (Springer); it is an ACoP abstract, not PAGE"
+      }
+    },
+    {
+      "key": "dosne2013",
+      "type": "abstract",
+      "authors": [
+        {
+          "family": "Dosne",
+          "given": "Anne-Gaëlle"
+        },
+        {
+          "family": "Bergstrand",
+          "given": "Martin"
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        }
+      ],
+      "title": "Application of Sampling Importance Resampling to estimate parameter uncertainty distributions",
+      "container": "PAGE 22 (2013) Abstr 2907",
+      "year": 2013,
+      "url": "https://www.page-meeting.org/?abstract=2907",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "page_abstract",
+          "url": "https://www.page-meeting.org/?abstract=2907"
+        }
+      }
+    },
+    {
+      "key": "dosne2016a",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Dosne",
+          "given": "Anne-Gaëlle"
+        },
+        {
+          "family": "Bergstrand",
+          "given": "Martin"
+        },
+        {
+          "family": "Harling",
+          "given": "Kajsa"
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        }
+      ],
+      "title": "Improving the estimation of parameter uncertainty distributions in nonlinear mixed effects models using sampling importance resampling",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics",
+      "year": 2016,
+      "volume": "43",
+      "issue": "6",
+      "pages": "583-596",
+      "publisher": "Springer Science and Business Media LLC",
+      "doi": "10.1007/s10928-016-9487-8",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5110709/ (PMC full text, CC BY, via NCBI E-utilities efetch db=pmc id=5110709)"
+        }
+      }
+    },
+    {
+      "key": "dosne2016b",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Dosne",
+          "given": "Anne-Gaëlle"
+        },
+        {
+          "family": "Niebecker",
+          "given": "Ronald"
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        }
+      ],
+      "title": "dOFV distributions: a new diagnostic for the adequacy of parameter uncertainty in nonlinear mixed-effects models applied to the bootstrap",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics",
+      "year": 2016,
+      "volume": "43",
+      "issue": "6",
+      "pages": "597-608",
+      "publisher": "Springer Science and Business Media LLC",
+      "doi": "10.1007/s10928-016-9496-7",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5110608/ (PMC full text, CC BY, via NCBI E-utilities)"
+        }
+      }
+    },
+    {
+      "key": "dosne2017",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Dosne",
+          "given": "Anne-Gaëlle"
+        },
+        {
+          "family": "Bergstrand",
+          "given": "Martin"
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        }
+      ],
+      "title": "An automated sampling importance resampling procedure for estimating parameter uncertainty",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics",
+      "year": 2017,
+      "volume": "44",
+      "issue": "6",
+      "pages": "509-520",
+      "publisher": "Springer Science and Business Media LLC",
+      "doi": "10.1007/s10928-017-9542-0",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5686280/ (PMC full text, CC BY, via NCBI E-utilities)"
+        }
+      }
+    },
+    {
+      "key": "dunn1996",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Dunn",
+          "given": "Peter K."
+        },
+        {
+          "family": "Smyth",
+          "given": "Gordon K."
+        }
+      ],
+      "title": "Randomized Quantile Residuals",
+      "container": "Journal of Computational and Graphical Statistics",
+      "year": 1996,
+      "volume": "5",
+      "issue": "3",
+      "pages": "236-244",
+      "doi": "10.1080/10618600.1996.10474708",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Taylor & Francis; no reachable OA copy; need PDF"
+      }
+    },
+    {
+      "key": "durrleman1989",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Durrleman",
+          "given": "Sylvain"
+        },
+        {
+          "family": "Simon",
+          "given": "Richard"
+        }
+      ],
+      "title": "Flexible regression models with cubic splines",
+      "container": "Statistics in Medicine",
+      "year": 1989,
+      "volume": "8",
+      "issue": "5",
+      "pages": "551-561",
+      "doi": "10.1002/sim.4780080504",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "crossref_abstract",
+          "url": "https://api.crossref.org/works/10.1002/sim.4780080504"
+        }
+      }
+    },
+    {
+      "key": "dvoretzky1956",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Dvoretzky",
+          "given": "A."
+        },
+        {
+          "family": "Kiefer",
+          "given": "J."
+        },
+        {
+          "family": "Wolfowitz",
+          "given": "J."
+        }
+      ],
+      "title": "Asymptotic Minimax Character of the Sample Distribution Function and of the Classical Multinomial Estimator",
+      "container": "The Annals of Mathematical Statistics",
+      "year": 1956,
+      "volume": "27",
+      "issue": "3",
+      "pages": "642-669",
+      "publisher": "Institute of Mathematical Statistics",
+      "doi": "10.1214/aoms/1177728174",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "open access on Project Euclid, but the site refused automated fetch (Incapsula challenge / HTTP 403); need PDF"
+      }
+    },
+    {
+      "key": "efron1978",
+      "type": "article",
+      "authors": [
+        {
+          "family": "EFRON",
+          "given": "BRADLEY"
+        },
+        {
+          "family": "HINKLEY",
+          "given": "DAVID V."
+        }
+      ],
+      "title": "Assessing the accuracy of the maximum likelihood estimator: Observed versus expected Fisher information",
+      "container": "Biometrika",
+      "year": 1978,
+      "volume": "65",
+      "issue": "3",
+      "pages": "457-483",
+      "publisher": "Oxford University Press (OUP)",
+      "doi": "10.1093/biomet/65.3.457",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: OUP/JSTOR (Biometrika); need PDF"
+      }
+    },
+    {
+      "key": "eilers1996",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Eilers",
+          "given": "Paul H. C."
+        },
+        {
+          "family": "Marx",
+          "given": "Brian D."
+        }
+      ],
+      "title": "Flexible smoothing with B-splines and penalties",
+      "container": "Statistical Science",
+      "year": 1996,
+      "volume": "11",
+      "issue": "2",
+      "pages": "89-121",
+      "doi": "10.1214/ss/1038425655",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract_only",
+          "url": "https://api.crossref.org/works/10.1214/ss/1038425655"
+        }
+      }
+    },
+    {
+      "key": "farebrother1984",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Farebrother",
+          "given": "R. W."
+        }
+      ],
+      "title": "Algorithm AS 204: The Distribution of a Positive Linear Combination of χ 2 Random Variables",
+      "container": "Applied Statistics",
+      "year": 1984,
+      "volume": "33",
+      "issue": "3",
+      "pages": "332",
+      "publisher": "JSTOR",
+      "doi": "10.2307/2347721",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: JSTOR (Applied Statistics, Algorithm AS 204); need PDF"
+      }
+    },
+    {
+      "key": "ferx2026",
+      "type": "software",
+      "authors": [
+        {
+          "family": "FeRx-NLME contributors"
+        }
+      ],
+      "title": "ferx-core documentation: docs/estimation/agq.qmd",
+      "container": "GitHub repository FeRx-NLME/ferx-core",
+      "year": 2026,
+      "url": "https://github.com/FeRx-NLME/ferx-core/blob/c50608ed395df81163eed71108e82b9f2054ffd7/docs/estimation/agq.qmd",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "software_documentation (note read via the GitHub API at main = c50608ed; file last changed in 00689bbc, 2026-12-16)",
+          "url": "https://github.com/FeRx-NLME/ferx-core/blob/c50608ed395df81163eed71108e82b9f2054ffd7/docs/estimation/agq.qmd"
+        }
+      }
+    },
+    {
+      "key": "fides2026",
+      "type": "software",
+      "authors": [
+        {
+          "family": "The fides developers"
+        }
+      ],
+      "title": "fides: python-based Trust Region Optimization toolbox, version 0.8.2",
+      "year": 2026,
+      "url": "https://github.com/fides-dev/fides/tree/0.8.2",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher (GitHub release 'Fides 0.8.2', published 2026-10-25; pyproject.toml authors)",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "software_documentation (also ['https://github.com/fides-dev/fides/blob/0.8.2/fides/minimize.py', 'https://github.com/fides-dev/fides/blob/0.8.2/fides/constants.py'])",
+          "url": "https://github.com/fides-dev/fides/blob/0.8.2/docs/about.rst"
+        }
+      }
+    },
+    {
+      "key": "fisher1925",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Fisher",
+          "given": "R. A."
+        }
+      ],
+      "title": "Theory of Statistical Estimation",
+      "container": "Mathematical Proceedings of the Cambridge Philosophical Society",
+      "year": 1925,
+      "volume": "22",
+      "issue": "5",
+      "pages": "700-725",
+      "doi": "10.1017/S0305004100009580",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "scanned_article_ocr (note University of Adelaide R. A. Fisher digital archive (hdl 2440/15186, 'reproduced with permission of Cambridge University Press'); image-only PDF, read by OCR (tesseract))",
+          "url": "https://digital.library.adelaide.edu.au/server/api/core/bitstreams/7c9f6299-9de2-425e-a57f-c30c95c0b235/content"
+        }
+      }
+    },
+    {
+      "key": "fletcher1970",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Fletcher",
+          "given": "R."
+        }
+      ],
+      "title": "A new approach to variable metric algorithms",
+      "container": "The Computer Journal",
+      "year": 1970,
+      "volume": "13",
+      "issue": "3",
+      "pages": "317-322",
+      "doi": "10.1093/comjnl/13.3.317",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Oxford University Press; no Crossref abstract; need PDF"
+      }
+    },
+    {
+      "key": "foracchia2004",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Foracchia",
+          "given": "Marco"
+        },
+        {
+          "family": "Hooker",
+          "given": "Andrew"
+        },
+        {
+          "family": "Vicini",
+          "given": "Paolo"
+        },
+        {
+          "family": "Ruggeri",
+          "given": "Alfredo"
+        }
+      ],
+      "title": "poped, a software for optimal experiment design in population kinetics",
+      "container": "Computer Methods and Programs in Biomedicine",
+      "year": 2004,
+      "volume": "74",
+      "issue": "1",
+      "pages": "29-46",
+      "publisher": "Elsevier BV",
+      "doi": "10.1016/s0169-2607(03)00073-7",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Elsevier (Comput Methods Programs Biomed); need PDF"
+      }
+    },
+    {
+      "key": "frohlich2022",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Fröhlich",
+          "given": "Fabian"
+        },
+        {
+          "family": "Sorger",
+          "given": "Peter K."
+        }
+      ],
+      "title": "Fides: Reliable trust-region optimization for parameter estimation of ordinary differential equation models",
+      "container": "PLOS Computational Biology",
+      "year": 2022,
+      "volume": "18",
+      "issue": "7",
+      "pages": "e1010322",
+      "doi": "10.1371/journal.pcbi.1010322",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://journals.plos.org/ploscompbiol/article/file?id=10.1371/journal.pcbi.1010322&type=printable"
+        }
+      }
+    },
+    {
+      "key": "gabay1982",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Gabay",
+          "given": "D."
+        }
+      ],
+      "title": "Minimizing a differentiable function over a differential manifold",
+      "container": "Journal of Optimization Theory and Applications",
+      "year": 1982,
+      "volume": "37",
+      "issue": "2",
+      "pages": "177-219",
+      "doi": "10.1007/BF00934767",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Springer; need PDF"
+      }
+    },
+    {
+      "key": "gastonguay2011",
+      "type": "abstract",
+      "authors": [
+        {
+          "family": "Gastonguay",
+          "given": "Marc R."
+        }
+      ],
+      "title": "Full Covariate Models as an Alternative to Methods Relying on Statistical Significance for Inferences about Covariate Effects: A Review of Methodology and 42 Case Studies",
+      "container": "PAGE 20 (2011) Abstr 2229",
+      "year": 2011,
+      "url": "https://www.page-meeting.org/?abstract=2229",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "page_abstract",
+          "url": "https://www.page-meeting.org/?abstract=2229"
+        }
+      }
+    },
+    {
+      "key": "gelman1992",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Gelman",
+          "given": "Andrew"
+        },
+        {
+          "family": "Rubin",
+          "given": "Donald B."
+        }
+      ],
+      "title": "Inference from Iterative Simulation Using Multiple Sequences",
+      "container": "Statistical Science",
+      "year": 1992,
+      "volume": "7",
+      "issue": "4",
+      "pages": "457-472",
+      "doi": "10.1214/ss/1177011136",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "author_copy_scan_page_1",
+          "url": "http://www.stat.columbia.edu/~gelman/research/published/itsim.pdf"
+        }
+      }
+    },
+    {
+      "key": "gelman1996",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Gelman",
+          "given": "Andrew"
+        },
+        {
+          "family": "Meng",
+          "given": "Xiao-Li"
+        },
+        {
+          "family": "Stern",
+          "given": "Hal"
+        }
+      ],
+      "title": "Posterior predictive assessment of model fitness via realized discrepancies",
+      "container": "Statistica Sinica",
+      "year": 1996,
+      "volume": "6",
+      "issue": "4",
+      "pages": "733-807",
+      "url": "https://www3.stat.sinica.edu.tw/statistica/j6n4/j6n41/j6n41.htm",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "author_copy",
+          "url": "http://www.stat.columbia.edu/~gelman/research/published/A6n41.pdf"
+        }
+      }
+    },
+    {
+      "key": "gelman2006",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Gelman",
+          "given": "Andrew"
+        }
+      ],
+      "title": "Prior distributions for variance parameters in hierarchical models (comment on article by Browne and Draper)",
+      "container": "Bayesian Analysis",
+      "year": 2006,
+      "volume": "1",
+      "issue": "3",
+      "pages": "515-534",
+      "doi": "10.1214/06-BA117A",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "author_copy",
+          "url": "http://www.stat.columbia.edu/~gelman/research/published/taumain.pdf"
+        }
+      }
+    },
+    {
+      "key": "geyer1992",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Geyer",
+          "given": "Charles J."
+        }
+      ],
+      "title": "Practical Markov Chain Monte Carlo",
+      "container": "Statistical Science",
+      "year": 1992,
+      "volume": "7",
+      "issue": "4",
+      "pages": "473-483",
+      "doi": "10.1214/ss/1177011137",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://api.crossref.org/works/10.1214/ss/1177011137"
+        }
+      }
+    },
+    {
+      "key": "gisleskog2002",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Gisleskog",
+          "given": "Per O."
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        },
+        {
+          "family": "Beal",
+          "given": "Stuart L."
+        }
+      ],
+      "title": "Use of Prior Information to Stabilize a Population Data Analysis",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics",
+      "year": 2002,
+      "volume": "29",
+      "issue": "5-6",
+      "pages": "473-505",
+      "doi": "10.1023/a:1022972420004",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID:12795242"
+        }
+      }
+    },
+    {
+      "key": "glorot2010",
+      "type": "proceedings",
+      "authors": [
+        {
+          "family": "Glorot",
+          "given": "Xavier"
+        },
+        {
+          "family": "Bengio",
+          "given": "Yoshua"
+        }
+      ],
+      "title": "Understanding the difficulty of training deep feedforward neural networks",
+      "container": "Proceedings of the Thirteenth International Conference on Artificial Intelligence and Statistics (PMLR 9)",
+      "year": 2010,
+      "volume": "9",
+      "pages": "249-256",
+      "url": "https://proceedings.mlr.press/v9/glorot10a.html",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://proceedings.mlr.press/v9/glorot10a/glorot10a.pdf"
+        }
+      }
+    },
+    {
+      "key": "goldfarb1970",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Goldfarb",
+          "given": "Donald"
+        }
+      ],
+      "title": "A family of variable-metric methods derived by variational means",
+      "container": "Mathematics of Computation",
+      "year": 1970,
+      "volume": "24",
+      "issue": "109",
+      "pages": "23-26",
+      "doi": "10.1090/S0025-5718-1970-0258249-6",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://api.crossref.org/works/10.1090/S0025-5718-1970-0258249-6"
+        }
+      }
+    },
+    {
+      "key": "golub1969",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Golub",
+          "given": "Gene H."
+        },
+        {
+          "family": "Welsch",
+          "given": "John H."
+        }
+      ],
+      "title": "Calculation of Gauss quadrature rules",
+      "container": "Mathematics of Computation",
+      "year": 1969,
+      "volume": "23",
+      "issue": "106",
+      "pages": "221-230",
+      "doi": "10.1090/S0025-5718-69-99647-1",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article (note a copy of the AMS publisher PDF (the article is free at AMS, bronze OA, but ams.org returned a bot challenge); text matches the Crossref-deposited abstract)",
+          "url": "https://csclub.uwaterloo.ca/~pbarfuss/GolubWelsch.pdf"
+        }
+      }
+    },
+    {
+      "key": "goutis1998",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Goutis",
+          "given": "C"
+        }
+      ],
+      "title": "Model choice in generalised linear models: a Bayesian approach via Kullback-Leibler projections",
+      "container": "Biometrika",
+      "year": 1998,
+      "volume": "85",
+      "issue": "1",
+      "pages": "29-37",
+      "doi": "10.1093/biomet/85.1.29",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Oxford Academic; need PDF"
+      }
+    },
+    {
+      "key": "haem2017",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Haem",
+          "given": "Elham"
+        },
+        {
+          "family": "Harling",
+          "given": "Kajsa"
+        },
+        {
+          "family": "Ayatollahi",
+          "given": "Seyyed Mohammad Taghi"
+        },
+        {
+          "family": "Zare",
+          "given": "Najaf"
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        }
+      ],
+      "title": "Adjusted adaptive Lasso for covariate model-building in nonlinear mixed-effect pharmacokinetic models",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics",
+      "year": 2017,
+      "volume": "44",
+      "issue": "1",
+      "pages": "55-66",
+      "doi": "10.1007/s10928-017-9504-6",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "pubmed_abstract",
+          "url": "https://europepmc.org/article/MED/28144841"
+        }
+      }
+    },
+    {
+      "key": "hairer1996",
+      "type": "book",
+      "authors": [
+        {
+          "family": "Hairer",
+          "given": "Ernst"
+        },
+        {
+          "family": "Wanner",
+          "given": "Gerhard"
+        }
+      ],
+      "title": "Solving Ordinary Differential Equations II: Stiff and Differential-Algebraic Problems",
+      "container": "Springer Series in Computational Mathematics",
+      "year": 1996,
+      "doi": "10.1007/978-3-642-05221-7",
+      "isbn": "9783642052200",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "book; no readable page fetched."
+      }
+    },
+    {
+      "key": "hansen2001",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Hansen",
+          "given": "Nikolaus"
+        },
+        {
+          "family": "Ostermeier",
+          "given": "Andreas"
+        }
+      ],
+      "title": "Completely Derandomized Self-Adaptation in Evolution Strategies",
+      "container": "Evolutionary Computation",
+      "year": 2001,
+      "volume": "9",
+      "issue": "2",
+      "pages": "159-195",
+      "doi": "10.1162/106365601750190398",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "author_preprint (note author's copy with errata page)",
+          "url": "http://www.cmap.polytechnique.fr/~nikolaus.hansen/cmaartic.pdf"
+        }
+      }
+    },
+    {
+      "key": "hansen2011",
+      "type": "report",
+      "authors": [
+        {
+          "family": "Hansen",
+          "given": "Nikolaus"
+        }
+      ],
+      "title": "Injecting External Solutions Into CMA-ES",
+      "container": "INRIA Research Report RR-7748 (arXiv:1110.4181 [cs.LG])",
+      "year": 2011,
+      "url": "https://arxiv.org/abs/1110.4181",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "arxiv (title page of the INRIA report read)",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "arxiv_preprint (version v1, 19 Oct 2011)",
+          "url": "https://arxiv.org/pdf/1110.4181"
+        }
+      }
+    },
+    {
+      "key": "hansen2016",
+      "type": "report",
+      "authors": [
+        {
+          "family": "Hansen",
+          "given": "Nikolaus"
+        }
+      ],
+      "title": "The CMA Evolution Strategy: A Tutorial",
+      "container": "arXiv:1604.00772 [cs.LG]",
+      "year": 2016,
+      "url": "https://arxiv.org/abs/1604.00772",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "arxiv",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "arxiv_preprint (version v2, 10 Mar 2023)",
+          "url": "https://arxiv.org/pdf/1604.00772"
+        }
+      }
+    },
+    {
+      "key": "hardy2006",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Hardy",
+          "given": "Michael"
+        }
+      ],
+      "title": "Combinatorics of Partial Derivatives",
+      "container": "The Electronic Journal of Combinatorics",
+      "year": 2006,
+      "volume": "13",
+      "issue": "1",
+      "pages": "R1",
+      "doi": "10.37236/1027",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "arxiv_preprint_v1 (math/0601149)",
+          "url": "https://arxiv.org/pdf/math/0601149"
+        }
+      }
+    },
+    {
+      "key": "higham2005",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Higham",
+          "given": "Nicholas J."
+        }
+      ],
+      "title": "The Scaling and Squaring Method for the Matrix Exponential Revisited",
+      "container": "SIAM Journal on Matrix Analysis and Applications",
+      "year": 2005,
+      "volume": "26",
+      "issue": "4",
+      "pages": "1179-1193",
+      "doi": "10.1137/04061101X",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "author_eprint (MIMS EPrint 2006.394, journal layout)",
+          "url": "https://eprints.maths.manchester.ac.uk/634/1/high05e.pdf"
+        }
+      }
+    },
+    {
+      "key": "hmiscrcs",
+      "type": "software",
+      "authors": [
+        {
+          "family": "Hmisc (R package)"
+        }
+      ],
+      "title": "rcspline.eval: Restricted Cubic Spline Design Matrix (R package Hmisc 5.1-3)",
+      "container": "CRAN reference manual",
+      "url": "https://search.r-project.org/CRAN/refmans/Hmisc/html/rcspline.eval.html",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "official_software_documentation",
+          "url": "https://search.r-project.org/CRAN/refmans/Hmisc/html/rcspline.eval.html"
+        }
+      }
+    },
+    {
+      "key": "hoffman2014",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Hoffman",
+          "given": "Matthew D."
+        },
+        {
+          "family": "Gelman",
+          "given": "Andrew"
+        }
+      ],
+      "title": "The No-U-Turn Sampler: Adaptively Setting Path Lengths in Hamiltonian Monte Carlo",
+      "container": "Journal of Machine Learning Research",
+      "year": 2014,
+      "volume": "15",
+      "pages": "1593-1623",
+      "url": "https://www.jmlr.org/papers/v15/hoffman14a.html",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://www.jmlr.org/papers/volume15/hoffman14a/hoffman14a.pdf"
+        }
+      }
+    },
+    {
+      "key": "holford2005",
+      "type": "abstract",
+      "authors": [
+        {
+          "family": "Holford",
+          "given": "Nick"
+        }
+      ],
+      "title": "The Visual Predictive Check – Superiority to Standard Diagnostic (Rorschach) Plots",
+      "container": "PAGE 14 (2005) Abstr 738",
+      "year": 2005,
+      "url": "https://www.page-meeting.org/?abstract=738",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "page_abstract",
+          "url": "https://www.page-meeting.org/?abstract=738"
+        }
+      }
+    },
+    {
+      "key": "holland1992",
+      "type": "book",
+      "authors": [
+        {
+          "family": "Holland",
+          "given": "John H."
+        }
+      ],
+      "title": "Adaptation in Natural and Artificial Systems",
+      "year": 1992,
+      "publisher": "The MIT Press",
+      "doi": "10.7551/mitpress/1090.001.0001",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "book (MIT Press 1992 edition; first published 1975); text not openly readable; need pages"
+      }
+    },
+    {
+      "key": "hooker2007",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Hooker",
+          "given": "Andrew C."
+        },
+        {
+          "family": "Staatz",
+          "given": "Christine E."
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        }
+      ],
+      "title": "Conditional Weighted Residuals (CWRES): A Model Diagnostic for the FOCE Method",
+      "container": "Pharmaceutical Research",
+      "year": 2007,
+      "volume": "24",
+      "issue": "12",
+      "pages": "2187-2197",
+      "doi": "10.1007/s11095-007-9361-x",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract_only",
+          "url": "https://link.springer.com/article/10.1007/s11095-007-9361-x"
+        },
+        "pending_reason": "abstract read; full text paywalled (Springer); need PDF for the formula"
+      }
+    },
+    {
+      "key": "hooker2014",
+      "type": "software",
+      "authors": [
+        {
+          "family": "Hooker",
+          "given": "Andrew C."
+        },
+        {
+          "family": "Foracchia",
+          "given": "Marco"
+        },
+        {
+          "family": "Ueckert",
+          "given": "Sebastian"
+        },
+        {
+          "family": "Nyberg",
+          "given": "Joakim"
+        }
+      ],
+      "title": "PopED: Population (and Individual) Optimal Experimental Design",
+      "container": "CRAN: Contributed Packages",
+      "year": 2014,
+      "publisher": "The R Foundation",
+      "doi": "10.32614/cran.package.poped",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "software_documentation",
+          "url": "https://github.com/andrewhooker/PopED/blob/master/R/evaluate.fim.R and R/mf3.R (GitHub master, DESCRIPTION version 0.7.0.9002, read 2026-12-18)"
+        }
+      }
+    },
+    {
+      "key": "huang2015",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Huang",
+          "given": "Wen"
+        },
+        {
+          "family": "Gallivan",
+          "given": "K. A."
+        },
+        {
+          "family": "Absil",
+          "given": "P.-A."
+        }
+      ],
+      "title": "A Broyden Class of Quasi-Newton Methods for Riemannian Optimization",
+      "container": "SIAM Journal on Optimization",
+      "year": 2015,
+      "volume": "25",
+      "issue": "3",
+      "pages": "1660-1685",
+      "doi": "10.1137/140955483",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "author_preprint (note FSU Mathematics tech. report FSU15-04)",
+          "url": "http://www.math.fsu.edu/%7Ealuffi/archive/paper488.pdf"
+        }
+      }
+    },
+    {
+      "key": "hyndman1996",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Hyndman",
+          "given": "Rob J."
+        },
+        {
+          "family": "Fan",
+          "given": "Yanan"
+        }
+      ],
+      "title": "Sample Quantiles in Statistical Packages",
+      "container": "The American Statistician",
+      "year": 1996,
+      "volume": "50",
+      "issue": "4",
+      "pages": "361-365",
+      "doi": "10.1080/00031305.1996.10473566",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "author_hosted_published_version_scan",
+          "url": "https://robjhyndman.com/papers/sample_quantiles.pdf"
+        }
+      }
+    },
+    {
+      "key": "ibrahim2024",
+      "type": "abstract",
+      "authors": [
+        {
+          "family": "Ibrahim",
+          "given": "Moustafa M. A."
+        },
+        {
+          "family": "Jonsson",
+          "given": "Niclas"
+        },
+        {
+          "family": "Bergstrand",
+          "given": "Martin"
+        }
+      ],
+      "title": "The reference corrected VPC – A more intuitive model diagnostic",
+      "container": "PAGE 32 (2024) Abstr 11053",
+      "year": 2024,
+      "url": "https://www.page-meeting.org/?abstract=11053",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "page_abstract",
+          "url": "https://www.page-meeting.org/Abstracts/the-reference-corrected-vpc-a-more-intuitive-model-diagnostic/"
+        }
+      }
+    },
+    {
+      "key": "ibrahim2025",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Ibrahim",
+          "given": "Moustafa M. A."
+        },
+        {
+          "family": "Jonsson",
+          "given": "E. Niclas"
+        },
+        {
+          "family": "Bergstrand",
+          "given": "Martin"
+        }
+      ],
+      "title": "The Reference-Corrected Visual Predictive Check: A More Intuitive Diagnostic for Non-Linear Mixed Effects Models",
+      "container": "The AAPS Journal",
+      "year": 2025,
+      "volume": "27",
+      "issue": "4",
+      "pages": "86",
+      "doi": "10.1208/s12248-025-01065-2",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://link.springer.com/content/pdf/10.1208/s12248-025-01065-2.pdf"
+        }
+      }
+    },
+    {
+      "key": "jamsen2018",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Jamsen",
+          "given": "Kris M."
+        },
+        {
+          "family": "Patel",
+          "given": "Kashyap"
+        },
+        {
+          "family": "Nieforth",
+          "given": "Keith"
+        },
+        {
+          "family": "Kirkpatrick",
+          "given": "Carl M. J."
+        }
+      ],
+      "title": "A Regression Approach to Visual Predictive Checks for Population Pharmacometric Models",
+      "container": "CPT: Pharmacometrics & Systems Pharmacology",
+      "year": 2018,
+      "volume": "7",
+      "issue": "10",
+      "pages": "678-686",
+      "doi": "10.1002/psp4.12319",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC6202468/fullTextXML"
+        }
+      }
+    },
+    {
+      "key": "jansen1999",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Jansen",
+          "given": "Michiel J.W."
+        }
+      ],
+      "title": "Analysis of variance designs for model output",
+      "container": "Computer Physics Communications",
+      "year": 1999,
+      "volume": "117",
+      "issue": "1-2",
+      "pages": "35-43",
+      "publisher": "Elsevier BV",
+      "doi": "10.1016/s0010-4655(98)00154-4",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Elsevier (Comput Phys Commun); need PDF"
+      }
+    },
+    {
+      "key": "joe2008",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Joe",
+          "given": "Stephen"
+        },
+        {
+          "family": "Kuo",
+          "given": "Frances Y."
+        }
+      ],
+      "title": "Constructing Sobol Sequences with Better Two-Dimensional Projections",
+      "container": "SIAM Journal on Scientific Computing",
+      "year": 2008,
+      "volume": "30",
+      "issue": "5",
+      "pages": "2635-2654",
+      "doi": "10.1137/070709359",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_repository_copy",
+          "url": "https://researchcommons.waikato.ac.nz/server/api/core/bitstreams/39d91cdf-5a87-4f4a-a5cb-9066c15beea9/content"
+        }
+      }
+    },
+    {
+      "key": "johnston2024",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Johnston",
+          "given": "Curtis K."
+        },
+        {
+          "family": "Waterhouse",
+          "given": "Timothy"
+        },
+        {
+          "family": "Wiens",
+          "given": "Matthew"
+        },
+        {
+          "family": "Mondick",
+          "given": "John"
+        },
+        {
+          "family": "French",
+          "given": "Jonathan"
+        },
+        {
+          "family": "Gillespie",
+          "given": "William R."
+        }
+      ],
+      "title": "Bayesian estimation in NONMEM",
+      "container": "CPT: Pharmacometrics & Systems Pharmacology",
+      "year": 2024,
+      "volume": "13",
+      "issue": "2",
+      "pages": "192-207",
+      "doi": "10.1002/psp4.13088",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10864934/"
+        }
+      }
+    },
+    {
+      "key": "jones2009",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Jones",
+          "given": "M. C."
+        },
+        {
+          "family": "Pewsey",
+          "given": "A."
+        }
+      ],
+      "title": "Sinh-arcsinh distributions",
+      "container": "Biometrika",
+      "year": 2009,
+      "volume": "96",
+      "issue": "4",
+      "pages": "761-780",
+      "doi": "10.1093/biomet/asp053",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "accepted manuscript at https://oro.open.ac.uk/22510/1/sinhasinh.pdf returned 403 to automated fetch; need PDF"
+      }
+    },
+    {
+      "key": "jonsson1998",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Jonsson",
+          "given": "E. Niclas"
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        }
+      ],
+      "title": "Automated Covariate Model Building Within NONMEM",
+      "container": "Pharmaceutical Research",
+      "year": 1998,
+      "volume": "15",
+      "issue": "9",
+      "pages": "1463-1468",
+      "doi": "10.1023/a:1011970125687",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "pubmed_abstract",
+          "url": "https://europepmc.org/article/MED/9755901"
+        }
+      }
+    },
+    {
+      "key": "jorgensen2018",
+      "type": "preprint",
+      "authors": [
+        {
+          "family": "Jørgensen",
+          "given": "John Bagterp"
+        },
+        {
+          "family": "Kristensen",
+          "given": "Morten Rode"
+        },
+        {
+          "family": "Thomsen",
+          "given": "Per Grove"
+        }
+      ],
+      "title": "A family of ESDIRK integration methods",
+      "container": "arXiv",
+      "year": 2018,
+      "url": "https://arxiv.org/abs/1803.01613",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "arxiv_preprint_v1",
+          "url": "https://arxiv.org/pdf/1803.01613v1"
+        }
+      }
+    },
+    {
+      "key": "kaplan1958",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Kaplan",
+          "given": "E. L."
+        },
+        {
+          "family": "Meier",
+          "given": "Paul"
+        }
+      ],
+      "title": "Nonparametric Estimation from Incomplete Observations",
+      "container": "Journal of the American Statistical Association",
+      "year": 1958,
+      "volume": "53",
+      "issue": "282",
+      "pages": "457-481",
+      "doi": "10.1080/01621459.1958.10501452",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Taylor & Francis; need PDF"
+      }
+    },
+    {
+      "key": "karlsson2008",
+      "type": "abstract",
+      "authors": [
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        },
+        {
+          "family": "Holford",
+          "given": "Nick"
+        }
+      ],
+      "title": "A Tutorial on Visual Predictive Checks",
+      "container": "PAGE 17 (2008) Abstr 1434",
+      "year": 2008,
+      "url": "https://www.page-meeting.org/?abstract=1434",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "page_abstract",
+          "url": "https://www.page-meeting.org/?abstract=1434 (and tutorial PDF https://www.page-meeting.org/wp-content/uploads/pdf_abstracts/8694-Karlsson_Holford_VPC_Tutorial_hires.pdf)"
+        }
+      }
+    },
+    {
+      "key": "karlsson2012",
+      "type": "abstract",
+      "authors": [
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        }
+      ],
+      "title": "A full model approach based on the covariance matrix of parameters and covariates",
+      "container": "PAGE 21 (2012), Abstract 2455, Venice, Italy",
+      "year": 2012,
+      "url": "https://www.page-meeting.org/?abstract=2455",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "page_abstract",
+          "url": "https://www.page-meeting.org/?abstract=2455"
+        }
+      }
+    },
+    {
+      "key": "keil2014",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Keil",
+          "given": "Alexander P."
+        },
+        {
+          "family": "Edwards",
+          "given": "Jessie K."
+        },
+        {
+          "family": "Richardson",
+          "given": "David B."
+        },
+        {
+          "family": "Naimi",
+          "given": "Ashley I."
+        },
+        {
+          "family": "Cole",
+          "given": "Stephen R."
+        }
+      ],
+      "title": "The Parametric g-Formula for Time-to-event Data",
+      "container": "Epidemiology",
+      "year": 2014,
+      "volume": "25",
+      "issue": "6",
+      "pages": "889-897",
+      "doi": "10.1097/ede.0000000000000160",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "pmc_author_manuscript",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4310506/"
+        }
+      }
+    },
+    {
+      "key": "kent1982",
+      "type": "article",
+      "authors": [
+        {
+          "family": "KENT",
+          "given": "JOHN T."
+        }
+      ],
+      "title": "Robust properties of likelihood ratio tests",
+      "container": "Biometrika",
+      "year": 1982,
+      "volume": "69",
+      "issue": "1",
+      "pages": "19-27",
+      "publisher": "Oxford University Press (OUP)",
+      "doi": "10.1093/biomet/69.1.19",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: OUP/JSTOR (Biometrika); need PDF"
+      }
+    },
+    {
+      "key": "koenker1994",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Koenker",
+          "given": "Roger"
+        },
+        {
+          "family": "Ng",
+          "given": "Pin"
+        },
+        {
+          "family": "Portnoy",
+          "given": "Stephen"
+        }
+      ],
+      "title": "Quantile smoothing splines",
+      "container": "Biometrika",
+      "year": 1994,
+      "volume": "81",
+      "issue": "4",
+      "pages": "673-680",
+      "doi": "10.1093/biomet/81.4.673",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "OA copy listed by OpenAlex (https://www.ideals.illinois.edu/items/30305/bitstreams/101354/data.pdf) returned 403 to automated fetch; need PDF"
+      }
+    },
+    {
+      "key": "krzyzanski2026",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Krzyzanski",
+          "given": "Wojciech"
+        }
+      ],
+      "title": "Cohort population analysis of sparse data: Dexamethasone pharmacokinetics in mother and fetus based on blood sampling at birth",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics",
+      "year": 2026,
+      "volume": "53",
+      "issue": "5",
+      "pages": "36",
+      "doi": "10.1007/s10928-026-10048-5",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://link.springer.com/content/pdf/10.1007/s10928-026-10048-5.pdf (CC BY 4.0)"
+        }
+      }
+    },
+    {
+      "key": "kucherenko2017",
+      "type": "chapter",
+      "authors": [
+        {
+          "family": "Kucherenko",
+          "given": "Sergey"
+        },
+        {
+          "family": "Iooss",
+          "given": "Bertrand"
+        }
+      ],
+      "title": "Derivative-Based Global Sensitivity Measures",
+      "container": "Handbook of Uncertainty Quantification",
+      "year": 2017,
+      "pages": "1241-1263",
+      "publisher": "Springer International Publishing",
+      "doi": "10.1007/978-3-319-12385-1_36",
+      "isbn": "['9783319123844', '9783319123851']",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "arxiv_preprint",
+          "url": "https://arxiv.org/abs/1412.2619v3 (v3, 22 Jul 2015; arXiv records DOI 10.1007/978-3-319-11259-6_36-1, the online-first version of this chapter)"
+        }
+      }
+    },
+    {
+      "key": "kuhn2004",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Kuhn",
+          "given": "Estelle"
+        },
+        {
+          "family": "Lavielle",
+          "given": "Marc"
+        }
+      ],
+      "title": "Coupling a stochastic approximation version of EM with an MCMC procedure",
+      "container": "ESAIM: Probability and Statistics",
+      "year": 2004,
+      "volume": "8",
+      "pages": "115-131",
+      "doi": "10.1051/ps:2004007",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "http://www.numdam.org/item/PS_2004__8__115_0.pdf"
+        }
+      }
+    },
+    {
+      "key": "kuhn2005",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Kuhn",
+          "given": "E."
+        },
+        {
+          "family": "Lavielle",
+          "given": "M."
+        }
+      ],
+      "title": "Maximum likelihood estimation in nonlinear mixed effects models",
+      "container": "Computational Statistics & Data Analysis",
+      "year": 2005,
+      "volume": "49",
+      "issue": "4",
+      "pages": "1020-1038",
+      "doi": "10.1016/j.csda.2004.07.002",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Elsevier; need PDF"
+      }
+    },
+    {
+      "key": "kyung2010",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Kyung",
+          "given": "Minjung"
+        },
+        {
+          "family": "Gill",
+          "given": "Jeff"
+        },
+        {
+          "family": "Ghosh",
+          "given": "Malay"
+        },
+        {
+          "family": "Casella",
+          "given": "George"
+        }
+      ],
+      "title": "Penalized regression, standard errors, and Bayesian lassos",
+      "container": "Bayesian Analysis",
+      "year": 2010,
+      "volume": "5",
+      "issue": "2",
+      "pages": "369-411",
+      "doi": "10.1214/10-BA607",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://api.crossref.org/works/10.1214/10-BA607"
+        }
+      }
+    },
+    {
+      "key": "lacroix2012",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Lacroix",
+          "given": "B. D."
+        },
+        {
+          "family": "Friberg",
+          "given": "L. E."
+        },
+        {
+          "family": "Karlsson",
+          "given": "M. O."
+        }
+      ],
+      "title": "Evaluation of IPPSE, an alternative method for sequential population PKPD analysis",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics",
+      "year": 2012,
+      "volume": "39",
+      "issue": "2",
+      "pages": "177-193",
+      "doi": "10.1007/s10928-012-9240-x",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1007/s10928-012-9240-x%22&resultType=core&format=json"
+        }
+      }
+    },
+    {
+      "key": "laplace1986",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Laplace",
+          "given": "Pierre Simon"
+        }
+      ],
+      "title": "Memoir on the Probability of the Causes of Events",
+      "container": "Statistical Science",
+      "year": 1986,
+      "volume": "1",
+      "issue": "3",
+      "pages": "364-378",
+      "doi": "10.1214/ss/1177013621",
+      "url": "https://projecteuclid.org/journals/statistical-science/volume-1/issue-3/Memoir-on-the-Probability-of-the-Causes-of-Events/10.1214/ss/1177013621.full",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "OA (bronze) at Project Euclid but the automated fetch got a bot challenge; read in a browser. Stigler's English translation of Laplace (1774); the companion is Stigler, 'Laplace's 1774 Memoir on Inverse Probability', Statistical Science 1(3), DOI 10.1214/ss/1177013620."
+      }
+    },
+    {
+      "key": "leary2001",
+      "type": "proceedings",
+      "authors": [
+        {
+          "family": "Leary",
+          "given": "R."
+        },
+        {
+          "family": "Jelliffe",
+          "given": "R."
+        },
+        {
+          "family": "Schumitzky",
+          "given": "A."
+        },
+        {
+          "family": "Van Guilder",
+          "given": "M."
+        }
+      ],
+      "title": "An adaptive grid non-parametric approach to pharmacokinetic and dynamic (PK/PD) population models",
+      "container": "Proceedings 14th IEEE Symposium on Computer-Based Medical Systems. CBMS 2001",
+      "year": 2001,
+      "pages": "389-394",
+      "doi": "10.1109/cbms.2001.941750",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: IEEE Xplore; need PDF"
+      }
+    },
+    {
+      "key": "lee2014",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Lee",
+          "given": "Jason D."
+        },
+        {
+          "family": "Sun",
+          "given": "Yuekai"
+        },
+        {
+          "family": "Saunders",
+          "given": "Michael A."
+        }
+      ],
+      "title": "Proximal Newton-Type Methods for Minimizing Composite Functions",
+      "container": "SIAM Journal on Optimization",
+      "year": 2014,
+      "volume": "24",
+      "issue": "3",
+      "pages": "1420-1443",
+      "doi": "10.1137/130921428",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "arxiv_preprint (version v13, 17 Mar 2014)",
+          "url": "https://arxiv.org/pdf/1206.1623"
+        }
+      }
+    },
+    {
+      "key": "lee2026",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Lee",
+          "given": "Dongjin"
+        },
+        {
+          "family": "Lin",
+          "given": "Chih‐Wei"
+        }
+      ],
+      "title": "Application of Population‐Based Meta‐Heuristic Algorithms for Robust Initialization in Mechanistic Pharmacometric Modeling",
+      "container": "CPT: Pharmacometrics & Systems Pharmacology",
+      "year": 2026,
+      "volume": "15",
+      "issue": "8",
+      "pages": "e70301",
+      "doi": "10.1002/psp4.70301",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13385219/fullTextXML"
+        }
+      }
+    },
+    {
+      "key": "leroux2022",
+      "type": "software",
+      "authors": [
+        {
+          "family": "Leroux",
+          "given": "Romain"
+        }
+      ],
+      "title": "PFIM: Population Fisher Information Matrix",
+      "container": "CRAN: Contributed Packages",
+      "year": 2022,
+      "publisher": "The R Foundation",
+      "doi": "10.32614/cran.package.pfim",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "software_documentation",
+          "url": "https://cran.r-project.org/web/packages/PFIM/refman/PFIM.html (PFIM 8.0.1 reference manual, read 2026-12-18)"
+        }
+      }
+    },
+    {
+      "key": "lindsay1983",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Lindsay",
+          "given": "Bruce G."
+        }
+      ],
+      "title": "The geometry of mixture likelihoods: a general theory",
+      "container": "The Annals of Statistics",
+      "year": 1983,
+      "volume": "11",
+      "issue": "1",
+      "pages": "86-94",
+      "doi": "10.1214/aos/1176346059",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://api.crossref.org/works/10.1214/aos/1176346059"
+        }
+      }
+    },
+    {
+      "key": "lindstrom1990",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Lindstrom",
+          "given": "Mary J."
+        },
+        {
+          "family": "Bates",
+          "given": "Douglas M."
+        }
+      ],
+      "title": "Nonlinear Mixed Effects Models for Repeated Measures Data",
+      "container": "Biometrics",
+      "year": 1990,
+      "volume": "46",
+      "issue": "3",
+      "pages": "673-687",
+      "doi": "10.2307/2532087",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract_page",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/2242409/"
+        },
+        "pending_reason": "abstract read (PubMed) but it does not state the conditional linearization; paywalled: JSTOR/Wiley; need PDF. Crossref gives only the first page (673); 673-687 is from PubMed."
+      }
+    },
+    {
+      "key": "liu1989",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Liu",
+          "given": "Dong C."
+        },
+        {
+          "family": "Nocedal",
+          "given": "Jorge"
+        }
+      ],
+      "title": "On the limited memory BFGS method for large scale optimization",
+      "container": "Mathematical Programming",
+      "year": 1989,
+      "volume": "45",
+      "issue": "1-3",
+      "pages": "503-528",
+      "doi": "10.1007/BF01589116",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "author_preprint (note Northwestern EECS report version ('this paper has appeared in Mathematical Programming 45 (1989)'); page numbers are the report's)",
+          "url": "https://users.iems.northwestern.edu/~nocedal/PDFfiles/limited-memory.pdf"
+        }
+      }
+    },
+    {
+      "key": "liu1994",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Liu",
+          "given": "Qing"
+        },
+        {
+          "family": "Pierce",
+          "given": "Donald A."
+        }
+      ],
+      "title": "A note on Gauss—Hermite quadrature",
+      "container": "Biometrika",
+      "year": 1994,
+      "volume": "81",
+      "issue": "3",
+      "pages": "624-629",
+      "doi": "10.1093/biomet/81.3.624",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract_page",
+          "url": "https://academic.oup.com/biomet/article-abstract/81/3/624/256643"
+        },
+        "pending_reason": "abstract read only through a summarizing web fetch; needs a direct read of the text"
+      }
+    },
+    {
+      "key": "louis1982",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Louis",
+          "given": "Thomas A."
+        }
+      ],
+      "title": "Finding the observed information matrix when using the EM algorithm",
+      "container": "Journal of the Royal Statistical Society Series B: Statistical Methodology",
+      "year": 1982,
+      "volume": "44",
+      "issue": "2",
+      "pages": "226-233",
+      "doi": "10.1111/j.2517-6161.1982.tb01203.x",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://api.crossref.org/works/10.1111/j.2517-6161.1982.tb01203.x"
+        }
+      }
+    },
+    {
+      "key": "macdonald2008",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Macdonald",
+          "given": "Iona"
+        },
+        {
+          "family": "Staatz",
+          "given": "Christine E"
+        },
+        {
+          "family": "Jelliffe",
+          "given": "Roger W"
+        },
+        {
+          "family": "Thomson",
+          "given": "Alison H"
+        }
+      ],
+      "title": "Evaluation and comparison of simple multiple model, richer data multiple model, and sequential interacting multiple model (IMM) Bayesian analyses of gentamicin and vancomycin data collected from patients undergoing cardiothoracic surgery",
+      "container": "Therapeutic Drug Monitoring",
+      "year": 2008,
+      "volume": "30",
+      "issue": "1",
+      "pages": "67-74",
+      "doi": "10.1097/ftd.0b013e318161a38c",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/18223465/ (via NCBI efetch)"
+        }
+      }
+    },
+    {
+      "key": "mallet1986",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Mallet",
+          "given": "A."
+        }
+      ],
+      "title": "A maximum likelihood estimation method for random coefficient regression models",
+      "container": "Biometrika",
+      "year": 1986,
+      "volume": "73",
+      "issue": "3",
+      "pages": "645-656",
+      "doi": "10.1093/biomet/73.3.645",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Oxford University Press/JSTOR; need PDF"
+      }
+    },
+    {
+      "key": "massart1990",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Massart",
+          "given": "P."
+        }
+      ],
+      "title": "The Tight Constant in the Dvoretzky-Kiefer-Wolfowitz Inequality",
+      "container": "The Annals of Probability",
+      "year": 1990,
+      "volume": "18",
+      "issue": "3",
+      "pages": "1269-1283",
+      "publisher": "Institute of Mathematical Statistics",
+      "doi": "10.1214/aop/1176990746",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "open access on Project Euclid, but the site refused automated fetch (Incapsula challenge / HTTP 403); need PDF"
+      }
+    },
+    {
+      "key": "meng1993",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Meng",
+          "given": "Xiao-Li"
+        },
+        {
+          "family": "Rubin",
+          "given": "Donald B."
+        }
+      ],
+      "title": "Maximum likelihood estimation via the ECM algorithm: A general framework",
+      "container": "Biometrika",
+      "year": 1993,
+      "volume": "80",
+      "issue": "2",
+      "pages": "267-278",
+      "doi": "10.1093/biomet/80.2.267",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract_page",
+          "url": "https://academic.oup.com/biomet/article-lookup/doi/10.1093/biomet/80.2.267"
+        },
+        "pending_reason": "abstract read only through a summarizing web fetch; needs a direct read of the text"
+      }
+    },
+    {
+      "key": "mentre1997",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Mentre",
+          "given": "F"
+        }
+      ],
+      "title": "Optimal design in random-effects regression models",
+      "container": "Biometrika",
+      "year": 1997,
+      "volume": "84",
+      "issue": "2",
+      "pages": "429-442",
+      "publisher": "Oxford University Press (OUP)",
+      "doi": "10.1093/biomet/84.2.429",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: OUP (Biometrika); no OA copy found (CiteSeerX link 404); need PDF"
+      }
+    },
+    {
+      "key": "moler2003",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Moler",
+          "given": "Cleve"
+        },
+        {
+          "family": "Van Loan",
+          "given": "Charles"
+        }
+      ],
+      "title": "Nineteen Dubious Ways to Compute the Exponential of a Matrix, Twenty-Five Years Later",
+      "container": "SIAM Review",
+      "year": 2003,
+      "volume": "45",
+      "issue": "1",
+      "pages": "3-49",
+      "doi": "10.1137/S00361445024180",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: SIAM; need PDF."
+      }
+    },
+    {
+      "key": "monolix2024",
+      "type": "software",
+      "authors": [
+        {
+          "family": "MonolixSuite"
+        }
+      ],
+      "title": "Automatic covariate model building (Monolix 2024R1 documentation)",
+      "container": "MonolixSuite Documentation",
+      "year": 2024,
+      "url": "https://monolixsuite.slp-software.com/monolix/2024R1/automatic-covariate-model-building",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "official_software_documentation",
+          "url": "https://monolixsuite.slp-software.com/monolix/2024R1/automatic-covariate-model-building"
+        }
+      }
+    },
+    {
+      "key": "neely2012",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Neely",
+          "given": "Michael N."
+        },
+        {
+          "family": "van Guilder",
+          "given": "Michael G."
+        },
+        {
+          "family": "Yamada",
+          "given": "Walter M."
+        },
+        {
+          "family": "Schumitzky",
+          "given": "Alan"
+        },
+        {
+          "family": "Jelliffe",
+          "given": "Roger W."
+        }
+      ],
+      "title": "Accurate detection of outliers and subpopulations with Pmetrics, a nonparametric and parametric pharmacometric modeling and simulation package for R",
+      "container": "Therapeutic Drug Monitoring",
+      "year": 2012,
+      "volume": "34",
+      "issue": "4",
+      "pages": "467-476",
+      "doi": "10.1097/ftd.0b013e31825c4ba6",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "author_manuscript",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3394880/ (full text via NCBI efetch)"
+        }
+      }
+    },
+    {
+      "key": "niebecker2013",
+      "type": "abstract",
+      "authors": [
+        {
+          "family": "Niebecker",
+          "given": "Ronald"
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        }
+      ],
+      "title": "Are datasets for NLME models large enough for a bootstrap to provide reliable parameter uncertainty distributions?",
+      "container": "PAGE 22 (2013) Abstr 2899",
+      "year": 2013,
+      "url": "https://www.page-meeting.org/?abstract=2899",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "page_abstract",
+          "url": "https://www.page-meeting.org/?abstract=2899"
+        }
+      }
+    },
+    {
+      "key": "nmhelpnwpri",
+      "type": "software",
+      "authors": [
+        {
+          "family": "ICON plc"
+        }
+      ],
+      "title": "NONMEM help: NWPRI",
+      "container": "NONMEM online help (third-party mirror)",
+      "url": "https://nmhelp.tingjieguo.com/nwpri",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "software_documentation",
+          "url": "https://nmhelp.tingjieguo.com/nwpri"
+        }
+      }
+    },
+    {
+      "key": "nocedal1980",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Nocedal",
+          "given": "Jorge"
+        }
+      ],
+      "title": "Updating quasi-Newton matrices with limited storage",
+      "container": "Mathematics of Computation",
+      "year": 1980,
+      "volume": "35",
+      "issue": "151",
+      "pages": "773-782",
+      "doi": "10.1090/S0025-5718-1980-0572855-7",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://api.crossref.org/works/10.1090/S0025-5718-1980-0572855-7"
+        }
+      }
+    },
+    {
+      "key": "nocedal2006",
+      "type": "book",
+      "authors": [
+        {
+          "family": "Nocedal",
+          "given": "Jorge"
+        },
+        {
+          "family": "Wright",
+          "given": "Stephen J."
+        }
+      ],
+      "title": "Numerical Optimization",
+      "container": "Springer Series in Operations Research and Financial Engineering",
+      "year": 2006,
+      "doi": "10.1007/978-0-387-40065-5",
+      "isbn": "9780387303031",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Springer book; MANTRA cites its eq. 6.20 for H0 = (s'y/y'y) I; not verified"
+      }
+    },
+    {
+      "key": "nyberg2012",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Nyberg",
+          "given": "Joakim"
+        },
+        {
+          "family": "Ueckert",
+          "given": "Sebastian"
+        },
+        {
+          "family": "Strömberg",
+          "given": "Eric A."
+        },
+        {
+          "family": "Hennig",
+          "given": "Stefanie"
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        },
+        {
+          "family": "Hooker",
+          "given": "Andrew C."
+        }
+      ],
+      "title": "PopED: An extended, parallelized, nonlinear mixed effects models optimal design tool",
+      "container": "Computer Methods and Programs in Biomedicine",
+      "year": 2012,
+      "volume": "108",
+      "issue": "2",
+      "pages": "789-805",
+      "publisher": "Elsevier BV",
+      "doi": "10.1016/j.cmpb.2012.05.005",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Elsevier (Comput Methods Programs Biomed); need PDF"
+      }
+    },
+    {
+      "key": "opnca",
+      "type": "software",
+      "authors": [
+        {
+          "family": "Prybylski",
+          "given": "John"
+        }
+      ],
+      "title": "opnca: Batch Tensor Noncompartmental Pharmacokinetic Analysis in Rust",
+      "doi": "10.5281/zenodo.25209795",
+      "url": "https://github.com/mantra-opnca/opnca",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "software_documentation",
+          "url": "https://github.com/mantra-opnca/opnca (README, via gh api)"
+        }
+      },
+      "year": 2026
+    },
+    {
+      "key": "owen1995",
+      "type": "chapter",
+      "authors": [
+        {
+          "family": "Owen",
+          "given": "Art B."
+        }
+      ],
+      "title": "Randomly Permuted (t,m,s)-Nets and (t, s)-Sequences",
+      "container": "Monte Carlo and Quasi-Monte Carlo Methods in Scientific Computing",
+      "year": 1995,
+      "pages": "299-317",
+      "publisher": "Springer New York",
+      "doi": "10.1007/978-1-4612-2552-2_19",
+      "isbn": "['9780387945774', '9781461225522']",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Springer (Lecture Notes in Statistics 106); need PDF"
+      }
+    },
+    {
+      "key": "owen2023",
+      "type": "book",
+      "authors": [
+        {
+          "family": "Owen",
+          "given": "Art B."
+        }
+      ],
+      "title": "Practical quasi-Monte Carlo integration",
+      "year": 2023,
+      "url": "https://artowen.su.domains/mc/practicalqmc.pdf",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "book_page",
+          "url": "https://artowen.su.domains/mc/practicalqmc.pdf (author-hosted draft dated January 2023, Chapter 17, Section 17.5)"
+        }
+      }
+    },
+    {
+      "key": "park2008",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Park",
+          "given": "Trevor"
+        },
+        {
+          "family": "Casella",
+          "given": "George"
+        }
+      ],
+      "title": "The Bayesian Lasso",
+      "container": "Journal of the American Statistical Association",
+      "year": 2008,
+      "volume": "103",
+      "issue": "482",
+      "pages": "681-686",
+      "doi": "10.1198/016214508000000337",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Taylor & Francis; need PDF"
+      }
+    },
+    {
+      "key": "pharmsol2026",
+      "type": "software",
+      "authors": [
+        {
+          "family": "LAPKB (pharmsol)"
+        }
+      ],
+      "title": "pharmsol (Rust library; source file src/data/error_model.rs)",
+      "container": "GitHub: LAPKB/pharmsol",
+      "year": 2026,
+      "url": "https://github.com/LAPKB/pharmsol/tree/pharmsol-v0.31.0",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "software_documentation (version pharmsol-v0.31.0 (latest release on 2026-12-18; file's last commit 87d41cb5))",
+          "url": "https://github.com/LAPKB/pharmsol/blob/pharmsol-v0.31.0/src/data/error_model.rs"
+        }
+      }
+    },
+    {
+      "key": "piironen2017",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Piironen",
+          "given": "Juho"
+        },
+        {
+          "family": "Vehtari",
+          "given": "Aki"
+        }
+      ],
+      "title": "Sparsity information and regularization in the horseshoe and other shrinkage priors",
+      "container": "Electronic Journal of Statistics",
+      "year": 2017,
+      "volume": "11",
+      "issue": "2",
+      "pages": "5018-5051",
+      "doi": "10.1214/17-EJS1337SI",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "arxiv_preprint",
+          "url": "https://arxiv.org/abs/1707.01694v1"
+        }
+      }
+    },
+    {
+      "key": "piironen2020",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Piironen",
+          "given": "Juho"
+        },
+        {
+          "family": "Paasiniemi",
+          "given": "Markus"
+        },
+        {
+          "family": "Vehtari",
+          "given": "Aki"
+        }
+      ],
+      "title": "Projective inference in high-dimensional problems: Prediction and feature selection",
+      "container": "Electronic Journal of Statistics",
+      "year": 2020,
+      "volume": "14",
+      "issue": "1",
+      "pages": "2155-2197",
+      "doi": "10.1214/20-EJS1711",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "arxiv_preprint",
+          "url": "https://arxiv.org/abs/1810.02406v1"
+        }
+      }
+    },
+    {
+      "key": "pillai2017",
+      "type": "abstract",
+      "authors": [
+        {
+          "family": "Pillai",
+          "given": "Nikhil S"
+        },
+        {
+          "family": "Sherer",
+          "given": "Eric A."
+        },
+        {
+          "family": "Sale",
+          "given": "Mark"
+        },
+        {
+          "family": "Bies",
+          "given": "Rob"
+        }
+      ],
+      "title": "Application of global search methods for parameter estimation in models with poorly defined objective function surfaces",
+      "container": "PAGE 26 (2017) Abstr 7356",
+      "year": 2017,
+      "url": "https://www.page-meeting.org/?abstract=7356",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher (PAGE abstract page)",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "page_abstract",
+          "url": "https://www.page-meeting.org/Abstracts/application-of-global-search-methods-for-parameter-estimation-in-models-with-poorly-defined-objective-function-surfaces/"
+        }
+      }
+    },
+    {
+      "key": "pinheiro1995",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Pinheiro",
+          "given": "José C."
+        },
+        {
+          "family": "Bates",
+          "given": "Douglas M."
+        }
+      ],
+      "title": "Approximations to the Log-Likelihood Function in the Nonlinear Mixed-Effects Model",
+      "container": "Journal of Computational and Graphical Statistics",
+      "year": 1995,
+      "volume": "4",
+      "issue": "1",
+      "pages": "12-35",
+      "doi": "10.1080/10618600.1995.10474663",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Taylor & Francis; need PDF (no abstract readable: publisher 403)"
+      }
+    },
+    {
+      "key": "pknca",
+      "type": "software",
+      "authors": [
+        {
+          "family": "Denney",
+          "given": "Bill"
+        },
+        {
+          "family": "Buckeridge",
+          "given": "Clare"
+        },
+        {
+          "family": "Rodriguez",
+          "given": "Gerardo Jose"
+        }
+      ],
+      "title": "PKNCA: Perform Pharmacokinetic Non-Compartmental Analysis",
+      "container": "CRAN: Contributed Packages",
+      "year": 2015,
+      "doi": "10.32614/cran.package.pknca",
+      "url": "https://humanpred.github.io/pknca/reference/pk.calc.tlast.html",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "software_documentation (version_read 0.12.1.9003 (pkgdown site))",
+          "url": "https://humanpred.github.io/pknca/reference/pk.calc.tlast.html"
+        }
+      }
+    },
+    {
+      "key": "pourzanjani2026",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Pourzanjani",
+          "given": "Arya"
+        },
+        {
+          "family": "Davis",
+          "given": "Casey"
+        }
+      ],
+      "title": "The Regularized Horseshoe for Covariate Selection Improves Convenience and Predictive Performance in Population PK/PD Models",
+      "container": "CPT: Pharmacometrics & Systems Pharmacology",
+      "year": 2026,
+      "volume": "15",
+      "issue": "2",
+      "pages": "e70198",
+      "doi": "10.1002/psp4.70198",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12856065/"
+        }
+      }
+    },
+    {
+      "key": "powell1978",
+      "type": "chapter",
+      "authors": [
+        {
+          "family": "Powell",
+          "given": "M. J. D."
+        }
+      ],
+      "title": "A fast algorithm for nonlinearly constrained optimization calculations",
+      "container": "Numerical Analysis (Lecture Notes in Mathematics)",
+      "year": 1978,
+      "pages": "144-157",
+      "doi": "10.1007/BFb0067703",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Springer; need PDF to confirm that the damped BFGS update MANTRA's code calls 'Powell damping' is stated here, and its locator"
+      }
+    },
+    {
+      "key": "prague2022",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Prague",
+          "given": "Mélanie"
+        },
+        {
+          "family": "Lavielle",
+          "given": "Marc"
+        }
+      ],
+      "title": "SAMBA: A novel method for fast automatic model building in nonlinear mixed‐effects models",
+      "container": "CPT: Pharmacometrics & Systems Pharmacology",
+      "year": 2022,
+      "volume": "11",
+      "issue": "2",
+      "pages": "161-172",
+      "doi": "10.1002/psp4.12742",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8846636/"
+        }
+      }
+    },
+    {
+      "key": "psn2024",
+      "type": "software",
+      "authors": [
+        {
+          "family": "PsN (Perl-speaks-NONMEM)"
+        }
+      ],
+      "title": "SIR user guide, PsN 5.7.2 (revised 2024-06-19)",
+      "container": "PsN (Perl-speaks-NONMEM) documentation, Uppsala University Pharmacometrics",
+      "year": 2024,
+      "url": "https://github.com/UUPharmacometrics/PsN/releases/download/v5.7.2/sir_userguide.pdf",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "software_documentation",
+          "url": "https://github.com/UUPharmacometrics/PsN/releases/download/v5.7.2/sir_userguide.pdf (linked from https://uupharmacometrics.github.io/PsN/docs.html)"
+        }
+      }
+    },
+    {
+      "key": "psnlasso",
+      "type": "software",
+      "authors": [
+        {
+          "family": "PsN (Perl-speaks-NONMEM)"
+        }
+      ],
+      "title": "lasso user guide, PsN 5.7.2",
+      "container": "Perl-speaks-NONMEM (PsN) documentation",
+      "url": "https://github.com/UUPharmacometrics/PsN/releases/download/v5.7.2/lasso_userguide.pdf",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "official_software_documentation",
+          "url": "https://github.com/UUPharmacometrics/PsN/releases/download/v5.7.2/lasso_userguide.pdf"
+        }
+      }
+    },
+    {
+      "key": "psnscm2020",
+      "type": "software",
+      "authors": [
+        {
+          "family": "PsN (Perl-speaks-NONMEM)"
+        }
+      ],
+      "title": "SCM user guide, PsN 5.7.2 (revised 2019-10-15)",
+      "container": "Perl-speaks-NONMEM (PsN) documentation",
+      "url": "https://github.com/UUPharmacometrics/PsN/releases/download/v5.7.2/scm_userguide.pdf",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "official_software_documentation",
+          "url": "https://github.com/UUPharmacometrics/PsN/releases/download/v5.7.2/scm_userguide.pdf"
+        }
+      },
+      "year": 2019
+    },
+    {
+      "key": "psnscmplus2020",
+      "type": "software",
+      "authors": [
+        {
+          "family": "PsN (Perl-speaks-NONMEM)"
+        }
+      ],
+      "title": "scmplus user guide, PsN 5.7.2 (revised 2020-09-15)",
+      "container": "Perl-speaks-NONMEM (PsN) documentation",
+      "year": 2020,
+      "url": "https://github.com/UUPharmacometrics/PsN/releases/download/v5.7.2/scmplus_userguide.pdf",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "official_software_documentation",
+          "url": "https://github.com/UUPharmacometrics/PsN/releases/download/v5.7.2/scmplus_userguide.pdf"
+        }
+      }
+    },
+    {
+      "key": "pukelsheim1992",
+      "type": "article",
+      "authors": [
+        {
+          "family": "PUKELSHEIM",
+          "given": "FRIEDRICH"
+        },
+        {
+          "family": "RIEDER",
+          "given": "SABINE"
+        }
+      ],
+      "title": "Efficient rounding of approximate designs",
+      "container": "Biometrika",
+      "year": 1992,
+      "volume": "79",
+      "issue": "4",
+      "pages": "763-770",
+      "publisher": "Oxford University Press (OUP)",
+      "doi": "10.1093/biomet/79.4.763",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: OUP/JSTOR (Biometrika); an author-deposited copy is listed at opus.bibliothek.uni-augsburg.de (OPUS 18219) but the host timed out; need PDF"
+      }
+    },
+    {
+      "key": "quantreg",
+      "type": "software",
+      "authors": [
+        {
+          "family": "Koenker",
+          "given": "Roger"
+        }
+      ],
+      "title": "quantreg: Quantile Regression",
+      "container": "CRAN: Contributed Packages",
+      "year": 1999,
+      "doi": "10.32614/cran.package.quantreg",
+      "url": "https://cran.r-project.org/web/packages/quantreg/refman/quantreg.html",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "software_documentation (version_read 6.1)",
+          "url": "https://cran.r-project.org/web/packages/quantreg/refman/quantreg.html"
+        }
+      }
+    },
+    {
+      "key": "rabiner1989",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Rabiner",
+          "given": "L.R."
+        }
+      ],
+      "title": "A tutorial on hidden Markov models and selected applications in speech recognition",
+      "container": "Proceedings of the IEEE",
+      "year": 1989,
+      "volume": "77",
+      "issue": "2",
+      "pages": "257-286",
+      "doi": "10.1109/5.18626",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: IEEE; need PDF"
+      }
+    },
+    {
+      "key": "rao1948",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Radhakrishna Rao",
+          "given": "C."
+        }
+      ],
+      "title": "Large sample tests of statistical hypotheses concerning several parameters with applications to problems of estimation",
+      "container": "Mathematical Proceedings of the Cambridge Philosophical Society",
+      "year": 1948,
+      "volume": "44",
+      "issue": "1",
+      "pages": "50-57",
+      "publisher": "Cambridge University Press (CUP)",
+      "doi": "10.1017/s0305004100023987",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Cambridge University Press (Math Proc Camb Phil Soc); need PDF"
+      }
+    },
+    {
+      "key": "raue2013",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Raue",
+          "given": "Andreas"
+        },
+        {
+          "family": "Schilling",
+          "given": "Marcel"
+        },
+        {
+          "family": "Bachmann",
+          "given": "Julie"
+        },
+        {
+          "family": "Matteson",
+          "given": "Andrew"
+        },
+        {
+          "family": "Schelke",
+          "given": "Max"
+        },
+        {
+          "family": "Kaschek",
+          "given": "Daniel"
+        },
+        {
+          "family": "Hug",
+          "given": "Sabine"
+        },
+        {
+          "family": "Kreutz",
+          "given": "Clemens"
+        },
+        {
+          "family": "Harms",
+          "given": "Brian D."
+        },
+        {
+          "family": "Theis",
+          "given": "Fabian J."
+        },
+        {
+          "family": "Klingmüller",
+          "given": "Ursula"
+        },
+        {
+          "family": "Timmer",
+          "given": "Jens"
+        }
+      ],
+      "title": "Lessons Learned from Quantitative Dynamical Modeling in Systems Biology",
+      "container": "PLoS ONE",
+      "year": 2013,
+      "volume": "8",
+      "issue": "9",
+      "pages": "e74335",
+      "doi": "10.1371/journal.pone.0074335",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0074335&type=printable"
+        }
+      }
+    },
+    {
+      "key": "ravva2014",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Ravva",
+          "given": "Patanjali"
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        },
+        {
+          "family": "French",
+          "given": "Jonathan L."
+        }
+      ],
+      "title": "A linearization approach for the model-based analysis of combined aggregate and individual patient data",
+      "container": "Statistics in Medicine",
+      "year": 2014,
+      "volume": "33",
+      "issue": "9",
+      "pages": "1460-1476",
+      "doi": "10.1002/sim.6045",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1002/sim.6045%22&resultType=core&format=json"
+        }
+      }
+    },
+    {
+      "key": "rcoreteam_bandwidth",
+      "type": "software",
+      "authors": [
+        {
+          "family": "R Core Team"
+        }
+      ],
+      "title": "Bandwidth Selectors for Kernel Density Estimation (stats::bandwidth help page, R-devel)",
+      "container": "R: A Language and Environment for Statistical Computing",
+      "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/bandwidth.html",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "software_documentation",
+          "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/bandwidth.html"
+        }
+      }
+    },
+    {
+      "key": "retout2001",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Retout",
+          "given": "Sylvie"
+        },
+        {
+          "family": "Duffull",
+          "given": "Stephen"
+        },
+        {
+          "family": "Mentré",
+          "given": "France"
+        }
+      ],
+      "title": "Development and implementation of the population Fisher information matrix for the evaluation of population pharmacokinetic designs",
+      "container": "Computer Methods and Programs in Biomedicine",
+      "year": 2001,
+      "volume": "65",
+      "issue": "2",
+      "pages": "141-151",
+      "publisher": "Elsevier BV",
+      "doi": "10.1016/s0169-2607(00)00117-6",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Elsevier (Comput Methods Programs Biomed); need PDF"
+      }
+    },
+    {
+      "key": "ribbing2007",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Ribbing",
+          "given": "Jakob"
+        },
+        {
+          "family": "Nyberg",
+          "given": "Joakim"
+        },
+        {
+          "family": "Caster",
+          "given": "Ola"
+        },
+        {
+          "family": "Jonsson",
+          "given": "E. Niclas"
+        }
+      ],
+      "title": "The lasso—a novel method for predictive covariate model building in nonlinear mixed effects models",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics",
+      "year": 2007,
+      "volume": "34",
+      "issue": "4",
+      "pages": "485-517",
+      "doi": "10.1007/s10928-007-9057-1",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "pubmed_abstract",
+          "url": "https://europepmc.org/article/MED/17516152"
+        }
+      }
+    },
+    {
+      "key": "ringwirth2012",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Ring",
+          "given": "Wolfgang"
+        },
+        {
+          "family": "Wirth",
+          "given": "Benedikt"
+        }
+      ],
+      "title": "Optimization Methods on Riemannian Manifolds and Their Application to Shape Space",
+      "container": "SIAM Journal on Optimization",
+      "year": 2012,
+      "volume": "22",
+      "issue": "2",
+      "pages": "596-627",
+      "doi": "10.1137/11082885X",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_repository_copy (note publisher version in the University of Graz repository)",
+          "url": "https://unipub.uni-graz.at/obvugroa/content/titleinfo/3782666/full.pdf"
+        }
+      }
+    },
+    {
+      "key": "roberts2009",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Roberts",
+          "given": "Gareth O."
+        },
+        {
+          "family": "Rosenthal",
+          "given": "Jeffrey S."
+        }
+      ],
+      "title": "Examples of Adaptive MCMC",
+      "container": "Journal of Computational and Graphical Statistics",
+      "year": 2009,
+      "volume": "18",
+      "issue": "2",
+      "pages": "349-367",
+      "doi": "10.1198/jcgs.2009.06134",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "author_preprint",
+          "url": "http://probability.ca/jeff/ftpdir/adaptex.pdf"
+        }
+      }
+    },
+    {
+      "key": "robins1986",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Robins",
+          "given": "James"
+        }
+      ],
+      "title": "A new approach to causal inference in mortality studies with a sustained exposure period—application to control of the healthy worker survivor effect",
+      "container": "Mathematical Modelling",
+      "year": 1986,
+      "volume": "7",
+      "issue": "9-12",
+      "pages": "1393-1512",
+      "doi": "10.1016/0270-0255(86)90088-6",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled or bot-blocked: Elsevier ScienceDirect returned 403 to curl and WebFetch; need PDF"
+      }
+    },
+    {
+      "key": "robinson2026",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Robinson",
+          "given": "Martin"
+        },
+        {
+          "family": "Allmont",
+          "given": "Alex"
+        }
+      ],
+      "title": "diffsol: Rust crate for solving differential equations",
+      "container": "Journal of Open Source Software",
+      "year": 2026,
+      "volume": "11",
+      "issue": "117",
+      "pages": "9384",
+      "doi": "10.21105/joss.09384",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://joss.theoj.org/papers/10.21105/joss.09384.pdf"
+        }
+      }
+    },
+    {
+      "key": "rockafellar2000",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Rockafellar",
+          "given": "R. Tyrrell"
+        },
+        {
+          "family": "Uryasev",
+          "given": "Stanislav"
+        }
+      ],
+      "title": "Optimization of conditional value-at-risk",
+      "container": "The Journal of Risk",
+      "year": 2000,
+      "volume": "2",
+      "issue": "3",
+      "pages": "21-41",
+      "publisher": "Infopro Digital Services Limited",
+      "doi": "10.21314/jor.2000.038",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "author_preprint",
+          "url": "https://sites.math.washington.edu/~rtr/papers/rtr179-CVaR1.pdf (author's copy dated September 5, 1999; journal pagination not visible)"
+        }
+      }
+    },
+    {
+      "key": "royston1994",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Royston",
+          "given": "Patrick"
+        },
+        {
+          "family": "Altman",
+          "given": "Douglas G."
+        }
+      ],
+      "title": "Regression Using Fractional Polynomials of Continuous Covariates: Parsimonious Parametric Modelling",
+      "container": "Applied Statistics",
+      "year": 1994,
+      "volume": "43",
+      "issue": "3",
+      "pages": "429",
+      "doi": "10.2307/2986270",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: JSTOR / Wiley (JRSS C); no open-access copy found (Europe PMC, Semantic Scholar); need PDF"
+      }
+    },
+    {
+      "key": "ruben1962",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Ruben",
+          "given": "Harold"
+        }
+      ],
+      "title": "Probability Content of Regions Under Spherical Normal Distributions, IV: The Distribution of Homogeneous and Non-Homogeneous Quadratic Functions of Normal Variables",
+      "container": "The Annals of Mathematical Statistics",
+      "year": 1962,
+      "volume": "33",
+      "issue": "2",
+      "pages": "542-570",
+      "publisher": "Institute of Mathematical Statistics",
+      "doi": "10.1214/aoms/1177704580",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "open access on Project Euclid, but the site refused automated fetch (Incapsula challenge / HTTP 403); need PDF"
+      }
+    },
+    {
+      "key": "rubin1984",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Rubin",
+          "given": "Donald B."
+        }
+      ],
+      "title": "Bayesianly Justifiable and Relevant Frequency Calculations for the Applied Statistician",
+      "container": "The Annals of Statistics",
+      "year": 1984,
+      "volume": "12",
+      "issue": "4",
+      "pages": "1151-1172",
+      "doi": "10.1214/aos/1176346785",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://api.crossref.org/works/10.1214/aos/1176346785"
+        },
+        "pending_reason": "open access on Project Euclid but bot-blocked; abstract does not state the claim"
+      }
+    },
+    {
+      "key": "rubin1987",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Rubin",
+          "given": "Donald B."
+        }
+      ],
+      "title": "The Calculation of Posterior Distributions by Data Augmentation: Comment: A Noniterative Sampling/Importance Resampling Alternative to the Data Augmentation Algorithm for Creating a Few Imputations When Fractions of Missing Information Are Modest: The SIR Algorithm",
+      "container": "Journal of the American Statistical Association",
+      "year": 1987,
+      "volume": "82",
+      "issue": "398",
+      "pages": "543",
+      "publisher": "JSTOR",
+      "doi": "10.2307/2289460",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: JSTOR (JASA discussion comment); need PDF"
+      }
+    },
+    {
+      "key": "rubin1988",
+      "type": "chapter",
+      "authors": [
+        {
+          "family": "Rubin",
+          "given": "Donald B."
+        }
+      ],
+      "title": "Using the SIR algorithm to simulate posterior distributions",
+      "container": "Bayesian Statistics 3: Proceedings of the Third Valencia International Meeting, June 1-5, 1987 (eds. J. M. Bernardo, M. H. DeGroot, D. V. Lindley, A. F. M. Smith)",
+      "year": 1988,
+      "pages": "395-402",
+      "publisher": "Clarendon Press, Oxford",
+      "isbn": "['0198522207']",
+      "url": "https://openlibrary.org/books/OL21173899M",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "catalogue",
+        "checked_on": "2026-12-18",
+        "pending_reason": "book chapter, no open copy found; need the chapter text. Catalogue page (Open Library) gives the volume, publisher and ISBN only; the chapter title and pages 395-402 are as cited by Dosne et al. 2016a ref. 19 and Dosne et al. PAGE 2013 Abstr 2907 ref. 1, not checked against the book"
+      }
+    },
+    {
+      "key": "saltelli2010",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Saltelli",
+          "given": "Andrea"
+        },
+        {
+          "family": "Annoni",
+          "given": "Paola"
+        },
+        {
+          "family": "Azzini",
+          "given": "Ivano"
+        },
+        {
+          "family": "Campolongo",
+          "given": "Francesca"
+        },
+        {
+          "family": "Ratto",
+          "given": "Marco"
+        },
+        {
+          "family": "Tarantola",
+          "given": "Stefano"
+        }
+      ],
+      "title": "Variance based sensitivity analysis of model output. Design and estimator for the total sensitivity index",
+      "container": "Computer Physics Communications",
+      "year": 2010,
+      "volume": "181",
+      "issue": "2",
+      "pages": "259-270",
+      "publisher": "Elsevier BV",
+      "doi": "10.1016/j.cpc.2009.09.018",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Elsevier (Comput Phys Commun); JRC repository record JRC52955 has no full text; need PDF"
+      }
+    },
+    {
+      "key": "savic2007",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Savic",
+          "given": "Radojka M."
+        },
+        {
+          "family": "Jonker",
+          "given": "Daniël M."
+        },
+        {
+          "family": "Kerbusch",
+          "given": "Thomas"
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        }
+      ],
+      "title": "Implementation of a transit compartment model for describing drug absorption in pharmacokinetic studies",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics",
+      "year": 2007,
+      "volume": "34",
+      "issue": "5",
+      "pages": "711-726",
+      "doi": "10.1007/s10928-007-9066-0",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1007/s10928-007-9066-0%22&resultType=core&format=json"
+        }
+      }
+    },
+    {
+      "key": "savic2009",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Savic",
+          "given": "Radojka M."
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        }
+      ],
+      "title": "Importance of Shrinkage in Empirical Bayes Estimates for Diagnostics: Problems and Solutions",
+      "container": "The AAPS Journal",
+      "year": 2009,
+      "volume": "11",
+      "issue": "3",
+      "pages": "558-569",
+      "doi": "10.1208/s12248-009-9133-0",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract_only",
+          "url": "https://link.springer.com/article/10.1208/s12248-009-9133-0"
+        }
+      }
+    },
+    {
+      "key": "schuirmann1987",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Schuirmann",
+          "given": "Donald J."
+        }
+      ],
+      "title": "A comparison of the Two One-Sided Tests Procedure and the Power Approach for assessing the equivalence of average bioavailability",
+      "container": "Journal of Pharmacokinetics and Biopharmaceutics",
+      "year": 1987,
+      "volume": "15",
+      "issue": "6",
+      "pages": "657-680",
+      "doi": "10.1007/bf01068419",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "repository_copy_of_published_article (note scanned published PDF; OCR text, so symbols in quotes are garbled outside the quoted span)",
+          "url": "https://zenodo.org/record/1232484"
+        }
+      }
+    },
+    {
+      "key": "schwarz1978",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Schwarz",
+          "given": "Gideon"
+        }
+      ],
+      "title": "Estimating the Dimension of a Model",
+      "container": "The Annals of Statistics",
+      "year": 1978,
+      "volume": "6",
+      "issue": "2",
+      "pages": "461-464",
+      "doi": "10.1214/aos/1176344136",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "crossref_abstract (note Project Euclid PDF is open but returned 403 (Incapsula) to curl and WebFetch)",
+          "url": "https://api.crossref.org/works/10.1214/aos/1176344136"
+        }
+      }
+    },
+    {
+      "key": "sciml_ordinarydiffeq",
+      "type": "software",
+      "authors": [
+        {
+          "family": "SciML (OrdinaryDiffEq.jl)"
+        }
+      ],
+      "title": "OrdinaryDiffEq.jl: OrdinaryDiffEqRosenbrockTableaus/src/rosenbrock_tableaus.jl",
+      "container": "SciML (GitHub)",
+      "url": "https://github.com/SciML/OrdinaryDiffEq.jl/blob/1428d6fe23a5276bd11e44b8412d4894ac42d4e1/lib/OrdinaryDiffEqRosenbrockTableaus/src/rosenbrock_tableaus.jl",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "software_source",
+          "url": "https://raw.githubusercontent.com/SciML/OrdinaryDiffEq.jl/master/lib/OrdinaryDiffEqRosenbrockTableaus/src/rosenbrock_tableaus.jl"
+        }
+      }
+    },
+    {
+      "key": "shampine1997",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Shampine",
+          "given": "Lawrence F."
+        },
+        {
+          "family": "Reichelt",
+          "given": "Mark W."
+        }
+      ],
+      "title": "The MATLAB ODE Suite",
+      "container": "SIAM Journal on Scientific Computing",
+      "year": 1997,
+      "volume": "18",
+      "issue": "1",
+      "pages": "1-22",
+      "doi": "10.1137/S1064827594276424",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "author_preprint",
+          "url": "https://hal.science/hal-01333731v1/file/Shampine.pdf"
+        }
+      }
+    },
+    {
+      "key": "shanno1970",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Shanno",
+          "given": "D. F."
+        }
+      ],
+      "title": "Conditioning of quasi-Newton methods for function minimization",
+      "container": "Mathematics of Computation",
+      "year": 1970,
+      "volume": "24",
+      "issue": "111",
+      "pages": "647-656",
+      "doi": "10.1090/S0025-5718-1970-0274029-X",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://api.crossref.org/works/10.1090/S0025-5718-1970-0274029-X"
+        }
+      }
+    },
+    {
+      "key": "sheiner1977",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Sheiner",
+          "given": "Lewis B."
+        },
+        {
+          "family": "Rosenberg",
+          "given": "Barr"
+        },
+        {
+          "family": "Marathe",
+          "given": "Vinay V."
+        }
+      ],
+      "title": "Estimation of population characteristics of pharmacokinetic parameters from routine clinical data",
+      "container": "Journal of Pharmacokinetics and Biopharmaceutics",
+      "year": 1977,
+      "volume": "5",
+      "issue": "5",
+      "pages": "445-479",
+      "doi": "10.1007/BF01061728",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Springer; PubMed (925881) has no abstract; need PDF"
+      }
+    },
+    {
+      "key": "shun1995",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Shun",
+          "given": "Zhenming"
+        },
+        {
+          "family": "McCullagh",
+          "given": "Peter"
+        }
+      ],
+      "title": "Laplace Approximation of High Dimensional Integrals",
+      "container": "Journal of the Royal Statistical Society Series B: Statistical Methodology",
+      "year": 1995,
+      "volume": "57",
+      "issue": "4",
+      "pages": "749-760",
+      "doi": "10.1111/j.2517-6161.1995.tb02060.x",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract_page (note publisher-deposited Summary in the Crossref record)",
+          "url": "https://api.crossref.org/works/10.1111/j.2517-6161.1995.tb02060.x"
+        }
+      }
+    },
+    {
+      "key": "silverman2018",
+      "type": "book",
+      "authors": [
+        {
+          "family": "Silverman",
+          "given": "B.W."
+        }
+      ],
+      "title": "Density Estimation for Statistics and Data Analysis",
+      "year": 2018,
+      "doi": "10.1201/9781315140919",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "book not read; Crossref record is the Routledge 2018 reissue (ISBN 9781315140919) of the 1986 Chapman & Hall edition (ISBN 0412246201 per R's documentation) whose p. 48 eq. 3.31 R cites"
+      }
+    },
+    {
+      "key": "sobol1967",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Sobol'",
+          "given": "I.M"
+        }
+      ],
+      "title": "On the distribution of points in a cube and the approximate evaluation of integrals",
+      "container": "USSR Computational Mathematics and Mathematical Physics",
+      "year": 1967,
+      "volume": "7",
+      "issue": "4",
+      "pages": "86-112",
+      "publisher": "Elsevier BV",
+      "doi": "10.1016/0041-5553(67)90144-9",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Elsevier (English translation in USSR Comput Math Math Phys); need PDF"
+      }
+    },
+    {
+      "key": "sobol2001",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Sobol′",
+          "given": "I.M"
+        }
+      ],
+      "title": "Global sensitivity indices for nonlinear mathematical models and their Monte Carlo estimates",
+      "container": "Mathematics and Computers in Simulation",
+      "year": 2001,
+      "volume": "55",
+      "issue": "1-3",
+      "pages": "271-280",
+      "publisher": "Elsevier BV",
+      "doi": "10.1016/s0378-4754(00)00270-6",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Elsevier (Math Comput Simul); need PDF"
+      }
+    },
+    {
+      "key": "stan2026",
+      "type": "software",
+      "authors": [
+        {
+          "family": "Stan Development Team"
+        }
+      ],
+      "title": "Stan Reference Manual, version 2.40: MCMC Sampling",
+      "container": "Stan documentation",
+      "year": 2026,
+      "url": "https://mc-stan.org/docs/reference-manual/mcmc.html",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "software_documentation",
+          "url": "https://mc-stan.org/docs/reference-manual/mcmc.html"
+        }
+      }
+    },
+    {
+      "key": "stanposterior2026",
+      "type": "software",
+      "authors": [
+        {
+          "family": "Stan Development Team"
+        }
+      ],
+      "title": "posterior: Tools for Working with Posterior Distributions (R package reference: rhat, ess_bulk, ess_tail, mcse_sd, pareto_khat)",
+      "container": "mc-stan.org",
+      "year": 2026,
+      "url": "https://mc-stan.org/posterior/reference/rhat.html",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "software_documentation",
+          "url": "https://mc-stan.org/posterior/reference/"
+        }
+      }
+    },
+    {
+      "key": "steihaug1983",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Steihaug",
+          "given": "Trond"
+        }
+      ],
+      "title": "The Conjugate Gradient Method and Trust Regions in Large Scale Optimization",
+      "container": "SIAM Journal on Numerical Analysis",
+      "year": 1983,
+      "volume": "20",
+      "issue": "3",
+      "pages": "626-637",
+      "doi": "10.1137/0720042",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://api.crossref.org/works/10.1137/0720042"
+        }
+      }
+    },
+    {
+      "key": "steimer1984",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Steimer",
+          "given": "Jean-Louis"
+        },
+        {
+          "family": "Mallet",
+          "given": "Alain"
+        },
+        {
+          "family": "Golmard",
+          "given": "Jean-Louis"
+        },
+        {
+          "family": "Boisvieux",
+          "given": "Jean-François"
+        }
+      ],
+      "title": "Alternative Approaches to Estimation of Population Pharmacokinetic Parameters: Comparison with the Nonlinear Mixed-Effect Model",
+      "container": "Drug Metabolism Reviews",
+      "year": 1984,
+      "volume": "15",
+      "issue": "1-2",
+      "pages": "265-292",
+      "doi": "10.3109/03602538409015066",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract_page",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/6745083/"
+        }
+      }
+    },
+    {
+      "key": "stromberg2016",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Strömberg",
+          "given": "Eric A."
+        },
+        {
+          "family": "Nyberg",
+          "given": "Joakim"
+        },
+        {
+          "family": "Hooker",
+          "given": "Andrew C."
+        }
+      ],
+      "title": "The effect of Fisher information matrix approximation methods in population optimal design calculations",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics",
+      "year": 2016,
+      "volume": "43",
+      "issue": "6",
+      "pages": "609-619",
+      "publisher": "Springer Science and Business Media LLC",
+      "doi": "10.1007/s10928-016-9499-4",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5110617/ (PMC full text, CC BY, via NCBI E-utilities)"
+        }
+      }
+    },
+    {
+      "key": "svensson2022",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Svensson",
+          "given": "Robin J."
+        },
+        {
+          "family": "Jonsson",
+          "given": "E. Niclas"
+        }
+      ],
+      "title": "Efficient and relevant stepwise covariate model building for pharmacometrics",
+      "container": "CPT: Pharmacometrics & Systems Pharmacology",
+      "year": 2022,
+      "volume": "11",
+      "issue": "9",
+      "pages": "1210-1222",
+      "doi": "10.1002/psp4.12838",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9469697/"
+        }
+      }
+    },
+    {
+      "key": "taubman2009",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Taubman",
+          "given": "Sarah L"
+        },
+        {
+          "family": "Robins",
+          "given": "James M"
+        },
+        {
+          "family": "Mittleman",
+          "given": "Murray A"
+        },
+        {
+          "family": "Hernán",
+          "given": "Miguel A"
+        }
+      ],
+      "title": "Intervening on risk factors for coronary heart disease: an application of the parametric g-formula",
+      "container": "International Journal of Epidemiology",
+      "year": 2009,
+      "volume": "38",
+      "issue": "6",
+      "pages": "1599-1611",
+      "doi": "10.1093/ije/dyp192",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "pmc_article_page",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2786249/"
+        }
+      }
+    },
+    {
+      "key": "tibshirani1996",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Tibshirani",
+          "given": "Robert"
+        }
+      ],
+      "title": "Regression Shrinkage and Selection Via the Lasso",
+      "container": "Journal of the Royal Statistical Society Series B: Statistical Methodology",
+      "year": 1996,
+      "volume": "58",
+      "issue": "1",
+      "pages": "267-288",
+      "doi": "10.1111/j.2517-6161.1996.tb02080.x",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "crossref_abstract",
+          "url": "https://api.crossref.org/works/10.1111/j.2517-6161.1996.tb02080.x"
+        }
+      }
+    },
+    {
+      "key": "tidyvpc",
+      "type": "software",
+      "authors": [
+        {
+          "family": "Barriere",
+          "given": "Olivier"
+        },
+        {
+          "family": "Rich",
+          "given": "Benjamin"
+        },
+        {
+          "family": "Craig",
+          "given": "James"
+        },
+        {
+          "family": "Mouksassi",
+          "given": "Samer"
+        }
+      ],
+      "title": "tidyvpc: VPC Percentiles and Prediction Intervals",
+      "container": "CRAN: Contributed Packages",
+      "year": 2020,
+      "doi": "10.32614/cran.package.tidyvpc",
+      "url": "https://cran.r-project.org/web/packages/tidyvpc/refman/tidyvpc.html",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "software_documentation (version_read 1.6.0)",
+          "url": "https://cran.r-project.org/web/packages/tidyvpc/refman/tidyvpc.html"
+        }
+      }
+    },
+    {
+      "key": "tierney1986",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Tierney",
+          "given": "Luke"
+        },
+        {
+          "family": "Kadane",
+          "given": "Joseph B."
+        }
+      ],
+      "title": "Accurate Approximations for Posterior Moments and Marginal Densities",
+      "container": "Journal of the American Statistical Association",
+      "year": 1986,
+      "volume": "81",
+      "issue": "393",
+      "pages": "82-86",
+      "doi": "10.1080/01621459.1986.10478240",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Taylor & Francis/JSTOR; need PDF"
+      }
+    },
+    {
+      "key": "tierney1989",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Tierney",
+          "given": "Luke"
+        },
+        {
+          "family": "Kass",
+          "given": "Robert E."
+        },
+        {
+          "family": "Kadane",
+          "given": "Joseph B."
+        }
+      ],
+      "title": "Fully Exponential Laplace Approximations to Expectations and Variances of Nonpositive Functions",
+      "container": "Journal of the American Statistical Association",
+      "year": 1989,
+      "volume": "84",
+      "issue": "407",
+      "pages": "710-716",
+      "doi": "10.1080/01621459.1989.10478824",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Taylor & Francis; need PDF"
+      }
+    },
+    {
+      "key": "tierney1994",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Tierney",
+          "given": "Luke"
+        }
+      ],
+      "title": "Markov Chains for Exploring Posterior Distributions",
+      "container": "The Annals of Statistics",
+      "year": 1994,
+      "volume": "22",
+      "issue": "4",
+      "pages": "1701-1728",
+      "doi": "10.1214/aos/1176325750",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://api.crossref.org/works/10.1214/aos/1176325750"
+        }
+      }
+    },
+    {
+      "key": "tsitouras2011",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Tsitouras",
+          "given": "Ch."
+        }
+      ],
+      "title": "Runge-Kutta pairs of order 5(4) satisfying only the first column simplifying assumption",
+      "container": "Computers & Mathematics with Applications",
+      "year": 2011,
+      "volume": "62",
+      "issue": "2",
+      "pages": "770-775",
+      "doi": "10.1016/j.camwa.2011.06.002",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "ScienceDirect refused the automated fetch; need PDF."
+      }
+    },
+    {
+      "key": "ueckert2016",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Ueckert",
+          "given": "Sebastian"
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        },
+        {
+          "family": "Hooker",
+          "given": "Andrew C."
+        }
+      ],
+      "title": "Accelerating Monte Carlo power studies through parametric power estimation",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics",
+      "year": 2016,
+      "volume": "43",
+      "issue": "2",
+      "pages": "223-234",
+      "doi": "10.1007/s10928-016-9468-y",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4791488/"
+        }
+      }
+    },
+    {
+      "key": "vehtari2021",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Vehtari",
+          "given": "Aki"
+        },
+        {
+          "family": "Gelman",
+          "given": "Andrew"
+        },
+        {
+          "family": "Simpson",
+          "given": "Daniel"
+        },
+        {
+          "family": "Carpenter",
+          "given": "Bob"
+        },
+        {
+          "family": "Bürkner",
+          "given": "Paul-Christian"
+        }
+      ],
+      "title": "Rank-Normalization, Folding, and Localization: An Improved Rˆ for Assessing Convergence of MCMC (with Discussion)",
+      "container": "Bayesian Analysis",
+      "year": 2021,
+      "volume": "16",
+      "issue": "2",
+      "pages": "667-718",
+      "doi": "10.1214/20-BA1221",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "arxiv_preprint",
+          "url": "https://arxiv.org/abs/1903.08008v5"
+        }
+      }
+    },
+    {
+      "key": "vehtari2024",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Vehtari",
+          "given": "Aki"
+        },
+        {
+          "family": "Simpson",
+          "given": "Daniel"
+        },
+        {
+          "family": "Gelman",
+          "given": "Andrew"
+        },
+        {
+          "family": "Yao",
+          "given": "Yuling"
+        },
+        {
+          "family": "Gabry",
+          "given": "Jonah"
+        }
+      ],
+      "title": "Pareto Smoothed Importance Sampling",
+      "container": "Journal of Machine Learning Research",
+      "year": 2024,
+      "volume": "25",
+      "pages": "1-58",
+      "url": "https://jmlr.org/papers/v25/19-556.html",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://jmlr.org/papers/volume25/19-556/19-556.pdf"
+        }
+      }
+    },
+    {
+      "key": "viterbi1967",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Viterbi",
+          "given": "A."
+        }
+      ],
+      "title": "Error bounds for convolutional codes and an asymptotically optimum decoding algorithm",
+      "container": "IEEE Transactions on Information Theory",
+      "year": 1967,
+      "volume": "13",
+      "issue": "2",
+      "pages": "260-269",
+      "doi": "10.1109/tit.1967.1054010",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: IEEE; need PDF"
+      }
+    },
+    {
+      "key": "vong2012",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Vong",
+          "given": "Camille"
+        },
+        {
+          "family": "Bergstrand",
+          "given": "Martin"
+        },
+        {
+          "family": "Nyberg",
+          "given": "Joakim"
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        }
+      ],
+      "title": "Rapid Sample Size Calculations for a Defined Likelihood Ratio Test-Based Power in Mixed-Effects Models",
+      "container": "The AAPS Journal",
+      "year": 2012,
+      "volume": "14",
+      "issue": "2",
+      "pages": "176-186",
+      "doi": "10.1208/s12248-012-9327-8",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "pmc_article_page",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3326172/"
+        }
+      }
+    },
+    {
+      "key": "vuong1989",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Vuong",
+          "given": "Quang H."
+        }
+      ],
+      "title": "Likelihood Ratio Tests for Model Selection and Non-Nested Hypotheses",
+      "container": "Econometrica",
+      "year": 1989,
+      "volume": "57",
+      "issue": "2",
+      "pages": "307-333",
+      "doi": "10.2307/1912557",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "repository_copy_of_published_article (note Caltech repository copy (JSTOR scan); the file holds 10 pages of the article, Section 5 included)",
+          "url": "https://authors.library.caltech.edu/records/0gmss-rn517"
+        }
+      }
+    },
+    {
+      "key": "wei1990",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Wei",
+          "given": "Greg C. G."
+        },
+        {
+          "family": "Tanner",
+          "given": "Martin A."
+        }
+      ],
+      "title": "A Monte Carlo implementation of the EM algorithm and the poor man's data augmentation algorithms",
+      "container": "Journal of the American Statistical Association",
+      "year": 1990,
+      "volume": "85",
+      "issue": "411",
+      "pages": "699-704",
+      "doi": "10.1080/01621459.1990.10474930",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Taylor & Francis/JSTOR; need PDF"
+      }
+    },
+    {
+      "key": "wilks1938",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Wilks",
+          "given": "S. S."
+        }
+      ],
+      "title": "The Large-Sample Distribution of the Likelihood Ratio for Testing Composite Hypotheses",
+      "container": "The Annals of Mathematical Statistics",
+      "year": 1938,
+      "volume": "9",
+      "issue": "1",
+      "pages": "60-62",
+      "publisher": "Institute of Mathematical Statistics",
+      "doi": "10.1214/aoms/1177732360",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "open access on Project Euclid, but the site refused automated fetch (Incapsula challenge / HTTP 403); need PDF"
+      }
+    },
+    {
+      "key": "wilson1927",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Wilson",
+          "given": "Edwin B."
+        }
+      ],
+      "title": "Probable Inference, the Law of Succession, and Statistical Inference",
+      "container": "Journal of the American Statistical Association",
+      "year": 1927,
+      "volume": "22",
+      "issue": "158",
+      "pages": "209-212",
+      "doi": "10.1080/01621459.1927.10502953",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Taylor & Francis; need PDF"
+      }
+    },
+    {
+      "key": "wolfinger1993",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Wolfinger",
+          "given": "Russ"
+        }
+      ],
+      "title": "Laplace's approximation for nonlinear mixed models",
+      "container": "Biometrika",
+      "year": 1993,
+      "volume": "80",
+      "issue": "4",
+      "pages": "791-795",
+      "doi": "10.1093/biomet/80.4.791",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract_page",
+          "url": "https://academic.oup.com/biomet/article-lookup/doi/10.1093/biomet/80.4.791"
+        },
+        "pending_reason": "abstract read only through a summarizing web fetch; needs a direct read of the text"
+      }
+    },
+    {
+      "key": "wolfinger1997",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Wolfinger",
+          "given": "Russell D."
+        },
+        {
+          "family": "Lin",
+          "given": "Xihong"
+        }
+      ],
+      "title": "Two Taylor-series approximation methods for nonlinear mixed models",
+      "container": "Computational Statistics & Data Analysis",
+      "year": 1997,
+      "volume": "25",
+      "issue": "4",
+      "pages": "465-490",
+      "doi": "10.1016/S0167-9473(97)00012-1",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Elsevier (403 to automated fetch); need PDF. Crossref stores the second author's name unsplit as 'Xihong Lin'."
+      }
+    },
+    {
+      "key": "yamada2021",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Yamada",
+          "given": "Walter M."
+        },
+        {
+          "family": "Neely",
+          "given": "Michael N."
+        },
+        {
+          "family": "Bartroff",
+          "given": "Jay"
+        },
+        {
+          "family": "Bayard",
+          "given": "David S."
+        },
+        {
+          "family": "Burke",
+          "given": "James V."
+        },
+        {
+          "family": "van Guilder",
+          "given": "Mike"
+        },
+        {
+          "family": "Jelliffe",
+          "given": "Roger W."
+        },
+        {
+          "family": "Kryshchenko",
+          "given": "Alona"
+        },
+        {
+          "family": "Leary",
+          "given": "Robert"
+        },
+        {
+          "family": "Tatarinova",
+          "given": "Tatiana"
+        },
+        {
+          "family": "Schumitzky",
+          "given": "Alan"
+        }
+      ],
+      "title": "An algorithm for nonparametric estimation of a multivariate mixing distribution with applications to population pharmacokinetics",
+      "container": "Pharmaceutics",
+      "year": 2021,
+      "volume": "13",
+      "issue": "1",
+      "pages": "42",
+      "doi": "10.3390/pharmaceutics13010042",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://www.mdpi.com/1999-4923/13/1/42/pdf (publisher version, CC BY 4.0)"
+        }
+      }
+    },
+    {
+      "key": "yang2008",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Yang",
+          "given": "Shengxiang"
+        }
+      ],
+      "title": "Genetic Algorithms with Memory- and Elitism-Based Immigrants in Dynamic Environments",
+      "container": "Evolutionary Computation",
+      "year": 2008,
+      "volume": "16",
+      "issue": "3",
+      "pages": "385-416",
+      "doi": "10.1162/evco.2008.16.3.385",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: MIT Press; need PDF"
+      }
+    },
+    {
+      "key": "yngman2022",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Yngman",
+          "given": "Gunnar"
+        },
+        {
+          "family": "Bjugård Nyberg",
+          "given": "Henrik"
+        },
+        {
+          "family": "Nyberg",
+          "given": "Joakim"
+        },
+        {
+          "family": "Jonsson",
+          "given": "E. Niclas"
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        }
+      ],
+      "title": "An introduction to the full random effects model",
+      "container": "CPT: Pharmacometrics & Systems Pharmacology",
+      "year": 2022,
+      "volume": "11",
+      "issue": "2",
+      "pages": "149-160",
+      "doi": "10.1002/psp4.12741",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "open_access_article",
+          "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC8846630/fullTextXML"
+        }
+      }
+    },
+    {
+      "key": "yuan2006",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Yuan",
+          "given": "Ming"
+        },
+        {
+          "family": "Lin",
+          "given": "Yi"
+        }
+      ],
+      "title": "Model Selection and Estimation in Regression with Grouped Variables",
+      "container": "Journal of the Royal Statistical Society Series B: Statistical Methodology",
+      "year": 2006,
+      "volume": "68",
+      "issue": "1",
+      "pages": "49-67",
+      "doi": "10.1111/j.1467-9868.2005.00532.x",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "author_preprint (note University of Wisconsin-Madison Dept. of Statistics Technical Report 1095 (9 Nov 2004), hosted on a third-party course site; the OUP free (bronze) PDF was behind a Cloudflare check)",
+          "url": "https://automatica.dei.unipd.it/old/public/Schenato/PSC/2010_2011/gruppo4-Building_termo_identification/Bibliografia%20Suggerita/2_%5B49%5D_glar_tr1095.pdf"
+        }
+      }
+    },
+    {
+      "key": "zhang2003a",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Zhang",
+          "given": "Liping"
+        },
+        {
+          "family": "Beal",
+          "given": "Stuart L."
+        },
+        {
+          "family": "Sheiner",
+          "given": "Lewis B."
+        }
+      ],
+      "title": "Simultaneous vs. Sequential Analysis for Population PK/PD Data I: Best-Case Performance",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics",
+      "year": 2003,
+      "volume": "30",
+      "issue": "6",
+      "pages": "387-404",
+      "doi": "10.1023/B:JOPA.0000012998.04442.1f",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1023/B:JOPA.0000012998.04442.1f%22&resultType=core&format=json"
+        }
+      }
+    },
+    {
+      "key": "zhang2003b",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Zhang",
+          "given": "Liping"
+        },
+        {
+          "family": "Beal",
+          "given": "Stuart L."
+        },
+        {
+          "family": "Sheiner",
+          "given": "Lewis B."
+        }
+      ],
+      "title": "Simultaneous vs. Sequential Analysis for Population PK/PD Data II: Robustness of Methods",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics",
+      "year": 2003,
+      "volume": "30",
+      "issue": "6",
+      "pages": "405-416",
+      "doi": "10.1023/B:JOPA.0000012999.36063.4e",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "text_read": {
+          "kind": "abstract",
+          "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%2210.1023/B:JOPA.0000012999.36063.4e%22&resultType=core&format=json"
+        }
+      }
+    },
+    {
+      "key": "zou2006",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Zou",
+          "given": "Hui"
+        }
+      ],
+      "title": "The Adaptive Lasso and Its Oracle Properties",
+      "container": "Journal of the American Statistical Association",
+      "year": 2006,
+      "volume": "101",
+      "issue": "476",
+      "pages": "1418-1429",
+      "doi": "10.1198/016214506000000735",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "paywalled: Taylor & Francis (JASA); no open-access copy found (Europe PMC, Semantic Scholar); need PDF; author copy at users.stat.umn.edu returned 403"
+      }
+    },
+    {
+      "key": "zucchini2017",
+      "type": "book",
+      "authors": [
+        {
+          "family": "Zucchini",
+          "given": "Walter"
+        },
+        {
+          "family": "MacDonald",
+          "given": "Iain L."
+        },
+        {
+          "family": "Langrock",
+          "given": "Roland"
+        }
+      ],
+      "title": "Hidden Markov Models for Time Series",
+      "year": 2017,
+      "doi": "10.1201/b20790",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-18",
+        "pending_reason": "book not read (Chapman & Hall/CRC, ISBN 9781315372488 per Crossref; the second edition is often cited as 2016); MANTRA's code cites 'Zucchini and MacDonald' without an edition; need the pseudo-residual chapter"
+      }
+    }
+  ]
+}

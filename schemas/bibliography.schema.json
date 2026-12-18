@@ -1,0 +1,277 @@
+{
+  "$defs": {
+    "Author": {
+      "additionalProperties": false,
+      "description": "One author.",
+      "properties": {
+        "family": {
+          "description": "The family name, or an organization's name.",
+          "type": "string"
+        },
+        "given": {
+          "description": "The given names or initials, as the record gives them.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "family"
+      ],
+      "type": "object"
+    },
+    "Reference": {
+      "additionalProperties": false,
+      "description": "One work.",
+      "properties": {
+        "authors": {
+          "description": "The authors in order; an organization is one author with only a family name.",
+          "items": {
+            "$ref": "#/$defs/Author"
+          },
+          "type": "array"
+        },
+        "container": {
+          "description": "The journal, proceedings, book or series it appears in.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "doi": {
+          "description": "The DOI, without a resolver prefix.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "isbn": {
+          "description": "The ISBN of a book.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "issue": {
+          "description": "The issue.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "key": {
+          "description": "The first author's family name in ASCII lower case and the year, with a letter on a clash\n(`delyon1999`).",
+          "type": "string"
+        },
+        "pages": {
+          "description": "The page range or article number.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "publisher": {
+          "description": "The publisher (books, reports, software).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "description": "The title as its record gives it.",
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/ReferenceKind",
+          "description": "What kind of work it is."
+        },
+        "url": {
+          "description": "A stable URL where there is no DOI (a PAGE abstract, software documentation, a preprint).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "verification": {
+          "$ref": "#/$defs/Verification",
+          "description": "How the metadata and the text were checked."
+        },
+        "volume": {
+          "description": "The volume.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "year": {
+          "description": "The year of publication; absent for software documentation with no dated release.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "key",
+        "type",
+        "authors",
+        "title",
+        "verification"
+      ],
+      "type": "object"
+    },
+    "ReferenceKind": {
+      "description": "The kinds of work.",
+      "oneOf": [
+        {
+          "const": "article",
+          "description": "A journal article.",
+          "type": "string"
+        },
+        {
+          "const": "book",
+          "description": "A book.",
+          "type": "string"
+        },
+        {
+          "const": "chapter",
+          "description": "A chapter of an edited book.",
+          "type": "string"
+        },
+        {
+          "const": "proceedings",
+          "description": "A paper in conference proceedings.",
+          "type": "string"
+        },
+        {
+          "const": "abstract",
+          "description": "A conference abstract (a PAGE abstract).",
+          "type": "string"
+        },
+        {
+          "const": "report",
+          "description": "A technical report or working paper.",
+          "type": "string"
+        },
+        {
+          "const": "preprint",
+          "description": "A preprint not otherwise published.",
+          "type": "string"
+        },
+        {
+          "const": "thesis",
+          "description": "A thesis.",
+          "type": "string"
+        },
+        {
+          "const": "software",
+          "description": "Software or its documentation.",
+          "type": "string"
+        }
+      ]
+    },
+    "Status": {
+      "description": "Verified or pending.",
+      "oneOf": [
+        {
+          "const": "verified",
+          "description": "Checked against what was read.",
+          "type": "string"
+        },
+        {
+          "const": "pending",
+          "description": "Not yet checked; never shown in help.",
+          "type": "string"
+        }
+      ]
+    },
+    "TextRead": {
+      "additionalProperties": false,
+      "description": "A text that was read.",
+      "properties": {
+        "kind": {
+          "description": "What kind of text.",
+          "type": "string"
+        },
+        "url": {
+          "description": "Where it was read.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "Verification": {
+      "additionalProperties": false,
+      "description": "How a work was checked.",
+      "properties": {
+        "checked_on": {
+          "description": "The date of the check (`YYYY-MM-DD`).",
+          "type": "string"
+        },
+        "metadata_source": {
+          "description": "Where the metadata came from: `crossref`, `publisher`, `catalogue`, `arxiv` or `software`.",
+          "type": "string"
+        },
+        "pending_reason": {
+          "description": "Why a pending work is pending, and what would settle it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/Status",
+          "description": "`verified` when the metadata matches its record and some text of the work was read."
+        },
+        "text_read": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextRead"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The text that was read: its kind (`open_access_article`, `preprint`, `abstract`,\n`book_pages`, `documentation`, `owner_supplied_pdf`) and where."
+        }
+      },
+      "required": [
+        "status",
+        "metadata_source",
+        "checked_on"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.bibliography/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The bibliography: every work a method is credited to, verified or pending.",
+  "properties": {
+    "entries": {
+      "description": "The works, by key.",
+      "items": {
+        "$ref": "#/$defs/Reference"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.bibliography/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "entries"
+  ],
+  "title": "MANTRA bibliography of credited works",
+  "type": "object"
+}

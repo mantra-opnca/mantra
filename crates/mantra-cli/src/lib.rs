@@ -12,6 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub mod aggregate_cli;
+pub mod attribution;
 mod benchmark_fit_cli;
 mod causal_er_cli;
 pub mod decomposition_cli;
@@ -225,6 +226,8 @@ impl Command {
             Command::FitPipeline { output, .. } => ("fit-pipeline", output.is_none()),
             Command::VerifyBundle { output, .. } => ("verify-bundle", output.is_none()),
             Command::Optimizers => ("optimizers", true),
+            Command::Commands => ("commands", true),
+            Command::References { .. } => ("references", true),
             Command::HeldOutDensity { output, .. } => ("held-out-density", output.is_none()),
             Command::ObjectiveDecomposition { output, .. } => {
                 ("objective-decomposition", output.is_none())
@@ -572,6 +575,11 @@ impl MarginalApproximationArgs {
 /// `screen-models` and `runtime_policy_of` resolve the same policy from the same flags.
 #[derive(Debug, Clone, clap::Args)]
 pub struct RuntimePolicyArgs {
+    /// How each subject's conditional mode is searched for: `damped-newton` (the default; the
+    /// exact observed Hessian with damping and backtracking), `fisher-scoring` (the expected
+    /// information in its place, same step mechanism) or `trust-region` (the exact Hessian in a
+    /// Steihaug-Toint truncated-CG trust region). Every mode searches for the same mode of the
+    /// same objective, and the Laplace log-determinant is always the exact Hessian's.
     #[arg(long, default_value = "damped-newton", value_parser = clap::builder::PossibleValuesParser::new(model::EtaOptimizerMode::NAMES))]
     eta_optimizer: String,
     /// `auto` (issue #253) picks `implicit-adjoint` for a `generic_ode` model or a model with
@@ -600,10 +608,20 @@ pub struct RuntimePolicyArgs {
     /// exact Hessian.
     #[arg(long, default_value = "exact", value_parser = clap::builder::PossibleValuesParser::new(model::RtrCurvature::NAMES))]
     rtr_curvature: String,
+    /// What a subject's random effects the data do not inform are given: `ignore` (the
+    /// default; every effect searched), `shrink-to-prior-mean` (an effect whose data
+    /// information is below `--identifiability-threshold` is held at its prior conditional
+    /// mean given the others, `Omega_UA Omega_AA^-1 eta_A`) or `strict-error` (such a subject's
+    /// evaluation fails by name).
     #[arg(long, default_value = "ignore", value_parser = ["ignore", "shrink-to-prior-mean", "strict-error"])]
     unidentifiable_eta_policy: String,
+    /// The data information below which `--unidentifiable-eta-policy` calls a random effect
+    /// uninformed: the diagonal of the subject's data Fisher information at `eta = 0`, without the
+    /// prior's curvature. Default
+    /// `0.01`; read only by the two policies other than `ignore`.
     #[arg(long, default_value_t = 0.01)]
     identifiability_threshold: f64,
+    /// Worker threads. Runtime policy: no result changes by a bit with the count.
     #[arg(long)]
     threads: Option<usize>,
     /// Carry this many subjects through one kernel pass, one per lane: 2, 4 or 8 (issue #17).
@@ -635,10 +653,16 @@ pub struct RuntimePolicyArgs {
     /// likelihoods that read the state).
     #[arg(long, default_value = "direct", value_parser = clap::builder::PossibleValuesParser::new(types::JointPassRealization::NAMES))]
     joint_pass: String,
+    /// Keep a subject whose evaluation fails as a named failure in the result, out of the
+    /// objective it could not score, instead of failing the run; every captured failure stays
+    /// in the result's denominators.
     #[arg(long)]
     capture_failures: bool,
+    /// With `--capture-failures`, whether a subject that failed at one point is evaluated again
+    /// at later points (the default, `true`) or left out of the rest of the run.
     #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
     retry_captured_subjects: bool,
+    /// The same as `--retry-captured-subjects false`.
     #[arg(long)]
     no_retry_captured_subjects: bool,
 }
@@ -993,6 +1017,11 @@ fn with_checkpointing<R>(
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Binds a CSV dataset to a canonical event document by a declared data-binding profile
+    /// (`--binding`, `docs/data-binding.md`): each source row resolved to typed dose,
+    /// observation, covariate and reset records, the events written to `--output` (or stdout)
+    /// and the binding report, every row's disposition and diagnostics, to `--report-output`.
+    /// A binding that fails writes its report and no events.
     BindData {
         source: PathBuf,
         #[arg(long)]
@@ -1007,11 +1036,17 @@ enum Command {
         #[arg(long)]
         unit_definitions: Option<PathBuf>,
     },
+    /// Validates a canonical event document and prints it compiled: the population per subject,
+    /// every record in its total order with its state (dose, observed, censored, missing,
+    /// excluded) kept distinct. An ambiguous or invalid document is an error.
     ValidateData {
         events: PathBuf,
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Loads and compiles a model package and reports what compilation resolved: its schema
+    /// version and any migration, the semantic hash, capability requirements, mu-referencing,
+    /// clock reads, the execution backend chosen, units, parameter relations and networks.
     InspectModel {
         model: PathBuf,
         #[arg(long)]
@@ -1176,6 +1211,12 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Simulates a model on an event document at the package's parameters, a fit's (`--fit`),
+    /// or each draw of a parameter-uncertainty report or posterior sample: the residual-free
+    /// predictions, or stochastic replicates on keyed streams when `--with-variability`,
+    /// `--seed`, `--replicates` above 1 or parameter draws ask for them (random effects and
+    /// residual noise each on unless `--no-random-effects`, `--no-residual-noise`). Failed
+    /// replicates stay in the report's counts.
     Simulate {
         model: PathBuf,
         events: PathBuf,
@@ -1462,6 +1503,11 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Evaluates the population objective at the package's parameters: each subject's
+    /// conditional mode and its term of the declared objective, reported by name
+    /// (`LaplaceContinuous` by default; adaptive Gauss-Hermite with `--agq-nodes`, the
+    /// expected-curvature Laplace with `--expected-curvature`, or a first-order law by
+    /// `--population-objective`), failed subjects kept in the denominator.
     EvaluatePopulation {
         #[command(flatten)]
         zero_variance: ZeroVarianceArgs,
@@ -1508,6 +1554,11 @@ enum Command {
         #[arg(long)]
         overwrite: bool,
     },
+    /// Population diagnostics at the package's parameters: each subject's conditional mode with
+    /// its standard errors and individual parameters, eta and epsilon shrinkage, per-record
+    /// residuals (and simulation-based NPDE with `--npde-replicates`), records whose residual
+    /// is unavailable named with the reason, and the occasion- or group-level shrinkage
+    /// reports a structured model declares.
     Diagnostics {
         #[command(flatten)]
         zero_variance: ZeroVarianceArgs,
@@ -1550,17 +1601,32 @@ enum Command {
         #[arg(long)]
         capture_failures: bool,
     },
+    /// Computes one declared information operator at the package's parameters (`--kind`, named
+    /// in the report with its expectation, chart and random-effect treatment; default
+    /// `individual_expected_fim_at_eta_zero`), by Monte Carlo where the operator is an
+    /// expectation over data (`--samples`, `--seed`), or the Louis observed information over
+    /// sampled latent draws (`--kind complete_data_louis`).
     Information {
         #[command(flatten)]
         zero_variance: ZeroVarianceArgs,
         model: PathBuf,
         events: PathBuf,
+        /// The declared information operator, by its snake_case name (`InformationKind`,
+        /// `docs/architecture.md`): `individual_expected_fim_at_eta_zero` (the default),
+        /// `conditional_gauss_newton`, `population_observed_hessian`,
+        /// `population_laplace_nll_observed_hessian`, `monte_carlo_expected_fim`,
+        /// `subject_score_outer_product`, `complete_data_louis` and the others the type lists;
+        /// an unknown name is an error.
         #[arg(long, default_value = "individual_expected_fim_at_eta_zero")]
         kind: String,
+        /// Simulated replicates of `--kind monte_carlo_expected_fim`.
         #[arg(long, default_value_t = 50)]
         samples: usize,
+        /// The seed of `--kind monte_carlo_expected_fim`'s keyed replicate streams.
         #[arg(long, default_value_t = 20260904)]
         seed: u64,
+        /// For a kind with a matrix-free form, also form it matrix-free and fail unless it
+        /// matches the dense matrix entry by entry to `1e-10`.
         #[arg(long)]
         matrix_free_check: bool,
         /// The sampling request of `--kind complete_data_louis` (issue #54, `docs/saem.md`): a
@@ -1663,6 +1729,10 @@ enum Command {
         #[arg(long)]
         overwrite: bool,
     },
+    /// A geometry report of the population objective at the package's parameters
+    /// (`mantra.geometry-request/v1alpha1`, optional): the declared metric's spectrum and rank,
+    /// per-subject and per-record contributions, boundary and curvature findings, and the
+    /// profile probes the request asks for.
     Geometry {
         #[command(flatten)]
         zero_variance: ZeroVarianceArgs,
@@ -1818,6 +1888,11 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Parameter uncertainty of a fitted model of any latent structure (`--fit-result`), by
+    /// the provider a parameter-uncertainty request declares (`--request`; every field at its
+    /// default without one): the covariance from the declared metric, factored with no ridge
+    /// first and reported with its spectrum, qualified only at full rank; `--draws` adds
+    /// parameter draws and `--d-ofv` each draw's objective difference.
     Uncertainty {
         model: PathBuf,
         events: PathBuf,
@@ -1865,6 +1940,12 @@ enum Command {
         #[arg(long)]
         overwrite: bool,
     },
+    /// Fits a population model: one fit for every latent structure, routed by the plan's
+    /// structure, minimizing the declared population objective (default the marginal
+    /// `LaplaceContinuous`; `--population-objective`, `--marginal-approximation`) by the
+    /// declared optimizer (default `rtr`; `mantra optimizers` lists the catalog), with the
+    /// conditional-Hessian audit at the reported point and the default uncertainty unless
+    /// `--no-uncertainty`. A fit is never lost to its uncertainty.
     Fit {
         #[command(flatten)]
         zero_variance: ZeroVarianceArgs,
@@ -1914,13 +1995,19 @@ enum Command {
         /// silently ignored. See `validation/joint_simultaneous_step/README.md` section 3c.
         #[arg(long, default_value = "centered", value_parser = ["centered", "non-centered"])]
         latent_coordinates: String,
+        /// The parameter-uncertainty request the fit's default uncertainty step reads (as
+        /// `mantra uncertainty --request`): which metric, chart and provider; every field at
+        /// its default without one.
         #[arg(long)]
         uncertainty_request: Option<PathBuf>,
         /// Draw this many parameter samples; the flag alone draws 1000.
         #[arg(long, num_args = 0..=1, default_missing_value = "1000")]
         uncertainty_draws: Option<usize>,
+        /// Score each uncertainty draw's objective difference from the fit (dOFV); read with
+        /// `--uncertainty-draws`.
         #[arg(long)]
         uncertainty_d_ofv: bool,
+        /// Skip the uncertainty step: the result's `uncertainty` is null.
         #[arg(long)]
         no_uncertainty: bool,
         /// Issue #199: holds selected structural/residual parameters or whole/diagonal-sub-block
@@ -2141,6 +2228,8 @@ enum Command {
         /// A `mantra.held-parameter-request/v1alpha1` document, applied to every stage.
         #[arg(long)]
         held_request: Option<PathBuf>,
+        /// Skip the uncertainty of the authoritative stage, which is otherwise computed for that
+        /// stage alone.
         #[arg(long)]
         no_uncertainty: bool,
         #[arg(long)]
@@ -2240,6 +2329,9 @@ enum Command {
         #[arg(long)]
         overwrite: bool,
     },
+    /// Verifies a run bundle on its own: the manifest's schema, every file's size and SHA-256
+    /// against the manifest, and the recorded model's semantic hash. Prints the verification
+    /// report, and exits nonzero after it for a bundle that fails.
     VerifyBundle {
         bundle_dir: PathBuf,
         #[arg(long)]
@@ -2296,6 +2388,28 @@ enum Command {
     /// name, the other spellings `--optimizer` accepts, its family and status, and what it
     /// supports. Scripts and bindings read this instead of keeping their own list.
     Optimizers,
+    /// Prints the command catalog as JSON (`mantra.command-spec/v1alpha1`, issue #430): the
+    /// global flags, then every subcommand (a group's leaves by two words) with its
+    /// positionals and flags, their action, arity, defaults, accepted values, value type, help
+    /// and the documents a path reads. Read from the parser itself; the R package generates its
+    /// functions from the same catalog, and an adapter can list MANTRA's commands from it.
+    Commands,
+    /// Credit for the published methods MANTRA implements (issue #427,
+    /// `docs/references/README.md`): each method with the commands and flags that run it, how
+    /// MANTRA's version departs from the works it credits, and the works with full citations.
+    /// Only credits whose claim was checked in the work are shown. With no argument, every
+    /// credited method; with a method (`saem`, `vpc`, `LaplaceContinuous`) or a reference key
+    /// (`delyon1999`), that one.
+    References {
+        /// A method or a reference key; omitted, every credited method.
+        query: Option<String>,
+        /// `text` (the default), `json` (`mantra.references/v1alpha1`), `bibtex`, or `markdown`
+        /// (the whole of `docs/references/README.md`, pending credits included; takes no query).
+        #[arg(long, default_value = "text", value_parser = ["text", "json", "bibtex", "markdown"])]
+        format: String,
+    },
+    /// Writes every registered JSON schema (the document catalog) to `--output-dir`, or with
+    /// `--check` fails unless the files there equal what would be written.
     Schema {
         #[arg(long, default_value = "schemas")]
         output_dir: PathBuf,
@@ -4638,7 +4752,9 @@ where
     I: IntoIterator<Item = T>,
     T: Into<std::ffi::OsString> + Clone,
 {
-    let cli = Cli::try_parse_from(args).map_err(|error| anyhow::anyhow!("{}", error.render()))?;
+    // Through the attribution parser, so a binding's help carries the credits (issue #427).
+    let cli =
+        attribution::try_parse_from(args).map_err(|error| anyhow::anyhow!("{}", error.render()))?;
     execute(cli, frontend)
 }
 
@@ -9412,6 +9528,27 @@ fn run(
             ctx.frontend
                 .stdout(&serde_json::to_string_pretty(&catalog)?);
         }
+        Command::Commands => {
+            ctx.frontend
+                .stdout(&serde_json::to_string_pretty(&command_spec())?);
+        }
+        Command::References { query, format } => {
+            let query = query.as_deref();
+            let text = match format.as_str() {
+                "json" => serde_json::to_string_pretty(&attribution::references_json(query)?)?,
+                "bibtex" => attribution::references_bibtex(query)?,
+                "markdown" => {
+                    anyhow::ensure!(
+                        query.is_none(),
+                        "`--format markdown` renders every method's credits (the references \
+                         README) and takes no query"
+                    );
+                    attribution::references_markdown()
+                }
+                _ => attribution::references_text(query)?,
+            };
+            ctx.frontend.stdout(text.trim_end_matches('\n'));
+        }
         Command::Schema { output_dir, check } => write_or_check_schemas(&output_dir, check)?,
         Command::Ui { .. } => anyhow::bail!("`mantra ui` is launched before a run starts"),
         Command::Status { .. } => anyhow::bail!("`mantra status` runs before a run starts"),
@@ -9709,7 +9846,18 @@ pub fn command_spec() -> Value {
             .map(argument_spec)
             .collect()
     };
+    let global_flags: std::collections::BTreeSet<String> = root
+        .get_arguments()
+        .filter(|arg| arg.is_global_set())
+        .filter_map(|arg| arg.get_long().map(|long| format!("--{long}")))
+        .collect();
     let entry = |name: String, command: &clap::Command| {
+        let mut flags = global_flags.clone();
+        flags.extend(
+            command
+                .get_arguments()
+                .filter_map(|arg| arg.get_long().map(|long| format!("--{long}"))),
+        );
         json!({
             "name": name,
             "about": command
@@ -9728,6 +9876,8 @@ pub fn command_spec() -> Value {
             // of `mantra model`, whose report names the package it wrote) or `text`.
             "result": model_cli::result_kind(&name),
             "arguments": with_documents(&name, arguments(command, false)),
+            // The verified credits of the methods it runs (issue #427), for a binding's help.
+            "credits": attribution::command_credits(&name, &flags),
         })
     };
     let mut commands = Vec::new();
@@ -9753,10 +9903,92 @@ pub fn command_spec() -> Value {
         }
     }
     json!({
+        "schema_version": COMMAND_SPEC_SCHEMA,
         "version": env!("CARGO_PKG_VERSION"),
         "global": arguments(&root, true),
         "commands": commands,
     })
+}
+
+/// The schema of `command_spec()` and `mantra commands` (issue #430).
+pub const COMMAND_SPEC_SCHEMA: &str = "mantra.command-spec/v1alpha1";
+
+/// The typed form of `command_spec()`, for its schema: built as JSON from the parser, and held
+/// to this shape by a test that reads it back (`deny_unknown_fields` throughout).
+pub mod command_spec_types {
+    use serde::{Deserialize, Serialize};
+
+    /// The command catalog.
+    #[derive(Debug, Serialize, Deserialize, schemars::JsonSchema)]
+    #[serde(deny_unknown_fields)]
+    #[schemars(title = "mantra command spec")]
+    pub struct CommandSpec {
+        /// Always `mantra.command-spec/v1alpha1`.
+        pub schema_version: String,
+        /// The `mantra` version the catalog was read from.
+        pub version: String,
+        /// The global flags every command takes.
+        pub global: Vec<ArgumentSpec>,
+        /// Every subcommand; a group's leaves by two words (`project init`).
+        pub commands: Vec<CommandEntry>,
+    }
+
+    /// One subcommand.
+    #[derive(Debug, Serialize, Deserialize, schemars::JsonSchema)]
+    #[serde(deny_unknown_fields)]
+    pub struct CommandEntry {
+        pub name: String,
+        /// Its long description.
+        pub about: Option<String>,
+        /// Interactive only: a binding generates no function for it.
+        pub interactive: bool,
+        /// What stdout is: `report`, `model`, `text` or `file`.
+        pub result: String,
+        pub arguments: Vec<ArgumentSpec>,
+        /// The verified credits of the methods it runs (issue #427).
+        pub credits: Vec<CreditSpec>,
+    }
+
+    /// One verified credit of a method a command runs.
+    #[derive(Debug, Serialize, Deserialize, schemars::JsonSchema)]
+    #[serde(deny_unknown_fields)]
+    pub struct CreditSpec {
+        /// The method, as `mantra references` names it.
+        pub method: String,
+        /// The bibliography key.
+        pub key: String,
+        /// What the work is credited for.
+        pub role: crate::attribution::Role,
+        /// The full citation.
+        pub citation: String,
+    }
+
+    /// One positional or flag.
+    #[derive(Debug, Serialize, Deserialize, schemars::JsonSchema)]
+    #[serde(deny_unknown_fields)]
+    pub struct ArgumentSpec {
+        pub id: String,
+        pub long: Option<String>,
+        /// The positional index, for a positional.
+        pub positional: Option<usize>,
+        pub required: bool,
+        /// `set`, `append`, `set_true`, `set_false`, `count` or `other`.
+        pub action: String,
+        pub min_values: Option<usize>,
+        pub max_values: Option<usize>,
+        /// `path`, `logical`, `integer`, `number`, `string` or `unknown`.
+        pub value_type: String,
+        pub value_name: Option<String>,
+        pub default_values: Vec<String>,
+        pub possible_values: Vec<String>,
+        pub help: Option<String>,
+        /// For a path: the catalog keys of the documents it reads.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub documents: Option<Vec<String>>,
+        /// For a path that is not a document: what it is.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub not_a_document: Option<serde_json::Value>,
+    }
 }
 
 /// Each path argument's registered contracts (issue #384): `documents` lists the catalog keys it
@@ -9930,6 +10162,16 @@ mod tests {
             .find(|(candidate, _)| *candidate == name)
             .unwrap()
             .1
+    }
+
+    #[test]
+    fn command_spec_reads_back_as_its_typed_schema() {
+        // Issue #430: `mantra commands` publishes this shape; a key the types do not name fails.
+        let spec = command_spec();
+        assert_eq!(spec["schema_version"], COMMAND_SPEC_SCHEMA);
+        let typed: command_spec_types::CommandSpec = serde_json::from_value(spec).unwrap();
+        assert!(typed.commands.iter().any(|c| c.name == "commands"));
+        assert!(typed.commands.iter().any(|c| c.name == "project show"));
     }
 
     #[test]

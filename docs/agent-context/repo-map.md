@@ -440,7 +440,10 @@ crates/
   mantra-api           assembles the supported library surface
   mantra-cli           the `mantra` binary and generated schema surface; a lib+bin whose library holds the
                        clap parser and every command arm, writing through a `Frontend` (issue #43), so
-                       a binding runs the binary's own commands (`run_args`, `command_spec`). Live status
+                       a binding runs the binary's own commands (`run_args`, `command_spec`; `mantra
+                       commands` prints the latter, #430). `attribution.rs` (#427) reads
+                       `docs/references/` and adds each command's verified method credits to its help,
+                       its catalog entry and `mantra references`. Live status
                        (#76, `src/progress/`, `docs/cli-output.md`) is resolved once per invocation from
                        whether stdout carries the result and which streams are terminals (`Frontend::
                        streams`; R renders the `mantra.progress-event/v1alpha1` lines it gets through

@@ -702,12 +702,17 @@ pub enum ProjectCommand {
         #[arg(long)]
         output: PathBuf,
     },
-    /// Prints one manifest by id or ref name. With `--payloads` the state of every payload it
-    /// names is added.
+    /// Prints one manifest by id or ref name as a `mantra.project-show/v1alpha1` document: its
+    /// kind, the id the argument resolved to and the manifest, one shape with or without
+    /// `--payloads` (issue #430).
     Show {
+        /// The project directory.
         #[arg(long)]
         project: PathBuf,
+        /// A manifest id (`rev:...`, `an:...`, an attempt or run id, ...) or a ref name.
         id: String,
+        /// Also give the state of every payload the manifest names (`present`, `missing`,
+        /// `withheld`, ...); without it `payloads` is null.
         #[arg(long)]
         payloads: bool,
     },
@@ -1901,22 +1906,25 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             let store = open(&project)?;
             let id = store.resolve(&id).map_err(anyhow::Error::msg)?;
             let (kind, manifest) = store.manifest_by_id(&id).map_err(anyhow::Error::msg)?;
-            if payloads {
-                let digests = collect_digests(&manifest);
-                let states: Vec<serde_json::Value> = digests
+            let payloads = payloads.then(|| {
+                collect_digests(&manifest)
                     .into_iter()
                     .map(|digest| {
                         let state = store.payload_state(&digest);
                         serde_json::json!({"digest": digest, "state": state})
                     })
-                    .collect();
-                print(
-                    ctx,
-                    &serde_json::json!({"kind": kind, "manifest": manifest, "payloads": states}),
-                )?;
-            } else {
-                print(ctx, &manifest)?;
-            }
+                    .collect()
+            });
+            print(
+                ctx,
+                &ProjectShow {
+                    schema_version: PROJECT_SHOW_SCHEMA.into(),
+                    kind: kind.into(),
+                    id,
+                    manifest,
+                    payloads,
+                },
+            )?;
         }
         ProjectCommand::Compare {
             project,
@@ -2389,12 +2397,56 @@ pub(crate) enum Submitted {
     Pipeline(serde_json::Value),
 }
 
+/// The schema of what `project show` prints (issue #430).
+pub const PROJECT_SHOW_SCHEMA: &str = "mantra.project-show/v1alpha1";
+
+/// What `project show` prints: one shape with or without `--payloads` (issue #430).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(title = "mantra project show")]
+pub struct ProjectShow {
+    /// Always `mantra.project-show/v1alpha1`.
+    pub schema_version: String,
+    /// The manifest's kind (`revision`, `analysis`, `attempt`, `run`, `comparison`, ...).
+    pub kind: String,
+    /// The id the argument resolved to: an id given as it is, a ref name to the id it names.
+    pub id: String,
+    /// The manifest, as stored.
+    pub manifest: serde_json::Value,
+    /// With `--payloads`, every payload the manifest names as `{digest, state}`, its state one
+    /// of the store's payload states (`docs/project-contract.md` section 8); null without it.
+    pub payloads: Option<Vec<serde_json::Value>>,
+}
+
+/// The schema of what `project submit` prints for a `fit-pipeline` step without `--wait`.
+pub const PIPELINE_SUBMISSION_SCHEMA: &str = "mantra.pipeline-submission/v1alpha1";
+
+/// What `project submit` prints for a `fit-pipeline` step as soon as its driver job is started
+/// (issue #430). A driver is not an attempt: each stage it runs is one, with its own receipt
+/// under the step's `output/`, and `--wait` prints the `mantra.project-pipeline-run/v1alpha1`
+/// the driver writes.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(title = "mantra pipeline submission")]
+pub struct PipelineSubmission {
+    /// Always `mantra.pipeline-submission/v1alpha1`.
+    pub schema_version: String,
+    /// The driver job's id (`mantra job status` reads it).
+    pub pipeline_job: String,
+    /// The driver job's directory.
+    pub job_dir: String,
+    /// Where the driver writes the `mantra.project-pipeline-run/v1alpha1` when it ends.
+    pub run_output: String,
+    /// RFC 3339 UTC.
+    pub submitted_at: String,
+}
+
 /// The schema of what a `fit-pipeline` step's driver writes.
 pub const PROJECT_PIPELINE_RUN_SCHEMA: &str = "mantra.project-pipeline-run/v1alpha1";
 
 /// One stage of a `fit-pipeline` step run as attempts (issue #305).
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-struct ProjectPipelineStage {
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+pub(crate) struct ProjectPipelineStage {
     stage_id: String,
     /// `ran` or `not_run`.
     outcome: String,
@@ -2418,8 +2470,9 @@ struct ProjectPipelineStage {
     latent_seed: Option<String>,
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-struct ProjectPipelineRun {
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[schemars(title = "mantra project pipeline run")]
+pub(crate) struct ProjectPipelineRun {
     schema_version: String,
     step: String,
     stages: Vec<ProjectPipelineStage>,
@@ -2478,10 +2531,15 @@ fn submit_pipeline(
     write_json_atomically(&job_dir.join(jobs::record::REQUEST_FILE), &request)?;
     super::jobs_cli::spawn_supervisor(&job_dir)?;
     if !wait {
-        return Ok(Submitted::Pipeline(serde_json::json!({
-            "pipeline_job": job_id.as_str(),
-            "job_dir": job_dir.display().to_string(),
-        })));
+        return Ok(Submitted::Pipeline(serde_json::to_value(
+            PipelineSubmission {
+                schema_version: PIPELINE_SUBMISSION_SCHEMA.into(),
+                pipeline_job: job_id.as_str().to_string(),
+                job_dir: job_dir.display().to_string(),
+                run_output: output.display().to_string(),
+                submitted_at: request.created_at.clone(),
+            },
+        )?));
     }
     let state = super::jobs_cli::wait_for_end(&job_dir, None, &|_| {});
     let run: serde_json::Value = match fs::read(&output) {

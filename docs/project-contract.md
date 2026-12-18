@@ -244,7 +244,7 @@ rather than being refused, and only an `unknown` record is replaced (issue #358)
 - #176: a tuning sweep is a project activity whose candidates are revisions and whose runs are
   attempts; its summary can accompany the selected standalone bundle without a bundle per
   candidate. Built as section 20 and `docs/tuning.md`.
-- #180: the stages of a sequential fit are attempts linked by `initialized_from`. A `fit-pipeline` step (issue #305, `docs/fit-pipeline.md`) is run that way: `project submit` starts a detached driver job (`project drive-pipeline`) that runs each stage as a `fit --stage-request` step of its own, on the step's revision or on the revision `initialized_from` its source stage's attempt (the same transfer `project transfer` makes, with an unconverged source accepted only under the stage's continuation policy), and writes `mantra.project-pipeline-run/v1alpha1` with every stage's attempt, revision and standing. A transfer reads a first-order stage's `fit_stage_result` as it reads a marginal fit's `fit_estimates`.
+- #180: the stages of a sequential fit are attempts linked by `initialized_from`. A `fit-pipeline` step (issue #305, `docs/fit-pipeline.md`) is run that way: `project submit` starts a detached driver job (`project drive-pipeline`) that runs each stage as a `fit --stage-request` step of its own, on the step's revision or on the revision `initialized_from` its source stage's attempt (the same transfer `project transfer` makes, with an unconverged source accepted only under the stage's continuation policy), and writes `mantra.project-pipeline-run/v1alpha1` with every stage's attempt, revision and standing. Without `--wait`, `project submit` prints `mantra.pipeline-submission/v1alpha1` (issue #430): the driver job's id and directory and where its run will be written; the driver is not an attempt, so it has no step receipt. A transfer reads a first-order stage's `fit_stage_result` as it reads a marginal fit's `fit_estimates`.
 - #202: a prior from a fit consumes a qualified uncertainty artifact by digest, never a name or
   an untyped parameter copy. `mantra prior from-fit --project P --attempt A` reads the attempt's
   `fit_estimates` and `parameter_uncertainty_report` by the digests its run record names
@@ -290,6 +290,9 @@ portability and migration (Stage 2).
   record-attempt | materialize | verify | ls | show` (`crates/mantra-cli/src/project_cli.rs`),
   each printing the manifest it recorded or a report. `--name` on `add-model`, `add-data` and
   `record-attempt` sets a ref; `show`, `new-step` and `materialize` take an id or a ref name.
+  `show` prints one shape, `mantra.project-show/v1alpha1` (issue #430): the manifest's `kind`,
+  the `id` the argument resolved to, the `manifest`, and `payloads`, each payload the manifest
+  names with its state under `--payloads` and null without it.
 - **The run-record destination** is the CLI's one `Ctx::write_bundle`: under the hidden
   `--record-run PROJECT --attempt ID` that `submit` injects, the builder's bytes are published to
   the store and its manifest (`RunBundleBuilder::manifest`, the same computation the bundle

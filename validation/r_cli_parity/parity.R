@@ -1578,6 +1578,20 @@ parity_cases <- function() {
     case("optimizers", "optimizers",
       function(out) mantra::mantra_optimizers(),
       function(out) c("optimizers"),
+      report = "stdout"),
+    # Issue #430: the command catalog R's functions are generated from.
+    case("commands", "commands",
+      function(out) mantra::mantra_commands(),
+      function(out) c("commands"),
+      report = "stdout"),
+    # Issue #427: the credited methods, one by name and the whole list as JSON.
+    case("references", "references",
+      function(out) mantra::mantra_references("npag"),
+      function(out) c("references", "npag"),
+      report = "stdout"),
+    case("references json", "references",
+      function(out) mantra::mantra_references(format = "json"),
+      function(out) c("references", "--format", "json"),
       report = "stdout")
   )
 }

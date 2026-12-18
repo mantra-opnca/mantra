@@ -32,7 +32,9 @@ review`; `validation/model_authoring/reports/review_*.json`), whose `v1alpha1` s
 (issue #384; `docs/document-authoring.md`): the catalog listing, check, view, draft, edit,
 status, guided-entry step and export reports (`document-*.schema.json`), and the status snapshot a
 run keeps for `mantra status` (issue #417; `docs/cli-output.md`), and the terminal workspace's
-diagnostic record, agent request (`v1alpha2`) and agent response (issue #335; `docs/agents.md`).
+diagnostic record, agent request (`v1alpha2`) and agent response (issue #335; `docs/agents.md`), and
+the machine-readable command surfaces of issue #430: the command catalog (`mantra commands`),
+`project show`'s document, a `fit-pipeline` step's submission and the run its driver writes.
 Every schema here is an
 entry of the one document catalog `mantra schema` writes from; `mantra document schemas` lists
 them with their roles and the commands that read them. Legacy

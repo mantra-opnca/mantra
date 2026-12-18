@@ -234,8 +234,8 @@ class Benchmark:
         attempt, cost = self.mantra_json("project", "submit", "--step", step, "--wait", *manager,
                                          phase=f"submit {label}")
         after = store_size(self.project)
-        run = self.mantra_json("project", "show", "--project", str(self.project), attempt["run_id"])[0]
-        analysis = self.mantra_json("project", "show", "--project", str(self.project), attempt["analysis_id"])[0]
+        run = self.mantra_json("project", "show", "--project", str(self.project), attempt["run_id"])[0]["manifest"]
+        analysis = self.mantra_json("project", "show", "--project", str(self.project), attempt["analysis_id"])[0]["manifest"]
         return {"label": label, "attempt_id": attempt["attempt_id"], "execution": attempt["execution"]["state"],
                 "run_id": attempt["run_id"], "revision_id": analysis["model"],
                 "external": attempt.get("external"),
@@ -258,6 +258,7 @@ class Benchmark:
 
     def templates(self, run_id):
         run, _ = self.mantra_json("project", "show", "--project", str(self.project), run_id)
+        run = run["manifest"]
         out = {}
         for artifact in run["artifacts"]:
             hexd = artifact["digest"]["hex"]

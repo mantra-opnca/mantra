@@ -81,7 +81,8 @@ pub enum JobCommand {
         project: Option<PathBuf>,
     },
     /// Reports one job: its records, the state they imply, what the feed last said, and any
-    /// record that did not parse. Always succeeds; the state is in the report.
+    /// record that did not parse. Succeeds for every job that exists, whatever its state: the
+    /// state is in the report. A job that does not exist is an error (issue #430).
     Status {
         /// A job id under the root, or a path to a job directory.
         job: String,
@@ -470,7 +471,7 @@ pub fn prepare_one_off(command: &[String], cwd: &Path) -> Result<PreparedSubmiss
     };
     if matches!(
         subcommand,
-        "job" | "project" | "ui" | "schema" | "supervise-job" | "optimizers" | "units"
+        "job" | "project" | "ui" | "schema" | "supervise-job" | "optimizers" | "commands" | "units"
     ) {
         anyhow::bail!("`mantra {subcommand}` is not an analysis a job runs");
     }

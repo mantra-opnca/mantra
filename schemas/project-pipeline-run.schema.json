@@ -1,0 +1,102 @@
+{
+  "$defs": {
+    "ProjectPipelineStage": {
+      "description": "One stage of a `fit-pipeline` step run as attempts (issue #305).",
+      "properties": {
+        "attempt_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "initialized_from": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "latent_seed": {
+          "description": "What became of a latent seed the source stage handed over (issue #307): `seeded` or\n`discarded`, with why.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome": {
+          "description": "`ran` or `not_run`.",
+          "type": "string"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision_id": {
+          "description": "The revision the stage was fitted on: the step's own, or the one `initialized_from` its\nsource stage's attempt.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seed_available": {
+          "type": "boolean"
+        },
+        "stage_id": {
+          "type": "string"
+        },
+        "state": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "stage_id",
+        "outcome",
+        "converged",
+        "seed_available"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.project-pipeline-run/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "authoritative_stage": {
+      "description": "The final stage, when it is a marginal-integral fit that converged.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "failed": {
+      "description": "No stage is authoritative.",
+      "type": "boolean"
+    },
+    "schema_version": {
+      "const": "mantra.project-pipeline-run/v1alpha1"
+    },
+    "stages": {
+      "items": {
+        "$ref": "#/$defs/ProjectPipelineStage"
+      },
+      "type": "array"
+    },
+    "step": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "step",
+    "stages",
+    "failed"
+  ],
+  "title": "MANTRA fit-pipeline step run",
+  "type": "object"
+}

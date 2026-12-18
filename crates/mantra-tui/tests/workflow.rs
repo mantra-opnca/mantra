@@ -213,7 +213,7 @@ fn template_bind_fit_revise_fit_compare_decide_from_the_palette() {
     let (_, revision, _) = app.committed.clone().unwrap();
 
     // What the CLI records for the same operations on the same source revision.
-    let base = cli(&["project", "show", "--project", &s(&project), "base"]);
+    let base = cli(&["project", "show", "--project", &s(&project), "base"])["manifest"].clone();
     let base_id = base["revision_id"]
         .as_str()
         .or_else(|| base["id"].as_str())

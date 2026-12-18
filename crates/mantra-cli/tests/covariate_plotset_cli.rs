@@ -39,6 +39,14 @@ fn json_of(args: &[&str]) -> Value {
     serde_json::from_slice(&run(args)).unwrap()
 }
 
+/// `project show`'s manifest, from its `mantra.project-show/v1alpha1` document (issue #430).
+fn manifest(args: &[&str]) -> Value {
+    let shown = json_of(args);
+    assert_eq!(shown["schema_version"], "mantra.project-show/v1alpha1");
+    assert!(shown["payloads"].is_null(), "no --payloads, no payloads");
+    shown["manifest"].clone()
+}
+
 fn failure(args: &[&str]) -> String {
     let output = mantra(args);
     assert!(
@@ -477,7 +485,7 @@ fn the_covariate_starters_draw_what_their_runs_hold_and_name_what_they_cannot() 
     assert_eq!(matched["arguments"][0], json!({"summary_of": "base"}));
     assert_eq!(matched["arguments"][2], json!({"summary_of": "refit"}));
     let figure_id = rendering["plots"][5]["figure_id"].as_str().unwrap();
-    let figure = json_of(&["project", "show", "--project", &project, figure_id]);
+    let figure = manifest(&["project", "show", "--project", &project, figure_id]);
     assert_eq!(names(&figure["checks"]), ["base", "refit"]);
     assert!(figure.get("check").is_none());
 

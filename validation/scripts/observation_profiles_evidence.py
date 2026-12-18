@@ -572,7 +572,7 @@ def plotset_check(mantra, scratch, bundle, bundle_figure, subjects):
     mantra.run("project", "add-plotset", "--project", project, plotset, "--name", "profiles")
     rendered = json.loads(mantra.run("project", "render-plotset", "--project", project, "profiles"))
     figure_id = rendered["plots"][0]["figure_id"]
-    manifest = json.loads(mantra.run("project", "show", "--project", project, figure_id))
+    manifest = json.loads(mantra.run("project", "show", "--project", project, figure_id))["manifest"]
     hex_ = manifest["spec"]["hex"]
     spec = json.loads((project / "objects/sha256" / hex_[:2] / hex_).read_text())
     return {"valid": checked["valid"], "outcome": rendered["plots"][0]["outcome"],

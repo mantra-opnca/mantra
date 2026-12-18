@@ -40,6 +40,14 @@ fn json(args: &[&str]) -> Value {
     serde_json::from_slice(&output.stdout).unwrap()
 }
 
+/// `project show`'s manifest, from its `mantra.project-show/v1alpha1` document (issue #430).
+fn manifest(args: &[&str]) -> Value {
+    let shown = json(args);
+    assert_eq!(shown["schema_version"], "mantra.project-show/v1alpha1");
+    assert!(shown["payloads"].is_null(), "no --payloads, no payloads");
+    shown["manifest"].clone()
+}
+
 fn s(path: &Path) -> String {
     path.display().to_string()
 }
@@ -151,7 +159,7 @@ fn a_fit_on_a_bootstrap_view_derives_its_data_and_a_comparison_keeps_two_cuts_ap
 
     let boot = fit_on(&p, &project, "boot", "boot-11");
     assert_eq!(boot["execution"]["state"], "completed", "{boot}");
-    let run = json(&[
+    let run = manifest(&[
         "project",
         "show",
         "--project",

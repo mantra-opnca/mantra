@@ -1,0 +1,280 @@
+{
+  "$defs": {
+    "Credit": {
+      "additionalProperties": false,
+      "description": "One credit.",
+      "properties": {
+        "claim": {
+          "description": "The claim, as the text read supports it.",
+          "type": "string"
+        },
+        "key": {
+          "description": "The bibliography key.",
+          "type": "string"
+        },
+        "locator": {
+          "description": "Where in the work (section, page, equation, algorithm).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pending_reason": {
+          "description": "Why a pending credit is pending.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "quote": {
+          "description": "A short passage of the work that supports the claim.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "$ref": "#/$defs/Role",
+          "description": "What the work is credited for."
+        },
+        "status": {
+          "$ref": "#/$defs/Status",
+          "description": "`verified` only when the claim was checked in the text."
+        }
+      },
+      "required": [
+        "key",
+        "role",
+        "claim",
+        "status"
+      ],
+      "type": "object"
+    },
+    "Exclusion": {
+      "additionalProperties": false,
+      "description": "A command, or a selector value, that runs no credited method.",
+      "properties": {
+        "command": {
+          "description": "The command as the catalog names it, or `*` with `flag`.",
+          "type": "string"
+        },
+        "flag": {
+          "description": "The selector flag, when a value is excluded.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "description": "Why nothing is credited there.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The excluded value.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "command",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "Method": {
+      "additionalProperties": false,
+      "description": "One method.",
+      "properties": {
+        "credit_note": {
+          "description": "Why a method with no credit has none, where it is not MANTRA's own construction (a\nclassical method whose source was not read).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "credits": {
+          "description": "The works it is credited to; empty for a construction of MANTRA's own.",
+          "items": {
+            "$ref": "#/$defs/Credit"
+          },
+          "type": "array"
+        },
+        "doc": {
+          "description": "The MANTRA document that describes it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "method": {
+          "description": "MANTRA's selector for it, as the CLI spells it (`saem`, `vpc`), or its own key.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The objective, estimator or report name MANTRA gives it (`StochasticApproximationEm`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "surfaces": {
+          "description": "Where it is run.",
+          "items": {
+            "$ref": "#/$defs/Surface"
+          },
+          "type": "array"
+        },
+        "title": {
+          "description": "A short plain title (`Stochastic approximation EM`).",
+          "type": "string"
+        },
+        "variant": {
+          "description": "What MANTRA implements and how it departs from the cited works.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method",
+        "title",
+        "surfaces",
+        "variant",
+        "credits"
+      ],
+      "type": "object"
+    },
+    "Role": {
+      "description": "What a work is credited for.",
+      "oneOf": [
+        {
+          "const": "origin",
+          "description": "It originated the general method.",
+          "type": "string"
+        },
+        {
+          "const": "variant_implemented",
+          "description": "It gives the formulation MANTRA follows.",
+          "type": "string"
+        },
+        {
+          "const": "pharmacometric_introduction",
+          "description": "It introduced or adapted the method to pharmacometrics.",
+          "type": "string"
+        },
+        {
+          "const": "advocacy",
+          "description": "A tutorial or recommendation for its use.",
+          "type": "string"
+        },
+        {
+          "const": "software_precedent",
+          "description": "A tool's documented procedure that MANTRA mirrors.",
+          "type": "string"
+        }
+      ]
+    },
+    "Selector": {
+      "additionalProperties": false,
+      "description": "A method-selecting flag.",
+      "properties": {
+        "flag": {
+          "description": "The flag, with its dashes (`--optimizer`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "flag"
+      ],
+      "type": "object"
+    },
+    "Status": {
+      "description": "Verified or pending.",
+      "oneOf": [
+        {
+          "const": "verified",
+          "description": "Checked against what was read.",
+          "type": "string"
+        },
+        {
+          "const": "pending",
+          "description": "Not yet checked; never shown in help.",
+          "type": "string"
+        }
+      ]
+    },
+    "Surface": {
+      "additionalProperties": false,
+      "description": "One place a method is run.",
+      "properties": {
+        "command": {
+          "description": "The command as the command catalog names it (`fit`, `postre lasso`), `*` for every\ncommand that takes `flag`, or `mantra` for a global flag, credited in `mantra --help`.",
+          "type": "string"
+        },
+        "flag": {
+          "description": "The flag that selects it (`--optimizer`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "request_field": {
+          "description": "A request document's field that selects it (`stages[].optimizer`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "description": "The value of the flag or field.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.method-attribution/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The map from methods to the surfaces that run them and the works they are credited to.",
+  "properties": {
+    "exclusions": {
+      "description": "Commands, and selector values, that run no credited method, with the reason.",
+      "items": {
+        "$ref": "#/$defs/Exclusion"
+      },
+      "type": "array"
+    },
+    "methods": {
+      "description": "The methods.",
+      "items": {
+        "$ref": "#/$defs/Method"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.method-attribution/v1alpha1"
+    },
+    "selectors": {
+      "description": "The flags whose values select a method: every value of each, on every command that takes\nit, is a method's surface or an exclusion (a test holds this against the parser).",
+      "items": {
+        "$ref": "#/$defs/Selector"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "selectors",
+    "methods",
+    "exclusions"
+  ],
+  "title": "MANTRA method attribution map",
+  "type": "object"
+}

@@ -173,7 +173,7 @@ class Evidence:
         return verified["valid"], verified["counts"]
 
     def show(self, project, ident):
-        return self.run("project", "show", "--project", project, ident)
+        return self.run("project", "show", "--project", project, ident)["manifest"]
 
     def reconciles(self, report):
         counted = sum(report["counts"]["by_status"].values())

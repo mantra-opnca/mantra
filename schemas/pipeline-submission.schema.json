@@ -1,0 +1,36 @@
+{
+  "$id": "mantra.pipeline-submission/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What `project submit` prints for a `fit-pipeline` step as soon as its driver job is started\n(issue #430). A driver is not an attempt: each stage it runs is one, with its own receipt\nunder the step's `output/`, and `--wait` prints the `mantra.project-pipeline-run/v1alpha1`\nthe driver writes.",
+  "properties": {
+    "job_dir": {
+      "description": "The driver job's directory.",
+      "type": "string"
+    },
+    "pipeline_job": {
+      "description": "The driver job's id (`mantra job status` reads it).",
+      "type": "string"
+    },
+    "run_output": {
+      "description": "Where the driver writes the `mantra.project-pipeline-run/v1alpha1` when it ends.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.pipeline-submission/v1alpha1"
+    },
+    "submitted_at": {
+      "description": "RFC 3339 UTC.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "pipeline_job",
+    "job_dir",
+    "run_output",
+    "submitted_at"
+  ],
+  "title": "MANTRA fit-pipeline step submission",
+  "type": "object"
+}

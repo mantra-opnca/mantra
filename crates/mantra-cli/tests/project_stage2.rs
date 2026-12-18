@@ -52,6 +52,14 @@ fn json(args: &[&str]) -> Value {
     })
 }
 
+/// `project show`'s manifest, from its `mantra.project-show/v1alpha1` document (issue #430).
+fn manifest(args: &[&str]) -> Value {
+    let shown = json(args);
+    assert_eq!(shown["schema_version"], "mantra.project-show/v1alpha1");
+    assert!(shown["payloads"].is_null(), "no --payloads, no payloads");
+    shown["manifest"].clone()
+}
+
 fn failure(args: &[&str]) -> String {
     let output = mantra(args);
     assert!(
@@ -169,7 +177,7 @@ fn two_fits_are_compared_decided_tabled_exported_moved_imported_and_materialized
     let comparison_id = comparison["comparison_id"].as_str().unwrap().to_string();
     assert!(comparison_id.starts_with("cmp:"));
     // Recorded, named, listed and shown.
-    let shown = json(&["project", "show", "--project", &p, "compared"]);
+    let shown = manifest(&["project", "show", "--project", &p, "compared"]);
     assert_eq!(shown, comparison);
     let listing = json(&["project", "ls", "--project", &p, "--kind", "comparisons"]);
     assert_eq!(listing["comparisons"].as_array().unwrap().len(), 1);
@@ -293,7 +301,7 @@ fn two_fits_are_compared_decided_tabled_exported_moved_imported_and_materialized
     assert_eq!(imported["counts"]["decisions"], 2);
     let ip = s(&imported_dir);
     assert_eq!(
-        json(&["project", "show", "--project", &ip, "chosen"]),
+        manifest(&["project", "show", "--project", &ip, "chosen"]),
         decision
     );
     assert_eq!(json(&["project", "runs", "--project", &ip]), table);
@@ -395,7 +403,7 @@ fn two_fits_are_compared_decided_tabled_exported_moved_imported_and_materialized
     let rows = json(&["project", "runs", "--project", &rp]);
     assert_eq!(rows["rows"].as_array().unwrap().len(), 2);
     assert_eq!(
-        json(&["project", "show", "--project", &rp, "compared"]),
+        manifest(&["project", "show", "--project", &rp, "compared"]),
         comparison
     );
     let _ = fs::remove_dir_all(&dir);
@@ -516,7 +524,7 @@ fn the_decide_and_export_flags_are_parsed_and_refused_by_name() {
         "nope",
     ]);
     assert!(error.contains("--external takes HEX=LOCATOR"), "{error}");
-    let run = json(&[
+    let run = manifest(&[
         "project",
         "show",
         "--project",

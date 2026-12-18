@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+title: "MANTRA: Manifold Analysis and NLME Transport Runtime Architecture"
+message: "If you use MANTRA in your research, please cite it using the metadata below."
+type: software
+authors:
+  - given-names: John
+    family-names: Prybylski
+repository-code: "https://github.com/jprybylski/mantra"
+license: Apache-2.0
+version: 0.1.0
+date-released: "2026-12-18"
+keywords:
+  - pharmacometrics
+  - nonlinear mixed-effects
+  - NLME
+  - pharmacokinetics
+  - information geometry
+  - Rust

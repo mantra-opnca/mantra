@@ -181,9 +181,9 @@ A project is its directory. A fresh CLI or R session opens it by path and resolv
 
 ```r
 library(mantra)
-decision <- mantra_project_show(project = "trial-project", id = "selected")
-attempt <- mantra_project_show(project = "trial-project", id = decision$outcome$attempt_id)
-analysis <- mantra_project_show(project = "trial-project", id = attempt$analysis_id)
+decision <- mantra_project_show(project = "trial-project", id = "selected")$manifest
+attempt <- mantra_project_show(project = "trial-project", id = decision$outcome$attempt_id)$manifest
+analysis <- mantra_project_show(project = "trial-project", id = attempt$analysis_id)$manifest
 mantra_project_extract(project = "trial-project", revision = analysis$model, model_file = "chosen.json")
 mantra_project_transform(project = "trial-project", revision = analysis$model,
   operations = '{"kind": "set_residual_error", "endpoint": "DV",

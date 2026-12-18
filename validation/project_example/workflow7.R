@@ -13,10 +13,10 @@ out <- args[[2]]
 suppressMessages(library(mantra))
 
 # The decision names the selected attempt; its analysis names the revision.
-decision <- mantra_project_show(project = project, id = "selected")
+decision <- mantra_project_show(project = project, id = "selected")$manifest
 stopifnot(identical(decision$outcome$kind, "selected"))
-attempt <- mantra_project_show(project = project, id = decision$outcome$attempt_id)
-analysis <- mantra_project_show(project = project, id = attempt$analysis_id)
+attempt <- mantra_project_show(project = project, id = decision$outcome$attempt_id)$manifest
+analysis <- mantra_project_show(project = project, id = attempt$analysis_id)$manifest
 selected <- analysis$model
 lineage <- mantra_project_lineage(project = project, revision = selected)
 stopifnot(identical(lineage$revision$derivation, "initialized_from"))

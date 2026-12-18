@@ -252,6 +252,36 @@ fn a_submission_is_refused_without_a_result_destination_or_with_a_status_flag() 
     let _ = fs::remove_dir_all(&dir);
 }
 
+/// Issue #430, item 5: a job that does not exist is an error with a nonzero exit, never a
+/// status report, whether it is named under a jobs root, under a project or by a path; and so
+/// for every arm that reads one job.
+#[test]
+fn a_job_that_does_not_exist_exits_nonzero_on_every_arm_that_reads_one() {
+    let dir = scratch("missing");
+    let jobs = dir.join("jobs");
+    let project = dir.join("project");
+    fs::create_dir_all(&jobs).unwrap();
+    fs::create_dir_all(project.join("jobs")).unwrap();
+    let stray = dir.join("not-a-job");
+    fs::create_dir_all(&stray).unwrap();
+    for arm in ["status", "attach", "cancel"] {
+        let text = failure(&[
+            "job",
+            arm,
+            "fit-20261218-000000-dead",
+            "--jobs-root",
+            &s(&jobs),
+        ]);
+        assert!(text.contains("is neither a job directory"), "{arm}: {text}");
+        let text = failure(&["job", arm, "nope", "--project", &s(&project)]);
+        assert!(text.contains("is neither a job directory"), "{arm}: {text}");
+        // A directory without a request record is not a job.
+        let text = failure(&["job", arm, &s(&stray), "--jobs-root", &s(&jobs)]);
+        assert!(text.contains("is neither a job directory"), "{arm}: {text}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_cancelled_job_is_ended_by_its_supervisor_and_leaves_no_result() {
     let dir = scratch("cancel");

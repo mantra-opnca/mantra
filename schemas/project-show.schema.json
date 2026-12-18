@@ -1,0 +1,38 @@
+{
+  "$id": "mantra.project-show/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What `project show` prints: one shape with or without `--payloads` (issue #430).",
+  "properties": {
+    "id": {
+      "description": "The id the argument resolved to: an id given as it is, a ref name to the id it names.",
+      "type": "string"
+    },
+    "kind": {
+      "description": "The manifest's kind (`revision`, `analysis`, `attempt`, `run`, `comparison`, ...).",
+      "type": "string"
+    },
+    "manifest": {
+      "description": "The manifest, as stored."
+    },
+    "payloads": {
+      "description": "With `--payloads`, every payload the manifest names as `{digest, state}`, its state one\nof the store's payload states (`docs/project-contract.md` section 8); null without it.",
+      "items": true,
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "schema_version": {
+      "const": "mantra.project-show/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "id",
+    "manifest"
+  ],
+  "title": "MANTRA project show",
+  "type": "object"
+}
