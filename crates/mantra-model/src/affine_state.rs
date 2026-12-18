@@ -368,6 +368,159 @@ pub(crate) fn analyze(
     })))
 }
 
+/// A feed-forward affine block of a component that is not affine as a whole (issue #437): the
+/// compartments `upstream`, whose derivatives read only each other's state and are affine in it
+/// with coefficients constant between events, `u' = A_U u + b_U`, and which no other compartment's
+/// derivative feeds. Between events the block is `u(t0 + s) = exp(A_U s) u(t0) + ...` in closed
+/// form, and the rest of the system is integrated with it as a known input.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AffineSplit {
+    /// The block's compartments, as positions in the component's declared compartments, in order.
+    pub upstream: Vec<usize>,
+    /// `A_U` and `b_U`, indexed by position in `upstream`.
+    pub form: AffineStateForm,
+}
+
+/// Why a component has no [`AffineSplit`] (issue #437).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AffineSplitUnavailable {
+    /// The whole component is affine: the matrix exponential executes all of it.
+    WhollyAffine,
+    /// A transit input, a continuous function of time since each dose.
+    TransitInput,
+    /// A dose input slot (a `lag_spread`, a model-sourced infusion duration or rate, or an input
+    /// level), which enters the right-hand side between events.
+    DoseInputs,
+    /// No compartment's derivative is affine in the block's own states alone.
+    NoAffineBlock,
+}
+
+impl AffineSplitUnavailable {
+    /// Why, as one phrase.
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::WhollyAffine => {
+                "the component is affine in its whole state, so the matrix exponential executes \
+all of it (`--generic-ode-backend auto`)"
+            }
+            Self::TransitInput => {
+                "the component has a transit input, a continuous function of time since each dose"
+            }
+            Self::DoseInputs => {
+                "the component takes a dose input slot (a lag_spread, a model-sourced infusion \
+duration or rate, or an input level), which changes the right-hand side between events"
+            }
+            Self::NoAffineBlock => {
+                "no set of its compartments has derivatives affine in that set's own states, with \
+coefficients constant between events"
+            }
+        }
+    }
+}
+
+/// What compilation found about a feed-forward affine block of a `generic_ode` component (issue
+/// #437).
+#[derive(Debug, Clone, PartialEq)]
+pub enum AffineSplitAnalysis {
+    Split(Box<AffineSplit>),
+    Unavailable(AffineSplitUnavailable),
+}
+
+impl AffineSplitAnalysis {
+    pub fn split(&self) -> Option<&AffineSplit> {
+        match self {
+            Self::Split(split) => Some(split),
+            Self::Unavailable(_) => None,
+        }
+    }
+
+    /// The block as `inspect-model` reports it, the compartments by id; `None` without one.
+    pub fn summary(&self, compartments: &[SemanticId]) -> Option<AffineSplitSummary> {
+        self.split().map(|split| AffineSplitSummary {
+            upstream: split
+                .upstream
+                .iter()
+                .map(|&i| compartments[i].clone())
+                .collect(),
+            nonzero_rates: split.form.nonzero_rates(),
+            constant_terms: split.form.constant_terms(),
+        })
+    }
+}
+
+/// [`AffineSplit`] without its expressions.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AffineSplitSummary {
+    /// The block's compartments, solved in closed form under `--generic-ode-backend affine_split`.
+    pub upstream: Vec<SemanticId>,
+    pub nonzero_rates: usize,
+    pub constant_terms: usize,
+}
+
+/// The largest feed-forward affine block of a component whose dynamics are not affine as a whole
+/// (issue #437), or why there is none: every compartment is in it (the component is affine), the
+/// component has a transit input, or no compartment's derivative is affine in the block alone.
+/// Found by proving the block affine on its own: a compartment whose derivative reads a state
+/// outside the block, or that is not affine for any of [`analyze`]'s reasons, leaves it, until
+/// what is left is proved. Structural, as the proof is; nothing is evaluated.
+pub(crate) fn split(
+    compartments: &[SemanticId],
+    derivatives: &[Expression],
+    definitions: &BTreeMap<SemanticId, &Expression>,
+    landings: &OdeLandings,
+    event_scoped: &BTreeSet<SemanticId>,
+    smooth_covariates: &BTreeSet<SemanticId>,
+) -> Result<AffineSplitAnalysis> {
+    let mut upstream: Vec<usize> = (0..compartments.len()).collect();
+    loop {
+        if upstream.is_empty() {
+            return Ok(AffineSplitAnalysis::Unavailable(
+                AffineSplitUnavailable::NoAffineBlock,
+            ));
+        }
+        let ids: Vec<SemanticId> = upstream.iter().map(|&i| compartments[i].clone()).collect();
+        let block: Vec<Expression> = upstream.iter().map(|&i| derivatives[i].clone()).collect();
+        match analyze(
+            &ids,
+            &block,
+            definitions,
+            landings,
+            event_scoped,
+            smooth_covariates,
+        )? {
+            AffineStateAnalysis::Affine(form) => {
+                if upstream.len() == compartments.len() {
+                    return Ok(AffineSplitAnalysis::Unavailable(
+                        AffineSplitUnavailable::WhollyAffine,
+                    ));
+                }
+                return Ok(AffineSplitAnalysis::Split(Box::new(AffineSplit {
+                    upstream,
+                    form: *form,
+                })));
+            }
+            AffineStateAnalysis::NotAffine(reasons) => {
+                let mut leaving = BTreeSet::new();
+                for reason in &reasons {
+                    match &reason.compartment {
+                        Some(compartment) => {
+                            leaving.insert(compartment.clone());
+                        }
+                        // A reason of the component as a whole: a transit input.
+                        None => {
+                            return Ok(AffineSplitAnalysis::Unavailable(
+                                AffineSplitUnavailable::TransitInput,
+                            ))
+                        }
+                    }
+                }
+                upstream.retain(|&i| !leaving.contains(&compartments[i]));
+            }
+        }
+    }
+}
+
 /// A coefficient of the state: exactly one (a bare state leaf), or an expression.
 #[derive(Debug, Clone)]
 enum Coefficient {
@@ -917,6 +1070,68 @@ mod tests {
         assert!(!moved.is_numerically_integrated(crate::GenericOdeBackendChoice::Auto));
         // The integrator stays reachable through the runtime policy.
         assert!(moved.is_numerically_integrated(crate::GenericOdeBackendChoice::Integrator));
+    }
+
+    #[test]
+    fn a_feed_forward_affine_block_is_split_from_nonlinear_dynamics() {
+        let k12 = over(individual("Q_i"), individual("V1_i"));
+        let saturable = over(
+            state("Peripheral"),
+            plus(vec![individual("V2_i"), state("Peripheral")]),
+        );
+        let plan = plan([
+            times(vec![constant(-1.0), k12.clone(), state("Central")]),
+            minus(times(vec![k12, state("Central")]), saturable),
+        ]);
+        assert!(plan.generic_ode_affine_state().unwrap().form().is_none());
+        let split = plan
+            .generic_ode_affine_split()
+            .unwrap()
+            .split()
+            .expect("the Central block feeds Peripheral and reads nothing else");
+        assert_eq!(split.upstream, vec![0]);
+        assert_eq!(split.form.nonzero_rates(), 1);
+        assert_eq!(split.form.constant_terms(), 0);
+        // The block's rate evaluates to the coefficient the derivative reads, with its derivatives.
+        let (fixed, random) = leaves(&plan);
+        let (rates, constant) = plan
+            .generic_ode_affine_split_forward(&fixed, &random, &mut Vec::new())
+            .unwrap();
+        assert_eq!(constant.len(), 1);
+        assert_eq!(constant[0].value(), 0.0);
+        // `-Q / V1` at Q = 8, V1 = 20, over (CL, V1, Q, V2, SIGMA_ADD, ETA_CL).
+        assert_eq!(rates[0][0].value(), -0.4);
+        assert_eq!(
+            rates[0][0].derivatives,
+            vec![0.0, 8.0 / 400.0, -1.0 / 20.0, 0.0, 0.0, 0.0]
+        );
+    }
+
+    #[test]
+    fn a_block_that_reads_the_nonlinear_state_is_no_split() {
+        let saturable = over(
+            state("Peripheral"),
+            plus(vec![individual("V2_i"), state("Peripheral")]),
+        );
+        let feedback = plan([
+            minus(
+                times(vec![individual("Q_i"), state("Peripheral")]),
+                times(vec![individual("CL_i"), state("Central")]),
+            ),
+            minus(state("Central"), saturable),
+        ]);
+        assert_eq!(
+            feedback.generic_ode_affine_split().unwrap(),
+            &AffineSplitAnalysis::Unavailable(AffineSplitUnavailable::NoAffineBlock)
+        );
+        let affine = plan([
+            times(vec![constant(-1.0), individual("CL_i"), state("Central")]),
+            minus(state("Central"), state("Peripheral")),
+        ]);
+        assert_eq!(
+            affine.generic_ode_affine_split().unwrap(),
+            &AffineSplitAnalysis::Unavailable(AffineSplitUnavailable::WhollyAffine)
+        );
     }
 
     #[test]

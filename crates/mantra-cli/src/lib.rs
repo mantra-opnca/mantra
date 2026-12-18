@@ -89,8 +89,12 @@ pub struct Cli {
     /// Which backend executes a `generic_ode` component (issue #139): `auto` (the default) takes
     /// the one compilation resolved — the matrix exponential for a component proved affine in its
     /// state (`inspect-model` reports `affine_in_state`), the integrator otherwise — and
-    /// `integrator` integrates every `generic_ode`, also a proved-affine one. The `--generic-ode-*`
-    /// solver and tolerance flags apply only where the integrator runs.
+    /// `integrator` integrates every `generic_ode`, also a proved-affine one. `affine_split`
+    /// (declared, issue #437) solves a component's feed-forward affine block (`inspect-model`
+    /// reports `affine_split`) in closed form by the matrix exponential and integrates the rest
+    /// with it as a known input, the error test reading the rest alone; it runs on `tsit45_jet` or
+    /// `vern7_jet` at every order and is refused by name otherwise. The `--generic-ode-*` solver
+    /// and tolerance flags apply only where the integrator runs.
     #[arg(long, global = true, value_name = "BACKEND")]
     generic_ode_backend: Option<String>,
     /// The margin, as a fraction of a comparison's sides (at least one), within which a
@@ -917,11 +921,13 @@ fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolv
             tolerances
         },
         backend: match cli.generic_ode_backend.as_deref() {
-            None | Some("auto") => model::GenericOdeBackendChoice::Auto,
-            Some("integrator") => model::GenericOdeBackendChoice::Integrator,
-            Some(other) => {
-                anyhow::bail!("--generic-ode-backend must be `auto` or `integrator`, got `{other}`")
-            }
+            None => model::GenericOdeBackendChoice::Auto,
+            Some(name) => model::GenericOdeBackendChoice::from_name(name).ok_or_else(|| {
+                anyhow::anyhow!(
+                    "--generic-ode-backend must be `auto`, `integrator` or `affine_split`, got \
+`{name}`"
+                )
+            })?,
         },
         guard_margin: match cli.guard_margin {
             None => defaults.guard_margin,
@@ -4669,7 +4675,7 @@ impl Ctx<'_> {
         for notice in plan.compilation_notices() {
             // `--generic-ode-backend integrator` overrides the backend this notice announces.
             if notice.code == model::CompilationNoticeCode::ProvedAffineMatrixExponentialBackend
-                && self.backend == model::GenericOdeBackendChoice::Integrator
+                && self.backend != model::GenericOdeBackendChoice::Auto
             {
                 continue;
             }
@@ -4692,6 +4698,15 @@ impl Ctx<'_> {
         });
         if let Some(analysis) = plan.generic_ode_affine_state() {
             component["affine_in_state"] = json!(analysis.summary());
+            // The feed-forward affine block `--generic-ode-backend affine_split` solves in closed
+            // form (issue #437), where there is one.
+            if let (Some(split), model::CompiledComponent::GenericOde(ode)) =
+                (plan.generic_ode_affine_split(), &plan.kernel)
+            {
+                if let Some(summary) = split.summary(&ode.compartments) {
+                    component["affine_split"] = json!(summary);
+                }
+            }
             // What this invocation runs, after `--generic-ode-backend` (issue #139).
             component["executes_on"] = json!(plan
                 .generic_ode_backend(self.backend)

@@ -42,6 +42,15 @@ pub(crate) fn reject(
     solver: GenericOdeSolverPolicy,
     who: &str,
 ) -> Result<()> {
+    // Issue #437: the primitive integrates the whole state, and the declared split solves a block
+    // of it in closed form; mixing the two would differentiate another law than the objective's.
+    if solver.backend == mantra_model::GenericOdeBackendChoice::AffineSplit {
+        return Err(MantraError::Unsupported(format!(
+            "{who} integrates the whole generic_ode state and has no form for the affine_split \
+backend, which solves the feed-forward affine block in closed form; select \
+`--generic-ode-backend auto` or `integrator` to use it"
+        )));
+    }
     if selected(model, solver) {
         return Err(MantraError::Unsupported(format!(
             "{who} integrates a generic_ode, and this one executes on the matrix-exponential \

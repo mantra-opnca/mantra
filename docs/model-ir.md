@@ -1988,6 +1988,39 @@ component the exponential executes, as every other exact kernel does; the `ode_o
 of a compartment is exact on the exponential, and a declared output's, a nonlinear function of the
 state, is diffsol's output integration of the output itself on either backend (issue #420).
 
+**The declared affine split (issue #437).** A component that is not affine as a whole often holds
+a block that is: an oral model's depot feeds a nonlinear central compartment and reads nothing
+else. Compilation finds the largest **feed-forward affine block** U: the compartments whose
+derivatives are affine in U's states alone, by the same proof run on a subset (a compartment
+whose derivative is not affine, or reads a state outside the set, leaves it, until the set is
+stable). The rest R may read U freely. `inspect-model` reports the block under
+`execution.components[].affine_split` (its compartments and the counts of its rates and constant
+terms) where there is one. Under `GenericOdeSolverPolicy::backend = affine_split`
+(`--generic-ode-backend affine_split`, declared, never the default) U is solved in closed form
+between events by the same Padé exponential on the state's own jets (each compartment's
+`u(0) exp(a s)` where the block is diagonal with no inflow), at every point a step forms: each
+stage, the step's end and every output inside a step. R is integrated by an explicit jet pair with U
+as a known input, and the error test and starting step read R alone. So U is exact to rounding at
+every derivative order (`the_block_is_its_closed_form_at_every_order`: the depot of
+`mm_oral_ode` at `rtol 1e-4` within `1.4e-12` of its closed form, the integrated depot `8.2e-6`),
+and R is the whole-state solution to the tolerance (`at_tight_tolerances_the_split_is_bdf`, after
+a bolus and through an infusion into the block). It is another solve of the same model, so a fit
+under it moves by the integrator's tolerance and is compared by objective, not bits. It does not
+pay on `mm_oral_ode` (the factored `vern7_jet` fit, one thread: `lbfgs` 1.17 s integrated, 1.44 s
+split, at the default tolerances; `rtr` 1.75 s and 2.15 s at `1e-11`/`1e-13`; the objectives within
+`1e-11`): the error test then takes about a fifth fewer steps, but each stage's closed form costs a
+jet exponential and a product on the third- and fourth-order carriers, which the measured profile
+put at 30% of the drive, against the compiled right-hand side's few linear operations for the
+depot. Where it may pay is a stiff linear upstream block, which bounds an explicit stepper's step
+when integrated. It runs on
+`tsit45_jet` or `vern7_jet` at every order, whose value-only error test keeps every order on one
+value to the bit (`every_order_under_the_split_computes_one_value`). Refused by name: another
+method at any order, a component affine as a whole (the matrix-exponential backend solves it), a
+component with no affine block, dose inputs or a transit input (`AffineSplitUnavailable`), model
+events, occasion-, period-level or lumped random effects, a derivative whose layout differs from
+the state's, and the checkpointed adjoint and directional primitives, which integrate the whole
+state.
+
 The existing `mantra.model-package/v1alpha1` one-compartment representation and
 v1alpha2/v1alpha3/v1alpha4 graphs are supported read-only migration inputs. Loading them
 constructs the equivalent v1alpha5 graph, reports zero dropped records and zero

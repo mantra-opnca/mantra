@@ -355,6 +355,165 @@ pub(crate) struct FlatRhs<'a, T> {
     pub(crate) leaves: Option<&'a JetRhsLeaves<T>>,
     pub(crate) infusion_rates: &'a [f64],
     pub(crate) dimension: usize,
+    /// The declared affine split (issue #437): the feed-forward affine block in closed form at
+    /// every point the drive forms, the error test over the other compartments alone.
+    pub(crate) split: Option<&'a SplitForcing<T>>,
+}
+
+/// The feed-forward affine block of a `generic_ode` component (issue #437,
+/// `mantra_model::AffineSplit`) over one solve: `u' = A u + c` with `A` and `c` the block's rates
+/// and constant term plus the running infusions into it, constant between the events that bound
+/// the solve. The block is advanced from a step's start to each point the step forms by the
+/// matrix exponential, on the state's own carrier, so its derivatives are exact as its values are.
+pub(crate) struct SplitForcing<T> {
+    /// The block's compartments, as positions in the state.
+    upstream: Vec<usize>,
+    /// The others, in order: the compartments the drive integrates and its error test reads.
+    rest: Vec<usize>,
+    rates: Vec<Vec<T>>,
+    inflows: Vec<T>,
+    /// `A` diagonal and `c` exactly zero, so each compartment is `u_j(0) exp(a_jj s)`.
+    decay_only: bool,
+}
+
+impl<T: DualNumber> SplitForcing<T> {
+    /// The block of `plan`'s component at the maps' values, with the running `infusion_rates`
+    /// (one per compartment); an error where the component has no block.
+    pub(crate) fn new(
+        plan: &ExecutableModelPlan,
+        fixed: &std::collections::BTreeMap<SemanticId, T>,
+        random: &std::collections::BTreeMap<SemanticId, T>,
+        infusion_rates: &[f64],
+        compartments: usize,
+        dimension: usize,
+    ) -> Result<Self> {
+        let refuse = |why: &str| {
+            MantraError::Unsupported(format!(
+                "the affine_split backend (`--generic-ode-backend affine_split`) is refused: {why}"
+            ))
+        };
+        let split = match plan.generic_ode_affine_split() {
+            Some(mantra_model::AffineSplitAnalysis::Split(split)) => split,
+            Some(mantra_model::AffineSplitAnalysis::Unavailable(why)) => {
+                return Err(refuse(why.message()))
+            }
+            None => return Err(refuse("the model has no generic_ode component")),
+        };
+        if !plan.model_events.is_empty() {
+            return Err(refuse(
+                "the model declares model-triggered events, whose decision solves need the \
+integrator's own state",
+            ));
+        }
+        if plan.occasion_block.is_some()
+            || plan.period_block.is_some()
+            || !plan.iov_lumped.is_empty()
+        {
+            return Err(refuse(
+                "the plan has occasion-, period-level or lumped random effects, whose solves it \
+has not been checked on",
+            ));
+        }
+        let (rates, constant) =
+            plan.generic_ode_affine_split_forward(fixed, random, &mut Vec::new())?;
+        let lift = |jet: T| {
+            if jet.dimension() == dimension {
+                jet
+            } else {
+                // A coefficient that reads no coordinate (an empty map) holds no derivative slot.
+                T::constant(jet.value(), dimension)
+            }
+        };
+        let rates: Vec<Vec<T>> = rates
+            .into_iter()
+            .map(|row| row.into_iter().map(lift).collect())
+            .collect();
+        let mut infused = false;
+        let inflows: Vec<T> = constant
+            .into_iter()
+            .zip(&split.upstream)
+            .map(|(constant, &index)| {
+                let rate = infusion_rates.get(index).copied().unwrap_or(0.0);
+                infused |= rate != 0.0;
+                let constant = lift(constant);
+                if rate == 0.0 {
+                    constant
+                } else {
+                    constant.add(&T::constant(rate, dimension))
+                }
+            })
+            .collect();
+        let form = &split.form;
+        let decay_only = !infused
+            && form.constant.iter().all(Option::is_none)
+            && form.rates.iter().enumerate().all(|(row, entries)| {
+                entries
+                    .iter()
+                    .enumerate()
+                    .all(|(column, entry)| row == column || entry.is_none())
+            });
+        let upstream = split.upstream.clone();
+        let rest = (0..compartments)
+            .filter(|index| !upstream.contains(index))
+            .collect();
+        Ok(Self {
+            upstream,
+            rest,
+            rates,
+            inflows,
+            decay_only,
+        })
+    }
+
+    /// The block `s` after it held `start`.
+    fn advance(&self, start: &[T], s: f64) -> Result<Vec<T>> {
+        if s == 0.0 {
+            return Ok(start.to_vec());
+        }
+        if self.decay_only {
+            return Ok(start
+                .iter()
+                .enumerate()
+                .map(|(j, amount)| amount.multiply(&self.rates[j][j].scale(s).exp()))
+                .collect());
+        }
+        let mut amounts = start.to_vec();
+        crate::kernel_steps::matrix_exponential::advance(
+            &self.rates,
+            &self.inflows,
+            &mut amounts,
+            &crate::kernel_steps::Elapsed::Fixed(s),
+        )
+        .into_result()?;
+        Ok(amounts)
+    }
+}
+
+/// The block's closed form `s` after `start` written over its compartments' entries of `state`;
+/// `false` where a jet comes back in a layout of its own that is not a constant's.
+#[allow(clippy::too_many_arguments)]
+fn force_block<T: FlatJet>(
+    forcing: &SplitForcing<T>,
+    start: &[T],
+    s: f64,
+    state: &mut [f64],
+    shape: &T::Shape,
+    entries: usize,
+    buffer: &mut Vec<f64>,
+    own: &mut Vec<f64>,
+) -> Result<bool> {
+    for (jet, &index) in forcing.advance(start, s)?.iter().zip(&forcing.upstream) {
+        let jet_entries = &mut state[index * entries..(index + 1) * entries];
+        if jet.flat_shape() == *shape {
+            jet.write_entries(jet_entries, buffer);
+        } else if positive_zero_derivatives(jet, own) {
+            jet_entries.fill(0.0);
+            jet_entries[0] = jet.value();
+        } else {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// The explicit pair `tableau` over the state's entries. Under [`crate::tsit45_jet`]'s pair it is
@@ -383,6 +542,7 @@ pub(crate) fn drive<T: FlatJet>(
         leaves,
         infusion_rates,
         dimension,
+        split,
     } = *problem;
     let n = compartments.len();
     let Some(shape) = y0.first().map(FlatJet::flat_shape) else {
@@ -399,6 +559,28 @@ pub(crate) fn drive<T: FlatJet>(
         jet.write_entries(&mut y[i * entries..(i + 1) * entries], &mut buffer);
     }
     let takes_entries = leaves.is_some_and(JetRhsLeaves::takes_entries);
+    // The compartments the error test reads: every one, or under a split those it integrates.
+    let all: Vec<usize>;
+    let rest: &[usize] = match split {
+        Some(forcing) => &forcing.rest,
+        None => {
+            all = (0..n).collect();
+            &all
+        }
+    };
+    let atol_rest: Vec<f64> = rest.iter().map(|&i| atol[i]).collect();
+    // The block at the current step's start, on the carrier (a split only).
+    let block_at = |state: &[f64]| -> Vec<T> {
+        split.map_or_else(Vec::new, |forcing| {
+            forcing
+                .upstream
+                .iter()
+                .map(|&i| T::from_flat(&shape, &state[i * entries..(i + 1) * entries]))
+                .collect()
+        })
+    };
+    let mut force_buffer = Vec::new();
+    let mut force_own = Vec::new();
 
     // The right-hand side at `state` into `out`: the recorded program, or the walk on jets read
     // from the entries. `false` where a derivative is of another shape than the state's.
@@ -495,6 +677,7 @@ pub(crate) fn drive<T: FlatJet>(
     let mut rejected_attempts: u64 = 0;
     let mut other_shape = false;
     let values = |state: &[f64]| -> Vec<f64> { (0..n).map(|i| state[i * entries]).collect() };
+    let tested = |state: &[f64]| -> Vec<f64> { rest.iter().map(|&i| state[i * entries]).collect() };
     let emit = |state: &[f64]| -> Vec<T> {
         (0..n)
             .map(|i| T::from_flat(&shape, &state[i * entries..(i + 1) * entries]))
@@ -514,22 +697,43 @@ pub(crate) fn drive<T: FlatJet>(
         // Whether `stages[0]` holds the derivative at `(t, y)`.
         let mut first_stage_held = true;
         let mut probe_failed = false;
+        let mut block = block_at(&y);
+        let mut probe_error = None;
         let mut h = crate::rodas4::starting_step_of_order(
-            &values(&y),
-            &values(&stages[0]),
+            &tested(&y),
+            &tested(&stages[0]),
             |h| {
-                let y1: Vec<f64> = y.iter().zip(&stages[0]).map(|(a, b)| a + b * h).collect();
+                let mut y1: Vec<f64> = y.iter().zip(&stages[0]).map(|(a, b)| a + b * h).collect();
+                if let Some(forcing) = split {
+                    match force_block(
+                        forcing,
+                        &block,
+                        h,
+                        &mut y1,
+                        &shape,
+                        entries,
+                        &mut force_buffer,
+                        &mut force_own,
+                    ) {
+                        Ok(true) => {}
+                        Ok(false) => probe_failed = true,
+                        Err(error) => probe_error = Some(error),
+                    }
+                }
                 let mut f1 = vec![0.0; width];
                 if !rhs(&y1, t + h, &mut f1) {
                     probe_failed = true;
                 }
-                values(&f1)
+                tested(&f1)
             },
             t_stop - base_time,
             rtol,
-            atol,
+            &atol_rest,
             tableau.error_exponent,
         );
+        if let Some(error) = probe_error {
+            return Err(error);
+        }
         if probe_failed {
             other_shape = true;
             return Ok(Vec::new());
@@ -591,9 +795,24 @@ pub(crate) fn drive<T: FlatJet>(
                     });
                 }
                 for stage in 1..stages_count {
-                    let (done, rest) = stages.split_at_mut(stage);
+                    let (done, later) = stages.split_at_mut(stage);
                     combine(&mut point, &y, done, &tableau.a[stage], h);
-                    if !rhs(&point, t + tableau.c[stage] * h, &mut rest[0]) {
+                    if let Some(forcing) = split {
+                        if !force_block(
+                            forcing,
+                            &block,
+                            tableau.c[stage] * h,
+                            &mut point,
+                            &shape,
+                            entries,
+                            &mut force_buffer,
+                            &mut force_own,
+                        )? {
+                            other_shape = true;
+                            return Ok(Vec::new());
+                        }
+                    }
+                    if !rhs(&point, t + tableau.c[stage] * h, &mut later[0]) {
                         other_shape = true;
                         return Ok(Vec::new());
                     }
@@ -603,9 +822,24 @@ pub(crate) fn drive<T: FlatJet>(
                     std::mem::swap(&mut y_new, &mut point);
                 } else {
                     combine(&mut y_new, &y, &stages, &tableau.b, h);
+                    if let Some(forcing) = split {
+                        if !force_block(
+                            forcing,
+                            &block,
+                            h,
+                            &mut y_new,
+                            &shape,
+                            entries,
+                            &mut force_buffer,
+                            &mut force_own,
+                        )? {
+                            other_shape = true;
+                            return Ok(Vec::new());
+                        }
+                    }
                 }
                 let norm = crate::step_trace::error_norm(error_norm(
-                    &y, &y_new, &stages, &tableau.d, h, rtol, atol, n, entries,
+                    &y, &y_new, &stages, &tableau.d, h, rtol, atol, rest, entries,
                 ));
                 let factor = if !norm.is_finite() {
                     SHRINK_LIMIT
@@ -681,6 +915,21 @@ pub(crate) fn drive<T: FlatJet>(
                         emit(&y_new)
                     } else {
                         interpolate(target, &mut weights, &mut point);
+                        if let Some(forcing) = split {
+                            if !force_block(
+                                forcing,
+                                &block,
+                                target - start,
+                                &mut point,
+                                &shape,
+                                entries,
+                                &mut force_buffer,
+                                &mut force_own,
+                            )? {
+                                other_shape = true;
+                                return Ok(Vec::new());
+                            }
+                        }
                         emit(&point)
                     };
                     crate::step_trace::record_output_state(target, n, |i| state[i].value());
@@ -709,6 +958,9 @@ pub(crate) fn drive<T: FlatJet>(
                 first_stage_held = false;
             }
             std::mem::swap(&mut y, &mut y_new);
+            if split.is_some() {
+                block = block_at(&y);
+            }
             t = end;
             h = next_h;
         }
@@ -775,14 +1027,16 @@ fn error_norm(
     h: f64,
     rtol: f64,
     atol: &[f64],
-    n: usize,
+    tested: &[usize],
     entries: usize,
 ) -> f64 {
+    let n = tested.len();
     if n == 0 {
         return 0.0;
     }
     let mut sum_sq = 0.0;
-    for (i, atol) in atol.iter().enumerate().take(n) {
+    for &i in tested {
+        let atol = &atol[i];
         let at = i * entries;
         let mut estimate = 0.0;
         for (stage, weight) in stages.iter().zip(d) {

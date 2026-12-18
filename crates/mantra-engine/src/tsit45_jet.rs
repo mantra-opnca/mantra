@@ -290,6 +290,7 @@ impl ExplicitPair {
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn drive_tsit45_jet_run<T: FlatJet>(
     pair: ExplicitPair,
+    split: bool,
     plan: &ExecutableModelPlan,
     compartments: &[SemanticId],
     fixed: &BTreeMap<SemanticId, T>,
@@ -305,9 +306,10 @@ pub(crate) fn drive_tsit45_jet_run<T: FlatJet>(
     budget: usize,
     dense: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<Vec<Vec<T>>> {
-    if pair == ExplicitPair::Vern7 {
+    if pair == ExplicitPair::Vern7 || split {
         return drive_flat_first(
             pair,
+            split,
             plan,
             compartments,
             fixed,
@@ -614,6 +616,7 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
 #[allow(clippy::too_many_arguments)]
 fn drive_flat_first<T: FlatJet>(
     pair: ExplicitPair,
+    split: bool,
     plan: &ExecutableModelPlan,
     compartments: &[SemanticId],
     fixed: &BTreeMap<SemanticId, T>,
@@ -635,8 +638,10 @@ fn drive_flat_first<T: FlatJet>(
         mantra_model::CompiledComponent::GenericOde(ode)
             if matches!(ode.dosing, mantra_model::CompiledGenericOdeDosing::Transit { .. })
     );
-    if pair == ExplicitPair::Vern7 {
-        return drive_vern7(
+    if pair == ExplicitPair::Vern7 || split {
+        return drive_flat_only(
+            pair,
+            split,
             plan,
             compartments,
             fixed,
@@ -669,6 +674,7 @@ fn drive_flat_first<T: FlatJet>(
                     leaves: Some(&leaves),
                     infusion_rates,
                     dimension,
+                    split: None,
                 };
                 match crate::explicit_flat::drive(
                     &TSIT5_FLAT,
@@ -708,12 +714,16 @@ fn drive_flat_first<T: FlatJet>(
     )
 }
 
-/// `Vern7Jet`'s drive (issue #437): the flat drive under Verner's pair, every right-hand side by
-/// the recorded program where one is in force and the carriers' walk otherwise. Refused by name:
-/// a dense watcher (the pair has no continuous extension), transit dosing (the jet right-hand side
-/// carries no transit input), and a derivative whose layout differs from the state's.
+/// The flat drive alone (issue #437): `Vern7Jet`'s, and either pair's under the declared affine
+/// split, whose block the drive solves in closed form ([`crate::explicit_flat::SplitForcing`]).
+/// Every right-hand side is the recorded program's where one is in force and the carriers' walk
+/// otherwise. Refused by name: a dense watcher (`Vern7Jet` has no continuous extension, and a
+/// split refuses model events), transit dosing (the jet right-hand side carries no transit input,
+/// and a transit input has no split), and a derivative whose layout differs from the state's.
 #[allow(clippy::too_many_arguments)]
-fn drive_vern7<T: FlatJet>(
+fn drive_flat_only<T: FlatJet>(
+    pair: ExplicitPair,
+    split: bool,
     plan: &ExecutableModelPlan,
     compartments: &[SemanticId],
     fixed: &BTreeMap<SemanticId, T>,
@@ -733,6 +743,17 @@ fn drive_vern7<T: FlatJet>(
 ) -> Result<Vec<Vec<T>>> {
     if targets.is_empty() {
         return Ok(Vec::new());
+    }
+    if split && (transit || dense) {
+        return Err(MantraError::Unsupported(if transit {
+            "the affine_split backend (`--generic-ode-backend affine_split`) does not run transit \
+dosing: a transit input has no feed-forward affine block"
+                .into()
+        } else {
+            "the affine_split backend (`--generic-ode-backend affine_split`) does not run a plan \
+with model events; select `--generic-ode-backend auto` or `integrator`"
+                .into()
+        }));
     }
     if transit {
         return Err(MantraError::Unsupported(
@@ -766,6 +787,18 @@ value-only solve of a plan with model events"
         fixed_at_start = map;
         &fixed_at_start
     };
+    let forcing = if split {
+        Some(crate::explicit_flat::SplitForcing::new(
+            plan,
+            fixed,
+            random,
+            infusion_rates,
+            compartments.len(),
+            dimension,
+        )?)
+    } else {
+        None
+    };
     let leaves = JetRhsLeaves::resolve(plan, compartments, fixed, random, continuous)
         .map(|leaves| leaves.with_program(program));
     let problem = FlatRhs {
@@ -777,9 +810,14 @@ value-only solve of a plan with model events"
         leaves: leaves.as_ref(),
         infusion_rates,
         dimension,
+        split: forcing.as_ref(),
+    };
+    let tableau: &ExplicitTableau = match pair {
+        ExplicitPair::Tsit5 => &TSIT5_FLAT,
+        ExplicitPair::Vern7 => &crate::explicit_flat::VERN7,
     };
     match crate::explicit_flat::drive(
-        &crate::explicit_flat::VERN7,
+        tableau,
         &problem,
         y0,
         base_time,
@@ -791,12 +829,21 @@ value-only solve of a plan with model events"
         None,
     ) {
         FlatOutcome::Solved(result) => result,
-        FlatOutcome::OtherShape => Err(MantraError::Unsupported(
-            "GenericOdeSolverMethod::Vern7Jet steps the state's jets as one layout of entries, and \
-this right-hand side returns derivatives of another (a third- or fourth-order carrier whose \
-gradings differ from the state's); select tsit45_jet or bdf for this order"
-                .into(),
-        )),
+        FlatOutcome::OtherShape => Err(MantraError::Unsupported(format!(
+            "{} steps the state's jets as one layout of entries, and this right-hand side returns \
+derivatives of another (a third- or fourth-order carrier whose gradings differ from the state's); \
+select {} for this order",
+            if split {
+                "the affine_split backend"
+            } else {
+                "GenericOdeSolverMethod::Vern7Jet"
+            },
+            if split {
+                "`--generic-ode-backend auto` or `integrator`"
+            } else {
+                "tsit45_jet or bdf"
+            }
+        ))),
     }
 }
 
@@ -806,6 +853,7 @@ gradings differ from the state's); select tsit45_jet or bdf for this order"
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn drive_higher_order(
     pair: ExplicitPair,
+    split: bool,
     plan: &ExecutableModelPlan,
     compartments: &[SemanticId],
     fixed: &BTreeMap<SemanticId, mantra_model::HigherOrderDual>,
@@ -824,6 +872,7 @@ pub(crate) fn drive_higher_order(
         .map(|program| -> Box<dyn RhsProgram<_>> { Box::new(program) });
     drive_flat_first(
         pair,
+        split,
         plan,
         compartments,
         fixed,
@@ -851,6 +900,7 @@ pub(crate) fn drive_higher_order(
 #[allow(clippy::too_many_arguments)]
 fn drive_converted<T: DualNumber, F: FlatJet + FlatCarrier<f64> + 'static>(
     pair: ExplicitPair,
+    split: bool,
     to: impl Fn(&T) -> F,
     back: impl Fn(&F) -> T,
     program: Option<TapeProgram>,
@@ -884,6 +934,7 @@ fn drive_converted<T: DualNumber, F: FlatJet + FlatCarrier<f64> + 'static>(
     });
     let raw = drive_flat_first(
         pair,
+        split,
         plan,
         compartments,
         &convert(fixed),
@@ -925,6 +976,7 @@ macro_rules! stack_entry {
         #[allow(clippy::too_many_arguments)]
         pub(crate) fn $name(
             pair: ExplicitPair,
+            split: bool,
             plan: &ExecutableModelPlan,
             compartments: &[SemanticId],
             fixed: &BTreeMap<SemanticId, $heap>,
@@ -942,12 +994,12 @@ macro_rules! stack_entry {
         ) -> Result<Vec<Vec<$heap>>> {
             match shared_width(fixed.values().chain(random.values()).chain(&y0), $width) {
                 $(Some($n) => drive_converted::<$heap, $stack>(
-                    pair, $to, $back, $program(plan, $n), plan, compartments, fixed, random,
+                    pair, split, $to, $back, $program(plan, $n), plan, compartments, fixed, random,
                     continuous, infusion_rates, y0, base_time, targets, rtol, atol, solve_order,
                     budget, dense,
                 ),)*
                 _ => drive_tsit45_jet_run(
-                    pair, plan, compartments, fixed, random, continuous, infusion_rates, y0, base_time,
+                    pair, split, plan, compartments, fixed, random, continuous, infusion_rates, y0, base_time,
                     targets, rtol, atol, solve_order, budget, dense,
                 ),
             }
@@ -1057,6 +1109,7 @@ mod tests {
                 if stack {
                     drive_first_order(
                         ExplicitPair::Tsit5,
+                        false,
                         &plan,
                         &compartments,
                         &fixed,
@@ -1075,6 +1128,7 @@ mod tests {
                 } else {
                     drive_tsit45_jet_run(
                         ExplicitPair::Tsit5,
+                        false,
                         &plan,
                         &compartments,
                         &fixed,
@@ -1128,6 +1182,7 @@ mod tests {
                 if stack {
                     drive_second_order(
                         ExplicitPair::Tsit5,
+                        false,
                         &plan,
                         &compartments,
                         &fixed,
@@ -1146,6 +1201,7 @@ mod tests {
                 } else {
                     drive_tsit45_jet_run(
                         ExplicitPair::Tsit5,
+                        false,
                         &plan,
                         &compartments,
                         &fixed,

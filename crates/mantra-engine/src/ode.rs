@@ -2151,6 +2151,53 @@ fn rodas4_jet_unimplemented_order() -> MantraError {
     )
 }
 
+/// What one `generic_ode` integrator solve runs under beyond its method: the policy's tolerances
+/// (which it dereferences to) and whether the declared affine split is in force (issue #437,
+/// `GenericOdeBackendChoice::AffineSplit`), which the explicit jet steppers alone run.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Integration {
+    pub(crate) tolerances: GenericOdeTolerances,
+    pub(crate) affine_split: bool,
+}
+
+impl std::ops::Deref for Integration {
+    type Target = GenericOdeTolerances;
+
+    fn deref(&self) -> &GenericOdeTolerances {
+        &self.tolerances
+    }
+}
+
+impl Integration {
+    /// `solver`'s, refused by name where it declares the affine split with a stepper at some
+    /// order that does not run it: the split is one law at every order, so every order's method
+    /// is an explicit jet stepper.
+    pub(crate) fn of(solver: &GenericOdeSolverPolicy) -> Result<Self> {
+        let affine_split = solver.backend == mantra_model::GenericOdeBackendChoice::AffineSplit;
+        if affine_split {
+            for (order, method) in [
+                ("value_only", solver.value_only),
+                ("first_order", solver.first_order),
+                ("second_order", solver.second_order),
+                ("higher_order", solver.higher_order),
+            ] {
+                if crate::tsit45_jet::ExplicitPair::of(method).is_none() {
+                    return Err(MantraError::Unsupported(format!(
+                        "the affine_split backend (`--generic-ode-backend affine_split`) runs on \
+the explicit jet steppers alone, and {order} selects {:?}; select tsit45_jet or vern7_jet at every \
+order (`--generic-ode-solver-value-only`, `-first-order`, `-second-order`, `-higher-order`)",
+                        method
+                    )));
+                }
+            }
+        }
+        Ok(Self {
+            tolerances: solver.tolerances,
+            affine_split,
+        })
+    }
+}
+
 /// `GenericOdeSolverMethod::Tsit45Jet` (issue #434) runs at `value_only`, `first_order`,
 /// `second_order` and `higher_order`. The directional (matrix-free, issue #128) solves carry a
 /// decision's tangent of an infusion's rate and of a transit history, which the jet right-hand
@@ -2209,7 +2256,7 @@ fn solve_ode_segment(
     random: &BTreeMap<SemanticId, ForwardValue>,
     coordinate_of: &BTreeMap<SemanticId, usize>,
     method: GenericOdeSolverMethod,
-    tolerances: GenericOdeTolerances,
+    tolerances: Integration,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeState> {
     let reads_time = rhs_reads_time(ode, smooth);
@@ -2993,6 +3040,7 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
         GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
             crate::tsit45_jet::drive_first_order(
                 crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
+                tolerances.affine_split,
                 plan,
                 &compartment_ids,
                 fixed,
@@ -3042,7 +3090,7 @@ fn solve_ode_run(
     random: &BTreeMap<SemanticId, ForwardValue>,
     coordinate_of: &BTreeMap<SemanticId, usize>,
     method: GenericOdeSolverMethod,
-    tolerances: GenericOdeTolerances,
+    tolerances: Integration,
 ) -> Result<Vec<OdeState>> {
     if method == GenericOdeSolverMethod::Auto {
         return solve_with_auto_fallback(method, |m| {
@@ -3629,6 +3677,7 @@ fn solve_ode_run(
             let abs_targets: Vec<f64> = dts.iter().map(|&dt| base_time + dt).collect();
             let raw = crate::tsit45_jet::drive_first_order(
                 crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
+                tolerances.affine_split,
                 plan,
                 &compartment_ids,
                 fixed,
@@ -3868,7 +3917,7 @@ fn solve_ode_segment_value_only(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
-    tolerances: GenericOdeTolerances,
+    tolerances: Integration,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
     mut watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<OdeState> {
@@ -4135,7 +4184,7 @@ fn solve_ode_segment_output_integral(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
-    tolerances: GenericOdeTolerances,
+    tolerances: Integration,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
     readout: IntegralReadout,
     out_atol: f64,
@@ -4328,7 +4377,7 @@ fn solve_ode_run_value_only(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
-    tolerances: GenericOdeTolerances,
+    tolerances: Integration,
     mut watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<Vec<OdeState>> {
     if method == GenericOdeSolverMethod::Auto {
@@ -4702,7 +4751,7 @@ fn tsit45_jet_value_run(
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
     base_time: f64,
     targets: &[f64],
-    tolerances: GenericOdeTolerances,
+    tolerances: Integration,
     watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<Vec<Vec<f64>>> {
     let values = |map: &BTreeMap<SemanticId, ForwardValue>| -> BTreeMap<SemanticId, ForwardValue> {
@@ -4712,6 +4761,7 @@ fn tsit45_jet_value_run(
     };
     let raw = crate::tsit45_jet::drive_first_order(
         crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
+        tolerances.affine_split,
         plan,
         &ode.compartments,
         &values(fixed),
@@ -5680,7 +5730,7 @@ fn solve_value_only_segment_or_window_integral(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
-    tolerances: GenericOdeTolerances,
+    tolerances: Integration,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
     integral: Option<&mut WindowIntegral>,
     watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
@@ -5805,7 +5855,7 @@ pub(crate) fn processed_value_branch<'a>(
                 &snapshot.fixed,
                 random,
                 solver.value_only,
-                solver.tolerances,
+                Integration::of(&solver)?,
                 None,
             )?;
             reached.extend(pending.iter().copied().zip(states.iter().map(values)));
@@ -5820,7 +5870,7 @@ pub(crate) fn processed_value_branch<'a>(
                     &snapshot.fixed,
                     random,
                     solver.value_only,
-                    solver.tolerances,
+                    Integration::of(&solver)?,
                     smooth,
                     None,
                 )?;
@@ -6025,7 +6075,7 @@ fn simulate_subject_ode_forward_integrating_with(
             random,
             &coordinate_of,
             solver.first_order,
-            solver.tolerances,
+            Integration::of(&solver)?,
             &smooth,
         )?
         .compartments)
@@ -6092,7 +6142,7 @@ fn simulate_subject_ode_forward_integrating_with(
                     &fixed,
                     random,
                     solver.value_only,
-                    solver.tolerances,
+                    Integration::of(&solver)?,
                     crate::model_events_detect::again(&mut watch),
                 )?;
                 for (record, run_state) in events[run_start..i].iter().zip(run_states) {
@@ -6130,7 +6180,7 @@ fn simulate_subject_ode_forward_integrating_with(
                     &fixed,
                     random,
                     solver.value_only,
-                    solver.tolerances,
+                    Integration::of(&solver)?,
                     &smooth,
                     integral.as_deref_mut(),
                     crate::model_events_detect::again(&mut watch),
@@ -6192,7 +6242,7 @@ fn simulate_subject_ode_forward_integrating_with(
                 &fixed,
                 random,
                 solver.value_only,
-                solver.tolerances,
+                Integration::of(&solver)?,
                 &smooth,
                 integral.as_deref_mut(),
                 crate::model_events_detect::again(&mut watch),
@@ -6291,7 +6341,7 @@ fn simulate_subject_ode_forward_integrating_with(
                 random,
                 &coordinate_of,
                 solver.first_order,
-                solver.tolerances,
+                Integration::of(&solver)?,
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
@@ -6328,7 +6378,7 @@ fn simulate_subject_ode_forward_integrating_with(
                 random,
                 &coordinate_of,
                 solver.first_order,
-                solver.tolerances,
+                Integration::of(&solver)?,
                 &smooth,
             )?;
             let before = processed
@@ -6388,7 +6438,7 @@ fn simulate_subject_ode_forward_integrating_with(
             random,
             &coordinate_of,
             solver.first_order,
-            solver.tolerances,
+            Integration::of(&solver)?,
             &smooth,
         )?;
         apply_ode_boundary_effect(
@@ -6667,7 +6717,7 @@ supplied to simulate_subject_ode_occasion_aware_forward"
                 &fixed,
                 &random,
                 solver.value_only,
-                solver.tolerances,
+                Integration::of(&solver)?,
                 &smooth,
                 crate::model_events_detect::again(&mut watch),
             )?;
@@ -6715,7 +6765,7 @@ supplied to simulate_subject_ode_occasion_aware_forward"
                 &fixed,
                 &random,
                 solver.value_only,
-                solver.tolerances,
+                Integration::of(&solver)?,
                 &smooth,
                 crate::model_events_detect::again(&mut watch),
             )?;
@@ -6745,7 +6795,7 @@ supplied to simulate_subject_ode_occasion_aware_forward"
                 &fixed,
                 &random,
                 solver.value_only,
-                solver.tolerances,
+                Integration::of(&solver)?,
                 crate::model_events_detect::again(&mut watch),
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
@@ -6780,7 +6830,7 @@ supplied to simulate_subject_ode_occasion_aware_forward"
             &fixed,
             &random,
             solver.value_only,
-            solver.tolerances,
+            Integration::of(&solver)?,
             &smooth,
             crate::model_events_detect::again(&mut watch),
         )?;
@@ -7419,7 +7469,7 @@ fn solve_ode_segment_directional(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
-    tolerances: GenericOdeTolerances,
+    tolerances: Integration,
     // The derivative of the constant infusion forcing in each tangent column (issue #66 stage 3),
     // per compartment (issue #259: a route set can infuse several): empty unless a decision seeds
     // an infusion's rate. Entry `i` is the `dr/dv` of the inflow into compartment `i`.
@@ -7787,7 +7837,7 @@ fn solve_ode_run_directional(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
-    tolerances: GenericOdeTolerances,
+    tolerances: Integration,
 ) -> Result<Vec<OdeState>> {
     if method == GenericOdeSolverMethod::Auto {
         return solve_with_auto_fallback(method, |m| {
@@ -8183,7 +8233,7 @@ which changes with time between events (issue #303); the forward first-order pas
                 fixed,
                 random,
                 solver.first_order,
-                solver.tolerances,
+                Integration::of(&solver)?,
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
@@ -8209,7 +8259,7 @@ which changes with time between events (issue #303); the forward first-order pas
             fixed,
             random,
             solver.first_order,
-            solver.tolerances,
+            Integration::of(&solver)?,
             &[],
             None,
         )?;
@@ -8358,7 +8408,7 @@ fn simulate_subject_ode_scheduled_directional(
             fixed,
             random,
             solver.first_order,
-            solver.tolerances,
+            Integration::of(&solver)?,
             &forcing,
             is_transit.then_some(history_tangents.as_slice()),
         )?;
@@ -9126,7 +9176,7 @@ time between events (issue #303); the forward passes do"
             &fixed0,
             &random0,
             solver.value_only,
-            solver.tolerances,
+            Integration::of(&solver)?,
             &smooth,
             None,
         )?;
@@ -10822,7 +10872,7 @@ fn solve_ode_segment_second_order(
     fixed: &BTreeMap<SemanticId, SecondOrderDual>,
     random: &BTreeMap<SemanticId, SecondOrderDual>,
     method: GenericOdeSolverMethod,
-    tolerances: GenericOdeTolerances,
+    tolerances: Integration,
     order: telemetry::SolveOrder,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeStateSecondOrder> {
@@ -11150,7 +11200,7 @@ fn solve_ode_segment_second_order(
     let mut problem = OdeBuilder::<M>::new()
         .rtol(rtol)
         .atol(augmented_atol(
-            tolerances,
+            tolerances.tolerances,
             &ode.compartments,
             augmented_len,
             chunk_len,
@@ -11282,6 +11332,7 @@ fn solve_ode_segment_second_order(
         GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
             crate::tsit45_jet::drive_second_order(
                 crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
+                tolerances.affine_split,
                 plan,
                 &compartment_ids,
                 fixed,
@@ -11330,7 +11381,7 @@ fn solve_ode_run_second_order(
     fixed: &BTreeMap<SemanticId, SecondOrderDual>,
     random: &BTreeMap<SemanticId, SecondOrderDual>,
     method: GenericOdeSolverMethod,
-    tolerances: GenericOdeTolerances,
+    tolerances: Integration,
     order: telemetry::SolveOrder,
 ) -> Result<Vec<OdeStateSecondOrder>> {
     if method == GenericOdeSolverMethod::Auto {
@@ -11412,6 +11463,7 @@ fn solve_ode_run_second_order(
         } else {
             crate::tsit45_jet::drive_second_order(
                 crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
+                tolerances.affine_split,
                 plan,
                 &ode.compartments,
                 fixed,
@@ -11618,7 +11670,7 @@ fn solve_ode_run_second_order(
     let mut problem = OdeBuilder::<M>::new()
         .rtol(rtol)
         .atol(augmented_atol(
-            tolerances,
+            tolerances.tolerances,
             &ode.compartments,
             augmented_len,
             chunk_len,
@@ -11923,7 +11975,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
             &snapshot.fixed,
             random,
             solver.second_order,
-            solver.tolerances,
+            Integration::of(&solver)?,
             order,
             &smooth,
         )?
@@ -11988,7 +12040,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                 &fixed,
                 random,
                 solver.second_order,
-                solver.tolerances,
+                Integration::of(&solver)?,
                 order,
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
@@ -12025,7 +12077,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                 &fixed,
                 random,
                 solver.second_order,
-                solver.tolerances,
+                Integration::of(&solver)?,
                 order,
                 &smooth,
             )?;
@@ -12080,7 +12132,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
             &fixed,
             random,
             solver.second_order,
-            solver.tolerances,
+            Integration::of(&solver)?,
             order,
             &smooth,
         )?;
@@ -12947,7 +12999,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
                 &fixed,
                 &random,
                 solver.second_order,
-                solver.tolerances,
+                Integration::of(&solver)?,
                 order,
                 &smooth,
             )?;
@@ -13005,7 +13057,7 @@ the full derivative scope (issue #197)"
                 &fixed,
                 &random,
                 solver.second_order,
-                solver.tolerances,
+                Integration::of(&solver)?,
                 order,
                 &smooth,
             )?;
@@ -13072,7 +13124,7 @@ the full derivative scope (issue #197)"
                 &fixed,
                 &random,
                 solver.second_order,
-                solver.tolerances,
+                Integration::of(&solver)?,
                 order,
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
@@ -13120,7 +13172,7 @@ the full derivative scope (issue #197)"
             &fixed,
             &random,
             solver.second_order,
-            solver.tolerances,
+            Integration::of(&solver)?,
             order,
             &smooth,
         )?;
@@ -13946,7 +13998,7 @@ fn solve_ode_segment_higher_order(
     fixed: &BTreeMap<SemanticId, HigherOrderDual>,
     random: &BTreeMap<SemanticId, HigherOrderDual>,
     method: GenericOdeSolverMethod,
-    tolerances: GenericOdeTolerances,
+    tolerances: Integration,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeStateHigherOrder> {
     let reads_time = rhs_reads_time(ode, smooth);
@@ -14233,7 +14285,7 @@ fn solve_ode_segment_higher_order(
     let mut problem = OdeBuilder::<HigherOrderM>::new()
         .rtol(rtol)
         .atol(augmented_atol(
-            tolerances,
+            tolerances.tolerances,
             &ode.compartments,
             augmented_len,
             chunk_len,
@@ -14368,6 +14420,7 @@ fn solve_ode_segment_higher_order(
         GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet => {
             crate::tsit45_jet::drive_higher_order(
                 crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
+                tolerances.affine_split,
                 plan,
                 &compartment_ids,
                 fixed,
@@ -14421,7 +14474,7 @@ fn solve_ode_run_higher_order(
     fixed: &BTreeMap<SemanticId, HigherOrderDual>,
     random: &BTreeMap<SemanticId, HigherOrderDual>,
     method: GenericOdeSolverMethod,
-    tolerances: GenericOdeTolerances,
+    tolerances: Integration,
 ) -> Result<Vec<OdeStateHigherOrder>> {
     if method == GenericOdeSolverMethod::Auto {
         return solve_with_auto_fallback(method, |m| {
@@ -14492,6 +14545,7 @@ fn solve_ode_run_higher_order(
         } else {
             crate::tsit45_jet::drive_higher_order(
                 crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
+                tolerances.affine_split,
                 plan,
                 &ode.compartments,
                 fixed,
@@ -14697,7 +14751,7 @@ fn solve_ode_run_higher_order(
     let mut problem = OdeBuilder::<HigherOrderM>::new()
         .rtol(rtol)
         .atol(augmented_atol(
-            tolerances,
+            tolerances.tolerances,
             &ode.compartments,
             augmented_len,
             chunk_len,
@@ -15042,7 +15096,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order_driven(
             &snapshot.fixed,
             random,
             solver.higher_order,
-            solver.tolerances,
+            Integration::of(&solver)?,
             &smooth,
         )?
         .compartments)
@@ -15092,7 +15146,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order_driven(
                     &fixed,
                     random_now,
                     solver.higher_order,
-                    solver.tolerances,
+                    Integration::of(&solver)?,
                     &smooth,
                 )?;
                 active_group = group;
@@ -15128,7 +15182,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order_driven(
                 &fixed,
                 random_now,
                 solver.higher_order,
-                solver.tolerances,
+                Integration::of(&solver)?,
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
@@ -15163,7 +15217,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order_driven(
                 &fixed,
                 random_now,
                 solver.higher_order,
-                solver.tolerances,
+                Integration::of(&solver)?,
                 &smooth,
             )?;
             let before = processed
@@ -15217,7 +15271,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order_driven(
             &fixed,
             random_now,
             solver.higher_order,
-            solver.tolerances,
+            Integration::of(&solver)?,
             &smooth,
         )?;
         match record.event {
@@ -20793,7 +20847,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             &fixed2,
             &random2,
             GenericOdeSolverMethod::Rodas4Jet,
-            GenericOdeTolerances::default(),
+            Integration::of(&GenericOdeSolverPolicy::default()).unwrap(),
             telemetry::SolveOrder::Second,
             &BTreeMap::new(),
         )
@@ -20817,7 +20871,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             &fixed4,
             &random4,
             GenericOdeSolverMethod::Rodas4Jet,
-            GenericOdeTolerances::default(),
+            Integration::of(&GenericOdeSolverPolicy::default()).unwrap(),
             &BTreeMap::new(),
         )
         .expect_err("out-of-order target should be rejected");

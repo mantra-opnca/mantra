@@ -54,7 +54,12 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `proved_affine_matrix_exponential_backend`; occasion/period/lumped plans stay on the integrator,
   `--generic-ode-backend integrator` (`GenericOdeSolverPolicy::backend`) forces it, and the
   checkpointed adjoint and directional primitives refuse the exponential by name.
-  `validation/generic_ode_affine/README.md` is the evidence.
+  `validation/generic_ode_affine/README.md` is the evidence. A component affine only in a
+  feed-forward block (an oral depot) has its block found at compile (`affine_state::split`,
+  `inspect-model`'s `affine_split`); the declared `--generic-ode-backend affine_split` (#437)
+  solves the block in closed form and integrates the rest on `tsit45_jet`/`vern7_jet` with the
+  error test over the rest alone, and refuses every other method, model events, occasion plans,
+  dose or transit inputs and the adjoint/directional primitives by name; `docs/model-ir.md`.
 - A package may declare no random effect (#389, `docs/model-ir.md` "Models with no random
   effect"): a single-level fixed-effects model, compiled against an empty subject block, whose one
   objective is `FixedEffectsLikelihood` whatever approximation is requested; every other level, a

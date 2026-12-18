@@ -271,7 +271,8 @@ model with each individual parameter the dynamics read as a leaf, compiled once 
 matrix exponential or under a higher-order method whose steps read the state alone: `tsit45_jet`
 (issue #434, `mantra-engine`'s `tsit45_jet.rs`, the explicit Tsitouras 5(4) method on the physical
 jets, every order one value to the bit), `vern7_jet` (issue #437, Verner's 7(6) pair on the same
-drive, `explicit_flat.rs`) or `rodas4_jet`; every other integrator method is
+drive, `explicit_flat.rs`, also under the declared `--generic-ode-backend affine_split`, which
+solves a feed-forward affine block in closed form; `docs/model-ir.md`) or `rodas4_jet`; every other integrator method is
 refused, its augmented solve's error norm reads every derivative slot so its steps follow the carrier;
 every plan whose records read the joint coordinate another way is refused by name before the fit
 (`factored_joint::refusal`), never sent to the direct pass. Under `--lanes` it runs each subject in

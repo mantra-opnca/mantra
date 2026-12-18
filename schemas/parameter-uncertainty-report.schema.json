@@ -581,6 +581,11 @@
           "const": "integrator",
           "description": "The integrator, also for a component proved affine in its state.",
           "type": "string"
+        },
+        {
+          "const": "affine_split",
+          "description": "Declared (issue #437): the component's feed-forward affine block\n([`CompiledOdeComponent::affine_split`]) in closed form by the matrix exponential between\nevents, and the rest of the state integrated with it as a known input, the step's error\ntest reading the integrated compartments alone. Only the explicit jet steppers\n(`tsit45_jet`, `vern7_jet`) run it, at every order; a component without such a block, a\nmodel with model-triggered events and every other stepper are refused by name. Its\nobjective is not the integrator's: the block is exact and the steps are chosen from the\nrest of the state.",
+          "type": "string"
         }
       ]
     },

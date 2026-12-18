@@ -10,6 +10,7 @@ pub mod scaled;
 #[cfg(test)]
 mod tape_recording_tests;
 pub use affine_state::{
+    AffineSplit, AffineSplitAnalysis, AffineSplitSummary, AffineSplitUnavailable,
     AffineStateAnalysis, AffineStateForm, AffineStateSummary, NotAffine, NotAffineReason,
 };
 pub mod aggregate;
@@ -5102,6 +5103,51 @@ pub struct CompiledOneCompartment {
     pub absorption_rate: Option<SemanticId>,
 }
 
+/// `A` and `b` of an affine form, the tape over the derivatives' own leaves evaluated at `T`.
+fn affine_form_forward<T: DualNumber>(
+    form: &AffineStateForm,
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+    scratch: &mut Vec<T>,
+) -> Result<(Vec<Vec<T>>, Vec<T>)> {
+    let dimension = fixed
+        .values()
+        .next()
+        .or_else(|| random.values().next())
+        .map_or(0, |value| value.dimension());
+    let op_count = form.tape.ops.len();
+    if scratch.len() != op_count {
+        *scratch = vec![T::constant(0.0, dimension); op_count];
+    }
+    let no_state = BTreeMap::new();
+    execute_tape_ops_in_range(
+        &form.tape.ops,
+        &form.tape.select_branch_starts,
+        0..op_count,
+        None,
+        dimension,
+        TapeLeaves::Maps {
+            fixed,
+            random,
+            state: &no_state,
+        },
+        scratch,
+        &mut run_every_op,
+    )?;
+    let n = form.constant.len();
+    let read = |output: usize| scratch[form.tape.output_slot[output]].clone();
+    let constant = form
+        .constant_outputs
+        .iter()
+        .map(|output| output.map_or_else(|| T::constant(0.0, dimension), read))
+        .collect();
+    let mut rates = vec![vec![T::constant(0.0, dimension); n]; n];
+    for &(row, column, output) in &form.rate_outputs {
+        rates[row][column] = read(output);
+    }
+    Ok((rates, constant))
+}
+
 /// The compiled form of `StructuralComponent::GenericOde`. `derivatives[i]` is aligned 1:1 with
 /// `compartments[i]`.
 #[derive(Debug, Clone, PartialEq)]
@@ -5130,6 +5176,10 @@ pub struct CompiledOdeComponent {
     /// Whether the dynamics are affine in the state, `y' = A y + b` with `A` and `b` constant
     /// between events, proved from `derivatives` (issue #139), or every reason they are not.
     pub affine_state: AffineStateAnalysis,
+    /// The feed-forward affine block of dynamics that are not affine as a whole (issue #437):
+    /// compartments whose derivatives read only each other and are affine in them, which the
+    /// declared `affine_split` backend solves in closed form; or why there is none.
+    pub affine_split: AffineSplitAnalysis,
     /// How the dynamics are propagated between events (issue #139).
     pub backend: CompiledGenericOdeBackend,
     /// Why a component proved affine is still integrated, when it is: the plan has occasion-,
@@ -9376,7 +9426,10 @@ continuously between events",
             return None;
         };
         Some(match choice {
-            GenericOdeBackendChoice::Integrator => CompiledGenericOdeBackend::Integrator,
+            // The split integrates the rest of the state (issue #437).
+            GenericOdeBackendChoice::Integrator | GenericOdeBackendChoice::AffineSplit => {
+                CompiledGenericOdeBackend::Integrator
+            }
             GenericOdeBackendChoice::Auto => kernel.backend,
         })
     }
@@ -12891,42 +12944,38 @@ state"
                     .into(),
             ));
         };
-        let dimension = fixed
-            .values()
-            .next()
-            .or_else(|| random.values().next())
-            .map_or(0, |value| value.dimension());
-        let op_count = form.tape.ops.len();
-        if scratch.len() != op_count {
-            *scratch = vec![T::constant(0.0, dimension); op_count];
+        affine_form_forward(form, fixed, random, scratch)
+    }
+
+    /// The feed-forward affine block of a `generic_ode` component (issue #437), or why it has none;
+    /// `None` for any other component kind.
+    pub fn generic_ode_affine_split(&self) -> Option<&AffineSplitAnalysis> {
+        match &self.kernel {
+            CompiledComponent::GenericOde(kernel) => Some(&kernel.affine_split),
+            _ => None,
         }
-        let no_state = BTreeMap::new();
-        execute_tape_ops_in_range(
-            &form.tape.ops,
-            &form.tape.select_branch_starts,
-            0..op_count,
-            None,
-            dimension,
-            TapeLeaves::Maps {
-                fixed,
-                random,
-                state: &no_state,
-            },
-            scratch,
-            &mut run_every_op,
-        )?;
-        let n = form.constant.len();
-        let read = |output: usize| scratch[form.tape.output_slot[output]].clone();
-        let constant = form
-            .constant_outputs
-            .iter()
-            .map(|output| output.map_or_else(|| T::constant(0.0, dimension), read))
-            .collect();
-        let mut rates = vec![vec![T::constant(0.0, dimension); n]; n];
-        for &(row, column, output) in &form.rate_outputs {
-            rates[row][column] = read(output);
-        }
-        Ok((rates, constant))
+    }
+
+    /// [`Self::generic_ode_affine_forward`] for the feed-forward affine block (issue #437): its
+    /// rate matrix and constant term, indexed by position in [`AffineSplit::upstream`]. An error
+    /// for any other component, or one with no such block.
+    pub fn generic_ode_affine_split_forward<T: DualNumber>(
+        &self,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        scratch: &mut Vec<T>,
+    ) -> Result<(Vec<Vec<T>>, Vec<T>)> {
+        let Some(split) = self
+            .generic_ode_affine_split()
+            .and_then(AffineSplitAnalysis::split)
+        else {
+            return Err(MantraError::Unsupported(
+                "generic_ode_affine_split_forward requires a generic_ode component with a \
+feed-forward affine block"
+                    .into(),
+            ));
+        };
+        affine_form_forward(&split.form, fixed, random, scratch)
     }
 
     /// Whether every op of a `generic_ode` tape has a lane form ([`Self::ode_tape_forward_in_lanes`]):
@@ -21324,6 +21373,21 @@ declare exactly one"
                     &event_scoped_parameters,
                     &smooth_covariate_ids,
                 )?;
+                // Issue #437: the feed-forward affine block a declared split solves in closed form.
+                let affine_split = if affine_state.form().is_some() {
+                    AffineSplitAnalysis::Unavailable(AffineSplitUnavailable::WhollyAffine)
+                } else if self.has_dose_inputs() || self.has_dose_input_levels() {
+                    AffineSplitAnalysis::Unavailable(AffineSplitUnavailable::DoseInputs)
+                } else {
+                    affine_state::split(
+                        declared_compartments,
+                        &derivatives[..declared_compartments.len()],
+                        &tape_definitions,
+                        &landings,
+                        &event_scoped_parameters,
+                        &smooth_covariate_ids,
+                    )?
+                };
                 CompiledComponent::GenericOde(CompiledOdeComponent {
                     id: id.clone(),
                     compartments: compartments.clone(),
@@ -21357,6 +21421,7 @@ rate, whose dose is an input that changes with time between events"
                         })
                     },
                     affine_state,
+                    affine_split,
                     lowered_from: None,
                     lowered_for_outputs: false,
                     clock_switches,
@@ -30714,9 +30779,20 @@ pub enum GenericOdeBackendChoice {
     Auto,
     /// The integrator, also for a component proved affine in its state.
     Integrator,
+    /// Declared (issue #437): the component's feed-forward affine block
+    /// ([`CompiledOdeComponent::affine_split`]) in closed form by the matrix exponential between
+    /// events, and the rest of the state integrated with it as a known input, the step's error
+    /// test reading the integrated compartments alone. Only the explicit jet steppers
+    /// (`tsit45_jet`, `vern7_jet`) run it, at every order; a component without such a block, a
+    /// model with model-triggered events and every other stepper are refused by name. Its
+    /// objective is not the integrator's: the block is exact and the steps are chosen from the
+    /// rest of the state.
+    AffineSplit,
 }
 
 impl GenericOdeBackendChoice {
+    pub const NAMES: [&'static str; 3] = ["auto", "integrator", "affine_split"];
+
     pub fn is_auto(&self) -> bool {
         *self == Self::Auto
     }
@@ -30725,6 +30801,16 @@ impl GenericOdeBackendChoice {
         match self {
             Self::Auto => "auto",
             Self::Integrator => "integrator",
+            Self::AffineSplit => "affine_split",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "auto" => Some(Self::Auto),
+            "integrator" => Some(Self::Integrator),
+            "affine_split" => Some(Self::AffineSplit),
+            _ => None,
         }
     }
 }

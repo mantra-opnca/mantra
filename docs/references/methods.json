@@ -4553,6 +4553,21 @@
       ]
     },
     {
+      "method": "affine-split",
+      "name": "GenericOdeBackendChoice::AffineSplit",
+      "title": "Feed-forward affine block in closed form",
+      "surfaces": [
+        {
+          "command": "mantra",
+          "flag": "--generic-ode-backend",
+          "value": "affine_split"
+        }
+      ],
+      "doc": "docs/model-ir.md",
+      "variant": "MANTRA's own (issue #437): the largest feed-forward affine block of a generic_ode component, found by running the affine-state proof (issue #139) on a shrinking subset of compartments, is advanced from each step's start to every stage point, step end and output by the matrix exponential on the state's jets (credited under matrix-exponential), while an explicit jet pair (tsit45-jet or vern7-jet) integrates the other compartments with the block as a known input and its error test reads those compartments alone.",
+      "credits": []
+    },
+    {
       "method": "transit-absorption",
       "title": "Transit-compartment absorption",
       "surfaces": [

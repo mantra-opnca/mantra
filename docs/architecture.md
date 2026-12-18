@@ -106,7 +106,10 @@ value at every order. It keeps no interpolant: a step lands on every output time
 name, as does a derivative whose layout differs from the state's. Its measured order against the matrix exponential
 separates it from `tsit45_jet`'s (`each_pair_converges_at_its_order_against_the_closed_form`); on `mm_oral_ode`'s
 factored fit it took `lbfgs` 1.2 s at the default tolerances (`tsit45_jet` 1.7 s, and nearer the tight-tolerance
-objective) and 3.0 s at FeRx's `1e-11`/`1e-13` (`tsit45_jet` 5.8 s). A drive with no tape reading any parameter (a
+objective) and 3.0 s at FeRx's `1e-11`/`1e-13` (`tsit45_jet` 5.8 s). The declared affine split (issue #437,
+`--generic-ode-backend affine_split`, `docs/model-ir.md`) runs on the same flat drive: a component's feed-forward
+affine block (an oral depot) is written at every stage point, step end and output from its matrix exponential on the
+state's jets (`explicit_flat::SplitForcing`), and the error test reads the other compartments alone. A drive with no tape reading any parameter (a
 hidden chain's states) takes its constants' width from the state (`rodas4_jet::jet_dimension`): it took it from the
 leaves and, with none, panicked under `tsit45_jet` and `rodas4_jet` at third order. A
 `Smooth`-imputed series is continuous with a slope that changes at each declared point, so every `generic_ode` solve

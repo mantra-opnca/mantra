@@ -261,7 +261,9 @@ fn each_pair_converges_at_its_order_against_the_closed_form() {
     let document = mantra_data::load_event_document(&serde_json::to_vec(&document).unwrap())
         .unwrap()
         .document;
-    let subjects = mantra_data::compile_event_document(&document).unwrap().subjects;
+    let subjects = mantra_data::compile_event_document(&document)
+        .unwrap()
+        .subjects;
     let subject = &subjects[0];
     let eta = eta(&plan);
     let exact: Vec<f64> =
@@ -298,7 +300,10 @@ fn each_pair_converges_at_its_order_against_the_closed_form() {
                 .zip(&exact)
                 .fold(0.0f64, |m, (p, e)| m.max((p.prediction - e).abs()))
                 / scale;
-            points.push(((steps as f64).ln(), error.ln()));
+            points.push((
+                mantra_types::math::ln(steps as f64),
+                mantra_types::math::ln(error),
+            ));
         }
         // The least-squares slope of log error on log steps.
         let n = points.len() as f64;
@@ -315,7 +320,10 @@ fn each_pair_converges_at_its_order_against_the_closed_form() {
     eprintln!("measured order: tsit45_jet {tsit5:.2}, vern7_jet {vern7:.2}");
     assert!((4.5..7.0).contains(&tsit5), "tsit45_jet order {tsit5}");
     assert!((7.0..11.0).contains(&vern7), "vern7_jet order {vern7}");
-    assert!(vern7 > tsit5 + 2.0, "vern7_jet {vern7} against tsit45_jet {tsit5}");
+    assert!(
+        vern7 > tsit5 + 2.0,
+        "vern7_jet {vern7} against tsit45_jet {tsit5}"
+    );
 }
 
 /// The jet right-hand side carries no transit input: `vern7_jet` refuses transit dosing by name.

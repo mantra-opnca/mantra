@@ -82,7 +82,8 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
   programs (#425, research, `kernel_program.rs`): one subject at many latent vectors, refused by name;
   compiled code (`mantra-kernel-jit`) holds the same bits and runs only in the `mantra` binary.
   The factored joint pass (#434, `--joint-pass factored`) is declared: same derivative to rounding.
-  The explicit jet steppers' flat drive (#437) holds bits; `vern7_jet` (#437) is a declared method.
+  The explicit jet steppers' flat drive (#437) holds bits; `vern7_jet` and `--generic-ode-backend
+  affine_split` (#437, a feed-forward affine block in closed form) are declared.
 
 Analysis requests and research capabilities:
 
