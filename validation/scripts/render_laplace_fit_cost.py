@@ -181,7 +181,22 @@ def reading_block(report):
     adjoint = [wall("factored closure", c, "lbfgs") / wall("factored", c, "lbfgs") for c in closed]
     factored_gaps = [wall("factored", c, "lbfgs") / ferx_wall(report, c, "lbfgs")["wall_seconds"]
                      for c in closed if ferx_wall(report, c, "lbfgs")]
-    return text + (
+    integrated = ""
+    ferx_ode = ferx_wall(report, "mm_oral_ode", "lbfgs")
+    jets = {optimizer: declared(last, "factored tsit45_jet", "mm_oral_ode", optimizer)
+            for optimizer in ("lbfgs", "bfgs", "rtr", "rtr conventional")}
+    if ferx_ode and all(row and "failed" not in row for row in jets.values()):
+        parts = ", ".join(f"`{optimizer}` {row['wall_seconds'] * 1000:.0f} ms ({row['iterations']} iterations, "
+                          f"{row['wall_seconds'] / ferx_ode['wall_seconds']:.2f} times FeRx)"
+                          for optimizer, row in jets.items())
+        integrated = (
+            f"\n\nOn the integrated `mm_oral_ode`, where the factored pass refuses the default integrator by "
+            f"name, the declared `tsit45_jet` stepper at every derivative order (steps read from the state "
+            f"alone, so every order takes the value pass's steps) is covered, and with the factored pass "
+            f"it gives {parts}, against FeRx's `nlopt_lbfgs` at {ferx_ode['wall_seconds'] * 1000:.0f} ms "
+            f"({ferx_ode['iterations']} iterations). These are fits of another solve of the same ODE, not "
+            f"the default's bits; the table above gives each one's objective difference.")
+    return text + integrated + (
         f"\n\nUnder the declared factored joint pass, a realization whose derivatives are the default's to "
         f"rounding and whose fits are not its bits, an `lbfgs` fit on the closed-form cases is "
         f"{min(factored_lbfgs):.2f}x to {max(factored_lbfgs):.2f}x faster than the last stage's default and "

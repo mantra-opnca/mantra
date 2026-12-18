@@ -34,6 +34,11 @@
    "label": "value pass from slots",
    "revision": "070d0de6c9ec4a755685f44bfcf05c33213e96d8",
    "change": "a trial's value pass reads its individual values from slots, Omega's second inverse derivatives formed on first read, the moving basis's mixed entries read through a dense offset map"
+  },
+  {
+   "label": "exponential on flat matrices",
+   "revision": "8cad639796e710b75b56739e61557eb3b14ca8d0",
+   "change": "the matrix exponential's value pass on a stack carrier, its operands held in flat matrices and its exponentials memoized within a solve; the factored pass extended to generic_ode (declared)"
   }
  ]
 }

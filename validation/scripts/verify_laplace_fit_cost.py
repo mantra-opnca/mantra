@@ -59,20 +59,29 @@ def main():
               < arm(offsets, "two_cpt_iv", optimizer)["wall_seconds"],
               f"two_cpt_iv {optimizer}: the unformed convolution is faster")
     # The declared realizations, at the last stage: every one converges on the closed-form cases
-    # within 1e-6 nats of the default's objective; the factored pass is refused by name on the two
-    # cases whose kernels read the plan's leaves; it makes lbfgs and rtr faster than the default on
-    # every closed-form case; and under lbfgs its adjoint gradient is what auto takes.
+    # and the affine ODE on its exponential within 1e-6 nats of the default's objective; the
+    # factored pass is refused by name on the integrated case under the default integrator, and
+    # covers it under `tsit45_jet`, whose fits (another solve of the same ODE, its derivatives those
+    # of the solution its values come from) converge within 1e-3 nats of the default's and no
+    # higher; it makes lbfgs and rtr faster than the default on every
+    # closed-form case and rtr on the integrated case; and under lbfgs its adjoint gradient is
+    # what auto takes.
     rows = last["result"].get("declared")
     check(rows, "the last stage measured the declared realizations")
     for row in rows:
         base = arm(last, row["case"], row["optimizer"])
-        if row["case"] in CLOSED:
-            check("failed" not in row and row["converged"], f"{row['realization']} {row['case']} {row['optimizer']}")
-            check(abs(row["objective"] - base["objective"]) <= 1e-6,
-                  f"{row['realization']} {row['case']} {row['optimizer']}: its objective")
+        name = f"{row['realization']} {row['case']} {row['optimizer']}"
+        if row["case"] in CLOSED + ["warfarin_ode_laplace"]:
+            check("failed" not in row and row["converged"], name)
+            check(abs(row["objective"] - base["objective"]) <= 1e-6, f"{name}: its objective")
+        elif "tsit45_jet" in row["realization"]:
+            check("failed" not in row and row["converged"], name)
+            check(abs(row["objective"] - base["objective"]) <= 1e-3, f"{name}: its objective")
+            check(row["objective"] <= base["objective"] + 1e-6, f"{name}: no higher than the default's")
         elif row["realization"].startswith("factored"):
-            check("factored joint pass" in row.get("failed", ""),
-                  f"{row['realization']} {row['case']}: refused by name")
+            check("factored joint pass" in row.get("failed", ""), f"{name}: refused by name")
+    check(declared(last, "factored tsit45_jet", "mm_oral_ode", "rtr")["wall_seconds"]
+          < arm(last, "mm_oral_ode", "rtr")["wall_seconds"], "mm_oral_ode rtr: factored tsit45_jet is faster")
     for case in CLOSED:
         for optimizer in ("lbfgs", "rtr"):
             check(declared(last, "factored", case, optimizer)["wall_seconds"]
