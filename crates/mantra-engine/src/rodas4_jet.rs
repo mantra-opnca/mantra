@@ -76,6 +76,151 @@ use crate::telemetry;
 /// candidate's own primal magnitude directly.
 const JET_PIVOT_FLOOR: f64 = 1e-300;
 
+/// A right-hand-side tape run as its recorded program (issue #425) at the leaves of a drive:
+/// where it answers, each compartment's derivative is written into `scratch` at the slot the walk
+/// writes it, with the walk's bits; `false` where the walk must run.
+pub(crate) trait RhsProgram<T> {
+    /// `held` says the fixed and random leaves are the ones of the last call: none varies in time.
+    fn run(
+        &mut self,
+        plan: &ExecutableModelPlan,
+        fixed: &[T],
+        random: &[T],
+        state: &[T],
+        scratch: &mut Vec<T>,
+        held: bool,
+    ) -> bool;
+}
+
+/// A right-hand-side tape's recorded program over a fixed-width carrier `T`
+/// (`kernel_program::tape_program`), with how a carrier crosses into its inputs and out of its
+/// outputs.
+pub(crate) struct LeafProgram<T> {
+    pub(crate) program: crate::kernel_program::tape_program::TapeProgram,
+    /// Appends a leaf's entries to the program's inputs (`FlatCarrier::push_entries`).
+    pub(crate) push: fn(&T, &mut Vec<f64>),
+    /// The carrier an output's entries are (`FlatCarrier::from_entries`).
+    pub(crate) from: fn(&[f64]) -> T,
+    /// How many inputs the fixed and random leaves fill, once they are pushed.
+    pub(crate) head: Option<usize>,
+}
+
+impl<T: DualNumber> RhsProgram<T> for LeafProgram<T> {
+    fn run(
+        &mut self,
+        plan: &ExecutableModelPlan,
+        fixed: &[T],
+        random: &[T],
+        state: &[T],
+        scratch: &mut Vec<T>,
+        held: bool,
+    ) -> bool {
+        let Self {
+            program,
+            push,
+            from,
+            head,
+        } = self;
+        match *head {
+            Some(head) if held => program.inputs.truncate(head),
+            _ => {
+                program.inputs.clear();
+                for leaf in fixed.iter().chain(random) {
+                    push(leaf, &mut program.inputs);
+                }
+                *head = Some(program.inputs.len());
+            }
+        }
+        for leaf in state {
+            push(leaf, &mut program.inputs);
+        }
+        if !program.run(plan) {
+            return false;
+        }
+        if scratch.len() != program.slots {
+            *scratch = vec![T::constant(0.0, program.width()); program.slots];
+        }
+        let entries = program.outputs.len() / program.output_slots.len().max(1);
+        for (&slot, output) in program
+            .output_slots
+            .iter()
+            .zip(program.outputs.chunks_exact(entries))
+        {
+            scratch[slot] = from(output);
+        }
+        true
+    }
+}
+
+/// A right-hand-side tape's compiled program over the third- or fourth-order carrier
+/// (`kernel_program::higher_order_tapes`), keyed by the shapes of the leaves it was made at.
+pub(crate) struct HigherOrderProgram {
+    tape: crate::kernel_program::higher_order_tapes::HigherOrderTape,
+    state_ids: Vec<SemanticId>,
+    state: BTreeMap<SemanticId, mantra_model::HigherOrderDual>,
+    output_slots: Vec<usize>,
+    slots: usize,
+}
+
+impl HigherOrderProgram {
+    /// `None` where no back end is installed or the tape takes none
+    /// (`HigherOrderTape::for_plan`), and for leaves that vary in time, which the program holds
+    /// at the values it was made with.
+    pub(crate) fn for_plan(
+        plan: &ExecutableModelPlan,
+        fixed: &BTreeMap<SemanticId, mantra_model::HigherOrderDual>,
+        random: &BTreeMap<SemanticId, mantra_model::HigherOrderDual>,
+        continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    ) -> Option<Self> {
+        if !continuous.is_empty() {
+            return None;
+        }
+        let tape = crate::kernel_program::higher_order_tapes::HigherOrderTape::for_plan(
+            plan, fixed, random,
+        )?;
+        let (_, _, state_ids) = plan.ode_tape_leaf_ids()?;
+        Some(Self {
+            tape,
+            state_ids: state_ids.to_vec(),
+            state: BTreeMap::new(),
+            output_slots: plan.ode_tape_output_slots()?.to_vec(),
+            slots: plan.ode_tape_identity()?.slots(),
+        })
+    }
+}
+
+impl RhsProgram<mantra_model::HigherOrderDual> for HigherOrderProgram {
+    fn run(
+        &mut self,
+        _plan: &ExecutableModelPlan,
+        _fixed: &[mantra_model::HigherOrderDual],
+        _random: &[mantra_model::HigherOrderDual],
+        state: &[mantra_model::HigherOrderDual],
+        scratch: &mut Vec<mantra_model::HigherOrderDual>,
+        _held: bool,
+    ) -> bool {
+        for (id, leaf) in self.state_ids.iter().zip(state) {
+            match self.state.get_mut(id) {
+                Some(held) => held.clone_from(leaf),
+                None => {
+                    self.state.insert(id.clone(), leaf.clone());
+                }
+            }
+        }
+        let Some(derivatives) = self.tape.run(&self.state) else {
+            return false;
+        };
+        if scratch.len() != self.slots {
+            let dimension = derivatives.first().map_or(0, DualNumber::dimension);
+            *scratch = vec![mantra_model::HigherOrderDual::constant(0.0, dimension); self.slots];
+        }
+        for (&slot, derivative) in self.output_slots.iter().zip(derivatives) {
+            scratch[slot].clone_from(derivative);
+        }
+        true
+    }
+}
+
 /// The leaves of a model's right-hand side tape for one drive of the jet stepper, resolved once:
 /// the fixed and random leaves as slices in the tape's own order
 /// ([`ExecutableModelPlan::ode_tape_leaf_ids`]) and where each state leaf sits among the
@@ -85,7 +230,10 @@ const JET_PIVOT_FLOOR: f64 = 1e-300;
 ///
 /// `None` from [`Self::resolve`] when the tape reads a leaf the maps do not hold; the stepper then
 /// walks the maps, as it always has, and reports the leaf per call.
-struct JetRhsLeaves<T> {
+pub(crate) struct JetRhsLeaves<T> {
+    /// The tape's recorded program on a fixed-width carrier (issue #425), where one is in force:
+    /// tried before every walk, and the walk runs wherever it does not answer.
+    program: Option<std::cell::RefCell<Box<dyn RhsProgram<T>>>>,
     fixed: Vec<T>,
     /// The `fixed` slots of inputs that vary continuously in time (the event time and smooth
     /// covariates, issue #303), rewritten at each evaluation's absolute time.
@@ -100,7 +248,7 @@ struct JetRhsLeaves<T> {
 }
 
 impl<T: DualNumber> JetRhsLeaves<T> {
-    fn resolve(
+    pub(crate) fn resolve(
         plan: &ExecutableModelPlan,
         compartments: &[SemanticId],
         fixed: &BTreeMap<SemanticId, T>,
@@ -143,6 +291,7 @@ impl<T: DualNumber> JetRhsLeaves<T> {
         let in_order = state_compartment.len() == compartments.len()
             && state_compartment.iter().copied().eq(0..compartments.len());
         Some(Self {
+            program: None,
             fixed: slice(fixed, fixed_ids)?,
             continuous,
             random: slice(random, random_ids)?,
@@ -155,8 +304,35 @@ impl<T: DualNumber> JetRhsLeaves<T> {
         })
     }
 
+    /// These leaves with the tape's recorded program tried before each walk.
+    pub(crate) fn with_program(mut self, program: Option<Box<dyn RhsProgram<T>>>) -> Self {
+        self.program = program.map(std::cell::RefCell::new);
+        self
+    }
+
+    /// The tape at these leaves and the state `state` (in the tape's leaf order) by its recorded
+    /// program, written where the walk writes it; `false` where the walk must run.
+    fn run_in_program(
+        &self,
+        plan: &ExecutableModelPlan,
+        fixed: &[T],
+        state: &[T],
+        scratch: &mut Vec<T>,
+    ) -> bool {
+        self.program.as_ref().is_some_and(|program| {
+            program.borrow_mut().run(
+                plan,
+                fixed,
+                &self.random,
+                state,
+                scratch,
+                self.continuous.is_empty(),
+            )
+        })
+    }
+
     /// Walks the tape at state `y`; the bits of [`ExecutableModelPlan::ode_tape_forward`] on the
-    /// maps these leaves were resolved from.
+    /// maps these leaves were resolved from, whether its recorded program or the walk ran.
     fn forward(&self, plan: &ExecutableModelPlan, y: &[T], t: f64, scratch: &mut Vec<T>) -> bool {
         let timed;
         let fixed = if self.continuous.is_empty() {
@@ -170,6 +346,27 @@ impl<T: DualNumber> JetRhsLeaves<T> {
             timed = values;
             &timed
         };
+        if self.program.is_some() {
+            let in_program = if self.state_compartment.is_empty() {
+                self.run_in_program(plan, fixed, y, scratch)
+            } else {
+                let state: Vec<T> = self
+                    .state_compartment
+                    .iter()
+                    .map(|&compartment| y[compartment].clone())
+                    .collect();
+                self.run_in_program(plan, fixed, &state, scratch)
+            };
+            if in_program {
+                if y.iter().all(DualNumber::is_finite) {
+                    crate::step_trace::record_tape_evaluation(
+                        y.iter().map(DualNumber::value),
+                        false,
+                    );
+                }
+                return true;
+            }
+        }
         let mut fusion = self.fusion.borrow_mut();
         let ok = if self.state_compartment.is_empty() {
             plan.ode_tape_forward_indexed_fused(fixed, &self.random, y, scratch, &mut fusion)
@@ -198,7 +395,7 @@ impl<T: DualNumber> JetRhsLeaves<T> {
 /// reallocating the tape's op buffer every stage evaluation. `leaves` are the tape's leaves
 /// resolved once for the drive ([`JetRhsLeaves`]); without them the id-keyed maps are walked.
 #[allow(clippy::too_many_arguments)]
-fn evaluate_jet_rhs<T: DualNumber>(
+pub(crate) fn evaluate_jet_rhs<T: DualNumber>(
     plan: &ExecutableModelPlan,
     compartments: &[SemanticId],
     fixed: &BTreeMap<SemanticId, T>,
@@ -211,6 +408,42 @@ fn evaluate_jet_rhs<T: DualNumber>(
     y: &[T],
     t: f64,
 ) -> Vec<T> {
+    let mut out = Vec::new();
+    evaluate_jet_rhs_into(
+        plan,
+        compartments,
+        fixed,
+        random,
+        continuous,
+        leaves,
+        scratch,
+        infusion_rates,
+        dimension,
+        y,
+        t,
+        &mut out,
+    );
+    out
+}
+
+/// [`evaluate_jet_rhs`] written into `out`, whose jets are reused where they have the shape of
+/// the ones written (`DualNumber::duplicate_into`): the same values, with no allocation per call
+/// once `out` holds a derivative per compartment.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn evaluate_jet_rhs_into<T: DualNumber>(
+    plan: &ExecutableModelPlan,
+    compartments: &[SemanticId],
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+    continuous: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    leaves: Option<&JetRhsLeaves<T>>,
+    scratch: &mut Vec<T>,
+    infusion_rates: &[f64],
+    dimension: usize,
+    y: &[T],
+    t: f64,
+    out: &mut Vec<T>,
+) {
     let ok = match leaves {
         Some(leaves) => leaves.forward(plan, y, t, scratch),
         None => {
@@ -226,23 +459,33 @@ fn evaluate_jet_rhs<T: DualNumber>(
             crate::ode::tape_forward(plan, &timed, random, &state_map, scratch).is_ok()
         }
     };
-    let mut out: Vec<T> = (0..compartments.len())
-        .map(|i| {
-            if ok {
-                plan.ode_tape_compartment(scratch, i).ok().cloned()
-            } else {
-                None
+    out.truncate(compartments.len());
+    for i in 0..compartments.len() {
+        let derivative = if ok {
+            plan.ode_tape_compartment(scratch, i).ok()
+        } else {
+            None
+        };
+        let written = match (derivative, i < out.len()) {
+            (Some(derivative), true) => {
+                let held = std::mem::replace(&mut out[i], T::constant(0.0, 0));
+                derivative.duplicate_into(held)
             }
-            .unwrap_or_else(|| T::constant(f64::NAN, dimension))
-        })
-        .collect();
+            (Some(derivative), false) => derivative.clone(),
+            (None, _) => T::constant(f64::NAN, dimension),
+        };
+        if i < out.len() {
+            out[i] = written;
+        } else {
+            out.push(written);
+        }
+    }
     // The constant inflow into each compartment under an active finite-duration dose.
     for (index, rate) in infusion_rates.iter().enumerate() {
         if *rate != 0.0 {
             out[index] = out[index].add(&T::constant(*rate, dimension));
         }
     }
-    out
 }
 
 /// The exact `n_phys x n_phys` Jacobian of a jet-valued right-hand side, obtained by

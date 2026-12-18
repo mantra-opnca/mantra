@@ -931,6 +931,11 @@
           "const": "rodas4_jet",
           "description": "Issue #145: the same Rodas4 tableau as `Rodas4`, but propagated through a\nphysical-ODE-state-width jet-valued state (`ForwardValue`/`SecondOrderDual`/\n`HigherOrderDual`) instead of a widened scalar sensitivity system — the Jacobian needed is\n`n_phys x n_phys`, independent of joint (fixed-effect + eta) dimension, avoiding the\nwidened system's documented Jacobian-cost blowup at high dimension (issue #137). At\n`second_order`, the stage-matrix linear solve automatically dispatches to whichever of two\nvalidated formulations is faster for the physical dimension at hand — a direct jet-valued\nLU below a measured crossover, primal-factorization reuse above it (see\n`mantra_engine::rodas4_jet`/`rodas4_jet_primal`'s own module docs) — with no user-visible\neffect beyond wall time. Implemented at `first_order`/`second_order`/`higher_order` — not\n`value_only`, a permanent scope boundary: there is no dual/jet content to propagate at\nthat order. Full decision-gate evidence: `validation/rodas4_jet_comparison/README.md`.",
           "type": "string"
+        },
+        {
+          "const": "tsit45_jet",
+          "description": "Issue #434: the Tsitouras 5(4) explicit method `Tsit45` runs, written natively over a\nphysical-width jet-valued state (`mantra_engine::tsit45_jet`), its every step decision read\nfrom the state's value alone: the value, first-, second-, third- and fourth-order solves\ntake the same steps whatever their jets carry, so a derivative is that of the computed\nsolution and a pass over a subject's individual values takes the joint pass's steps. Its\nderivative slots' accuracy is not controlled. Implemented at every order; refused where a\nsolve integrates a window or an output, and with transit dosing. A stiff model exhausts\nits budget and fails by name; nothing falls back.",
+          "type": "string"
         }
       ]
     },

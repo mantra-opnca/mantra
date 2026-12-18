@@ -306,10 +306,10 @@ of it is in a model package, a hash or a result.
   higher-order stepper, `bdf`, whose error norm is taken over the widened state, derivative slots
   included, so a narrower jet takes other steps and its gradient moves at the solver's tolerance
   (`4.6e-9` relative on the Michaelis-Menten `generic_ode` fixture; issue #435). Under a declared
-  `rodas4_jet` higher-order stepper, which steps on the value alone, the two jets take the same
-  steps and the integrated plan takes the third-order closure too, bit for bit (the same test,
-  both backends); on `mm_oral_ode` that stepper costs 8x to 10x `bdf` at higher order, so it is
-  no speedup there. A gradient-only optimizer on an integrated plan reaches the closure only when
+  `rodas4_jet` or `tsit45_jet` (issue #434) higher-order stepper, each of which steps on the value
+  alone, the two jets take the same steps and the integrated plan takes the third-order closure
+  too, bit for bit (the same test, both backends); on `mm_oral_ode` `rodas4_jet` costs 8x to 10x
+  `bdf` at higher order, so it is no speedup there. A gradient-only optimizer on an integrated plan reaches the closure only when
   it is declared (`--laplace-gradient-backend full-implicit-closure`): `Auto` gives it the implicit
   adjoint, which on `mm_oral_ode` (`lbfgs`, one thread) took 3.3 s against 7.9 s for the
   fourth-order closure and 3.9 s for a third-order one under `bdf` with a value-only error norm
@@ -454,10 +454,33 @@ own for them (`conditional_closure_in`, `AtJointPass::take_joint_derivative`).
   records `"execution": {"joint_pass": "factored", ...}` in its result, and is the same bits at
   every thread count. A direct fit records nothing, so its result is the bytes it was.
 - **What it covers.** The one-compartment, mammillary, Michaelis-Menten and zero-order kernels
-  over individual values. A plan whose records read the joint coordinate any other way is refused
-  by name before any evaluation (`factored_joint::refusal`, `mantra-fit`'s dispatch and the
-  population closures): a kernel that reads the plan's leaves (`generic_ode`, transit absorption,
-  matrix-exponential), lumped occasion effects, a series-backed covariate, initial amounts or a
+  over individual values, and a `generic_ode` on the matrix exponential through its **factored
+  dynamics** (`mantra_model::factored_dynamics`, `ExecutableModelPlan::factored_dynamics`): the
+  same model with each individual parameter its derivatives and observed outputs read defined as
+  a leaf of its own, compiled once per plan body and kept across value writes, run under the
+  subject's binding (`bound_as`). Its tape, affine proof, backend, event loop and read-out are the
+  component's own, seeded at the individual values
+  (`the_factored_pass_is_the_direct_pass_derivative_on_an_affine_generic_ode`, on
+  `two_compartment_iv_bolus` and `warfarin_ode_laplace`). A `generic_ode` the integrator solves
+  is covered under a higher-order method whose error test reads the state alone, so that both
+  passes take the same steps and the value is the same bits: `tsit45_jet` (issue #434), every
+  entry within `1e-11` of its own size plus a tenth of its order's largest (measured `3.1e-13`)
+  (`the_factored_pass_is_the_direct_pass_derivative_on_an_integrated_generic_ode_under_tsit45_jet`),
+  and `rodas4_jet`, within `1e-9` (measured `1.7e-10`; the stage solves carry a sum's other order
+  through every step)
+  (`the_factored_pass_is_the_direct_pass_derivative_on_an_integrated_generic_ode_under_rodas4_jet`),
+  both on the Michaelis-Menten fixture and `mm_oral_ode`.
+  A plan whose records read the joint coordinate any other way is refused by name before any
+  evaluation (`factored_joint::refusal`, `mantra-fit`'s dispatch and the population closures): a
+  kernel that reads the plan's leaves (transit absorption, matrix-exponential), a `generic_ode`
+  whose dynamics read a parameter, a random effect or a covariance cell directly, or that the
+  rewrite does not reach (model events, clock switches, a transit input, a lowered component, a
+  network's lowered definitions), a `generic_ode` the integrator solves under any higher-order
+  method but `tsit45_jet` and `rodas4_jet` (`bdf`, the default, and the other diffsol steppers solve the third-
+  and fourth-order system augmented by every derivative it carries, under one error norm over
+  every slot and one Newton test, so a pass over the individual values takes other steps: the
+  value moved by `1.3e-7` on the Michaelis-Menten fixture and `1.6e-4` on `mm_oral_ode`), lumped
+  occasion effects, a series-backed covariate, initial amounts or a
   dose read from the parameters, a structural read of a covariance cell or a residual parameter,
   a hidden chain, and a likelihood that reads the state. It is never a fallback either way.
 - **Where it runs.** Every closure that takes the joint pass through `subject_axis` (the
@@ -494,7 +517,12 @@ Every change below is on by default and leaves every result's bits as they were;
 - **One write per trial point.** A trial's plan is the current one written in its values
   (`ExecutableModelPlan::with_free_population_values`), with what its structure gives carried, not
   three compilations.
-- **A value pass with no tangent** on the matrix exponential, at the bits a first-order seed gives.
+- **A value pass with no tangent** on the matrix exponential, at the bits a first-order seed gives,
+  and on the stack carrier `FirstOrderFixed<0>` for a `generic_ode` the matrix exponential runs
+  (`generic_ode_exponential::simulate_subject_values`), where the heap carrier allocated every
+  intermediate of every matrix product
+  (`the_value_pass_on_the_stack_carrier_is_the_heap_pass_to_the_bit`, every affine package of the
+  repository).
 - **The mammillary step's infusion convolution** is left unformed where no input runs and a bound
   on its operands shows it finite.
 - **Planned offsets.** An embedded jet is copied by a cached offset plan, a graded tensor's retained
@@ -519,6 +547,17 @@ Every change below is on by default and leaves every result's bits as they were;
 - **Omega's second inverse derivatives on first read.** A closure's chart derivatives of Omega
   form the fourth-order tensor of its inverse's second derivatives only when a reader asks for it
   (`OmegaPrecomputedDerivatives::d2_omega_inv`): a gradient never reads it.
+- **An exponential crossed again is remembered.** Within one subject's matrix-exponential pass an
+  interval crossed again under the same generator and inflow (a regimen's repeated dose interval)
+  takes the exponential it already formed (`kernel_steps::matrix_exponential::ExponentialMemo`,
+  keyed by the interval's bits and cleared wherever the generator or an infusion changes; an
+  exponential with a refused lane is never kept). `expm` is a pure function of its operands, so
+  the remembered matrix is the fresh one's bits
+  (`a_remembered_exponential_is_the_fresh_one_to_the_bit`, with a stale-memo control).
+- **Flat matrices.** The exponential's products, Padé solve and squarings hold each matrix as one
+  flat row-major array, inline up to sixteen entries (`kernel_steps::matrix_exponential::Dense`),
+  where each row was a heap vector; every product and elimination runs in the order it ran
+  (the frozen `before::expm` comparisons hold the bits).
 
 ## Model-triggered events (issue #194)
 

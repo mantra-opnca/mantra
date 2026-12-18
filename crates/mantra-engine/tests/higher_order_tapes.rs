@@ -45,9 +45,27 @@ fn subjects(path: &Path) -> Option<Vec<SubjectEvents>> {
 /// One pass: the carrier's entries as bits, or the error's text.
 type Outcome = Result<Vec<u64>, String>;
 
-/// Every (`generic_ode` package, first subject, effect vector, order, grading) pass, in order.
+/// Every (`generic_ode` package, first subject, effect vector, order, grading) pass, in order,
+/// under the default higher-order integrator and under `tsit45_jet` (issue #434), whose drive
+/// takes the same programs.
 fn passes() -> Vec<(String, Outcome)> {
-    let solver = RuntimePolicy::default().generic_ode_solver;
+    let default = RuntimePolicy::default().generic_ode_solver;
+    let jet = mantra_model::GenericOdeSolverPolicy {
+        higher_order: mantra_model::GenericOdeSolverMethod::Tsit45Jet,
+        ..default
+    };
+    [default, jet]
+        .into_iter()
+        .flat_map(|solver| {
+            let name = format!("{:?}", solver.higher_order);
+            passes_under(solver)
+                .into_iter()
+                .map(move |(pass, outcome)| (format!("{name} {pass}"), outcome))
+        })
+        .collect()
+}
+
+fn passes_under(solver: mantra_model::GenericOdeSolverPolicy) -> Vec<(String, Outcome)> {
     let mut outcomes = Vec::new();
     for directory in fixture_directories() {
         let events: Vec<_> = files(&directory, ".events.json")
@@ -152,8 +170,15 @@ fn a_higher_order_solve_with_interpreted_tapes_is_the_walks_to_the_bit() {
     for ((name, engine), (_, outcome)) in engine.iter().zip(&compiled) {
         assert_eq!(engine, outcome, "{name}, interpreted");
     }
-    // Controls: the tapes did run as programs.
+    // Controls: the tapes did run as programs, and passes under each integrator were compared.
     assert!(engine.iter().filter(|(_, outcome)| outcome.is_ok()).count() >= 20);
+    assert!(
+        engine
+            .iter()
+            .filter(|(name, outcome)| name.starts_with("Tsit45Jet") && outcome.is_ok())
+            .count()
+            >= 10
+    );
     assert_eq!(statistics.refused, 0);
     assert!(statistics.compiled >= 4, "{statistics:?}");
     assert!(statistics.in_program >= 1_000, "{statistics:?}");

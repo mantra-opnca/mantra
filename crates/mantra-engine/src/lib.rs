@@ -102,6 +102,7 @@ pub mod telemetry;
 pub mod time_grid;
 mod time_to_event;
 mod transit_absorption;
+mod tsit45_jet;
 pub mod unit_boundary;
 pub mod variability;
 mod zero_order_elimination;
@@ -2233,12 +2234,9 @@ impl KernelDispatch for GenericOdeDispatch {
             // gives, without carrying and discarding a tangent per parameter and effect through
             // every matrix product (about half of an `lbfgs` fit on `warfarin_ode_laplace`).
             let (fixed, random) = model.seed_value(eta, None, None, None, &[]);
-            return Ok(generic_ode_exponential::simulate_subject_forward(
+            return generic_ode_exponential::simulate_subject_values(
                 model, subject, &fixed, &random, None,
-            )?
-            .into_iter()
-            .map(|(prediction, _)| prediction)
-            .collect());
+            );
         }
         let (fixed, random) = ode::seed_fixed_and_random(model, eta);
         Ok(ode::simulate_subject_ode_forward(
@@ -2272,12 +2270,9 @@ impl KernelDispatch for GenericOdeDispatch {
         if generic_ode_exponential::selected(model, generic_ode_solver) {
             // Values only, at no tangent width, as `simulate_subject` (issue #434).
             let (fixed, random) = model.seed_value(eta, None, None, Some(group), &[]);
-            return Ok(generic_ode_exponential::simulate_subject_forward(
+            return generic_ode_exponential::simulate_subject_values(
                 model, subject, &fixed, &random, probes,
-            )?
-            .into_iter()
-            .map(|(prediction, _)| prediction)
-            .collect());
+            );
         }
         let (fixed, random) = ode::seed_fixed_and_random_with_group(model, eta, group);
         Ok(ode::simulate_subject_ode_forward(
@@ -7904,7 +7899,14 @@ pub fn conditional_nll_joint_derivatives_realized(
             reject_group_level_random_effects(model, name)?;
             reject_non_subject_residual_effect_bindings(model, name)?;
             let joint = ConditionalJoint::new(model)?;
-            factored_joint::conditional_nll(&joint, subject, eta, max_order, policy)
+            factored_joint::conditional_nll(
+                &joint,
+                subject,
+                eta,
+                max_order,
+                policy,
+                generic_ode_solver,
+            )
         }
     }
 }
@@ -7919,13 +7921,15 @@ pub fn conditional_nll_joint_factors(
     eta: &[f64],
     max_order: u8,
     policy: GradingPolicy,
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<factored_joint::JointFactors> {
     let name = "conditional_nll_joint_factors (factored joint pass)";
     reject_occasion_level_random_effects(model, name)?;
     reject_group_level_random_effects(model, name)?;
     reject_non_subject_residual_effect_bindings(model, name)?;
     let joint = ConditionalJoint::new(model)?;
-    factored_joint::factors(&joint, subject, eta, max_order, policy).map(|(factors, _)| factors)
+    factored_joint::factors(&joint, subject, eta, max_order, policy, generic_ode_solver)
+        .map(|(factors, _)| factors)
 }
 
 /// A plan a joint conditional derivative is taken on: checked, and with the plan its kernel pass

@@ -137,6 +137,8 @@ fn the_factored_adjoint_is_the_direct_adjoint_gradient_on_every_kernel_and_struc
             "one_compartment_zero_order_elimination_multi_dose",
             "one_compartment_zero_order_elimination_multi_dose",
         ),
+        // A `generic_ode` proved affine, through its factored dynamics (issue #434).
+        ("two_compartment_iv_bolus", "two_compartment_iv_bolus"),
     ];
     let mut ran = 0;
     for (model, events) in kernels {
@@ -145,6 +147,15 @@ fn the_factored_adjoint_is_the_direct_adjoint_gradient_on_every_kernel_and_struc
         if check(model, &plan, &population) {
             ran += 1;
         }
+    }
+    let warfarin = "validation/ferx/cases/warfarin_ode_laplace/mantra";
+    let plan = moved(&compile(&read(&format!("{warfarin}/model.template.json"))));
+    if check(
+        "warfarin_ode_laplace",
+        &plan,
+        &population(&read(&format!("{warfarin}/events.json"))),
+    ) {
+        ran += 1;
     }
 
     let cell = compile(&read(

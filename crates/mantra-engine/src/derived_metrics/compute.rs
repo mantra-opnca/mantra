@@ -769,10 +769,12 @@ fn validate_model_at_supplied_latent(
             policy.generic_ode_solver.value_only,
             mantra_model::GenericOdeSolverMethod::Rodas4
                 | mantra_model::GenericOdeSolverMethod::Rodas4Jet
+                | mantra_model::GenericOdeSolverMethod::Tsit45Jet
         ) {
             return Err(MantraError::Unsupported(
                 "integration_method `ode_output_integral` needs a diffsol-backed generic_ode \
-                 solver (bdf, esdirk34 or tsit45); the rodas4 steppers have no output integration"
+                 solver (bdf, esdirk34 or tsit45); the native steppers (rodas4, rodas4_jet, \
+                 tsit45_jet) have no output integration"
                     .into(),
             ));
         }

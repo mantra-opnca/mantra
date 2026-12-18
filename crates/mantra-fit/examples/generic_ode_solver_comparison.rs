@@ -76,6 +76,7 @@ fn method_label(method: GenericOdeSolverMethod) -> &'static str {
         // `rodas4_jet_comparison.rs` for the dedicated jet-valued-vs-widened comparison.
         GenericOdeSolverMethod::Auto => "auto",
         GenericOdeSolverMethod::Rodas4Jet => "rodas4_jet",
+        GenericOdeSolverMethod::Tsit45Jet => "tsit45_jet",
     }
 }
 

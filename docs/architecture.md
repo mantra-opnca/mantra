@@ -76,9 +76,20 @@ control is declared as well (`tolerances.sensitivity_error_control`, `--generic-
 `excluded` tests the state alone and carries the sensitivities along those steps, as forward-mode differentiation through
 a solver does, so a gradient solve takes the value solve's steps rather than the many more a fast-varying sensitivity
 asks for, and its derivatives' own accuracy is no longer controlled (`crates/mantra-engine/tests/step_budget.rs` holds
-both to a closed form). It applies to the first-order solves of `bdf`, `esdirk34` and `tsit45`; `rodas4` and
-`rodas4_jet` already test the state alone, and the second- and higher-order solves keep their error test over every
-derivative slot. A
+both to a closed form). It applies to the first-order solves of `bdf`, `esdirk34` and `tsit45`; `rodas4`,
+`rodas4_jet` and `tsit45_jet` already test the state alone, and the second- and higher-order solves of the diffsol
+steppers keep their error test over every derivative slot. `tsit45_jet` (issue #434, declared, never a default) is
+`tsit45`'s Tsitouras 5(4) method written natively over a physical-width jet-valued state
+(`mantra-engine`'s `tsit45_jet.rs`): every decision (the error test, the starting step, the budget) reads the
+state's value alone, so its value, first-, second-, third- and fourth-order solves take the same steps and compute
+one value to the bit (`crates/mantra-engine/tests/tsit45_jet.rs`, against `bdf`'s orders, which differ), a
+derivative is that of the computed solution, and the factored joint pass covers an integrated `generic_ode` under
+it. An explicit step is right-hand-side evaluations and linear combinations, with no Jacobian or linear solve, the
+straight-line form a fixed-width carrier, a recorded program or a device takes; a stiff model exhausts its budget and
+fails by name. Its value, first- and second-order drives run on the stack carriers (`FirstOrderFixed<N>`,
+`SecondOrderFixed<N>`, up to eight coordinates) and every order's right-hand side takes the tape's recorded program
+where one is in force (issue #425: the `mantra` binary), each the heap walk's bits
+(`the_stack_drive_is_the_heap_drive_to_the_bit`, `tests/higher_order_tapes.rs`). The directional (matrix-free) solves, an output integral and transit dosing refuse it by name. A
 `Smooth`-imputed series is continuous with a slope that changes at each declared point, so every `generic_ode` solve
 stops at those points as it does at a dose (`covariates::generic_ode_breakpoints`, issue #34): stepped across, the
 error the integrator left there moved with the parameters at the scale of `rtol`, which a fit read as noise in its

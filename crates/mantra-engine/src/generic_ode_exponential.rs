@@ -156,6 +156,37 @@ pub(crate) fn simulate_subject_forward<T: DualNumber + 'static>(
     simulate_subject_integrating(model, subject, fixed, random, probes, None)
 }
 
+/// [`simulate_subject_forward`]'s predictions at seeds of no derivative width (issue #434): run on
+/// the stack carrier `FirstOrderFixed<0>`, whose arithmetic on a value is `ForwardValue`'s, where
+/// `ForwardValue` allocated a vector for every intermediate of every matrix product. The same
+/// predictions to the bit (`the_value_pass_on_the_stack_carrier_is_the_heap_pass_to_the_bit`).
+/// Seeds that carry a derivative (a decision block's) run on `ForwardValue` as they did.
+pub(crate) fn simulate_subject_values(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, mantra_model::ForwardValue>,
+    random: &BTreeMap<SemanticId, mantra_model::ForwardValue>,
+    probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
+) -> Result<Vec<Prediction>> {
+    let predictions = |rows: Vec<(Prediction, _)>| rows.into_iter().map(|(p, _)| p).collect();
+    if fixed
+        .values()
+        .chain(random.values())
+        .any(|value| !value.derivatives.is_empty())
+    {
+        return simulate_subject_forward(model, subject, fixed, random, probes).map(predictions);
+    }
+    type Value = mantra_model::FirstOrderFixed<0>;
+    let lower =
+        |map: &BTreeMap<SemanticId, mantra_model::ForwardValue>| -> BTreeMap<SemanticId, Value> {
+            map.iter()
+                .map(|(id, value)| (id.clone(), Value::constant(value.value, 0)))
+                .collect()
+        };
+    simulate_subject_forward::<Value>(model, subject, &lower(fixed), &lower(random), probes)
+        .map(|rows| rows.into_iter().map(|(p, _)| p).collect())
+}
+
 /// [`simulate_subject_forward`] that also integrates one compartment over a window exactly.
 fn simulate_subject_integrating<T: DualNumber + 'static>(
     model: &ExecutableModelPlan,
@@ -402,6 +433,110 @@ mod tests {
             integrated.value
         );
         assert!((exact.value - integrated.value).abs() > 0.0);
+    }
+
+    /// On every package of the repository the matrix exponential executes, at several effect
+    /// vectors, under bolus, infusion and extravascular doses: the value pass on the stack carrier
+    /// gives the heap carrier's predictions to the bit, or the same error (issue #434). Fails under
+    /// a carrier operation that rounds differently from `ForwardValue`'s on a value.
+    #[test]
+    fn the_value_pass_on_the_stack_carrier_is_the_heap_pass_to_the_bit() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut paths: Vec<_> = std::iter::once(root.join("fixtures"))
+            .chain(
+                std::fs::read_dir(root.join("validation"))
+                    .unwrap()
+                    .map(|entry| entry.unwrap().path().join("fixtures")),
+            )
+            .flat_map(|dir| std::fs::read_dir(dir).into_iter().flatten())
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.to_string_lossy().ends_with(".model.json"))
+            .collect();
+        paths.sort();
+        let infusion = EventKind::Dose {
+            administration: DoseAdministration::Iv,
+            amount: Some(60.0),
+            rate: Some(30.0),
+            duration: None,
+            lag: None,
+            bioavailability: None,
+            tags: Default::default(),
+        };
+        let oral = EventKind::Dose {
+            administration: DoseAdministration::Extravascular,
+            amount: Some(80.0),
+            rate: None,
+            duration: None,
+            lag: None,
+            bioavailability: None,
+            tags: Default::default(),
+        };
+        let observe = || EventKind::Observation { value: 1.0 };
+        let subjects = [
+            subject(vec![
+                (0.0, bolus(100.0)),
+                (0.5, observe()),
+                (1.0, infusion),
+                (2.5, observe()),
+                (8.0, observe()),
+            ]),
+            subject(vec![
+                (0.0, oral.clone()),
+                (0.75, observe()),
+                (12.0, oral),
+                (13.0, observe()),
+                (24.0, observe()),
+            ]),
+        ];
+        let (mut compared, mut plans) = (0, 0);
+        for path in paths {
+            let Ok(loaded) = mantra_model::load_model_package(&std::fs::read(&path).unwrap())
+            else {
+                continue;
+            };
+            let Ok(plan) = loaded.package.compile() else {
+                continue;
+            };
+            if !selected(&plan, GenericOdeSolverPolicy::default())
+                || plan.decision_seeds.is_some()
+                || !plan.covariate_ids().is_empty()
+            {
+                continue;
+            }
+            plans += 1;
+            let q = plan.eta_ids.len();
+            for scale in [0.0, 0.3, -0.8] {
+                let eta: Vec<f64> = (0..q)
+                    .map(|j| scale * math::cos(0.7 * j as f64 + 0.2))
+                    .collect();
+                let (fixed, random) = plan.seed_value(&eta, None, None, None, &[]);
+                for events in &subjects {
+                    let heap = simulate_subject_forward(&plan, events, &fixed, &random, None);
+                    let stack = simulate_subject_values(&plan, events, &fixed, &random, None);
+                    match (heap, stack) {
+                        (Ok(heap), Ok(stack)) => {
+                            let heap: Vec<u64> =
+                                heap.iter().map(|(p, _)| p.prediction.to_bits()).collect();
+                            let stack: Vec<u64> =
+                                stack.iter().map(|p| p.prediction.to_bits()).collect();
+                            assert_eq!(heap, stack, "{} at {eta:?}", path.display());
+                            compared += 1;
+                        }
+                        (Err(a), Err(b)) => {
+                            assert_eq!(a.to_string(), b.to_string(), "{}", path.display())
+                        }
+                        (heap, stack) => panic!(
+                            "{}: heap {:?}, stack {:?}",
+                            path.display(),
+                            heap.err(),
+                            stack.err()
+                        ),
+                    }
+                }
+            }
+        }
+        eprintln!("{plans} plans, {compared} subjects compared");
+        assert!(plans >= 3 && compared >= 15, "{plans} {compared}");
     }
 
     /// A probe reads what an observation at the same time reads, on this backend's loop.

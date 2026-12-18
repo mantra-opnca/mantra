@@ -706,6 +706,20 @@ pub(crate) fn starting_step(
     rtol: f64,
     atol: &[f64],
 ) -> f64 {
+    starting_step_of_order(y0, f0, f_at, span, rtol, atol, RODAS4.err_exp)
+}
+
+/// [`starting_step`] for a method whose error estimate is of order `1 / error_exponent - 1`
+/// (issue #434: `tsit45_jet`'s fourth-order estimate takes `0.2`).
+pub(crate) fn starting_step_of_order(
+    y0: &[f64],
+    f0: &[f64],
+    f_at: impl FnOnce(f64) -> Vec<f64>,
+    span: f64,
+    rtol: f64,
+    atol: &[f64],
+    error_exponent: f64,
+) -> f64 {
     let n = y0.len().max(1) as f64;
     let scale = |i: usize| atol[i] + rtol * y0[i].abs();
     let rms = |v: &dyn Fn(usize) -> f64| -> f64 {
@@ -733,7 +747,7 @@ pub(crate) fn starting_step(
     let h1 = if largest <= 1e-15 {
         (h0 * 1e-3).max(1e-6)
     } else if largest.is_finite() {
-        math::powf(0.01 / largest, RODAS4.err_exp)
+        math::powf(0.01 / largest, error_exponent)
     } else {
         h0
     };

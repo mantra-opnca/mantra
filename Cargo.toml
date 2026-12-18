@@ -72,6 +72,8 @@ schemars = "1"
 serde_json_canonicalizer = "0.3"
 microlp = "=0.7.0"
 sha2 = "0.10"
+# A small matrix's entries inline: the matrix exponential step's matrices (issue #434).
+smallvec = "1"
 thiserror = "2"
 ucum-units = "0.1"
 

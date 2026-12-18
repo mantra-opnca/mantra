@@ -17,6 +17,7 @@ pub mod chi_square;
 pub mod distributions;
 pub mod eigen;
 pub mod estimate_transfer;
+pub mod factored_dynamics;
 mod fixed_jet;
 mod flat_square;
 pub mod frem;
@@ -6683,6 +6684,9 @@ struct Derived {
     /// The one-compartment kernel's individual parameters on a tape (issue #341,
     /// `individual_tape.rs`), from the expressions alone; `None` where they do not lower.
     individual_tape: std::sync::OnceLock<Option<std::sync::Arc<individual_tape::IndividualTape>>>,
+    /// A `generic_ode` body's dynamics over the individual values they read (issue #434,
+    /// [`factored_dynamics`]), from the expressions alone, or why it has none.
+    factored_dynamics: std::sync::OnceLock<FactoredDynamicsSlot>,
     levelled: std::sync::RwLock<LevelledBodies>,
     /// The Cholesky factors of the body's prior covariances (issue #278).
     prior_factors: prior_factors::PriorFactorCache,
@@ -6690,6 +6694,11 @@ struct Derived {
     /// from it in its values alone, and by no other.
     structure: std::sync::OnceLock<std::sync::Arc<StructureToken>>,
 }
+
+/// What [`Derived::factored_dynamics`] holds: shared by every body written from one in its values
+/// alone, since a leaf's stored value is read by nothing but compilation's self-check.
+type FactoredDynamicsSlot =
+    std::sync::Arc<std::result::Result<factored_dynamics::FactoredDynamics, String>>;
 
 /// A body's structure, compared by address (issue #434).
 #[derive(Debug)]
@@ -6729,6 +6738,9 @@ impl Derived {
         }
         if let Some(tape) = self.individual_tape.get() {
             let _ = carried.individual_tape.set(tape.clone());
+        }
+        if let Some(dynamics) = self.factored_dynamics.get() {
+            let _ = carried.factored_dynamics.set(dynamics.clone());
         }
         if let Some(structure) = self.structure.get() {
             let _ = carried.structure.set(std::sync::Arc::clone(structure));
@@ -8077,6 +8089,56 @@ was supplied to resolve it against",
             .individual_tape
             .get_or_init(|| individual_tape::IndividualTape::build(self).map(std::sync::Arc::new))
             .as_deref()
+    }
+
+    /// This `generic_ode` plan's dynamics over the individual values they read (issue #434,
+    /// [`factored_dynamics`]), built the first time it is asked and kept across value writes, or
+    /// why it has none.
+    pub fn factored_dynamics(
+        &self,
+    ) -> std::result::Result<&factored_dynamics::FactoredDynamics, &str> {
+        self.shared
+            .derived
+            .factored_dynamics
+            .get_or_init(|| std::sync::Arc::new(factored_dynamics::build(self)))
+            .as_ref()
+            .as_ref()
+            .map_err(String::as_str)
+    }
+
+    /// This plan's body under `subject`'s binding: what a plan with no subject bound, such as
+    /// [`factored_dynamics::FactoredDynamics::plan`], reads a subject's covariates through.
+    pub fn bound_as(&self, subject: &ExecutableModelPlan) -> ExecutableModelPlan {
+        ExecutableModelPlan {
+            shared: std::sync::Arc::clone(&self.shared),
+            binding: subject.binding.clone(),
+        }
+    }
+
+    /// The individual parameters `ids` against already-seeded `fixed`/`random` maps, by the
+    /// definitions' tree walk, at the carrier the maps hold.
+    pub fn individual_parameters_forward<T: DualNumber>(
+        &self,
+        ids: &[SemanticId],
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+    ) -> Result<Vec<T>> {
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        ids.iter()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    &self.individual_parameter_definitions,
+                    fixed,
+                    random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .collect()
     }
 
     /// The number of [`Self::residual_parameter_ids`], with nothing copied.
@@ -30570,6 +30632,15 @@ pub enum GenericOdeSolverMethod {
     /// `value_only`, a permanent scope boundary: there is no dual/jet content to propagate at
     /// that order. Full decision-gate evidence: `validation/rodas4_jet_comparison/README.md`.
     Rodas4Jet,
+    /// Issue #434: the Tsitouras 5(4) explicit method `Tsit45` runs, written natively over a
+    /// physical-width jet-valued state (`mantra_engine::tsit45_jet`), its every step decision read
+    /// from the state's value alone: the value, first-, second-, third- and fourth-order solves
+    /// take the same steps whatever their jets carry, so a derivative is that of the computed
+    /// solution and a pass over a subject's individual values takes the joint pass's steps. Its
+    /// derivative slots' accuracy is not controlled. Implemented at every order; refused where a
+    /// solve integrates a window or an output, and with transit dosing. A stiff model exhausts
+    /// its budget and fails by name; nothing falls back.
+    Tsit45Jet,
 }
 
 /// Per-derivative-order `generic_ode` solver selection (issue #137). A single scalar is

@@ -625,17 +625,19 @@ fn propagate<T: DualNumber>(
     from: f64,
     to: f64,
     integral: Option<&mut CompartmentIntegral<'_>>,
+    memo: &mut crate::kernel_steps::matrix_exponential::ExponentialMemo<T>,
 ) -> Result<()> {
     let inflow = inflows(generator.constant.as_deref(), infusion_rates);
     let Some(integral) = integral.filter(|integral| {
         // Wholly outside: an interval that only touches an edge has no interior overlap.
         to > integral.window.start && from < integral.window.end
     }) else {
-        return crate::kernel_steps::matrix_exponential::advance(
+        return crate::kernel_steps::matrix_exponential::advance_remembering(
             &generator.rates,
             &inflow,
             amounts,
             elapsed,
+            memo,
         )
         .into_result();
     };
@@ -740,6 +742,9 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
         dim,
     );
     let mut generator = system.generator(model, &fixed, &random)?;
+    // The exponentials taken under the generator and the infusion rates in force, cleared
+    // wherever either changes.
+    let mut memo = crate::kernel_steps::matrix_exponential::ExponentialMemo::new();
     let mut initial = model.initial_state_forward(&fixed, &random, dim, start)?;
     let mut amounts: Vec<T> = (0..n)
         .map(|index| crate::initial_state::amount_or_zero(&initial, index, dim))
@@ -767,6 +772,7 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                     current_time.value,
                     at.value,
                     integral.as_mut(),
+                    &mut memo,
                 )?;
                 current_time = at;
             }
@@ -779,6 +785,7 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                 dim,
             );
             generator = system.generator(model, &fixed, &random)?;
+            memo.clear();
         }
         let elapsed = current_time.until(&step.time)?;
         if !elapsed.is_exactly_zero() {
@@ -791,6 +798,7 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                 current_time.value,
                 step.time.value,
                 integral.as_mut(),
+                &mut memo,
             )?;
             current_time = step.time.clone();
         }
@@ -806,6 +814,7 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                         .map(|(id, value)| (id.clone(), value.clone())),
                 );
                 generator = system.generator(model, &fixed, &random)?;
+                memo.clear();
                 initial = model.initial_state_forward(&fixed, &random, dim, start)?;
             }
         }
@@ -846,6 +855,7 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                     } => {
                         let target = system.finite_target(model, administration)?;
                         infusion_rates[target] = infusion_rates[target].add(&rate);
+                        memo.clear();
                     }
                     crate::dose_events::Action::InfusionStop {
                         rate,
@@ -854,6 +864,7 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                     } => {
                         let target = system.finite_target(model, administration)?;
                         infusion_rates[target] = infusion_rates[target].subtract(&rate);
+                        memo.clear();
                     }
                 }
                 continue;
@@ -970,6 +981,7 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                 let target = system.finite_target(model, *administration)?;
                 let rate_const = T::constant(*rate, dim);
                 infusion_rates[target] = infusion_rates[target].add(&rate_const);
+                memo.clear();
             }
             EventKind::InfusionStop {
                 rate,
@@ -978,6 +990,7 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                 let target = system.finite_target(model, *administration)?;
                 let next = system.stopped_rate(infusion_rates[target].value(), *rate)?;
                 infusion_rates[target] = T::constant(next, dim);
+                memo.clear();
             }
             // An observation in any record state reads what its endpoint observes; the row is
             // built where every kernel loop and every lane pass builds it.

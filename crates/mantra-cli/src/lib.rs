@@ -58,7 +58,9 @@ pub struct Cli {
     solver_telemetry: Option<PathBuf>,
     /// Override the `generic_ode` solver method for value-only solves (issue #137): `bdf`
     /// (default), `auto` (`tsit45`, falling back to `bdf` on a stiffness failure; issue #251),
-    /// `tsit45`, `esdirk34`, `rodas4`, or `rodas4_jet` (not at value-only). Omitting a
+    /// `tsit45`, `esdirk34`, `rodas4`, `rodas4_jet` (not at value-only) or `tsit45_jet` (issue
+    /// #434: `tsit45` on the physical-width jets, every step decided by the state's value alone,
+    /// so every order takes the same steps; not on the matrix-free directional path). Omitting a
     /// `--generic-ode-solver-*` flag keeps that order's default: `bdf`, except `auto` at second order.
     #[arg(long, global = true, value_name = "METHOD")]
     generic_ode_solver_value_only: Option<String>,
@@ -623,11 +625,14 @@ pub struct RuntimePolicyArgs {
     /// then takes the sum into the joint coordinate by Faa di Bruno's formula. The same
     /// derivative, not the same bits: like `--numerical-mode relaxed`, a factored fit agrees with
     /// the direct one to a tolerance (`docs/execution-contract.md`) and says so in its result's
-    /// `execution` entry. Refused by name for a plan whose records read the parameters other
-    /// than through the kernel's individual values (`generic_ode`, transit absorption and
-    /// matrix-exponential kernels, initial amounts or doses read from the parameters, lumped
-    /// occasion effects, series-backed covariates, hidden chains, likelihoods that read the
-    /// state).
+    /// `execution` entry. A `generic_ode` is covered through the individual parameters its
+    /// dynamics read, on the matrix exponential or, integrated, under a higher-order method whose
+    /// steps read the state alone (`tsit45_jet`, `rodas4_jet`). Refused by name for a plan whose
+    /// records read the parameters other than through the kernel's individual values (transit
+    /// absorption and matrix-exponential kernels, a `generic_ode` its factored dynamics do not
+    /// cover or integrated under another higher-order method, initial amounts or doses read from
+    /// the parameters, lumped occasion effects, series-backed covariates, hidden chains,
+    /// likelihoods that read the state).
     #[arg(long, default_value = "direct", value_parser = clap::builder::PossibleValuesParser::new(types::JointPassRealization::NAMES))]
     joint_pass: String,
     #[arg(long)]
@@ -810,9 +815,10 @@ fn parse_generic_ode_solver_method(value: &str) -> Result<model::GenericOdeSolve
         "esdirk34" => Ok(model::GenericOdeSolverMethod::Esdirk34),
         "rodas4" => Ok(model::GenericOdeSolverMethod::Rodas4),
         "rodas4_jet" => Ok(model::GenericOdeSolverMethod::Rodas4Jet),
+        "tsit45_jet" => Ok(model::GenericOdeSolverMethod::Tsit45Jet),
         other => anyhow::bail!(
             "unrecognized generic_ode solver method '{other}' (expected bdf, auto, tsit45, \
-             esdirk34, rodas4, or rodas4_jet)"
+             esdirk34, rodas4, rodas4_jet, or tsit45_jet)"
         ),
     }
 }
@@ -10583,6 +10589,7 @@ mod tests {
             ("esdirk34", M::Esdirk34),
             ("rodas4", M::Rodas4),
             ("rodas4_jet", M::Rodas4Jet),
+            ("tsit45_jet", M::Tsit45Jet),
         ] {
             let first = solver_policy(&["--generic-ode-solver-first-order", text]).unwrap();
             assert_eq!(first.first_order, method, "{text}");
@@ -10601,7 +10608,7 @@ mod tests {
         assert_eq!(
             message(&["--generic-ode-solver-value-only", "euler"]),
             "unrecognized generic_ode solver method 'euler' (expected bdf, auto, tsit45, esdirk34, \
-             rodas4, or rodas4_jet)"
+             rodas4, rodas4_jet, or tsit45_jet)"
         );
         assert_eq!(
             message(&["--generic-ode-state-atol", "central"]),

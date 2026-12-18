@@ -262,7 +262,13 @@ parameters, and takes the sum into the joint coordinate once per subject by Faà
 (`HigherOrderDual::compose_through`). The value is the direct pass's bits, the derivatives agree to
 rounding (held per entry by `the_factored_pass_is_the_direct_pass_derivative_on_every_admitted_kernel`),
 a fit under it names it in `execution` and is thread-invariant, and the default (`direct`) is
-byte-identical. It covers the one-compartment, mammillary, Michaelis-Menten and zero-order kernels;
+byte-identical. It covers the one-compartment, mammillary, Michaelis-Menten and zero-order kernels,
+and a `generic_ode` through its factored dynamics (`mantra-model`'s `factored_dynamics.rs`: the
+model with each individual parameter the dynamics read as a leaf, compiled once per body) on the
+matrix exponential or under a higher-order method whose steps read the state alone: `tsit45_jet`
+(issue #434, `mantra-engine`'s `tsit45_jet.rs`, the explicit Tsitouras 5(4) method on the physical
+jets, every order one value to the bit) or `rodas4_jet`; every other integrator method is
+refused, its augmented solve's error norm reads every derivative slot so its steps follow the carrier;
 every plan whose records read the joint coordinate another way is refused by name before the fit
 (`factored_joint::refusal`), never sent to the direct pass. Under `--lanes` it runs each subject in
 turn. Under it the implicit-adjoint gradient never composes the third-order jet: it contracts the

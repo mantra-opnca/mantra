@@ -59,7 +59,9 @@ crates/
                        closed-form steps and tapes, compiled on a background thread once a process
                        installs a back end; the `mantra` binary installs both);
                        `factored_joint` (#434): the declared factored joint pass, its refusals by
-                       name (`refusal`) and its composition through the individual values
+                       name (`refusal`) and its composition through the individual values;
+                       `tsit45_jet` (#434): the declared explicit Tsitouras 5(4) stepper over the
+                       physical jets, every step decided by the state's value alone
   mantra-kernel-jit    optional (#425, research): recorded scalar programs compiled by Cranelift
                        (`CompiledProgram`, the `Cranelift` back end of the engine's kernel programs),
                        held to the interpreter's bits. The only crate with a code generator among its

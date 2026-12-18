@@ -19,12 +19,15 @@
 //! (`simulate_subject_forward` of each, `record_nll_dual`), with no second implementation: what
 //! differs is only the coordinate they are carried in.
 
+use std::collections::BTreeMap;
+
 use mantra_data::SubjectEvents;
 use mantra_model::{
-    CompiledComponent, DualNumber, ExecutableModelPlan, Grading, GradingPolicy, HigherOrderDual,
-    HigherOrderFixed, JointJetSeeding, ResidualError,
+    CompiledComponent, DualNumber, ExecutableModelPlan, GenericOdeSolverMethod,
+    GenericOdeSolverPolicy, Grading, GradingPolicy, HigherOrderDual, HigherOrderFixed,
+    JointJetSeeding, ResidualError,
 };
-use mantra_types::{MantraError, Result};
+use mantra_types::{MantraError, Result, SemanticId};
 
 use crate::initial_state::InitialState;
 use crate::{
@@ -35,45 +38,71 @@ use crate::{
 
 /// Why `model` has no factored joint pass, if it has none: each is a path by which a record's
 /// term reads the joint coordinate other than through the kernel's individual values and the
-/// residual parameters, or a term that is not a sum over records.
-pub fn refusal(model: &ExecutableModelPlan) -> Option<&'static str> {
+/// residual parameters, or a term that is not a sum over records. A `generic_ode` reads its
+/// individual values through its factored dynamics (`mantra_model::factored_dynamics`), which
+/// names what it does not cover, on the matrix exponential or under the `tsit45_jet` or
+/// `rodas4_jet` higher-order method: every other integrator method solves the third- and
+/// fourth-order system augmented by every derivative it carries under one error control, so a
+/// pass over the individual values would take other steps and give another value, where the two
+/// jet steppers test the state alone and
+/// takes the direct pass's steps.
+pub fn refusal(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> Option<String> {
     match model.kernel {
         CompiledComponent::OneCompartmentLinear(_)
         | CompiledComponent::MammillaryLinear(_)
         | CompiledComponent::OneCompartmentMichaelisMenten(_)
         | CompiledComponent::OneCompartmentZeroOrderElimination(_) => {}
-        CompiledComponent::GenericOde(_)
-        | CompiledComponent::TransitAbsorptionLinear(_)
-        | CompiledComponent::MatrixExponential(_) => {
-            return Some("the kernel reads the plan's leaves, not a list of individual values");
+        CompiledComponent::GenericOde(_) => {
+            if integrates(model, solver)
+                && !matches!(
+                    solver.higher_order,
+                    GenericOdeSolverMethod::Rodas4Jet | GenericOdeSolverMethod::Tsit45Jet
+                )
+            {
+                return Some(
+                    "the integrator's higher-order method solves a generic_ode's third- and \
+                     fourth-order system augmented by every derivative it carries, under one \
+                     error control, so a pass over the individual values would take other steps; \
+                     `tsit45_jet` and `rodas4_jet` (`--generic-ode-solver-higher-order`) test the \
+                     state alone and are covered, as is the matrix exponential"
+                        .into(),
+                );
+            }
+            if let Err(reason) = model.factored_dynamics() {
+                return Some(format!(
+                    "the generic_ode has no factored dynamics: {reason}"
+                ));
+            }
+        }
+        CompiledComponent::TransitAbsorptionLinear(_) | CompiledComponent::MatrixExponential(_) => {
+            return Some(
+                "the kernel reads the plan's leaves, not a list of individual values".into(),
+            );
         }
     }
-    if !model.iov_lumped.is_empty() {
-        return Some("lumped occasion effects change the individual values within a subject");
-    }
-    if !model.series_backed_covariates.is_empty()
+    let reason = if !model.iov_lumped.is_empty() {
+        "lumped occasion effects change the individual values within a subject"
+    } else if !model.series_backed_covariates.is_empty()
         || !model.series_backed_categorical_covariates.is_empty()
         || !model.has_covariate_occurred_series.is_empty()
     {
-        return Some("a series-backed covariate changes the individual values within a subject");
-    }
-    if !model.initial_state.is_empty() {
-        return Some("the initial amounts read the parameters");
-    }
-    if dose_events::resolves_doses_at_execution(model) {
-        return Some("a dose reads the parameters");
-    }
-    if !ConditionalJoint::runs_on_the_model(model) {
-        return Some("the structural model reads a covariance cell or a residual parameter");
-    }
-    if model
+        "a series-backed covariate changes the individual values within a subject"
+    } else if !model.initial_state.is_empty() {
+        "the initial amounts read the parameters"
+    } else if dose_events::resolves_doses_at_execution(model) {
+        "a dose reads the parameters"
+    } else if !ConditionalJoint::runs_on_the_model(model) {
+        "the structural model reads a covariance cell or a residual parameter"
+    } else if model
         .endpoints
         .iter()
         .any(|endpoint| hidden_markov::is_hidden_markov(&endpoint.residual))
     {
-        return Some("an endpoint is behind a hidden chain, whose term is not a sum over records");
-    }
-    None
+        "an endpoint is behind a hidden chain, whose term is not a sum over records"
+    } else {
+        return None;
+    };
+    Some(reason.into())
 }
 
 /// The refusal of a plan as an error, naming the pass and the reason.
@@ -92,8 +121,9 @@ pub(crate) fn conditional_nll(
     eta: &[f64],
     max_order: u8,
     policy: GradingPolicy,
+    solver: GenericOdeSolverPolicy,
 ) -> Result<HigherOrderDual> {
-    let (factors, shape) = factors(joint, subject, eta, max_order, policy)?;
+    let (factors, shape) = factors(joint, subject, eta, max_order, policy, solver)?;
     Ok(HigherOrderDual::compose_through(
         &factors.outer,
         &factors.inner,
@@ -121,10 +151,11 @@ pub(crate) fn factors(
     eta: &[f64],
     max_order: u8,
     policy: GradingPolicy,
+    solver: GenericOdeSolverPolicy,
 ) -> Result<(JointFactors, HigherOrderDual)> {
     let model = joint.model;
-    if let Some(reason) = refusal(model) {
-        return Err(refused(reason));
+    if let Some(reason) = refusal(model, solver) {
+        return Err(refused(&reason));
     }
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_count();
@@ -160,7 +191,11 @@ pub(crate) fn factors(
             .chain(&residuals)
             .map(|value| value.value)
             .collect();
-        outer_term(model, subject, &point, m, max_order, local)
+        if integrates(model, solver) {
+            outer_term_dynamic(model, subject, &point, m, max_order, local, Some(solver))
+        } else {
+            outer_term(model, subject, &point, m, max_order, local)
+        }
     })?;
     let inner: Vec<HigherOrderDual> = values.into_iter().chain(residuals).collect();
     Ok((JointFactors { outer, inner }, shape))
@@ -254,7 +289,36 @@ fn outer_term(
             _ => {}
         }
     }
-    outer_term_dynamic(model, subject, point, m, max_order, local)
+    outer_term_dynamic(model, subject, point, m, max_order, local, None)
+}
+
+/// Whether `model`'s kernel is a `generic_ode` the integrator solves under `solver`: its third-
+/// and fourth-order solve takes the dynamic carrier alone ([`integrated_rows`]).
+fn integrates(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> bool {
+    matches!(model.kernel, CompiledComponent::GenericOde(_))
+        && !crate::generic_ode_exponential::selected(model, solver)
+}
+
+/// The integrator's third- or fourth-order solve of `model`'s factored dynamics from `seeds`,
+/// the individual values as dense coordinates of their own, under the subject's binding.
+fn integrated_rows(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    seeds: Vec<HigherOrderDual>,
+    solver: GenericOdeSolverPolicy,
+) -> Result<Vec<(Prediction, HigherOrderDual)>> {
+    let dynamics = model.factored_dynamics().map_err(refused)?;
+    let plan = dynamics.plan.bound_as(model);
+    let mut fixed: BTreeMap<SemanticId, HigherOrderDual> =
+        dynamics.leaves.iter().cloned().zip(seeds).collect();
+    plan.extend_fixed_with_covariates(&mut fixed);
+    crate::ode::simulate_subject_ode_forward_higher_order(
+        &plan,
+        subject,
+        &fixed,
+        &BTreeMap::new(),
+        solver,
+    )
 }
 
 /// [`outer_term`] on fixed-width jets: the kernel over `M` coordinates, the records over `U`.
@@ -305,6 +369,7 @@ fn outer_term_dynamic(
     m: usize,
     max_order: u8,
     local: GradingPolicy,
+    integrator: Option<GenericOdeSolverPolicy>,
 ) -> Result<HigherOrderDual> {
     let u = point.len();
     let coordinate = |value: f64, dimension: usize, index: usize| {
@@ -319,7 +384,13 @@ fn outer_term_dynamic(
             None,
         )
     };
-    let rows = kernel_rows(model, subject, &point[..m], max_order, local, &coordinate)?;
+    let rows = match integrator {
+        Some(solver) => {
+            let seeds = (0..m).map(|a| coordinate(point[a], m, a)).collect();
+            integrated_rows(model, subject, seeds, solver)?
+        }
+        None => kernel_rows(model, subject, &point[..m], max_order, local, &coordinate)?,
+    };
     let sigma: Vec<HigherOrderDual> = (m..u).map(|a| coordinate(point[a], u, a)).collect();
     let slots: Vec<usize> = (0..m).collect();
     let mut total = HigherOrderDual::dimension_zeros_graded(
@@ -429,17 +500,45 @@ fn joint_values(
         CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
             model.joint_higher_order_zero_order_elimination_values_seeded(eta, seeding)
         }
+        // The individual parameters the dynamics read, by the definitions' walk over the leaves
+        // the direct pass seeds the `generic_ode` with.
+        CompiledComponent::GenericOde(_) => {
+            let dynamics = model.factored_dynamics().map_err(refused)?;
+            let (fixed, random) = model.seed_joint_higher_order_through_directed(
+                eta,
+                seeding.max_order,
+                seeding.policy,
+                seeding.fixed_direction,
+            );
+            model.individual_parameters_forward(&dynamics.values, &fixed, &random)
+        }
         _ => unreachable!("`refusal` admits only kernels that read individual values"),
     }
 }
 
 /// The kernel's pass from `values` in its `unpack` order, with no initial amounts, no dose read
-/// from the parameters and no breakpoint (what [`refusal`] admits).
-fn kernel_pass<T: DualNumber>(
+/// from the parameters and no breakpoint (what [`refusal`] admits). A `generic_ode` runs its
+/// factored dynamics on the matrix exponential, under the subject's binding, from the leaves its
+/// individual values are.
+fn kernel_pass<T: DualNumber + 'static>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     mut values: Vec<T>,
 ) -> Result<Vec<(Prediction, T)>> {
+    if let CompiledComponent::GenericOde(_) = &model.kernel {
+        let dynamics = model.factored_dynamics().map_err(refused)?;
+        let plan = dynamics.plan.bound_as(model);
+        let mut fixed: BTreeMap<SemanticId, T> =
+            dynamics.leaves.iter().cloned().zip(values).collect();
+        plan.extend_fixed_with_covariates(&mut fixed);
+        return crate::generic_ode_exponential::simulate_subject_forward(
+            &plan,
+            subject,
+            &fixed,
+            &BTreeMap::new(),
+            None,
+        );
+    }
     let initial = InitialState::constant(Vec::new());
     let (breakpoints, categorical_breakpoints, active_covariates) =
         crate::initial_series_covariate_state(model, subject)?;
@@ -512,11 +611,12 @@ mod tests {
     use super::*;
     use crate::covariates::{bind_series_backed_covariates, bind_subject_covariates};
     use mantra_data::SegmentedPopulation;
-    use mantra_model::{load_model_package, GenericOdeSolverPolicy};
+    use mantra_model::load_model_package;
     use mantra_types::JointPassRealization;
 
+    /// A package and its events, by their paths under the repository's root.
     fn fixture(model: &str, events: &str) -> (ExecutableModelPlan, SegmentedPopulation) {
-        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/");
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
         let read = |name: &str| std::fs::read(format!("{root}{name}")).unwrap();
         let plan = load_model_package(&read(model))
             .unwrap()
@@ -557,6 +657,29 @@ mod tests {
         literals: &[(usize, usize)],
         realization: JointPassRealization,
     ) -> Result<HigherOrderDual> {
+        pass_under(
+            model,
+            subject,
+            eta,
+            order,
+            grading,
+            literals,
+            realization,
+            GenericOdeSolverPolicy::default(),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn pass_under(
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        order: u8,
+        grading: GradingPolicy,
+        literals: &[(usize, usize)],
+        realization: JointPassRealization,
+        solver: GenericOdeSolverPolicy,
+    ) -> Result<HigherOrderDual> {
         mantra_model::with_graded_literals(grading, literals, || {
             crate::conditional_nll_joint_derivatives_realized(
                 model,
@@ -564,7 +687,7 @@ mod tests {
                 eta,
                 order,
                 grading,
-                GenericOdeSolverPolicy::default(),
+                solver,
                 realization,
             )
         })
@@ -580,46 +703,151 @@ mod tests {
     fn the_factored_pass_is_the_direct_pass_derivative_on_every_admitted_kernel() {
         let cases = [
             (
-                "one_compartment_oral.model.json",
-                "one_compartment_oral.events.json",
+                "fixtures/one_compartment_oral.model.json",
+                "fixtures/one_compartment_oral.events.json",
             ),
             (
-                "one_compartment_oral_heavy_tail_t_dist.model.json",
-                "one_compartment_oral.events.json",
+                "fixtures/one_compartment_oral_heavy_tail_t_dist.model.json",
+                "fixtures/one_compartment_oral.events.json",
             ),
             (
-                "one_compartment_lag_proportional.model.json",
-                "one_compartment_lag_proportional.events.json",
+                "fixtures/one_compartment_lag_proportional.model.json",
+                "fixtures/one_compartment_lag_proportional.events.json",
             ),
             (
-                "mammillary_two_compartment.model.json",
-                "mammillary_two_compartment.events.json",
+                "fixtures/mammillary_two_compartment.model.json",
+                "fixtures/mammillary_two_compartment.events.json",
             ),
             (
-                "mammillary_four_compartment_extravascular.model.json",
-                "mammillary_four_compartment_extravascular.events.json",
+                "fixtures/mammillary_four_compartment_extravascular.model.json",
+                "fixtures/mammillary_four_compartment_extravascular.events.json",
             ),
             (
-                "mammillary_three_compartment.model.json",
-                "mammillary_three_compartment.events.json",
+                "fixtures/mammillary_three_compartment.model.json",
+                "fixtures/mammillary_three_compartment.events.json",
             ),
             (
-                "mammillary_dual_absorption.model.json",
-                "mammillary_dual_absorption.events.json",
+                "fixtures/mammillary_dual_absorption.model.json",
+                "fixtures/mammillary_dual_absorption.events.json",
             ),
             (
-                "one_compartment_michaelis_menten_multi_dose.model.json",
-                "one_compartment_michaelis_menten_multi_dose.events.json",
+                "fixtures/one_compartment_michaelis_menten_multi_dose.model.json",
+                "fixtures/one_compartment_michaelis_menten_multi_dose.events.json",
             ),
             (
-                "one_compartment_zero_order_elimination_multi_dose.model.json",
-                "one_compartment_zero_order_elimination_multi_dose.events.json",
+                "fixtures/one_compartment_zero_order_elimination_multi_dose.model.json",
+                "fixtures/one_compartment_zero_order_elimination_multi_dose.events.json",
             ),
         ];
-        let (mut compared, mut refused_records) = (0, 0);
-        for (model_file, events_file) in cases {
+        let (compared, refused_records) = agreement(&cases);
+        // Both arms are exercised: the lag fixture's proportional error has a record at a zero
+        // prediction, which every other subject pass compares.
+        assert!(compared >= 40, "{compared} passes compared");
+        assert!(refused_records > 0, "no refused record compared");
+    }
+
+    /// The same on `generic_ode` plans proved affine, through their factored dynamics on the
+    /// matrix exponential.
+    #[test]
+    fn the_factored_pass_is_the_direct_pass_derivative_on_an_affine_generic_ode() {
+        let cases = [
+            (
+                "fixtures/two_compartment_iv_bolus.model.json",
+                "fixtures/two_compartment_iv_bolus.events.json",
+            ),
+            (
+                "validation/ferx/cases/warfarin_ode_laplace/mantra/model.template.json",
+                "validation/ferx/cases/warfarin_ode_laplace/mantra/events.json",
+            ),
+        ];
+        let (compared, _) = agreement(&cases);
+        assert!(compared >= 16, "{compared} passes compared");
+    }
+
+    /// The same on `generic_ode` plans the integrator solves, under the `rodas4_jet`
+    /// higher-order method, which tests the state alone: both passes take the same steps, so the
+    /// value is the same bits, where under `bdf` it moved by `1.3e-7` on the Michaelis-Menten
+    /// fixture and `1.6e-4` on `mm_oral_ode`. Every entry within `1e-9` of its own size plus a
+    /// tenth of its order's largest entry.
+    #[test]
+    fn the_factored_pass_is_the_direct_pass_derivative_on_an_integrated_generic_ode_under_rodas4_jet(
+    ) {
+        let cases = [
+            (
+                "fixtures/one_compartment_iv_bolus_michaelis_menten.model.json",
+                "fixtures/one_compartment_iv_bolus_michaelis_menten.events.json",
+            ),
+            (
+                "validation/ferx/cases/mm_oral_ode/mantra/model.template.json",
+                "validation/ferx/cases/mm_oral_ode/mantra/events.json",
+            ),
+        ];
+        let jet = GenericOdeSolverPolicy {
+            higher_order: GenericOdeSolverMethod::Rodas4Jet,
+            ..GenericOdeSolverPolicy::default()
+        };
+        // Measured at most `1.7e-10`: the stage solves carry the other order of a sum through
+        // every step, where a closed form carries it through one expression.
+        let (compared, _, worst) = agreement_under(&cases, jet, 1e-9);
+        assert!(compared >= 16, "{compared} passes compared");
+        assert!(
+            worst > 0.0,
+            "every entry kept its bits: the pass did not run factored"
+        );
+    }
+
+    /// The same under `tsit45_jet` (issue #434), the explicit jet stepper whose steps read the
+    /// state alone: a pass over the individual values takes the joint pass's steps.
+    #[test]
+    fn the_factored_pass_is_the_direct_pass_derivative_on_an_integrated_generic_ode_under_tsit45_jet(
+    ) {
+        let cases = [
+            (
+                "fixtures/one_compartment_iv_bolus_michaelis_menten.model.json",
+                "fixtures/one_compartment_iv_bolus_michaelis_menten.events.json",
+            ),
+            (
+                "validation/ferx/cases/mm_oral_ode/mantra/model.template.json",
+                "validation/ferx/cases/mm_oral_ode/mantra/events.json",
+            ),
+        ];
+        let jet = GenericOdeSolverPolicy {
+            higher_order: GenericOdeSolverMethod::Tsit45Jet,
+            ..GenericOdeSolverPolicy::default()
+        };
+        // Measured at most `3.1e-13` of the bound at `1e-11`: a stage is a linear combination of
+        // right-hand sides, with no stage solve to carry a sum's other order through.
+        let (compared, _, worst) = agreement_under(&cases, jet, 1e-11);
+        assert!(compared >= 16, "{compared} passes compared");
+        assert!(
+            worst > 0.0,
+            "every entry kept its bits: the pass did not run factored"
+        );
+    }
+
+    /// Both passes on the first four subjects of each case, compared as the tests above state;
+    /// the passes compared and the record refusals both passes gave.
+    fn agreement(cases: &[(&str, &str)]) -> (usize, usize) {
+        let (compared, refused_records, _) =
+            agreement_under(cases, GenericOdeSolverPolicy::default(), 1e-10);
+        (compared, refused_records)
+    }
+
+    /// [`agreement`] under `solver`, every entry within `tolerance` of its own size plus a tenth
+    /// of its order's largest entry; with the largest such ratio met.
+    fn agreement_under(
+        cases: &[(&str, &str)],
+        solver: GenericOdeSolverPolicy,
+        tolerance: f64,
+    ) -> (usize, usize, f64) {
+        let (mut compared, mut refused_records, mut worst) = (0, 0, 0.0f64);
+        for &(model_file, events_file) in cases {
             let (plan, population) = fixture(model_file, events_file);
-            assert_eq!(refusal(&plan), None, "{model_file} is an admitted plan");
+            assert_eq!(
+                refusal(&plan, solver),
+                None,
+                "{model_file} is an admitted plan"
+            );
             let p = plan.fixed_parameter_ids.len();
             let r = plan.residual_parameter_count();
             let q = plan.eta_dimension();
@@ -634,7 +862,16 @@ mod tests {
                 {
                     for literals in [&[][..], &shapes[..]] {
                         let run = |realization| {
-                            pass(model, subject, &eta, order, grading, literals, realization)
+                            pass_under(
+                                model,
+                                subject,
+                                &eta,
+                                order,
+                                grading,
+                                literals,
+                                realization,
+                                solver,
+                            )
                         };
                         let case =
                             format!("{model_file}, subject {:?}, order {order}", subject.subject);
@@ -665,19 +902,20 @@ mod tests {
                             let scale = a.iter().fold(0.0f64, |m, x| m.max(x.abs()));
                             for (slot, (x, y)) in a.iter().zip(b).enumerate() {
                                 assert!(
-                                    (x - y).abs() <= 1e-11 * scale + 1e-10 * x.abs(),
+                                    (x - y).abs() <= tolerance * (0.1 * scale + x.abs()),
                                     "{case}: order {rank} slot {slot}: {x} against {y}"
                                 );
+                                let bound = 0.1 * scale + x.abs();
+                                if bound > 0.0 {
+                                    worst = worst.max((x - y).abs() / bound);
+                                }
                             }
                         }
                     }
                 }
             }
         }
-        // Both arms are exercised: the lag fixture's proportional error has a record at a zero
-        // prediction, which every other subject pass compares.
-        assert!(compared >= 40, "{compared} passes compared");
-        assert!(refused_records > 0, "no refused record compared");
+        (compared, refused_records, worst)
     }
 
     /// A plan whose records read the joint coordinate other than through the kernel's
@@ -686,29 +924,98 @@ mod tests {
     fn a_plan_the_factored_pass_does_not_cover_is_refused_by_name() {
         let cases = [
             (
-                "two_compartment_matrix_exponential.model.json",
-                "two_compartment_matrix_exponential.events.json",
+                "fixtures/two_compartment_matrix_exponential.model.json",
+                "fixtures/two_compartment_matrix_exponential.events.json",
                 "the kernel reads the plan's leaves",
             ),
             (
-                "generic_ode_multi_route.model.json",
-                "generic_ode_multi_route.events.json",
-                "the kernel reads the plan's leaves",
+                "fixtures/neural_hybrid_ode.model.json",
+                "fixtures/neural_hybrid_ode.events.json",
+                "higher-order method solves",
             ),
             (
-                "one_compartment_oral_iov_lumped.model.json",
-                "one_compartment_oral_iov_lumped.events.json",
+                "fixtures/one_compartment_oral_iov_lumped.model.json",
+                "fixtures/one_compartment_oral_iov_lumped.events.json",
                 "lumped occasion effects",
             ),
             (
-                "one_compartment_iv_initial_state.model.json",
-                "one_compartment_iv_initial_state.events.json",
+                "fixtures/one_compartment_iv_initial_state.model.json",
+                "fixtures/one_compartment_iv_initial_state.events.json",
                 "the initial amounts read the parameters",
             ),
+            (
+                "fixtures/one_compartment_iv_bolus_michaelis_menten.model.json",
+                "fixtures/one_compartment_iv_bolus_michaelis_menten.events.json",
+                "higher-order method solves",
+            ),
         ];
+        // Under `rodas4_jet` the integrator is covered, and a network's dynamics still are not.
+        let jet = GenericOdeSolverPolicy {
+            higher_order: GenericOdeSolverMethod::Rodas4Jet,
+            ..GenericOdeSolverPolicy::default()
+        };
+        let neural = fixture(
+            "fixtures/neural_hybrid_ode.model.json",
+            "fixtures/neural_hybrid_ode.events.json",
+        )
+        .0;
+        assert!(refusal(&neural, jet)
+            .is_some_and(|r| r.contains("the generic_ode has no factored dynamics")));
+        // An affine plan the policy sends to the integrator is refused as a nonlinear one is.
+        let affine = fixture(
+            "fixtures/two_compartment_iv_bolus.model.json",
+            "fixtures/two_compartment_iv_bolus.events.json",
+        )
+        .0;
+        let integrator = GenericOdeSolverPolicy {
+            backend: mantra_model::GenericOdeBackendChoice::Integrator,
+            ..GenericOdeSolverPolicy::default()
+        };
+        assert!(
+            refusal(&affine, integrator).is_some_and(|r| r.contains("higher-order method solves"))
+        );
+        for method in [
+            GenericOdeSolverMethod::Rodas4Jet,
+            GenericOdeSolverMethod::Tsit45Jet,
+        ] {
+            assert_eq!(
+                refusal(
+                    &affine,
+                    GenericOdeSolverPolicy {
+                        higher_order: method,
+                        ..integrator
+                    }
+                ),
+                None,
+                "{method:?}"
+            );
+        }
+        // So is one whose dynamics read a parameter other than through an individual one.
+        let mut package: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../fixtures/two_compartment_iv_bolus.model.json"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        package["scientific_model"]["components"][0]["derivatives"][0]["left"]["args"][0]
+            ["numerator"] = serde_json::json!({"op": "fixed", "id": "Q"});
+        let direct = load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let found = refusal(&direct, GenericOdeSolverPolicy::default()).unwrap();
+        assert!(
+            found.contains("the generic_ode has no factored dynamics")
+                && found.contains("the dynamics read the parameter `Q` directly"),
+            "{found}"
+        );
         for (model_file, events_file, reason) in cases {
             let (plan, population) = fixture(model_file, events_file);
-            let found = refusal(&plan).unwrap_or_else(|| panic!("{model_file} is refused"));
+            let found = refusal(&plan, GenericOdeSolverPolicy::default())
+                .unwrap_or_else(|| panic!("{model_file} is refused"));
             assert!(found.contains(reason), "{model_file}: {found}");
             let subject = &population.subjects[0];
             let bound = bind_subject_covariates(&plan, subject).unwrap();

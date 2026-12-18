@@ -65,7 +65,8 @@ fn method_label(method: GenericOdeSolverMethod) -> &'static str {
         GenericOdeSolverMethod::Auto
         | GenericOdeSolverMethod::Tsit45
         | GenericOdeSolverMethod::Rodas4
-        | GenericOdeSolverMethod::Rodas4Jet => {
+        | GenericOdeSolverMethod::Rodas4Jet
+        | GenericOdeSolverMethod::Tsit45Jet => {
             unreachable!("not swept by this spike")
         }
     }

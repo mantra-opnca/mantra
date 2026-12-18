@@ -228,6 +228,7 @@ fn method_label(method: GenericOdeSolverMethod) -> &'static str {
         GenericOdeSolverMethod::Rodas4 => "rodas4",
         GenericOdeSolverMethod::Auto => "auto",
         GenericOdeSolverMethod::Rodas4Jet => "rodas4_jet",
+        GenericOdeSolverMethod::Tsit45Jet => "tsit45_jet",
     }
 }
 

@@ -2151,6 +2151,18 @@ fn rodas4_jet_unimplemented_order() -> MantraError {
     )
 }
 
+/// `GenericOdeSolverMethod::Tsit45Jet` (issue #434) runs at `value_only`, `first_order`,
+/// `second_order` and `higher_order`. The directional (matrix-free, issue #128) solves carry a
+/// decision's tangent of an infusion's rate and of a transit history, which the jet right-hand
+/// side does not take: they refuse it by name and fall back to nothing.
+fn tsit45_jet_directional_unsupported() -> MantraError {
+    MantraError::Unsupported(
+        "GenericOdeSolverMethod::Tsit45Jet does not run the directional (matrix-free) solves; \
+         select bdf, esdirk34, tsit45 or rodas4 for --generic-ode-solver-first-order on this path"
+            .into(),
+    )
+}
+
 /// The absolute time a segment's right-hand-side closures add to the solver's own time: diffsol
 /// integrates each segment from 0, so its closures add the segment's start; the Rosenbrock
 /// steppers integrate on the absolute event-time axis, so theirs add nothing (issue #303). A
@@ -2158,7 +2170,9 @@ fn rodas4_jet_unimplemented_order() -> MantraError {
 /// same absolute time whichever stepper calls it.
 fn closure_time_base(method: GenericOdeSolverMethod, segment_start: f64) -> f64 {
     match method {
-        GenericOdeSolverMethod::Rodas4 | GenericOdeSolverMethod::Rodas4Jet => 0.0,
+        GenericOdeSolverMethod::Rodas4
+        | GenericOdeSolverMethod::Rodas4Jet
+        | GenericOdeSolverMethod::Tsit45Jet => 0.0,
         _ => segment_start,
     }
 }
@@ -2972,6 +2986,25 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
                 .next()
                 .expect("single target produces one result")
         }
+        GenericOdeSolverMethod::Tsit45Jet => crate::tsit45_jet::drive_first_order(
+            plan,
+            &compartment_ids,
+            fixed,
+            random,
+            smooth,
+            &infusion_rates,
+            state.compartments.clone(),
+            state.time,
+            &[target],
+            rtol,
+            &tolerances.atol_for_states(&ode.compartments)?,
+            telemetry::SolveOrder::First,
+            tolerances.step_budget,
+            None,
+        )?
+        .into_iter()
+        .next()
+        .expect("single target produces one result"),
     };
 
     Ok(OdeState {
@@ -3585,6 +3618,34 @@ fn solve_ode_run(
                 })
                 .collect()
         }
+        GenericOdeSolverMethod::Tsit45Jet => {
+            let abs_targets: Vec<f64> = dts.iter().map(|&dt| base_time + dt).collect();
+            let raw = crate::tsit45_jet::drive_first_order(
+                plan,
+                &compartment_ids,
+                fixed,
+                random,
+                &BTreeMap::new(),
+                &infusion_rates,
+                state.compartments.clone(),
+                base_time,
+                &abs_targets,
+                rtol,
+                &tolerances.atol_for_states(&ode.compartments)?,
+                telemetry::SolveOrder::First,
+                tolerances.step_budget,
+                None,
+            )?;
+            raw.into_iter()
+                .zip(&dts)
+                .map(|(compartments, &dt)| OdeState {
+                    compartments,
+                    infusion_rates: infusion_rates.clone(),
+                    transit_history: transit_history.clone(),
+                    time: base_time + dt,
+                })
+                .collect()
+        }
     };
     results.extend(extra);
 
@@ -3990,6 +4051,25 @@ fn solve_ode_segment_value_only(
             extract(&results[0])
         }
         GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
+        GenericOdeSolverMethod::Tsit45Jet => tsit45_jet_value_run(
+            ode,
+            plan,
+            &state.compartments,
+            &state.infusion_rates,
+            fixed,
+            random,
+            smooth,
+            state.time,
+            &[target],
+            tolerances,
+            crate::model_events_detect::again(&mut watch),
+        )?
+        .into_iter()
+        .next()
+        .expect("single target produces one result")
+        .into_iter()
+        .map(|value| ForwardValue::constant(value, dimension))
+        .collect(),
     };
 
     Ok(OdeState {
@@ -4062,11 +4142,14 @@ fn solve_ode_segment_output_integral(
     }
     if matches!(
         method,
-        GenericOdeSolverMethod::Rodas4 | GenericOdeSolverMethod::Rodas4Jet
+        GenericOdeSolverMethod::Rodas4
+            | GenericOdeSolverMethod::Rodas4Jet
+            | GenericOdeSolverMethod::Tsit45Jet
     ) {
         return Err(MantraError::Unsupported(
             "ode_output_integral needs a diffsol-backed generic_ode solver (bdf, esdirk34 or \
-             tsit45); the rodas4 steppers have no output integration"
+             tsit45); the native steppers (rodas4, rodas4_jet, tsit45_jet) have no output \
+             integration"
                 .into(),
         ));
     }
@@ -4185,7 +4268,9 @@ fn solve_ode_segment_output_integral(
         GenericOdeSolverMethod::Bdf => drive!(problem.bdf::<LS>()),
         GenericOdeSolverMethod::Esdirk34 => drive!(problem.esdirk34::<LS>()),
         GenericOdeSolverMethod::Tsit45 => drive!(problem.tsit45()),
-        GenericOdeSolverMethod::Rodas4 | GenericOdeSolverMethod::Rodas4Jet => unreachable!(),
+        GenericOdeSolverMethod::Rodas4
+        | GenericOdeSolverMethod::Rodas4Jet
+        | GenericOdeSolverMethod::Tsit45Jet => unreachable!(),
     };
     if !integral.is_finite() {
         return Err(MantraError::Numerical(
@@ -4557,9 +4642,82 @@ fn solve_ode_run_value_only(
             );
         }
         GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
+        GenericOdeSolverMethod::Tsit45Jet => {
+            let raw = tsit45_jet_value_run(
+                ode,
+                plan,
+                &state.compartments,
+                &infusion_rates,
+                fixed,
+                random,
+                &BTreeMap::new(),
+                base_time,
+                remaining_targets,
+                tolerances,
+                crate::model_events_detect::again(&mut watch),
+            )?;
+            results.extend(raw.into_iter().zip(remaining_targets).map(|(y, &time)| {
+                OdeState {
+                    compartments: y
+                        .into_iter()
+                        .map(|value| ForwardValue::constant(value, dimension))
+                        .collect(),
+                    infusion_rates: infusion_rates.clone(),
+                    transit_history: transit_history.clone(),
+                    time,
+                }
+            }));
+        }
     }
 
     Ok(results)
+}
+
+/// A value-only solve under `tsit45_jet` (issue #434): the jet stepper on jets that carry no
+/// derivative, so its values are those every derivative order's solve under the method computes,
+/// and a value-only watcher sees each accepted step with its continuous extension.
+#[allow(clippy::too_many_arguments)]
+fn tsit45_jet_value_run(
+    ode: &CompiledOdeComponent,
+    plan: &ExecutableModelPlan,
+    compartments: &[ForwardValue],
+    infusion_rates: &[f64],
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    base_time: f64,
+    targets: &[f64],
+    tolerances: GenericOdeTolerances,
+    watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
+) -> Result<Vec<Vec<f64>>> {
+    let values = |map: &BTreeMap<SemanticId, ForwardValue>| -> BTreeMap<SemanticId, ForwardValue> {
+        map.iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 0)))
+            .collect()
+    };
+    let raw = crate::tsit45_jet::drive_first_order(
+        plan,
+        &ode.compartments,
+        &values(fixed),
+        &values(random),
+        smooth,
+        infusion_rates,
+        compartments
+            .iter()
+            .map(|compartment| ForwardValue::constant(compartment.value, 0))
+            .collect(),
+        base_time,
+        targets,
+        tolerances.rtol,
+        &tolerances.atol_for_states(&ode.compartments)?,
+        telemetry::SolveOrder::Value,
+        tolerances.step_budget,
+        watch,
+    )?;
+    Ok(raw
+        .into_iter()
+        .map(|state| state.iter().map(|value| value.value).collect())
+        .collect())
 }
 
 /// The jet whose order and grading the higher-order state is packed under: a random effect where
@@ -7587,6 +7745,7 @@ fn solve_ode_segment_directional(
             extract(&results[0])
         }
         GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
+        GenericOdeSolverMethod::Tsit45Jet => return Err(tsit45_jet_directional_unsupported()),
     };
 
     Ok(OdeState {
@@ -7894,6 +8053,7 @@ fn solve_ode_run_directional(
             );
         }
         GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
+        GenericOdeSolverMethod::Tsit45Jet => return Err(tsit45_jet_directional_unsupported()),
     }
 
     Ok(results)
@@ -11099,6 +11259,25 @@ fn solve_ode_segment_second_order(
                 .next()
                 .expect("single target produces one result")
         }
+        GenericOdeSolverMethod::Tsit45Jet => crate::tsit45_jet::drive_second_order(
+            plan,
+            &compartment_ids,
+            fixed,
+            random,
+            smooth,
+            &infusion_rates,
+            state.compartments.clone(),
+            state.time,
+            &[target],
+            rtol,
+            &tolerances.atol_for_states(&ode.compartments)?,
+            order,
+            tolerances.step_budget,
+            None,
+        )?
+        .into_iter()
+        .next()
+        .expect("single target produces one result"),
     };
 
     Ok(OdeStateSecondOrder {
@@ -11179,6 +11358,63 @@ fn solve_ode_run_second_order(
     }
 
     require_no_transit(ode)?;
+
+    // The jet steppers step the jets as they are: no packed system, right-hand-side closure or
+    // diffsol problem is built for them.
+    if matches!(
+        method,
+        GenericOdeSolverMethod::Rodas4Jet | GenericOdeSolverMethod::Tsit45Jet
+    ) {
+        let at_start = targets.iter().take_while(|&&t| t == base_time).count();
+        let remaining_targets = &targets[at_start..];
+        let atol = tolerances.atol_for_states(&ode.compartments)?;
+        let raw = if method == GenericOdeSolverMethod::Rodas4Jet {
+            crate::rodas4_jet::drive_rodas4_jet_run(
+                plan,
+                &ode.compartments,
+                fixed,
+                random,
+                &BTreeMap::new(),
+                &state.infusion_rates,
+                state.compartments.clone(),
+                base_time,
+                remaining_targets,
+                tolerances.rtol,
+                &atol,
+                order,
+                tolerances.step_budget,
+            )?
+        } else {
+            crate::tsit45_jet::drive_second_order(
+                plan,
+                &ode.compartments,
+                fixed,
+                random,
+                &BTreeMap::new(),
+                &state.infusion_rates,
+                state.compartments.clone(),
+                base_time,
+                remaining_targets,
+                tolerances.rtol,
+                &atol,
+                order,
+                tolerances.step_budget,
+                None,
+            )?
+        };
+        return Ok(std::iter::repeat_n(state.clone(), at_start)
+            .chain(
+                raw.into_iter()
+                    .zip(remaining_targets)
+                    .map(|(compartments, &time)| OdeStateSecondOrder {
+                        compartments,
+                        infusion_rates: state.infusion_rates.clone(),
+                        transit_history: state.transit_history.clone(),
+                        time,
+                    }),
+            )
+            .collect());
+    }
 
     let y0_packed: Vec<f64> = state
         .compartments
@@ -11468,32 +11704,8 @@ fn solve_ode_run_second_order(
                     .map(|(y, &time)| extract(y, time)),
             );
         }
-        GenericOdeSolverMethod::Rodas4Jet => {
-            let raw = crate::rodas4_jet::drive_rodas4_jet_run(
-                plan,
-                &compartment_ids,
-                fixed,
-                random,
-                &BTreeMap::new(),
-                &infusion_rates,
-                state.compartments.clone(),
-                base_time,
-                remaining_targets,
-                rtol,
-                &tolerances.atol_for_states(&ode.compartments)?,
-                order,
-                tolerances.step_budget,
-            )?;
-            results.extend(
-                raw.into_iter()
-                    .zip(remaining_targets)
-                    .map(|(compartments, &time)| OdeStateSecondOrder {
-                        compartments,
-                        infusion_rates: infusion_rates.clone(),
-                        transit_history: transit_history.clone(),
-                        time,
-                    }),
-            );
+        GenericOdeSolverMethod::Rodas4Jet | GenericOdeSolverMethod::Tsit45Jet => {
+            unreachable!("the jet steppers are driven before the packed system is built")
         }
     }
 
@@ -14125,6 +14337,24 @@ fn solve_ode_segment_higher_order(
                 .next()
                 .expect("single target produces one result")
         }
+        GenericOdeSolverMethod::Tsit45Jet => crate::tsit45_jet::drive_higher_order(
+            plan,
+            &compartment_ids,
+            fixed,
+            random,
+            smooth,
+            &infusion_rates,
+            state.compartments.clone(),
+            state.time,
+            &[target],
+            rtol,
+            &tolerances.atol_for_states(&ode.compartments)?,
+            telemetry::SolveOrder::Higher,
+            tolerances.step_budget,
+        )?
+        .into_iter()
+        .next()
+        .expect("single target produces one result"),
     };
 
     Ok(OdeStateHigherOrder {
@@ -14184,19 +14414,6 @@ fn solve_ode_run_higher_order(
         return Ok(targets.iter().map(|_| state.clone()).collect());
     }
 
-    let n = ode.compartments.len();
-    let reference = graded_reference(fixed, random);
-    let dimension = reference.map_or(0, |value| value.d1.len());
-    let max_order = reference.map_or(4, |value| value.max_order);
-    let d2_theta = reference.map_or(0, |value| value.d2.theta());
-    let d3_grading = reference.map_or_else(Grading::dense, |value| value.d3.grading());
-    let d4_grading = reference.map_or_else(Grading::dense, |value| value.d4.grading());
-    let index = Rc::new(SymmetricIndex::build_shaped(
-        dimension, max_order, d2_theta, d3_grading, d4_grading,
-    ));
-    let chunk_len = index.chunk_len();
-    let augmented_len = augmented_higher_order_len(n, &index);
-
     for value in fixed.values().chain(random.values()) {
         if !value.value.is_finite() {
             return Err(MantraError::Numerical(
@@ -14213,6 +14430,75 @@ fn solve_ode_run_higher_order(
     }
 
     require_no_transit(ode)?;
+
+    // The jet steppers step the jets as they are: no packing index, packed system,
+    // right-hand-side closure or diffsol problem is built for them.
+    if matches!(
+        method,
+        GenericOdeSolverMethod::Rodas4Jet | GenericOdeSolverMethod::Tsit45Jet
+    ) {
+        let at_start = targets.iter().take_while(|&&t| t == base_time).count();
+        let remaining_targets = &targets[at_start..];
+        let atol = tolerances.atol_for_states(&ode.compartments)?;
+        let raw = if method == GenericOdeSolverMethod::Rodas4Jet {
+            crate::rodas4_jet::drive_rodas4_jet_run(
+                plan,
+                &ode.compartments,
+                fixed,
+                random,
+                &BTreeMap::new(),
+                &state.infusion_rates,
+                state.compartments.clone(),
+                base_time,
+                remaining_targets,
+                tolerances.rtol,
+                &atol,
+                telemetry::SolveOrder::Higher,
+                tolerances.step_budget,
+            )?
+        } else {
+            crate::tsit45_jet::drive_higher_order(
+                plan,
+                &ode.compartments,
+                fixed,
+                random,
+                &BTreeMap::new(),
+                &state.infusion_rates,
+                state.compartments.clone(),
+                base_time,
+                remaining_targets,
+                tolerances.rtol,
+                &atol,
+                telemetry::SolveOrder::Higher,
+                tolerances.step_budget,
+            )?
+        };
+        return Ok(std::iter::repeat_n(state.clone(), at_start)
+            .chain(
+                raw.into_iter()
+                    .zip(remaining_targets)
+                    .map(|(compartments, &time)| OdeStateHigherOrder {
+                        compartments,
+                        infusion_rates: state.infusion_rates.clone(),
+                        transit_history: state.transit_history.clone(),
+                        time,
+                    }),
+            )
+            .collect());
+    }
+
+    let n = ode.compartments.len();
+    let reference = graded_reference(fixed, random);
+    let dimension = reference.map_or(0, |value| value.d1.len());
+    let max_order = reference.map_or(4, |value| value.max_order);
+    let d2_theta = reference.map_or(0, |value| value.d2.theta());
+    let d3_grading = reference.map_or_else(Grading::dense, |value| value.d3.grading());
+    let d4_grading = reference.map_or_else(Grading::dense, |value| value.d4.grading());
+    let index = Rc::new(SymmetricIndex::build_shaped(
+        dimension, max_order, d2_theta, d3_grading, d4_grading,
+    ));
+    let chunk_len = index.chunk_len();
+    let augmented_len = augmented_higher_order_len(n, &index);
 
     let y0_packed: Vec<f64> = state
         .compartments
@@ -14492,32 +14778,8 @@ fn solve_ode_run_higher_order(
                     .map(|(y, &time)| extract(y, time)),
             );
         }
-        GenericOdeSolverMethod::Rodas4Jet => {
-            let raw = crate::rodas4_jet::drive_rodas4_jet_run(
-                plan,
-                &compartment_ids,
-                fixed,
-                random,
-                &BTreeMap::new(),
-                &infusion_rates,
-                state.compartments.clone(),
-                base_time,
-                remaining_targets,
-                rtol,
-                &tolerances.atol_for_states(&ode.compartments)?,
-                telemetry::SolveOrder::Higher,
-                tolerances.step_budget,
-            )?;
-            results.extend(
-                raw.into_iter()
-                    .zip(remaining_targets)
-                    .map(|(compartments, &time)| OdeStateHigherOrder {
-                        compartments,
-                        infusion_rates: infusion_rates.clone(),
-                        transit_history: transit_history.clone(),
-                        time,
-                    }),
-            );
+        GenericOdeSolverMethod::Rodas4Jet | GenericOdeSolverMethod::Tsit45Jet => {
+            unreachable!("the jet steppers are driven before the packed system is built")
         }
     }
 

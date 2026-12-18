@@ -2897,8 +2897,14 @@ fn adjoint_gradient_in_scope(
     // formed. A FREM plan's covariate term and a network's weights read the composed jet.
     if factored && network.is_none() && grading == GradingPolicy::Gradient && model.frem().is_none()
     {
-        let joint =
-            mantra_engine::conditional_nll_joint_factors(model, subject, &eta_hat, 3, grading)?;
+        let joint = mantra_engine::conditional_nll_joint_factors(
+            model,
+            subject,
+            &eta_hat,
+            3,
+            grading,
+            policy.generic_ode_solver,
+        )?;
         let whitening = precomputed.whitening()?;
         let basis = precomputed.moving_basis()?;
         let z = crate::whitened_eta::whitened_mode(&whitening.lower, &eta_hat, z_hat.as_deref())?;
@@ -4330,11 +4336,14 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_network_forward(
     // decision 2026-11-23): its Newton matrix is the physical state's width in jet arithmetic,
     // where the widened `bdf` system's Jacobian grows with the square of the weights (measured
     // slope 1.64 against 1.05 from 67 to 981 weights), and its step decisions read primal values
-    // only, so the gradient is exact for its own steps.
+    // only, so the gradient is exact for its own steps. A declared `tsit45_jet` (issue #434) is
+    // the other jet stepper whose steps read the primal alone, and is kept.
     let jet_stepper;
-    let policy = if policy.generic_ode_solver.higher_order
-        == mantra_model::GenericOdeSolverMethod::Rodas4Jet
-    {
+    let policy = if matches!(
+        policy.generic_ode_solver.higher_order,
+        mantra_model::GenericOdeSolverMethod::Rodas4Jet
+            | mantra_model::GenericOdeSolverMethod::Tsit45Jet
+    ) {
         policy
     } else {
         let mut adjusted = policy.clone();

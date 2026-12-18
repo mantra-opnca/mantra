@@ -158,8 +158,8 @@ pub(crate) fn refuse_uncovered_joint_pass(
     if policy.execution.joint_pass.is_direct() {
         return Ok(());
     }
-    match mantra_engine::factored_joint::refusal(model) {
-        Some(reason) => Err(mantra_engine::factored_joint::refused(reason)),
+    match mantra_engine::factored_joint::refusal(model, policy.generic_ode_solver) {
+        Some(reason) => Err(mantra_engine::factored_joint::refused(&reason)),
         None => Ok(()),
     }
 }

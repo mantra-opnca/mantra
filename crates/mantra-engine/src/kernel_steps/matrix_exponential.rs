@@ -20,6 +20,7 @@
 
 use mantra_model::lanes::{JetAlgebra, LaneMask, LaneScalar, MaskOf};
 use mantra_types::{MantraError, Result};
+use smallvec::SmallVec;
 
 use super::{assign_where, is_observation_class, keep_where, stop_rate, Elapsed, LaneKernel};
 use crate::prepared::RecordKind;
@@ -117,24 +118,88 @@ impl Refused<bool> {
     }
 }
 
-fn zeros<T: JetAlgebra>(rows: usize, columns: usize, dimension: usize) -> Matrix<T> {
-    vec![vec![T::constant(0.0, dimension); columns]; rows]
+/// The entries a matrix of the step holds inline: a 4 x 4 matrix, the augmented generator of a
+/// three-compartment system.
+const INLINE_ENTRIES: usize = 16;
+
+/// A matrix of the step stored row by row in one buffer, its entries inline up to
+/// [`INLINE_ENTRIES`], so a step over a carrier held on the stack allocates nothing for its
+/// matrices. Every operation reads and writes the entries the nested rows did, in the same order.
+#[derive(Debug, Clone)]
+pub(crate) struct Dense<T> {
+    columns: usize,
+    entries: SmallVec<[T; INLINE_ENTRIES]>,
+}
+
+impl<T: JetAlgebra> Dense<T> {
+    fn zeros(rows: usize, columns: usize, dimension: usize) -> Self {
+        Self {
+            columns,
+            entries: smallvec::smallvec![T::constant(0.0, dimension); rows * columns],
+        }
+    }
+
+    /// No matrix: what a step with no result returns.
+    fn empty() -> Self {
+        Self {
+            columns: 0,
+            entries: SmallVec::new(),
+        }
+    }
+
+    fn from_rows(rows: &[Vec<T>]) -> Self {
+        Self {
+            columns: rows.first().map_or(0, Vec::len),
+            entries: rows.iter().flatten().cloned().collect(),
+        }
+    }
+
+    fn into_rows(self) -> Matrix<T> {
+        if self.columns == 0 {
+            return Vec::new();
+        }
+        self.entries
+            .chunks(self.columns)
+            .map(<[T]>::to_vec)
+            .collect()
+    }
+
+    fn rows(&self) -> usize {
+        self.entries.len().checked_div(self.columns).unwrap_or(0)
+    }
+
+    fn at(&self, row: usize, column: usize) -> &T {
+        &self.entries[row * self.columns + column]
+    }
+
+    fn at_mut(&mut self, row: usize, column: usize) -> &mut T {
+        &mut self.entries[row * self.columns + column]
+    }
+
+    /// Each entry mapped by `map`, in place of the matrix.
+    fn map(&self, map: impl FnMut(&T) -> T) -> Self {
+        Self {
+            columns: self.columns,
+            entries: self.entries.iter().map(map).collect(),
+        }
+    }
 }
 
 /// `a * b`, each entry summed in column order of `a`, without the terms an exactly zero entry of
 /// `a` multiplies.
-fn multiply<T: JetAlgebra>(a: &[Vec<T>], b: &[Vec<T>], dimension: usize) -> Matrix<T> {
-    let columns = b[0].len();
-    let mut c = zeros::<T>(a.len(), columns, dimension);
-    for (row, sums) in a.iter().zip(&mut c) {
-        for (factor, other) in row.iter().zip(b) {
+fn multiply<T: JetAlgebra>(a: &Dense<T>, b: &Dense<T>, dimension: usize) -> Dense<T> {
+    let columns = b.columns;
+    let mut c = Dense::<T>::zeros(a.rows(), columns, dimension);
+    for i in 0..a.rows() {
+        for k in 0..a.columns.min(b.rows()) {
+            let factor = a.at(i, k);
             let left_out = factor.is_exact_zero();
             if left_out.all() {
                 continue;
             }
-            for (sum, entry) in sums.iter_mut().zip(other) {
-                let with_term = sum.add(&factor.multiply(entry));
-                keep_where(left_out, sum, with_term);
+            for j in 0..columns {
+                let with_term = c.at(i, j).add(&factor.multiply(b.at(k, j)));
+                keep_where(left_out, c.at_mut(i, j), with_term);
             }
         }
     }
@@ -144,51 +209,55 @@ fn multiply<T: JetAlgebra>(a: &[Vec<T>], b: &[Vec<T>], dimension: usize) -> Matr
 /// Each entry of `when_set` in the lanes of `mask` and of `otherwise` in the others.
 fn select_matrix<T: JetAlgebra>(
     mask: MaskOf<T>,
-    when_set: Matrix<T>,
-    otherwise: &[Vec<T>],
-) -> Matrix<T> {
+    when_set: Dense<T>,
+    otherwise: &Dense<T>,
+) -> Dense<T> {
     if mask.all() {
         return when_set;
     }
-    when_set
-        .iter()
-        .zip(otherwise)
-        .map(|(set, unset)| {
-            set.iter()
-                .zip(unset)
-                .map(|(set, unset)| T::select(mask, set, unset))
-                .collect()
-        })
-        .collect()
+    Dense {
+        columns: when_set.columns,
+        entries: when_set
+            .entries
+            .iter()
+            .zip(&otherwise.entries)
+            .map(|(set, unset)| T::select(mask, set, unset))
+            .collect(),
+    }
 }
 
 /// Rows `upper` and `lower` of `matrix` exchanged in the lanes of `swapped`.
-fn swap_rows<T: JetAlgebra>(matrix: &mut [Vec<T>], upper: usize, lower: usize, swapped: MaskOf<T>) {
+fn swap_rows<T: JetAlgebra>(matrix: &mut Dense<T>, upper: usize, lower: usize, swapped: MaskOf<T>) {
+    let columns = matrix.columns;
     if swapped.all() {
-        matrix.swap(upper, lower);
+        for column in 0..columns {
+            matrix
+                .entries
+                .swap(upper * columns + column, lower * columns + column);
+        }
         return;
     }
-    for column in 0..matrix[upper].len() {
-        let raised = T::select(swapped, &matrix[lower][column], &matrix[upper][column]);
-        let lowered = T::select(swapped, &matrix[upper][column], &matrix[lower][column]);
-        matrix[upper][column] = raised;
-        matrix[lower][column] = lowered;
+    for column in 0..columns {
+        let raised = T::select(swapped, matrix.at(lower, column), matrix.at(upper, column));
+        let lowered = T::select(swapped, matrix.at(upper, column), matrix.at(lower, column));
+        *matrix.at_mut(upper, column) = raised;
+        *matrix.at_mut(lower, column) = lowered;
     }
 }
 
 /// `q^-1 p` by Gauss-Jordan elimination with partial pivoting on `[q | p]`, and the lanes in
 /// which a pivot is singular. Each lane pivots on the row its own values pick.
-fn solve<T: JetAlgebra>(mut q: Matrix<T>, mut p: Matrix<T>) -> (Matrix<T>, MaskOf<T>) {
-    let n = q.len();
+fn solve<T: JetAlgebra>(mut q: Dense<T>, mut p: Dense<T>) -> (Dense<T>, MaskOf<T>) {
+    let n = q.rows();
     let lanes = T::Scalar::LANES;
     let mut singular = MaskOf::<T>::splat(false);
     for k in 0..n {
-        let mut largest: Vec<f64> = (0..lanes)
-            .map(|lane| q[k][k].value().lane(lane).abs())
+        let mut largest: SmallVec<[f64; 8]> = (0..lanes)
+            .map(|lane| q.at(k, k).value().lane(lane).abs())
             .collect();
-        let mut pivot_row = vec![k; lanes];
+        let mut pivot_row: SmallVec<[usize; 8]> = smallvec::smallvec![k; lanes];
         for r in (k + 1)..n {
-            let candidate = q[r][k].value();
+            let candidate = q.at(r, k).value();
             for lane in 0..lanes {
                 let size = candidate.lane(lane).abs();
                 if size > largest[lane] {
@@ -212,17 +281,17 @@ fn solve<T: JetAlgebra>(mut q: Matrix<T>, mut p: Matrix<T>) -> (Matrix<T>, MaskO
             }
         }
 
-        let pivot = q[k][k].clone();
+        let pivot = q.at(k, k).clone();
         for j in 0..n {
-            q[k][j] = q[k][j].divide(&pivot);
-            p[k][j] = p[k][j].divide(&pivot);
+            *q.at_mut(k, j) = q.at(k, j).divide(&pivot);
+            *p.at_mut(k, j) = p.at(k, j).divide(&pivot);
         }
 
         for i in 0..n {
             if i == k {
                 continue;
             }
-            let factor = q[i][k].clone();
+            let factor = q.at(i, k).clone();
             // A zero value can still carry a derivative, so the row is left as it is only under
             // a factor that is exactly zero (issue #66).
             let left_out = factor.is_exact_zero();
@@ -230,10 +299,10 @@ fn solve<T: JetAlgebra>(mut q: Matrix<T>, mut p: Matrix<T>) -> (Matrix<T>, MaskO
                 continue;
             }
             for j in 0..n {
-                let reduced = q[i][j].subtract(&factor.multiply(&q[k][j]));
-                keep_where(left_out, &mut q[i][j], reduced);
-                let reduced = p[i][j].subtract(&factor.multiply(&p[k][j]));
-                keep_where(left_out, &mut p[i][j], reduced);
+                let reduced = q.at(i, j).subtract(&factor.multiply(q.at(k, j)));
+                keep_where(left_out, q.at_mut(i, j), reduced);
+                let reduced = p.at(i, j).subtract(&factor.multiply(p.at(k, j)));
+                keep_where(left_out, p.at_mut(i, j), reduced);
             }
         }
     }
@@ -247,72 +316,77 @@ fn solve<T: JetAlgebra>(mut q: Matrix<T>, mut p: Matrix<T>) -> (Matrix<T>, MaskO
 /// What a refused lane holds is not a result, and where every lane is refused nothing is
 /// returned.
 pub(crate) fn expm<T: JetAlgebra>(a: &[Vec<T>], t: T::Scalar) -> (Matrix<T>, Refused<MaskOf<T>>) {
+    let (exponential, refused) = expm_dense(&Dense::from_rows(a), t);
+    (exponential.into_rows(), refused)
+}
+
+/// [`expm`] of a [`Dense`] matrix.
+fn expm_dense<T: JetAlgebra>(a: &Dense<T>, t: T::Scalar) -> (Dense<T>, Refused<MaskOf<T>>) {
     let mut refused = Refused::<MaskOf<T>>::none();
-    let n = a.len();
+    let n = a.rows();
     if n == 0 {
-        return (Vec::new(), refused);
+        return (Dense::empty(), refused);
     }
-    let dimension = a[0][0].dimension();
+    let dimension = a.at(0, 0).dimension();
     let lanes = T::Scalar::LANES;
 
     // The 1-norm of the value part of `a t`: its largest absolute column sum.
     let mut norm = T::Scalar::splat(0.0);
     for j in 0..n {
         let mut column_sum = T::Scalar::splat(0.0);
-        for row in a {
-            column_sum += row[j].value().abs() * t.abs();
+        for i in 0..n {
+            column_sum += a.at(i, j).value().abs() * t.abs();
         }
         norm = T::Scalar::select(norm.less_than(column_sum), column_sum, norm);
     }
     // No power of two halves an infinite norm into range.
     refused.unbounded = norm.equals(T::Scalar::splat(f64::INFINITY));
     if refused.unbounded.all() {
-        return (Vec::new(), refused);
+        return (Dense::empty(), refused);
     }
 
     // Each lane's scaling power `m`: the least with `2^-m * norm <= PADE_THETA`.
-    let depth: Vec<i32> = (0..lanes)
+    let depth: SmallVec<[i32; 8]> = (0..lanes)
         .map(|lane| scaling_depth(norm.lane(lane)).unwrap_or(0))
         .collect();
     let scale = T::Scalar::from_lanes(|lane| 0.5_f64.powi(depth[lane]) * t.lane(lane));
-    let x: Matrix<T> = a
-        .iter()
-        .map(|row| row.iter().map(|entry| entry.scale_by(scale)).collect())
-        .collect();
+    let x = a.map(|entry| entry.scale_by(scale));
 
-    let mut id = zeros::<T>(n, n, dimension);
-    for (i, row) in id.iter_mut().enumerate() {
-        row[i] = T::constant(1.0, dimension);
+    let mut id = Dense::zeros(n, n, dimension);
+    for i in 0..n {
+        *id.at_mut(i, i) = T::constant(1.0, dimension);
     }
     let x2 = multiply(&x, &x, dimension);
     let x4 = multiply(&x2, &x2, dimension);
     let x6 = multiply(&x4, &x2, dimension);
 
     // Odd terms: U = X (c1 I + c3 X^2 + c5 X^4).
-    let mut w = zeros::<T>(n, n, dimension);
+    let mut w = Dense::zeros(n, n, dimension);
     // Even terms: V = c0 I + c2 X^2 + c4 X^4 + c6 X^6.
-    let mut v = zeros::<T>(n, n, dimension);
+    let mut v = Dense::zeros(n, n, dimension);
     for i in 0..n {
         for j in 0..n {
-            w[i][j] = id[i][j]
+            *w.at_mut(i, j) = id
+                .at(i, j)
                 .scale(PADE[1])
-                .add(&x2[i][j].scale(PADE[3]))
-                .add(&x4[i][j].scale(PADE[5]));
-            v[i][j] = id[i][j]
+                .add(&x2.at(i, j).scale(PADE[3]))
+                .add(&x4.at(i, j).scale(PADE[5]));
+            *v.at_mut(i, j) = id
+                .at(i, j)
                 .scale(PADE[0])
-                .add(&x2[i][j].scale(PADE[2]))
-                .add(&x4[i][j].scale(PADE[4]))
-                .add(&x6[i][j].scale(PADE[6]));
+                .add(&x2.at(i, j).scale(PADE[2]))
+                .add(&x4.at(i, j).scale(PADE[4]))
+                .add(&x6.at(i, j).scale(PADE[6]));
         }
     }
     let u = multiply(&x, &w, dimension);
 
-    let mut p = zeros::<T>(n, n, dimension);
-    let mut q = zeros::<T>(n, n, dimension);
+    let mut p = Dense::zeros(n, n, dimension);
+    let mut q = Dense::zeros(n, n, dimension);
     for i in 0..n {
         for j in 0..n {
-            p[i][j] = v[i][j].add(&u[i][j]);
-            q[i][j] = v[i][j].subtract(&u[i][j]);
+            *p.at_mut(i, j) = v.at(i, j).add(u.at(i, j));
+            *q.at_mut(i, j) = v.at(i, j).subtract(u.at(i, j));
         }
     }
 
@@ -320,7 +394,7 @@ pub(crate) fn expm<T: JetAlgebra>(a: &[Vec<T>], t: T::Scalar) -> (Matrix<T>, Ref
     let (mut r, singular) = solve(q, p);
     refused.singular = singular;
     if refused.lanes().all() {
-        return (Vec::new(), refused);
+        return (Dense::empty(), refused);
     }
 
     // Squaring: R <- R^(2^m), each lane to its own m.
@@ -338,14 +412,20 @@ pub(crate) fn expm_over<T: JetAlgebra>(
     generator: &[Vec<T>],
     elapsed: &Elapsed<T>,
 ) -> (Matrix<T>, Refused<MaskOf<T>>) {
+    let (exponential, refused) = expm_over_dense(&Dense::from_rows(generator), elapsed);
+    (exponential.into_rows(), refused)
+}
+
+/// [`expm_over`] of a [`Dense`] generator.
+fn expm_over_dense<T: JetAlgebra>(
+    generator: &Dense<T>,
+    elapsed: &Elapsed<T>,
+) -> (Dense<T>, Refused<MaskOf<T>>) {
     match elapsed {
-        Elapsed::Fixed(interval) => expm(generator, *interval),
+        Elapsed::Fixed(interval) => expm_dense(generator, *interval),
         Elapsed::Dual(_) => {
-            let scaled: Matrix<T> = generator
-                .iter()
-                .map(|row| row.iter().map(|entry| elapsed.times(entry)).collect())
-                .collect();
-            expm(&scaled, T::Scalar::splat(1.0))
+            let scaled = generator.map(|entry| elapsed.times(entry));
+            expm_dense(&scaled, T::Scalar::splat(1.0))
         }
     }
 }
@@ -362,21 +442,100 @@ pub(crate) fn advance<T: JetAlgebra>(
     amounts: &mut [T],
     elapsed: &Elapsed<T>,
 ) -> Refused<MaskOf<T>> {
+    advance_through(rates, inflows, amounts, elapsed, None)
+}
+
+/// The exponentials one generator and one inflow took over the data intervals crossed under
+/// them, by each interval's bits. [`expm`] is a function of its operands alone, so an interval
+/// crossed again under the same generator and inflow takes the exponential it took, the bits a
+/// second computation gives; a sampling grid repeats its intervals. Whoever holds a memo clears
+/// it whenever the generator or the inflow changes. Only an exponential with no refused lane is
+/// kept, and a parameter-dependent interval is never kept.
+pub(crate) struct ExponentialMemo<T> {
+    entries: Vec<(Vec<u64>, Dense<T>)>,
+}
+
+/// The intervals a memo keeps; past them a new one is computed and not kept.
+const MEMO_CAPACITY: usize = 32;
+
+impl<T: JetAlgebra> ExponentialMemo<T> {
+    pub(crate) fn new() -> Self {
+        Self {
+            entries: Vec::new(),
+        }
+    }
+
+    /// Forgets every exponential: the generator or the inflow changed.
+    pub(crate) fn clear(&mut self) {
+        self.entries.clear();
+    }
+
+    fn position(&self, interval: T::Scalar) -> Option<usize> {
+        self.entries.iter().position(|(key, _)| {
+            key.iter()
+                .enumerate()
+                .all(|(lane, bits)| interval.lane(lane).to_bits() == *bits)
+        })
+    }
+}
+
+/// [`advance`] through `memo`, which holds the exponentials taken under `rates` and `inflows`.
+pub(crate) fn advance_remembering<T: JetAlgebra>(
+    rates: &[Vec<T>],
+    inflows: &[T],
+    amounts: &mut [T],
+    elapsed: &Elapsed<T>,
+    memo: &mut ExponentialMemo<T>,
+) -> Refused<MaskOf<T>> {
+    advance_through(rates, inflows, amounts, elapsed, Some(memo))
+}
+
+fn advance_through<T: JetAlgebra>(
+    rates: &[Vec<T>],
+    inflows: &[T],
+    amounts: &mut [T],
+    elapsed: &Elapsed<T>,
+    memo: Option<&mut ExponentialMemo<T>>,
+) -> Refused<MaskOf<T>> {
     let still = elapsed.is_exactly_zero();
     let n = amounts.len();
     if still.all() || n == 0 {
         return Refused::none();
     }
     let dimension = amounts[0].dimension();
-    let mut generator = zeros::<T>(n + 1, n + 1, dimension);
-    for i in 0..n {
-        for j in 0..n {
-            generator[i][j] = rates[i][j].clone();
+    let interval = match elapsed {
+        Elapsed::Fixed(interval) => Some(*interval),
+        Elapsed::Dual(_) => None,
+    };
+    let held = match (memo, interval) {
+        (Some(memo), Some(interval)) => Some((memo, interval)),
+        _ => None,
+    };
+    let computed;
+    let (exponential, refused) = match held {
+        Some((memo, interval)) => match memo.position(interval) {
+            Some(index) => (&memo.entries[index].1, Refused::none()),
+            None => {
+                let (exponential, refused) = exponential_of(rates, inflows, elapsed, n, dimension);
+                let refused = refused.except(still);
+                if refused.lanes().any() || memo.entries.len() >= MEMO_CAPACITY {
+                    computed = exponential;
+                    (&computed, refused)
+                } else {
+                    let key = (0..T::Scalar::LANES)
+                        .map(|lane| interval.lane(lane).to_bits())
+                        .collect();
+                    memo.entries.push((key, exponential));
+                    (&memo.entries[memo.entries.len() - 1].1, refused)
+                }
+            }
+        },
+        None => {
+            let (exponential, refused) = exponential_of(rates, inflows, elapsed, n, dimension);
+            computed = exponential;
+            (&computed, refused.except(still))
         }
-        generator[i][n] = inflows[i].clone();
-    }
-    let (exponential, refused) = expm_over(&generator, elapsed);
-    let refused = refused.except(still);
+    };
     if refused.lanes().or(still).all() {
         return refused;
     }
@@ -384,16 +543,34 @@ pub(crate) fn advance<T: JetAlgebra>(
         .map(|i| {
             let mut sum = T::constant(0.0, dimension);
             for j in 0..n {
-                sum = sum.add(&exponential[i][j].multiply(&amounts[j]));
+                sum = sum.add(&exponential.at(i, j).multiply(&amounts[j]));
             }
             // The inflow's integral: the last column times the augmented state's one.
-            sum.add(&exponential[i][n])
+            sum.add(exponential.at(i, n))
         })
         .collect();
     for (amount, advanced) in amounts.iter_mut().zip(advanced) {
         keep_where(still, amount, advanced);
     }
     refused
+}
+
+/// The exponential of the augmented generator `[[rates, inflows], [0, 0]]` over `elapsed`.
+fn exponential_of<T: JetAlgebra>(
+    rates: &[Vec<T>],
+    inflows: &[T],
+    elapsed: &Elapsed<T>,
+    n: usize,
+    dimension: usize,
+) -> (Dense<T>, Refused<MaskOf<T>>) {
+    let mut generator = Dense::zeros(n + 1, n + 1, dimension);
+    for i in 0..n {
+        for j in 0..n {
+            *generator.at_mut(i, j) = rates[i][j].clone();
+        }
+        *generator.at_mut(i, n) = inflows[i].clone();
+    }
+    expm_over_dense(&generator, elapsed)
 }
 
 /// The `matrix_exponential` kernel's state over one subject per lane.
@@ -710,6 +887,12 @@ mod tests {
     }
 
     /// A matrix from `(value, derivative)` pairs.
+    /// The solve over nested rows, as these tests write their matrices.
+    fn solve<T: JetAlgebra>(q: Matrix<T>, p: Matrix<T>) -> (Matrix<T>, MaskOf<T>) {
+        let (r, singular) = super::solve(Dense::from_rows(&q), Dense::from_rows(&p));
+        (r.into_rows(), singular)
+    }
+
     fn matrix<C: TwoLanes>(entries: &[&[(f64, f64)]]) -> Matrix<C::One> {
         entries
             .iter()
@@ -1419,6 +1602,69 @@ mod tests {
             all.iter().collect::<std::collections::BTreeSet<_>>().len(),
             4
         );
+    }
+
+    fn the_memo_gives_the_bits_a_fresh_exponential_gives<C: TwoLanes>() {
+        let intervals = [0.5, 0.5, 1.0, 3.0, 1.0, 0.5, 12.0, 3.0, 0.0];
+        let amounts_bits = |amounts: &[C::One]| -> Vec<Vec<u64>> {
+            amounts.iter().map(|amount| C::bits(amount)).collect()
+        };
+        for inflows in [[0.0, 0.0], [3.0, 0.5]] {
+            let kernel = one::<C>(0.0, inflows);
+            let mut fresh = kernel.amounts.clone();
+            let mut remembered = kernel.amounts.clone();
+            let mut memo = ExponentialMemo::new();
+            for &interval in &intervals {
+                let elapsed = Elapsed::<C::One>::Fixed(LaneScalar::splat(interval));
+                advance(&kernel.rates, &kernel.inflows, &mut fresh, &elapsed);
+                advance_remembering(
+                    &kernel.rates,
+                    &kernel.inflows,
+                    &mut remembered,
+                    &elapsed,
+                    &mut memo,
+                );
+                assert_eq!(
+                    amounts_bits(&fresh),
+                    amounts_bits(&remembered),
+                    "{interval}"
+                );
+            }
+            // Four distinct intervals that move; a zero one takes no exponential.
+            assert_eq!(memo.entries.len(), 4);
+        }
+        // Control: a memo kept across a change of inflow gives other bits, which is why its
+        // holder clears it.
+        let (before, after) = (one::<C>(0.0, [0.0, 0.0]), one::<C>(0.0, [3.0, 0.5]));
+        let elapsed = Elapsed::<C::One>::Fixed(LaneScalar::splat(2.0));
+        let mut memo = ExponentialMemo::new();
+        let mut stale = before.amounts.clone();
+        advance_remembering(
+            &before.rates,
+            &before.inflows,
+            &mut stale,
+            &elapsed,
+            &mut memo,
+        );
+        let mut stale = after.amounts.clone();
+        advance_remembering(
+            &after.rates,
+            &after.inflows,
+            &mut stale,
+            &elapsed,
+            &mut memo,
+        );
+        let mut fresh = after.amounts.clone();
+        advance(&after.rates, &after.inflows, &mut fresh, &elapsed);
+        assert_ne!(amounts_bits(&stale), amounts_bits(&fresh));
+    }
+
+    /// A data interval crossed again under the same generator and inflow takes the exponential
+    /// it took, the bits a fresh one gives, with and without an inflow.
+    #[test]
+    fn a_remembered_exponential_is_the_fresh_one_to_the_bit() {
+        the_memo_gives_the_bits_a_fresh_exponential_gives::<SecondOrderFixed<2, F64x<2>>>();
+        the_memo_gives_the_bits_a_fresh_exponential_gives::<FirstOrderFixed<2, F64x<2>>>();
     }
 
     /// An endpoint of this kernel reads its own compartment, so the lanes of one step can read

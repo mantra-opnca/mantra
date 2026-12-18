@@ -250,8 +250,10 @@ pub fn fit_with_optimizer(
     // A plan the factored joint pass does not cover is refused before any evaluation, not at
     // its first subject, where a captured failure would hold it (issue #434).
     if !policy.execution.joint_pass.is_direct() {
-        if let Some(reason) = mantra_engine::factored_joint::refusal(initial) {
-            return Err(mantra_engine::factored_joint::refused(reason));
+        if let Some(reason) =
+            mantra_engine::factored_joint::refusal(initial, policy.generic_ode_solver)
+        {
+            return Err(mantra_engine::factored_joint::refused(&reason));
         }
     }
     validate_eta_predictor_policy(optimizer, policy)?;
