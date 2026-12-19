@@ -125,5 +125,5 @@ fn simulate_says_the_notice_and_the_override_integrates_without_it() {
     assert!(!output.status.success());
     assert!(String::from_utf8(output.stderr)
         .unwrap()
-        .contains("--generic-ode-backend must be `auto` or `integrator`"));
+        .contains("--generic-ode-backend must be `auto`, `integrator` or `affine_split`"));
 }

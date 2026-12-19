@@ -10936,7 +10936,7 @@ mod tests {
         .contains("twice"));
         assert_eq!(
             message(&["--generic-ode-backend", "gpu"]),
-            "--generic-ode-backend must be `auto` or `integrator`, got `gpu`"
+            "--generic-ode-backend must be `auto`, `integrator` or `affine_split`, got `gpu`"
         );
         // A tolerance outside its documented range is refused, not clamped.
         assert!(!message(&["--generic-ode-rtol", "0.5"]).is_empty());
