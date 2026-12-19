@@ -89,7 +89,7 @@ Objectives and stages (each: name, issue, doc). Each line stands for a paragraph
 Analysis requests and research capabilities:
 
 - **Population priors** (#202, `docs/population-priors.md`): `mantra.population-prior/v1alpha1`,
-  every factor on a declared measure; a fit under one is a MAP estimate named `map(<objective>)`.
+  every factor on a declared measure; a fit under one is `map(<objective>)`; #383: `analysis_prior`, `prior policy`.
 - **Segmented IOV** (#293, `docs/segmented-iov.md`): `SegmentedIovMixtureLaplace`; Stage 3 declined.
 - **Held covariance cells and correlations** (#209, #325, `docs/model-ir.md` "Held parameters").
 - **Parameter relations** (#98, `docs/model-ir.md` "Parameter relations"): part of a package.

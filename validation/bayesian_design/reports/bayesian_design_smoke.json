@@ -1,0 +1,2094 @@
+{
+ "mode": "smoke",
+ "cells_planned": {
+  "pediatric": 40,
+  "rare_disease": 18,
+  "subpopulation": 14
+ },
+ "oracle": {
+  "checks": [
+   {
+    "check": "information is the exact Gaussian Fisher information",
+    "passed": true,
+    "detail": 9.050961038848896e-17
+   },
+   {
+    "check": "Q = I_L + P",
+    "passed": true,
+    "detail": 5.006993881956335e-17
+   },
+   {
+    "check": "criterion is ln det Q",
+    "passed": true,
+    "detail": [
+     18.301938025353138,
+     18.301938025353138
+    ]
+   },
+   {
+    "check": "data-only criterion is ln det I_L",
+    "passed": true,
+    "detail": [
+     17.20108957564209,
+     17.201089575642087
+    ]
+   },
+   {
+    "check": "the information share sums to tr(Q^-1 P)",
+    "passed": true,
+    "detail": [
+     0.7376788590337523,
+     0.7376788590337523
+    ]
+   },
+   {
+    "check": "Ds(weak) is the Schur complement of Q",
+    "passed": true,
+    "detail": [
+     5.088132963004288,
+     5.0881329630042895
+    ]
+   },
+   {
+    "check": "Ds(weak) is not the data's Schur complement plus the prior's entry",
+    "passed": true,
+    "detail": [
+     5.088132963004288,
+     5.055095522024729
+    ]
+   },
+   {
+    "check": "Ds(moderate) is the Schur complement of Q",
+    "passed": true,
+    "detail": [
+     5.647295886878935,
+     5.647295886878938
+    ]
+   },
+   {
+    "check": "Ds(moderate) is not the data's Schur complement plus the prior's entry",
+    "passed": true,
+    "detail": [
+     5.647295886878935,
+     5.6131536876148616
+    ]
+   },
+   {
+    "check": "Ds(strong) is the Schur complement of Q",
+    "passed": true,
+    "detail": [
+     6.525635025126775,
+     6.5256350251267765
+    ]
+   },
+   {
+    "check": "Ds(strong) is not the data's Schur complement plus the prior's entry",
+    "passed": true,
+    "detail": [
+     6.525635025126775,
+     6.610368951317097
+    ]
+   },
+   {
+    "check": "a stronger prior raises Ds, the data alone lowest",
+    "passed": true,
+    "detail": [
+     4.768623258477662,
+     5.088132963004288,
+     5.647295886878935,
+     6.525635025126775
+    ]
+   },
+   {
+    "check": "zero data: the information's mean block is zero",
+    "passed": true,
+    "detail": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "check": "zero data: Q's mean block is the prior's precision",
+    "passed": true,
+    "detail": 0.0
+   },
+   {
+    "check": "zero data: the inverse-Wishart's chart curvature is 2 psi / omega",
+    "passed": true,
+    "detail": [
+     24.000000000000014,
+     24.000000000000004
+    ]
+   },
+   {
+    "check": "zero data: Q's residual entry is the data's plus 1/sd^2",
+    "passed": true,
+    "detail": [
+     43.111111111111114,
+     43.111111111111114
+    ]
+   },
+   {
+    "check": "zero data: the posterior of (THETA, BETA) is the prior",
+    "passed": true,
+    "detail": [
+     [
+      0.04,
+      0.011999999999999995
+     ],
+     [
+      0.012,
+      0.009999999999999998
+     ]
+    ]
+   },
+   {
+    "check": "recentring: the derived prior is A m, A C A'",
+    "passed": true,
+    "detail": {
+     "mean": [
+      1.25,
+      0.5
+     ],
+     "covariance": [
+      [
+       0.0545,
+       0.017
+      ],
+      [
+       0.017,
+       0.01
+      ]
+     ]
+    }
+   },
+   {
+    "check": "recentring: Q' = A^-T Q A^-1",
+    "passed": true,
+    "detail": 4.1740071452493945e-17
+   },
+   {
+    "check": "recentring: BETA's posterior variance is unchanged",
+    "passed": true,
+    "detail": [
+     0.0035270414102185313,
+     0.0035270414102185313
+    ]
+   },
+   {
+    "check": "recentring: the typical value's variance is a C a'",
+    "passed": true,
+    "detail": [
+     0.006124382864295264,
+     0.006124382864295263
+    ]
+   },
+   {
+    "check": "rank deficient: the data's mean block has rank one",
+    "passed": true,
+    "detail": [
+     [
+      157.00934579439254,
+      157.00934579439254
+     ],
+     [
+      157.00934579439254,
+      157.00934579439254
+     ]
+    ]
+   },
+   {
+    "check": "rank deficient: the data-only criterion is not evaluable",
+    "passed": true,
+    "detail": null
+   },
+   {
+    "check": "rank deficient: Q is the data's plus the prior's, and evaluable",
+    "passed": true,
+    "detail": 4.5364503584609045e-17
+   },
+   {
+    "check": "rank deficient: the pair is reported as the prior's split",
+    "passed": true,
+    "detail": [
+     {
+      "first": "THETA",
+      "second": "BETA",
+      "restricted_by": [
+       "THETA",
+       "BETA"
+      ]
+     }
+    ]
+   },
+   {
+    "check": "rank deficient: one direction is the prior's alone (share 1)",
+    "passed": true,
+    "detail": 1.0
+   },
+   {
+    "check": "information gain: MANTRA's criterion gives the closed form",
+    "passed": true,
+    "detail": [
+     1.3277219628167218,
+     1.3277219628167225
+    ]
+   },
+   {
+    "check": "information gain: the Monte Carlo estimate agrees within 4 MCSE",
+    "passed": true,
+    "detail": [
+     1.3294144187083377,
+     0.007948461031996484,
+     1.3277219628167225
+    ]
+   },
+   {
+    "check": "MAP fit: the estimate is the GLS posterior mean at its own variances",
+    "passed": true,
+    "detail": {
+     "map": [
+      1.1096527018111184,
+      0.49089916571767733
+     ],
+     "gls": [
+      1.1096526999239082,
+      0.4908991635789081
+     ]
+    }
+   },
+   {
+    "check": "MAP fit: posterior_local's mean block is X' V^-1 X + P",
+    "passed": true,
+    "detail": {
+     "mantra": [
+      [
+       195.4660059350295,
+       -46.87500000000001
+      ],
+      [
+       -46.87500000000001,
+       217.86350233804188
+      ]
+     ],
+     "oracle": [
+      [
+       195.46600593502936,
+       -46.87499999999999
+      ],
+      [
+       -46.875,
+       217.86350233804188
+      ]
+     ]
+    }
+   },
+   {
+    "check": "MAP fit: posterior_local is qualified",
+    "passed": true,
+    "detail": "positive_definite"
+   },
+   {
+    "check": "MAP fit: the contrast's variance is its covariance's",
+    "passed": true,
+    "detail": 0.029483832662161605
+   }
+  ],
+  "cases": {
+   "correlated": {
+    "criterion": 18.301938025353138,
+    "data_only": 17.20108957564209,
+    "prior_share_trace": 0.7376788590337523,
+    "posterior_sd": [
+     0.07145279638574942,
+     0.05938889972224213,
+     0.12499999999999999,
+     0.20084161440656031
+    ]
+   },
+   "ds": {
+    "weak": {
+     "criterion": 5.088132963004288,
+     "oracle": 5.0881329630042895,
+     "wrong_order": 5.055095522024729,
+     "posterior_sd_beta": 0.07854634222990717
+    },
+    "moderate": {
+     "criterion": 5.647295886878935,
+     "oracle": 5.647295886878938,
+     "wrong_order": 5.6131536876148616,
+     "posterior_sd_beta": 0.059388899722242115
+    },
+    "strong": {
+     "criterion": 6.525635025126775,
+     "oracle": 6.5256350251267765,
+     "wrong_order": 6.610368951317097,
+     "posterior_sd_beta": 0.03828039045163664
+    },
+    "data_only": 4.768623258477662
+   },
+   "zero_data": {
+    "q_mean_block": [
+     [
+      39.0625,
+      -46.875
+     ],
+     [
+      -46.875,
+      156.25
+     ]
+    ],
+    "iw_curvature": 24.000000000000014,
+    "posterior_cov_mean_block": [
+     [
+      0.04,
+      0.011999999999999995
+     ],
+     [
+      0.012,
+      0.009999999999999998
+     ]
+    ]
+   },
+   "recentred": {
+    "theta_sd": [
+     0.07145279638574942,
+     0.07825843637778143
+    ],
+    "beta_sd": [
+     0.05938889972224213,
+     0.05938889972224213
+    ]
+   },
+   "rank_deficient": {
+    "criterion": 18.181673273865556,
+    "prior_split": [
+     {
+      "first": "THETA",
+      "second": "BETA",
+      "restricted_by": [
+       "THETA",
+       "BETA"
+      ]
+     }
+    ],
+    "shares": [
+     1.0,
+     0.07924751888609093,
+     0.0,
+     0.0
+    ]
+   },
+   "information_gain": {
+    "closed_form": 1.3277219628167225,
+    "mantra": 1.3277219628167218,
+    "monte_carlo": 1.3294144187083377,
+    "mcse": 0.007948461031996484,
+    "draws": 20000
+   },
+   "map_fit": {
+    "map": [
+     1.1096527018111184,
+     0.49089916571767733
+    ],
+    "gls_posterior_mean": [
+     1.1096526999239082,
+     0.4908991635789081
+    ],
+    "contrast_x": 2.0,
+    "contrast_sd": 0.17170856898291828,
+    "contrast_sd_given_variances": 0.1714520665662147,
+    "note": "the second holds the variance parameters at their estimates; the first carries their uncertainty through the observed metric's cross terms"
+   }
+  }
+ },
+ "ranking": {
+  "criterion": "Ds for AGE_CL (every other coordinate a nuisance)",
+  "strengths": {
+   "vague": {
+    "nuisance_sd": 5.0,
+    "target_sd": 10.0,
+    "exponent_sd": 3.0
+   },
+   "weak": {
+    "nuisance_sd": 0.5,
+    "target_sd": 1.0,
+    "exponent_sd": 0.3
+   },
+   "strong": {
+    "nuisance_sd": 0.05,
+    "target_sd": 0.1,
+    "exponent_sd": 0.03
+   }
+  },
+  "values": {
+   "vague": {
+    "sparse_12_narrow": {
+     "with_prior": 0.04979234897641628,
+     "data_only": -1.4999248974426262
+    },
+    "sparse_12_broad": {
+     "with_prior": 2.8126262176334658,
+     "data_only": 2.7748447452341956
+    },
+    "sparse_36_narrow": {
+     "with_prior": 0.42605258689179937,
+     "data_only": -0.4013126087725582
+    },
+    "sparse_36_broad": {
+     "with_prior": 3.8882184648277356,
+     "data_only": 3.8734570339023096
+    },
+    "rich_12_narrow": {
+     "with_prior": 0.4692031073579647,
+     "data_only": -0.3200831278032883
+    },
+    "rich_12_broad": {
+     "with_prior": 3.7841370920618105,
+     "data_only": 3.7698630872014425
+    },
+    "rich_36_narrow": {
+     "with_prior": 1.119082012301683,
+     "data_only": 0.7785291608655259
+    },
+    "rich_36_broad": {
+     "with_prior": 4.873642417734262,
+     "data_only": 4.86847537586955
+    },
+    "rich_12_growth_curve": {
+     "with_prior": 3.146598027603051,
+     "data_only": 3.12744823179356
+    },
+    "rich_12_decorrelated": {
+     "with_prior": 3.1761321282219583,
+     "data_only": 3.1750200916136464
+    }
+   },
+   "weak": {
+    "sparse_12_narrow": {
+     "with_prior": 2.5823387740558363,
+     "data_only": -1.4999248974426262
+    },
+    "sparse_12_broad": {
+     "with_prior": 4.091792668390957,
+     "data_only": 2.7748447452341956
+    },
+    "sparse_36_narrow": {
+     "with_prior": 3.391135830748591,
+     "data_only": -0.4013126087725582
+    },
+    "sparse_36_broad": {
+     "with_prior": 4.591750639550653,
+     "data_only": 3.8734570339023096
+    },
+    "rich_12_narrow": {
+     "with_prior": 3.4543228472788785,
+     "data_only": -0.3200831278032883
+    },
+    "rich_12_broad": {
+     "with_prior": 4.53433964082293,
+     "data_only": 3.7698630872014425
+    },
+    "rich_36_narrow": {
+     "with_prior": 4.034326551983514,
+     "data_only": 0.7785291608655259
+    },
+    "rich_36_broad": {
+     "with_prior": 5.210608765563787,
+     "data_only": 4.86847537586955
+    },
+    "rich_12_growth_curve": {
+     "with_prior": 4.121132534036227,
+     "data_only": 3.12744823179356
+    },
+    "rich_12_decorrelated": {
+     "with_prior": 3.2561299449200383,
+     "data_only": 3.1750200916136464
+    }
+   },
+   "strong": {
+    "sparse_12_narrow": {
+     "with_prior": 4.794822799142275,
+     "data_only": -1.4999248974426262
+    },
+    "sparse_12_broad": {
+     "with_prior": 5.971553741719896,
+     "data_only": 2.7748447452341956
+    },
+    "sparse_36_narrow": {
+     "with_prior": 5.037945634803564,
+     "data_only": -0.4013126087725582
+    },
+    "sparse_36_broad": {
+     "with_prior": 6.7193427236952,
+     "data_only": 3.8734570339023096
+    },
+    "rich_12_narrow": {
+     "with_prior": 5.068161303252567,
+     "data_only": -0.3200831278032883
+    },
+    "rich_12_broad": {
+     "with_prior": 6.593345422314598,
+     "data_only": 3.7698630872014425
+    },
+    "rich_36_narrow": {
+     "with_prior": 5.536692883195082,
+     "data_only": 0.7785291608655259
+    },
+    "rich_36_broad": {
+     "with_prior": 7.349470662643482,
+     "data_only": 4.86847537586955
+    },
+    "rich_12_growth_curve": {
+     "with_prior": 6.2273355129894465,
+     "data_only": 3.12744823179356
+    },
+    "rich_12_decorrelated": {
+     "with_prior": 4.864398114521165,
+     "data_only": 3.1750200916136464
+    }
+   }
+  },
+  "columns": {
+   "data_only": {
+    "rich_12_broad": 3.7698630872014425,
+    "rich_12_decorrelated": 3.1750200916136464,
+    "rich_12_growth_curve": 3.12744823179356,
+    "rich_12_narrow": -0.3200831278032883,
+    "rich_36_broad": 4.86847537586955,
+    "rich_36_narrow": 0.7785291608655259,
+    "sparse_12_broad": 2.7748447452341956,
+    "sparse_12_narrow": -1.4999248974426262,
+    "sparse_36_broad": 3.8734570339023096,
+    "sparse_36_narrow": -0.4013126087725582
+   },
+   "vague": {
+    "rich_12_broad": 3.7841370920618105,
+    "rich_12_decorrelated": 3.1761321282219583,
+    "rich_12_growth_curve": 3.146598027603051,
+    "rich_12_narrow": 0.4692031073579647,
+    "rich_36_broad": 4.873642417734262,
+    "rich_36_narrow": 1.119082012301683,
+    "sparse_12_broad": 2.8126262176334658,
+    "sparse_12_narrow": 0.04979234897641628,
+    "sparse_36_broad": 3.8882184648277356,
+    "sparse_36_narrow": 0.42605258689179937
+   },
+   "weak": {
+    "rich_12_broad": 4.53433964082293,
+    "rich_12_decorrelated": 3.2561299449200383,
+    "rich_12_growth_curve": 4.121132534036227,
+    "rich_12_narrow": 3.4543228472788785,
+    "rich_36_broad": 5.210608765563787,
+    "rich_36_narrow": 4.034326551983514,
+    "sparse_12_broad": 4.091792668390957,
+    "sparse_12_narrow": 2.5823387740558363,
+    "sparse_36_broad": 4.591750639550653,
+    "sparse_36_narrow": 3.391135830748591
+   },
+   "strong": {
+    "rich_12_broad": 6.593345422314598,
+    "rich_12_decorrelated": 4.864398114521165,
+    "rich_12_growth_curve": 6.2273355129894465,
+    "rich_12_narrow": 5.068161303252567,
+    "rich_36_broad": 7.349470662643482,
+    "rich_36_narrow": 5.536692883195082,
+    "sparse_12_broad": 5.971553741719896,
+    "sparse_12_narrow": 4.794822799142275,
+    "sparse_36_broad": 6.7193427236952,
+    "sparse_36_narrow": 5.037945634803564
+   }
+  },
+  "ranking": {
+   "data_only": [
+    "rich_36_broad",
+    "sparse_36_broad",
+    "rich_12_broad",
+    "rich_12_decorrelated",
+    "rich_12_growth_curve",
+    "sparse_12_broad",
+    "rich_36_narrow",
+    "rich_12_narrow",
+    "sparse_36_narrow",
+    "sparse_12_narrow"
+   ],
+   "vague": [
+    "rich_36_broad",
+    "sparse_36_broad",
+    "rich_12_broad",
+    "rich_12_decorrelated",
+    "rich_12_growth_curve",
+    "sparse_12_broad",
+    "rich_36_narrow",
+    "rich_12_narrow",
+    "sparse_36_narrow",
+    "sparse_12_narrow"
+   ],
+   "weak": [
+    "rich_36_broad",
+    "sparse_36_broad",
+    "rich_12_broad",
+    "rich_12_growth_curve",
+    "sparse_12_broad",
+    "rich_36_narrow",
+    "rich_12_narrow",
+    "sparse_36_narrow",
+    "rich_12_decorrelated",
+    "sparse_12_narrow"
+   ],
+   "strong": [
+    "rich_36_broad",
+    "sparse_36_broad",
+    "rich_12_broad",
+    "rich_12_growth_curve",
+    "sparse_12_broad",
+    "rich_36_narrow",
+    "rich_12_narrow",
+    "sparse_36_narrow",
+    "rich_12_decorrelated",
+    "sparse_12_narrow"
+   ]
+  },
+  "order_changes": [
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "rich_12_growth_curve"
+    ],
+    "between": [
+     "data_only",
+     "weak"
+    ],
+    "differences": [
+     0.04757185982008627,
+     -0.8650025891161888
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "rich_12_narrow"
+    ],
+    "between": [
+     "data_only",
+     "weak"
+    ],
+    "differences": [
+     3.4951032194169347,
+     -0.19819290235884024
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "rich_36_narrow"
+    ],
+    "between": [
+     "data_only",
+     "weak"
+    ],
+    "differences": [
+     2.3964909307481204,
+     -0.7781966070634758
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "sparse_12_broad"
+    ],
+    "between": [
+     "data_only",
+     "weak"
+    ],
+    "differences": [
+     0.40017534637945085,
+     -0.8356627234709184
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "sparse_36_narrow"
+    ],
+    "between": [
+     "data_only",
+     "weak"
+    ],
+    "differences": [
+     3.5763327003862044,
+     -0.13500588582855277
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "rich_12_growth_curve"
+    ],
+    "between": [
+     "data_only",
+     "strong"
+    ],
+    "differences": [
+     0.04757185982008627,
+     -1.362937398468281
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "rich_12_narrow"
+    ],
+    "between": [
+     "data_only",
+     "strong"
+    ],
+    "differences": [
+     3.4951032194169347,
+     -0.20376318873140153
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "rich_36_narrow"
+    ],
+    "between": [
+     "data_only",
+     "strong"
+    ],
+    "differences": [
+     2.3964909307481204,
+     -0.6722947686739165
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "sparse_12_broad"
+    ],
+    "between": [
+     "data_only",
+     "strong"
+    ],
+    "differences": [
+     0.40017534637945085,
+     -1.1071556271987308
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "sparse_36_narrow"
+    ],
+    "between": [
+     "data_only",
+     "strong"
+    ],
+    "differences": [
+     3.5763327003862044,
+     -0.17354752028239862
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "rich_12_growth_curve"
+    ],
+    "between": [
+     "vague",
+     "weak"
+    ],
+    "differences": [
+     0.029534100618907377,
+     -0.8650025891161888
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "rich_12_narrow"
+    ],
+    "between": [
+     "vague",
+     "weak"
+    ],
+    "differences": [
+     2.706929020863994,
+     -0.19819290235884024
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "rich_36_narrow"
+    ],
+    "between": [
+     "vague",
+     "weak"
+    ],
+    "differences": [
+     2.0570501159202754,
+     -0.7781966070634758
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "sparse_12_broad"
+    ],
+    "between": [
+     "vague",
+     "weak"
+    ],
+    "differences": [
+     0.3635059105884926,
+     -0.8356627234709184
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "sparse_36_narrow"
+    ],
+    "between": [
+     "vague",
+     "weak"
+    ],
+    "differences": [
+     2.750079541330159,
+     -0.13500588582855277
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "rich_12_growth_curve"
+    ],
+    "between": [
+     "vague",
+     "strong"
+    ],
+    "differences": [
+     0.029534100618907377,
+     -1.362937398468281
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "rich_12_narrow"
+    ],
+    "between": [
+     "vague",
+     "strong"
+    ],
+    "differences": [
+     2.706929020863994,
+     -0.20376318873140153
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "rich_36_narrow"
+    ],
+    "between": [
+     "vague",
+     "strong"
+    ],
+    "differences": [
+     2.0570501159202754,
+     -0.6722947686739165
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "sparse_12_broad"
+    ],
+    "between": [
+     "vague",
+     "strong"
+    ],
+    "differences": [
+     0.3635059105884926,
+     -1.1071556271987308
+    ]
+   },
+   {
+    "designs": [
+     "rich_12_decorrelated",
+     "sparse_36_narrow"
+    ],
+    "between": [
+     "vague",
+     "strong"
+    ],
+    "differences": [
+     2.750079541330159,
+     -0.17354752028239862
+    ]
+   }
+  ]
+ },
+ "matrices": {
+  "replicates": 6,
+  "plan": {
+   "pediatric": "A full 2 x 2 x 2 base (sampling sparse/rich, cohort 12/36, support narrow/broad) at both age truths (0 and 0.2 per log(AGE/5)), every other factor departing from the base (rich, 12, broad) one at a time: nuisance and target prior strength, a correlated historical prior, conflicting CL and weight-exponent priors, a held exponent, a misspecified maturation, a variance boundary, a wrong-sign age effect, and a reference exponent beside a skeptical deviation at three deviation truths. Every stratum's typical clearance is reported on its own, the youngest (0.1 yr, 4 kg) first.",
+   "rare_disease": "Recruitment (6, 12, 24) x subgroup imbalance (1 in 6 carriers, half) at both genotype truths (none, CL x 1.5), then a weakened external prior, a skeptical target prior and a nuisance prior conflict one at a time. The genotype is never missing: a missing one is refused.",
+   "subpopulation": "Policy (reference + skeptical deviation; the same with a weakened reference; the reference retained with no deviation) x covariate overlap with the external evidence (60-80 kg; 25-35 kg) x target shift (none, CL x 1.4), and a larger target study."
+  },
+  "cells": [
+   {
+    "fixture": "pediatric",
+    "id": "ped_sparse_12_narrow_age0",
+    "why": "base factorial: sampling x cohort x support",
+    "factors": {
+     "sampling": "sparse",
+     "cohort": 12,
+     "support": "narrow",
+     "nuisance_sd": 0.2,
+     "target_sd": 0.3,
+     "correlation": 0.0,
+     "exponent": "uncertain",
+     "deviation": false,
+     "cl_prior_mean": 5.0,
+     "exponent_prior": [
+      0.75,
+      0.1
+     ],
+     "age_prior_mean": 0.0
+    },
+    "denominators": {
+     "requested": 6,
+     "converged": 6,
+     "not_converged": 0,
+     "fit_errors": 0,
+     "simulation_failures": 0,
+     "covariance_succeeded": 6,
+     "covariance_failed": 0,
+     "boundary_or_runaway": 0
+    },
+    "wall_seconds": 0.2724267500452697,
+    "runtime_max_rss_bytes": 46956544,
+    "report_digest": "f9bbca33d9a66c647d0661fb243cef9958fe0b8daa8cddf1583eb5d7ef4070d3",
+    "parameters": [
+     {
+      "parameter": "log_CL",
+      "bias": 0.011770424149985711,
+      "rmse": 0.06640141996376181,
+      "fit_coverage": 1.0,
+      "interval_width": 0.5206228243431799,
+      "mean_posterior_sd": 0.13281438548100535,
+      "predicted_sd": 0.13431838841301597
+     },
+     {
+      "parameter": "log_V",
+      "bias": 0.030197515459890356,
+      "rmse": 0.048068733218243204,
+      "fit_coverage": 1.0,
+      "interval_width": 0.28682993863558187,
+      "mean_posterior_sd": 0.07317224727037329,
+      "predicted_sd": 0.07665319390237595
+     },
+     {
+      "parameter": "EXP_CL",
+      "bias": -0.00789405065899997,
+      "rmse": 0.01936780403355318,
+      "fit_coverage": 1.0,
+      "interval_width": 0.330377708363605,
+      "mean_posterior_sd": 0.08428157633752004,
+      "predicted_sd": 0.08453762852085787
+     },
+     {
+      "parameter": "AGE_CL",
+      "bias": -0.0891767795917921,
+      "rmse": 0.16210179156708748,
+      "fit_coverage": 1.0,
+      "interval_width": 0.7419502663645686,
+      "mean_posterior_sd": 0.18927650513401717,
+      "predicted_sd": 0.19506950935456568
+     }
+    ],
+    "target": {
+     "parameter": "AGE_CL",
+     "bias": -0.0891767795917921,
+     "rmse": 0.16210179156708748,
+     "fit_coverage": 1.0,
+     "interval_width": 0.7419502663645686,
+     "mean_posterior_sd": 0.18927650513401717,
+     "predicted_sd": 0.19506950935456568
+    },
+    "decision": {
+     "id": "age_cl_beyond_0.05",
+     "target": "the chart coordinate AGE_CL",
+     "approximation": "local Gaussian at the MAP of map(LaplaceContinuous) with posterior_local's fixed-effect covariance (keyed draws); never a sampled posterior",
+     "truth": "fixed",
+     "counts": {
+      "requested": 6,
+      "act": 0,
+      "no_act": 4,
+      "unresolved": 2,
+      "no_posterior": 0,
+      "condition_true": 0,
+      "condition_false": 6,
+      "act_given_condition_true": 0,
+      "act_given_condition_false": 0
+     },
+     "rates": [
+      {
+       "name": "false_action_rate",
+       "successes": 0,
+       "trials": 6,
+       "rate": 0.0,
+       "interval": {
+        "method": "clopper_pearson",
+        "level": 0.95,
+        "lower": 0.0,
+        "upper": 0.45925812643990016
+       }
+      }
+     ]
+    },
+    "posterior_study": null,
+    "prior_split": [],
+    "prior_share_trace": 4.498823557233132,
+    "criterion_data_only": 13.987808888821476,
+    "criterion_with_prior": 33.86160767639623,
+    "strata": [
+     {
+      "stratum": "target_age0.1_wt4",
+      "n": 6,
+      "bias_log": 0.3832263962133635,
+      "rmse_log": 0.5982553602145232,
+      "mean_dosing_loss": 0.7313327718421104
+     },
+     {
+      "stratum": "target_age0.5_wt7",
+      "n": 6,
+      "bias_log": 0.23528427085001524,
+      "rmse_log": 0.34446427064141977,
+      "mean_dosing_loss": 0.3638990326035397
+     },
+     {
+      "stratum": "target_age2_wt12",
+      "n": 6,
+      "bias_log": 0.10740413847727481,
+      "rmse_log": 0.14022441903728358,
+      "mean_dosing_loss": 0.12248430191378686
+     },
+     {
+      "stratum": "target_age6_wt20",
+      "n": 6,
+      "bias_log": 0.005400949201960659,
+      "rmse_log": 0.10611784155392562,
+      "mean_dosing_loss": 0.10288463775275665
+     },
+     {
+      "stratum": "target_age12_wt40",
+      "n": 6,
+      "bias_log": -0.061883423100989064,
+      "rmse_log": 0.19045953193520704,
+      "mean_dosing_loss": 0.15533335197968212
+     },
+     {
+      "stratum": "target_age16_wt60",
+      "n": 6,
+      "bias_log": -0.09073874597239436,
+      "rmse_log": 0.23078885667587185,
+      "mean_dosing_loss": 0.18392412368144218
+     }
+    ]
+   },
+   {
+    "fixture": "pediatric",
+    "id": "ped_rich_12_broad_age0.2",
+    "why": "base factorial: sampling x cohort x support",
+    "factors": {
+     "sampling": "rich",
+     "cohort": 12,
+     "support": "broad",
+     "nuisance_sd": 0.2,
+     "target_sd": 0.3,
+     "correlation": 0.0,
+     "exponent": "uncertain",
+     "deviation": false,
+     "cl_prior_mean": 5.0,
+     "exponent_prior": [
+      0.75,
+      0.1
+     ],
+     "age_prior_mean": 0.0
+    },
+    "denominators": {
+     "requested": 6,
+     "converged": 6,
+     "not_converged": 0,
+     "fit_errors": 0,
+     "simulation_failures": 0,
+     "covariance_succeeded": 6,
+     "covariance_failed": 0,
+     "boundary_or_runaway": 0
+    },
+    "wall_seconds": 0.14035670808516443,
+    "runtime_max_rss_bytes": 49004544,
+    "report_digest": "5a9ede16b5c2e7d9a76e6313a9b97e29c51074be430930df067f92a852ea8e89",
+    "parameters": [
+     {
+      "parameter": "log_CL",
+      "bias": 0.013316682834250174,
+      "rmse": 0.0574180672935974,
+      "fit_coverage": 1.0,
+      "interval_width": 0.4436396851049523,
+      "mean_posterior_sd": 0.1131754686831813,
+      "predicted_sd": 0.10827279270022727
+     },
+     {
+      "parameter": "log_V",
+      "bias": 0.013241239635412386,
+      "rmse": 0.07998613749056366,
+      "fit_coverage": 1.0,
+      "interval_width": 0.24458743621193968,
+      "mean_posterior_sd": 0.06239590067501602,
+      "predicted_sd": 0.055644882149500405
+     },
+     {
+      "parameter": "EXP_CL",
+      "bias": 0.0012138102555868853,
+      "rmse": 0.023971583555215902,
+      "fit_coverage": 1.0,
+      "interval_width": 0.3397152472226065,
+      "mean_posterior_sd": 0.08666364532772976,
+      "predicted_sd": 0.0839365891836898
+     },
+     {
+      "parameter": "AGE_CL",
+      "bias": -0.01386428208077497,
+      "rmse": 0.04756862194909852,
+      "fit_coverage": 1.0,
+      "interval_width": 0.26690616375984044,
+      "mean_posterior_sd": 0.068089558243203,
+      "predicted_sd": 0.057493293138990945
+     }
+    ],
+    "target": {
+     "parameter": "AGE_CL",
+     "bias": -0.01386428208077497,
+     "rmse": 0.04756862194909852,
+     "fit_coverage": 1.0,
+     "interval_width": 0.26690616375984044,
+     "mean_posterior_sd": 0.068089558243203,
+     "predicted_sd": 0.057493293138990945
+    },
+    "decision": {
+     "id": "age_cl_beyond_0.05",
+     "target": "the chart coordinate AGE_CL",
+     "approximation": "local Gaussian at the MAP of map(LaplaceContinuous) with posterior_local's fixed-effect covariance (keyed draws); never a sampled posterior",
+     "truth": "fixed",
+     "counts": {
+      "requested": 6,
+      "act": 5,
+      "no_act": 0,
+      "unresolved": 1,
+      "no_posterior": 0,
+      "condition_true": 6,
+      "condition_false": 0,
+      "act_given_condition_true": 5,
+      "act_given_condition_false": 0
+     },
+     "rates": [
+      {
+       "name": "power",
+       "successes": 5,
+       "trials": 6,
+       "rate": 0.8333333333333334,
+       "interval": {
+        "method": "clopper_pearson",
+        "level": 0.95,
+        "lower": 0.3587654210023249,
+        "upper": 0.9957892554855106
+       }
+      }
+     ]
+    },
+    "posterior_study": null,
+    "prior_split": [],
+    "prior_share_trace": 2.976279930886831,
+    "criterion_data_only": 35.99320351719245,
+    "criterion_with_prior": 41.56768551031828,
+    "strata": [
+     {
+      "stratum": "target_age0.1_wt4",
+      "n": 6,
+      "bias_log": 0.06407990450516536,
+      "rmse_log": 0.17645035791254998,
+      "mean_dosing_loss": 0.1682852754494256
+     },
+     {
+      "stratum": "target_age0.5_wt7",
+      "n": 6,
+      "bias_log": 0.042445470678269794,
+      "rmse_log": 0.11986414475256743,
+      "mean_dosing_loss": 0.10853007085766204
+     },
+     {
+      "stratum": "target_age2_wt12",
+      "n": 6,
+      "bias_log": 0.023879734089030446,
+      "rmse_log": 0.08658996550418717,
+      "mean_dosing_loss": 0.069512975674898
+     },
+     {
+      "stratum": "target_age6_wt20",
+      "n": 6,
+      "bias_log": 0.009268308802473832,
+      "rmse_log": 0.0820589428868225,
+      "mean_dosing_loss": 0.07381359254437518
+     },
+     {
+      "stratum": "target_age12_wt40",
+      "n": 6,
+      "bias_log": 0.0004996699240913763,
+      "rmse_log": 0.08393578625339446,
+      "mean_dosing_loss": 0.07377884991278742
+     },
+     {
+      "stratum": "target_age16_wt60",
+      "n": 6,
+      "bias_log": -0.0029966777714574753,
+      "rmse_log": 0.08471491932429764,
+      "mean_dosing_loss": 0.07422132426233015
+     }
+    ]
+   },
+   {
+    "fixture": "pediatric",
+    "id": "ped_weight_deviation_+0.15",
+    "why": "reference exponent (prior 0.75, sd 0.1) beside a skeptical deviation (sd 0.1): the data identify their sum; the split is the prior's",
+    "factors": {
+     "sampling": "rich",
+     "cohort": 12,
+     "support": "broad",
+     "nuisance_sd": 0.2,
+     "target_sd": 0.3,
+     "correlation": 0.0,
+     "exponent": "uncertain",
+     "deviation": true,
+     "cl_prior_mean": 5.0,
+     "exponent_prior": [
+      0.75,
+      0.1
+     ],
+     "age_prior_mean": 0.0
+    },
+    "denominators": {
+     "requested": 6,
+     "converged": 6,
+     "not_converged": 0,
+     "fit_errors": 0,
+     "simulation_failures": 0,
+     "covariance_succeeded": 6,
+     "covariance_failed": 0,
+     "boundary_or_runaway": 0
+    },
+    "wall_seconds": 0.14396479190327227,
+    "runtime_max_rss_bytes": 52101120,
+    "report_digest": "200e2ed0166323708d180d1c21e7e0a576d09c9b4cf4cf38b20912ebc26c0186",
+    "parameters": [
+     {
+      "parameter": "log_CL",
+      "bias": -0.07572905315716279,
+      "rmse": 0.09088246459172164,
+      "fit_coverage": 1.0,
+      "interval_width": 0.50344087469206,
+      "mean_posterior_sd": 0.12843115451690373,
+      "predicted_sd": 0.12391165574061973
+     },
+     {
+      "parameter": "log_V",
+      "bias": 0.014522632061840198,
+      "rmse": 0.07981650841610508,
+      "fit_coverage": 1.0,
+      "interval_width": 0.24505111381476724,
+      "mean_posterior_sd": 0.06251418795133461,
+      "predicted_sd": 0.055737575136388946
+     },
+     {
+      "parameter": "EXP_CL",
+      "bias": 0.02319266007717004,
+      "rmse": 0.03046421910049715,
+      "fit_coverage": 1.0,
+      "interval_width": 0.35067207782743665,
+      "mean_posterior_sd": 0.08945880653764388,
+      "predicted_sd": 0.08785918590648892
+     },
+     {
+      "parameter": "AGE_CL",
+      "bias": 0.044682976174932755,
+      "rmse": 0.06932604419846633,
+      "fit_coverage": 0.8333333333333334,
+      "interval_width": 0.29512495894000434,
+      "mean_posterior_sd": 0.07528836276276309,
+      "predicted_sd": 0.06611114859992263
+     },
+     {
+      "parameter": "DEV_CL",
+      "bias": -0.12680734052163295,
+      "rmse": 0.12833655322434834,
+      "fit_coverage": 1.0,
+      "interval_width": 0.35067207782743665,
+      "mean_posterior_sd": 0.08945880653764388,
+      "predicted_sd": 0.08785918590648893
+     }
+    ],
+    "target": {
+     "parameter": "AGE_CL",
+     "bias": 0.044682976174932755,
+     "rmse": 0.06932604419846633,
+     "fit_coverage": 0.8333333333333334,
+     "interval_width": 0.29512495894000434,
+     "mean_posterior_sd": 0.07528836276276309,
+     "predicted_sd": 0.06611114859992263
+    },
+    "decision": {
+     "id": "age_cl_beyond_0.05",
+     "target": "the chart coordinate AGE_CL",
+     "approximation": "local Gaussian at the MAP of map(LaplaceContinuous) with posterior_local's fixed-effect covariance (keyed draws); never a sampled posterior",
+     "truth": "fixed",
+     "counts": {
+      "requested": 6,
+      "act": 0,
+      "no_act": 5,
+      "unresolved": 1,
+      "no_posterior": 0,
+      "condition_true": 0,
+      "condition_false": 6,
+      "act_given_condition_true": 0,
+      "act_given_condition_false": 0
+     },
+     "rates": [
+      {
+       "name": "false_action_rate",
+       "successes": 0,
+       "trials": 6,
+       "rate": 0.0,
+       "interval": {
+        "method": "clopper_pearson",
+        "level": 0.95,
+        "lower": 0.0,
+        "upper": 0.45925812643990016
+       }
+      }
+     ]
+    },
+    "posterior_study": null,
+    "prior_split": [
+     {
+      "first": "EXP_CL",
+      "second": "DEV_CL",
+      "restricted_by": [
+       "EXP_CL",
+       "DEV_CL"
+      ]
+     }
+    ],
+    "prior_share_trace": 3.9190057303493213,
+    "criterion_data_only": null,
+    "criterion_with_prior": 46.43172532288049,
+    "strata": [
+     {
+      "stratum": "target_age0.1_wt4",
+      "n": 6,
+      "bias_log": 0.04603614574086978,
+      "rmse_log": 0.17815193001545435,
+      "mean_dosing_loss": 0.16439549701498749
+     },
+     {
+      "stratum": "target_age0.5_wt7",
+      "n": 6,
+      "bias_log": 0.05996621059859127,
+      "rmse_log": 0.1314504325133591,
+      "mean_dosing_loss": 0.11877276036567376
+     },
+     {
+      "stratum": "target_age2_wt12",
+      "n": 6,
+      "bias_log": 0.06606201832385383,
+      "rmse_log": 0.11101569473535419,
+      "mean_dosing_loss": 0.10106965465048924
+     },
+     {
+      "stratum": "target_age6_wt20",
+      "n": 6,
+      "bias_log": 0.06222225127454268,
+      "rmse_log": 0.10956326155613902,
+      "mean_dosing_loss": 0.09663798964248843
+     },
+     {
+      "stratum": "target_age12_wt40",
+      "n": 6,
+      "bias_log": 0.021373906614525318,
+      "rmse_log": 0.09190491321209991,
+      "mean_dosing_loss": 0.07615956913734134
+     },
+     {
+      "stratum": "target_age16_wt60",
+      "n": 6,
+      "bias_log": -0.007783739804163507,
+      "rmse_log": 0.08783528823651737,
+      "mean_dosing_loss": 0.08037330197333416
+     }
+    ]
+   },
+   {
+    "fixture": "rare_disease",
+    "id": "rare_n12_balanced_beta0.405",
+    "why": "recruitment limit x subgroup imbalance",
+    "factors": {
+     "n": 12,
+     "carriers": 6,
+     "beta_g": 0.4054651081081644,
+     "policy": "retained",
+     "target_prior": "weak",
+     "v_prior_mean": 35.0
+    },
+    "denominators": {
+     "requested": 6,
+     "converged": 6,
+     "not_converged": 0,
+     "fit_errors": 0,
+     "simulation_failures": 0,
+     "covariance_succeeded": 6,
+     "covariance_failed": 0,
+     "boundary_or_runaway": 0
+    },
+    "wall_seconds": 0.08173779188655317,
+    "runtime_max_rss_bytes": 44417024,
+    "report_digest": "31df09e686c2111385529f89f71908eca75011584946d83fa571cf29206ba68b",
+    "parameters": [
+     {
+      "parameter": "log_CL",
+      "bias": 0.045919437155621634,
+      "rmse": 0.07546677902622169,
+      "fit_coverage": 1.0,
+      "interval_width": 0.37455228176858274,
+      "mean_posterior_sd": 0.09555080724008282,
+      "predicted_sd": 0.09300720241357138
+     },
+     {
+      "parameter": "log_V",
+      "bias": -0.006981824722393393,
+      "rmse": 0.041954303766331455,
+      "fit_coverage": 1.0,
+      "interval_width": 0.2743098440151838,
+      "mean_posterior_sd": 0.06997828689172476,
+      "predicted_sd": 0.06556190565648604
+     },
+     {
+      "parameter": "BETA_G",
+      "bias": -0.012557233533481626,
+      "rmse": 0.11117569834614452,
+      "fit_coverage": 1.0,
+      "interval_width": 0.6011136565430141,
+      "mean_posterior_sd": 0.15334813835471517,
+      "predicted_sd": 0.1468111937743967
+     }
+    ],
+    "target": {
+     "parameter": "BETA_G",
+     "bias": -0.012557233533481626,
+     "rmse": 0.11117569834614452,
+     "fit_coverage": 1.0,
+     "interval_width": 0.6011136565430141,
+     "mean_posterior_sd": 0.15334813835471517,
+     "predicted_sd": 0.1468111937743967
+    },
+    "decision": {
+     "id": "beta_g_beyond_0.223144",
+     "target": "the chart coordinate BETA_G",
+     "approximation": "local Gaussian at the MAP of map(LaplaceContinuous) with posterior_local's fixed-effect covariance (keyed draws); never a sampled posterior",
+     "truth": "fixed",
+     "counts": {
+      "requested": 6,
+      "act": 3,
+      "no_act": 2,
+      "unresolved": 1,
+      "no_posterior": 0,
+      "condition_true": 6,
+      "condition_false": 0,
+      "act_given_condition_true": 3,
+      "act_given_condition_false": 0
+     },
+     "rates": [
+      {
+       "name": "power",
+       "successes": 3,
+       "trials": 6,
+       "rate": 0.5,
+       "interval": {
+        "method": "clopper_pearson",
+        "level": 0.95,
+        "lower": 0.11811724875702523,
+        "upper": 0.8818827512429748
+       }
+      }
+     ]
+    },
+    "posterior_study": null,
+    "prior_split": [],
+    "prior_share_trace": 2.830670088512944,
+    "criterion_data_only": 26.771245505163012,
+    "criterion_with_prior": 31.413400561552788,
+    "strata": [
+     {
+      "stratum": "noncarrier",
+      "n": 6,
+      "bias_log": 0.045919437155621634,
+      "rmse_log": 0.07546677902622169,
+      "mean_dosing_loss": 0.06288840967336617
+     },
+     {
+      "stratum": "carrier",
+      "n": 6,
+      "bias_log": 0.03336220362214004,
+      "rmse_log": 0.1447424714858539,
+      "mean_dosing_loss": 0.1427915684297901
+     }
+    ]
+   },
+   {
+    "fixture": "subpopulation",
+    "id": "sub_deviation_low_d0.336",
+    "why": "policy x covariate overlap x shift",
+    "factors": {
+     "policy": "deviation",
+     "n": 12,
+     "overlap": "low",
+     "delta": 0.3364722366212129
+    },
+    "denominators": {
+     "requested": 6,
+     "converged": 6,
+     "not_converged": 0,
+     "fit_errors": 0,
+     "simulation_failures": 0,
+     "covariance_succeeded": 6,
+     "covariance_failed": 0,
+     "boundary_or_runaway": 0
+    },
+    "wall_seconds": 0.09806499979458749,
+    "runtime_max_rss_bytes": 45629440,
+    "report_digest": "56ab2d4e33a6240cdd348866daf0a7548f14490593305dccd9a04370ca2532f9",
+    "parameters": [
+     {
+      "parameter": "log_CL",
+      "bias": 0.06826504362075987,
+      "rmse": 0.06915826814371433,
+      "fit_coverage": 1.0,
+      "interval_width": 0.35634359049481246,
+      "mean_posterior_sd": 0.09090564757965076,
+      "predicted_sd": 0.09071835025833251
+     },
+     {
+      "parameter": "log_V",
+      "bias": -0.014879742625898343,
+      "rmse": 0.038479646861498754,
+      "fit_coverage": 1.0,
+      "interval_width": 0.2484985247050691,
+      "mean_posterior_sd": 0.06339364566522492,
+      "predicted_sd": 0.05832702150139952
+     },
+     {
+      "parameter": "SHIFT",
+      "bias": -0.06341206479184767,
+      "rmse": 0.07736334953702276,
+      "fit_coverage": 1.0,
+      "interval_width": 0.4332630197804259,
+      "mean_posterior_sd": 0.11052831153989291,
+      "predicted_sd": 0.1080606550854469
+     }
+    ],
+    "target": {
+     "parameter": "SHIFT",
+     "bias": -0.06341206479184767,
+     "rmse": 0.07736334953702276,
+     "fit_coverage": 1.0,
+     "interval_width": 0.4332630197804259,
+     "mean_posterior_sd": 0.11052831153989291,
+     "predicted_sd": 0.1080606550854469
+    },
+    "decision": {
+     "id": "shift_beyond_0.182322",
+     "target": "the chart coordinate SHIFT",
+     "approximation": "local Gaussian at the MAP of map(LaplaceContinuous) with posterior_local's fixed-effect covariance (keyed draws); never a sampled posterior",
+     "truth": "fixed",
+     "counts": {
+      "requested": 6,
+      "act": 1,
+      "no_act": 3,
+      "unresolved": 2,
+      "no_posterior": 0,
+      "condition_true": 6,
+      "condition_false": 0,
+      "act_given_condition_true": 1,
+      "act_given_condition_false": 0
+     },
+     "rates": [
+      {
+       "name": "power",
+       "successes": 1,
+       "trials": 6,
+       "rate": 0.16666666666666666,
+       "interval": {
+        "method": "clopper_pearson",
+        "level": 0.95,
+        "lower": 0.0042107445144894725,
+        "upper": 0.6412345789976748
+       }
+      }
+     ]
+    },
+    "posterior_study": null,
+    "prior_split": [
+     {
+      "first": "CL",
+      "second": "SHIFT",
+      "restricted_by": [
+       "CL",
+       "SHIFT"
+      ]
+     }
+    ],
+    "prior_share_trace": 3.6838056368788483,
+    "criterion_data_only": null,
+    "criterion_with_prior": 32.68697904060698,
+    "strata": [
+     {
+      "stratum": "wt25",
+      "n": 6,
+      "bias_log": 0.004852978828912373,
+      "rmse_log": 0.055608435754026325,
+      "mean_dosing_loss": 0.040854304000262485
+     },
+     {
+      "stratum": "wt30",
+      "n": 6,
+      "bias_log": 0.004852978828912076,
+      "rmse_log": 0.05560843575402633,
+      "mean_dosing_loss": 0.040854304000262555
+     },
+     {
+      "stratum": "wt35",
+      "n": 6,
+      "bias_log": 0.004852978828912224,
+      "rmse_log": 0.05560843575402638,
+      "mean_dosing_loss": 0.040854304000262555
+     }
+    ]
+   },
+   {
+    "fixture": "subpopulation",
+    "id": "sub_no_deviation_high_d0.336",
+    "why": "policy x covariate overlap x shift",
+    "factors": {
+     "policy": "no_deviation",
+     "n": 12,
+     "overlap": "high",
+     "delta": 0.3364722366212129
+    },
+    "denominators": {
+     "requested": 6,
+     "converged": 6,
+     "not_converged": 0,
+     "fit_errors": 0,
+     "simulation_failures": 0,
+     "covariance_succeeded": 6,
+     "covariance_failed": 0,
+     "boundary_or_runaway": 0
+    },
+    "wall_seconds": 0.09586412506178021,
+    "runtime_max_rss_bytes": 44711936,
+    "report_digest": "3c83e7bb4591288311f1878ae0bfdbf0b0f5e2e2539ae50ea572b0f04046e3e5",
+    "parameters": [
+     {
+      "parameter": "log_CL",
+      "bias": 0.21295447152614957,
+      "rmse": 0.21486679290562208,
+      "fit_coverage": 0.0,
+      "interval_width": 0.2864020073119266,
+      "mean_posterior_sd": 0.07306307911038905,
+      "predicted_sd": 0.0653294331620489
+     },
+     {
+      "parameter": "log_V",
+      "bias": -0.022967581836306428,
+      "rmse": 0.045171296982628166,
+      "fit_coverage": 1.0,
+      "interval_width": 0.2584272401281683,
+      "mean_posterior_sd": 0.06592652777464521,
+      "predicted_sd": 0.058795126043059115
+     }
+    ],
+    "decision": null,
+    "posterior_study": null,
+    "prior_split": [],
+    "prior_share_trace": 2.997366130855509,
+    "criterion_data_only": 23.161561158641813,
+    "criterion_with_prior": 28.06300795890796,
+    "strata": [
+     {
+      "stratum": "wt60",
+      "n": 6,
+      "bias_log": -0.12351776509506336,
+      "rmse_log": 0.1267863164724218,
+      "mean_dosing_loss": 0.11582772989720692
+     },
+     {
+      "stratum": "wt70",
+      "n": 6,
+      "bias_log": -0.12351776509506314,
+      "rmse_log": 0.12678631647242158,
+      "mean_dosing_loss": 0.11582772989720673
+     },
+     {
+      "stratum": "wt80",
+      "n": 6,
+      "bias_log": -0.12351776509506336,
+      "rmse_log": 0.1267863164724218,
+      "mean_dosing_loss": 0.11582772989720692
+     }
+    ]
+   }
+  ]
+ },
+ "sampled": {
+  "replicates": 4,
+  "sampling": {
+   "chains": 4,
+   "warmup": 500,
+   "draws": 500,
+   "seed": 383,
+   "qualification": {
+    "maximum_r_hat": 1.01,
+    "minimum_ess_per_chain": 100.0,
+    "maximum_divergences": 0
+   }
+  },
+  "cells": [
+   {
+    "cell": "rare_n12_balanced_beta0",
+    "local": {
+     "fixture": "rare_disease",
+     "id": "rare_n12_balanced_beta0",
+     "why": "recruitment limit x subgroup imbalance",
+     "factors": {
+      "n": 12,
+      "carriers": 6,
+      "beta_g": 0.0,
+      "policy": "retained",
+      "target_prior": "weak",
+      "v_prior_mean": 35.0
+     },
+     "denominators": {
+      "requested": 4,
+      "converged": 4,
+      "not_converged": 0,
+      "fit_errors": 0,
+      "simulation_failures": 0,
+      "covariance_succeeded": 4,
+      "covariance_failed": 0,
+      "boundary_or_runaway": 0
+     },
+     "wall_seconds": 0.13044120790436864,
+     "runtime_max_rss_bytes": 43974656,
+     "report_digest": "e797388b3f2757465e4a54bec6f9888fe26acfabad05c53764ed47595357b3d1",
+     "parameters": [
+      {
+       "parameter": "log_CL",
+       "bias": 0.044468941659528693,
+       "rmse": 0.08375797456317288,
+       "fit_coverage": 1.0,
+       "interval_width": 0.3799200999802474,
+       "mean_posterior_sd": 0.09692017378304109,
+       "predicted_sd": 0.09300720241357138
+      },
+      {
+       "parameter": "log_V",
+       "bias": -0.008091835497082478,
+       "rmse": 0.026296106143767876,
+       "fit_coverage": 1.0,
+       "interval_width": 0.27855871696962037,
+       "mean_posterior_sd": 0.07106220297078314,
+       "predicted_sd": 0.06556190565648604
+      },
+      {
+       "parameter": "BETA_G",
+       "bias": -0.011646753573440635,
+       "rmse": 0.08274030719876053,
+       "fit_coverage": 1.0,
+       "interval_width": 0.6234007860764486,
+       "mean_posterior_sd": 0.15903373505680576,
+       "predicted_sd": 0.1468111937743967
+      }
+     ],
+     "target": {
+      "parameter": "BETA_G",
+      "bias": -0.011646753573440635,
+      "rmse": 0.08274030719876053,
+      "fit_coverage": 1.0,
+      "interval_width": 0.6234007860764486,
+      "mean_posterior_sd": 0.15903373505680576,
+      "predicted_sd": 0.1468111937743967
+     },
+     "decision": {
+      "id": "beta_g_beyond_0.223144",
+      "target": "the chart coordinate BETA_G",
+      "approximation": "local Gaussian at the MAP of map(LaplaceContinuous) with posterior_local's fixed-effect covariance (keyed draws); never a sampled posterior",
+      "truth": "fixed",
+      "counts": {
+       "requested": 4,
+       "act": 0,
+       "no_act": 4,
+       "unresolved": 0,
+       "no_posterior": 0,
+       "condition_true": 0,
+       "condition_false": 4,
+       "act_given_condition_true": 0,
+       "act_given_condition_false": 0
+      },
+      "rates": [
+       {
+        "name": "false_action_rate",
+        "successes": 0,
+        "trials": 4,
+        "rate": 0.0,
+        "interval": {
+         "method": "clopper_pearson",
+         "level": 0.95,
+         "lower": 0.0,
+         "upper": 0.6023646356164742
+        }
+       }
+      ]
+     },
+     "posterior_study": null,
+     "prior_split": [],
+     "prior_share_trace": 2.830670088512944,
+     "criterion_data_only": 26.771245505163012,
+     "criterion_with_prior": 31.413400561552788,
+     "strata": [
+      {
+       "stratum": "noncarrier",
+       "n": 4,
+       "bias_log": 0.044468941659528693,
+       "rmse_log": 0.08375797456317288,
+       "mean_dosing_loss": 0.07270322244743893
+      },
+      {
+       "stratum": "carrier",
+       "n": 4,
+       "bias_log": 0.032822188086088,
+       "rmse_log": 0.1561934307143718,
+       "mean_dosing_loss": 0.15602192723960384
+      }
+     ]
+    },
+    "sampled": {
+     "fixture": "rare_disease",
+     "id": "rare_n12_balanced_beta0_sampled",
+     "why": "recruitment limit x subgroup imbalance",
+     "factors": {
+      "n": 12,
+      "carriers": 6,
+      "beta_g": 0.0,
+      "policy": "retained",
+      "target_prior": "weak",
+      "v_prior_mean": 35.0
+     },
+     "denominators": {
+      "requested": 4,
+      "converged": 4,
+      "not_converged": 0,
+      "fit_errors": 0,
+      "simulation_failures": 0,
+      "covariance_succeeded": 4,
+      "covariance_failed": 0,
+      "boundary_or_runaway": 0
+     },
+     "wall_seconds": 10.885084917070344,
+     "runtime_max_rss_bytes": 57262080,
+     "report_digest": "e3ac7475d4ec019e924209781cffb05f7cb750993d1b03f6458628d173a59471",
+     "parameters": [
+      {
+       "parameter": "log_CL",
+       "bias": 0.044468941659528693,
+       "rmse": 0.08375797456317288,
+       "fit_coverage": 1.0,
+       "interval_width": 0.3799200999802474,
+       "mean_posterior_sd": 0.09692017378304109,
+       "predicted_sd": 0.09300720241357138
+      },
+      {
+       "parameter": "log_V",
+       "bias": -0.008091835497082478,
+       "rmse": 0.026296106143767876,
+       "fit_coverage": 1.0,
+       "interval_width": 0.27855871696962037,
+       "mean_posterior_sd": 0.07106220297078314,
+       "predicted_sd": 0.06556190565648604
+      },
+      {
+       "parameter": "BETA_G",
+       "bias": -0.011646753573440635,
+       "rmse": 0.08274030719876053,
+       "fit_coverage": 1.0,
+       "interval_width": 0.6234007860764486,
+       "mean_posterior_sd": 0.15903373505680576,
+       "predicted_sd": 0.1468111937743967
+      }
+     ],
+     "target": {
+      "parameter": "BETA_G",
+      "bias": -0.011646753573440635,
+      "rmse": 0.08274030719876053,
+      "fit_coverage": 1.0,
+      "interval_width": 0.6234007860764486,
+      "mean_posterior_sd": 0.15903373505680576,
+      "predicted_sd": 0.1468111937743967
+     },
+     "decision": {
+      "id": "beta_g_beyond_0.223144",
+      "target": "the chart coordinate BETA_G",
+      "approximation": "BayesianJointContinuous draws by nuts, qualified samples only",
+      "truth": "fixed",
+      "counts": {
+       "requested": 4,
+       "act": 0,
+       "no_act": 3,
+       "unresolved": 0,
+       "no_posterior": 1,
+       "condition_true": 0,
+       "condition_false": 4,
+       "act_given_condition_true": 0,
+       "act_given_condition_false": 0
+      },
+      "rates": [
+       {
+        "name": "false_action_rate",
+        "successes": 0,
+        "trials": 4,
+        "rate": 0.0,
+        "interval": {
+         "method": "clopper_pearson",
+         "level": 0.95,
+         "lower": 0.0,
+         "upper": 0.6023646356164742
+        }
+       }
+      ]
+     },
+     "posterior_study": {
+      "sampler": "nuts",
+      "objective": "BayesianJointContinuous",
+      "requested": 4,
+      "qualified": 3,
+      "not_qualified": 1,
+      "failed": 0,
+      "divergences": 0,
+      "median_max_r_hat": 1.007342341317265,
+      "median_min_ess_bulk": 657.4905517365729
+     },
+     "prior_split": [],
+     "prior_share_trace": 2.830670088512944,
+     "criterion_data_only": 26.771245505163012,
+     "criterion_with_prior": 31.413400561552788,
+     "strata": [
+      {
+       "stratum": "noncarrier",
+       "n": 4,
+       "bias_log": 0.044468941659528693,
+       "rmse_log": 0.08375797456317288,
+       "mean_dosing_loss": 0.07270322244743893
+      },
+      {
+       "stratum": "carrier",
+       "n": 4,
+       "bias_log": 0.032822188086088,
+       "rmse_log": 0.1561934307143718,
+       "mean_dosing_loss": 0.15602192723960384
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "invariance": {
+  "runs": [
+   {
+    "cell": "ped_variance_boundary_age0.2",
+    "sampled": false,
+    "max_iterations": 200,
+    "replicates": 8,
+    "digests": {
+     "1": "ab6a52389d945f395dd72ccd0112c03a6d0adb6f0ff92d3af6a82abbb3fce61f",
+     "2": "ab6a52389d945f395dd72ccd0112c03a6d0adb6f0ff92d3af6a82abbb3fce61f",
+     "8": "ab6a52389d945f395dd72ccd0112c03a6d0adb6f0ff92d3af6a82abbb3fce61f"
+    },
+    "no_posterior": 0,
+    "failed_replicates": 0,
+    "equal": true
+   },
+   {
+    "cell": "rare_n6_imbalanced_beta0",
+    "sampled": false,
+    "max_iterations": 200,
+    "replicates": 8,
+    "digests": {
+     "1": "816b11ee8a12fa23a3275b9f243a372b33fe5482c64a83ced0bb3faee48ffdf0",
+     "2": "816b11ee8a12fa23a3275b9f243a372b33fe5482c64a83ced0bb3faee48ffdf0",
+     "8": "816b11ee8a12fa23a3275b9f243a372b33fe5482c64a83ced0bb3faee48ffdf0"
+    },
+    "no_posterior": 0,
+    "failed_replicates": 0,
+    "equal": true
+   },
+   {
+    "cell": "rare_n12_balanced_beta0.405",
+    "sampled": true,
+    "max_iterations": 200,
+    "replicates": 3,
+    "digests": {
+     "1": "f5f3e9fa1d3d594968dfdd6e9e435742aa3484e78e6f9c2d7913c42e2c4ccc95",
+     "2": "f5f3e9fa1d3d594968dfdd6e9e435742aa3484e78e6f9c2d7913c42e2c4ccc95",
+     "8": "f5f3e9fa1d3d594968dfdd6e9e435742aa3484e78e6f9c2d7913c42e2c4ccc95"
+    },
+    "no_posterior": 1,
+    "failed_replicates": 0,
+    "equal": true
+   },
+   {
+    "cell": "ped_rich_12_broad_age0.2",
+    "sampled": false,
+    "max_iterations": 3,
+    "replicates": 8,
+    "digests": {
+     "1": "566900dbcbe12db28050b35b2a29fd00d2b210f74b12219b12d5e31a422fec76",
+     "2": "566900dbcbe12db28050b35b2a29fd00d2b210f74b12219b12d5e31a422fec76",
+     "8": "566900dbcbe12db28050b35b2a29fd00d2b210f74b12219b12d5e31a422fec76"
+    },
+    "no_posterior": 8,
+    "failed_replicates": 8,
+    "equal": true
+   }
+  ]
+ },
+ "head": "e849e4d9d1259805c71ee268c7a80413aa5e2c14",
+ "working_tree_dirty": true
+}

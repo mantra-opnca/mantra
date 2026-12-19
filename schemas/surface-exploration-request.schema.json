@@ -32,6 +32,25 @@
         }
       ]
     },
+    "AssessmentRule": {
+      "description": "How an assessment's records are found.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A subject's records of the item endpoints at one time form an assessment, with at most one\nrecord per item; a second record of an item at that time is refused, naming both.",
+          "properties": {
+            "kind": {
+              "const": "same_time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "AxisRange": {
       "description": "Ranges are declared in the axis's *chart* coordinates: the chart is the model's own declared\ndomain chart (log for positive, identity for real, ...), never an implicit natural-scale grid.",
       "oneOf": [
@@ -200,6 +219,26 @@
         }
       ]
     },
+    "CategoryScore": {
+      "additionalProperties": false,
+      "properties": {
+        "score": {
+          "description": "The score it carries.",
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "description": "The category's recorded value.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "score"
+      ],
+      "type": "object"
+    },
     "CensoringPolicy": {
       "oneOf": [
         {
@@ -265,6 +304,40 @@
       ],
       "type": "string"
     },
+    "CompositeTarget": {
+      "additionalProperties": false,
+      "description": "A composite item score as a metric target (issue #422, `docs/composite-scores.md`). At each\nschedule time a `sampled_prediction` reads the score's expectation `E[T(t) | effects]` from its\nitems' laws (never the score of the items' expectations), an `observed_outcome` draws every item\nand scores the draw, and `probability_of_condition` is the score law's exact tail (or, on a\nchange from a `trajectory_value` reference, the exact law of the realised change, both visits\nread under the same effects).",
+      "properties": {
+        "composite": {
+          "$ref": "#/$defs/ScoreDefinition",
+          "description": "The score definition (`mantra.score-definition/v1alpha1`), held whole so the request hash\ncovers it."
+        },
+        "enumeration_limit": {
+          "description": "Joint item outcomes a nonlinear score's law may enumerate; the default where absent.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "monte_carlo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScoreMonteCarlo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A declared Monte Carlo estimate of a nonlinear score's law past the enumeration limit;\nabsent, such a score is refused by name."
+        }
+      },
+      "required": [
+        "composite"
+      ],
+      "type": "object"
+    },
     "ConditionSpec": {
       "additionalProperties": false,
       "description": "A condition on a series: `value <comparison> threshold`. The comparison is the equality\nconvention (`greater_than_or_equal` admits equality, `greater_than` does not).",
@@ -306,6 +379,69 @@
         "either"
       ],
       "type": "string"
+    },
+    "DeclaredSupport": {
+      "description": "The support an instrument declares for its score.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The values `lower, lower + step, ..., upper` (a fractional `step` such as `0.5` is a\nlattice like any other).",
+          "properties": {
+            "kind": {
+              "const": "lattice",
+              "type": "string"
+            },
+            "lower": {
+              "description": "The least value.",
+              "format": "double",
+              "type": "number"
+            },
+            "step": {
+              "description": "The spacing of the values.",
+              "format": "double",
+              "type": "number"
+            },
+            "upper": {
+              "description": "The greatest value.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower",
+            "upper",
+            "step"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Any value in `[lower, upper]`.",
+          "properties": {
+            "kind": {
+              "const": "bounded",
+              "type": "string"
+            },
+            "lower": {
+              "description": "The least value.",
+              "format": "double",
+              "type": "number"
+            },
+            "upper": {
+              "description": "The greatest value.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower",
+            "upper"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "DerivedMetricEvaluand": {
       "additionalProperties": false,
@@ -390,7 +526,8 @@
           "description": "Population-summary declarations for the issue #255 output types (an indicator's interval\nmethod, the times an event-time distribution is read at)."
         },
         "target": {
-          "$ref": "#/$defs/EndpointTarget"
+          "$ref": "#/$defs/MetricTarget",
+          "description": "A compiled endpoint, or (`v1alpha3`, issue #422) a composite item score."
         },
         "trajectory": {
           "$ref": "#/$defs/TrajectorySpec"
@@ -801,6 +938,46 @@
           "const": "inverse_transpose_cholesky",
           "description": "`A = L_H^-T` with `H = L_H L_H^T` the lower Cholesky factor of `H` (upper triangular): the\nconvention of FeRx's `ferx-core`.",
           "type": "string"
+        }
+      ]
+    },
+    "IncompleteRule": {
+      "description": "What a score is where an item has no value.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The score is not evaluable; the assessment is kept and counted with its items' states.",
+          "properties": {
+            "kind": {
+              "const": "non_evaluable",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "For an affine score whose every item has a positive coefficient, with `minimum_answered`\nitems or more answered: `offset + (sum over answered of c_j s_j) * (sum of all c_j) / (sum\nover answered of c_j)`. A prorated value is named `prorated` in every result.",
+          "properties": {
+            "kind": {
+              "const": "prorate",
+              "type": "string"
+            },
+            "minimum_answered": {
+              "description": "The fewest answered items an assessment is prorated from.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "minimum_answered"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -2014,6 +2191,19 @@
       ],
       "type": "object"
     },
+    "MetricTarget": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EndpointTarget",
+          "description": "One compiled endpoint's trajectory."
+        },
+        {
+          "$ref": "#/$defs/CompositeTarget",
+          "description": "A composite score of several item endpoints (issue #422, `v1alpha3`)."
+        }
+      ],
+      "description": "What a request's metrics are computed on."
+    },
     "NuisanceTreatment": {
       "oneOf": [
         {
@@ -2154,6 +2344,14 @@
         "policy"
       ],
       "type": "object"
+    },
+    "Orientation": {
+      "enum": [
+        "higher_is_worse",
+        "higher_is_better",
+        "unordered"
+      ],
+      "type": "string"
     },
     "PeriodicRegimen": {
       "additionalProperties": false,
@@ -2717,6 +2915,345 @@
       ],
       "type": "object"
     },
+    "ScoreCondition": {
+      "additionalProperties": false,
+      "properties": {
+        "comparison": {
+          "$ref": "#/$defs/Comparison",
+          "description": "How it is compared with the threshold."
+        },
+        "of": {
+          "description": "The item or node compared.",
+          "type": "string"
+        },
+        "threshold": {
+          "description": "The value it is compared with.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "of",
+        "comparison",
+        "threshold"
+      ],
+      "type": "object"
+    },
+    "ScoreDefinition": {
+      "additionalProperties": false,
+      "description": "`mantra.score-definition/v1alpha1`.",
+      "properties": {
+        "assessment": {
+          "$ref": "#/$defs/AssessmentRule",
+          "default": {
+            "kind": "same_time"
+          },
+          "description": "How an assessment's records are found."
+        },
+        "description": {
+          "description": "What the score is, for a reader; nothing is computed from it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "The score's id, named in every result that reads it.",
+          "type": "string"
+        },
+        "incomplete": {
+          "$ref": "#/$defs/IncompleteRule",
+          "default": {
+            "kind": "non_evaluable"
+          },
+          "description": "What an assessment with an unanswered item is: `non_evaluable` (the default) or a declared\nproration."
+        },
+        "items": {
+          "description": "The items: each an endpoint of the model and the score of each of its categories.",
+          "items": {
+            "$ref": "#/$defs/ScoreItem"
+          },
+          "type": "array"
+        },
+        "nodes": {
+          "default": [],
+          "description": "The nodes over the items and other nodes, in any order (compilation orders them).",
+          "items": {
+            "$ref": "#/$defs/ScoreNode"
+          },
+          "type": "array"
+        },
+        "orientation": {
+          "$ref": "#/$defs/Orientation",
+          "description": "Which direction of the score is worse, for a reader; nothing is computed from it."
+        },
+        "output": {
+          "description": "The node (or item) whose value is the score.",
+          "type": "string"
+        },
+        "schema_version": {
+          "description": "Always `mantra.score-definition/v1alpha1`.",
+          "type": "string"
+        },
+        "support": {
+          "$ref": "#/$defs/DeclaredSupport",
+          "description": "The support the instrument declares; compilation checks what it can prove against it."
+        },
+        "unit": {
+          "description": "The score's unit (`points`, `1`), carried into every result.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "id",
+        "unit",
+        "orientation",
+        "items",
+        "output",
+        "support"
+      ],
+      "title": "mantra score definition",
+      "type": "object"
+    },
+    "ScoreItem": {
+      "additionalProperties": false,
+      "description": "One item: an endpoint and the score of each category it can take.",
+      "properties": {
+        "endpoint": {
+          "description": "The model endpoint whose records are this item's responses.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The item's id, which nodes and results name it by.",
+          "type": "string"
+        },
+        "map": {
+          "$ref": "#/$defs/ScoreMap"
+        }
+      },
+      "required": [
+        "id",
+        "endpoint",
+        "map"
+      ],
+      "type": "object"
+    },
+    "ScoreMap": {
+      "description": "The score of each category of an item. Every category the item's law can put mass on is\ndeclared: mass on a value outside them is refused, never scored as zero.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Each declared value scores itself.",
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            },
+            "values": {
+              "description": "Every category value the item can take.",
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "values"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Each declared value scores `min + max - value` (a reverse-keyed item).",
+          "properties": {
+            "kind": {
+              "const": "reverse",
+              "type": "string"
+            },
+            "values": {
+              "description": "Every category value the item can take.",
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "values"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An explicit table: each value and its score (a non-unit or fractional score).",
+          "properties": {
+            "kind": {
+              "const": "table",
+              "type": "string"
+            },
+            "scores": {
+              "description": "Every category value the item can take, each with its score.",
+              "items": {
+                "$ref": "#/$defs/CategoryScore"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "scores"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ScoreMonteCarlo": {
+      "additionalProperties": false,
+      "description": "A declared Monte Carlo estimate of a score's law: `draws` joint item draws per law, keyed by\n`seed`, the subject and the schedule time.",
+      "properties": {
+        "draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "draws",
+        "seed"
+      ],
+      "type": "object"
+    },
+    "ScoreNode": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "The node's id, which other nodes and `output` name it by.",
+          "type": "string"
+        },
+        "op": {
+          "$ref": "#/$defs/ScoreOperation"
+        }
+      },
+      "required": [
+        "id",
+        "op"
+      ],
+      "type": "object"
+    },
+    "ScoreOperation": {
+      "description": "A node's operation. The set is closed: no expression language and no callback.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`offset + sum_k weight_k * value(of_k)`; a subscale is a sum another node reads.",
+          "properties": {
+            "kind": {
+              "const": "sum",
+              "type": "string"
+            },
+            "offset": {
+              "default": 0.0,
+              "description": "Added to the weighted sum (default 0).",
+              "format": "double",
+              "type": "number"
+            },
+            "terms": {
+              "description": "The items or nodes summed, each with its weight.",
+              "items": {
+                "$ref": "#/$defs/WeightedTerm"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "terms"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The product of the values of at least two items or nodes.",
+          "properties": {
+            "factors": {
+              "description": "The items or nodes multiplied.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "product",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "factors"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`then` where `of` compares with `threshold` as declared, `otherwise` elsewhere.",
+          "properties": {
+            "condition": {
+              "$ref": "#/$defs/ScoreCondition",
+              "description": "The comparison that selects the branch."
+            },
+            "kind": {
+              "const": "piecewise",
+              "type": "string"
+            },
+            "otherwise": {
+              "description": "The item or node taken elsewhere.",
+              "type": "string"
+            },
+            "then": {
+              "description": "The item or node taken where the condition holds.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "condition",
+            "then",
+            "otherwise"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A constant (a branch's fixed value).",
+          "properties": {
+            "kind": {
+              "const": "constant",
+              "type": "string"
+            },
+            "value": {
+              "description": "The constant's value.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "SeriesSpec": {
       "additionalProperties": false,
       "description": "A named, closed transform of the endpoint trajectory or of an earlier series. Not an\nexpression language: the transforms are the enum below, unit-checked and lowered to the\ntrajectory evaluator and the existing primitive algorithms.",
@@ -3195,6 +3732,25 @@
           "type": "object"
         }
       ]
+    },
+    "WeightedTerm": {
+      "additionalProperties": false,
+      "properties": {
+        "of": {
+          "description": "The item or node.",
+          "type": "string"
+        },
+        "weight": {
+          "default": 1.0,
+          "description": "Its weight (default 1).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "of"
+      ],
+      "type": "object"
     },
     "Window": {
       "additionalProperties": false,

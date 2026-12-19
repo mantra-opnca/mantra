@@ -382,6 +382,9 @@ fn simulation_spec(replicates: usize) -> SimulationEstimationSpec {
         parameters: RecoveryParameters::FixedEffects,
         truth: None,
         timing: None,
+        generating_prior: None,
+        decision: None,
+        posterior_sampling: None,
     }
 }
 
@@ -438,6 +441,7 @@ fn a_declared_truth_is_simulated_and_recovered_against() {
         id: "CL 30% above the design point".into(),
         parameters: [("CL".to_string(), 5.2)].into_iter().collect(),
         omega: None,
+        structure: None,
     });
     let r = simulation_report_with(spec, |_| {});
     assert_eq!(r.truth_source, "CL 30% above the design point");
@@ -446,6 +450,43 @@ fn a_declared_truth_is_simulated_and_recovered_against() {
     // off by ln 1.3 = 0.26.
     let bias = stat(&r.designs[1], "log_CL").converged_only.bias.unwrap();
     assert!(bias.abs() < 0.1, "{bias}");
+}
+
+/// A declared generating structure is what the replicates are simulated from: CL_i scaled by 1.3
+/// inside its expression, the parameters unchanged, gives estimates of log CL about ln 1.3 above
+/// the shared parameter's generating value, the analysis model's pseudo-true value under that
+/// structure. A structure with other parameters is refused by name.
+#[test]
+fn a_declared_generating_structure_is_simulated_and_recovered_against_its_parameters() {
+    let (package, _) = load("oral");
+    let mut structure = serde_json::to_value(&package).unwrap();
+    let cl = structure["scientific_model"]["individual_parameters"][0]["expression"].clone();
+    structure["scientific_model"]["individual_parameters"][0]["expression"] =
+        json!({"op": "multiply", "args": [cl, {"op": "constant", "value": 1.3}]});
+    let mut spec = simulation_spec(12);
+    spec.truth = Some(SimulationTruth {
+        id: "CL_i 30% above its expression".into(),
+        parameters: Default::default(),
+        omega: None,
+        structure: Some(Box::new(serde_json::from_value(structure.clone()).unwrap())),
+    });
+    let r = simulation_report_with(spec.clone(), |_| {});
+    assert_eq!(r.truth_source, "CL_i 30% above its expression");
+    let bias = stat(&r.designs[1], "log_CL").converged_only.bias.unwrap();
+    assert!((bias - math::ln(1.3)).abs() < 0.1, "{bias}");
+    // Another parameter set is refused.
+    structure["scientific_model"]["parameters"][0]["id"] = json!("CL_OTHER");
+    structure["scientific_model"]["individual_parameters"][0]["expression"]["args"][0]["args"][0]["id"] =
+        json!("CL_OTHER");
+    spec.truth.as_mut().unwrap().structure =
+        Some(Box::new(serde_json::from_value(structure).unwrap()));
+    let (package, template) = load("oral");
+    let mut req = oral_request();
+    req.simulation_estimation = Some(spec);
+    let error = run_experimental_design(&package, &template, &req, &RuntimePolicy::default())
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("truth.structure") && error.contains("parameters"), "{error}");
 }
 
 /// Every operator's prediction is reported, and the gain over the baseline each predicts sits

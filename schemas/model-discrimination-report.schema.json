@@ -802,6 +802,33 @@
       "type": "object",
       "unevaluatedProperties": false
     },
+    "PopulationPriorComponents": {
+      "additionalProperties": false,
+      "description": "The parts of the minimized objective at the reported point.",
+      "properties": {
+        "likelihood": {
+          "description": "`-log L~(D | psi)`, the declared objective's own value.",
+          "format": "double",
+          "type": "number"
+        },
+        "population_prior": {
+          "description": "`-log pi(psi)`.",
+          "format": "double",
+          "type": "number"
+        },
+        "total": {
+          "description": "Their sum, which is the result's `objective`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "likelihood",
+        "population_prior",
+        "total"
+      ],
+      "type": "object"
+    },
     "Provenance": {
       "additionalProperties": false,
       "properties": {
@@ -1196,6 +1223,18 @@
           "description": "Why there is no endpoint evidence, where there is none.",
           "type": [
             "string",
+            "null"
+          ]
+        },
+        "map_parts": {
+          "description": "The likelihood and prior parts of each MAP objective, A then B, where the statistic is\n`map_objective_difference`.",
+          "items": {
+            "$ref": "#/$defs/PopulationPriorComponents"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
             "null"
           ]
         },

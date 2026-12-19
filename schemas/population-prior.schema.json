@@ -833,6 +833,195 @@
         }
       ]
     },
+    "PriorPolicyRecord": {
+      "additionalProperties": false,
+      "description": "What a derived prior records of its derivation.",
+      "properties": {
+        "base_digest": {
+          "description": "The canonical SHA-256 of the base document.",
+          "type": "string"
+        },
+        "held": {
+          "description": "The parameters a `hold` step took out of the prior: the analysis holds them by the\nheld-parameter request returned beside the document.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "label": {
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/PriorPolicyStep"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "label",
+        "base_digest",
+        "steps"
+      ],
+      "type": "object"
+    },
+    "PriorPolicyStep": {
+      "description": "One step of a prior policy (the module documentation gives each one's question).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "retain",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "weaken",
+              "type": "string"
+            },
+            "parameters": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "precision_multiplier": {
+              "description": "In `(0, 1)`: the precision is multiplied by it, the covariance divided.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "parameters",
+            "precision_multiplier"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "release",
+              "type": "string"
+            },
+            "parameters": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "parameters"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "factors": {
+              "items": {
+                "$ref": "#/$defs/PopulationPriorFactor"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "proper_weak_target",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "factors"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "skeptical_deviation",
+              "type": "string"
+            },
+            "parameter": {
+              "description": "A real-domain deviation parameter of the model.",
+              "type": "string"
+            },
+            "sd": {
+              "description": "The normal's SD about zero, on the parameter's own value.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "parameter",
+            "sd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "hold",
+              "type": "string"
+            },
+            "parameters": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "parameters"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "coefficient": {
+              "description": "The covariate coefficient whose predictor is recentred.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "recenter",
+              "type": "string"
+            },
+            "shift": {
+              "description": "The predictor's change at the new reference: `ln(new / old)` for a power model.",
+              "format": "double",
+              "type": "number"
+            },
+            "typical": {
+              "description": "The typical value whose reference moves, on its fit chart.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "typical",
+            "coefficient",
+            "shift"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "PriorSupport": {
       "description": "How a natural-measure factor meets a parameter domain that is not the whole real line.",
       "oneOf": [
@@ -1250,6 +1439,17 @@
         "$ref": "#/$defs/PopulationPriorFactor"
       },
       "type": "array"
+    },
+    "policy": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PriorPolicyRecord"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Where this prior was derived from another by a declared prior policy (issue #383,\n`mantra prior policy`, section 17): the base's digest and every step."
     },
     "provenance": {
       "anyOf": [

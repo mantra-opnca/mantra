@@ -19,6 +19,7 @@
 use mantra_data::{compile_event_document, CanonicalEventDocument, EventKind};
 use mantra_engine::simulate::{simulate_subject_stochastic_record_keyed, SimulationConfig};
 use mantra_engine::KeyedRng;
+use mantra_fit::population_prior::PopulationPriorDocument;
 use mantra_fit::uncertainty::{estimate_parameter_uncertainty, ParameterUncertaintyRequest};
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_manifolds::CovarianceChart;
@@ -219,6 +220,7 @@ fn on_log_scale(label: &str) -> bool {
     label.starts_with("log_")
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn simulate_and_estimate(
     package: &ModelPackage,
     truth: &ExecutableModelPlan,
@@ -226,6 +228,8 @@ pub(crate) fn simulate_and_estimate(
     horizon_end: f64,
     designs: &[DesignToSimulate],
     spec: &SimulationEstimationSpec,
+    analysis_prior: Option<&PopulationPriorDocument>,
+    template: &mantra_data::CanonicalEventDocument,
     policy: &RuntimePolicy,
 ) -> Result<SimulationEstimationReport> {
     if let Some(timing) = &spec.timing {
@@ -241,6 +245,71 @@ pub(crate) fn simulate_and_estimate(
                 .into(),
         ));
     }
+    // A prior that cannot serve is refused before any replicate, never counted as every
+    // replicate's failure: the analysis prior must resolve against the plan and report a point;
+    // the generating prior must be proper and drawable.
+    if let Some(document) = analysis_prior {
+        mantra_fit::population_prior::refuse_hierarchical(
+            document,
+            "simulation-estimation's MAP fits",
+        )?;
+        mantra_fit::population_prior::check_population_prior(document, truth)?;
+    }
+    if let Some(document) = spec.generating_prior.as_deref() {
+        mantra_fit::population_prior::population_prior_draw(document, truth, spec.seed, 0)
+            .map_err(|e| MantraError::Validation(format!("the generating prior: {e}")))?;
+    }
+    // A posterior decision reads a posterior: the analysis prior's MAP and its local Gaussian.
+    let decision = match &spec.decision {
+        None => None,
+        Some(declared) => {
+            if analysis_prior.is_none() {
+                return Err(MantraError::Unsupported(format!(
+                    "decision {}: a posterior decision needs a posterior; declare the request's \
+                     analysis_prior, whose MAP and posterior_local covariance the decision reads \
+                     (without one each replicate is a likelihood fit, which has no posterior \
+                     probability)",
+                    declared.id
+                )));
+            }
+            Some(super::decision::ResolvedDecision::resolve(
+                declared, truth, template,
+            )?)
+        }
+    };
+    // A fixed-design posterior study samples the analysis prior's posterior.
+    let sampling = match (&spec.posterior_sampling, analysis_prior) {
+        (None, _) => None,
+        (Some(_), None) => {
+            return Err(MantraError::Unsupported(
+                "a posterior study samples the posterior under the analysis prior; declare the \
+                 request's analysis_prior"
+                    .into(),
+            ))
+        }
+        (Some(rules), Some(prior)) => {
+            rules.validate_for("nuts")?;
+            // The sampler's target refuses what every replicate would (a coordinate no factor
+            // covers: a sampler has no default density), so it is built once before any.
+            if let Some(first) = designs.first() {
+                let population = compile_event_document(&first.document)?;
+                mantra_fit::posterior_sampling::PosteriorTarget::new(
+                    truth,
+                    &population,
+                    policy,
+                    prior,
+                    "a fixed-design posterior study",
+                )?;
+            }
+            Some((rules, prior))
+        }
+    };
+    let decision = decision.map(|mut d| {
+        if sampling.is_some() {
+            d.approximation = super::posterior_study::SAMPLED_POSTERIOR_APPROXIMATION;
+        }
+        d
+    });
     let z = z_value(spec.level)?;
     let names = labels(truth, spec.parameters);
     let truth_values = coordinates(truth, spec.parameters)?;
@@ -258,7 +327,22 @@ pub(crate) fn simulate_and_estimate(
     };
     let fit_config = FitConfig {
         max_iterations: spec.max_iterations,
+        population_prior: analysis_prior.map(|d| Box::new(d.clone())),
         ..FitConfig::default()
+    };
+    // Each replicate's truth: the declared one, or a keyed draw of the generating prior (the
+    // same draw for a replicate in every design, as its random effects and residuals are).
+    let generating = spec.generating_prior.as_deref();
+    let replicate_truth = |replicate: usize| -> Result<std::borrow::Cow<'_, ExecutableModelPlan>> {
+        match generating {
+            None => Ok(std::borrow::Cow::Borrowed(truth)),
+            Some(document) => Ok(std::borrow::Cow::Owned(
+                mantra_fit::population_prior::population_prior_draw(
+                    document, truth, spec.seed, replicate,
+                )?
+                .0,
+            )),
+        }
     };
     let mut out = Vec::new();
     for design in designs {
@@ -280,6 +364,46 @@ pub(crate) fn simulate_and_estimate(
                     boundary: false,
                     boundary_coordinates: Vec::new(),
                     message: Some(message),
+                    truth: None,
+                    decision: None,
+                    posterior_sample: None,
+                };
+                let truth = match replicate_truth(replicate) {
+                    Ok(t) => t,
+                    Err(e) => {
+                        return fail(
+                            ReplicateStatus::SimulationFailed,
+                            format!("the generating prior's draw failed: {e}"),
+                        )
+                    }
+                };
+                let truth: &ExecutableModelPlan = &truth;
+                // A drawn truth is recorded; the declared one is the report's.
+                let (own_truth, own_truth_all) = match generating {
+                    None => (None, None),
+                    Some(_) => match (
+                        coordinates(truth, spec.parameters),
+                        coordinates(truth, RecoveryParameters::All),
+                    ) {
+                        (Ok(t), Ok(a)) => (Some(t), Some(a)),
+                        (Err(e), _) | (_, Err(e)) => {
+                            return fail(ReplicateStatus::SimulationFailed, e.to_string())
+                        }
+                    },
+                };
+                let fail = |status, message: String| ReplicateOutcome {
+                    truth: own_truth.clone(),
+                    decision: decision.as_ref().map(|d| {
+                        d.decide(
+                            truth,
+                            Err(message.clone()),
+                            truth,
+                            spec.seed,
+                            spec.run_id.as_deref(),
+                            replicate,
+                        )
+                    }),
+                    ..fail(status, message)
                 };
                 // Simulate every subject on its record-keyed streams, at the realized times.
                 let (mut data, realized) = match &spec.timing {
@@ -389,7 +513,7 @@ pub(crate) fn simulate_and_estimate(
                             match coordinates(&fitted, RecoveryParameters::All) {
                                 Ok(all) => all
                                     .iter()
-                                    .zip(&truth_all)
+                                    .zip(own_truth_all.as_ref().unwrap_or(&truth_all))
                                     .zip(&labels_all)
                                     .filter(|((_, _), label)| on_log_scale(label))
                                     .filter(|((e, t), _)| (*e - *t).abs() > RUNAWAY)
@@ -398,6 +522,10 @@ pub(crate) fn simulate_and_estimate(
                                 Err(e) => return fail(ReplicateStatus::FitError, e.to_string()),
                             };
                         let runaway = !boundary_coordinates.is_empty();
+                        // The local posterior's fixed-effect block, where it is qualified.
+                        let mut posterior_block: std::result::Result<Vec<Vec<f64>>, String> =
+                            Err("the fit did not converge".into());
+                        let fixed = fitted.free_fixed_coordinates().len();
                         let (covariance, fit_se, note) = if result.converged {
                             match estimate_parameter_uncertainty(
                                 package,
@@ -407,7 +535,31 @@ pub(crate) fn simulate_and_estimate(
                                 &ParameterUncertaintyRequest::default(),
                             ) {
                                 Ok(report) => {
-                                    let summary = &report.coordinate_matrix_summary;
+                                    // Under an analysis prior the estimate is a MAP and its
+                                    // standard errors are the posterior's local approximation,
+                                    // never the likelihood block relabelled.
+                                    let summary = match &report.posterior_local {
+                                        Some(posterior) => &posterior.coordinate_matrix_summary,
+                                        None => &report.coordinate_matrix_summary,
+                                    };
+                                    posterior_block = match &report.posterior_local {
+                                        None => Err("no posterior_local report".into()),
+                                        Some(p) if p.metric_spectrum.outcome
+                                            != mantra_fit::metric_spectrum::MetricOutcome::PositiveDefinite =>
+                                        {
+                                            Err(format!(
+                                                "posterior_local is not qualified: its metric is {:?}",
+                                                p.metric_spectrum.outcome
+                                            ))
+                                        }
+                                        Some(_) => match summary.covariance.as_ref() {
+                                            Some(c) if c.len() >= fixed => Ok(c[..fixed]
+                                                .iter()
+                                                .map(|row| row[..fixed].to_vec())
+                                                .collect()),
+                                            _ => Err("posterior_local has no covariance".into()),
+                                        },
+                                    };
                                     let se: Option<Vec<f64>> =
                                         summary.covariance.as_ref().and_then(|c| {
                                             // The fit's coordinates are the population closures'
@@ -423,11 +575,47 @@ pub(crate) fn simulate_and_estimate(
                                         None => (CovarianceStatus::Failed, None, Some("the covariance has no finite positive SE for a recovery parameter".to_string())),
                                     }
                                 }
-                                Err(e) => (CovarianceStatus::Failed, None, Some(e.to_string())),
+                                Err(e) => {
+                                    posterior_block = Err(e.to_string());
+                                    (CovarianceStatus::Failed, None, Some(e.to_string()))
+                                }
                             }
                         } else {
                             (CovarianceStatus::NotAttempted, None, None)
                         };
+                        // The posterior study samples from the replicate's MAP.
+                        let sampled = sampling.map(|(rules, prior)| {
+                            super::posterior_study::sample_replicate(
+                                rules,
+                                prior,
+                                &fitted,
+                                &population,
+                                policy,
+                                spec.run_id.as_deref(),
+                                replicate,
+                            )
+                        });
+                        let replicate_decision = decision.as_ref().map(|d| match &sampled {
+                            Some((ledger, sample)) => d.decide_from_sample(
+                                &fitted,
+                                sample.as_ref().ok_or_else(|| {
+                                    ledger.error.clone().unwrap_or_default()
+                                }),
+                                truth,
+                            ),
+                            None => d.decide(
+                                &fitted,
+                                posterior_block
+                                    .as_ref()
+                                    .map(|b| b.as_slice())
+                                    .map_err(|e| e.clone()),
+                                truth,
+                                spec.seed,
+                                spec.run_id.as_deref(),
+                                replicate,
+                            ),
+                        });
+                        let posterior_sample = sampled.map(|(ledger, _)| ledger);
                         ReplicateOutcome {
                             replicate,
                             status: if result.converged {
@@ -447,6 +635,9 @@ pub(crate) fn simulate_and_estimate(
                                 Vec::new()
                             },
                             message: note,
+                            truth: own_truth.clone(),
+                            decision: replicate_decision,
+                            posterior_sample,
                         }
                     }
                     Err(e) => fail(ReplicateStatus::FitError, e.to_string()),
@@ -474,12 +665,13 @@ pub(crate) fn simulate_and_estimate(
             .iter()
             .enumerate()
             .map(|(p, name)| {
-                let t = truth_values[p];
+                let truth_of =
+                    |o: &ReplicateOutcome| o.truth.as_ref().map_or(truth_values[p], |t| t[p]);
                 let errors = |only_converged: bool| -> Vec<f64> {
                     outcomes
                         .iter()
                         .filter(|o| !only_converged || o.status == ReplicateStatus::Converged)
-                        .filter_map(|o| o.estimates.as_ref().map(|e| e[p] - t))
+                        .filter_map(|o| o.estimates.as_ref().map(|e| e[p] - truth_of(o)))
                         .filter(|v| v.is_finite())
                         .collect()
                 };
@@ -494,7 +686,7 @@ pub(crate) fn simulate_and_estimate(
                     .filter(|o| {
                         o.status == ReplicateStatus::Converged
                             && o.estimates.as_ref().is_some_and(|e| {
-                                predicted_se.is_some_and(|se| (e[p] - t).abs() <= z * se)
+                                predicted_se.is_some_and(|se| (e[p] - truth_of(o)).abs() <= z * se)
                             })
                     })
                     .count();
@@ -510,7 +702,12 @@ pub(crate) fn simulate_and_estimate(
                 let median_relative_bias = if is_log { median(natural) } else { None };
                 let reported: Vec<(f64, f64)> = outcomes
                     .iter()
-                    .filter_map(|o| Some((o.estimates.as_ref()?[p] - t, o.fit_se.as_ref()?[p])))
+                    .filter_map(|o| {
+                        Some((
+                            o.estimates.as_ref()?[p] - truth_of(o),
+                            o.fit_se.as_ref()?[p],
+                        ))
+                    })
                     .collect();
                 let fit_hits = reported.iter().filter(|(e, se)| e.abs() <= z * se).count();
                 let mean_fit_se = (!reported.is_empty()).then(|| {
@@ -557,13 +754,48 @@ pub(crate) fn simulate_and_estimate(
                 }
             })
             .collect();
+        // Under drawn truths the spread of the estimates holds the truths' own: the errors'.
         let converged: Vec<Vec<f64>> = outcomes
             .iter()
             .filter(|o| o.status == ReplicateStatus::Converged)
-            .filter_map(|o| o.estimates.clone())
-            .filter(|e| e.iter().all(|v| v.is_finite()))
+            .filter_map(|o| match (&o.estimates, &o.truth) {
+                (Some(e), Some(t)) => Some(e.iter().zip(t).map(|(a, b)| a - b).collect()),
+                (Some(e), None) => Some(e.clone()),
+                _ => None,
+            })
+            .filter(|e: &Vec<f64>| e.iter().all(|v| v.is_finite()))
             .collect();
+        let decision_summary = decision.as_ref().map(|d| {
+            let decisions: Vec<super::decision::ReplicateDecision> = outcomes
+                .iter()
+                .map(|o| {
+                    o.decision
+                        .clone()
+                        .unwrap_or_else(|| super::decision::ReplicateDecision {
+                            action: super::decision::DecisionAction::NoPosterior,
+                            probability_lower: None,
+                            probability_upper: None,
+                            monte_carlo_se: None,
+                            failed_draws: 0,
+                            truth_value: f64::NAN,
+                            truth_condition: false,
+                            message: o.message.clone(),
+                        })
+                })
+                .collect();
+            d.summarize(&decisions, generating.is_some())
+        });
+        let posterior_study = sampling.map(|_| {
+            super::posterior_study::summarize(
+                &outcomes
+                    .iter()
+                    .map(|o| o.posterior_sample.clone())
+                    .collect::<Vec<_>>(),
+            )
+        });
         out.push(DesignSimulation {
+            decision: decision_summary,
+            posterior_study,
             predicted_log_det_covariance: design
                 .predictions
                 .iter()
@@ -616,19 +848,36 @@ pub(crate) fn simulate_and_estimate(
             .collect(),
         None => Vec::new(),
     };
+    let mut prior_notes: Vec<String> = Vec::new();
+    if analysis_prior.is_some() {
+        prior_notes.push("Every replicate is fitted under the analysis prior: its estimate is the MAP of map(LaplaceContinuous), and fit_se is posterior_local's (the inverse of the likelihood metric plus the prior's exact Hessian), so fit coverage is that of a local posterior interval, a frequentist property of a Bayesian interval at the truth; predicted_se is the approximate posterior precision's.".into());
+    }
+    if spec.generating_prior.is_some() {
+        prior_notes.push("Each replicate's truth is a keyed draw of the generating prior (the same draw in every design), recorded per replicate; bias, RMSE, coverage and the empirical covariance are of the errors against each replicate's own truth, averaged over the generating distribution, never a fixed-truth property.".into());
+    }
+    let digest = |d: &PopulationPriorDocument| d.digest().ok();
     Ok(SimulationEstimationReport {
         spec: spec.clone(),
         parameters: names,
         truth: truth_values,
         truth_source,
+        inference: analysis_prior.map(|_| {
+            "map(LaplaceContinuous) by rtr under the analysis prior; standard errors from posterior_local".to_string()
+        }),
+        analysis_prior_digest: analysis_prior.and_then(digest),
+        generating_prior_digest: spec.generating_prior.as_deref().and_then(digest),
         gains,
         designs: out,
-        notes: vec![
+        notes: [
+
             "Recovery is on each parameter's chart coordinate (the log of a positive parameter, the log-Cholesky coordinate of an Omega entry): the chart of the design's information.".into(),
             "predicted_se is sqrt(diag(G^-1)) of the criterion's information at the design and the local point (predicted_by_operator: of each operator's); for the eta-zero operator it ignores the random effects and is expected to be optimistic for a parameter with IIV.".into(),
             "coverage_all_requested counts every replicate without a converged estimate as a miss; boundary_or_runaway counts converged fits with a fixed effect, residual scale or IIV standard deviation more than 10 nats of its log from the truth (a runaway or a collapse), named per replicate in boundary_coordinates.".into(),
             "Every design is simulated from the same keyed replicates: the same random effects per subject id and the same residual draw per record where a record is shared.".into(),
-        ],
+        ]
+        .into_iter()
+        .chain(prior_notes)
+        .collect(),
     })
 }
 

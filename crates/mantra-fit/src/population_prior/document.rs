@@ -31,6 +31,10 @@ pub struct PopulationPriorDocument {
     /// `mantra prior from-fit` (`docs/population-priors.md` section 9).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provenance: Option<crate::population_prior::conversion::PriorConversionRecord>,
+    /// Where this prior was derived from another by a declared prior policy (issue #383,
+    /// `mantra prior policy`, section 17): the base's digest and every step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy: Option<crate::population_prior::policy::PriorPolicyRecord>,
 }
 
 /// The reference measure a factor's density is written on (`docs/population-priors.md`

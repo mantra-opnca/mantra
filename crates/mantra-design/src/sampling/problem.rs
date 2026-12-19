@@ -16,8 +16,26 @@ use super::request::{CriterionChart, LaplaceFormSpec, SingularityPolicy};
 use super::space::DesignPoint;
 use super::worlds::{aggregate, Rule};
 
-/// A world's criterion: its value, terms, `dValue/dS` (or `/dG`), `dValue/dH`, and the matrix read.
-type WorldValue = (f64, Vec<TermEvaluation>, Matrix, Option<Matrix>, Matrix);
+/// A world's criterion: its value, terms, `dValue/dS` (or `/dG`), `dValue/dH`, the likelihood
+/// information read and, under an analysis prior, the approximate posterior precision the
+/// criterion was taken of.
+type WorldValue = (
+    f64,
+    Vec<TermEvaluation>,
+    Matrix,
+    Option<Matrix>,
+    Matrix,
+    Option<Matrix>,
+);
+
+/// An analysis prior's exact curvature `P_A` at each world's point (issue #383), in the operator's
+/// coordinates; a world where it is not positive semidefinite holds the reason instead.
+#[derive(Debug, Clone)]
+pub(crate) struct PriorCurvature {
+    pub digest: String,
+    /// By the information source's world index.
+    pub per_world: Vec<std::result::Result<Matrix, String>>,
+}
 
 /// The natural chart's labels and Jacobian.
 pub(crate) type NaturalChart = (Vec<String>, Matrix);
@@ -49,6 +67,9 @@ pub(crate) struct Problem<'a> {
     pub world_indices: Vec<usize>,
     /// Robust minimax: each world's reference value of the (single) term.
     pub robust_references: Option<Vec<f64>>,
+    /// The analysis prior's curvature, when the request declares one: the criterion then reads
+    /// `Q = I_L + P_A`, the approximate posterior precision.
+    pub prior: Option<std::rc::Rc<PriorCurvature>>,
 }
 
 /// One world's evaluation, as reported.
@@ -62,10 +83,16 @@ pub struct WorldEvaluation {
     pub message: Option<String>,
     /// Each term's criterion at this world (one for a plain criterion).
     pub terms: Vec<TermEvaluation>,
-    /// The total information in the operator's chart (for the Laplace operator, the form the
-    /// criterion reads: the score outer product, the expected observed Hessian, or `H S^-1 H`).
+    /// The total likelihood information in the operator's chart (for the Laplace operator, the
+    /// form the criterion reads: the score outer product, the expected observed Hessian, or
+    /// `H S^-1 H`): the data's alone, with or without an analysis prior.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub information: Option<Matrix>,
+    /// Under an analysis prior (issue #383), the matrix the criterion was taken of: `information`
+    /// plus the prior's exact curvature at this world's point, an approximate posterior precision
+    /// and never expected likelihood information.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approximate_posterior_precision: Option<Matrix>,
     /// The Laplace operator's two forms and their Monte Carlo standard errors.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub laplace: Option<LaplaceTotals>,
@@ -189,15 +216,51 @@ impl Problem<'_> {
         })
     }
 
-    /// The criterion of one world at a total, its terms, and `dValue/d(total's forms)`.
+    /// The analysis prior's curvature for this problem's world `w`; `Ok(None)` without a prior.
+    fn prior_at(&self, w: usize) -> std::result::Result<Option<Matrix>, String> {
+        match &self.prior {
+            None => Ok(None),
+            Some(prior) => prior.per_world[self.world_indices[w]].clone().map(Some),
+        }
+    }
+
+    /// The weighted mean of the worlds' prior curvatures, which the criterion of the expected
+    /// information adds to the averaged likelihood information: `E[I_L + P_A]`.
+    fn expected_prior(&self) -> std::result::Result<Option<Matrix>, String> {
+        let mut out: Option<Matrix> = None;
+        for (w, &weight) in self.weights.iter().enumerate() {
+            let Some(p) = self.prior_at(w)? else {
+                return Ok(None);
+            };
+            let acc = out.get_or_insert_with(|| vec![vec![0.0; p.len()]; p.len()]);
+            for (a, row) in acc.iter_mut().zip(&p) {
+                for (x, y) in a.iter_mut().zip(row) {
+                    *x += weight * y;
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The criterion of one world at a total, its terms, and `dValue/d(total's forms)`; under an
+    /// analysis prior, of the total plus `prior` (which no design moves, so the derivatives are
+    /// the same expressions).
     fn world_value(
         &self,
         w: usize,
         total: &GroupMatrix,
+        prior: Option<&Matrix>,
     ) -> std::result::Result<WorldValue, String> {
         let (matrix, readout) = self.readout(total)?;
+        let posterior = prior.map(|p| {
+            matrix
+                .iter()
+                .zip(p)
+                .map(|(a, b)| a.iter().zip(b).map(|(x, y)| x + y).collect())
+                .collect::<Matrix>()
+        });
         let charted = ChartedInformation::new(
-            &matrix,
+            posterior.as_ref().unwrap_or(&matrix),
             &self.labels,
             self.chart,
             self.natural_charts[self.world_indices[w]].as_ref(),
@@ -249,7 +312,7 @@ impl Problem<'_> {
                 (s, Some(h))
             }
         };
-        Ok((value, terms, d_score, d_hessian, matrix))
+        Ok((value, terms, d_score, d_hessian, matrix, posterior))
     }
 
     /// `tr(dPhi/dforms * delta)` for a total's (or a group's) forms.
@@ -333,8 +396,12 @@ impl Problem<'_> {
                 }
             }
             let averaged = averaged.expect("worlds");
-            return match self.world_value(0, &averaged) {
-                Ok((value, terms, d_score, d_hessian, matrix)) => {
+            let prior = match self.expected_prior() {
+                Ok(p) => p,
+                Err(e) => return failed(e, Vec::new()),
+            };
+            return match self.world_value(0, &averaged, prior.as_ref()) {
+                Ok((value, terms, d_score, d_hessian, matrix, posterior)) => {
                     if gradient {
                         for (info, &weight) in infos.iter().zip(&self.weights) {
                             let info = info.as_ref().unwrap();
@@ -360,6 +427,7 @@ impl Problem<'_> {
                             message: None,
                             terms,
                             information: Some(matrix),
+                            approximate_posterior_precision: posterior,
                             laplace: Self::laplace_totals(&averaged),
                         }],
                         d_times,
@@ -376,12 +444,11 @@ impl Problem<'_> {
         let mut first_failure = None;
         for (w, info) in infos.iter().enumerate() {
             let id = self.world_id(w);
-            match info
-                .as_ref()
-                .map_err(|e| e.clone())
-                .and_then(|i| self.world_value(w, &i.total))
-            {
-                Ok((value, terms, d_score, d_hessian, matrix)) => {
+            match info.as_ref().map_err(|e| e.clone()).and_then(|i| {
+                let prior = self.prior_at(w)?;
+                self.world_value(w, &i.total, prior.as_ref())
+            }) {
+                Ok((value, terms, d_score, d_hessian, matrix, posterior)) => {
                     values.push(value);
                     grads.push((d_score, d_hessian));
                     worlds.push(WorldEvaluation {
@@ -390,6 +457,7 @@ impl Problem<'_> {
                         message: None,
                         terms,
                         information: Some(matrix),
+                        approximate_posterior_precision: posterior,
                         laplace: info
                             .as_ref()
                             .ok()
@@ -404,6 +472,7 @@ impl Problem<'_> {
                         message: Some(e),
                         terms: Vec::new(),
                         information: None,
+                        approximate_posterior_precision: None,
                         laplace: info
                             .as_ref()
                             .ok()

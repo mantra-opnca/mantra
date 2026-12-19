@@ -103,7 +103,12 @@ crates/
                        worlds, windows/spacing/fixed/optional samples and budgets as product charts on
                        `rtr_core`, groups and allocation (relaxed, rounded, exchanged), PopED/PFIM
                        certificates and simulation-estimation, a kept grid at declared doses
-                       (`comparators.dose_axis`, #429); `validation/design_*` is the evidence
+                       (`comparators.dose_axis`, #429). Under an `analysis_prior` (#383): the criterion
+                       of `Q = I_L + P_A` (`problem.rs`), MAP replicates with `posterior_local` SEs, a
+                       keyed `generating_prior`, a declared `truth.structure`, posterior decisions
+                       (`decision.rs`: local Gaussian, or a qualified `nuts` sample from
+                       `posterior_study.rs`), redundant pairs refused or listed as `prior_split`;
+                       `validation/design_*` and `validation/bayesian_design/` are the evidence
   mantra-frem          the FREM workflow (#212, docs/frem.md): `construct` (a base model and declared
                        baseline covariates to a FREM package through the authoring vocabulary, with a
                        record of what the data held), `report` (conditional coefficients, remaining
@@ -399,6 +404,8 @@ crates/
                        (`study.rs`) and the report (`report.rs`: every failure in the denominator);
                        the accelerators (`mapped.rs`, `parametric.rs`) and the diagnostics
                        (`geometry.rs`), `mantra discriminate mapped|parametric|geometry`;
+                       fits under declared priors and `map_objective_difference` (#383; the
+                       accelerators and geometry refuse a prior);
                        `mantra-reference`'s `discrimination.rs` is the closed-form oracle
   mantra-qsp           deterministic mechanistic calibration across a protocol's experiments (#329,
                        docs/qsp.md, `mantra qsp`): the protocol, measurement and calibration-request

@@ -294,7 +294,7 @@ fn estimate_group_parameter_uncertainty_in_region(
         && fit_qualification.no_non_converged_groups
         && fit_qualification.no_boundary_diagnostics;
     // Issue #202: a prior-informed fit's report is qualified by its posterior's curvature.
-    let posterior_local = match fit.population_prior.as_deref() {
+    let mut posterior_local = match fit.population_prior.as_deref() {
         Some(record) => {
             let coordinates = field.coordinates()?;
             let point = crate::read_coordinates(&model)?;
@@ -313,6 +313,7 @@ fn estimate_group_parameter_uncertainty_in_region(
                     natural_jacobian: &run.fitted_point.natural_jacobian,
                     regularization: &request.regularization,
                     conditional_held: &[],
+                    subjects: population.subjects.len(),
                 },
             )?)
         }
@@ -359,15 +360,11 @@ fn estimate_group_parameter_uncertainty_in_region(
         &draws,
         request.draws.is_some(),
     );
-    if posterior_local.is_some() {
-        for summary in [&mut matrices.coordinate, &mut matrices.natural] {
-            summary.method = format!(
-                "{}: {}",
-                crate::population_prior::LIKELIHOOD_METRIC_AT_POPULATION_PRIOR_MODE,
-                summary.method
-            );
-        }
-    }
+    crate::population_prior::posterior::name_likelihood_block(
+        &mut posterior_local,
+        &mut matrices.coordinate,
+        &mut matrices.natural,
+    );
     Ok(GroupParameterUncertaintyReport {
         schema_version: GROUP_PARAMETER_UNCERTAINTY_REPORT_SCHEMA.into(),
         status: if qualified {
@@ -385,7 +382,7 @@ fn estimate_group_parameter_uncertainty_in_region(
         metric: MetricReport {
             parameters: field.parameter_names(),
             values: metric.values().to_vec(),
-            log_determinant: metric.log_determinant(),
+            log_determinant: Some(metric.log_determinant()),
         },
         provenance: GroupUncertaintyProvenance {
             provider: request.provider,

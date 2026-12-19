@@ -2574,6 +2574,16 @@
    "command": "python3 validation/scripts/vpc_latent_evidence.py .",
    "seconds": 40.0,
    "after": []
+  },
+  {
+   "command": "just composite-scores",
+   "seconds": 15.0,
+   "after": []
+  },
+  {
+   "command": "just bayesian-design-smoke",
+   "seconds": 60.0,
+   "after": []
   }
  ],
  "epilogue": [

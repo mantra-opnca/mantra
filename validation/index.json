@@ -36,6 +36,12 @@
     "runs": "`just validation` (oral simulate, evaluate-population and information reports, the simple-population fit and uncertainty, plots, `render_basic.py`); `just check` checks the README against its reports (`just check-renders`)"
   },
   {
+    "dir": "bayesian_design",
+    "evidence": "Prior-aware design and posterior decisions (issue #383, Milestones 1-2): `design-sampling` under a declared analysis prior takes its criterion of Q = I_L + P_A, matched to an independent Gaussian oracle (Schur order, prior strength, zero-data limit, recentring, a rank-deficient likelihood the prior rescues and reports in `prior_split`, the information gain against Monte Carlo, a MAP fit against GLS); design ranking against prior strength; pediatric, rare-disease and external-to-target matrices with MAP replicates, stratum-specific typical clearance and posterior decisions in Clopper-Pearson rates; fixed-design posterior studies scoring qualified NUTS samples only; thread invariance, failures included; a nonlinear reference against Stan.",
+    "tier": "on demand",
+    "runs": "Tests every commit (`cargo test -p mantra-design --test analysis_prior --test sampling_design`); the smoke tier (`README.smoke.md`) in `just validation` (`just bayesian-design-smoke`, about a minute); the full study (`README.md`) on demand (`just bayesian-design`, `just bayesian-design-stan`, revision-stamped)"
+  },
+  {
     "dir": "benchmark_fit",
     "evidence": "The user-facing strong-scaling probe `mantra benchmark-fit` (issue #86): the timed attempt count equals the production optimizer's attempts across every optimizer and the occasion and group+occasion fits, early-converged, rejected and failed slots stay honest rows, strict arms agree bitwise, a synthetic cohort is a function of its seed alone, the residual-noise multiplier never touches the fitted model, and a rank-deficient design fails the unridged local identifiability check by name. Distinct from the regression evidence in `parallel`, `optimizer_scaling` and `large_scale`; asserts structure and agreement, never a time.",
     "tier": "every commit",
@@ -94,6 +100,12 @@
     "evidence": "MANTRA-PharmPy bidirectional model-object adapter (issue #7, G0 commutability exit criterion 6): the G0 model catalog (analytical PK library, `generic_ode`, residual registry, Omega structures) translated to PharmPy model objects and back, with the commutability report.",
     "tier": "every commit",
     "runs": "`just validation` (`verify_pharmpy_commutability.py` through `uv` writes `commutability_report.json`; also `just adapter-commutability`); adapter tests `just adapter-check`"
+  },
+  {
+    "dir": "composite_scores",
+    "evidence": "Composite item scores (issue #422): the item response example's total, its change from baseline and responder probability from the joint law, a nonlinear score exactly and by its declared Monte Carlo estimate, a scored simulation, adversarial records, thread invariance and a 300-item affine score, against an oracle written in the script.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-engine --test composite_derived_metrics`, `-p mantra-cli --test score_cli`); `just composite-scores` (about ten seconds, run by `just validation`)"
   },
   {
     "dir": "conditional_mode_directional_spike",

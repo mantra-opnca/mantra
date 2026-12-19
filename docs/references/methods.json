@@ -1882,6 +1882,18 @@
       ]
     },
     {
+      "method": "prior-policy",
+      "title": "Prior policies: retain, weaken, release, proper weak target, skeptical deviation, hold, recenter",
+      "surfaces": [
+        {
+          "command": "prior policy"
+        }
+      ],
+      "doc": "docs/population-priors.md",
+      "variant": "Each step derives a new declared prior document from a base prior and is recorded with the base's digest. Releasing a coefficient from a correlated Gaussian keeps the marginal of the rest (the covariance's sub-block), never the precision's; weakening scales one coordinate's variance and keeps its correlations; recentring a power or exponential covariate model maps the Gaussian over (typical value, coefficient) on the chart by t' = t + shift b; a hold is a held-parameter request, never a tiny SD. MANTRA's own operations on its prior documents.",
+      "credits": []
+    },
+    {
       "method": "regularized-horseshoe",
       "title": "Grouped regularized horseshoe prior",
       "surfaces": [
@@ -2430,6 +2442,62 @@
           "pending_reason": "paywalled: OUP book (Oxford Academic); need the chapters on D-, A-, c- and Ds-optimality"
         }
       ]
+    },
+    {
+      "method": "design-analysis-prior",
+      "name": "analysis_prior (approximate_posterior_precision) | simulation_estimation.generating_prior",
+      "title": "Design criteria of an approximate posterior precision under a declared analysis prior",
+      "surfaces": [
+        {
+          "command": "design-sampling",
+          "request_field": "analysis_prior"
+        },
+        {
+          "command": "design-sampling",
+          "request_field": "simulation_estimation.generating_prior"
+        }
+      ],
+      "doc": "docs/experimental-design.md",
+      "variant": "The criterion is taken of Q = I_L + P_A, a declared likelihood information operator plus the analysis prior's exact curvature at each world's point, assembled before any nuisance is eliminated; an indefinite prior curvature is not evaluable, never ridged. It is a local approximate posterior precision, not a sampled posterior utility or an expected information gain. Simulation-estimation fits MAP estimates with posterior_local standard errors and may draw each replicate's truth from a separate generating prior.",
+      "credits": [
+        {
+          "key": "chaloner1995",
+          "role": "advocacy",
+          "claim": "To check against the text: the review's Bayesian alphabetic criteria for the normal linear model take the criterion of the posterior precision X'X + R, prior precision R added to the information.",
+          "status": "pending",
+          "pending_reason": "text not yet read"
+        }
+      ]
+    },
+    {
+      "method": "design-posterior-decision",
+      "title": "Posterior decisions on simulated replicates, by a local Gaussian or a qualified posterior sample",
+      "surfaces": [
+        {
+          "command": "design-sampling",
+          "request_field": "simulation_estimation.decision"
+        },
+        {
+          "command": "design-sampling",
+          "request_field": "simulation_estimation.posterior_sampling"
+        }
+      ],
+      "doc": "docs/experimental-design.md",
+      "variant": "Each replicate acts where P(|h - h0| > margin | y) > q, for a declared coordinate, covariate-profile contrast or typical-subject metric contrast h. The probability is read from posterior_local's fixed-effect Gaussian at the MAP on keyed draws, or, in a fixed-design posterior study, from the draws of a qualified nuts sample of BayesianJointContinuous started at that MAP. A draw whose target fails is an unknown and the probability an interval; unresolved within two Monte Carlo errors, and no posterior, stay in the denominator. Rates are named by the truth: power and false-action rate at a fixed truth, assurance under a generating prior. MANTRA's composition of its own providers.",
+      "credits": []
+    },
+    {
+      "method": "design-generating-structure",
+      "title": "A declared data-generating structure other than the analysis model",
+      "surfaces": [
+        {
+          "command": "design-sampling",
+          "request_field": "simulation_estimation.truth.structure"
+        }
+      ],
+      "doc": "docs/experimental-design.md",
+      "variant": "Replicates are simulated from a package with the analysis model's parameters, random effects and endpoints whose expressions differ (a misspecified maturation function, say) and fitted by the analysis model; recovery is against the shared parameters' generating values, which are not the analysis model's pseudo-true values.",
+      "credits": []
     },
     {
       "method": "efficient-rounding",
@@ -4135,6 +4203,25 @@
       ]
     },
     {
+      "method": "map-objective-difference",
+      "title": "MAP objective difference",
+      "surfaces": [
+        {
+          "command": "discriminate study",
+          "request_field": "statistic.kind",
+          "value": "map_objective_difference"
+        },
+        {
+          "command": "discriminate apply",
+          "request_field": "statistic.kind",
+          "value": "map_objective_difference"
+        }
+      ],
+      "doc": "docs/model-discrimination.md",
+      "variant": "T = MAP_A - MAP_B, the two minimized map(<objective>) values of models each fitted under its own declared population prior, with each value's likelihood and prior parts. MANTRA's own named statistic, calibrated empirically (or by a fixed cutoff where both priors are normalized densities); never a likelihood ratio, Bayes factor or marginal likelihood.",
+      "credits": []
+    },
+    {
       "method": "discriminate-mapped",
       "title": "Mapped discrimination accelerator",
       "surfaces": [
@@ -4918,6 +5005,56 @@
           "claim": "Introduced the power transformation family (y^lambda - 1)/lambda with the log limit.",
           "status": "pending",
           "pending_reason": "paywalled: Wiley/JSTOR (JRSS B); need PDF."
+        }
+      ]
+    },
+    {
+      "method": "composite-score",
+      "name": "mantra.composite-score-report/v1alpha1",
+      "title": "Composite item scores from item-level laws",
+      "surfaces": [
+        {
+          "command": "score"
+        },
+        {
+          "command": "metrics",
+          "request_field": "target.composite"
+        },
+        {
+          "command": "vpc",
+          "request_field": "scores"
+        },
+        {
+          "command": "design",
+          "request_field": "criteria[].statistic.metric.target.composite"
+        }
+      ],
+      "doc": "docs/composite-scores.md",
+      "variant": "A declared score DAG over item endpoints (category-to-score maps, sums, products, piecewise branches) scores each assessment from the recorded or drawn categories, never from a new draw; an assessment missing an item is non-evaluable unless proration is declared. Its law given the latent state is exact from each item's mass function (lattice convolution for an affine score, bounded joint enumeration otherwise) or a declared keyed Monte Carlo estimate named as such, giving the expected score and exact tail probabilities, a responder probability from the joint law of baseline and follow-up. MANTRA's own construction: neither cited paper computes an expected total from item probabilities.",
+      "credits": [
+        {
+          "key": "ueckert2014",
+          "role": "pharmacometric_introduction",
+          "claim": "Modelled each ADAS-cog item against a latent cognitive disability and checked the model on the total score from simulated item responses summed back to it, as MANTRA's composite predictive check scores each replicate's drawn items.",
+          "locator": "Results, 'Application of IRT to Describe Longitudinal Changes in Cognition'",
+          "quote": "simulated item responses are summed back to the total score and compared to the observed total ADAS-cog",
+          "status": "verified"
+        },
+        {
+          "key": "ueckert2014",
+          "role": "advocacy",
+          "claim": "Item-level modelling permits a more effective and precise analysis than modelling the total score.",
+          "locator": "Abstract, Conclusion",
+          "quote": "permits a more effective and precise analysis than total score based methods",
+          "status": "verified"
+        },
+        {
+          "key": "ueckert2018",
+          "role": "pharmacometric_introduction",
+          "claim": "Tutorial on item response models of composite assessments, whose predictive checks can be made on items or on the aggregate score.",
+          "locator": "Model evaluation, 'Overall GOF'",
+          "quote": "A particularity for IRT models is that VPCs can be generated both on the item-level and on the aggregate score scale.",
+          "status": "verified"
         }
       ]
     }

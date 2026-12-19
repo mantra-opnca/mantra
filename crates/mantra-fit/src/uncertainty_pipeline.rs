@@ -443,6 +443,19 @@ pub(crate) fn simulate_draws<F: MetricFieldAdapter>(
 }
 
 impl DrawPhase {
+    /// No draws and no dOFV: what a report with no factored metric to draw from has.
+    pub(crate) fn none() -> Self {
+        Self {
+            draws: Vec::new(),
+            successful_points: Vec::new(),
+            d_ofv_values: Vec::new(),
+            below_fitted_objective: 0,
+            unconverged_draws: 0,
+            blocks: BlockEvaluations::default(),
+            fitted_blocks: Vec::new(),
+        }
+    }
+
     pub(crate) fn counts(&self, draw_request: Option<&UncertaintyDrawRequest>) -> DrawCounts {
         let requested = draw_request.map_or(0, |draws| draws.count);
         DrawCounts {

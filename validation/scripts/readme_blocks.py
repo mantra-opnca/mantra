@@ -15,10 +15,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from render_parallel_readmes import table  # noqa: E402,F401  (re-exported for renderers)
 
 
-def render(path, blocks, check, command):
+def render(path, blocks, check, command, template=None):
+    """`template`, when given, is the page's prose to fill in place of the page as it stands (a smoke
+    page derived from its full page)."""
     path = Path(path)
-    before = path.read_text()
-    text = before
+    before = path.read_text() if path.exists() else ""
+    text = before if template is None else template
     for name, body in blocks.items():
         pattern = re.compile(rf"<!-- {re.escape(name)}:start -->.*?<!-- {re.escape(name)}:end -->", re.S)
         if len(pattern.findall(text)) != 1:

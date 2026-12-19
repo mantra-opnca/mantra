@@ -459,23 +459,29 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             geometry::laplace_adequacy::LAPLACE_ADEQUACY_REPORT_SCHEMA,
             "MANTRA per-subject Laplace-adequacy report (issue #252)",
         ),
-        // Issue #255: the request reads its issue #64 version losslessly, so the schema admits
-        // exactly the two versions (the engine refuses a v1alpha1 document that uses a v1alpha2
-        // field).
+        // Issues #255 and #422: the request reads its earlier versions losslessly, so the schema
+        // admits exactly the three (the engine refuses an earlier document that uses a later
+        // field: a v1alpha2 one, a composite-score target).
         reg::<engine::derived_metrics::DerivedMetricRequest>(
             Role::Input,
             "derived-metric-request",
-            engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA,
-            "MANTRA derived-metric analysis request (issues #64 and #255)",
+            engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA3,
+            "MANTRA derived-metric analysis request (issues #64, #255 and #422)",
         )
         .map(|mut entry| {
-            entry.schema["properties"]["schema_version"] = json!({"enum": [
-                engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA1,
-                engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA,
-            ]});
-            entry
-                .legacy_versions
-                .push(engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA1.into());
+            entry.schema["properties"]["schema_version"] = json!({
+                "description": "`mantra.derived-metric-request/v1alpha3`, or `v1alpha2` or \
+                    `v1alpha1` for a request that uses none of the later fields.",
+                "enum": [
+                    engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA1,
+                    engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA,
+                    engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA3,
+                ]
+            });
+            entry.legacy_versions.extend([
+                engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA1.into(),
+                engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA.into(),
+            ]);
             entry
         }),
         reg::<engine::derived_metrics::DerivedMetricReport>(
@@ -565,6 +571,13 @@ equivalences a unit code cannot carry (issue #240)",
             fit::population_prior::POPULATION_PRIOR_SCHEMA,
             "MANTRA population prior: declared factors over a fit's population parameters, \
 read by every fitter as a maximum a posteriori objective (issue #202)",
+        ),
+        reg::<fit::population_prior::PriorPolicyRequest>(
+            Role::Input,
+            "prior-policy",
+            fit::population_prior::PRIOR_POLICY_SCHEMA,
+            "MANTRA prior policy: ordered steps that derive a declared population prior from a \
+base prior, each recorded in the result (issue #383)",
         ),
         reg::<fit::population_prior::PopulationPriorCheck>(
             Role::Output,
@@ -1210,11 +1223,39 @@ PFIM; issue #49)",
             mantra_api::predictive_check::survival::SURVIVAL_VPC_SUMMARY_SCHEMA,
             "MANTRA Kaplan-Meier visual predictive check summary",
         ),
+        // Issue #422: `scores` is a v1alpha2 field; a v1alpha1 request is read as it was.
         reg::<mantra_api::predictive_check::derived::DerivedMetricVpcRequest>(
             Role::Input,
             "derived-metric-vpc-request",
-            mantra_api::predictive_check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA,
+            mantra_api::predictive_check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2,
             "MANTRA derived-metric visual predictive check request",
+        )
+        .map(|mut entry| {
+            entry.schema["properties"]["schema_version"] = json!({
+                "description": "`mantra.derived-metric-vpc-request/v1alpha2`, or `v1alpha1` for a \
+                    request that declares no `scores`.",
+                "enum": [
+                    mantra_api::predictive_check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA,
+                    mantra_api::predictive_check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2,
+                ]
+            });
+            entry.legacy_versions.push(
+                mantra_api::predictive_check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA.into(),
+            );
+            entry
+        }),
+        reg::<mantra_api::model::score_definition::ScoreDefinition>(
+            Role::Input,
+            "score-definition",
+            mantra_api::model::score_definition::SCORE_DEFINITION_SCHEMA,
+            "MANTRA composite item score definition (issue #422)",
+        ),
+        reg::<mantra_api::engine::composite_score::CompositeScoreReport>(
+            Role::Output,
+            "composite-score-report",
+            mantra_api::engine::composite_score::COMPOSITE_SCORE_REPORT_SCHEMA,
+            "MANTRA composite item score report: scored assessments with their items' states \
+                 (issue #422)",
         ),
         reg::<mantra_api::predictive_check::derived::DerivedMetricVpcSummary>(
             Role::Output,

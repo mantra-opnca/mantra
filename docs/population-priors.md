@@ -221,9 +221,22 @@ chart:
 - **information share**: the eigenvalues of `(I_D + P)^-1/2 P (I_D + P)^-1/2`, each in `[0, 1]`, with
   their directions. A direction whose share is above one half is **prior-dominated**: there the
   estimate is stabilized by the prior more than it is identified by the data, and the result names it.
-- **subject-equivalent count** per factor: the prior's precision along the factor's coordinates over
-  the mean per-subject likelihood information there, i.e. how many subjects of *this* data set would
-  carry the same information. Its reference design is this data set, by name.
+- **subject-equivalent count** per coordinate a factor reaches: the prior's curvature there, `P_jj`,
+  over the mean per-subject likelihood information there, `I_jj / N`, i.e. how many subjects of
+  *this* data set would carry the same information. Its reference design is this data set, by name.
+  A correlated block's cross terms are in the share's directions, not in these counts; a coordinate
+  the data carry no information on has no count.
+
+Both are `posterior_local.information_share` in every uncertainty report of a prior-informed fit
+(single-level, occasion, group, group chain, group with occasion, and the first-order laws), with
+`I_D` named as the report's likelihood block names it, both matrices taken before any ridge
+(`mantra_fit::population_prior::information_share`; issue #383). A share is defined only for two
+positive semidefinite curvatures: where `I_D + P` has no Cholesky factor, or a share falls outside
+`[0, 1]` (the observed Hessian of the likelihood at a MAP point is often indefinite, since the
+likelihood is not stationary there, and a natural-measure factor's Hessian in a nonlinear chart can
+be too), the share is `unavailable` and names which, and the counts are still given. Under the
+expected information (`--metric-operator expected-block-product-information`) the likelihood side is
+positive semidefinite by construction.
 
 *Decision (taken): effective sample size is a derived report, never an input.* Morita, Thall and
 Müller define a prior's ESS through a reference likelihood and a matching of curvatures [S5]; every
@@ -465,6 +478,16 @@ A prior-informed fit's uncertainty report carries two covariances, never one rel
   It is the local Gaussian approximation of the posterior at its mode, labelled as such; it is not
   expected likelihood information and draws are never taken from it.
 
+Because the report is qualified by `posterior_local`, a likelihood metric that factors at no
+declared ridge does not take the report with it (issue #383). That happens where a real-domain
+coordinate carries exactly no information, which the likelihood's own report refuses rather than
+lift with a ridge, or where an observed Hessian at a MAP is indefinite past every ridge. With a
+proper prior on that direction the posterior's metric is still factored. The likelihood's matrices
+are then named `unavailable` with the factorization's own failure, `metric.log_determinant` is
+absent, `metric.values` holds the unregularized likelihood metric, and the diagnostic
+`likelihood_metric_unfactored` says that a direction only the prior informs is one the data do
+not. A fit with no prior refuses such a metric as before.
+
 SIR, parameter draws and the dOFV check refuse a prior-informed fit by name: their calibration is the
 frequentist one for a likelihood ratio, and their draws would be read as posterior samples, which they
 are not. The covariate score screen refuses a prior-informed null (a score test is the likelihood's
@@ -609,6 +632,61 @@ The factors of this document on other parameters are declared beside it as usual
 The declarations, the samplers' treatment, and the route from PostRe are
 `docs/bayesian-covariate-search.md`. The penalized group LASSO (`--optimizer group-lasso`,
 `docs/group-lasso.md`) refuses a population prior.
+
+## 17. Prior policies (issue #383)
+
+`mantra prior policy BASE --request POLICY --model MODEL` derives a declared prior from a base
+prior by a `mantra.prior-policy/v1alpha1` request: ordered steps, each recorded in the result's
+`policy` with the base's digest (`population_prior::apply_prior_policy`). The result keeps the
+base's `provenance`, so a prior made from a fit still refuses the events it was made from. A
+changed policy is a new declared analysis. It is never a likelihood comparable to the base's
+merely because both read the same data.
+
+| Step | What it answers | What it does |
+|---|---|---|
+| `retain` | The external evidence as declared | Nothing |
+| `weaken` | The same belief held less firmly on some coordinates | Multiplies each named coordinate's marginal precision by `precision_multiplier` in $(0, 1)$, as $D C D$ with $D_{kk} = w^{-1/2}$, every correlation kept. A non-Gaussian factor is refused, so restate it by hand |
+| `release` | No external belief about these parameters | Removes them. A Gaussian keeps the marginal of the rest, the covariance's sub-block, never the precision's sub-block, which would condition the rest on the released coordinate |
+| `proper_weak_target` | A deliberately weak, proper belief about a target effect | Adds proper normal factors on parameters no factor covers. A covered one is refused (release it first), so nothing is counted twice |
+| `skeptical_deviation` | A departure from an established relationship | Adds `normal(0, sd)` on a deviation parameter's own value. The reference relationship it departs from stays as declared |
+| `hold` | The coefficient taken as known | Releases the parameters and writes a held-parameter request (`--held-output`), never a tiny SD |
+| `recenter` | The same model with a covariate's reference moved | For a power (or exponential) covariate model, `t' = t + shift * b` on the chart, `shift = ln(new/old)`: a Gaussian over `(t, b)` maps to mean $A m$ and covariance $A C A^T$ with $A = I + \text{shift}\, e_t e_b^T$. Independent normals are merged into the correlated Gaussian the map makes. A natural-measure factor is refused, because the map is linear only on the chart. A typical value with a prior over an unpenalized coefficient is refused too: it would have no proper recentred prior |
+
+The result is checked against `--model` with the analysis's held set and the policy's held
+set together.
+
+Two estimated coefficients on one predictor, such as a reference exponent and a deviation both
+multiplying `log(WT/70)`, identify only their sum. `population_prior::structural_redundancies`
+finds such a pair. At every subject of the events, a chart step in either coordinate gives the
+same individual parameters, and the step moves some of them. This is a test of the model's
+structure at those subjects, never a rank decision on an information. A prior-informed design
+refuses such a pair by name when no curved factor restricts either coefficient: nothing would
+identify the split. When one is restricted, the design evaluates the pair and lists it in
+`prior_split` (`docs/experimental-design.md`). This is what a reference relationship beside a
+skeptical deviation declares. The split is then the prior's, and the listing keeps its curvature
+from being read as the data's identification. The historical uncertainty is counted once: in the
+reference's factor, never again in the deviation's.
+
+## 18. Prior-aware design and discrimination: what each provider reads (issue #383)
+
+The prior-aware consumers of issue #383, each against what it accepts and what it refuses by name.
+A combination absent from a row's "accepts" column is refused. Nothing falls back from sampling to a
+MAP, or from an unsupported operator or objective to Laplace. A request with no prior is unchanged
+in every row. The tests named in the last column hold each cell. Unless a path is given, they are
+`crates/mantra-design/tests/analysis_prior.rs`, `crates/mantra-discrimination/tests/map_objective.rs`,
+`crates/mantra-fit/tests/{prior_policy,information_share,prior_rescued_uncertainty}.rs` and
+`crates/mantra-cli/tests/population_prior_cli.rs`.
+
+| Provider | Accepts | Refuses by name | Held by |
+|---|---|---|---|
+| Design criterion `Q = I_L + P_A` (`analysis_prior`, `docs/experimental-design.md`) | operators `laplace_expected` and `first_order_fisher_rao`; scalar and Gaussian-block factors on either measure, inverse-Wishart and flat factors; a world whose prior curvature is indefinite is reported not evaluable, never ridged | the eta-zero FIM; hierarchical shrinkage factors (no mode); a factor on a coordinate the operator does not carry (a network's conditional weights); two fixed effects that enter every subject identically with neither restricted by a curved factor (a restricted pair is evaluated and listed in `prior_split`); record families and latent structures the operator itself refuses (first order: censored records) | `the_criterion_reads_...`, `the_laplace_expected_operator_carries_...`, `the_eta_zero_fim_refuses_...`, `an_indefinite_prior_curvature_...`, `a_hierarchical_shrinkage_prior_is_refused_...`, `two_coefficients_the_data_identify_only_as_a_product_...` |
+| Simulation-estimation MAP fits (`simulation_estimation` with `analysis_prior`) | `map(LaplaceContinuous)` by `rtr`; standard errors from a qualified `posterior_local`; a likelihood metric that factors at no ridge leaves `posterior_local` standing (section 12) | hierarchical factors; a prior that does not resolve against the truth plan; an improper or undrawable `generating_prior`, before any replicate | `simulation_estimation_fits_map_estimates_...`, `a_generating_prior_draws_...`, `an_improper_generating_prior_...`, `prior_rescued_uncertainty.rs` |
+| Posterior decision, local Gaussian (`simulation_estimation.decision`) | targets `coordinate` (a fixed effect), `parameter_contrast` (declared covariate profiles, extrapolation listed) and `metric_contrast`; a replicate with an unqualified `posterior_local` is `no_posterior` in the denominator | no analysis prior; `probability` outside (0, 1); fewer than 100 draws; a negative or non-finite margin; a coordinate that is not a fixed effect | `a_posterior_decision_reads_the_local_gaussian_...`, `a_covariate_contrast_the_data_do_not_inform_...` |
+| Fixed-design posterior study (`simulation_estimation.posterior_sampling`) | `nuts` on `BayesianJointContinuous` within the sampler's envelope (`docs/posterior-sampling.md`); qualified samples only are scored, and the rest stay in the denominator | no analysis prior; a population coordinate no factor covers, refused once before any replicate; everything the sampler refuses (a nonnegative parameter on the square chart, an Omega relation); hierarchical factors, which the replicates' MAP fits refuse | `a_fixed_design_posterior_study_...`, `a_posterior_study_needs_the_analysis_prior` |
+| Discrimination `map_objective_difference` (`fit.population_prior`, `docs/model-discrimination.md`) | both models under a prior; empirical thresholds; fixed thresholds when every factor is normalized | one model without a prior; a likelihood statistic of fits under priors; a nominal reference; a fixed threshold with a flat or network-roughness factor; `distinguishable_above`; hierarchical factors; the geometry, mapped and parametric accelerators; a prior made from the same events (`refuse_reused_events`) | `the_request_refuses_what_a_map_comparison_cannot_mean`, `the_accelerators_refuse_fits_under_a_prior`, `a_study_calibrates_the_map_statistic_empirically` |
+| Prior policies (`mantra prior policy`, section 17) | retain, weaken, release, proper weak target, skeptical deviation, hold, recenter on the chart measure | weakening or releasing a parameter no factor covers, or a factor that is not an untruncated Gaussian; a multiplier outside (0, 1); an added factor on a covered parameter; recentering a typical value whose coefficient has no factor, or a prior on the natural measure; a parameter held twice; `--held-output` without a hold step, and a hold without it | `prior_policy.rs`, `prior_policy_derives_a_recorded_prior_...` |
+| Information share (section 6) | a positive-definite `I_D` and prior curvature | an indefinite either: the share is unavailable by name, never clipped | `information_share.rs` |
+
 
 ## References
 

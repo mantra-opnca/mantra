@@ -1,0 +1,1247 @@
+{
+  "$defs": {
+    "CoefficientGroup": {
+      "additionalProperties": false,
+      "description": "A group of coefficients shrunk, or penalized, together: the one declaration the Bayesian\nshrinkage factors and the penalized group LASSO (`GroupLassoRequest`, issue #368) share.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "parameters": {
+          "description": "Real-domain fixed effects (their chart coordinate is their value).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "weight": {
+          "description": "The group's weight; omitted, the root of its size.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "parameters"
+      ],
+      "type": "object"
+    },
+    "HistoricalSe": {
+      "additionalProperties": false,
+      "properties": {
+        "as": {
+          "$ref": "#/$defs/HistoricalSeReading",
+          "description": "The one supported reading: `prior_sd`."
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "as"
+      ],
+      "type": "object"
+    },
+    "HistoricalSeReading": {
+      "enum": [
+        "prior_sd"
+      ],
+      "type": "string"
+    },
+    "HorseshoeSlab": {
+      "description": "The regularized horseshoe's slab.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`c = scale`, a constant.",
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`c^2 ~ InvGamma(df / 2, df scale^2 / 2)`: a Student-t slab, `c^2` sampled.",
+          "properties": {
+            "df": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "student_t",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "df",
+            "scale"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InverseWishartInput": {
+      "description": "The two readings of an inverse-Wishart's matrix (`docs/population-priors.md` section 8).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "NONMEM's `$OMEGAP`/`$OMEGAPD` arithmetic as derived from its own guide: `Psi = df *\nomega_p`, so `omega_p` is the inverse of the prior's mean precision, not its mode.",
+          "properties": {
+            "convention": {
+              "const": "nwpri",
+              "type": "string"
+            },
+            "df": {
+              "format": "double",
+              "type": "number"
+            },
+            "omega_p": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "convention",
+            "omega_p",
+            "df"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`Psi = (df + q + 1) * matrix`: the declared matrix is the prior's mode.",
+          "properties": {
+            "convention": {
+              "const": "mode",
+              "type": "string"
+            },
+            "df": {
+              "format": "double",
+              "type": "number"
+            },
+            "matrix": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "convention",
+            "matrix",
+            "df"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "LassoRate": {
+      "description": "The Bayesian group LASSO's rate `lambda`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`lambda` itself, a constant.",
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "lambda": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lambda"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`lambda^2 ~ Gamma(shape, rate)`, sampled: the conjugate law, drawn exactly by the\nMetropolis-within-Gibbs sampler.",
+          "properties": {
+            "kind": {
+              "const": "gamma",
+              "type": "string"
+            },
+            "rate": {
+              "format": "double",
+              "type": "number"
+            },
+            "shape": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "shape",
+            "rate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Any declared law of `lambda` itself, sampled (walked by Metropolis-within-Gibbs).",
+          "properties": {
+            "distribution": {
+              "$ref": "#/$defs/ScaleDistribution"
+            },
+            "kind": {
+              "const": "prior",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "distribution"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "NormalDispersion": {
+      "description": "Exactly one dispersion of a normal factor.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "sd": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "sd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "variance": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "variance"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "precision": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "precision"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An earlier estimate's standard error used as this prior's SD: an explicit approximation,\nrecorded as such.",
+          "properties": {
+            "historical_se": {
+              "$ref": "#/$defs/HistoricalSe"
+            }
+          },
+          "required": [
+            "historical_se"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A central interval of the stated probability, symmetric about the mean.",
+          "properties": {
+            "interval": {
+              "$ref": "#/$defs/PriorInterval"
+            }
+          },
+          "required": [
+            "interval"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PopulationPriorFactor": {
+      "description": "One factor of a population prior.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A one-parameter density on a fixed-effect or residual parameter.",
+          "properties": {
+            "chart": {
+              "description": "The chart a `chart`-measure factor is written on (`log`, `logit`, `identity`, ...);\nit must be the parameter's fit chart. Absent under the `natural` measure.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "family": {
+              "$ref": "#/$defs/ScalarFamily"
+            },
+            "kind": {
+              "const": "scalar",
+              "type": "string"
+            },
+            "measure": {
+              "$ref": "#/$defs/PriorMeasure"
+            },
+            "parameter": {
+              "type": "string"
+            },
+            "support": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PriorSupport"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "parameter",
+            "measure",
+            "family"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A Gaussian over an ordered subset of fixed-effect and residual parameters.",
+          "properties": {
+            "charts": {
+              "description": "One chart per parameter under the `chart` measure; absent under `natural`.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "covariance": {
+              "description": "The covariance; exactly one of `covariance` and `precision`.",
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "multivariate_normal",
+              "type": "string"
+            },
+            "mean": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "measure": {
+              "$ref": "#/$defs/PriorMeasure"
+            },
+            "parameters": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "precision": {
+              "description": "The precision (inverse covariance); exactly one of `covariance` and `precision`.",
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "precision_multiplier": {
+              "description": "Multiplies the precision (divides the covariance); `> 0`.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "support": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PriorSupport"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "parameters",
+            "measure",
+            "mean"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An inverse-Wishart on one random-effect covariance unit (`docs/population-priors.md`\nsection 8): a density on the unit's distinct covariance entries.",
+          "properties": {
+            "block": {
+              "description": "The random-effect block the effects belong to; checked when given.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "effects": {
+              "description": "The unit's effects, in the order of `input`'s matrix rows.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "input": {
+              "$ref": "#/$defs/InverseWishartInput"
+            },
+            "kind": {
+              "const": "inverse_wishart",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "effects",
+            "input"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An explicitly improper uniform factor: contributes zero and marks the prior improper.",
+          "properties": {
+            "effects": {
+              "description": "The effects of one covariance unit (flat in its entries); or empty.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "flat",
+              "type": "string"
+            },
+            "measure": {
+              "$ref": "#/$defs/PriorMeasure"
+            },
+            "parameters": {
+              "description": "Fixed-effect or residual parameters; or empty when `effects` is given.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "measure"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A roughness penalty on one network output (issue #103, `docs/population-priors.md`\nsection 15): `(1 / (2 tau^2))` times the integral of `(d2t/du2)^2` along each declared\nline, `u` the network's own input coordinate `(x - center) / scale` and `t` the output's\ntransform value (the output is `offset + scale * t`), so `tau` is dimensionless. Its\ncoordinates are the network's free weights (identity charts, where the natural and chart\nmeasures coincide). A roughness has no known normalizer: the factor is a value up to a\nconstant. `weight_sd` adds `normal(0, weight_sd)` on every free weight inside the same\nfactor; without it the prior is improper (a saturated unit has no roughness).",
+          "properties": {
+            "kind": {
+              "const": "network_roughness",
+              "type": "string"
+            },
+            "lines": {
+              "description": "The lines the curvature is integrated along; at least one.",
+              "items": {
+                "$ref": "#/$defs/RoughnessLine"
+              },
+              "type": "array"
+            },
+            "network": {
+              "type": "string"
+            },
+            "output": {
+              "description": "The output's id.",
+              "type": "string"
+            },
+            "tau": {
+              "description": "Finite and positive.",
+              "format": "double",
+              "type": "number"
+            },
+            "weight_sd": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "network",
+            "output",
+            "lines",
+            "tau"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A grouped regularized horseshoe over regression coefficients (issue #379,\n`docs/population-priors.md` section 16; Piironen and Vehtari 2017): `beta_k ~ N(0, (tau\nlambda~_g / u_k)^2)` with a global scale `tau`, one local scale `lambda_g` per group and\nthe declared slab. The scales' laws are declared: `half_cauchy` for both is the horseshoe\nproper, `half_student_t`, `half_normal` and `exponential` are lighter-tailed, and `fixed`\nlocal scales under a sampled global one are a Gaussian (hierarchical ridge) prior. Its coordinates are real-domain fixed effects on the identity chart\n(the natural and chart measures coincide) and it carries its own sampled hyperparameters,\nso only a posterior sampler reads it: it has no mode for a fit to report. It applies no\ngroup-size scaling, and a group's `weight` is refused.",
+          "properties": {
+            "global": {
+              "$ref": "#/$defs/ScaleDistribution",
+              "description": "The global scale's law; its scale is the declared sparsity."
+            },
+            "groups": {
+              "items": {
+                "$ref": "#/$defs/CoefficientGroup"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "regularized_horseshoe",
+              "type": "string"
+            },
+            "local": {
+              "$ref": "#/$defs/ScaleDistribution",
+              "description": "Each group's local scale's law."
+            },
+            "slab": {
+              "$ref": "#/$defs/HorseshoeSlab"
+            },
+            "units": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "description": "The unit `u` each coefficient's prior is written in; omitted, one.",
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "groups",
+            "global",
+            "local",
+            "slab"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A Bayesian group LASSO over regression coefficients (issue #379; Park and Casella 2008,\nKyung et al. 2010): `beta_g | tau_g^2 ~ N(0, tau_g^2 / u^2)`, `tau_g^2 ~ Gamma((m_g + 1)/2,\n(w_g lambda)^2 / 2)`, whose marginal is the normalized group prior proportional to\n`exp(-w_g lambda ||u_g beta_g||)`; `w_g` is the group's `weight`, the root of its size\nunless declared. Read by a posterior sampler only, as the horseshoe is. It is not the\npenalized group LASSO (`mantra fit --optimizer group-lasso`), whose estimate is a mode of\nthe marginal density with the scales integrated out.",
+          "properties": {
+            "groups": {
+              "items": {
+                "$ref": "#/$defs/CoefficientGroup"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "bayesian_group_lasso",
+              "type": "string"
+            },
+            "rate": {
+              "$ref": "#/$defs/LassoRate"
+            },
+            "units": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "groups",
+            "rate"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PriorInterval": {
+      "additionalProperties": false,
+      "properties": {
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "probability": {
+          "format": "double",
+          "type": "number"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lower",
+        "upper",
+        "probability"
+      ],
+      "type": "object"
+    },
+    "PriorMeasure": {
+      "description": "The reference measure a factor's density is written on (`docs/population-priors.md`\nsection 2). Never defaulted: the two give different maximum a posteriori estimates.",
+      "oneOf": [
+        {
+          "const": "natural",
+          "description": "A density on the parameter's own value.",
+          "type": "string"
+        },
+        {
+          "const": "chart",
+          "description": "A density on the parameter's fit-chart coordinate, whose chart the factor names.",
+          "type": "string"
+        }
+      ]
+    },
+    "PriorPolicyStep": {
+      "description": "One step of a prior policy (the module documentation gives each one's question).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "retain",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "weaken",
+              "type": "string"
+            },
+            "parameters": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "precision_multiplier": {
+              "description": "In `(0, 1)`: the precision is multiplied by it, the covariance divided.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "parameters",
+            "precision_multiplier"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "release",
+              "type": "string"
+            },
+            "parameters": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "parameters"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "factors": {
+              "items": {
+                "$ref": "#/$defs/PopulationPriorFactor"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "proper_weak_target",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "factors"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "skeptical_deviation",
+              "type": "string"
+            },
+            "parameter": {
+              "description": "A real-domain deviation parameter of the model.",
+              "type": "string"
+            },
+            "sd": {
+              "description": "The normal's SD about zero, on the parameter's own value.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "parameter",
+            "sd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "hold",
+              "type": "string"
+            },
+            "parameters": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "parameters"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "coefficient": {
+              "description": "The covariate coefficient whose predictor is recentred.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "recenter",
+              "type": "string"
+            },
+            "shift": {
+              "description": "The predictor's change at the new reference: `ln(new / old)` for a power model.",
+              "format": "double",
+              "type": "number"
+            },
+            "typical": {
+              "description": "The typical value whose reference moves, on its fit chart.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "typical",
+            "coefficient",
+            "shift"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PriorSupport": {
+      "description": "How a natural-measure factor meets a parameter domain that is not the whole real line.",
+      "oneOf": [
+        {
+          "const": "truncate_to_parameter_domain",
+          "description": "The factor is the declared density renormalized to the parameter's domain.",
+          "type": "string"
+        }
+      ]
+    },
+    "RoughnessLine": {
+      "additionalProperties": false,
+      "description": "One line of a roughness factor: input `input` from `from` to `to` (in the input's unit), every\nother input at its `at` value or, absent there, its center. The integral is composite Simpson\non `points` equally spaced nodes (odd, at least 5).",
+      "properties": {
+        "at": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "object"
+        },
+        "from": {
+          "format": "double",
+          "type": "number"
+        },
+        "input": {
+          "type": "string"
+        },
+        "points": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "to": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "input",
+        "from",
+        "to",
+        "points"
+      ],
+      "type": "object"
+    },
+    "ScalarFamily": {
+      "description": "A scalar factor's family, with Stan's parameter names (`docs/likelihood-library.md`).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "dispersion": {
+              "$ref": "#/$defs/NormalDispersion"
+            },
+            "kind": {
+              "const": "normal",
+              "type": "string"
+            },
+            "mean": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "mean",
+            "dispersion"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Log-scale `mu` and `sigma`, or `median` and geometric SD `gsd`; never natural moments.",
+          "properties": {
+            "gsd": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "lognormal",
+              "type": "string"
+            },
+            "median": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "mu": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "sigma": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "dispersion": {
+              "$ref": "#/$defs/StudentTDispersion"
+            },
+            "kind": {
+              "const": "student_t",
+              "type": "string"
+            },
+            "location": {
+              "format": "double",
+              "type": "number"
+            },
+            "nu": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "nu",
+            "location",
+            "dispersion"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "alpha": {
+              "format": "double",
+              "type": "number"
+            },
+            "beta": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "beta",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "alpha",
+            "beta"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "alpha": {
+              "format": "double",
+              "type": "number"
+            },
+            "beta": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "inverse_gamma",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "alpha",
+            "beta"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ScaleDistribution": {
+      "description": "The law of a positive scale (the horseshoe's `tau` or `lambda_g`), declared, never defaulted.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`C+(0, scale)`: the horseshoe's own.",
+          "properties": {
+            "kind": {
+              "const": "half_cauchy",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A Student-t of `df` degrees of freedom and scale `scale`, folded at zero.",
+          "properties": {
+            "df": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "half_student_t",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "df",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`N(0, scale^2)` folded at zero.",
+          "properties": {
+            "kind": {
+              "const": "half_normal",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`Exponential(rate)`.",
+          "properties": {
+            "kind": {
+              "const": "exponential",
+              "type": "string"
+            },
+            "rate": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "rate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln x ~ N(mu, sigma^2)`.",
+          "properties": {
+            "kind": {
+              "const": "lognormal",
+              "type": "string"
+            },
+            "mu": {
+              "format": "double",
+              "type": "number"
+            },
+            "sigma": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "mu",
+            "sigma"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`Gamma(shape, rate)`.",
+          "properties": {
+            "kind": {
+              "const": "gamma",
+              "type": "string"
+            },
+            "rate": {
+              "format": "double",
+              "type": "number"
+            },
+            "shape": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "shape",
+            "rate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`InvGamma(shape, scale)`: `1 / x ~ Gamma(shape, rate = scale)`.",
+          "properties": {
+            "kind": {
+              "const": "inverse_gamma",
+              "type": "string"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            },
+            "shape": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "shape",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The constant `value`: no hyperparameter is sampled.",
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "StudentTDispersion": {
+      "description": "Exactly one dispersion of a Student-t factor.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The family's scale (not its SD).",
+          "properties": {
+            "scale": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The SD, converted to the scale by `sd sqrt((nu - 2)/nu)`; refused for `nu <= 2`.",
+          "properties": {
+            "sd": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "sd"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.prior-policy/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The ordered steps that derive one prior from a base prior.",
+  "properties": {
+    "label": {
+      "description": "What the derived prior is called in reports; never read.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.prior-policy/v1alpha1"
+    },
+    "steps": {
+      "description": "Applied in order; at least one.",
+      "items": {
+        "$ref": "#/$defs/PriorPolicyStep"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "label",
+    "steps"
+  ],
+  "title": "MANTRA prior policy: ordered steps that derive a declared population prior from a base prior, each recorded in the result (issue #383)",
+  "type": "object"
+}

@@ -460,6 +460,7 @@ pub fn prior_from_fit(
             ancestral_prior_digests: ancestral,
             covariance_units: units,
         }),
+        policy: None,
     };
     // What the destination will read: every refusal of a fit's resolution, now.
     super::ResolvedPopulationPrior::resolve(&document, target)?;

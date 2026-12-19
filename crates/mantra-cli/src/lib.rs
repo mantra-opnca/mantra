@@ -38,6 +38,7 @@ pub mod prior_cli;
 pub mod progress;
 pub mod project_cli;
 pub mod qsp_cli;
+mod score_cli;
 mod status_cli;
 mod tuning_cli;
 pub mod ui_contract;
@@ -218,6 +219,7 @@ impl Command {
             Command::Diagnostics { output, .. } => ("diagnostics", output.is_none()),
             Command::Information { output, .. } => ("information", output.is_none()),
             Command::Decode { output, .. } => ("decode", output.is_none()),
+            Command::Score { output, .. } => ("score", output.is_none()),
             Command::Vpc { output, .. } => ("vpc", output.is_none()),
             Command::NcaCheck { output, .. } => ("nca-check", output.is_none()),
             Command::CausalEr { output, .. } => ("causal-er", output.is_none()),
@@ -1321,7 +1323,9 @@ enum Command {
     },
     /// Apply a derived-metric request (AUC, extrema and their times, threshold crossings and
     /// durations, responders, censored times to a condition, crossing and episode counts, running
-    /// averages, ...) to the endpoint trajectory of every subject's scenario (issues #64 and #255).
+    /// averages, ...) to the endpoint trajectory of every subject's scenario (issues #64 and #255),
+    /// or to a composite item score's (a `v1alpha3` composite target, issue #422: its expected
+    /// value and exact tails from its items' laws, never the score of the expected items).
     /// The request is a separate artifact from the model: it never changes the model hash.
     /// Observation records in EVENTS are ignored — only doses, resets and covariates define the
     /// scenario. An `individual` population with an `ebe` source reads its artifact (a
@@ -1677,7 +1681,8 @@ enum Command {
     /// binned or binless, stratified, prediction- or reference-corrected),
     /// `mantra.categorical-vpc-request/v1alpha1` (the proportion in each category of a discrete
     /// endpoint), `mantra.survival-vpc-request/v1alpha1` (Kaplan-Meier curves of event times),
-    /// `mantra.derived-metric-vpc-request/v1alpha1` (metrics derived from each subject's records)
+    /// `mantra.derived-metric-vpc-request/v1alpha1` or `v1alpha2` (metrics derived from each
+    /// subject's records; `v1alpha2` adds composite item scores, issue #422)
     /// or `mantra.state-occupancy-vpc-request/v1alpha1` (a hidden-Markov chain's decoded states,
     /// against each replicate's decoded or drawn states).
     /// Reads artifacts only: make the simulation with `mantra simulate MODEL EVENTS --fit FIT
@@ -1744,6 +1749,30 @@ enum Command {
         /// Seed of the deterministic draw that randomises pseudo-residuals within a discrete jump.
         #[arg(long, default_value_t = 20260921)]
         seed: u64,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Composite item scores (issue #422, `mantra.score-definition/v1alpha1`,
+    /// docs/composite-scores.md): every assessment of the observed events, or with `--simulation`
+    /// of each replicate's drawn categories (no new draw), scored by the definition with its
+    /// status (complete, prorated or not evaluable) and each item's record state. A simulation
+    /// at one set of parameters also carries each assessment's expected score given the
+    /// replicate's effects. Writes `mantra.composite-score-report/v1alpha1`.
+    Score {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        definition: PathBuf,
+        /// A fit result whose estimates the model takes.
+        #[arg(long)]
+        fit: Option<PathBuf>,
+        /// A simulation of the model (or a run bundle of one) whose drawn items are scored.
+        #[arg(long)]
+        simulation: Option<PathBuf>,
+        /// Joint outcomes of the items beyond which an expected score is refused (a nonlinear
+        /// score is enumerated exactly).
+        #[arg(long)]
+        enumeration_limit: Option<u64>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -3397,7 +3426,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 131] = [
+        let cases: [(&str, &[&str]); 133] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3481,6 +3510,18 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/derived_metrics/fixtures/oral_observed.derived-metric-request.json",
                     "validation/derived_metrics/fixtures/oral_observed_drop_flagged.derived-metric-request.json",
                     "validation/derived_metrics/fixtures/oral_sampled_log_down.derived-metric-request.json",
+                    "examples/models/irt-adas-cog-reduced/expected-total-request.json",
+                ],
+            ),
+            (
+                "score-definition.schema.json",
+                &["examples/models/irt-adas-cog-reduced/score-definition.json"],
+            ),
+            (
+                "composite-score-report.schema.json",
+                &[
+                    "validation/composite_scores/reports/score_observed_missing.json",
+                    "validation/composite_scores/reports/score_simulation.json",
                 ],
             ),
             (
@@ -3963,6 +4004,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 &[
                     "validation/vpc/fixtures/requests/derived.json",
                     "validation/vpc/fixtures/requests/derived_selected.json",
+                    "examples/models/irt-adas-cog-reduced/vpc-total-request.json",
                 ],
             ),
             (
@@ -7194,6 +7236,28 @@ fn run(
                 seed,
             )
             .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::Score {
+            model,
+            events,
+            definition,
+            fit,
+            simulation,
+            enumeration_limit,
+            output,
+        } => {
+            let report = score_cli::run(
+                ctx,
+                score_cli::ScoreArgs {
+                    model: &model,
+                    events: &events,
+                    definition: &definition,
+                    fit: fit.as_deref(),
+                    simulation: simulation.as_deref(),
+                    enumeration_limit,
+                },
+            )?;
             ctx.write_json(&report, output.as_deref())?;
         }
         Command::Classify {

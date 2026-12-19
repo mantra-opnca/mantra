@@ -402,6 +402,7 @@ pub fn run_parametric(
 ) -> Result<ParametricReport> {
     let request = inputs.request;
     request.validate()?;
+    crate::refuse_population_priors(request, "a parametric accelerator")?;
     let StatisticSpec::LikelihoodRatio { restricted, .. } = &request.statistic else {
         return Err(invalid(
             "the parametric accelerators read a likelihood-ratio statistic of a nested pair as \

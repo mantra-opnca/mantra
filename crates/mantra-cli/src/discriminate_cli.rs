@@ -422,6 +422,20 @@ pub(crate) fn run(
             ..
         } => {
             let calibrated = calibrating(calibration.as_deref(), design.as_ref())?;
+            // A prior converted from a fit of these observed events would count them twice.
+            let priors: Vec<_> = [&resolved.request.models.a, &resolved.request.models.b]
+                .into_iter()
+                .filter_map(|model| model.fit.population_prior.as_deref())
+                .collect();
+            if !priors.is_empty() {
+                let bytes = std::fs::read(&inputs.events)
+                    .with_context(|| format!("read {}", inputs.events.display()))?;
+                let digest = mantra_api::interop::bundle::compute_sha256(&bytes);
+                for prior in priors {
+                    mantra_api::fit::population_prior::refuse_reused_events(prior, &digest)
+                        .map_err(anyhow::Error::msg)?;
+                }
+            }
             let report = {
                 let _phase = ctx.progress.phase("fit both models");
                 discrimination::apply(

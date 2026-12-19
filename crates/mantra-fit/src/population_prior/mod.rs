@@ -12,6 +12,7 @@ pub mod document;
 pub(crate) mod families;
 pub mod inverse_wishart;
 pub(crate) mod linear;
+pub mod policy;
 pub mod posterior;
 pub mod predictive;
 pub mod record;
@@ -34,8 +35,18 @@ pub use document::{
     RoughnessLine, ScalarFamily, StudentTDispersion, POPULATION_PRIOR_SCHEMA,
 };
 pub use inverse_wishart::InverseWishartSummaries;
-pub use posterior::{PosteriorLocalReport, LIKELIHOOD_METRIC_AT_POPULATION_PRIOR_MODE};
-pub use predictive::{prior_predictive, PriorPredictiveReport, PRIOR_PREDICTIVE_REPORT_SCHEMA};
+pub use policy::{
+    apply_prior_policy, structural_redundancies, PriorPolicyOutcome, PriorPolicyRecord,
+    PriorPolicyRequest, PriorPolicyStep, StructuralRedundancy, PRIOR_POLICY_SCHEMA,
+};
+pub use posterior::{
+    information_share, population_prior_theta_hessian, InformationShare, PosteriorLocalReport,
+    PriorThetaHessian, ShareDirection, SubjectEquivalent,
+    LIKELIHOOD_METRIC_AT_POPULATION_PRIOR_MODE,
+};
+pub use predictive::{
+    population_prior_draw, prior_predictive, PriorPredictiveReport, PRIOR_PREDICTIVE_REPORT_SCHEMA,
+};
 pub use record::{
     PopulationPriorCheck, PopulationPriorComponents, PopulationPriorFactorCheck,
     PopulationPriorFactorDetails, PopulationPriorFactorValue, PopulationPriorRecord,
@@ -129,6 +140,27 @@ pub fn refuse_hierarchical(document: &PopulationPriorDocument, reader: &str) -> 
              posterior sampler (`--optimizer nuts` or `metropolis-gibbs`). The penalized estimate \
              is `--optimizer group-lasso`"
         )));
+    }
+    Ok(())
+}
+
+/// Refuses `document` where it was converted from a fit of the very events file whose SHA-256 is
+/// `events_sha256` (`docs/population-priors.md` section 9): the data would be counted twice, once
+/// through the prior. Hashes detect identical files only, never a partially overlapping cohort.
+/// The one check every reader of a prior beside observed events runs (`mantra fit`, `mantra
+/// discriminate apply`).
+pub fn refuse_reused_events(document: &PopulationPriorDocument, events_sha256: &str) -> Result<()> {
+    if let Some(source) = document
+        .provenance
+        .as_ref()
+        .and_then(|p| p.source_events_sha256.as_deref())
+    {
+        if source == events_sha256 {
+            return Err(MantraError::Validation(format!(
+                "the population prior was made from a fit of these same events (sha256 \
+                 {source}): the data would be counted twice, once through the prior (issue #202)"
+            )));
+        }
     }
     Ok(())
 }

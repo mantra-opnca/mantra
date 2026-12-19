@@ -480,6 +480,7 @@ mod tests {
             endpoints: Vec::new(),
             shared_delta: None,
             endpoints_unavailable: None,
+            map_parts: None,
         }
     }
 

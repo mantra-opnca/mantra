@@ -104,6 +104,29 @@ pub enum PriorCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Derive a prior from a base prior by a declared `mantra.prior-policy/v1alpha1` (issue #383,
+    /// `docs/population-priors.md` section 17): retain, weaken, release (a Gaussian's marginal),
+    /// a proper weak target, a skeptical deviation, hold or recenter, in order. The result keeps
+    /// the base's provenance and records the base's digest and every step; it is checked against
+    /// `--model`. A `hold` step's held-parameter request is written to `--held-output`.
+    Policy {
+        /// The base prior document.
+        base: PathBuf,
+        /// The policy request.
+        #[arg(long)]
+        request: PathBuf,
+        /// The model package the derived prior will be read with.
+        #[arg(long)]
+        model: PathBuf,
+        /// A held-parameter request the analysis already declares; a `hold` step adds to it.
+        #[arg(long)]
+        held_request: Option<PathBuf>,
+        /// Where a `hold` step's held-parameter request is written; required when there is one.
+        #[arg(long)]
+        held_output: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
 }
 
 impl PriorCommand {
@@ -112,6 +135,7 @@ impl PriorCommand {
             Self::Check { .. } => "prior-check",
             Self::Predictive { .. } => "prior-predictive",
             Self::FromFit { .. } => "prior-from-fit",
+            Self::Policy { .. } => "prior-policy",
         }
     }
 }
@@ -131,19 +155,15 @@ pub(crate) fn read_population_prior(
     let document: PopulationPriorDocument =
         serde_json::from_slice(&bytes).with_context(|| format!("parse {}", path.display()))?;
     document.validate().map_err(anyhow::Error::msg)?;
-    if let Some(source) = document
+    if document
         .provenance
         .as_ref()
-        .and_then(|p| p.source_events_sha256.as_deref())
+        .is_some_and(|p| p.source_events_sha256.is_some())
     {
         let events_bytes =
             fs::read(events).with_context(|| format!("read {}", events.display()))?;
-        if bundle::compute_sha256(&events_bytes) == source {
-            bail!(
-                "the population prior was made from a fit of these same events (sha256 {source}): \
-                 the data would be counted twice, once through the prior (issue #202)"
-            );
-        }
+        population_prior::refuse_reused_events(&document, &bundle::compute_sha256(&events_bytes))
+            .map_err(anyhow::Error::msg)?;
     }
     Ok(Some((bytes, Box::new(document))))
 }
@@ -348,6 +368,59 @@ pub(crate) fn run(ctx: &Ctx, action: PriorCommand) -> Result<Exit> {
                 _ => bail!("give a bundle directory, or --project and --attempt, not both"),
             };
             ctx.write_json(&document, output.as_deref())?;
+        }
+        PriorCommand::Policy {
+            base,
+            request,
+            model: source,
+            held_request,
+            held_output,
+            output,
+        } => {
+            let base: PopulationPriorDocument = read_json(&base)?;
+            let request: population_prior::PriorPolicyRequest = read_json(&request)?;
+            let outcome =
+                population_prior::apply_prior_policy(&base, &request).map_err(anyhow::Error::msg)?;
+            // The analysis's own held set and the policy's together, as the fit will declare
+            // them: the derived prior is checked against that plan.
+            let bytes = fs::read(&source).with_context(|| format!("read {}", source.display()))?;
+            let package = model::load_model_package(&bytes)
+                .map_err(anyhow::Error::msg)?
+                .package;
+            let mut held = match held_request.as_deref() {
+                Some(path) => Some(super::load_held_parameter_request(path)?),
+                None => None,
+            };
+            if let Some(added) = &outcome.held {
+                let combined = held.get_or_insert_with(|| model::held::HeldParameterRequest {
+                    schema_version: added.schema_version.clone(),
+                    held: Vec::new(),
+                });
+                combined.held.extend(added.held.iter().cloned());
+                let Some(path) = held_output.as_deref() else {
+                    bail!(
+                        "the policy holds {:?}: give --held-output for the held-parameter request \
+                         the analysis must declare",
+                        outcome.document.policy.as_ref().map(|p| &p.held)
+                    );
+                };
+                std::fs::write(path, serde_json::to_vec_pretty(combined)?)
+                    .with_context(|| format!("write {}", path.display()))?;
+            } else if held_output.is_some() {
+                bail!("--held-output is written only by a policy with a `hold` step");
+            }
+            let mut plan = package.compile().map_err(anyhow::Error::msg)?;
+            if let Some(request) = &held {
+                let resolved =
+                    model::held::resolve_held_parameters(&package.scientific_model, request)
+                        .map_err(anyhow::Error::msg)?;
+                plan = plan
+                    .with_held_parameters(&resolved)
+                    .map_err(anyhow::Error::msg)?;
+            }
+            population_prior::check_population_prior(&outcome.document, &plan)
+                .map_err(anyhow::Error::msg)?;
+            ctx.write_json(&outcome.document, output.as_deref())?;
         }
     }
     Ok(Exit::Success)

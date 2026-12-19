@@ -1086,6 +1086,7 @@ fn the_catalog_filters_by_role_and_by_consumer() {
         [
             "vpc-request",
             "categorical-vpc-request",
+            "state-occupancy-vpc-request",
             "survival-vpc-request",
             "derived-metric-vpc-request"
         ]

@@ -273,6 +273,32 @@ impl<'a> Pair<'a> {
         let context = PairContext {
             coordinates: [count(Side::A, a)?, count(Side::B, b)?],
         };
+        // A declared prior is resolved against its model before any dataset is simulated, so
+        // a prior naming no parameter of the model fails the request, not every fit.
+        for (side, package) in [(Side::A, a), (Side::B, b)] {
+            let fit = &fits[usize::from(side == Side::B)];
+            if let Some(document) = &fit.population_prior {
+                package
+                    .compile()
+                    .and_then(|plan| match &fit.held {
+                        Some(request) => mantra_model::held::resolve_held_parameters(
+                            &package.scientific_model,
+                            request,
+                        )
+                        .and_then(|held| plan.with_held_parameters(&held)),
+                        None => Ok(plan),
+                    })
+                    .and_then(|plan| {
+                        mantra_fit::population_prior::check_population_prior(document, &plan)
+                    })
+                    .map_err(|error| {
+                        mantra_types::MantraError::Validation(format!(
+                            "model {}: population_prior: {error}",
+                            side.word()
+                        ))
+                    })?;
+            }
+        }
         if let crate::request::StatisticSpec::LikelihoodRatio { restricted, .. } =
             &request.statistic
         {
@@ -371,6 +397,7 @@ pub fn fit_model(
     };
     let config = FitConfig {
         max_iterations: spec.max_iterations,
+        population_prior: spec.population_prior.clone(),
         ..FitConfig::default()
     };
     let mut outcomes = Vec::new();
@@ -544,6 +571,9 @@ pub fn analyse_dataset(
         result: fitted.result,
         config: Some(FitConfig {
             max_iterations: pair.fits[usize::from(side == Side::B)].max_iterations,
+            population_prior: pair.fits[usize::from(side == Side::B)]
+                .population_prior
+                .clone(),
             ..FitConfig::default()
         }),
         policy: pair.policy.clone(),

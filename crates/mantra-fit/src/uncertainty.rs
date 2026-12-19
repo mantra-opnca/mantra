@@ -530,7 +530,11 @@ pub struct UncertaintyProvenance {
 pub struct MetricReport {
     pub parameters: Vec<String>,
     pub values: Vec<Vec<f64>>,
-    pub log_determinant: f64,
+    /// Absent only under a population prior where the likelihood's metric factors at no declared
+    /// ridge (issue #383): `values` are then the unregularized metric, and the report's
+    /// covariance is the local posterior's alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub log_determinant: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1430,20 +1434,48 @@ pub fn estimate_parameter_uncertainty(
         Some((condition, names)) => (Some(condition), names),
         None => (None, Vec::new()),
     };
-    let RegularizedField {
-        field,
-        metric,
-        ridge: effective_ridge,
-        spectrum,
-        unregularized,
-        units,
-    } = regularized_field_and_metric(
-        &model,
-        population,
-        policy,
-        fit_marginal_approximation(fit)?,
-        request,
-    )?;
+    // Issue #383: under a population prior the report is qualified by the posterior's curvature,
+    // so a likelihood metric that factors at no declared ridge (a direction only the prior
+    // informs, or an observed Hessian indefinite at a MAP) leaves the posterior's report standing:
+    // the likelihood's covariance is named unavailable with its own failure, never replaced.
+    let (field, metric, effective_ridge, spectrum, unregularized, units, likelihood_unfactored) =
+        match regularized_field_and_metric(
+            &model,
+            population,
+            policy,
+            fit_marginal_approximation(fit)?,
+            request,
+        ) {
+            Ok(RegularizedField {
+                field,
+                metric,
+                ridge,
+                spectrum,
+                unregularized,
+                units,
+            }) => (field, Some(metric), ridge, spectrum, unregularized, units, None),
+            Err(MantraError::Numerical(failure)) if fit.population_prior.is_some() => {
+                let field = PopulationMetricField::new_with_approximation(
+                    &model,
+                    population,
+                    policy,
+                    fit_marginal_approximation(fit)?,
+                    metric_kind(request.metric_operator),
+                    request.finite_difference_step,
+                    0.0,
+                )?;
+                let at = field.coordinates()?;
+                let (values, units) = field.unregularized_metric_at(&at)?;
+                let spectrum = crate::metric_spectrum::spectrum_without_ridge(
+                    &field.operator_label(),
+                    field.parameter_names()?,
+                    &values,
+                    &units,
+                )?;
+                (field, None, 0.0, spectrum, values, units, Some(failure))
+            }
+            Err(error) => return Err(error),
+        };
     let coordinates = field.coordinates()?;
     let fitted_point = field.parameter_point_at(&coordinates)?;
     let parameters = field.natural_parameter_descriptors()?;
@@ -1458,16 +1490,24 @@ pub fn estimate_parameter_uncertainty(
     // (`coordinate_covariance`/`coordinate_rows` vs. `natural_covariance`/`natural_rows`), never
     // the other's.
     let coordinate_names = field.parameter_names()?;
-    let coordinate_covariance = inverse_metric(&metric)?;
+    let n = coordinates.len();
+    let coordinate_covariance = match &metric {
+        Some(metric) => inverse_metric(metric)?,
+        None => vec![vec![f64::NAN; n]; n],
+    };
     let natural_covariance =
         delta_covariance(&fitted_point.natural_jacobian, &coordinate_covariance);
-    let draw_phase = simulate_draws(
-        &field,
-        &metric,
-        &coordinates,
-        request.draws.as_ref(),
-        request.d_ofv.is_some(),
-    )?;
+    let draw_phase = match &metric {
+        Some(metric) => simulate_draws(
+            &field,
+            metric,
+            &coordinates,
+            request.draws.as_ref(),
+            request.d_ofv.is_some(),
+        )?,
+        // Draws and dOFV are refused under a prior before this point.
+        None => crate::uncertainty_pipeline::DrawPhase::none(),
+    };
     let successful_points = &draw_phase.successful_points;
 
     let probabilities = request
@@ -1510,6 +1550,7 @@ pub fn estimate_parameter_uncertainty(
                 natural_jacobian: &fitted_point.natural_jacobian,
                 regularization: &request.regularization,
                 conditional_held: &held_weight_names,
+                subjects: population.subjects.len(),
             },
         )?),
         None => None,
@@ -1576,8 +1617,21 @@ pub fn estimate_parameter_uncertainty(
             context: std::collections::BTreeMap::new(),
         });
     }
+    if let Some(failure) = &likelihood_unfactored {
+        diagnostics.push(Diagnostic {
+            code: "likelihood_metric_unfactored".into(),
+            status: Status::Warning,
+            message: format!(
+                "the likelihood's metric alone factors at no declared ridge ({failure}); the \
+                 population prior's curvature makes the posterior's proper, so posterior_local is \
+                 the report's covariance and the likelihood's is unavailable: a direction only the \
+                 prior informs is one the data do not"
+            ),
+            context: std::collections::BTreeMap::new(),
+        });
+    }
     let metric_provenance = field.provenance()?;
-    let matrices = matrix_summaries(
+    let mut matrices = matrix_summaries(
         coordinate_names,
         parameter_names,
         coordinate_covariance,
@@ -1585,6 +1639,13 @@ pub fn estimate_parameter_uncertainty(
         &draw_phase,
         request.draws.is_some(),
     );
+    if let Some(failure) = &likelihood_unfactored {
+        for summary in [&mut matrices.coordinate, &mut matrices.natural] {
+            summary.covariance = None;
+            summary.correlation = None;
+            summary.unavailable = Some(format!("the likelihood's metric does not factor: {failure}"));
+        }
+    }
     Ok(ParameterUncertaintyReport {
         schema_version: PARAMETER_UNCERTAINTY_REPORT_SCHEMA.into(),
         status: if qualified { Status::Ok } else { Status::Warning },
@@ -1597,8 +1658,10 @@ pub fn estimate_parameter_uncertainty(
         parameters,
         metric: MetricReport {
             parameters: field.parameter_names()?,
-            values: metric.values().to_vec(),
-            log_determinant: metric.log_determinant(),
+            values: metric
+                .as_ref()
+                .map_or_else(|| unregularized.clone(), |m| m.values().to_vec()),
+            log_determinant: metric.as_ref().map(|m| m.log_determinant()),
         },
         provenance: UncertaintyProvenance {
             provider: request.provider,
@@ -1640,18 +1703,11 @@ pub fn estimate_parameter_uncertainty(
 impl ParameterUncertaintyReport {
     /// Under a population prior, names the likelihood-only covariance for what it is.
     fn with_likelihood_block_named(mut self) -> Self {
-        if self.posterior_local.is_some() {
-            for summary in [
-                &mut self.coordinate_matrix_summary,
-                &mut self.natural_matrix_summary,
-            ] {
-                summary.method = format!(
-                    "{}: {}",
-                    crate::population_prior::LIKELIHOOD_METRIC_AT_POPULATION_PRIOR_MODE,
-                    summary.method
-                );
-            }
-        }
+        crate::population_prior::posterior::name_likelihood_block(
+            &mut self.posterior_local,
+            &mut self.coordinate_matrix_summary,
+            &mut self.natural_matrix_summary,
+        );
         self
     }
 }

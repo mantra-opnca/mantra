@@ -314,8 +314,20 @@ fit's uncertainty report adds `posterior_local` (likelihood metric plus the prio
 which qualifies it; draws, dOFV, SIR and the covariate score screen refuse such a fit, and a project
 comparison ranks only fits under one prior (`CheckRule::PopulationPrior`). `mantra prior check`,
 `prior predictive` and `prior from-fit` (a verified bundle or a project attempt, by digest; marginal
-covariance; caller's degrees of freedom; events reuse refused) complete it.
-`validation/population_prior/` is the evidence.
+covariance; caller's degrees of freedom; events reuse refused) complete it. Issue #383 adds:
+- `posterior_local.information_share`;
+- a likelihood metric that factors at no ridge leaves `posterior_local` standing, with
+  `likelihood_metric_unfactored`;
+- `mantra prior policy` (`population_prior/policy.rs`, `mantra.prior-policy/v1alpha1`: retain,
+  weaken, release as the marginal, proper weak target, skeptical deviation, hold as a held request,
+  recenter);
+- `structural_redundancies`;
+- prior-aware design (`analysis_prior`: `Q = I_L + P_A`, MAP replicates, posterior decisions,
+  fixed-design `nuts` studies);
+- `map_objective_difference` in discrimination.
+
+Section 18 of `docs/population-priors.md` is the provider compatibility matrix.
+`validation/population_prior/` and `validation/bayesian_design/` are the evidence.
 
 **Segmented IOV with inferred breakpoints** (issue #293, `docs/segmented-iov.md`,
 `validation/segmented_iov`): a random-effect block at `level: inferred_occasion` (`max_breakpoints`, a

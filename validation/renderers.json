@@ -1462,5 +1462,21 @@
   "needs": [
    "validation/accelerator_spike/reports/accelerator_spike.json"
   ]
+ },
+ {
+  "script": "render_composite_scores.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_bayesian_design.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true,
+  "needs": [
+   "validation/bayesian_design/reports/bayesian_design_smoke.json"
+  ]
  }
 ]

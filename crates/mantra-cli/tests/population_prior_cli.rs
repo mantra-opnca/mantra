@@ -79,6 +79,14 @@ fn a_fit_with_a_population_prior_records_and_bundles_it() {
     assert_eq!(record["objective"], "map(LaplaceContinuous)");
     assert_eq!(record["components"]["total"], fit["objective"]);
     assert!(fit["uncertainty"]["posterior_local"].is_object());
+    // The information share (docs/population-priors.md section 6) is reported beside it, on this
+    // data set's subjects, with I_D named as the likelihood block names it.
+    let share = &fit["uncertainty"]["posterior_local"]["information_share"];
+    assert!(share["subjects"].as_u64().unwrap() > 0, "{share}");
+    assert_eq!(
+        share["likelihood_metric"],
+        fit["uncertainty"]["coordinate_matrix_summary"]["method"]
+    );
     let manifest: Value =
         serde_json::from_slice(&std::fs::read(bundle.join("manifest.json")).unwrap()).unwrap();
     assert!(manifest["artifacts"]
@@ -175,6 +183,40 @@ fn a_prior_from_a_bundle_is_checked_recorded_and_refused_on_its_own_data() {
     ]);
     assert!(!reuse.status.success());
     assert!(String::from_utf8_lossy(&reuse.stderr).contains("counted twice"));
+    // The same check guards a discrimination of those observed events (issue #383): it is the
+    // library's one check, so the two commands refuse alike.
+    let request = std::env::temp_dir().join(format!(
+        "mantra-prior-discriminate-{}.json",
+        std::process::id()
+    ));
+    let fit = serde_json::json!({"population_prior": document});
+    std::fs::write(
+        &request,
+        serde_json::to_vec(&serde_json::json!({
+            "schema_version": "mantra.model-discrimination-request/v1alpha1",
+            "models": {"a": {"label": "a", "fit": fit}, "b": {"label": "b", "fit": fit}},
+            "statistic": {"kind": "map_objective_difference"},
+            "decision": {"reject_a_above": {"provider": "never"},
+                         "reject_b_below": {"provider": "never"}},
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let reuse = mantra(&[
+        "discriminate",
+        "apply",
+        MODEL,
+        MODEL,
+        "validation/run-bundle/golden_bundle/events.json",
+        request.to_str().unwrap(),
+    ]);
+    assert!(!reuse.status.success());
+    assert!(
+        String::from_utf8_lossy(&reuse.stderr).contains("counted twice"),
+        "{}",
+        String::from_utf8_lossy(&reuse.stderr)
+    );
+    let _ = std::fs::remove_file(&request);
     let _ = std::fs::remove_file(&out);
     // A covariance unit without its degrees of freedom is refused: an estimate is no strength.
     let missing = mantra(&[
@@ -246,5 +288,72 @@ fn a_single_tier_group_fit_records_and_bundles_its_population_prior() {
         .unwrap()
         .iter()
         .any(|a| a["kind"] == "population_prior"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn prior_policy_derives_a_recorded_prior_and_writes_a_hold_as_a_held_request() {
+    let dir = std::env::temp_dir().join(format!("mantra-prior-policy-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let request = dir.join("policy.json");
+    let (out, held) = (dir.join("derived.json"), dir.join("held.json"));
+    std::fs::write(
+        &request,
+        serde_json::to_vec(&serde_json::json!({
+            "schema_version": "mantra.prior-policy/v1alpha1", "label": "release Ka, hold CL",
+            "steps": [{"kind": "release", "parameters": ["Ka"]},
+                      {"kind": "hold", "parameters": ["CL"]}]}))
+        .unwrap(),
+    )
+    .unwrap();
+    let args = |extra: &[&str]| -> Vec<String> {
+        [
+            "prior",
+            "policy",
+            PRIOR,
+            "--request",
+            request.to_str().unwrap(),
+            "--model",
+            MODEL,
+            "--output",
+            out.to_str().unwrap(),
+        ]
+        .iter()
+        .chain(extra)
+        .map(|s| s.to_string())
+        .collect()
+    };
+    // A hold needs somewhere to write the held request the analysis must declare.
+    let refused = mantra(&args(&[]).iter().map(String::as_str).collect::<Vec<_>>());
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("--held-output"));
+    let made = mantra(
+        &args(&["--held-output", held.to_str().unwrap()])
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
+    );
+    assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+    let document: Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
+    // CL's factor is gone (held), V keeps its marginal variance alone, the rest unchanged.
+    let factors = document["factors"].as_array().unwrap();
+    assert_eq!(factors.len(), 3, "{factors:?}");
+    assert_eq!(factors[0]["parameter"], "V");
+    assert_eq!(factors[0]["family"]["dispersion"]["sd"], 0.2);
+    assert_eq!(document["policy"]["held"][0], "CL");
+    assert_eq!(document["policy"]["steps"].as_array().unwrap().len(), 2);
+    let held: Value = serde_json::from_slice(&std::fs::read(&held).unwrap()).unwrap();
+    assert_eq!(held["held"][0]["id"], "CL");
+    // The derived prior is checked against the model with CL held: a fit reads it.
+    let check = mantra(&[
+        "prior",
+        "check",
+        MODEL,
+        "--request",
+        out.to_str().unwrap(),
+        "--held-request",
+        dir.join("held.json").to_str().unwrap(),
+    ]);
+    assert!(check.status.success(), "{}", String::from_utf8_lossy(&check.stderr));
     let _ = std::fs::remove_dir_all(&dir);
 }

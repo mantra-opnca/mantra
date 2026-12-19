@@ -311,6 +311,7 @@ fn tested_direction(
 pub fn run_geometry(inputs: &StudyInputs<'_>) -> Result<GeometryReport> {
     let request = inputs.request;
     request.validate()?;
+    crate::refuse_population_priors(request, "a geometry analysis")?;
     let pair = Pair::new(inputs.a, inputs.b, request, inputs.policy)?;
     let head = study::report_head(&pair, request)?;
     let full = match &request.statistic {

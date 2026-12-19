@@ -42,6 +42,7 @@ parity_cases <- function() {
   hmm_events <- "examples/models/hmm-fev1/events.json"
   mixture_model <- "examples/models/population-mixture/model.json"
   mixture_events <- "examples/models/population-mixture/events.json"
+  irt <- "examples/models/irt-adas-cog-reduced"
   nca_events <- "validation/nca_check/fixtures/observed.events.json"
   oral_model <- file.path(fx, "one_compartment_oral.model.json")
   # `mantra document` (issue #384): a committed draft copied into a case's own directory, so each
@@ -952,6 +953,14 @@ parity_cases <- function() {
         "--model", oral_model, "--map", "CL=CL", "--map", "V=V",
         "--omega", "ETA_CL,ETA_V,ETA_KA=ETA_CL,ETA_V,ETA_KA", "--omega-df", "30",
         "--transport", "chart", "--data-overlap", "none")),
+    case("prior-policy", "prior policy",
+      function(out) mantra::mantra_prior_policy("fixtures/population_prior/one_compartment_oral.prior.json",
+        request = "validation/r_cli_parity/fixtures/oral.prior-policy.json", model = oral_model,
+        held_output = file.path(out, "held.json"), output = file.path(out, "derived.json")),
+      function(out) c("prior", "policy", "fixtures/population_prior/one_compartment_oral.prior.json",
+        "--request", "validation/r_cli_parity/fixtures/oral.prior-policy.json", "--model", oral_model,
+        "--held-output", file.path(out, "held.json"), "--output", file.path(out, "derived.json")),
+      files = c("derived.json", "held.json")),
     case("fit (population prior)", "fit",
       function(out) mantra::mantra_fit(oral_model, oral_events,
         population_prior = "fixtures/population_prior/one_compartment_oral.prior.json",
@@ -1530,6 +1539,47 @@ parity_cases <- function() {
           output = file.path(out, "simulation.json"))
         c("vpc", mixture_model, mixture_events, "--simulation", file.path(out, "simulation.json"),
           "--request", "validation/vpc/fixtures/requests/mixture_expected_pcvpc.json")
+      }),
+    # Issue #422: a composite score of the item response example, its recorded assessments and
+    # a simulation's (each replicate's drawn categories and its expected total), the expected
+    # total by a composite target, and the total checked by the derived-metric VPC.
+    case("score", "score",
+      function(out) mantra::mantra_score(file.path(irt, "model.json"), file.path(irt, "events.json"),
+        definition = file.path(irt, "score-definition.json")),
+      function(out) c("score", file.path(irt, "model.json"), file.path(irt, "events.json"),
+        "--definition", file.path(irt, "score-definition.json"))),
+    case("score simulation", "score",
+      function(out) {
+        mantra::mantra_simulate(file.path(irt, "model.json"), file.path(irt, "events.json"),
+          replicates = 3L, seed = 422L, output = file.path(out, "simulation.json"))
+        mantra::mantra_score(file.path(irt, "model.json"), file.path(irt, "events.json"),
+          definition = file.path(irt, "score-definition.json"),
+          simulation = file.path(out, "simulation.json"))
+      },
+      function(out) {
+        mantra::mantra_simulate(file.path(irt, "model.json"), file.path(irt, "events.json"),
+          replicates = 3L, seed = 422L, output = file.path(out, "simulation.json"))
+        c("score", file.path(irt, "model.json"), file.path(irt, "events.json"),
+          "--definition", file.path(irt, "score-definition.json"),
+          "--simulation", file.path(out, "simulation.json"))
+      }),
+    case("metrics composite", "metrics",
+      function(out) mantra::mantra_metrics(file.path(irt, "model.json"), file.path(irt, "events.json"),
+        file.path(irt, "expected-total-request.json")),
+      function(out) c("metrics", file.path(irt, "model.json"), file.path(irt, "events.json"),
+        file.path(irt, "expected-total-request.json"))),
+    case("vpc composite score", "vpc",
+      function(out) {
+        mantra::mantra_simulate(file.path(irt, "model.json"), file.path(irt, "events.json"),
+          replicates = 10L, seed = 422L, output = file.path(out, "simulation.json"))
+        mantra::mantra_vpc(file.path(irt, "model.json"), file.path(irt, "events.json"),
+          simulation = file.path(out, "simulation.json"), request = file.path(irt, "vpc-total-request.json"))
+      },
+      function(out) {
+        mantra::mantra_simulate(file.path(irt, "model.json"), file.path(irt, "events.json"),
+          replicates = 10L, seed = 422L, output = file.path(out, "simulation.json"))
+        c("vpc", file.path(irt, "model.json"), file.path(irt, "events.json"),
+          "--simulation", file.path(out, "simulation.json"), "--request", file.path(irt, "vpc-total-request.json"))
       }),
     # Issue #87, slice 3: an NCA check of the study's observed data, from a simulation each side
     # makes with the same seed, every metric from MANTRA's reducers.

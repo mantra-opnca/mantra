@@ -49,6 +49,15 @@ pub struct ExperimentalDesignRequest {
     /// designs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub simulation_estimation: Option<SimulationEstimationSpec>,
+    /// The population prior the study's analysis will read (issue #383,
+    /// `docs/population-priors.md`). Declared, the criterion reads the approximate posterior
+    /// precision `Q = I_L + P_A` (the operator's likelihood information plus the prior's exact
+    /// curvature at each world's point, both in the operator's coordinates, before any nuisance
+    /// is eliminated) and is named so, never expected likelihood information; every
+    /// simulation-estimation fit is then a MAP estimate under it, with `posterior_local`'s
+    /// standard errors. Absent, nothing changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub analysis_prior: Option<Box<mantra_fit::population_prior::PopulationPriorDocument>>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -820,6 +829,66 @@ pub struct SimulationEstimationSpec {
     /// keyed uniform draw in `[-half_width, half_width]`, and the fit is given the realized times.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timing: Option<TimingPerturbation>,
+    /// The generating distribution (issue #383): each replicate's truth is drawn from this proper
+    /// population prior on its own keyed stream (the coordinates it covers; every other one is the
+    /// truth's), and recovery is measured against that replicate's own truth. It is not the
+    /// analysis prior, which the request declares apart (`analysis_prior`); declaring the same
+    /// document for both is the declaration that they are equal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generating_prior: Option<Box<mantra_fit::population_prior::PopulationPriorDocument>>,
+    /// A posterior decision taken on every replicate (issue #383): needs the analysis prior.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision: Option<PosteriorDecisionSpec>,
+    /// A fixed-design posterior study (issue #383): each replicate's posterior under the analysis
+    /// prior sampled by `nuts` under these rules, its seed derived per replicate from `seed`. A
+    /// declared decision then reads the qualified sample's draws, not the local Gaussian.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub posterior_sampling: Option<mantra_fit::PosteriorSamplingPolicy>,
+}
+
+/// A posterior decision on every replicate of a simulation-estimation study (issue #383,
+/// `docs/experimental-design.md` "Under an analysis prior"): act where the approximate posterior
+/// probability that the target departs from `null_value` by more than `margin` exceeds
+/// `probability`. The posterior read is the local Gaussian at the replicate's MAP with
+/// `posterior_local`'s covariance of the fixed effects, drawn on keyed streams; it is named so
+/// and is never a sampled posterior.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PosteriorDecisionSpec {
+    pub id: String,
+    pub target: DecisionTargetSpec,
+    /// `h0`, on the target's own scale.
+    pub null_value: f64,
+    /// `Delta >= 0`: a departure no larger is no reason to act.
+    pub margin: f64,
+    /// `q` in `(0, 1)`.
+    pub probability: f64,
+    /// Draws of the local posterior per replicate, at least 100.
+    pub draws: usize,
+}
+
+/// What a posterior decision is about: a function of the fixed effects only.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "kind", deny_unknown_fields)]
+pub enum DecisionTargetSpec {
+    /// One fixed-effect chart coordinate (`log_CL`, or a real coefficient itself).
+    Coordinate { label: String },
+    /// `ln(p(profile) / p(reference))` of an individual parameter at zero random effects, at two
+    /// declared covariate profiles (each covariate the parameter reads, by id). A profile value
+    /// outside the template subjects' range is reported as an extrapolation.
+    ParameterContrast {
+        parameter: String,
+        profile: BTreeMap<String, f64>,
+        reference: BTreeMap<String, f64>,
+    },
+    /// `ln(m(subject) / m(reference_subject))` of a typical-subject derived metric (an AUC or a
+    /// Cmax under each subject's regimen) of two template subjects.
+    MetricContrast {
+        request: Box<mantra_engine::derived_metrics::DerivedMetricRequest>,
+        metric: String,
+        subject: String,
+        reference_subject: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -833,6 +902,15 @@ pub struct SimulationTruth {
     /// A full replacement Omega (natural covariance).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub omega: Option<Vec<Vec<f64>>>,
+    /// A data-generating structure other than the analysis model's (issue #383: a maturation
+    /// function the analysis declares wrongly, say): a package with the analysis model's
+    /// parameters, random effects and endpoints, by id, role and domain, whose expressions or
+    /// components differ. The replicates are simulated from it; every fit is still of the analysis
+    /// model, and recovery is measured against the shared parameters' generating values, which
+    /// under a misspecified structure are not the analysis model's pseudo-true values.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<serde_json::Value>")]
+    pub structure: Option<Box<mantra_model::ModelPackage>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

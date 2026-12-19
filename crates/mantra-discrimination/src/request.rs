@@ -140,6 +140,12 @@ pub struct FitSpec {
     /// (the lowest of all where none converged). None means the package's own values.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub starts: Vec<StartSpec>,
+    /// A population prior every fit of this model is under (issue #383,
+    /// `docs/population-priors.md`): each fit is then the posterior mode named
+    /// `map(<objective>)`, read only by `map_objective_difference`. A hierarchical (shrinkage)
+    /// factor, which has no mode to report, is refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_prior: Option<Box<mantra_fit::population_prior::PopulationPriorDocument>>,
 }
 
 fn default_optimizer() -> OptimizerKind {
@@ -157,6 +163,7 @@ impl Default for FitSpec {
             max_iterations: default_iterations(),
             held: None,
             starts: Vec::new(),
+            population_prior: None,
         }
     }
 }
@@ -234,6 +241,13 @@ pub enum StatisticSpec {
         weights: BTreeMap<String, f64>,
         shared: f64,
     },
+    /// `MAP_A - MAP_B` (issue #383): the two fits' minimized objectives when each model is
+    /// fitted under its own declared population prior, each `-log L~(D | psi) - log pi(psi)` at
+    /// its posterior mode, recorded with those two parts. A difference of unnormalized log
+    /// posterior densities at two modes: never a likelihood ratio, a Bayes factor or a marginal
+    /// likelihood, so it has no nominal reference; its thresholds are empirical, or fixed where
+    /// every factor of both priors is a normalized density.
+    MapObjectiveDifference,
 }
 
 fn default_negative_tolerance() -> f64 {
@@ -251,6 +265,7 @@ impl StatisticSpec {
             Self::AicDifference => "aic_difference",
             Self::BicDifference { .. } => "bic_difference",
             Self::WeightedEndpointUtility { .. } => "weighted_endpoint_utility",
+            Self::MapObjectiveDifference => "map_objective_difference",
         }
     }
 
@@ -659,8 +674,10 @@ impl DiscriminationRequest {
             }
             StatisticSpec::LogScoreDifference { .. }
             | StatisticSpec::AicDifference
-            | StatisticSpec::BicDifference { .. } => {}
+            | StatisticSpec::BicDifference { .. }
+            | StatisticSpec::MapObjectiveDifference => {}
         }
+        self.validate_population_priors()?;
         for (name, spec) in self.decision.thresholds() {
             match spec {
                 ThresholdSpec::Never => {
@@ -720,7 +737,8 @@ impl DiscriminationRequest {
                                 "{name}: {reference:?} is not a reference distribution of the \
                                  statistic `{}`: chi_square is the likelihood_ratio's and \
                                  standard_normal the standardized log_score_difference's; an \
-                                 information criterion or a utility has none",
+                                 information criterion, a utility or a MAP objective difference \
+                                 has none",
                                 statistic.word()
                             ))
                         }
@@ -842,6 +860,78 @@ impl DiscriminationRequest {
     }
 
     /// What a study needs beyond [`Self::validate`].
+    /// The population priors the request declares, against its statistic and rule (issue #383):
+    /// `map_objective_difference` reads two fits each under its own prior and no other statistic
+    /// reads a fit under one.
+    fn validate_population_priors(&self) -> Result<()> {
+        let declared = |side: Side| self.models.of(side).fit.population_prior.as_deref();
+        for side in [Side::A, Side::B] {
+            if let Some(document) = declared(side) {
+                document
+                    .validate()
+                    .and_then(|()| {
+                        mantra_fit::population_prior::refuse_hierarchical(
+                            document,
+                            "a discrimination fit",
+                        )
+                    })
+                    .map_err(|error| {
+                        MantraError::Validation(format!(
+                            "model {}: population_prior: {error}",
+                            side.word()
+                        ))
+                    })?;
+            }
+        }
+        let map = matches!(self.statistic, StatisticSpec::MapObjectiveDifference);
+        match (map, declared(Side::A), declared(Side::B)) {
+            (true, Some(a), Some(b)) => {
+                if self.decision.distinguishable_above.is_some() {
+                    return refuse(
+                        "distinguishable_above reads the units' terms, and a fit's prior term \
+                         belongs to no unit: map_objective_difference has no unit additivity",
+                    );
+                }
+                let unnormalized = [(Side::A, a), (Side::B, b)].into_iter().find_map(|(side, d)| {
+                    d.factors
+                        .iter()
+                        .position(|factor| {
+                            matches!(
+                                factor,
+                                mantra_fit::population_prior::PopulationPriorFactor::Flat { .. }
+                                    | mantra_fit::population_prior::PopulationPriorFactor::NetworkRoughness { .. }
+                            )
+                        })
+                        .map(|index| (side, index, d.factors[index].kind_label()))
+                });
+                if let Some((side, index, kind)) = unnormalized {
+                    for (name, spec) in self.decision.thresholds() {
+                        if matches!(spec, ThresholdSpec::Fixed { .. }) {
+                            return refuse(format!(
+                                "{name}: a fixed threshold on map_objective_difference needs \
+                                 normalized priors, and model {}'s factor {index} ({kind}) is a \
+                                 density only up to a constant; use an empirical threshold",
+                                side.word()
+                            ));
+                        }
+                    }
+                }
+                Ok(())
+            }
+            (true, _, _) => refuse(
+                "map_objective_difference compares two posterior modes: both models must declare \
+                 fit.population_prior (without priors the difference is log_score_difference)",
+            ),
+            (false, None, None) => Ok(()),
+            (false, _, _) => refuse(format!(
+                "a model declares fit.population_prior, so its fits are posterior modes, not \
+                 marginal likelihoods: `{}` reads a likelihood; map_objective_difference is the \
+                 statistic of two fits under priors",
+                self.statistic.word()
+            )),
+        }
+    }
+
     pub fn validate_for_study(&self) -> Result<()> {
         self.validate()?;
         if self.scenarios.is_empty() {

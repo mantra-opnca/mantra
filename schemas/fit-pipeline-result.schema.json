@@ -8392,6 +8392,73 @@
       ],
       "type": "object"
     },
+    "InformationShare": {
+      "additionalProperties": false,
+      "description": "The prior's share of the posterior's local curvature at the fitted point\n(`docs/population-priors.md` section 6): the eigenvalues of `(I_D + P)^-1/2 P (I_D + P)^-1/2`,\nwith `I_D` the report's likelihood metric and `P` the prior's exact Hessian in the same chart,\nboth before any ridge. Its reference is this data set and this metric, by name; it is not an\neffective sample size, and a direction the prior dominates is not one the data identify.",
+      "properties": {
+        "coordinates": {
+          "description": "The chart coordinates each direction's entries are over.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "description": {
+          "type": "string"
+        },
+        "directions": {
+          "description": "Each share with its direction, largest share first; empty when `unavailable`.",
+          "items": {
+            "$ref": "#/$defs/ShareDirection"
+          },
+          "type": "array"
+        },
+        "likelihood_metric": {
+          "description": "What `I_D` is: the likelihood block of this report, at the posterior mode, before any ridge.",
+          "type": "string"
+        },
+        "prior_dominated": {
+          "description": "Shares above one half: where the estimate is held by the prior more than identified by\nthe data.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reference_design": {
+          "description": "The data set the shares and the subject-equivalent counts refer to.",
+          "type": "string"
+        },
+        "subject_equivalent": {
+          "description": "For each coordinate the prior's curvature reaches, the prior's precision there over the\nmean per-subject likelihood information there.",
+          "items": {
+            "$ref": "#/$defs/SubjectEquivalent"
+          },
+          "type": "array"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unavailable": {
+          "description": "Why no share is reported, by name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "description",
+        "likelihood_metric",
+        "reference_design",
+        "subjects",
+        "coordinates",
+        "directions",
+        "prior_dominated",
+        "subject_equivalent"
+      ],
+      "type": "object"
+    },
     "InitialValueSource": {
       "description": "The declared starting amount of one compartment (issue #105). `Literal` is a constant with no\nparameter sensitivity; `Individual` names an individual-parameter expression, so a typical\nvalue, covariate effects, and IIV/IOV (and their exact derivatives) enter through the same\nexpression graph as every other individual quantity. Values are compartment **amounts** (never\nconcentrations) and must be finite and non-negative. A declared initial state is not a\nsteady-state condition: the compartment simply starts at this amount at time zero, and a\n`reset` event returns it here.",
       "oneOf": [
@@ -14754,6 +14821,17 @@
           },
           "type": "array"
         },
+        "policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PriorPolicyRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where this prior was derived from another by a declared prior policy (issue #383,\n`mantra prior policy`, section 17): the base's digest and every step."
+        },
         "provenance": {
           "anyOf": [
             {
@@ -15244,6 +15322,17 @@
         "effective_relative_ridge": {
           "format": "double",
           "type": "number"
+        },
+        "information_share": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InformationShare"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How much of the posterior's local curvature the prior supplies, direction by direction\n(`docs/population-priors.md` section 6; issue #383). Every report written since carries\nit; it is absent only from a report written before it existed."
         },
         "likelihood_block": {
           "description": "What the report's other covariance is under a prior.",
@@ -15952,6 +16041,195 @@
         "points_per_dimension"
       ],
       "type": "object"
+    },
+    "PriorPolicyRecord": {
+      "additionalProperties": false,
+      "description": "What a derived prior records of its derivation.",
+      "properties": {
+        "base_digest": {
+          "description": "The canonical SHA-256 of the base document.",
+          "type": "string"
+        },
+        "held": {
+          "description": "The parameters a `hold` step took out of the prior: the analysis holds them by the\nheld-parameter request returned beside the document.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "label": {
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/PriorPolicyStep"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "label",
+        "base_digest",
+        "steps"
+      ],
+      "type": "object"
+    },
+    "PriorPolicyStep": {
+      "description": "One step of a prior policy (the module documentation gives each one's question).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "retain",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "weaken",
+              "type": "string"
+            },
+            "parameters": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "precision_multiplier": {
+              "description": "In `(0, 1)`: the precision is multiplied by it, the covariance divided.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "parameters",
+            "precision_multiplier"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "release",
+              "type": "string"
+            },
+            "parameters": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "parameters"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "factors": {
+              "items": {
+                "$ref": "#/$defs/PopulationPriorFactor"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "proper_weak_target",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "factors"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "skeptical_deviation",
+              "type": "string"
+            },
+            "parameter": {
+              "description": "A real-domain deviation parameter of the model.",
+              "type": "string"
+            },
+            "sd": {
+              "description": "The normal's SD about zero, on the parameter's own value.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "parameter",
+            "sd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "hold",
+              "type": "string"
+            },
+            "parameters": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "parameters"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "coefficient": {
+              "description": "The covariate coefficient whose predictor is recentred.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "recenter",
+              "type": "string"
+            },
+            "shift": {
+              "description": "The predictor's change at the new reference: `ln(new / old)` for a power model.",
+              "format": "double",
+              "type": "number"
+            },
+            "typical": {
+              "description": "The typical value whose reference moves, on its fit chart.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "typical",
+            "coefficient",
+            "shift"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "PriorSupport": {
       "description": "How a natural-measure factor meets a parameter domain that is not the whole real line.",
@@ -18559,6 +18837,33 @@
         }
       ]
     },
+    "ShareDirection": {
+      "additionalProperties": false,
+      "properties": {
+        "direction": {
+          "description": "The direction in the chart, over `coordinates`, scaled to a largest entry of one.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "prior_dominated": {
+          "type": "boolean"
+        },
+        "share": {
+          "description": "The prior's share of the posterior curvature along this direction, in `[0, 1]`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "share",
+        "prior_dominated",
+        "direction"
+      ],
+      "type": "object"
+    },
     "SharedDelta": {
       "additionalProperties": false,
       "description": "One shared term's change between two points.",
@@ -19844,6 +20149,38 @@
           "type": "object"
         }
       ]
+    },
+    "SubjectEquivalent": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinate": {
+          "type": "string"
+        },
+        "mean_subject_information": {
+          "description": "The likelihood metric's entry over the subject count, `I_jj / N`.",
+          "format": "double",
+          "type": "number"
+        },
+        "prior_precision": {
+          "description": "The prior's curvature on this coordinate, `P_jj`.",
+          "format": "double",
+          "type": "number"
+        },
+        "subjects": {
+          "description": "`N P_jj / I_jj`: how many subjects of this data set would carry the prior's curvature on\nthis coordinate; absent where the data carry none there.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "coordinate",
+        "prior_precision",
+        "mean_subject_information"
+      ],
+      "type": "object"
     },
     "SubjectObjectiveDecomposition": {
       "additionalProperties": false,

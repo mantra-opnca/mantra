@@ -185,8 +185,127 @@ record. It fits each replicate with the default `Rtr` from a displaced start.
   - the fits' own SEs.
 * **Gains.** Per design, the gain over the baseline each operator predicted
   (`ln det` of the inverse information's block) against the gain the replicates realized.
-* **`truth`** simulates away from the design's local point (a misspecified design point).
+* **`truth`** simulates away from the design's local point (a misspecified design point). Its
+  `structure` (issue #383) declares a data-generating package other than the analysis model, such
+  as a maturation function the analysis declares wrongly. It must have the analysis model's
+  parameters (id, role, domain), random-effect blocks and endpoints, or it is refused by name. The
+  replicates are simulated from it, and every fit is still of the analysis model. Recovery is
+  measured against the shared parameters' generating values, which under a misspecified structure
+  are not the analysis model's pseudo-true values.
 * **`timing`** takes each sample at a keyed perturbed time (execution error), which the fit is given.
+* **`generating_prior`** (issue #383) draws each replicate's truth from a proper population prior,
+  on the stream keyed `(seed, replicate, "population_prior", factor)`, so a replicate has the same
+  truth in every design. Coordinates the prior does not cover stay at `truth` or the local point.
+  Each replicate records its truth, and bias, RMSE, coverage and the empirical covariance are of
+  the errors against it. That is averaged over the generating distribution, never a fixed-truth
+  property. An improper or undrawable generating prior is refused before any replicate.
+
+## Under an analysis prior
+
+`analysis_prior` (issue #383, `docs/population-priors.md`) declares the population prior the study's
+analysis will read. It is distinct from the generating distribution (`worlds` and
+`simulation_estimation.generating_prior`); declaring the same document for both is the declaration
+that they are equal. Absent, nothing changes and nothing is reported.
+
+* **The criterion** reads the approximate posterior precision $Q = I_L + P_A$: the operator's
+  likelihood information plus the prior's exact Hessian of $-\ln\pi$ at each world's point
+  (`mantra_fit::population_prior::population_prior_theta_hessian`, in the measure each factor
+  declares, with no Jacobian: the MAP convention). Both are in the operator's coordinates, and the sum is
+  formed **before** any nuisance is eliminated. A Schur complement or a c-criterion is taken of
+  $Q$, so a prior correlation between interest and nuisance reaches the result, as it must. The criterion of the
+  expected information adds the weighted mean of the worlds' $P_A$ to the averaged information. No
+  design moves $P_A$, so the time and allocation derivatives are those of the likelihood part.
+* **Names.** Each world reports `information` (the likelihood's alone) and
+  `approximate_posterior_precision` ($Q$). The predicted standard errors simest compares against are
+  named `approximate_posterior_precision(<operator>)`. $Q$ is never called expected likelihood
+  information.
+* **Indefinite curvature.** A world where $P_A$ is not positive semidefinite (eigenvalue below
+  $-10^{-10}$ of the largest magnitude), for example a natural-measure normal on a log-charted
+  parameter below half its mean, is not evaluable there, and says why. It is never ridged into an
+  information.
+* **Refusals.** The eta-zero FIM conditions on the random effects and carries the fixed effects
+  only, so it refuses a prior by name. So does any operator that lacks a coordinate the prior curves.
+* **Diagnostics** (`analysis_prior` in the report): the digest and each world's $P_A$; at the
+  baseline and the selected design, the criterion of $I_L$ alone beside that of $Q$, and at each
+  world the information share of `docs/population-priors.md` section 6, with this design's subjects
+  as its reference design. A direction whose share exceeds one half is held by the prior more than
+  the design's data identify it. A proper prior gives a rank-deficient likelihood a finite
+  posterior precision without making the data identify those directions.
+* **Simulation-estimation** fits each replicate under the analysis prior. The estimate is the MAP
+  of `map(LaplaceContinuous)`, and `fit_se` is `posterior_local`'s, never the likelihood block
+  relabelled (`inference`, `analysis_prior_digest`). Coverage of those intervals at a fixed truth is
+  a frequentist property of a local posterior interval. A shrinkage prior, which reports no point,
+  is refused before any replicate.
+
+* **Structural redundancy.** Under an analysis prior, some pairs of estimated fixed effects enter
+  every template subject's individual parameters identically
+  (`population_prior::structural_redundancies`, `docs/population-priors.md` section 17). Examples
+  are two exponents on one predictor, a product `CL * CL2`, or a target-population shift when every
+  subject is in the target population. The data identify only their sum.
+  - If no curved factor of the prior restricts either coefficient (none, or only a flat one),
+    nothing identifies the split, and the pair is refused by name.
+  - If one is restricted, the split is the prior's by declaration, and the pair is evaluated. An
+    example is an established relationship's prior beside a skeptical deviation, or an external
+    typical value beside a shift. The pair is listed in the analysis prior's `prior_split`, with
+    the coefficients that restrict it, so that what the precision says about either alone is never
+    read as the data's.
+* **A posterior decision** (`simulation_estimation.decision`, needs `analysis_prior`) acts on a
+  replicate where $P(|h - h_0| > \Delta \mid y) > q$. Its target $h$ is a function of the fixed
+  effects:
+  - `coordinate`: one fixed-effect chart coordinate;
+  - `parameter_contrast`: $\ln(p(\text{profile}) / p(\text{reference}))$ of an individual
+    parameter at zero random effects at two declared covariate profiles. A profile value outside
+    the template subjects' range is listed in `extrapolated`;
+  - `metric_contrast`: the log ratio of a typical-subject derived metric (an AUC or a Cmax under
+    each subject's regimen) of two template subjects.
+
+  The probability is read from the local Gaussian at the replicate's MAP with `posterior_local`'s
+  fixed-effect block. That is the Gaussian's marginal, named `LOCAL_GAUSSIAN_APPROXIMATION` and
+  never called a sampled posterior. It is drawn `draws` times (at least 100) on streams keyed by
+  seed, run, replicate, decision id and draw, so results are bitwise thread-invariant. A draw whose
+  target cannot be evaluated is an unknown, never dropped: the probability is the interval it
+  leaves. Each replicate's outcome is one of:
+  - `act`;
+  - `no_act`;
+  - `unresolved`, where the interval widened by `DECISION_RESOLUTION_MCSE` (2) Monte Carlo
+    standard errors holds $q$;
+  - `no_posterior`, where the fit did not converge, or `posterior_local` failed or is not qualified.
+    A covariance read through a ridge is no posterior.
+
+  All four stay in the unconditional denominator. Each replicate also records $h$ at its own truth
+  and whether $|h - h_0| > \Delta$ there.
+
+  Rates are named by the truth, with Clopper-Pearson 95% intervals:
+  - under a fixed truth, `power` where the truth's condition holds and `false_action_rate` where it
+    does not;
+  - under a generating prior, `assurance` (P(act)), `false_action_probability` (P(act and not the
+    condition)) and `correct_decision_probability`.
+* **A fixed-design posterior study** (`simulation_estimation.posterior_sampling`, a
+  `PosteriorSamplingPolicy`, needs `analysis_prior`) samples each replicate's posterior under the
+  analysis prior with `nuts` (`BayesianJointContinuous`, `docs/posterior-sampling.md`). The seed is
+  derived from the declared seed, the run and the replicate, so a replicate's chains are its own at
+  every thread count. The sampler's target is built once before any replicate, so a prior that
+  leaves a coordinate without a density is refused by name and not once per replicate. Each
+  replicate's `posterior_sample` ledger records:
+  - the sample's qualification and its reasons;
+  - the largest R-hat, the smallest bulk and tail ESS and the largest MCSE of a coordinate's mean;
+  - divergences, failed transitions, saturations and retained draws;
+  - the sampler's error.
+
+  The design's `posterior_study` counts qualified, not qualified and failed samples over the
+  requested replicates. A declared decision then reads the qualified sample's draws, not the local
+  Gaussian. Its `approximation` names `SAMPLED_POSTERIOR_APPROXIMATION`, a draw's target is read
+  from its fixed-effect coordinates by label, and the Monte Carlo error is the exceedance
+  indicator's MCSE over the chains. A sample that is not qualified, or a sampler that failed, is
+  `no_posterior` and stays in the denominator. A search over designs by a sampled utility is not
+  offered: these studies are the reliability check that would come first (Milestone 3).
+* **A likelihood the prior rescues.** Where the replicates' likelihood metric factors at no ridge
+  (a covariate coefficient the template's covariates do not inform), each replicate's
+  `posterior_local` still stands, and the likelihood's covariance is named unavailable
+  (`docs/population-priors.md` section 12).
+
+Not here: a sampled posterior utility, a Bayes factor, expected information gain, robust or dynamic
+borrowing. Each needs its own provider (#383 Milestone 3).
 
 ## Run bundle
 

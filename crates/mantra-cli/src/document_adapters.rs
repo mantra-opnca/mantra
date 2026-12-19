@@ -64,8 +64,10 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
             ("fit", "population_prior"),
             ("prior check", "request"),
             ("prior predictive", "request"),
+            ("prior policy", "base"),
         ],
     ),
+    ("prior-policy", &[("prior policy", "request")]),
     ("model-composition", &[("*", "composition")]),
     ("composition-stage", &[("compose-stage", "request")]),
     ("segmentation-request", &[("*", "segmentation_request")]),
@@ -76,6 +78,7 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
     ("imm-request", &[("imm", "imm_request")]),
     ("simulation-draws", &[("simulate", "supplied_draws")]),
     ("derived-metric-request", &[("metrics", "request")]),
+    ("score-definition", &[("score", "definition")]),
     (
         "output-trace-request",
         &[("outputs", "request"), ("fit", "output_trace_request")],

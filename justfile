@@ -2668,6 +2668,7 @@ validation-serial:
     python3 validation/scripts/vpc_evidence.py .
     python3 validation/scripts/vpc_discrete_evidence.py .
     python3 validation/scripts/vpc_derived_evidence.py .
+    python3 validation/scripts/vpc_latent_evidence.py .
     python3 validation/scripts/nca_check_evidence.py .
     python3 validation/scripts/plotsets_evidence.py .
     python3 validation/scripts/model_map_evidence.py .
@@ -2692,6 +2693,10 @@ validation-serial:
     python3 validation/scripts/verify_conventional_trust_region.py . --mode full
     # Issue #53: the Laplace information against the exact marginal's, validation/laplace_information/.
     just laplace-information-smoke
+    # Issue #422: composite item scores against an oracle in the script, validation/composite_scores/.
+    just composite-scores
+    # Issue #383: prior-aware design and posterior decisions, validation/bayesian_design/.
+    just bayesian-design-smoke
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/check_denominator_conservation.py .
@@ -2787,6 +2792,44 @@ vpc-evidence:
     python3 validation/scripts/vpc_derived_evidence.py .
     python3 validation/scripts/vpc_latent_evidence.py .
     python3 validation/scripts/render_vpc.py .
+
+# Composite item scores (issue #422, validation/composite_scores/README.md): the item response example's
+# total, its change and responder probability, a nonlinear score exactly and by its declared Monte Carlo
+# estimate, a scored simulation, adversarial records, thread invariance and a 300-item affine score,
+# against an oracle written in the script, and the figure. About ten seconds; needs the release binary;
+# part of `just validation`.
+composite-scores:
+    python3 validation/scripts/composite_scores_evidence.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_composite_scores.py .
+    python3 validation/scripts/render_composite_scores.py .
+
+# Prior-aware design and posterior decisions (issue #383, validation/bayesian_design/README.smoke.md),
+# the every-commit slice: the Gaussian oracle in full, six matrix cells at 6 replicates, the design
+# ranking against prior strength, one sampled cell at 4 replicates and thread invariance. About a minute;
+# needs the release binary; part of `just validation`. The full study is `just bayesian-design`.
+bayesian-design-smoke:
+    python3 validation/scripts/bayesian_design_evidence.py . --mode smoke
+    python3 validation/scripts/render_bayesian_design.py . --mode smoke
+    python3 validation/scripts/verify_bayesian_design.py . --mode smoke
+
+# On demand (issue #383): the full tier of validation/bayesian_design/README.md, every pediatric,
+# rare-disease and external-to-target cell at 1000 keyed replicates and the sampled cells at 100. Run it on
+# a clean tree (`just on-demand bayesian-design`) and commit the report.
+bayesian-design:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/bayesian_design_evidence.py . --mode full
+    python3 validation/scripts/render_bayesian_design.py . --mode full
+    python3 validation/scripts/verify_bayesian_design.py . --mode full
+
+# On demand (issue #383): the nonlinear reference of validation/bayesian_design/README.md section 6, the
+# local Gaussian a decision reads and MANTRA's NUTS against Stan's NUTS at four scenarios. Needs cmdstanpy
+# and CmdStan in MANTRA_STAN_ENV (default ~/.mantra-envs/stan); renders the full page, so run it after
+# `just bayesian-design`.
+bayesian-design-stan:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/bayesian_design_stan.py .
+    python3 validation/scripts/render_bayesian_design.py . --mode full
+    python3 validation/scripts/verify_bayesian_design.py . --mode full
 
 # `mantra qsp` against the PEtab collection's Fujita_SciSignal2010 benchmark (issue #329,
 # validation/qsp_calibration/README.md): trajectories against a scipy oracle, the objective against

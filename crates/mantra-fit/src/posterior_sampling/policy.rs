@@ -117,7 +117,7 @@ impl Default for PosteriorSamplingPolicy {
 
 impl PosteriorSamplingPolicy {
     /// Checks the rules for the sampler `kernel` (`nuts` or `metropolis-gibbs`).
-    pub(crate) fn validate_for(&self, kernel: &str) -> Result<()> {
+    pub fn validate_for(&self, kernel: &str) -> Result<()> {
         let refuse = |message: String| Err(MantraError::Validation(message));
         if self.chains == 0 {
             return refuse("posterior_sampling.chains must be at least one".into());

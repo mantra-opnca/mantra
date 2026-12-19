@@ -6066,6 +6066,105 @@
           "url": "https://raw.githubusercontent.com/SciML/OrdinaryDiffEq.jl/b0c4b0f0dd1b1765c5c3b83393fdcd9efa57abff/lib/OrdinaryDiffEqVerner/src/verner_tableaus.jl"
         }
       }
+    },
+    {
+      "key": "ueckert2014",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Ueckert",
+          "given": "Sebastian"
+        },
+        {
+          "family": "Plan",
+          "given": "Elodie L."
+        },
+        {
+          "family": "Ito",
+          "given": "Kaori"
+        },
+        {
+          "family": "Karlsson",
+          "given": "Mats O."
+        },
+        {
+          "family": "Corrigan",
+          "given": "Brian"
+        },
+        {
+          "family": "Hooker",
+          "given": "Andrew C."
+        }
+      ],
+      "title": "Improved Utilization of ADAS-Cog Assessment Data Through Item Response Theory Based Pharmacometric Modeling",
+      "container": "Pharmaceutical Research",
+      "year": 2014,
+      "volume": "31",
+      "issue": "8",
+      "pages": "2152-2165",
+      "doi": "10.1007/s11095-014-1315-5",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-19",
+        "text_read": {
+          "kind": "open_access_article (note Crossref also lists the Alzheimer's Disease Neuroimaging Initiative as an author; PMC lists it as a collaborator)",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4153970/"
+        }
+      }
+    },
+    {
+      "key": "ueckert2018",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Ueckert",
+          "given": "Sebastian"
+        }
+      ],
+      "title": "Modeling Composite Assessment Data Using Item Response Theory",
+      "container": "CPT: Pharmacometrics & Systems Pharmacology",
+      "year": 2018,
+      "volume": "7",
+      "issue": "4",
+      "pages": "205-218",
+      "doi": "10.1002/psp4.12280",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "pmc (Crossref returned 429)",
+        "checked_on": "2026-12-19",
+        "text_read": {
+          "kind": "open_access_article (note PMC full text, CC BY-NC-ND 4.0)",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5915608/"
+        }
+      }
+    },
+    {
+      "key": "chaloner1995",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Chaloner",
+          "given": "Kathryn"
+        },
+        {
+          "family": "Verdinelli",
+          "given": "Isabella"
+        }
+      ],
+      "title": "Bayesian Experimental Design: A Review",
+      "container": "Statistical Science",
+      "year": 1995,
+      "volume": "10",
+      "issue": "3",
+      "pages": "273-304",
+      "doi": "10.1214/ss/1177009939",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-19",
+        "pending_reason": "text not yet read: need the section on Bayesian alphabetic optimality for the normal linear model (the criterion of X'X + R)"
+      }
     }
   ]
 }

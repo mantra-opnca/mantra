@@ -72,6 +72,9 @@ pub struct ExperimentalDesignReport {
     pub selected_events: Option<SelectedEvents>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub simulation_estimation: Option<SimulationEstimationReport>,
+    /// What a declared analysis prior did to the criterion (issue #383); absent without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub analysis_prior: Option<AnalysisPriorReport>,
     pub provenance: ReportProvenance,
     /// Measured wall-clock cost of each stage. Not deterministic: excluded from the
     /// thread-invariance comparison.
@@ -330,6 +333,16 @@ pub struct SimulationEstimationReport {
     pub truth: Vec<f64>,
     /// `local point`, or the declared truth's id.
     pub truth_source: String,
+    /// What each replicate's fit estimates and where its standard errors come from: the
+    /// likelihood's `LaplaceContinuous` fit, or under an analysis prior the MAP estimate
+    /// `map(LaplaceContinuous)` with `posterior_local`'s standard errors (issue #383).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inference: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub analysis_prior_digest: Option<String>,
+    /// The generating prior each replicate's truth was drawn from, by digest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generating_prior_digest: Option<String>,
     pub designs: Vec<DesignSimulation>,
     /// Each design against the baseline: the gain the information predicted and the gain the
     /// replicates realized.
@@ -370,6 +383,12 @@ pub struct DesignSimulation {
     /// `ln det` of the converged replicates' sample covariance of the recovery parameters.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub empirical_log_det_covariance: Option<f64>,
+    /// The declared posterior decision over the replicates (issue #383).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision: Option<super::decision::PosteriorDecisionSummary>,
+    /// The fixed-design posterior study over the replicates (issue #383).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub posterior_study: Option<super::posterior_study::PosteriorStudySummary>,
     pub runtime: RuntimeReport,
 }
 
@@ -421,6 +440,16 @@ pub struct ReplicateOutcome {
     pub boundary_coordinates: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// This replicate's own truth on the recovery scale, in `parameters` order, where a
+    /// generating prior drew it (issue #383); otherwise the report's `truth`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub truth: Option<Vec<f64>>,
+    /// The declared posterior decision on this replicate (issue #383).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision: Option<super::decision::ReplicateDecision>,
+    /// The replicate's posterior sample in a fixed-design posterior study (issue #383).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub posterior_sample: Option<super::posterior_study::PosteriorSampleLedger>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -541,4 +570,71 @@ impl ExperimentalDesignReport {
                 .count()
         })
     }
+}
+
+/// A declared analysis prior's part in a design report (issue #383, `docs/experimental-design.md`
+/// "Under an analysis prior"): the criterion of the data alone beside the criterion of the
+/// approximate posterior precision, and how much of that precision the prior supplies.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AnalysisPriorReport {
+    pub description: String,
+    pub population_prior_digest: String,
+    /// The operator's coordinates every matrix here is stated in.
+    pub labels: Vec<String>,
+    /// The prior's exact curvature at each world's point, or why it is not used there.
+    pub worlds: Vec<PriorCurvatureAtWorld>,
+    /// At the baseline and the selected design.
+    pub designs: Vec<PriorDiagnosticsAtDesign>,
+    /// Pairs of fixed effects that enter every template subject's individual parameters
+    /// identically: the data identify only their sum, and the split is the prior's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub prior_split: Vec<PriorSplitRedundancy>,
+}
+
+/// Two fixed effects the data identify only as a sum, split by the analysis prior (issue #383):
+/// what the approximate posterior precision says about either alone is the prior's, never the
+/// data's.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PriorSplitRedundancy {
+    pub first: String,
+    pub second: String,
+    /// Which of the two a curved factor of the analysis prior covers.
+    pub restricted_by: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PriorCurvatureAtWorld {
+    pub world: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curvature: Option<Vec<Vec<f64>>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unavailable: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PriorDiagnosticsAtDesign {
+    pub design: String,
+    /// The criterion of the likelihood information alone, the same terms and aggregation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub criterion_data_only: Option<f64>,
+    /// The criterion of the approximate posterior precision: the design's reported value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub criterion_with_prior: Option<f64>,
+    /// The subjects the design enrols: the information share's reference design.
+    pub subjects: usize,
+    pub worlds: Vec<PriorShareAtWorld>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PriorShareAtWorld {
+    pub world: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub information_share: Option<mantra_fit::population_prior::InformationShare>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
 }

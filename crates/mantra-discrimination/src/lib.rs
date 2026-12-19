@@ -31,6 +31,23 @@ use mantra_data::{compile_event_document, CanonicalEventDocument};
 use mantra_model::{ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
+/// Refuses, by name, an accelerator over a pair whose fits are under population priors (issue
+/// #383): `what` reads the likelihood terms or a noncentral law of refitted likelihoods, and a
+/// posterior mode has neither; `mantra discriminate study` calibrates `map_objective_difference`.
+pub(crate) fn refuse_population_priors(request: &DiscriminationRequest, what: &str) -> Result<()> {
+    for side in [Side::A, Side::B] {
+        if request.models.of(side).fit.population_prior.is_some() {
+            return Err(MantraError::Validation(format!(
+                "{what} is not defined for fits under a population prior (model {} declares \
+                 one): it reads likelihood terms, and a posterior mode is not a likelihood; \
+                 calibrate map_objective_difference by `mantra discriminate study`",
+                side.word()
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// The observed dataset `events` judged by the request's rule. An empirical threshold is read
 /// from `calibrated`, one design of a study report of the same request; without it an empirical
 /// threshold has no value and the dataset no decision.
@@ -90,10 +107,14 @@ pub fn apply(
     report.observed = Some(ObservedDataset {
         event_fingerprint: mantra_project::identity::canonical_sha256(events)
             .map_err(MantraError::Validation)?,
-        objective_name: analysis
-            .fits
-            .as_ref()
-            .map(|fits| fits[0].result.objective_name()),
+        // The function each fit minimized: `map(<objective>)` under a population prior.
+        objective_name: analysis.fits.as_ref().map(|fits| {
+            fits[0]
+                .result
+                .population_prior()
+                .map(|prior| prior.objective.clone())
+                .unwrap_or_else(|| fits[0].result.objective_name())
+        }),
         endpoint_conflict: analysis
             .status
             .statistic()

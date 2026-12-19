@@ -465,6 +465,13 @@ pub fn statistic_definition(request: &DiscriminationRequest) -> String {
              composite decision utility, not a likelihood ratio; larger T favours B"
                 .into()
         }
+        StatisticSpec::MapObjectiveDifference => {
+            "T = MAP_A - MAP_B, each the minimized -log L~(D | psi) - log pi(psi) of its model \
+             fitted under its own declared population prior; a difference of unnormalized log \
+             posterior densities at two modes, never a likelihood ratio or a Bayes factor; \
+             larger T favours B"
+                .into()
+        }
     }
 }
 

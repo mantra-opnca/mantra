@@ -16,7 +16,9 @@ use std::collections::BTreeMap;
 mod allocation;
 mod comparison;
 mod criteria;
+mod decision;
 mod information;
+mod posterior_study;
 mod problem;
 mod report;
 mod request;
@@ -29,6 +31,13 @@ mod worlds;
 pub use allocation::{AllocationCandidate, AllocationReport, ExhaustiveAllocation};
 pub use comparison::*;
 pub use criteria::{CriterionAtInformation, TreatmentKind};
+pub use decision::{
+    DecisionAction, DecisionCounts, DecisionRate, PosteriorDecisionSummary, ReplicateDecision,
+    DECISION_RESOLUTION_MCSE, LOCAL_GAUSSIAN_APPROXIMATION,
+};
+pub use posterior_study::{
+    PosteriorSampleLedger, PosteriorStudySummary, SAMPLED_POSTERIOR_APPROXIMATION,
+};
 pub use problem::{LaplaceTotals, TermEvaluation, WorldEvaluation};
 pub use report::*;
 pub use request::*;
@@ -47,7 +56,7 @@ use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::math;
 use mantra_types::{MantraError, Result};
 
-use criteria::{Base, ResolvedContrast, Treatment};
+use criteria::{Base, Matrix, ResolvedContrast, Treatment};
 use information::{InformationSource, Operator};
 use problem::{natural_charts, Problem, Term};
 use space::DesignPoint;
@@ -452,6 +461,74 @@ fn resolve_terms(
     Ok((terms, descriptions, compound))
 }
 
+/// The analysis prior's exact curvature at each world's point in `labels`' coordinates (issue
+/// #383), or `None` without one. A prior the operator cannot carry is refused by name; a world
+/// where the curvature is not positive semidefinite (a natural-measure factor in a nonlinear chart,
+/// a heavy-tailed factor away from its centre) keeps the reason and is not evaluable there, never
+/// ridged into an information.
+pub(crate) fn prior_curvature(
+    request: &ExperimentalDesignRequest,
+    source: &InformationSource<'_>,
+    labels: &[String],
+) -> Result<Option<problem::PriorCurvature>> {
+    let Some(document) = request.analysis_prior.as_deref() else {
+        return Ok(None);
+    };
+    if matches!(source.operator, Operator::EtaZero { .. }) {
+        return Err(MantraError::Unsupported(
+            "an analysis prior needs an operator on the population coordinates; the eta-zero \
+             individual FIM conditions on the random effects and carries the fixed effects only, \
+             so a prior on them has no place in it"
+                .into(),
+        ));
+    }
+    let mut digest = String::new();
+    let mut per_world = Vec::with_capacity(source.plans.len());
+    for (w, plan) in source.plans.iter().enumerate() {
+        let prior = mantra_fit::population_prior::population_prior_theta_hessian(document, plan)?;
+        let position: Vec<usize> = labels
+            .iter()
+            .map(|label| {
+                prior.labels.iter().position(|l| l == label).ok_or_else(|| {
+                    MantraError::Unsupported(format!(
+                        "the operator's coordinate {label} is not one of the fit's theta \
+                         coordinates the analysis prior is read over"
+                    ))
+                })
+            })
+            .collect::<Result<_>>()?;
+        if let Some(missing) = (0..prior.labels.len())
+            .find(|j| !position.contains(j) && prior.hessian[*j].iter().any(|v| *v != 0.0))
+        {
+            return Err(MantraError::Unsupported(format!(
+                "the analysis prior reaches {}, which {} does not carry: an approximate posterior \
+                 precision needs every coordinate the prior curves in the operator's own",
+                prior.labels[missing],
+                source.operator.name()
+            )));
+        }
+        let matrix: Matrix = position
+            .iter()
+            .map(|&i| position.iter().map(|&j| prior.hessian[i][j]).collect())
+            .collect();
+        let eigenvalues = mantra_model::eigen::symmetric_eigenvalues(&matrix)?;
+        let largest = eigenvalues.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+        let smallest = eigenvalues.iter().copied().fold(f64::INFINITY, f64::min);
+        per_world.push(if smallest < -1e-10 * largest {
+            Err(format!(
+                "the analysis prior's curvature at world {w}'s point is indefinite (smallest \
+                 eigenvalue {smallest:.6e} against a largest magnitude of {largest:.6e}): an \
+                 approximate posterior precision is defined for a positive semidefinite prior \
+                 curvature only"
+            ))
+        } else {
+            Ok(matrix)
+        });
+        digest = prior.digest;
+    }
+    Ok(Some(problem::PriorCurvature { digest, per_world }))
+}
+
 struct Built<'a> {
     labels: Vec<String>,
     chart_labels: Vec<String>,
@@ -459,6 +536,46 @@ struct Built<'a> {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// A generating structure is the analysis model's parameters under other expressions: its
+/// parameters (id, role, domain), random-effect blocks (id, effects) and endpoints (id) are the
+/// analysis model's, or the truth is refused by name.
+fn same_parameters(analysis: &ModelPackage, structure: &ModelPackage) -> Result<()> {
+    let (a, s) = (&analysis.scientific_model, &structure.scientific_model);
+    let parameters = |m: &mantra_model::ScientificModel| {
+        m.parameters
+            .iter()
+            .map(|p| format!("{} ({:?}, {:?})", p.id.0, p.role, p.domain))
+            .collect::<Vec<_>>()
+    };
+    let blocks = |m: &mantra_model::ScientificModel| {
+        m.random_effects
+            .iter()
+            .map(|b| {
+                let effects: Vec<&str> = b.effects.iter().map(|e| e.0.as_str()).collect();
+                format!("{} [{}]", b.id.0, effects.join(", "))
+            })
+            .collect::<Vec<_>>()
+    };
+    let endpoints = |m: &mantra_model::ScientificModel| {
+        m.endpoints.iter().map(|e| e.id.0.clone()).collect::<Vec<_>>()
+    };
+    for (what, x, y) in [
+        ("parameters", parameters(a), parameters(s)),
+        ("random effects", blocks(a), blocks(s)),
+        ("endpoints", endpoints(a), endpoints(s)),
+    ] {
+        if x != y {
+            return Err(MantraError::Validation(format!(
+                "simulation_estimation.truth.structure: its {what} {y:?} are not the analysis \
+                 model's {x:?}; a generating structure differs from the analysis model in its \
+                 expressions or components only, so that recovery and decisions read the same \
+                 parameters"
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn build_problem<'a>(
     source: &'a InformationSource<'a>,
     request: &ExperimentalDesignRequest,
@@ -468,6 +585,7 @@ fn build_problem<'a>(
     rule: Rule,
 ) -> Result<Built<'a>> {
     let labels = source.operator.labels(&source.plans[0]);
+    let prior = prior_curvature(request, source, &labels)?.map(std::rc::Rc::new);
     let natural = natural_charts(request.parameters.chart, source, &labels)?;
     let chart_labels = match request.parameters.chart {
         CriterionChart::Operator => labels.clone(),
@@ -488,6 +606,7 @@ fn build_problem<'a>(
             world_ids: world_ids.to_vec(),
             world_indices: (0..weights.len()).collect(),
             robust_references: None,
+            prior,
         },
     })
 }
@@ -527,6 +646,51 @@ fn run_inner(
     let local_plan = bind(package.compile()?)?;
     let labels = operator.labels(&local_plan);
     check_local_point(&request.information.local_point, &local_plan, &labels)?;
+    // Two coefficients the data identify only as a sum (issue #383): with neither restricted by
+    // a curved factor of the analysis prior, nothing identifies their split and the pair is
+    // refused; with one restricted (an established relationship's prior beside a skeptical
+    // deviation, an external typical value beside a target-population shift) the split is the
+    // prior's by declaration, and the pair is reported by name so that it is never read as the
+    // data's.
+    let mut prior_split = Vec::new();
+    if let Some(document) = request.analysis_prior.as_deref() {
+        let restricted: std::collections::BTreeSet<String> = document
+            .factors
+            .iter()
+            .filter(|f| {
+                !matches!(
+                    f,
+                    mantra_fit::population_prior::PopulationPriorFactor::Flat { .. }
+                )
+            })
+            .flat_map(|f| f.targets())
+            .collect();
+        for pair in mantra_fit::population_prior::structural_redundancies(
+            &local_plan,
+            &template_population,
+        )? {
+            let by: Vec<String> = [&pair.first, &pair.second]
+                .into_iter()
+                .filter(|id| restricted.contains(*id))
+                .cloned()
+                .collect();
+            if by.is_empty() {
+                return Err(MantraError::Unsupported(format!(
+                    "under an analysis prior, `{}` and `{}` enter every template subject's \
+                     individual parameters identically, so the data identify only their sum, and \
+                     no curved factor of the prior restricts either: nothing would identify the \
+                     split; write the model with one of them, hold one, or declare the prior that \
+                     splits them (an established relationship beside a skeptical deviation)",
+                    pair.first, pair.second
+                )));
+            }
+            prior_split.push(report::PriorSplitRedundancy {
+                first: pair.first,
+                second: pair.second,
+                restricted_by: by,
+            });
+        }
+    }
     let source = InformationSource::new(
         &space,
         &plans,
@@ -1263,7 +1427,14 @@ fn run_inner(
                         parameters: t.parameters.clone(),
                         omega: t.omega.clone(),
                     };
-                    let truth_package = worlds::apply_scenario(package, &scenario)?;
+                    let generating = match t.structure.as_deref() {
+                        None => package,
+                        Some(structure) => {
+                            same_parameters(package, structure)?;
+                            structure
+                        }
+                    };
+                    let truth_package = worlds::apply_scenario(generating, &scenario)?;
                     (bind(truth_package.compile()?)?, t.id.clone())
                 }
             };
@@ -1274,11 +1445,34 @@ fn run_inner(
                 space.horizon.end,
                 &to_simulate,
                 spec,
+                request.analysis_prior.as_deref(),
+                template,
                 policy,
             )?)
         }
     };
     let simulation_seconds = simest_started.elapsed().as_secs_f64();
+
+    let analysis_prior = match &problem.prior {
+        None => None,
+        Some(prior) => Some(analysis_prior_report(
+            prior,
+            &source,
+            request,
+            &world_ids,
+            &weights,
+            &terms,
+            &rule,
+            problem,
+            &built.labels,
+            &baseline,
+            selected_point.as_ref(),
+        )
+        .map(|mut report| {
+            report.prior_split = prior_split;
+            report
+        })?),
+    };
 
     let parameters = labels.len();
     let d_type = !compound && matches!(terms[0].base, Base::D);
@@ -1341,6 +1535,7 @@ fn run_inner(
         baseline_efficiency,
         selected_events,
         simulation_estimation,
+        analysis_prior,
         provenance: ReportProvenance::capture(),
         runtime: DesignRuntime {
             search_wall_seconds: search_seconds,
@@ -1349,6 +1544,117 @@ fn run_inner(
             total_wall_seconds: started.elapsed().as_secs_f64(),
         },
         notes: notes(&operator, &time_derivative, &built.labels),
+    })
+}
+
+const ANALYSIS_PRIOR_DESCRIPTION: &str = "the criterion reads the approximate posterior \
+    precision Q = I_L + P_A: the operator's likelihood information plus the analysis prior's \
+    exact curvature at each world's point, in the operator's coordinates, assembled before any \
+    nuisance is eliminated. It is not expected likelihood information; criterion_data_only is the \
+    same criterion of I_L alone. A direction whose information share exceeds one half is held by \
+    the prior more than the design's data identify it, and the subject-equivalent counts refer to \
+    this design's subjects, not to an effective sample size";
+
+/// The analysis prior's diagnostics at the baseline and the selected design.
+#[allow(clippy::too_many_arguments)]
+fn analysis_prior_report(
+    prior: &problem::PriorCurvature,
+    source: &InformationSource<'_>,
+    request: &ExperimentalDesignRequest,
+    world_ids: &[String],
+    weights: &[f64],
+    terms: &[Term],
+    rule: &Rule,
+    problem: &Problem<'_>,
+    labels: &[String],
+    baseline: &DesignPoint,
+    selected: Option<&DesignPoint>,
+) -> Result<report::AnalysisPriorReport> {
+    let mut data_only = build_problem(
+        source,
+        request,
+        world_ids,
+        weights,
+        terms.to_vec(),
+        rule.clone(),
+    )?;
+    data_only.problem.prior = None;
+    data_only.problem.robust_references = problem.robust_references.clone();
+    let mut at = vec![("baseline".to_string(), baseline)];
+    if let Some(point) = selected {
+        at.push(("selected".to_string(), point));
+    }
+    let designs = at
+        .into_iter()
+        .map(|(design, point)| {
+            let with = problem.evaluate(point, &[], false);
+            let without = data_only.problem.evaluate(point, &[], false);
+            let subjects = point.groups.iter().map(|g| g.size).sum::<f64>().round() as usize;
+            let worlds = with
+                .worlds
+                .iter()
+                .map(|world| {
+                    let share = match (&world.information, &world.approximate_posterior_precision) {
+                        (Some(i), Some(q)) => {
+                            let p: Matrix = q
+                                .iter()
+                                .zip(i)
+                                .map(|(a, b)| a.iter().zip(b).map(|(x, y)| x - y).collect())
+                                .collect();
+                            mantra_fit::population_prior::information_share(i, &p, labels, subjects)
+                                .map_err(|e| e.to_string())
+                        }
+                        _ => Err(world
+                            .message
+                            .clone()
+                            .unwrap_or_else(|| "the world was not evaluable".into())),
+                    };
+                    match share {
+                        Ok(share) => report::PriorShareAtWorld {
+                            world: world.world.clone(),
+                            information_share: Some(share),
+                            message: None,
+                        },
+                        Err(message) => report::PriorShareAtWorld {
+                            world: world.world.clone(),
+                            information_share: None,
+                            message: Some(message),
+                        },
+                    }
+                })
+                .collect();
+            report::PriorDiagnosticsAtDesign {
+                design,
+                criterion_data_only: without.value,
+                criterion_with_prior: with.value,
+                subjects,
+                worlds,
+            }
+        })
+        .collect();
+    Ok(report::AnalysisPriorReport {
+        prior_split: Vec::new(),
+        description: ANALYSIS_PRIOR_DESCRIPTION.into(),
+        population_prior_digest: prior.digest.clone(),
+        labels: labels.to_vec(),
+        worlds: prior
+            .per_world
+            .iter()
+            .zip(world_ids)
+            .map(|(p, id)| match p {
+                Ok(m) => report::PriorCurvatureAtWorld {
+                    world: id.clone(),
+                    curvature: Some(m.clone()),
+                    unavailable: None,
+                },
+                Err(e) => report::PriorCurvatureAtWorld {
+                    world: id.clone(),
+                    curvature: None,
+                    unavailable: Some(e.clone()),
+                },
+            })
+            .collect(),
+        designs,
     })
 }
 
@@ -1703,7 +2009,12 @@ fn prediction(
     plan: &ExecutableModelPlan,
     which: RecoveryParameters,
 ) -> Option<simest::Prediction> {
-    let information = evaluation.worlds.first()?.information.as_ref()?;
+    let world = evaluation.worlds.first()?;
+    // Under an analysis prior the prediction is the approximate posterior precision's, named so.
+    let (operator, information) = match &world.approximate_posterior_precision {
+        Some(q) => (format!("approximate_posterior_precision({operator})"), q),
+        None => (operator, world.information.as_ref()?),
+    };
     let n = information.len();
     let g = nalgebra::DMatrix::from_fn(n, n, |i, j| information[i][j]);
     let inverse = mantra_engine::dense::Factor::of(&g)?.inverse();
@@ -1760,7 +2071,7 @@ fn estimand_contrast(
 }
 
 /// The metric's value (or time) of a typical trajectory under `plan`.
-fn metric_value(
+pub(crate) fn metric_value(
     plan: &ExecutableModelPlan,
     population: &mantra_data::SegmentedPopulation,
     request: &mantra_engine::derived_metrics::DerivedMetricRequest,

@@ -33,6 +33,13 @@ other model's estimates by the shared estimate transfer). With several starts th
 lowest objective is kept and the report counts the datasets whose starts disagree. Nothing about a
 fit is chosen after seeing a dataset.
 
+A fit specification may declare `population_prior` (issue #383, `docs/population-priors.md`), an
+inline prior document. Every fit of that model is then the posterior mode named
+`map(<objective>)`. The document is resolved against its model before any dataset is simulated,
+so a factor naming no parameter of the model fails the request. A hierarchical (shrinkage) factor
+has no mode and is refused. `discriminate apply` refuses a prior converted from a fit of the very
+events file it judges (`population_prior::refuse_reused_events`, the check `mantra fit` runs).
+
 A model whose every coordinate is held is a simple hypothesis. Its "fit" is its objective at the
 package's values: every marginal optimizer reports a plan with no estimated coordinate as one
 evaluation, converged at iteration 0, with its uncertainty not applicable (issue #382), so the
@@ -49,9 +56,14 @@ Every statistic `T` is oriented so that a larger value is more evidence for B.
 | `aic_difference` | `T = AIC_A - AIC_B`. A named policy, not a test. | objectives, `k` |
 | `bic_difference` | `T = BIC_A - BIC_B`, `n` the declared sample size (subjects or informative records). A named policy, not a test. | objectives, `k` |
 | `weighted_endpoint_utility` | `T = sum_e w_e (D_A,e - D_B,e) + w_shared (S_A - S_B)`. A composite decision utility, never a likelihood ratio. | endpoint terms |
+| `map_objective_difference` | `T = MAP_A - MAP_B`, each the minimized `-log L~(D \| psi) - log pi(psi)` of its model under its own declared prior, reported with both parts (`map_parts`: likelihood, prior, total). A difference of unnormalized log posterior densities at two modes; never a likelihood ratio, a Bayes factor or a marginal likelihood. | objectives and their parts |
 
-The two fits must name the same objective, and a fit under a population prior is refused: a MAP
-objective is not a likelihood.
+The two fits must name the same objective. `map_objective_difference` needs both models to declare
+`fit.population_prior`, and every other statistic refuses a fit under one, because a MAP objective is not a
+likelihood. The MAP statistic has no nominal reference, so its thresholds are empirical, `never`, or
+`fixed`. A fixed threshold is refused where either prior has a factor known only up to a constant (`flat`,
+`network_roughness`): such a cutoff would be relative to an arbitrary constant. The prior term belongs to
+no unit, so `distinguishable_above` is refused with it.
 
 ### 2.3 The rule
 
@@ -195,7 +207,10 @@ statistic is read:
 ## 9. Accelerators
 
 Each estimates the power of a rule without the study's full count of fits. None is the reference,
-and each refuses by name what it cannot assess.
+and each refuses by name what it cannot assess. All three (mapped, parametric and the geometry
+diagnostics of section 10) refuse a model declaring `fit.population_prior`: they read likelihood
+terms or a noncentral law of refitted likelihoods, and a posterior mode has neither. A MAP
+comparison is calibrated by `discriminate study` alone.
 
 **Mapped power** (`discriminate mapped`, after the Monte Carlo mapped power of Vong, Bergstrand,
 Nyberg and Karlsson). Per design and alternative cell, one dataset of at least `mapped.units`

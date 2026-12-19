@@ -323,6 +323,7 @@ pub fn export(inputs: &ExportInputs<'_>) -> Result<Export> {
         )),
         factors,
         provenance: None,
+        policy: None,
     };
     prior.validate()?;
     let held = (!held.is_empty()).then(|| HeldParameterRequest::new(held));

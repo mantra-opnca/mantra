@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 
 use mantra_engine::objective_decomposition::PopulationObjectiveDecomposition;
 use mantra_fit::objective_trace::compare_populations;
+use mantra_fit::population_prior::PopulationPriorComponents;
 use mantra_project::comparison::{paired_units, LoadedFit, SubjectStatus};
 use mantra_project::information_criteria::{aic, bic};
 use schemars::JsonSchema;
@@ -87,6 +88,10 @@ pub struct Evidence {
     pub shared_delta: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoints_unavailable: Option<String>,
+    /// Where both fits are posterior modes under population priors (issue #383): each one's
+    /// minimized objective split into its likelihood and prior parts, A then B.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub map_parts: Option<Box<[PopulationPriorComponents; 2]>>,
 }
 
 /// The statistic of one dataset with what it was computed from.
@@ -106,6 +111,10 @@ pub struct StatisticValue {
     /// Why there is no endpoint evidence, where there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoints_unavailable: Option<String>,
+    /// The likelihood and prior parts of each MAP objective, A then B, where the statistic is
+    /// `map_objective_difference`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub map_parts: Option<Box<[PopulationPriorComponents; 2]>>,
 }
 
 impl StatisticValue {
@@ -265,7 +274,12 @@ pub fn evidence(
         &PopulationObjectiveDecomposition,
     )>,
 ) -> Result<Evidence, String> {
+    // A fit under a population prior is a posterior mode: its parts are kept for
+    // `map_objective_difference`, and every other statistic refuses it (`statistic`).
     for (side, fit) in [(Side::A, a), (Side::B, b)] {
+        if fit.result.population_prior().is_some() {
+            continue;
+        }
         if let Some(refusal) = mantra_project::information_criteria::refusal(&fit.result) {
             return Err(format!("model {}: {refusal}", side.word()));
         }
@@ -277,6 +291,11 @@ pub fn evidence(
              are not compared"
         ));
     }
+    let map_parts = match (a.result.population_prior(), b.result.population_prior()) {
+        (Some(prior_a), Some(prior_b)) => Some(Box::new([prior_a.components, prior_b.components])),
+        // The objective names agree, so either both fits are under a prior or neither is.
+        _ => None,
+    };
     let (nll_a, nll_b) = (a.result.objective(), b.result.objective());
     if !(nll_a.is_finite() && nll_b.is_finite()) {
         return Err("a fit's objective is not finite".into());
@@ -298,6 +317,7 @@ pub fn evidence(
         endpoints,
         shared_delta,
         endpoints_unavailable,
+        map_parts,
     })
 }
 
@@ -312,6 +332,24 @@ pub fn statistic(
 ) -> Result<StatisticValue, String> {
     let (nll_a, nll_b) = (found.nll_a, found.nll_b);
     let units = &found.units;
+    let map = matches!(spec, StatisticSpec::MapObjectiveDifference);
+    match (map, &found.map_parts) {
+        (true, None) => {
+            return Err(
+                "map_objective_difference reads two posterior modes, and neither fit is under a \
+                 population prior"
+                    .into(),
+            )
+        }
+        (false, Some(_)) => {
+            return Err(format!(
+                "the fits are posterior modes under population priors, not marginal \
+                 likelihoods: `{}` reads a likelihood",
+                spec.word()
+            ))
+        }
+        (true, Some(_)) | (false, None) => {}
+    }
     if needs_units || spec.reads_units() {
         if let Some(reason) = &units.unavailable {
             return Err(reason.clone());
@@ -389,6 +427,7 @@ pub fn statistic(
             }
             value
         }
+        StatisticSpec::MapObjectiveDifference => nll_a - nll_b,
     };
     if !value.is_finite() {
         return Err("the statistic is not finite".into());
@@ -401,5 +440,6 @@ pub fn statistic(
         endpoints: evidence.clone(),
         shared_delta,
         endpoints_unavailable: found.endpoints_unavailable.clone(),
+        map_parts: found.map_parts.clone().filter(|_| map),
     })
 }

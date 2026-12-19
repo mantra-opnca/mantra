@@ -637,6 +637,52 @@ fn the_first_order_law_reads_the_prior() {
     }
     let record = result.population_prior.as_ref().unwrap();
     assert_eq!(record.components.total, result.objective);
+    // The law's Fisher information is positive semidefinite, so the information share is
+    // reported, and on this Gaussian law its (A, B) block is the GLS precision h_d with no cross
+    // term to the variances: the two nonzero shares are the roots of det(P - s (h_d + P)) = 0,
+    // P = C^-1, solved here in closed form.
+    let uncertainty = result.uncertainty.as_ref().unwrap();
+    let share = uncertainty
+        .posterior_local
+        .as_ref()
+        .unwrap()
+        .information_share
+        .as_ref()
+        .unwrap();
+    assert!(share.unavailable.is_none(), "{:?}", share.unavailable);
+    assert_eq!(
+        share.likelihood_metric,
+        uncertainty.coordinate_matrix_summary.method
+    );
+    assert_eq!(share.subjects, 30);
+    let shares: Vec<f64> = share.directions.iter().map(|d| d.share).collect();
+    assert_eq!(
+        shares.iter().filter(|s| **s > 1e-8).count(),
+        2,
+        "{shares:?}"
+    );
+    // det(P - s A) = (p00 - s a00)(p11 - s a11) - (p01 - s a01)^2 = q2 s^2 + q1 s + q0, with
+    // A = h_d + P.
+    let p = reference_matrix_inverse(&c_rows).unwrap();
+    let a: Vec<Vec<f64>> = (0..2)
+        .map(|i| (0..2).map(|j| h_d[i][j] + p[i][j]).collect())
+        .collect();
+    let q2 = a[0][0] * a[1][1] - a[0][1] * a[0][1];
+    let q1 = -(p[0][0] * a[1][1] + p[1][1] * a[0][0]) + 2.0 * p[0][1] * a[0][1];
+    let q0 = p[0][0] * p[1][1] - p[0][1] * p[0][1];
+    let root = (q1 * q1 - 4.0 * q2 * q0).sqrt();
+    let oracle = [(-q1 + root) / (2.0 * q2), (-q1 - root) / (2.0 * q2)];
+    for k in 0..2 {
+        assert!(
+            (shares[k] - oracle[k]).abs() < 1e-6,
+            "{shares:?} against {oracle:?}"
+        );
+    }
+    assert_eq!(
+        share.prior_dominated,
+        oracle.iter().filter(|s| **s > 0.5).count()
+    );
+    assert_eq!(share.subject_equivalent.len(), 2);
 }
 
 #[test]
@@ -787,6 +833,90 @@ fn posterior_local_is_the_gaussian_update_s_precision_and_frequentist_calibratio
         .coordinate_matrix_summary
         .method
         .starts_with(mantra_fit::population_prior::LIKELIHOOD_METRIC_AT_POPULATION_PRIOR_MODE));
+    // The information share (section 6) needs two positive semidefinite curvatures: this metric
+    // is indefinite at the MAP, so the share is unavailable and says which one.
+    let share = posterior.information_share.as_ref().unwrap();
+    assert_eq!(
+        share.likelihood_metric,
+        report.coordinate_matrix_summary.method
+    );
+    assert_eq!(share.subjects, 30);
+    let why = share
+        .unavailable
+        .as_deref()
+        .expect("no share of an indefinite metric");
+    assert!(why.contains("the likelihood metric"), "{why}");
+    assert!(share.directions.is_empty());
+    // Under the expected information (positive semidefinite) it is reported. With no ridge on
+    // either side, I_D is the likelihood block's precision and P the posterior's less it; the
+    // shares are the eigenvalues of (I_D + P)^-1 P, so their sum and product are the trace and the
+    // determinant of Sigma_post P, computed here without the share's own solver.
+    let expected = mantra_fit::ParameterUncertaintyRequest {
+        metric_operator: mantra_fit::MetricOperator::ExpectedBlockProductInformation,
+        ..request.clone()
+    };
+    let report = mantra_fit::estimate_parameter_uncertainty(
+        &lmm_package(),
+        &fit,
+        &population,
+        &RuntimePolicy::default(),
+        &expected,
+    )
+    .unwrap();
+    assert_eq!(report.provenance.effective_relative_ridge, 0.0);
+    let posterior = report.posterior_local.as_ref().unwrap();
+    assert_eq!(posterior.effective_relative_ridge, 0.0);
+    let share = posterior.information_share.as_ref().unwrap();
+    assert!(share.unavailable.is_none(), "{:?}", share.unavailable);
+    let sigma_post = posterior
+        .coordinate_matrix_summary
+        .covariance
+        .clone()
+        .unwrap();
+    let i_d = precision(&report.coordinate_matrix_summary);
+    let post = precision(&posterior.coordinate_matrix_summary);
+    let n = i_d.len();
+    let p: Vec<Vec<f64>> = (0..n)
+        .map(|i| (0..n).map(|j| post[i][j] - i_d[i][j]).collect())
+        .collect();
+    let product: Vec<Vec<f64>> = (0..n)
+        .map(|i| {
+            (0..n)
+                .map(|j| (0..n).map(|k| sigma_post[i][k] * p[k][j]).sum())
+                .collect()
+        })
+        .collect();
+    let trace: f64 = (0..n).map(|i| product[i][i]).sum();
+    let shares: Vec<f64> = share.directions.iter().map(|d| d.share).collect();
+    assert!(
+        (shares.iter().sum::<f64>() - trace).abs() < 1e-6,
+        "{shares:?} against trace {trace}"
+    );
+    // The prior covers the two coefficients only: two shares, the rest zero.
+    assert_eq!(
+        shares.iter().filter(|s| **s > 1e-8).count(),
+        2,
+        "{shares:?}"
+    );
+    let covered: Vec<&str> = share
+        .subject_equivalent
+        .iter()
+        .map(|s| s.coordinate.as_str())
+        .collect();
+    assert_eq!(covered.len(), 2, "{covered:?}");
+    for count in &share.subject_equivalent {
+        let j = share
+            .coordinates
+            .iter()
+            .position(|c| *c == count.coordinate)
+            .unwrap();
+        let expected = 30.0 * p[j][j] / i_d[j][j];
+        let got = count.subjects.unwrap();
+        assert!(
+            (got - expected).abs() < 1e-5 * expected,
+            "{got} vs {expected}"
+        );
+    }
     // Draws, dOFV and SIR are calibrated for a likelihood and refused by name.
     let draws = mantra_fit::ParameterUncertaintyRequest {
         draws: Some(mantra_fit::UncertaintyDrawRequest::default()),

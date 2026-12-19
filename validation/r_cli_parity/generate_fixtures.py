@@ -8,6 +8,7 @@
 - `simultaneous.stage-request.json`: a `compose-stage` request for the one mode that needs no
   upstream fit.
 - `oral.evaluation-point.json`: an `evaluate-point` point of the oral fixture (issue #248).
+- `oral.prior-policy.json`: a `prior policy` request on the oral fixture's prior (issue #383).
 
     python3 validation/r_cli_parity/generate_fixtures.py [ROOT] [--check]
 """
@@ -176,6 +177,17 @@ def main():
             "parameters": {"CL": 4.4, "SIGMA_PROP": 0.12},
             "covariance": [[0.1, 0.02, 0.0], [0.02, 0.08, 0.0], [0.0, 0.0, 0.15]],
             "eta": "mode",
+        },
+        # `prior policy` (issue #383): weaken the correlated V/Ka block, release CL and hold the
+        # residual SD, which writes a held-parameter request beside the derived prior.
+        "oral.prior-policy.json": {
+            "schema_version": "mantra.prior-policy/v1alpha1",
+            "label": "weaken V and Ka, release CL, hold SIGMA_ADD",
+            "steps": [
+                {"kind": "weaken", "parameters": ["V", "Ka"], "precision_multiplier": 0.25},
+                {"kind": "release", "parameters": ["CL"]},
+                {"kind": "hold", "parameters": ["SIGMA_ADD"]},
+            ],
         },
     }
     stale = []

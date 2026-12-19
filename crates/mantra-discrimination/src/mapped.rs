@@ -222,6 +222,7 @@ fn resample(
         endpoints: Vec::new(),
         shared_delta: None,
         endpoints_unavailable: Some("a resample carries no endpoint terms".into()),
+        map_parts: None,
     };
     // A resample's sum may fall below zero where a refit's likelihood ratio cannot: nothing is
     // refitted, so that is a value of the resampled statistic and no failed fit.
@@ -311,6 +312,7 @@ pub fn run_mapped(inputs: &MappedInputs<'_>) -> Result<MappedReport> {
              terms is not defined on a resample",
         ));
     }
+    crate::refuse_population_priors(request, "a mapped analysis")?;
     if !request.leave_out_endpoints.is_empty() {
         return Err(invalid(
             "a mapped analysis is not defined with endpoints left out",

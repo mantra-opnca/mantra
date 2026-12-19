@@ -416,6 +416,7 @@ fn evidence() -> Evidence {
         ],
         shared_delta: Some(-0.5),
         endpoints_unavailable: None,
+        map_parts: None,
     }
 }
 
@@ -781,4 +782,42 @@ fn a_chain_with_every_member_left_out_holds_its_own_parameters() {
     for held in &pair.held_for_left_out {
         assert_eq!(held, &vec!["SIG_P".to_string()]);
     }
+}
+
+#[test]
+fn the_map_statistic_reads_only_posterior_modes_and_nothing_else_reads_them() {
+    use mantra_fit::population_prior::PopulationPriorComponents;
+    let parts = |likelihood: f64, prior: f64| PopulationPriorComponents {
+        likelihood,
+        population_prior: prior,
+        total: likelihood + prior,
+    };
+    let mut modes = evidence();
+    modes.map_parts = Some(Box::new([parts(118.0, 2.0), parts(112.0, 5.0)]));
+    // MAP_A - MAP_B of the minimized totals, with the parts carried beside it.
+    let judged = statistic(
+        &StatisticSpec::MapObjectiveDifference,
+        &CONTEXT,
+        &modes,
+        false,
+        false,
+    )
+    .unwrap();
+    assert_eq!(judged.value, 3.0);
+    assert_eq!(judged.map_parts, modes.map_parts);
+    // A likelihood statistic of two posterior modes, and the MAP statistic of two likelihoods.
+    for spec in [
+        StatisticSpec::LogScoreDifference {
+            standardized: false,
+        },
+        StatisticSpec::AicDifference,
+    ] {
+        let refusal = value(&spec, &modes).unwrap_err();
+        assert!(refusal.contains("posterior modes"), "{refusal}");
+    }
+    let refusal = value(&StatisticSpec::MapObjectiveDifference, &evidence()).unwrap_err();
+    assert!(
+        refusal.contains("neither fit is under a population prior"),
+        "{refusal}"
+    );
 }

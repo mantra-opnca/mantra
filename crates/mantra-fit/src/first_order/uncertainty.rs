@@ -126,7 +126,7 @@ pub(crate) fn first_order_uncertainty(
         .iter()
         .map(|descriptor| descriptor.parameter.clone())
         .collect();
-    let posterior_local = match population_prior {
+    let mut posterior_local = match population_prior {
         Some(record) => {
             let point = crate::read_coordinates(plan)?;
             Some(crate::population_prior::posterior::posterior_local(
@@ -143,11 +143,18 @@ pub(crate) fn first_order_uncertainty(
                     natural_jacobian: &fitted_point.natural_jacobian,
                     regularization: &schedule,
                     conditional_held: &[],
+                    subjects: evaluation.total_subjects,
                 },
             )?)
         }
         None => None,
     };
+    if let Some(share) = posterior_local
+        .as_mut()
+        .and_then(|posterior| posterior.information_share.as_mut())
+    {
+        share.likelihood_metric = COVARIANCE_METHOD.into();
+    }
     let qualified = converged
         && match &posterior_local {
             Some(posterior) => posterior.qualified(),

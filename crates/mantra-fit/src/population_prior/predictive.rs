@@ -178,6 +178,26 @@ pub(crate) fn draw_population_prior_with_auxiliary(
     seed: u64,
     count: usize,
 ) -> Result<PriorDraws> {
+    refuse_undrawable(prior)?;
+    let base = crate::read_coordinates(plan)?;
+    let bound = BoundPopulationPrior::bind(Arc::clone(prior), base.layout(), VectorOrder::Chart)?;
+    let base = base.to_vec();
+    let mut rejections = 0;
+    let mut draws = Vec::with_capacity(count);
+    let mut auxiliaries = Vec::with_capacity(count);
+    for draw in 0..count {
+        let (x, auxiliary) = draw_one(prior, &bound, &base, seed, draw, &mut rejections)?;
+        draws.push(x);
+        auxiliaries.push(auxiliary);
+    }
+    let order: Vec<usize> = (0..prior.factors.len())
+        .flat_map(|f| bound.factor_indices(f).to_vec())
+        .collect();
+    Ok((draws, order, rejections, auxiliaries))
+}
+
+/// A prior with no exact draws (a network roughness, an improper factor) is refused by name.
+fn refuse_undrawable(prior: &ResolvedPopulationPrior) -> Result<()> {
     if let Some(label) = prior
         .factors
         .iter()
@@ -199,105 +219,128 @@ pub(crate) fn draw_population_prior_with_auxiliary(
                 .into(),
         ));
     }
+    Ok(())
+}
+
+/// One keyed draw of `document` applied to `plan` (issue #383): the plan of draw `index`, the
+/// same draw a prior-predictive simulation with `seed` makes for its replicate `index` (every
+/// coordinate the prior does not cover at `plan`'s value), with the truncation rejections it
+/// took. What a study's generating distribution draws one replicate's truth from.
+pub fn population_prior_draw(
+    document: &super::PopulationPriorDocument,
+    plan: &ExecutableModelPlan,
+    seed: u64,
+    index: usize,
+) -> Result<(ExecutableModelPlan, usize)> {
+    let prior = Arc::new(ResolvedPopulationPrior::resolve(document, plan)?);
+    refuse_undrawable(&prior)?;
     let base = crate::read_coordinates(plan)?;
-    let bound = BoundPopulationPrior::bind(Arc::clone(prior), base.layout(), VectorOrder::Chart)?;
-    let base = base.to_vec();
+    let bound = BoundPopulationPrior::bind(Arc::clone(&prior), base.layout(), VectorOrder::Chart)?;
     let mut rejections = 0;
-    let mut draws = Vec::with_capacity(count);
-    let mut auxiliaries = Vec::with_capacity(count);
-    for draw in 0..count {
-        let mut x = base.clone();
-        let mut auxiliary = Vec::new();
-        for (index, factor) in prior.factors.iter().enumerate() {
-            let mut rng = KeyedRng::new(
-                seed,
-                None,
-                draw,
-                "population_prior",
-                &format!("factor_{index}"),
-            );
-            let indices = bound.factor_indices(index);
-            let local: Vec<f64> = match factor {
-                ResolvedFactor::Scalar {
-                    variable, density, ..
-                } => {
-                    let mut tries = 0;
-                    let value = loop {
-                        let value = draw_scalar(&density.kind, &mut rng);
-                        if inside(value, density.truncation) {
-                            break value;
-                        }
-                        tries += 1;
-                        rejections += 1;
-                        if tries >= MAX_REJECTIONS {
-                            return Err(MantraError::Validation(format!(
-                                "population prior: {} draws of factor {index} all fell outside \
+    let (x, _) = draw_one(&prior, &bound, &base.to_vec(), seed, index, &mut rejections)?;
+    Ok((
+        crate::apply_coordinates(plan, &base.with_vec(&x))?,
+        rejections,
+    ))
+}
+
+/// Draw `draw` of `prior` over the chart vector `base`, on the stream keyed
+/// `(seed, draw, "population_prior", factor)`: the covered coordinates drawn, every other one
+/// `base`'s, with the auxiliary block; truncation rejections are added to `rejections`.
+fn draw_one(
+    prior: &ResolvedPopulationPrior,
+    bound: &BoundPopulationPrior,
+    base: &[f64],
+    seed: u64,
+    draw: usize,
+    rejections: &mut usize,
+) -> Result<(Vec<f64>, Vec<f64>)> {
+    let mut x = base.to_vec();
+    let mut auxiliary = Vec::new();
+    for (index, factor) in prior.factors.iter().enumerate() {
+        let mut rng = KeyedRng::new(
+            seed,
+            None,
+            draw,
+            "population_prior",
+            &format!("factor_{index}"),
+        );
+        let indices = bound.factor_indices(index);
+        let local: Vec<f64> = match factor {
+            ResolvedFactor::Scalar {
+                variable, density, ..
+            } => {
+                let mut tries = 0;
+                let value = loop {
+                    let value = draw_scalar(&density.kind, &mut rng);
+                    if inside(value, density.truncation) {
+                        break value;
+                    }
+                    tries += 1;
+                    *rejections += 1;
+                    if tries >= MAX_REJECTIONS {
+                        return Err(MantraError::Validation(format!(
+                            "population prior: {} draws of factor {index} all fell outside \
                                  the parameter's domain",
-                                MAX_REJECTIONS
-                            )));
-                        }
-                    };
-                    vec![to_chart(variable, value)?]
-                }
-                ResolvedFactor::Gaussian {
-                    variables,
-                    mean,
-                    precision,
-                    ..
-                } => {
-                    let covariance =
-                        super::linear::inverse_from_lower(&mantra_model::cholesky(precision)?);
-                    let lower = lower_cholesky(&covariance)?;
-                    let k = mean.len();
-                    let mut tries = 0;
-                    loop {
-                        let z: Vec<f64> = (0..k).map(|_| normal(&mut rng)).collect();
-                        let value: Vec<f64> = (0..k)
-                            .map(|i| mean[i] + (0..=i).map(|j| lower[i][j] * z[j]).sum::<f64>())
-                            .collect();
-                        let charted: Result<Vec<f64>> = value
-                            .iter()
-                            .zip(variables)
-                            .map(|(v, variable)| to_chart(variable, *v))
-                            .collect();
-                        match charted {
-                            Ok(charted) if charted.iter().all(|c| c.is_finite()) => break charted,
-                            _ => {
-                                tries += 1;
-                                rejections += 1;
-                                if tries >= MAX_REJECTIONS {
-                                    return Err(MantraError::Validation(format!(
-                                        "population prior: {MAX_REJECTIONS} draws of factor \
+                            MAX_REJECTIONS
+                        )));
+                    }
+                };
+                vec![to_chart(variable, value)?]
+            }
+            ResolvedFactor::Gaussian {
+                variables,
+                mean,
+                precision,
+                ..
+            } => {
+                let covariance =
+                    super::linear::inverse_from_lower(&mantra_model::cholesky(precision)?);
+                let lower = lower_cholesky(&covariance)?;
+                let k = mean.len();
+                let mut tries = 0;
+                loop {
+                    let z: Vec<f64> = (0..k).map(|_| normal(&mut rng)).collect();
+                    let value: Vec<f64> = (0..k)
+                        .map(|i| mean[i] + (0..=i).map(|j| lower[i][j] * z[j]).sum::<f64>())
+                        .collect();
+                    let charted: Result<Vec<f64>> = value
+                        .iter()
+                        .zip(variables)
+                        .map(|(v, variable)| to_chart(variable, *v))
+                        .collect();
+                    match charted {
+                        Ok(charted) if charted.iter().all(|c| c.is_finite()) => break charted,
+                        _ => {
+                            tries += 1;
+                            *rejections += 1;
+                            if tries >= MAX_REJECTIONS {
+                                return Err(MantraError::Validation(format!(
+                                    "population prior: {MAX_REJECTIONS} draws of factor \
                                          {index} all fell outside the parameters' domains"
-                                    )));
-                                }
+                                )));
                             }
                         }
                     }
                 }
-                ResolvedFactor::InverseWishart { density, .. } => {
-                    draw_inverse_wishart(density, &mut rng)?
-                }
-                ResolvedFactor::Shrinkage { prior, .. } => {
-                    let (beta, a) = prior.draw(&mut rng)?;
-                    auxiliary.extend(a);
-                    beta
-                }
-                ResolvedFactor::Flat { .. } | ResolvedFactor::NetworkRoughness { .. } => {
-                    unreachable!("refused above")
-                }
-            };
-            for (&i, value) in indices.iter().zip(local) {
-                x[i] = value;
             }
+            ResolvedFactor::InverseWishart { density, .. } => {
+                draw_inverse_wishart(density, &mut rng)?
+            }
+            ResolvedFactor::Shrinkage { prior, .. } => {
+                let (beta, a) = prior.draw(&mut rng)?;
+                auxiliary.extend(a);
+                beta
+            }
+            ResolvedFactor::Flat { .. } | ResolvedFactor::NetworkRoughness { .. } => {
+                unreachable!("refused above")
+            }
+        };
+        for (&i, value) in indices.iter().zip(local) {
+            x[i] = value;
         }
-        draws.push(x);
-        auxiliaries.push(auxiliary);
     }
-    let order: Vec<usize> = (0..prior.factors.len())
-        .flat_map(|f| bound.factor_indices(f).to_vec())
-        .collect();
-    Ok((draws, order, rejections, auxiliaries))
+    Ok((x, auxiliary))
 }
 
 /// The prior-predictive simulation of `prior` over `population`: `config.replicates` draws, each

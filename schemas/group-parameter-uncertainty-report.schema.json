@@ -857,6 +857,73 @@
       ],
       "type": "object"
     },
+    "InformationShare": {
+      "additionalProperties": false,
+      "description": "The prior's share of the posterior's local curvature at the fitted point\n(`docs/population-priors.md` section 6): the eigenvalues of `(I_D + P)^-1/2 P (I_D + P)^-1/2`,\nwith `I_D` the report's likelihood metric and `P` the prior's exact Hessian in the same chart,\nboth before any ridge. Its reference is this data set and this metric, by name; it is not an\neffective sample size, and a direction the prior dominates is not one the data identify.",
+      "properties": {
+        "coordinates": {
+          "description": "The chart coordinates each direction's entries are over.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "description": {
+          "type": "string"
+        },
+        "directions": {
+          "description": "Each share with its direction, largest share first; empty when `unavailable`.",
+          "items": {
+            "$ref": "#/$defs/ShareDirection"
+          },
+          "type": "array"
+        },
+        "likelihood_metric": {
+          "description": "What `I_D` is: the likelihood block of this report, at the posterior mode, before any ridge.",
+          "type": "string"
+        },
+        "prior_dominated": {
+          "description": "Shares above one half: where the estimate is held by the prior more than identified by\nthe data.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reference_design": {
+          "description": "The data set the shares and the subject-equivalent counts refer to.",
+          "type": "string"
+        },
+        "subject_equivalent": {
+          "description": "For each coordinate the prior's curvature reaches, the prior's precision there over the\nmean per-subject likelihood information there.",
+          "items": {
+            "$ref": "#/$defs/SubjectEquivalent"
+          },
+          "type": "array"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unavailable": {
+          "description": "Why no share is reported, by name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "description",
+        "likelihood_metric",
+        "reference_design",
+        "subjects",
+        "coordinates",
+        "directions",
+        "prior_dominated",
+        "subject_equivalent"
+      ],
+      "type": "object"
+    },
     "JointPassRealization": {
       "description": "How a subject's joint conditional derivative of third or fourth order is taken (issue #434):\nthe same derivative, computed two ways.",
       "oneOf": [
@@ -1046,8 +1113,12 @@
       "additionalProperties": false,
       "properties": {
         "log_determinant": {
+          "description": "Absent only under a population prior where the likelihood's metric factors at no declared\nridge (issue #383): `values` are then the unregularized metric, and the report's\ncovariance is the local posterior's alone.",
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "parameters": {
           "items": {
@@ -1068,8 +1139,7 @@
       },
       "required": [
         "parameters",
-        "values",
-        "log_determinant"
+        "values"
       ],
       "type": "object"
     },
@@ -1431,6 +1501,17 @@
           "format": "double",
           "type": "number"
         },
+        "information_share": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InformationShare"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How much of the posterior's local curvature the prior supplies, direction by direction\n(`docs/population-priors.md` section 6; issue #383). Every report written since carries\nit; it is absent only from a report written before it existed."
+        },
         "likelihood_block": {
           "description": "What the report's other covariance is under a prior.",
           "type": "string"
@@ -1670,6 +1751,33 @@
         }
       ]
     },
+    "ShareDirection": {
+      "additionalProperties": false,
+      "properties": {
+        "direction": {
+          "description": "The direction in the chart, over `coordinates`, scaled to a largest entry of one.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "prior_dominated": {
+          "type": "boolean"
+        },
+        "share": {
+          "description": "The prior's share of the posterior curvature along this direction, in `[0, 1]`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "share",
+        "prior_dominated",
+        "direction"
+      ],
+      "type": "object"
+    },
     "SpectralDirection": {
       "additionalProperties": false,
       "description": "One eigenpair of the unit-scaled unregularized metric.",
@@ -1739,6 +1847,38 @@
         "not_identifiable"
       ],
       "type": "string"
+    },
+    "SubjectEquivalent": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinate": {
+          "type": "string"
+        },
+        "mean_subject_information": {
+          "description": "The likelihood metric's entry over the subject count, `I_jj / N`.",
+          "format": "double",
+          "type": "number"
+        },
+        "prior_precision": {
+          "description": "The prior's curvature on this coordinate, `P_jj`.",
+          "format": "double",
+          "type": "number"
+        },
+        "subjects": {
+          "description": "`N P_jj / I_jj`: how many subjects of this data set would carry the prior's curvature on\nthis coordinate; absent where the data carry none there.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "coordinate",
+        "prior_precision",
+        "mean_subject_information"
+      ],
+      "type": "object"
     },
     "UncertaintyDraw": {
       "additionalProperties": false,

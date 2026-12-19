@@ -2076,7 +2076,7 @@ impl<P> SirReportParts<'_, P> {
         MetricReport {
             parameters: self.coordinate_names.clone(),
             values: self.metric.values().to_vec(),
-            log_determinant: self.metric.log_determinant(),
+            log_determinant: Some(self.metric.log_determinant()),
         }
     }
 }
