@@ -61,7 +61,11 @@ pub enum LaneReadiness {
     /// Each read-out sums the responses of a dose history. A lane form needs a history per lane
     /// and series whose length each lane decides; none is built.
     History,
-    /// An adaptive integrator (stage 5 of issue #17).
+    /// An adaptive integrator (stage 5 of issue #17): no record-by-record lane form. Under
+    /// `tsit45_jet` or `vern7_jet` the second-order passes at one subject's points are stepped
+    /// as lanes of the explicit pairs' own lane drive instead (issue #437,
+    /// `crate::explicit_flat::drive_lanes`), which `joint_gradient_hessians_at` tries before
+    /// it reads this table.
     Integrator,
     /// A backend compilation inferred for a kernel whose lane form is another backend's or none
     /// (issue #92's mammillary matrix exponential, issue #139's proved-affine `generic_ode`): its
@@ -112,7 +116,9 @@ const EVERY_DOSE: &[&str] = &[
 
 /// The capability table: every kernel a plan can compile to. A plan's row is
 /// [`lane_capability`]'s, and whether its kernel has a lane form is read from the row, so the
-/// table and the dispatch cannot disagree.
+/// table and the dispatch cannot disagree. The integrated `generic_ode`'s row has no such form;
+/// its explicit pairs' lane drive (issue #437) is a loop of its own, named under
+/// [`LaneReadiness::Integrator`].
 pub static LANE_CAPABILITIES: [LaneCapability; 10] = [
     LaneCapability {
         kernel: "one_compartment_linear",

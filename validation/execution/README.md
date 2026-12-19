@@ -53,7 +53,7 @@ control patch if it no longer applies to the baseline's source. Each move, with 
 gate's cases differed and why, is in the History section at the end of this page.
 
 <!-- generated:invariance:begin -->
-Baseline `71eef7a3c8` against `b59cbe4912`: **371 of 371 cases identical**.
+Baseline `55c66d834b` against `09a50ec4c6`: **371 of 371 cases identical**.
 
 Reassociation control (`validation/execution/reassociation_control.patch`, the population objective summed over subjects in reverse order, applied to baseline `9a46f19496`): **161 of 349 cases differ** from the unpatched baseline. Groups in which none differ never reach the patched fold: they are covered by the gate but not by this particular control.
 
@@ -1946,7 +1946,7 @@ shared routine. They also return how many passes a lane pass computed, so a call
 what a request for lanes amounted to.
 
 <!-- generated:lane-capabilities:begin -->
-The table `lane_passes::LANE_CAPABILITIES`, which the dispatch reads, with the 588 checked-in models that compile (24 of 612 are invalid on purpose) placed in their rows: 428 of them (73%) are plans of a kernel with a lane form.
+The table `lane_passes::LANE_CAPABILITIES`, which the dispatch reads, with the 589 checked-in models that compile (24 of 613 are invalid on purpose) placed in their rows: 428 of them (73%) are plans of a kernel with a lane form.
 
 | Kernel | Plans | Lane passes | Dose records a lane pass executes | Checked-in models |
 |---|---|---|---|---:|
@@ -1958,7 +1958,7 @@ The table `lane_passes::LANE_CAPABILITIES`, which the dispatch reads, with the 5
 | `one_compartment_zero_order_elimination` | all | runs on the lane loop | `bolus_dose` | 2 |
 | `transit_absorption_linear` | all | no lane form: each read-out sums over a dose history | none | 5 |
 | `matrix_exponential` | all | runs on the lane loop; a closure takes its fourth-order pass in lanes and not its second-order pass, which was measured slower in lanes (section 11) | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop`, `extravascular_infusion_start`, `extravascular_infusion_stop` | 13 |
-| `generic_ode` | integrated (not proved affine in its state, or kept on the integrator) | no lane form yet: an adaptive integrator (stage 5) | none | 97 |
+| `generic_ode` | integrated (not proved affine in its state, or kept on the integrator) | no lane form on the lane loop: an adaptive integrator (stage 5). Under `tsit45_jet` or `vern7_jet` a directly dosed one's second-order passes at a subject's points run as lanes of the explicit pairs' own lane drive, each lane on its own steps (issue #437, `validation/ode_solver_cost`) | none | 98 |
 | `generic_ode` | proved affine in its state (the matrix-exponential backend, issue #139) | no lane form: a backend compilation infers (the matrix exponential past three peripherals, issue #92, or for a generic_ode proved affine, issue #139) runs the scalar loop | none | 47 |
 
 For a kernel on the lane loop:

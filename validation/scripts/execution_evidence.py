@@ -882,7 +882,10 @@ def prepared_memory_block(report):
 READINESS = {
     "stepped": "runs on the lane loop",
     "history": "no lane form: each read-out sums over a dose history",
-    "integrator": "no lane form yet: an adaptive integrator (stage 5)",
+    "integrator": "no lane form on the lane loop: an adaptive integrator (stage 5). Under `tsit45_jet` "
+                  "or `vern7_jet` a directly dosed one's second-order passes at a subject's points "
+                  "run as lanes of the explicit pairs' own lane drive, each lane on its own steps "
+                  "(issue #437, `validation/ode_solver_cost`)",
     "inferred_backend": "no lane form: a backend compilation infers (the matrix exponential past three "
                         "peripherals, issue #92, or for a generic_ode proved affine, issue #139) runs the "
                         "scalar loop",
