@@ -284,7 +284,7 @@ def ferx_measured(root, out):
     for case in CASES:
         directory = root / "validation/ferx/cases" / case
         model = out / f"{case}.dense.ferx"
-        model.write_text(dense_omega((directory / "ferx/model.ferx").read_text()))
+        model.write_bytes(dense_omega((directory / "ferx/model.ferx").read_text()).encode())
         for tolerance, tolerance_args in FERX_TOLERANCES.items():
             for optimizer in FERX_PAIRS.values():
                 walls, document = [], None
