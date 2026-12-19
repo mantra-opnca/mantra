@@ -106,8 +106,8 @@ crates/
                        (`comparators.dose_axis`, #429). Under an `analysis_prior` (#383): the criterion
                        of `Q = I_L + P_A` (`problem.rs`), MAP replicates with `posterior_local` SEs, a
                        keyed `generating_prior`, a declared `truth.structure`, posterior decisions
-                       (`decision.rs`: local Gaussian, or a qualified `nuts` sample from
-                       `posterior_study.rs`), redundant pairs refused or listed as `prior_split`;
+                       (`decision.rs`: local Gaussian, or a qualified sample by the declared `nuts` or
+                       `metropolis-gibbs` from `posterior_study.rs`), redundant pairs refused or listed as `prior_split`;
                        `validation/design_*` and `validation/bayesian_design/` are the evidence
   mantra-frem          the FREM workflow (#212, docs/frem.md): `construct` (a base model and declared
                        baseline covariates to a FREM package through the authoring vocabulary, with a

@@ -385,6 +385,7 @@ fn simulation_spec(replicates: usize) -> SimulationEstimationSpec {
         generating_prior: None,
         decision: None,
         posterior_sampling: None,
+        posterior_sampler: None,
     }
 }
 

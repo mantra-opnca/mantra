@@ -614,30 +614,48 @@ fn a_covariate_contrast_the_data_do_not_inform_is_decided_by_the_prior_and_repor
 }
 
 fn sampled(r: &mut Value, minimum_ess_per_chain: f64) {
+    sampled_by(r, minimum_ess_per_chain, "nuts", 200);
+}
+
+fn sampled_by(r: &mut Value, minimum_ess_per_chain: f64, sampler: &str, draws: usize) {
     r["simulation_estimation"]["replicates"] = json!(2);
+    r["simulation_estimation"]["posterior_sampler"] = json!(sampler);
     r["simulation_estimation"]["posterior_sampling"] = json!({
-        "chains": 2, "warmup": 200, "draws": 200, "seed": 11,
+        "chains": 2, "warmup": draws, "draws": draws, "seed": 11,
         "qualification": {"maximum_r_hat": 1.05, "minimum_ess_per_chain": minimum_ess_per_chain,
                           "maximum_divergences": 5}});
 }
 
 #[test]
 fn a_fixed_design_posterior_study_samples_each_replicate_and_scores_qualified_samples_only() {
+    posterior_study_scores_qualified_samples_only("nuts", 200, SAMPLED_POSTERIOR_APPROXIMATION);
+}
+
+#[test]
+fn a_posterior_study_by_metropolis_gibbs_is_named_and_scores_qualified_samples_only() {
+    posterior_study_scores_qualified_samples_only(
+        "metropolis-gibbs",
+        1000,
+        SAMPLED_POSTERIOR_APPROXIMATION_METROPOLIS_GIBBS,
+    );
+}
+
+fn posterior_study_scores_qualified_samples_only(sampler: &str, draws: usize, approximation: &str) {
     let mut r = with_simulation(
         request(first_order(), Some(proper_everywhere(chart_prior()))),
         None,
     );
     r["simulation_estimation"]["decision"] = coordinate_decision(0.05);
-    sampled(&mut r, 25.0);
+    sampled_by(&mut r, 25.0, sampler, draws);
     let report = run(r.clone()).unwrap();
     let design = &report.simulation_estimation.as_ref().unwrap().designs[0];
     let study = design.posterior_study.as_ref().unwrap();
-    assert_eq!((study.sampler.as_str(), study.objective.as_str()), ("nuts", "BayesianJointContinuous"));
+    assert_eq!((study.sampler.as_str(), study.objective.as_str()), (sampler, "BayesianJointContinuous"));
     assert_eq!(study.requested, 2);
     assert_eq!(study.qualified + study.not_qualified + study.failed, 2);
     assert!(study.qualified >= 1, "{study:?}");
     let decision = design.decision.as_ref().unwrap();
-    assert_eq!(decision.approximation, SAMPLED_POSTERIOR_APPROXIMATION);
+    assert_eq!(decision.approximation, approximation);
     // Each replicate samples on its own derived seed.
     let seeds: Vec<u64> = design
         .replicates
@@ -658,11 +676,11 @@ fn a_fixed_design_posterior_study_samples_each_replicate_and_scores_qualified_sa
         let gaussian = gaussian_exceedance(estimates[0], se[0], math::ln(4.0), 0.05);
         let p = d.probability_lower.unwrap();
         assert!((p - gaussian).abs() < 0.15, "{p} vs {gaussian}");
-        assert!(ledger.max_r_hat.unwrap() <= 1.05 && ledger.retained_draws == 400);
+        assert!(ledger.max_r_hat.unwrap() <= 1.05 && ledger.retained_draws == 2 * draws);
     }
     // Only a qualified sample is scored: under a rule no sample meets, no replicate decides.
     let mut strict = r;
-    sampled(&mut strict, 1e6);
+    sampled_by(&mut strict, 1e6, sampler, draws);
     let report = run(strict).unwrap();
     let design = &report.simulation_estimation.as_ref().unwrap().designs[0];
     assert_eq!(design.posterior_study.as_ref().unwrap().qualified, 0);
@@ -684,6 +702,35 @@ fn a_posterior_study_needs_the_analysis_prior() {
     sampled(&mut r, 25.0);
     let error = run(r).unwrap_err();
     assert!(error.contains("no prior factor covers"), "{error}");
+}
+
+#[test]
+fn a_posterior_studys_sampler_is_declared_and_reads_only_its_own_settings() {
+    let base = with_simulation(
+        request(first_order(), Some(proper_everywhere(chart_prior()))),
+        None,
+    );
+    // Rules with no sampler: never defaulted.
+    let mut r = base.clone();
+    sampled(&mut r, 25.0);
+    r["simulation_estimation"].as_object_mut().unwrap().remove("posterior_sampler");
+    let error = run(r).unwrap_err();
+    assert!(error.contains("needs posterior_sampler"), "{error}");
+    // A sampler with no rules.
+    let mut r = base.clone();
+    r["simulation_estimation"]["posterior_sampler"] = json!("metropolis-gibbs");
+    let error = run(r).unwrap_err();
+    assert!(error.contains("declare its rules in posterior_sampling"), "{error}");
+    // The other sampler's settings are refused by name.
+    let mut r = base.clone();
+    sampled_by(&mut r, 25.0, "metropolis-gibbs", 200);
+    r["simulation_estimation"]["posterior_sampling"]["nuts"] = json!({});
+    let error = run(r).unwrap_err();
+    assert!(error.contains("read only by the nuts sampler"), "{error}");
+    // An unknown sampler is not a sampler.
+    let mut r = base;
+    sampled_by(&mut r, 25.0, "gibbs", 200);
+    assert!(run(r).is_err());
 }
 
 // The compatibility matrix (docs/experimental-design.md "Under an analysis prior"): each cell the

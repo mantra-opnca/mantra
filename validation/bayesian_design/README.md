@@ -4,7 +4,8 @@ This layer is the evidence for issue #383's Milestones 1 and 2. It covers:
 - a declared `analysis_prior` in `mantra design-sampling`, whose criterion is taken of
   `Q = I_L + P_A`;
 - MAP replicates with `posterior_local` standard errors;
-- posterior decisions, read from the local Gaussian or from a qualified `nuts` sample;
+- posterior decisions, read from the local Gaussian or from a qualified sample by the declared
+  `nuts` or `metropolis-gibbs`;
 - the prior policies (`mantra prior policy`).
 
 The contracts are in `docs/experimental-design.md` ("Under an analysis prior") and
@@ -153,13 +154,18 @@ deviation, the shift has nowhere to go but bias. The decision acts where
 
 ## 4. Fixed-design posterior studies
 
-Each sampled cell is run twice on the same replicates:
+Each sampled cell is run three times on the same replicates:
 - once deciding from the local Gaussian at each MAP;
-- once deciding from a `nuts` sample of `BayesianJointContinuous` started at that MAP, scored only
-  when qualified.
+- once deciding from a `nuts` sample of `BayesianJointContinuous` started at that MAP;
+- once deciding from a `metropolis-gibbs` sample of the same posterior from the same MAP.
 
-The study's own ledger counts qualified, not qualified and failed samples. Both readings keep every
-replicate in their denominators, and their qualifications are separate.
+A sample is scored only when it is qualified, under one qualification rule for both samplers.
+Metropolis-Gibbs is given twenty times the transitions, because it mixes more slowly per
+transition. On the pediatric cells, the coefficients of weight and age are correlated in the
+posterior, and a coordinate-wise random walk does not qualify there even at that length. Those
+replicates have no posterior, and the denominators show it. Each
+study's own ledger counts qualified, not qualified and failed samples. Every reading keeps every
+replicate in its denominator, and the qualifications are separate.
 
 <!-- sampled:start -->
 <!-- sampled:end -->
@@ -170,7 +176,7 @@ Each run below is repeated at 1, 2 and 8 threads, and its report is compared onc
 removed. The runs are:
 - a cell near a variance boundary;
 - a six-subject cell;
-- a sampled cell;
+- a sampled cell under each sampler;
 - a cell whose fits are capped at three iterations, so that every replicate stops short and its
   decision has no posterior.
 
@@ -190,11 +196,11 @@ All are equal bit for bit, the failures included.
 
 It compares:
 - the local Gaussian a decision reads;
-- MANTRA's NUTS;
+- MANTRA's NUTS and MANTRA's Metropolis-Gibbs;
 - Stan's NUTS on a separately written program.
 
 The comparison is on natural contrasts: CL, V, the half-life, the AUC of the dose, and
-`P(CL > 5)`. MANTRA's NUTS is held to Stan within four combined Monte Carlo errors. The local
+`P(CL > 5)`. Each of MANTRA's samplers is held to Stan within four combined Monte Carlo errors. The local
 Gaussian's error is reported in posterior SDs, and never gated: it is an approximation, and its
 support is what the table shows.
 

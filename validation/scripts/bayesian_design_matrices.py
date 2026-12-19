@@ -244,7 +244,8 @@ def request(model, groups, analysis_prior, truth, decision, replicates, seed, sa
     if decision:
         sim["decision"] = decision
     if sampling:
-        sim["posterior_sampling"] = sampling
+        # A posterior study: `(sampler, rules)`, the sampler declared beside its rules.
+        sim["posterior_sampler"], sim["posterior_sampling"] = sampling
     return {"schema_version": "mantra.experimental-design-request/v1alpha2",
             "information": {"operator": {"kind": "first_order_fisher_rao", "variant": "full"},
                             "local_point": local_point(model)},

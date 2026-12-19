@@ -1,13 +1,18 @@
 //! Fixed-design posterior studies (issue #383, `docs/experimental-design.md` "Under an analysis
 //! prior"): each simulation-estimation replicate's posterior under the analysis prior is sampled
-//! by `nuts` (`BayesianJointContinuous`), from the replicate's MAP where its fit returned one, on
-//! a seed derived from the declared one and the replicate. Its ledger records the sample's own
-//! qualification (R-hat, bulk and tail ESS, divergences, failed transitions); only a qualified
-//! sample is scored, and a sample that failed or is not qualified stays in every denominator.
+//! by the declared sampler, `nuts` or `metropolis-gibbs` (`BayesianJointContinuous`), from the
+//! replicate's MAP where its fit returned one, on a seed derived from the declared one, the
+//! sampler and the replicate. Its ledger records the sample's own qualification (R-hat, bulk and
+//! tail ESS, divergences, failed transitions); only a qualified sample is scored, and a sample
+//! that failed or is not qualified stays in every denominator.
 
 use mantra_data::SegmentedPopulation;
-use mantra_fit::posterior_sampling::{fit_posterior_sampling, PosteriorSampleResult};
-use mantra_fit::{FitConfig, OptimizerKind, PosteriorSamplingPolicy};
+use mantra_fit::posterior_sampling::{
+    fit_posterior_sampling, PosteriorSampleResult, POSTERIOR_SAMPLING_OBJECTIVE,
+};
+use mantra_fit::{FitConfig, PosteriorSamplingPolicy};
+
+use super::request::PosteriorSampler;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -56,27 +61,47 @@ pub struct PosteriorStudySummary {
     pub median_min_ess_bulk: Option<f64>,
 }
 
-/// The posterior read by a decision on a sampled study, by name.
+/// The posterior read by a decision on a study sampled by `nuts`, by name.
 pub const SAMPLED_POSTERIOR_APPROXIMATION: &str =
     "BayesianJointContinuous draws by nuts, qualified samples only";
 
-/// The replicate's sampler seed: derived from the declared seed, the run and the replicate, so a
-/// replicate's chains are its own in every design and at every thread count.
-pub(crate) fn replicate_seed(declared: u64, run_id: Option<&str>, replicate: usize) -> u64 {
+/// The posterior read by a decision on a study sampled by `metropolis-gibbs`, by name.
+pub const SAMPLED_POSTERIOR_APPROXIMATION_METROPOLIS_GIBBS: &str =
+    "BayesianJointContinuous draws by metropolis-gibbs, qualified samples only";
+
+/// The posterior a decision reads on a study sampled by `sampler`.
+pub fn sampled_posterior_approximation(sampler: PosteriorSampler) -> &'static str {
+    match sampler {
+        PosteriorSampler::Nuts => SAMPLED_POSTERIOR_APPROXIMATION,
+        PosteriorSampler::MetropolisGibbs => SAMPLED_POSTERIOR_APPROXIMATION_METROPOLIS_GIBBS,
+    }
+}
+
+/// The replicate's sampler seed: derived from the declared seed, the run, the replicate and the
+/// sampler, so a replicate's chains are its own in every design and at every thread count, and
+/// the two samplers never share a stream.
+pub(crate) fn replicate_seed(
+    declared: u64,
+    run_id: Option<&str>,
+    replicate: usize,
+    sampler: PosteriorSampler,
+) -> u64 {
     let key = mantra_engine::derive_stream_seed(
         declared,
         run_id,
         replicate,
         "__posterior_study__",
-        "nuts",
+        sampler.name(),
     );
     let mut bytes = [0u8; 8];
     bytes.copy_from_slice(&key[..8]);
     u64::from_le_bytes(bytes)
 }
 
-/// Samples one replicate's posterior, starting from `start`.
+/// Samples one replicate's posterior with `sampler`, starting from `start`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn sample_replicate(
+    sampler: PosteriorSampler,
     rules: &PosteriorSamplingPolicy,
     prior: &mantra_fit::population_prior::PopulationPriorDocument,
     start: &ExecutableModelPlan,
@@ -85,7 +110,7 @@ pub(crate) fn sample_replicate(
     run_id: Option<&str>,
     replicate: usize,
 ) -> (PosteriorSampleLedger, Option<PosteriorSampleResult>) {
-    let seed = replicate_seed(rules.seed, run_id, replicate);
+    let seed = replicate_seed(rules.seed, run_id, replicate, sampler);
     let config = FitConfig {
         population_objective: mantra_fit::PopulationObjective::BayesianJointContinuous,
         population_prior: Some(Box::new(prior.clone())),
@@ -95,7 +120,7 @@ pub(crate) fn sample_replicate(
         }),
         ..FitConfig::default()
     };
-    match fit_posterior_sampling(OptimizerKind::Nuts, start, population, policy, &config) {
+    match fit_posterior_sampling(sampler.optimizer(), start, population, policy, &config) {
         Ok(result) => (ledger_of(&result, seed), Some(result)),
         Err(error) => (
             PosteriorSampleLedger {
@@ -154,7 +179,10 @@ fn median(mut values: Vec<f64>) -> Option<f64> {
     .expect("a non-empty sample"))
 }
 
-pub(crate) fn summarize(ledgers: &[Option<PosteriorSampleLedger>]) -> PosteriorStudySummary {
+pub(crate) fn summarize(
+    sampler: PosteriorSampler,
+    ledgers: &[Option<PosteriorSampleLedger>],
+) -> PosteriorStudySummary {
     let sampled: Vec<&PosteriorSampleLedger> = ledgers
         .iter()
         .flatten()
@@ -162,8 +190,8 @@ pub(crate) fn summarize(ledgers: &[Option<PosteriorSampleLedger>]) -> PosteriorS
         .collect();
     let qualified = sampled.iter().filter(|l| l.qualified).count();
     PosteriorStudySummary {
-        sampler: "nuts".into(),
-        objective: "BayesianJointContinuous".into(),
+        sampler: sampler.name().into(),
+        objective: POSTERIOR_SAMPLING_OBJECTIVE.into(),
         requested: ledgers.len(),
         qualified,
         not_qualified: sampled.len() - qualified,

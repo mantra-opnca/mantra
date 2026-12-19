@@ -12,11 +12,12 @@ whose posterior Stan samples from a separately written program
 * `minimal`: 3 subjects at one time each, a failure path for the local approximation.
 
 On each: the MAP fit's `posterior_local` (the local Gaussian a design decision reads), MANTRA's
-NUTS and Stan's NUTS. Natural contrasts are compared, not only chart coordinates: CL, V, the
+NUTS, MANTRA's Metropolis-Gibbs and Stan's NUTS. Natural contrasts are compared, not only chart coordinates: CL, V, the
 half-life `ln 2 V / CL`, the AUC of the dose `D / CL`, and the exceedance `P(CL > 1.25 x 4)`.
 
-* MANTRA's NUTS against Stan: each contrast's mean and SD differ by under 4 combined MCSEs
-  (the criterion).
+* Each MANTRA sampler against Stan: each contrast's mean and SD differ by under 4 combined MCSEs
+  (the criterion). Metropolis-Gibbs keeps 4000 transitions per chain to NUTS's 1000, as
+  `validation/posterior_stan/` does.
 * The local Gaussian against Stan: its error in posterior SDs and its SD ratio are reported, the
   approximation's support stated, never gated; where the MAP or `posterior_local` fails, the
   failure is the record.
@@ -43,6 +44,8 @@ import posterior_stan as ps  # noqa: E402
 
 STAN_FILE = "validation/posterior_stan/fixtures/iv_bolus.stan"
 CHAINS, WARMUP, DRAWS = 4, 1000, 1000
+# Kept transitions per chain of each MANTRA sampler (posterior_stan.py's arms).
+SAMPLERS = {"nuts": DRAWS, "metropolis-gibbs": 4000}
 GAUSSIAN_DRAWS = 40000
 CRITERION_Z = 4.0
 EXCEEDANCE = 1.25 * 4.0
@@ -120,17 +123,17 @@ def run_map(binary, model, work):
             "cov": cov[np.ix_(k, k)].tolist()}
 
 
-def run_nuts(binary, model, work, seed):
-    rules = {"seed": seed, "chains": CHAINS, "warmup": WARMUP, "draws": DRAWS, "start": {"kind": "prior"}}
-    (work / "rules.json").write_text(json.dumps(rules))
-    out = subprocess.run([binary, "fit", str(model), str(work / "events.json"), "--optimizer", "nuts",
+def run_sampler(binary, model, work, seed, sampler):
+    rules = {"seed": seed, "chains": CHAINS, "warmup": WARMUP, "draws": SAMPLERS[sampler], "start": {"kind": "prior"}}
+    (work / f"rules-{sampler}.json").write_text(json.dumps(rules))
+    out = subprocess.run([binary, "fit", str(model), str(work / "events.json"), "--optimizer", sampler,
                           "--population-objective", "bayesian-joint-continuous", "--population-prior",
-                          str(work / "prior.json"), "--sampling-request", str(work / "rules.json"), "--bundle",
-                          str(work / "nuts"), "--threads", "1"], capture_output=True, text=True)
+                          str(work / "prior.json"), "--sampling-request", str(work / f"rules-{sampler}.json"),
+                          "--bundle", str(work / sampler), "--threads", "1"], capture_output=True, text=True)
     if out.returncode != 0:
         return {"failed": (out.stderr.strip().splitlines() or ["no message"])[-1]}, None
-    sample = json.loads((work / "nuts" / "stage-result.json").read_text())["payload"]["result"]
-    rows = [json.loads(line) for line in (work / "nuts" / "posterior-draws.ndjson").read_text().splitlines()[1:]]
+    sample = json.loads((work / sampler / "stage-result.json").read_text())["payload"]["result"]
+    rows = [json.loads(line) for line in (work / sampler / "posterior-draws.ndjson").read_text().splitlines()[1:]]
     chart = np.array([[r["population"] for r in rows if r["chain"] == c] for c in range(CHAINS)])
     meta = {"qualified": sample["qualification"]["qualified"], "reasons": sample["qualification"].get("reasons", []),
             "divergences": sample["counts"].get("divergences", 0)}
@@ -147,7 +150,11 @@ def main():
     model = root / sbc.MODEL
     stan_env = Path(os.environ.get("MANTRA_STAN_ENV", Path.home() / ".mantra-envs/stan"))
     scratch = Path(tempfile.mkdtemp(prefix="bayesian-design-stan-"))
-    report = {"scenarios": {}, "criterion": f"|difference| < {CRITERION_Z} combined MCSE (NUTS against Stan)"}
+    cmdstan = sorted((stan_env / "cmdstan").glob("cmdstan-*"))
+    if not (stan_env / "bin/python").exists() or not cmdstan:
+        sys.exit(f"this study needs cmdstanpy and CmdStan in {stan_env} (set MANTRA_STAN_ENV)")
+    report = {"scenarios": {}, "samplers": SAMPLERS,
+              "criterion": f"|difference| < {CRITERION_Z} combined MCSE (each MANTRA sampler against Stan's NUTS)"}
     fits, local = [], {}
     for name in SCENARIOS:
         times, y = generate(name)
@@ -157,8 +164,8 @@ def main():
         (work / "prior.json").write_text(json.dumps(sbc.prior("mode")))
         started = time.time()
         local[name] = {"map": run_map(binary, model, work)}
-        meta, chart = run_nuts(binary, model, work, 20_000 + SCENARIOS[name]["seed"])
-        local[name]["nuts_meta"], local[name]["nuts_chart"] = meta, chart
+        local[name]["samples"] = {sampler: run_sampler(binary, model, work, 20_000 + SCENARIOS[name]["seed"], sampler)
+                                  for sampler in SAMPLERS}
         local[name]["seconds"] = time.time() - started
         data = {"N": y.shape[0], "T": len(times), "times": times.tolist(), "dose": sbc.DOSE, "y": y.tolist(),
                 "mu": [m for m, _ in sbc.LOGNORMAL.values()], "sd": [s for _, s in sbc.LOGNORMAL.values()],
@@ -176,7 +183,7 @@ def main():
                                   "points": []}))
     out = scratch / "stan-out.json"
     subprocess.run([str(stan_env / "bin/python"), str(HERE / "posterior_stan_cmdstan.py"), str(config), str(out)],
-                   check=True)
+                   check=True, env={**os.environ, "CMDSTAN": str(cmdstan[-1])})
     stan = json.loads(out.read_text())
     report["versions"] = stan["versions"]
     gates = []
@@ -192,18 +199,20 @@ def main():
         stan_c = contrasts(stan_chart[..., 0], stan_chart[..., 1])
         record["stan"] = {"divergences": sum(c["divergences"] for c in s["chains"]),
                           "summary": {k: chain_summary(v) for k, v in stan_c.items()}}
-        meta, chart = local[name]["nuts_meta"], local[name]["nuts_chart"]
-        record["mantra_nuts"] = meta
-        if chart is not None:
-            nuts_c = contrasts(chart[..., 0], chart[..., 1])
-            record["mantra_nuts"]["summary"] = {k: chain_summary(v) for k, v in nuts_c.items()}
+        record["mantra"] = {}
+        for sampler, (meta, chart) in local[name]["samples"].items():
+            record["mantra"][sampler] = meta
+            if chart is None:
+                continue
+            sampled = contrasts(chart[..., 0], chart[..., 1])
+            meta["summary"] = {k: chain_summary(v) for k, v in sampled.items()}
             for k in CONTRASTS:
-                a, b = record["mantra_nuts"]["summary"][k], record["stan"]["summary"][k]
+                a, b = meta["summary"][k], record["stan"]["summary"][k]
                 for stat in ("mean", "sd"):
                     se = math.hypot(a[f"mcse_{stat}"], b[f"mcse_{stat}"])
                     z = (a[stat] - b[stat]) / se if se > 0 else 0.0
-                    gates.append({"scenario": name, "contrast": k, "statistic": stat, "z": z,
-                                  "passed": abs(z) < CRITERION_Z})
+                    gates.append({"scenario": name, "sampler": sampler, "contrast": k, "statistic": stat,
+                                  "z": z, "passed": abs(z) < CRITERION_Z})
         m = local[name]["map"]
         record["local_gaussian"] = m
         if "failed" not in m:

@@ -1771,14 +1771,27 @@
  "sampled": {
   "replicates": 4,
   "sampling": {
-   "chains": 4,
-   "warmup": 500,
-   "draws": 500,
-   "seed": 383,
-   "qualification": {
-    "maximum_r_hat": 1.01,
-    "minimum_ess_per_chain": 100.0,
-    "maximum_divergences": 0
+   "nuts": {
+    "chains": 4,
+    "warmup": 500,
+    "draws": 500,
+    "seed": 383,
+    "qualification": {
+     "maximum_r_hat": 1.01,
+     "minimum_ess_per_chain": 100.0,
+     "maximum_divergences": 0
+    }
+   },
+   "metropolis-gibbs": {
+    "chains": 4,
+    "warmup": 10000,
+    "draws": 10000,
+    "seed": 383,
+    "qualification": {
+     "maximum_r_hat": 1.01,
+     "minimum_ess_per_chain": 100.0,
+     "maximum_divergences": 0
+    }
    }
   },
   "cells": [
@@ -1806,8 +1819,8 @@
       "covariance_failed": 0,
       "boundary_or_runaway": 0
      },
-     "wall_seconds": 0.13044120790436864,
-     "runtime_max_rss_bytes": 43974656,
+     "wall_seconds": 0.03993287496268749,
+     "runtime_max_rss_bytes": 44859392,
      "report_digest": "e797388b3f2757465e4a54bec6f9888fe26acfabad05c53764ed47595357b3d1",
      "parameters": [
       {
@@ -1901,50 +1914,61 @@
      ]
     },
     "sampled": {
-     "fixture": "rare_disease",
-     "id": "rare_n12_balanced_beta0_sampled",
-     "why": "recruitment limit x subgroup imbalance",
-     "factors": {
-      "n": 12,
-      "carriers": 6,
-      "beta_g": 0.0,
-      "policy": "retained",
-      "target_prior": "weak",
-      "v_prior_mean": 35.0
-     },
-     "denominators": {
-      "requested": 4,
-      "converged": 4,
-      "not_converged": 0,
-      "fit_errors": 0,
-      "simulation_failures": 0,
-      "covariance_succeeded": 4,
-      "covariance_failed": 0,
-      "boundary_or_runaway": 0
-     },
-     "wall_seconds": 10.885084917070344,
-     "runtime_max_rss_bytes": 57262080,
-     "report_digest": "e3ac7475d4ec019e924209781cffb05f7cb750993d1b03f6458628d173a59471",
-     "parameters": [
-      {
-       "parameter": "log_CL",
-       "bias": 0.044468941659528693,
-       "rmse": 0.08375797456317288,
-       "fit_coverage": 1.0,
-       "interval_width": 0.3799200999802474,
-       "mean_posterior_sd": 0.09692017378304109,
-       "predicted_sd": 0.09300720241357138
+     "nuts": {
+      "fixture": "rare_disease",
+      "id": "rare_n12_balanced_beta0_nuts",
+      "why": "recruitment limit x subgroup imbalance",
+      "factors": {
+       "n": 12,
+       "carriers": 6,
+       "beta_g": 0.0,
+       "policy": "retained",
+       "target_prior": "weak",
+       "v_prior_mean": 35.0
       },
-      {
-       "parameter": "log_V",
-       "bias": -0.008091835497082478,
-       "rmse": 0.026296106143767876,
-       "fit_coverage": 1.0,
-       "interval_width": 0.27855871696962037,
-       "mean_posterior_sd": 0.07106220297078314,
-       "predicted_sd": 0.06556190565648604
+      "denominators": {
+       "requested": 4,
+       "converged": 4,
+       "not_converged": 0,
+       "fit_errors": 0,
+       "simulation_failures": 0,
+       "covariance_succeeded": 4,
+       "covariance_failed": 0,
+       "boundary_or_runaway": 0
       },
-      {
+      "wall_seconds": 5.567143875174224,
+      "runtime_max_rss_bytes": 59719680,
+      "report_digest": "af3d46e9a9b47ae87df5d811f72082f5729897210afc1aab46d8963eaf84758a",
+      "parameters": [
+       {
+        "parameter": "log_CL",
+        "bias": 0.044468941659528693,
+        "rmse": 0.08375797456317288,
+        "fit_coverage": 1.0,
+        "interval_width": 0.3799200999802474,
+        "mean_posterior_sd": 0.09692017378304109,
+        "predicted_sd": 0.09300720241357138
+       },
+       {
+        "parameter": "log_V",
+        "bias": -0.008091835497082478,
+        "rmse": 0.026296106143767876,
+        "fit_coverage": 1.0,
+        "interval_width": 0.27855871696962037,
+        "mean_posterior_sd": 0.07106220297078314,
+        "predicted_sd": 0.06556190565648604
+       },
+       {
+        "parameter": "BETA_G",
+        "bias": -0.011646753573440635,
+        "rmse": 0.08274030719876053,
+        "fit_coverage": 1.0,
+        "interval_width": 0.6234007860764486,
+        "mean_posterior_sd": 0.15903373505680576,
+        "predicted_sd": 0.1468111937743967
+       }
+      ],
+      "target": {
        "parameter": "BETA_G",
        "bias": -0.011646753573440635,
        "rmse": 0.08274030719876053,
@@ -1952,79 +1976,196 @@
        "interval_width": 0.6234007860764486,
        "mean_posterior_sd": 0.15903373505680576,
        "predicted_sd": 0.1468111937743967
-      }
-     ],
-     "target": {
-      "parameter": "BETA_G",
-      "bias": -0.011646753573440635,
-      "rmse": 0.08274030719876053,
-      "fit_coverage": 1.0,
-      "interval_width": 0.6234007860764486,
-      "mean_posterior_sd": 0.15903373505680576,
-      "predicted_sd": 0.1468111937743967
-     },
-     "decision": {
-      "id": "beta_g_beyond_0.223144",
-      "target": "the chart coordinate BETA_G",
-      "approximation": "BayesianJointContinuous draws by nuts, qualified samples only",
-      "truth": "fixed",
-      "counts": {
-       "requested": 4,
-       "act": 0,
-       "no_act": 3,
-       "unresolved": 0,
-       "no_posterior": 1,
-       "condition_true": 0,
-       "condition_false": 4,
-       "act_given_condition_true": 0,
-       "act_given_condition_false": 0
       },
-      "rates": [
-       {
-        "name": "false_action_rate",
-        "successes": 0,
-        "trials": 4,
-        "rate": 0.0,
-        "interval": {
-         "method": "clopper_pearson",
-         "level": 0.95,
-         "lower": 0.0,
-         "upper": 0.6023646356164742
+      "decision": {
+       "id": "beta_g_beyond_0.223144",
+       "target": "the chart coordinate BETA_G",
+       "approximation": "BayesianJointContinuous draws by nuts, qualified samples only",
+       "truth": "fixed",
+       "counts": {
+        "requested": 4,
+        "act": 0,
+        "no_act": 3,
+        "unresolved": 0,
+        "no_posterior": 1,
+        "condition_true": 0,
+        "condition_false": 4,
+        "act_given_condition_true": 0,
+        "act_given_condition_false": 0
+       },
+       "rates": [
+        {
+         "name": "false_action_rate",
+         "successes": 0,
+         "trials": 4,
+         "rate": 0.0,
+         "interval": {
+          "method": "clopper_pearson",
+          "level": 0.95,
+          "lower": 0.0,
+          "upper": 0.6023646356164742
+         }
         }
+       ]
+      },
+      "posterior_study": {
+       "sampler": "nuts",
+       "objective": "BayesianJointContinuous",
+       "requested": 4,
+       "qualified": 3,
+       "not_qualified": 1,
+       "failed": 0,
+       "divergences": 0,
+       "median_max_r_hat": 1.007342341317265,
+       "median_min_ess_bulk": 657.4905517365729
+      },
+      "prior_split": [],
+      "prior_share_trace": 2.830670088512944,
+      "criterion_data_only": 26.771245505163012,
+      "criterion_with_prior": 31.413400561552788,
+      "strata": [
+       {
+        "stratum": "noncarrier",
+        "n": 4,
+        "bias_log": 0.044468941659528693,
+        "rmse_log": 0.08375797456317288,
+        "mean_dosing_loss": 0.07270322244743893
+       },
+       {
+        "stratum": "carrier",
+        "n": 4,
+        "bias_log": 0.032822188086088,
+        "rmse_log": 0.1561934307143718,
+        "mean_dosing_loss": 0.15602192723960384
        }
       ]
      },
-     "posterior_study": {
-      "sampler": "nuts",
-      "objective": "BayesianJointContinuous",
-      "requested": 4,
-      "qualified": 3,
-      "not_qualified": 1,
-      "failed": 0,
-      "divergences": 0,
-      "median_max_r_hat": 1.007342341317265,
-      "median_min_ess_bulk": 657.4905517365729
-     },
-     "prior_split": [],
-     "prior_share_trace": 2.830670088512944,
-     "criterion_data_only": 26.771245505163012,
-     "criterion_with_prior": 31.413400561552788,
-     "strata": [
-      {
-       "stratum": "noncarrier",
-       "n": 4,
-       "bias_log": 0.044468941659528693,
-       "rmse_log": 0.08375797456317288,
-       "mean_dosing_loss": 0.07270322244743893
+     "metropolis-gibbs": {
+      "fixture": "rare_disease",
+      "id": "rare_n12_balanced_beta0_metropolis-gibbs",
+      "why": "recruitment limit x subgroup imbalance",
+      "factors": {
+       "n": 12,
+       "carriers": 6,
+       "beta_g": 0.0,
+       "policy": "retained",
+       "target_prior": "weak",
+       "v_prior_mean": 35.0
       },
-      {
-       "stratum": "carrier",
-       "n": 4,
-       "bias_log": 0.032822188086088,
-       "rmse_log": 0.1561934307143718,
-       "mean_dosing_loss": 0.15602192723960384
-      }
-     ]
+      "denominators": {
+       "requested": 4,
+       "converged": 4,
+       "not_converged": 0,
+       "fit_errors": 0,
+       "simulation_failures": 0,
+       "covariance_succeeded": 4,
+       "covariance_failed": 0,
+       "boundary_or_runaway": 0
+      },
+      "wall_seconds": 8.930521624861285,
+      "runtime_max_rss_bytes": 175177728,
+      "report_digest": "ded95e61038ad6b39bed9759ad7995610cab2d8aad339ffe37badf78e4cbc93e",
+      "parameters": [
+       {
+        "parameter": "log_CL",
+        "bias": 0.044468941659528693,
+        "rmse": 0.08375797456317288,
+        "fit_coverage": 1.0,
+        "interval_width": 0.3799200999802474,
+        "mean_posterior_sd": 0.09692017378304109,
+        "predicted_sd": 0.09300720241357138
+       },
+       {
+        "parameter": "log_V",
+        "bias": -0.008091835497082478,
+        "rmse": 0.026296106143767876,
+        "fit_coverage": 1.0,
+        "interval_width": 0.27855871696962037,
+        "mean_posterior_sd": 0.07106220297078314,
+        "predicted_sd": 0.06556190565648604
+       },
+       {
+        "parameter": "BETA_G",
+        "bias": -0.011646753573440635,
+        "rmse": 0.08274030719876053,
+        "fit_coverage": 1.0,
+        "interval_width": 0.6234007860764486,
+        "mean_posterior_sd": 0.15903373505680576,
+        "predicted_sd": 0.1468111937743967
+       }
+      ],
+      "target": {
+       "parameter": "BETA_G",
+       "bias": -0.011646753573440635,
+       "rmse": 0.08274030719876053,
+       "fit_coverage": 1.0,
+       "interval_width": 0.6234007860764486,
+       "mean_posterior_sd": 0.15903373505680576,
+       "predicted_sd": 0.1468111937743967
+      },
+      "decision": {
+       "id": "beta_g_beyond_0.223144",
+       "target": "the chart coordinate BETA_G",
+       "approximation": "BayesianJointContinuous draws by metropolis-gibbs, qualified samples only",
+       "truth": "fixed",
+       "counts": {
+        "requested": 4,
+        "act": 0,
+        "no_act": 4,
+        "unresolved": 0,
+        "no_posterior": 0,
+        "condition_true": 0,
+        "condition_false": 4,
+        "act_given_condition_true": 0,
+        "act_given_condition_false": 0
+       },
+       "rates": [
+        {
+         "name": "false_action_rate",
+         "successes": 0,
+         "trials": 4,
+         "rate": 0.0,
+         "interval": {
+          "method": "clopper_pearson",
+          "level": 0.95,
+          "lower": 0.0,
+          "upper": 0.6023646356164742
+         }
+        }
+       ]
+      },
+      "posterior_study": {
+       "sampler": "metropolis-gibbs",
+       "objective": "BayesianJointContinuous",
+       "requested": 4,
+       "qualified": 4,
+       "not_qualified": 0,
+       "failed": 0,
+       "divergences": 0,
+       "median_max_r_hat": 1.0009723614409278,
+       "median_min_ess_bulk": 2510.960795343809
+      },
+      "prior_split": [],
+      "prior_share_trace": 2.830670088512944,
+      "criterion_data_only": 26.771245505163012,
+      "criterion_with_prior": 31.413400561552788,
+      "strata": [
+       {
+        "stratum": "noncarrier",
+        "n": 4,
+        "bias_log": 0.044468941659528693,
+        "rmse_log": 0.08375797456317288,
+        "mean_dosing_loss": 0.07270322244743893
+       },
+       {
+        "stratum": "carrier",
+        "n": 4,
+        "bias_log": 0.032822188086088,
+        "rmse_log": 0.1561934307143718,
+        "mean_dosing_loss": 0.15602192723960384
+       }
+      ]
+     }
     }
    }
   ]
@@ -2033,7 +2174,7 @@
   "runs": [
    {
     "cell": "ped_variance_boundary_age0.2",
-    "sampled": false,
+    "sampler": null,
     "max_iterations": 200,
     "replicates": 8,
     "digests": {
@@ -2047,7 +2188,7 @@
    },
    {
     "cell": "rare_n6_imbalanced_beta0",
-    "sampled": false,
+    "sampler": null,
     "max_iterations": 200,
     "replicates": 8,
     "digests": {
@@ -2061,21 +2202,35 @@
    },
    {
     "cell": "rare_n12_balanced_beta0.405",
-    "sampled": true,
+    "sampler": "nuts",
     "max_iterations": 200,
     "replicates": 3,
     "digests": {
-     "1": "f5f3e9fa1d3d594968dfdd6e9e435742aa3484e78e6f9c2d7913c42e2c4ccc95",
-     "2": "f5f3e9fa1d3d594968dfdd6e9e435742aa3484e78e6f9c2d7913c42e2c4ccc95",
-     "8": "f5f3e9fa1d3d594968dfdd6e9e435742aa3484e78e6f9c2d7913c42e2c4ccc95"
+     "1": "151736ff8d2b2324f14d368ad599cd41c974585283f8633a6b369fb404020196",
+     "2": "151736ff8d2b2324f14d368ad599cd41c974585283f8633a6b369fb404020196",
+     "8": "151736ff8d2b2324f14d368ad599cd41c974585283f8633a6b369fb404020196"
     },
     "no_posterior": 1,
     "failed_replicates": 0,
     "equal": true
    },
    {
+    "cell": "rare_n12_balanced_beta0.405",
+    "sampler": "metropolis-gibbs",
+    "max_iterations": 200,
+    "replicates": 3,
+    "digests": {
+     "1": "42628e2c09a1da610fbe1200539a876fad122e26ea86974f2c9e50d0e6fad1e5",
+     "2": "42628e2c09a1da610fbe1200539a876fad122e26ea86974f2c9e50d0e6fad1e5",
+     "8": "42628e2c09a1da610fbe1200539a876fad122e26ea86974f2c9e50d0e6fad1e5"
+    },
+    "no_posterior": 0,
+    "failed_replicates": 0,
+    "equal": true
+   },
+   {
     "cell": "ped_rich_12_broad_age0.2",
-    "sampled": false,
+    "sampler": null,
     "max_iterations": 3,
     "replicates": 8,
     "digests": {
@@ -2089,6 +2244,6 @@
    }
   ]
  },
- "head": "e849e4d9d1259805c71ee268c7a80413aa5e2c14",
+ "head": "683d579f927feabd7b6999ff16d35321ebc0ee45",
  "working_tree_dirty": true
 }

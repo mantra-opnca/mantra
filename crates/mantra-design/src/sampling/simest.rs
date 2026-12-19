@@ -279,7 +279,16 @@ pub(crate) fn simulate_and_estimate(
     };
     // A fixed-design posterior study samples the analysis prior's posterior.
     let sampling = match (&spec.posterior_sampling, analysis_prior) {
-        (None, _) => None,
+        (None, _) => {
+            if let Some(sampler) = spec.posterior_sampler {
+                return Err(MantraError::Validation(format!(
+                    "simulation_estimation.posterior_sampler `{}` names the sampler of a posterior \
+                     study; declare its rules in posterior_sampling",
+                    sampler.name()
+                )));
+            }
+            None
+        }
         (Some(_), None) => {
             return Err(MantraError::Unsupported(
                 "a posterior study samples the posterior under the analysis prior; declare the \
@@ -288,7 +297,15 @@ pub(crate) fn simulate_and_estimate(
             ))
         }
         (Some(rules), Some(prior)) => {
-            rules.validate_for("nuts")?;
+            // The sampler is declared, never defaulted: the two samplers' samples differ.
+            let sampler = spec.posterior_sampler.ok_or_else(|| {
+                MantraError::Validation(
+                    "simulation_estimation.posterior_sampling needs posterior_sampler, `nuts` or \
+                     `metropolis-gibbs`: a posterior study's sampler is declared, never defaulted"
+                        .into(),
+                )
+            })?;
+            rules.validate_for(sampler.name())?;
             // The sampler's target refuses what every replicate would (a coordinate no factor
             // covers: a sampler has no default density), so it is built once before any.
             if let Some(first) = designs.first() {
@@ -301,12 +318,12 @@ pub(crate) fn simulate_and_estimate(
                     "a fixed-design posterior study",
                 )?;
             }
-            Some((rules, prior))
+            Some((sampler, rules, prior))
         }
     };
     let decision = decision.map(|mut d| {
-        if sampling.is_some() {
-            d.approximation = super::posterior_study::SAMPLED_POSTERIOR_APPROXIMATION;
+        if let Some((sampler, _, _)) = sampling {
+            d.approximation = super::posterior_study::sampled_posterior_approximation(sampler);
         }
         d
     });
@@ -584,8 +601,9 @@ pub(crate) fn simulate_and_estimate(
                             (CovarianceStatus::NotAttempted, None, None)
                         };
                         // The posterior study samples from the replicate's MAP.
-                        let sampled = sampling.map(|(rules, prior)| {
+                        let sampled = sampling.map(|(sampler, rules, prior)| {
                             super::posterior_study::sample_replicate(
+                                sampler,
                                 rules,
                                 prior,
                                 &fitted,
@@ -785,8 +803,9 @@ pub(crate) fn simulate_and_estimate(
                 .collect();
             d.summarize(&decisions, generating.is_some())
         });
-        let posterior_study = sampling.map(|_| {
+        let posterior_study = sampling.map(|(sampler, _, _)| {
             super::posterior_study::summarize(
+                sampler,
                 &outcomes
                     .iter()
                     .map(|o| o.posterior_sample.clone())

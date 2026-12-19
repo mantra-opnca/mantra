@@ -10,10 +10,10 @@ Sections (`validation/bayesian_design/README.md`):
    every cell in the full tier at 1000 replicates, a subset at 6 in the smoke tier.
 3. Design ranking against prior strength: Ds for the target at every base pediatric design under
    weak and strong priors, and the pairs whose order changes.
-4. Fixed-design posterior studies (`nuts`) on chosen cells beside the local Gaussian's decision
-   (full tier; 100 replicates).
-5. Reproducibility: one cell with failing replicates and one sampled cell at 1, 2 and 8 threads,
-   their reports equal bit for bit once timings are taken out.
+4. Fixed-design posterior studies on chosen cells, each by `nuts` and by `metropolis-gibbs` on the
+   same replicates, beside the local Gaussian's decision (full tier; 100 replicates).
+5. Reproducibility: cells with failing replicates and a sampled cell under each sampler at 1, 2
+   and 8 threads, their reports equal bit for bit once timings are taken out.
 
 The nonlinear reference against Stan is `bayesian_design_stan.py`, on demand.
 """
@@ -50,8 +50,15 @@ SEED = 383
 SECTIONS = set(args.only or ["oracle", "matrices", "ranking", "sampled", "invariance"])
 SMOKE_CELLS = {"ped_rich_12_broad_age0.2", "ped_sparse_12_narrow_age0", "ped_weight_deviation_+0.15",
                "rare_n12_balanced_beta0.405", "sub_deviation_low_d0.336", "sub_no_deviation_high_d0.336"}
-SAMPLING = {"chains": 4, "warmup": 500, "draws": 500, "seed": 383,
-            "qualification": {"maximum_r_hat": 1.01, "minimum_ess_per_chain": 100.0, "maximum_divergences": 0}}
+QUALIFICATION = {"maximum_r_hat": 1.01, "minimum_ess_per_chain": 100.0, "maximum_divergences": 0}
+SAMPLING = {"chains": 4, "warmup": 500, "draws": 500, "seed": 383, "qualification": QUALIFICATION}
+# Metropolis-within-Gibbs mixes more slowly per transition: the same qualification rule over twenty
+# times the transitions. On the pediatric cells' correlated coefficients even that does not qualify
+# (about 40000 per chain would), and the study's denominators say so.
+MG_DRAWS = 10000
+SAMPLING_METROPOLIS_GIBBS = {"chains": 4, "warmup": MG_DRAWS, "draws": MG_DRAWS, "seed": 383,
+                             "qualification": QUALIFICATION}
+SAMPLERS = {"nuts": SAMPLING, "metropolis-gibbs": SAMPLING_METROPOLIS_GIBBS}
 SAMPLED_CELLS = ["rare_n12_balanced_beta0", "rare_n12_balanced_beta0.405", "ped_rich_12_broad_age0",
                  "ped_rich_12_broad_age0.2"]
 
@@ -136,11 +143,14 @@ def section_sampled(cells):
     for cid in chosen:
         cell = by_id[cid]
         local, _ = mx.run_cell(MANTRA, WORK, cell, SAMPLED_REPLICATES, SEED)
-        sampled_cell = dict(cell, id=cid + "_sampled")
-        sampled, _ = mx.run_cell(MANTRA, WORK, sampled_cell, SAMPLED_REPLICATES, SEED, sampling=SAMPLING)
-        print(f"sampled {cid}: {sampled.get('wall_seconds', 0):.1f} s", flush=True)
-        records.append({"cell": cid, "local": local, "sampled": sampled})
-    return {"replicates": SAMPLED_REPLICATES, "sampling": SAMPLING, "cells": records}
+        by_sampler = {}
+        for sampler, rules in SAMPLERS.items():
+            sampled_cell = dict(cell, id=f"{cid}_{sampler}")
+            sampled, _ = mx.run_cell(MANTRA, WORK, sampled_cell, SAMPLED_REPLICATES, SEED, sampling=(sampler, rules))
+            print(f"sampled {cid} by {sampler}: {sampled.get('wall_seconds', 0):.1f} s", flush=True)
+            by_sampler[sampler] = sampled
+        records.append({"cell": cid, "local": local, "sampled": by_sampler})
+    return {"replicates": SAMPLED_REPLICATES, "sampling": SAMPLERS, "cells": records}
 
 
 def section_invariance(cells):
@@ -149,20 +159,24 @@ def section_invariance(cells):
     # The last run caps every fit at three iterations: replicates that stop short, and decisions with
     # no posterior, must be the same failures at every thread count.
     for cid, sampling, iterations in (("ped_variance_boundary_age0.2", None, 200), ("rare_n6_imbalanced_beta0", None, 200),
-                                      ("rare_n12_balanced_beta0.405", SAMPLING, 200),
+                                      ("rare_n12_balanced_beta0.405", ("nuts", SAMPLING), 200),
+                                      ("rare_n12_balanced_beta0.405",
+                                       ("metropolis-gibbs", SAMPLING_METROPOLIS_GIBBS), 200),
                                       ("ped_rich_12_broad_age0.2", None, 3)):
         replicates = 3 if sampling else (8 if SMOKE else 24)
         digests = {}
         failures = None
         for threads in (1, 2, 8):
-            record, _ = mx.run_cell(MANTRA, WORK, dict(by_id[cid], id=f"{cid}_i{iterations}_t{threads}"), replicates,
+            tag = f"_{sampling[0]}" if sampling else ""
+            record, _ = mx.run_cell(MANTRA, WORK, dict(by_id[cid], id=f"{cid}{tag}_i{iterations}_t{threads}"), replicates,
                                     SEED, threads=threads, sampling=sampling, max_iterations=iterations)
             if "error" in record:
                 raise SystemExit(f"{cid} at {threads} threads: {record['error']}")
             digests[threads] = record["report_digest"]
             d = record["denominators"]
             failures = d["requested"] - d["converged"]
-        runs.append({"cell": cid, "sampled": bool(sampling), "max_iterations": iterations, "replicates": replicates,
+        runs.append({"cell": cid, "sampler": sampling[0] if sampling else None, "max_iterations": iterations,
+                     "replicates": replicates,
                      "digests": digests, "no_posterior": (record.get("decision") or {}).get("counts", {}).get("no_posterior"),
                      "failed_replicates": failures, "equal": len(set(digests.values())) == 1})
     return {"runs": runs}

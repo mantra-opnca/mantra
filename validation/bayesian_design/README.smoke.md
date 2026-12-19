@@ -6,7 +6,8 @@ This layer is the evidence for issue #383's Milestones 1 and 2. It covers:
 - a declared `analysis_prior` in `mantra design-sampling`, whose criterion is taken of
   `Q = I_L + P_A`;
 - MAP replicates with `posterior_local` standard errors;
-- posterior decisions, read from the local Gaussian or from a qualified `nuts` sample;
+- posterior decisions, read from the local Gaussian or from a qualified sample by the declared
+  `nuts` or `metropolis-gibbs`;
 - the prior policies (`mantra prior policy`).
 
 The contracts are in `docs/experimental-design.md` ("Under an analysis prior") and
@@ -34,6 +35,8 @@ just on-demand bayesian-design-stan # the nonlinear reference against Stan (need
 |---|---:|
 | replicates per cell | 6 |
 | replicates per sampled cell | 4 |
+| nuts: chains x (warm-up + kept) transitions | 4 x (500 + 500) |
+| metropolis-gibbs: chains x (warm-up + kept) transitions | 4 x (10000 + 10000) |
 | cells run | 6 |
 | cells planned (pediatric, rare disease, subpopulation) | 40, 18, 14 |
 <!-- sizes:end -->
@@ -248,18 +251,25 @@ deviation, the shift has nowhere to go but bias. The decision acts where
 
 ## 4. Fixed-design posterior studies
 
-Each sampled cell is run twice on the same replicates:
+Each sampled cell is run three times on the same replicates:
 - once deciding from the local Gaussian at each MAP;
-- once deciding from a `nuts` sample of `BayesianJointContinuous` started at that MAP, scored only
-  when qualified.
+- once deciding from a `nuts` sample of `BayesianJointContinuous` started at that MAP;
+- once deciding from a `metropolis-gibbs` sample of the same posterior from the same MAP.
 
-The study's own ledger counts qualified, not qualified and failed samples. Both readings keep every
-replicate in their denominators, and their qualifications are separate.
+A sample is scored only when it is qualified, under one qualification rule for both samplers.
+Metropolis-Gibbs is given twenty times the transitions, because it mixes more slowly per
+transition. On the pediatric cells, the coefficients of weight and age are correlated in the
+posterior, and a coordinate-wise random walk does not qualify there even at that length. Those
+replicates have no posterior, and the denominators show it. Each
+study's own ledger counts qualified, not qualified and failed samples. Every reading keeps every
+replicate in its denominator, and the qualifications are separate.
 
 <!-- sampled:start -->
-| cell | local Gaussian: act/no act/unresolved/no posterior | sampled: the same | samples qualified/not/failed | divergences | median max R-hat | median min bulk ESS | wall s |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| rare_n12_balanced_beta0 | 0/4/0/0 | 0/3/0/1 | 3/1/0 | 0 | 1.007 | 657.5 | - |
+| cell | posterior read | act/no act/unresolved/no posterior | samples qualified/not/failed | divergences | median max R-hat | median min bulk ESS | wall s |
+|---|---|---:|---:|---:|---:|---:|---:|
+| rare_n12_balanced_beta0 | local Gaussian | 0/4/0/0 |  |  |  |  |  |
+| rare_n12_balanced_beta0 | nuts | 0/3/0/1 | 3/1/0 | 0 | 1.007 | 657.5 | - |
+| rare_n12_balanced_beta0 | metropolis-gibbs | 0/4/0/0 | 4/0/0 | 0 | 1.001 | 2511 | - |
 <!-- sampled:end -->
 
 ## 5. Reproducibility
@@ -268,7 +278,7 @@ Each run below is repeated at 1, 2 and 8 threads, and its report is compared onc
 removed. The runs are:
 - a cell near a variance boundary;
 - a six-subject cell;
-- a sampled cell;
+- a sampled cell under each sampler;
 - a cell whose fits are capped at three iterations, so that every replicate stops short and its
   decision has no posterior.
 
@@ -279,6 +289,7 @@ All are equal bit for bit, the failures included.
 |---|---:|---:|---:|---:|---|---|---|---|
 | ped_variance_boundary_age0.2 | 200 | 8 | 0 | 0 | ab6a52389d945f39 | ab6a52389d945f39 | ab6a52389d945f39 | yes |
 | rare_n6_imbalanced_beta0 | 200 | 8 | 0 | 0 | 816b11ee8a12fa23 | 816b11ee8a12fa23 | 816b11ee8a12fa23 | yes |
-| rare_n12_balanced_beta0.405 (sampled) | 200 | 3 | 0 | 1 | f5f3e9fa1d3d5949 | f5f3e9fa1d3d5949 | f5f3e9fa1d3d5949 | yes |
+| rare_n12_balanced_beta0.405 (nuts) | 200 | 3 | 0 | 1 | 151736ff8d2b2324 | 151736ff8d2b2324 | 151736ff8d2b2324 | yes |
+| rare_n12_balanced_beta0.405 (metropolis-gibbs) | 200 | 3 | 0 | 0 | 42628e2c09a1da61 | 42628e2c09a1da61 | 42628e2c09a1da61 | yes |
 | ped_rich_12_broad_age0.2 | 3 | 8 | 8 | 8 | 566900dbcbe12db2 | 566900dbcbe12db2 | 566900dbcbe12db2 | yes |
 <!-- invariance:end -->

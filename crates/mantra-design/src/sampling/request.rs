@@ -840,10 +840,38 @@ pub struct SimulationEstimationSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decision: Option<PosteriorDecisionSpec>,
     /// A fixed-design posterior study (issue #383): each replicate's posterior under the analysis
-    /// prior sampled by `nuts` under these rules, its seed derived per replicate from `seed`. A
-    /// declared decision then reads the qualified sample's draws, not the local Gaussian.
+    /// prior sampled by `posterior_sampler` under these rules, its seed derived per replicate from
+    /// `seed`. A declared decision then reads the qualified sample's draws, not the local Gaussian.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub posterior_sampling: Option<mantra_fit::PosteriorSamplingPolicy>,
+    /// The sampler of a posterior study, required with `posterior_sampling` and never defaulted:
+    /// `nuts` or `metropolis-gibbs` (`docs/posterior-sampling.md`). Each reads only its own
+    /// settings in the rules.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub posterior_sampler: Option<PosteriorSampler>,
+}
+
+/// A posterior study's sampler: one of the two samplers of `BayesianJointContinuous`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum PosteriorSampler {
+    #[serde(rename = "nuts")]
+    Nuts,
+    #[serde(rename = "metropolis-gibbs")]
+    MetropolisGibbs,
+}
+
+impl PosteriorSampler {
+    pub fn optimizer(self) -> mantra_fit::OptimizerKind {
+        match self {
+            Self::Nuts => mantra_fit::OptimizerKind::Nuts,
+            Self::MetropolisGibbs => mantra_fit::OptimizerKind::MetropolisGibbs,
+        }
+    }
+
+    /// The catalog's name, `nuts` or `metropolis-gibbs`.
+    pub fn name(self) -> &'static str {
+        self.optimizer().name()
+    }
 }
 
 /// A posterior decision on every replicate of a simulation-estimation study (issue #383,

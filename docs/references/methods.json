@@ -2480,10 +2480,14 @@
         {
           "command": "design-sampling",
           "request_field": "simulation_estimation.posterior_sampling"
+        },
+        {
+          "command": "design-sampling",
+          "request_field": "simulation_estimation.posterior_sampler"
         }
       ],
       "doc": "docs/experimental-design.md",
-      "variant": "Each replicate acts where P(|h - h0| > margin | y) > q, for a declared coordinate, covariate-profile contrast or typical-subject metric contrast h. The probability is read from posterior_local's fixed-effect Gaussian at the MAP on keyed draws, or, in a fixed-design posterior study, from the draws of a qualified nuts sample of BayesianJointContinuous started at that MAP. A draw whose target fails is an unknown and the probability an interval; unresolved within two Monte Carlo errors, and no posterior, stay in the denominator. Rates are named by the truth: power and false-action rate at a fixed truth, assurance under a generating prior. MANTRA's composition of its own providers.",
+      "variant": "Each replicate acts where P(|h - h0| > margin | y) > q, for a declared coordinate, covariate-profile contrast or typical-subject metric contrast h. The probability is read from posterior_local's fixed-effect Gaussian at the MAP on keyed draws, or, in a fixed-design posterior study, from the draws of a qualified sample by the declared nuts or metropolis-gibbs sampler of BayesianJointContinuous started at that MAP. A draw whose target fails is an unknown and the probability an interval; unresolved within two Monte Carlo errors, and no posterior, stay in the denominator. Rates are named by the truth: power and false-action rate at a fixed truth, assurance under a generating prior. MANTRA's composition of its own providers.",
       "credits": []
     },
     {

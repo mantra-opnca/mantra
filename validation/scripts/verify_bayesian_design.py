@@ -81,22 +81,29 @@ def verify_matrices(m, mode):
 
 def verify_sampled(s):
     for c in s["cells"]:
-        local, sampled = c["local"], c["sampled"]
+        local = c["local"]
         claim(local["decision"]["approximation"].startswith("local Gaussian"), f"{c['cell']}: the local reading is named")
-        claim(sampled["decision"]["approximation"].startswith("BayesianJointContinuous draws by nuts"),
-              f"{c['cell']}: the sampled reading is named")
         verify_decision(local, f"{c['cell']} (local)")
-        verify_decision(sampled, f"{c['cell']} (sampled)")
-        ps = sampled["posterior_study"]
-        claim(ps["qualified"] + ps["not_qualified"] + ps["failed"] == ps["requested"] == s["replicates"],
-              f"{c['cell']}: the ledger counts every replicate")
-        claim(sampled["decision"]["counts"]["no_posterior"] >= ps["not_qualified"] + ps["failed"],
-              f"{c['cell']}: an unqualified sample is never scored")
+        claim(set(c["sampled"]) == {"nuts", "metropolis-gibbs"}, f"{c['cell']}: sampled by both samplers")
+        for sampler, sampled in c["sampled"].items():
+            where = f"{c['cell']} ({sampler})"
+            claim(sampled["decision"]["approximation"].startswith(f"BayesianJointContinuous draws by {sampler},"),
+                  f"{where}: the sampled reading names its sampler")
+            verify_decision(sampled, where)
+            ps = sampled["posterior_study"]
+            claim(ps["sampler"] == sampler, f"{where}: the ledger names its sampler")
+            claim(ps["qualified"] + ps["not_qualified"] + ps["failed"] == ps["requested"] == s["replicates"],
+                  f"{where}: the ledger counts every replicate")
+            claim(sampled["decision"]["counts"]["no_posterior"] >= ps["not_qualified"] + ps["failed"],
+                  f"{where}: an unqualified sample is never scored")
 
 
 def verify_invariance(inv):
     for r in inv["runs"]:
-        claim(r["equal"] and len(set(r["digests"].values())) == 1, f"{r['cell']}: equal at 1, 2 and 8 threads")
+        claim(r["equal"] and len(set(r["digests"].values())) == 1,
+              f"{r['cell']} ({r.get('sampler')}): equal at 1, 2 and 8 threads")
+    claim({r.get("sampler") for r in inv["runs"]} >= {"nuts", "metropolis-gibbs"},
+          "a sampled cell is repeated under each sampler")
     capped = [r for r in inv["runs"] if r["max_iterations"] == 3]
     claim(len(capped) == 1, "one run caps its fits at three iterations")
     for r in capped:
@@ -109,8 +116,10 @@ def verify_stan(path):
         return
     s = json.loads(path.read_text())
     for gate in s["gates"]:
-        claim(gate["passed"], f"MANTRA NUTS against Stan: {gate['scenario']} {gate['contrast']} {gate['statistic']} "
-                              f"z = {gate['z']:.2f}")
+        claim(gate["passed"], f"MANTRA {gate['sampler']} against Stan: {gate['scenario']} {gate['contrast']} "
+                              f"{gate['statistic']} z = {gate['z']:.2f}")
+    claim({gate["sampler"] for gate in s["gates"]} == {"nuts", "metropolis-gibbs"},
+          "both MANTRA samplers are held to Stan")
 
 
 def main():

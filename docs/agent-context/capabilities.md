@@ -323,7 +323,7 @@ covariance; caller's degrees of freedom; events reuse refused) complete it. Issu
   recenter);
 - `structural_redundancies`;
 - prior-aware design (`analysis_prior`: `Q = I_L + P_A`, MAP replicates, posterior decisions,
-  fixed-design `nuts` studies);
+  fixed-design posterior studies by a declared `nuts` or `metropolis-gibbs`);
 - `map_objective_difference` in discrimination.
 
 Section 18 of `docs/population-priors.md` is the provider compatibility matrix.

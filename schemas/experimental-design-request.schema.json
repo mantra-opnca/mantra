@@ -3945,6 +3945,14 @@
       ],
       "type": "object"
     },
+    "PosteriorSampler": {
+      "description": "A posterior study's sampler: one of the two samplers of `BayesianJointContinuous`.",
+      "enum": [
+        "nuts",
+        "metropolis-gibbs"
+      ],
+      "type": "string"
+    },
     "PosteriorSamplingPolicy": {
       "additionalProperties": false,
       "description": "The declared rules of a posterior-sampling stage. Every field has a default, so a request may\nname only what it changes.",
@@ -5935,6 +5943,17 @@
           "default": "fixed_effects",
           "description": "Which parameters the recovery is reported for: the fixed effects (default) or every\npopulation coordinate."
         },
+        "posterior_sampler": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PosteriorSampler"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The sampler of a posterior study, required with `posterior_sampling` and never defaulted:\n`nuts` or `metropolis-gibbs` (`docs/posterior-sampling.md`). Each reads only its own\nsettings in the rules."
+        },
         "posterior_sampling": {
           "anyOf": [
             {
@@ -5944,7 +5963,7 @@
               "type": "null"
             }
           ],
-          "description": "A fixed-design posterior study (issue #383): each replicate's posterior under the analysis\nprior sampled by `nuts` under these rules, its seed derived per replicate from `seed`. A\ndeclared decision then reads the qualified sample's draws, not the local Gaussian."
+          "description": "A fixed-design posterior study (issue #383): each replicate's posterior under the analysis\nprior sampled by `posterior_sampler` under these rules, its seed derived per replicate from\n`seed`. A declared decision then reads the qualified sample's draws, not the local Gaussian."
         },
         "replicates": {
           "format": "uint",

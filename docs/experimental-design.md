@@ -282,9 +282,13 @@ that they are equal. Absent, nothing changes and nothing is reported.
     condition)) and `correct_decision_probability`.
 * **A fixed-design posterior study** (`simulation_estimation.posterior_sampling`, a
   `PosteriorSamplingPolicy`, needs `analysis_prior`) samples each replicate's posterior under the
-  analysis prior with `nuts` (`BayesianJointContinuous`, `docs/posterior-sampling.md`). The seed is
-  derived from the declared seed, the run and the replicate, so a replicate's chains are its own at
-  every thread count. The sampler's target is built once before any replicate, so a prior that
+  analysis prior (`BayesianJointContinuous`, `docs/posterior-sampling.md`) with the sampler that
+  `simulation_estimation.posterior_sampler` declares: `nuts` or `metropolis-gibbs`. The sampler is
+  required with the rules and never defaulted, and each reads only its own settings (`nuts` or
+  `metropolis_gibbs`), the other's refused by name. The study's summary and the decision's
+  approximation name the sampler. The seed is derived from the declared seed, the run, the
+  replicate and the sampler, so a replicate's chains are its own at every thread count, and the
+  two samplers never share a stream. The sampler's target is built once before any replicate, so a prior that
   leaves a coordinate without a density is refused by name and not once per replicate. Each
   replicate's `posterior_sample` ledger records:
   - the sample's qualification and its reasons;

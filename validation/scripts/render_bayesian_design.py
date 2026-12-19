@@ -105,26 +105,30 @@ def why_table(cells):
 
 
 def sampled_table(s, full):
+    def counts(record):
+        c = (record.get("decision") or {}).get("counts", {})
+        return f"{c.get('act', 0)}/{c.get('no_act', 0)}/{c.get('unresolved', 0)}/{c.get('no_posterior', 0)}"
+
     rows = []
     for c in s["cells"]:
-        local, sampled = c["local"], c["sampled"]
-        ps = sampled.get("posterior_study") or {}
-        lc = (local.get("decision") or {}).get("counts", {})
-        sc = (sampled.get("decision") or {}).get("counts", {})
-        rows.append([c["cell"], f"{lc.get('act', 0)}/{lc.get('no_act', 0)}/{lc.get('unresolved', 0)}/{lc.get('no_posterior', 0)}",
-                     f"{sc.get('act', 0)}/{sc.get('no_act', 0)}/{sc.get('unresolved', 0)}/{sc.get('no_posterior', 0)}",
-                     f"{ps.get('qualified', 0)}/{ps.get('not_qualified', 0)}/{ps.get('failed', 0)}",
-                     str(ps.get("divergences", 0)), g(ps.get("median_max_r_hat"), 4), g(ps.get("median_min_ess_bulk"), 4),
-                     g(sampled.get("wall_seconds"), 3) if full else "-"])
-    return table(["cell", "local Gaussian: act/no act/unresolved/no posterior", "sampled: the same",
-                  "samples qualified/not/failed", "divergences", "median max R-hat", "median min bulk ESS", "wall s"],
-                 ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
+        rows.append([c["cell"], "local Gaussian", counts(c["local"]), "", "", "", "", ""])
+        for sampler, sampled in c["sampled"].items():
+            ps = sampled.get("posterior_study") or {}
+            rows.append([c["cell"], sampler, counts(sampled),
+                         f"{ps.get('qualified', 0)}/{ps.get('not_qualified', 0)}/{ps.get('failed', 0)}",
+                         str(ps.get("divergences", 0)), g(ps.get("median_max_r_hat"), 4),
+                         g(ps.get("median_min_ess_bulk"), 4),
+                         g(sampled.get("wall_seconds"), 3) if full else "-"])
+    return table(["cell", "posterior read", "act/no act/unresolved/no posterior", "samples qualified/not/failed",
+                  "divergences", "median max R-hat", "median min bulk ESS", "wall s"],
+                 ["---", "---", "---:", "---:", "---:", "---:", "---:", "---:"], rows)
 
 
 def invariance_table(inv):
     return table(["cell", "max iterations", "replicates", "failed replicates", "no posterior", "1 thread", "2 threads",
                   "8 threads", "equal"], ["---", "---:", "---:", "---:", "---:", "---", "---", "---", "---"],
-                 [[r["cell"] + (" (sampled)" if r["sampled"] else ""), str(r["max_iterations"]), str(r["replicates"]),
+                 [[r["cell"] + (f" ({r['sampler']})" if r.get("sampler") else ""), str(r["max_iterations"]),
+                   str(r["replicates"]),
                    str(r["failed_replicates"]), str(r["no_posterior"]),
                    *(r["digests"][t][:16] for t in ("1", "2", "8")), "yes" if r["equal"] else "**no**"]
                   for r in inv["runs"]])
@@ -136,17 +140,23 @@ def stan_table(s):
         local = rec.get("local_gaussian", {})
         for k in ("CL", "V", "half_life", "auc", "p_cl_exceeds"):
             stan = rec.get("stan", {}).get("summary", {}).get(k)
-            nuts = rec.get("mantra_nuts", {}).get("summary", {}).get(k)
             if stan is None:
-                rows.append([name, k, "Stan failed", "", "", ""])
+                rows.append([name, k, "Stan failed", "", "", "", ""])
                 continue
+
+            def mantra(sampler):
+                meta = rec.get("mantra", {}).get(sampler, {})
+                x = meta.get("summary", {}).get(k)
+                return f"{g(x['mean'], 4)} ({g(x['sd'], 3)})" if x else meta.get("failed", "n/a")
+
             error = (local.get("error_in_posterior_sd") or {}).get(k)
             ratio = (local.get("sd_ratio") or {}).get(k)
-            rows.append([name, k, f"{g(stan['mean'], 4)} ({g(stan['sd'], 3)})",
-                         f"{g(nuts['mean'], 4)} ({g(nuts['sd'], 3)})" if nuts else rec.get("mantra_nuts", {}).get("failed", "n/a"),
+            rows.append([name, k, f"{g(stan['mean'], 4)} ({g(stan['sd'], 3)})", mantra("nuts"),
+                         mantra("metropolis-gibbs"),
                          g(error, 3) if error is not None else local.get("failed", "n/a"), g(ratio, 3)])
-    return table(["scenario", "contrast", "Stan mean (SD)", "MANTRA NUTS mean (SD)", "local Gaussian error (posterior SDs)",
-                  "local SD / Stan SD"], ["---", "---", "---:", "---:", "---:", "---:"], rows)
+    return table(["scenario", "contrast", "Stan mean (SD)", "MANTRA NUTS mean (SD)", "MANTRA Metropolis-Gibbs mean (SD)",
+                  "local Gaussian error (posterior SDs)", "local SD / Stan SD"],
+                 ["---", "---", "---:", "---:", "---:", "---:", "---:"], rows)
 
 
 def main():
@@ -172,6 +182,9 @@ def main():
         "sizes": table(["", "value"], ["---", "---:"], [
             ["replicates per cell", str(r["matrices"]["replicates"])],
             ["replicates per sampled cell", str(r["sampled"]["replicates"])],
+            *[[f"{sampler}: chains x (warm-up + kept) transitions",
+               f"{rules['chains']} x ({rules['warmup']} + {rules['draws']})"]
+              for sampler, rules in r["sampled"]["sampling"].items()],
             ["cells run", str(len(cells))],
             ["cells planned (pediatric, rare disease, subpopulation)",
              ", ".join(str(v) for v in r["cells_planned"].values())]]

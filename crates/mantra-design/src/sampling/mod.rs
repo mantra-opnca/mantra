@@ -36,7 +36,8 @@ pub use decision::{
     DECISION_RESOLUTION_MCSE, LOCAL_GAUSSIAN_APPROXIMATION,
 };
 pub use posterior_study::{
-    PosteriorSampleLedger, PosteriorStudySummary, SAMPLED_POSTERIOR_APPROXIMATION,
+    sampled_posterior_approximation, PosteriorSampleLedger, PosteriorStudySummary,
+    SAMPLED_POSTERIOR_APPROXIMATION, SAMPLED_POSTERIOR_APPROXIMATION_METROPOLIS_GIBBS,
 };
 pub use problem::{LaplaceTotals, TermEvaluation, WorldEvaluation};
 pub use report::*;
