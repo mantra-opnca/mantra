@@ -346,11 +346,8 @@ mod tests {
         let by_salt: BTreeSet<_> = (0..512u64)
             .map(|pid| JobId::new("import", at, 40_000 + pid))
             .collect();
-        assert!(
-            by_salt.len() > 500,
-            "{} suffixes of 512 salts",
-            by_salt.len()
-        );
+        let salts = by_salt.len();
+        assert!(salts > 500, "{salts} suffixes of 512 salts");
         // The job directory's retry step moves the suffix.
         let first = JobId::new("import", at, 40_000);
         let retried = JobId::new("import", at, 40_000u64.wrapping_add(0x9E37_79B9));
@@ -360,11 +357,8 @@ mod tests {
             .filter(|id| id.as_str().contains("-20261014-"))
             .map(|id| id.as_str().rsplit('-').next().unwrap().to_string())
             .collect();
-        assert!(
-            by_micros.len() > 3900,
-            "{} suffixes of 4096 microseconds",
-            by_micros.len()
-        );
+        let micros = by_micros.len();
+        assert!(micros > 3900, "{micros} suffixes of 4096 microseconds");
     }
 
     #[test]

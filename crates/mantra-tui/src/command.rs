@@ -677,12 +677,15 @@ impl Palette {
 /// it is. On unix it does, outside quotes and inside double quotes, as a shell reads it. On
 /// Windows a backslash separates a path's names (issue #369): it escapes only whitespace or a
 /// quote outside quotes, and nothing inside them, so `C:\a b\c` is written `C:\a\ b\c` or quoted.
+#[cfg(windows)]
 fn escapes(quote: Option<char>, next: Option<char>) -> bool {
-    if cfg!(windows) {
-        quote.is_none() && next.is_some_and(|c| c.is_whitespace() || matches!(c, '"' | '\''))
-    } else {
-        matches!(quote, None | Some('"'))
-    }
+    quote.is_none() && next.is_some_and(|c| c.is_whitespace() || matches!(c, '"' | '\''))
+}
+
+/// The unix reading of [`escapes`]: outside quotes and inside double quotes.
+#[cfg(not(windows))]
+fn escapes(quote: Option<char>, _next: Option<char>) -> bool {
+    matches!(quote, None | Some('"'))
 }
 
 /// Splits a command's argument into words the way a shell reads them: whitespace separates,

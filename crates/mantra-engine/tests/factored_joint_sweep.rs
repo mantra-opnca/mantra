@@ -155,3 +155,49 @@ fn the_factored_pass_is_the_direct_pass_on_every_admitted_closed_form_package() 
     assert!(compared >= 20, "{compared} passes compared");
     assert!(shapes.len() >= 8, "{shapes:?}");
 }
+
+/// Every package of the repository that compiles is admitted by the factored pass or refused for
+/// a named reason, and a refused plan's realized factored pass is refused in the same words: the
+/// reasons met span several of the pass's refusals (`factored_joint::refusal`).
+#[test]
+fn every_package_the_factored_pass_refuses_is_refused_for_a_named_reason() {
+    let solver = GenericOdeSolverPolicy::default();
+    let mut paths = Vec::new();
+    let mut directories = vec![root().join("fixtures")];
+    for entry in std::fs::read_dir(root().join("validation"))
+        .unwrap()
+        .flatten()
+    {
+        directories.push(entry.path().join("fixtures"));
+    }
+    for directory in directories {
+        let Ok(entries) = std::fs::read_dir(&directory) else {
+            continue;
+        };
+        let mut found: Vec<_> = entries
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| path.to_string_lossy().ends_with(".model.json"))
+            .collect();
+        found.sort();
+        paths.extend(found);
+    }
+    paths.extend(packages().into_iter().map(|(_, model, _)| model));
+    let mut reasons = std::collections::BTreeMap::<String, usize>::new();
+    for path in paths {
+        let Some(plan) = plan(&path) else { continue };
+        let Some(reason) = mantra_engine::factored_joint::refusal(&plan, solver) else {
+            continue;
+        };
+        assert!(!reason.is_empty(), "{}", path.display());
+        *reasons.entry(reason).or_default() += 1;
+    }
+    assert!(reasons.len() >= 4, "{reasons:#?}");
+    for reason in reasons.keys() {
+        let error = mantra_engine::factored_joint::refused(reason).to_string();
+        assert!(
+            error.contains("--joint-pass factored") && error.contains(reason.as_str()),
+            "{error}"
+        );
+    }
+}

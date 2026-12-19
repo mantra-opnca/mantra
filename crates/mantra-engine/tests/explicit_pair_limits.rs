@@ -258,3 +258,65 @@ fn a_plan_with_model_events_is_refused_by_name_under_the_affine_split() {
         });
     }
 }
+
+/// Under the recorded programs the affine split runs on the explicit pairs' flat drive at every
+/// order, which refuses by name what it does not run: a plan with model events, and a component
+/// that is affine in its whole state (it has no block to split off).
+#[test]
+fn the_flat_drive_refuses_by_name_what_the_affine_split_does_not_run() {
+    under_programs(true, || {
+        let split = GenericOdeSolverPolicy {
+            backend: GenericOdeBackendChoice::AffineSplit,
+            ..policy(GenericOdeSolverMethod::Tsit45Jet, 200_000)
+        };
+        let (plan, subject) = rescue();
+        let eta = vec![0.0; plan.eta_dimension()];
+        let first =
+            mantra_engine::simulate_subject_with_sensitivities(&plan, &subject, &eta, split)
+                .unwrap_err()
+                .to_string();
+        assert!(first.contains("affine_split"), "{first}");
+        let second =
+            mantra_engine::conditional_nll_joint_gradient_hessian(&plan, &subject, &eta, split)
+                .unwrap_err()
+                .to_string();
+        assert!(second.contains("affine_split"), "{second}");
+
+        let read = |file: &str| std::fs::read(format!("{}fixtures/{file}", root())).unwrap();
+        let affine = mantra_model::load_model_package(&read("two_compartment_iv_bolus.model.json"))
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let affine_subject = subjects(&read("two_compartment_iv_bolus.events.json")).remove(0);
+        let eta = vec![0.0; affine.eta_dimension()];
+        for vern7 in [false, true] {
+            let solver = if vern7 {
+                GenericOdeSolverPolicy {
+                    backend: GenericOdeBackendChoice::AffineSplit,
+                    ..policy(GenericOdeSolverMethod::Vern7Jet, 200_000)
+                }
+            } else {
+                split
+            };
+            let first = mantra_engine::simulate_subject_with_sensitivities(
+                &affine,
+                &affine_subject,
+                &eta,
+                solver,
+            )
+            .unwrap_err()
+            .to_string();
+            assert!(first.contains("affine in its whole state"), "{first}");
+            let second = mantra_engine::conditional_nll_joint_gradient_hessian(
+                &affine,
+                &affine_subject,
+                &eta,
+                solver,
+            )
+            .unwrap_err()
+            .to_string();
+            assert!(second.contains("affine in its whole state"), "{second}");
+        }
+    });
+}
