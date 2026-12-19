@@ -417,7 +417,7 @@ fn a_simulation_is_scored_from_its_own_draws_with_its_expected_score_and_item_li
         "hash",
     )
     .unwrap();
-    let scored = score_simulation(&plan, &compiled, &report, ScoreBudget::default()).unwrap();
+    let scored = score_simulation(&plan, &compiled, &report, ScoreBudget::default(), None).unwrap();
     assert_eq!(scored.counts.non_evaluable, 0);
     assert!(scored.counts.complete > 10);
     let endpoints = ["ORI", "NAM", "CMD", "PRX", "LNG", "WFD"];
@@ -431,7 +431,7 @@ fn a_simulation_is_scored_from_its_own_draws_with_its_expected_score_and_item_li
                     .find(|r| {
                         Some(r.replicate) == row.replicate
                             && r.subject.0 == row.subject
-                            && r.time == row.assessment.time
+                            && r.time == row.time
                             && r.endpoint.as_ref().unwrap().0 == *e
                     })
                     .unwrap()
@@ -451,11 +451,8 @@ fn a_simulation_is_scored_from_its_own_draws_with_its_expected_score_and_item_li
                     .1
             })
             .collect();
-        assert_eq!(
-            row.assessment.value,
-            Some(reference_score_value(&definition, &scores))
-        );
-        for (item, r) in row.assessment.items.iter().zip(&records) {
+        assert_eq!(row.value, Some(reference_score_value(&definition, &scores)));
+        for (item, r) in row.items.iter().zip(&records) {
             assert_eq!(item.source_row, Some(r.source_row));
         }
         // The expected score is the oracle's mean at the records' own predictions.
@@ -475,19 +472,20 @@ fn a_simulation_is_scored_from_its_own_draws_with_its_expected_score_and_item_li
         .position(|r| r.replicate == 0 && r.endpoint.as_ref().unwrap().0 == "LNG")
         .unwrap();
     report.records[target].record_state = mantra_engine::PredictionRecordState::Missing;
-    let rescored = score_simulation(&plan, &compiled, &report, ScoreBudget::default()).unwrap();
+    let rescored =
+        score_simulation(&plan, &compiled, &report, ScoreBudget::default(), None).unwrap();
     assert_eq!(rescored.counts.non_evaluable, 1);
     let row = rescored
         .assessments
         .iter()
-        .find(|r| r.assessment.status == AssessmentStatus::NonEvaluable)
+        .find(|r| r.status == AssessmentStatus::NonEvaluable)
         .unwrap();
-    assert_eq!(row.assessment.value, None);
-    assert_eq!(row.assessment.items[4].state, Some(ItemState::Missing));
+    assert_eq!(row.value, None);
+    assert_eq!(row.items[4].state, Some(ItemState::Missing));
     let mut duplicate = report.records[target].clone();
     duplicate.source_row = 99_999;
     report.records.push(duplicate);
-    let error = score_simulation(&plan, &compiled, &report, ScoreBudget::default())
+    let error = score_simulation(&plan, &compiled, &report, ScoreBudget::default(), None)
         .unwrap_err()
         .to_string();
     assert!(

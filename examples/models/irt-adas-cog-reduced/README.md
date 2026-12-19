@@ -143,6 +143,29 @@ Two categorical checks (`mantra.categorical-vpc-request/v1alpha1`, `statistic: a
 
 ![Categorical predictive check of the ordered language item](figures/vpc-lng.svg)
 
+## A composite score
+
+`score-definition.json` (`mantra.score-definition/v1alpha1`, issue #422, `docs/composite-scores.md`)
+declares a reduced total, from 0 to 10 points: each binary item scores its 0/1 response, and each
+ordered item its category minus one (1..4 to 0..3). The model is still the items'. Every analysis of
+the total is computed from their laws.
+
+- `score-observed` (`mantra score`) scores the 120 recorded assessments: none is incomplete, and the
+  observed mean total rises from 3.3 at baseline to 5.8 at 3 years.
+- `score-simulation` scores the `simulate` replicate from the categories it drew, with no new draw.
+  Beside each total it gives the expected total, given that replicate's random effects.
+- `expected-total` (`mantra metrics` with a composite target) is the typical subject's expected
+  total, from 3.50 at baseline to 6.17 at 3 years. Its expected change is 2.68 points, and its
+  probability of worsening by 3 points or more is 0.54. The second comes from the exact law of the
+  change, baseline and follow-up being independent given the effects. A threshold on the expected
+  change (2.68 < 3) would say no worsening at all.
+- `vpc-total` checks the total by the derived-metric VPC (`vpc-total-request.json`): each observed
+  assessment is scored from its recorded items and each replicate's from the items it drew. Every
+  one of the 12 observed percentiles lies in its interval. So do the 3-year quantiles over subjects
+  and the share worsening by 3 points or more (16 of 30 observed, 0.53, against 0.43 to 0.70).
+
+![Derived-metric predictive check of the reduced total](figures/vpc-total.svg)
+
 ## Limitations
 
 - No lower asymptote (guessing) on the binary items; `irt-mixed-item-3pl` adds it.

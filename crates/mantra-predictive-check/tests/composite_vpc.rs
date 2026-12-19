@@ -251,7 +251,7 @@ fn observed_and_replicate_assessments_are_scored_from_their_own_categories() {
         .notes
         .iter()
         .any(|n| n.contains("composite score `MINI`")
-            && n.contains("120 observed assessments (0 not evaluable")));
+            && n.contains("120 observed assessments, 0 not evaluable;")));
 }
 
 #[test]
@@ -276,7 +276,7 @@ fn a_non_evaluable_assessment_is_a_missing_visit_counted_on_its_side() {
         summary
             .notes
             .iter()
-            .any(|n| n.contains("(1 not evaluable, missing visits)")),
+            .any(|n| n.contains("observed assessments, 1 not evaluable;")),
         "{:?}",
         summary.notes
     );

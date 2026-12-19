@@ -360,9 +360,21 @@ pub fn score_law(
         return Ok((merge(atoms), ScoreMethod::JointEnumeration { outcomes }));
     }
     let (Some(draws), Some(rng)) = (budget.monte_carlo_draws, rng) else {
+        // A count past `u64` is stated by its order of magnitude, never as the saturated bound.
+        let count = if outcomes == u64::MAX {
+            let log10: f64 = score
+                .items
+                .iter()
+                .map(|i| mantra_types::math::log10(i.categories.len() as f64))
+                .sum();
+            format!("about 10^{log10:.1}")
+        } else {
+            outcomes.to_string()
+        };
         return Err(MantraError::Unsupported(format!(
-            "score `{}` is not affine and has {outcomes} joint item outcomes, past the enumeration \
-             limit of {}; declare a Monte Carlo estimate (`monte_carlo_draws`) or raise the limit",
+            "score `{}` is not affine and has {count} joint item outcomes, past the enumeration \
+             limit of {}; declare a Monte Carlo estimate of its law (a composite target's \
+             `monte_carlo`, its draws and seed) or raise `enumeration_limit`",
             score.definition.id.0, budget.enumeration_limit
         )));
     };
@@ -509,13 +521,37 @@ pub struct ScoredAssessment {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replicate: Option<usize>,
     pub subject: String,
-    #[serde(flatten)]
-    pub assessment: mantra_model::score_definition::Assessment,
+    pub time: f64,
+    pub status: mantra_model::score_definition::AssessmentStatus,
+    /// The score; absent where it is not evaluable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    /// Every item in declared order, answered or not, with its record's row and state.
+    pub items: Vec<mantra_model::score_definition::AssessedItem>,
     /// `E[T | the replicate's drawn effects]` from every item's prediction and law at the
     /// assessment: the expectation of the score, never the score of the items' expectations.
     /// Absent where an item has no prediction there, or `expected_unavailable` says why.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected: Option<f64>,
+}
+
+impl ScoredAssessment {
+    fn new(
+        replicate: Option<usize>,
+        subject: String,
+        assessment: mantra_model::score_definition::Assessment,
+        expected: Option<f64>,
+    ) -> Self {
+        Self {
+            replicate,
+            subject,
+            time: assessment.time,
+            status: assessment.status,
+            value: assessment.value,
+            items: assessment.items,
+            expected,
+        }
+    }
 }
 
 /// A subject-replicate whose simulation failed: its assessments were never drawn, and it stays
@@ -566,7 +602,9 @@ pub struct CompositeScoreReport {
     pub failures: Vec<UnscoredSubject>,
 }
 
-fn item_value(
+/// A record's state as an item's value: an observed value, or why the item has none. An aggregate
+/// record is refused: an item is one subject's category.
+pub fn item_value(
     state: crate::PredictionRecordState,
     value: Option<f64>,
     row: usize,
@@ -591,7 +629,7 @@ fn counts_of(rows: &[ScoredAssessment]) -> AssessmentCounts {
     use mantra_model::score_definition::AssessmentStatus as A;
     let mut counts = AssessmentCounts::default();
     for row in rows {
-        match row.assessment.status {
+        match row.status {
             A::Complete => counts.complete += 1,
             A::Prorated => counts.prorated += 1,
             A::NonEvaluable => counts.non_evaluable += 1,
@@ -602,17 +640,33 @@ fn counts_of(rows: &[ScoredAssessment]) -> AssessmentCounts {
 
 /// Scores every assessment of a simulation's item records by `score`, reading the values each
 /// replicate drew (no new draw). On a single-level plan each assessment also carries
-/// `E[T | drawn effects]` from its items' predictions, laws resolved at the replicate's effects.
+/// `E[T | drawn effects]` from its items' predictions, laws resolved at the replicate's effects,
+/// unless the caller says why the plan's parameters are not the replicates' (`expected_refusal`:
+/// a simulation with parameter uncertainty or a posterior predictive one).
 pub fn score_simulation(
     plan: &mantra_model::ExecutableModelPlan,
     score: &CompiledScore,
     report: &crate::simulate::SimulationReport,
     budget: ScoreBudget,
+    expected_refusal: Option<&str>,
 ) -> Result<CompositeScoreReport> {
     use mantra_model::score_definition::ItemRecord;
     let first = plan.endpoints[0].id.0.clone();
-    let single_level =
-        plan.occasion_block.is_none() && plan.period_block.is_none() && plan.group_chain.is_empty();
+    let unavailable = match expected_refusal {
+        Some(reason) => Some(reason.to_string()),
+        None if plan.occasion_block.is_some()
+            || plan.period_block.is_some()
+            || !plan.group_chain.is_empty() =>
+        {
+            Some(
+                "the plan has occasion, period or group effects: a record's law depends on more \
+                 than the subject's effects the simulation reports"
+                    .into(),
+            )
+        }
+        None => None,
+    };
+    let single_level = unavailable.is_none();
     let mut by_subject: BTreeMap<(usize, String), Vec<&crate::simulate::SimulatedRecord>> =
         BTreeMap::new();
     for record in report.records.iter().filter(|r| !r.grid) {
@@ -652,12 +706,12 @@ pub fn score_simulation(
             } else {
                 None
             };
-            assessments.push(ScoredAssessment {
-                replicate: Some(*replicate),
-                subject: subject.clone(),
+            assessments.push(ScoredAssessment::new(
+                Some(*replicate),
+                subject.clone(),
                 assessment,
                 expected,
-            });
+            ));
         }
     }
     Ok(CompositeScoreReport {
@@ -670,11 +724,7 @@ pub fn score_simulation(
         source: "simulation".into(),
         replicates: Some(report.provenance.replicates),
         counts: counts_of(&assessments),
-        expected_unavailable: (!single_level).then(|| {
-            "the plan has occasion, period or group effects: a record's law depends on more \
-             than the subject's effects the simulation reports"
-                .into()
-        }),
+        expected_unavailable: unavailable,
         assessments,
         failures: report
             .failures
@@ -685,6 +735,64 @@ pub fn score_simulation(
                 reason: f.message.clone(),
             })
             .collect(),
+    })
+}
+
+/// Scores every observed assessment of `population` by `score`, from the recorded categories and
+/// each record's state. An observed assessment carries no expected score: that needs a declared
+/// conditioning, which a derived-metric request with a composite target states.
+pub fn score_events(
+    plan: &mantra_model::ExecutableModelPlan,
+    score: &CompiledScore,
+    population: &mantra_data::SegmentedPopulation,
+    model_id: &str,
+    model_hash: &str,
+) -> Result<CompositeScoreReport> {
+    use mantra_model::score_definition::ItemRecord;
+    let mut assessments = Vec::new();
+    for subject in &population.subjects {
+        let mut items = Vec::new();
+        for record in &subject.events {
+            let Some(r) = crate::observation_class_record(plan, record)? else {
+                continue;
+            };
+            let endpoint = &plan.endpoints[r.endpoint].id.0;
+            if score.reads(endpoint) {
+                items.push(ItemRecord {
+                    endpoint: endpoint.clone(),
+                    time: record.time,
+                    source_row: record.source_row,
+                    value: item_value(r.record_state, r.observation, record.source_row)?,
+                });
+            }
+        }
+        if items.is_empty() {
+            continue;
+        }
+        let scored = score
+            .assess(&items)
+            .map_err(|e| MantraError::Validation(format!("subject {}: {e}", subject.subject.0)))?;
+        assessments.extend(scored.into_iter().map(|assessment| {
+            ScoredAssessment::new(None, subject.subject.0.clone(), assessment, None)
+        }));
+    }
+    Ok(CompositeScoreReport {
+        schema_version: COMPOSITE_SCORE_REPORT_SCHEMA.into(),
+        score_id: score.definition.id.clone(),
+        score_digest: score.digest.clone(),
+        unit: score.definition.unit.clone(),
+        model_id: SemanticId(model_id.into()),
+        model_hash: model_hash.into(),
+        source: "events".into(),
+        replicates: None,
+        counts: counts_of(&assessments),
+        expected_unavailable: Some(
+            "observed assessments: an expected score needs a declared conditioning (a \
+             derived-metric request with a composite target)"
+                .into(),
+        ),
+        assessments,
+        failures: Vec::new(),
     })
 }
 

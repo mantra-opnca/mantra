@@ -1,0 +1,383 @@
+{
+  "schema": "mantra.validation/composite-scores/v1",
+  "example": "examples/models/irt-adas-cog-reduced",
+  "tolerance": 1e-12,
+  "total": {
+    "laws": {
+      "0.0": [
+        [
+          0.0,
+          0.016183457079042847
+        ],
+        [
+          1.0,
+          0.08619598719133414
+        ],
+        [
+          2.0,
+          0.18664921118069736
+        ],
+        [
+          3.0,
+          0.23704605683108806
+        ],
+        [
+          4.0,
+          0.2123373040181467
+        ],
+        [
+          5.0,
+          0.14472006090154696
+        ],
+        [
+          6.0,
+          0.07565603903466052
+        ],
+        [
+          7.0,
+          0.03029642804886208
+        ],
+        [
+          8.0,
+          0.00901901689598791
+        ],
+        [
+          9.0,
+          0.0017414670271687729
+        ],
+        [
+          10.0,
+          0.00015497179146467665
+        ]
+      ],
+      "3.0": [
+        [
+          0.0,
+          6.929520933436825e-05
+        ],
+        [
+          1.0,
+          0.0014627348631751928
+        ],
+        [
+          2.0,
+          0.01111087828689938
+        ],
+        [
+          3.0,
+          0.04360134187619885
+        ],
+        [
+          4.0,
+          0.10613244124426621
+        ],
+        [
+          5.0,
+          0.18126696594990713
+        ],
+        [
+          6.0,
+          0.2265485429345604
+        ],
+        [
+          7.0,
+          0.20722515373734302
+        ],
+        [
+          8.0,
+          0.1401829480371346
+        ],
+        [
+          9.0,
+          0.06644973796776335
+        ],
+        [
+          10.0,
+          0.015949959893417402
+        ]
+      ]
+    },
+    "change_law": [
+      [
+        -10.0,
+        1.0738802730466832e-08
+      ],
+      [
+        -9.0,
+        3.473579643806584e-07
+      ],
+      [
+        -8.0,
+        4.894151910374285e-06
+      ],
+      [
+        -7.0,
+        4.1398034009396244e-05
+      ],
+      [
+        -6.0,
+        0.0002421452753677328
+      ],
+      [
+        -5.0,
+        0.0010634717098551305
+      ],
+      [
+        -4.0,
+        0.00369596035344553
+      ],
+      [
+        -3.0,
+        0.010510615708047559
+      ],
+      [
+        -2.0,
+        0.024976059240761378
+      ],
+      [
+        -1.0,
+        0.050231407170995765
+      ],
+      [
+        0.0,
+        0.0861058605040193
+      ],
+      [
+        1.0,
+        0.12610564034150457
+      ],
+      [
+        2.0,
+        0.15757330203566794
+      ],
+      [
+        3.0,
+        0.16718905201050355
+      ],
+      [
+        4.0,
+        0.14933847745473133
+      ],
+      [
+        5.0,
+        0.11078736539727504
+      ],
+      [
+        6.0,
+        0.06683177183596645
+      ],
+      [
+        7.0,
+        0.03162049324885432
+      ],
+      [
+        8.0,
+        0.010973392917979621
+      ],
+      [
+        9.0,
+        0.0024502090209902417
+      ],
+      [
+        10.0,
+        0.00025812549134757536
+      ]
+    ],
+    "rows": [
+      {
+        "time": 0.0,
+        "mantra": 3.498968387503381,
+        "oracle": 3.4989683875033815,
+        "change": 0.0,
+        "oracle_change": 0.0,
+        "plug_in": 3.498968387503381
+      },
+      {
+        "time": 1.0,
+        "mantra": 4.394962292180528,
+        "oracle": 4.394962292180529,
+        "change": 0.8959939046771472,
+        "oracle_change": 0.8959939046771477,
+        "plug_in": 4.394962292180529
+      },
+      {
+        "time": 2.0,
+        "mantra": 5.308465694788174,
+        "oracle": 5.308465694788174,
+        "change": 1.8094973072847926,
+        "oracle_change": 1.8094973072847922,
+        "plug_in": 5.308465694788174
+      },
+      {
+        "time": 3.0,
+        "mantra": 6.174231270502055,
+        "oracle": 6.174231270502055,
+        "change": 2.675262882998674,
+        "oracle_change": 2.6752628829986738,
+        "plug_in": 6.174231270502056
+      }
+    ],
+    "worse_by_3": 0.5394488873776482,
+    "worse_by_3_oracle": 0.5394488873776482,
+    "worse_by_3_basis": "exact_conditional_tail",
+    "plug_in_worse_by_3": 0.0,
+    "at_least_6": 0.6563563425702188,
+    "at_least_6_oracle": 0.6563563425702188,
+    "plug_in_at_least_6": 1.0,
+    "mismatches": []
+  },
+  "nonlinear": {
+    "rows": [
+      {
+        "time": 0.0,
+        "mantra": 6.869062914804517,
+        "oracle": 6.869062914804515,
+        "plug_in": 6.007944054559737,
+        "monte_carlo": 6.926649999999939,
+        "monte_carlo_se": 0.04041141636247795,
+        "z": 1.4250202140624193
+      },
+      {
+        "time": 1.0,
+        "mantra": 10.344912795186277,
+        "oracle": 10.344912795186278,
+        "plug_in": 9.465112683563289,
+        "monte_carlo": 10.348449999999929,
+        "monte_carlo_se": 0.04978020417675965,
+        "z": 0.0710564545113204
+      },
+      {
+        "time": 2.0,
+        "mantra": 14.517462983169134,
+        "oracle": 14.517462983169134,
+        "plug_in": 13.70040302741271,
+        "monte_carlo": 14.550549999999882,
+        "monte_carlo_se": 0.05695281028168398,
+        "z": 0.5809549461581042
+      },
+      {
+        "time": 3.0,
+        "mantra": 18.921212481972272,
+        "oracle": 18.921212481972272,
+        "plug_in": 18.230714921774084,
+        "monte_carlo": 18.965449999999784,
+        "monte_carlo_se": 0.06060850018200295,
+        "z": 0.7298896672029392
+      }
+    ],
+    "at_least_8": 0.9266203505876545,
+    "at_least_8_oracle": 0.9266203505876545,
+    "monte_carlo_draws": 20000,
+    "monte_carlo_termination": "pointwise:monte_carlo_score_law",
+    "monte_carlo_basis": "monte_carlo_score_law",
+    "refused_without_estimator": "Error: numerical failure: subject s01 failed derived-metric evaluation: unsupported feature: score `INTERACTION` is not affine and has 256 joint item outcomes, past the enumeration limit of 10; declare a Monte Carlo estimate of its law (a composite target's `monte_carlo`, its draws and seed) or raise `enumeration_limit` (hint: pass --capture-failures to record the failure in the report instead)",
+    "mismatches": []
+  },
+  "simulation": {
+    "replicates": 20,
+    "seed": 422,
+    "assessments": 2400,
+    "counts": {
+      "complete": 2400,
+      "prorated": 0,
+      "non_evaluable": 0
+    },
+    "mismatches": [],
+    "mismatch_count": 0
+  },
+  "invariance": {
+    "threads": [
+      1,
+      2,
+      8
+    ],
+    "digests": {
+      "1": {
+        "observed_outcome_metrics": "e4a910f777899b4a576429cff9a8c2ceff546d92ffc9aefb10929d24d3b1fbd3",
+        "simulation": "16379dc666e5162c381b9991427ee542fcf5a36fd242311313a7dd3d24cd18c7",
+        "scores": "d2aa6086d3c48514b4ee657fefe028869b608341a0c9973f5771785bd781e3bd"
+      },
+      "2": {
+        "observed_outcome_metrics": "e4a910f777899b4a576429cff9a8c2ceff546d92ffc9aefb10929d24d3b1fbd3",
+        "simulation": "16379dc666e5162c381b9991427ee542fcf5a36fd242311313a7dd3d24cd18c7",
+        "scores": "d2aa6086d3c48514b4ee657fefe028869b608341a0c9973f5771785bd781e3bd"
+      },
+      "8": {
+        "observed_outcome_metrics": "e4a910f777899b4a576429cff9a8c2ceff546d92ffc9aefb10929d24d3b1fbd3",
+        "simulation": "16379dc666e5162c381b9991427ee542fcf5a36fd242311313a7dd3d24cd18c7",
+        "scores": "d2aa6086d3c48514b4ee657fefe028869b608341a0c9973f5771785bd781e3bd"
+      }
+    },
+    "identical": true
+  },
+  "adversarial": [
+    {
+      "case": "missing",
+      "outcome": "non_evaluable, item state missing",
+      "counts": {
+        "complete": 119,
+        "prorated": 0,
+        "non_evaluable": 1
+      },
+      "holds": true
+    },
+    {
+      "case": "excluded",
+      "outcome": "non_evaluable, item state excluded",
+      "counts": {
+        "complete": 119,
+        "prorated": 0,
+        "non_evaluable": 1
+      },
+      "holds": true
+    },
+    {
+      "case": "censored",
+      "outcome": "non_evaluable, item state censored",
+      "counts": {
+        "complete": 119,
+        "prorated": 0,
+        "non_evaluable": 1
+      },
+      "holds": true
+    },
+    {
+      "case": "prorated (minimum 5 answered)",
+      "outcome": "prorated, 10.8 = 9 x 6/5",
+      "source_row": 354,
+      "counts": {
+        "complete": 119,
+        "prorated": 1,
+        "non_evaluable": 0
+      },
+      "holds": true
+    },
+    {
+      "case": "a second record of an item at one time",
+      "outcome": "refused",
+      "message": "Error: validation error: subject s01: score `TOTAL`: item `cmd` has two records at time 0 (source rows 2 and 99999); an assessment reads one record per item",
+      "holds": true
+    },
+    {
+      "case": "a value outside an item's categories",
+      "outcome": "refused",
+      "message": "Error: validation error: subject s01: item `lng` (endpoint `LNG`) has the value 7, which is not one of its declared categories (1, 2, 3, 4)",
+      "holds": true
+    }
+  ],
+  "scale": {
+    "items": 300,
+    "support_upper": 500,
+    "joint_outcomes_log10": 120.41199826559247,
+    "seconds": 0.5234684159513563,
+    "mean": 308.71156352510235,
+    "mean_oracle": 308.71156352510326,
+    "tail_threshold": 309,
+    "tail": 0.5080090495199229,
+    "tail_oracle": 0.5080090495199235,
+    "nonlinear_refused": "Error: numerical failure: subject s01 failed derived-metric evaluation: unsupported feature: score `SCALE` is not affine and has about 10^120.4 joint item outcomes, past the enumeration limit of 1048576; declare a Monte Carlo estimate of its law (a composite target's `monte_carlo`, its draws and seed) or raise `enumeration_limit` (hint: pass --capture-failures to record the failure in the report instead)",
+    "mismatches": []
+  },
+  "head": "e849e4d9d1259805c71ee268c7a80413aa5e2c14",
+  "working_tree_dirty": true
+}

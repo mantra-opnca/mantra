@@ -1,0 +1,72 @@
+{
+ "analysis": "vpc",
+ "layers": [
+  {
+   "geom": "ribbon",
+   "name": "simulated 10th and 90th percentiles",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "ribbon",
+   "name": "simulated median",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "ribbon",
+   "name": "simulated 10th and 90th percentiles",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "simulated 10th and 90th percentiles",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "simulated median",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "simulated 10th and 90th percentiles",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "point",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "point",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "point",
+   "name": "observed percentiles",
+   "role": "observed_statistic"
+  }
+ ],
+ "notes": [
+  "design assumptions: assessments as recorded; no dropout",
+  "composite score `TOTAL` (sha256:6d06c94db053aeabec92258cabc70cdf8a86f7d7815ee8b2562e88658806c41d): 120 observed assessments, 0 not evaluable; 24000 simulated, 0 not evaluable (a non-evaluable assessment is not a visit)",
+  "fixed-estimate check: every replicate simulates the fitted estimates"
+ ],
+ "schema_version": "mantra.plot-spec/v1alpha2",
+ "title": "Derived-metric VPC \u00b7 total"
+}

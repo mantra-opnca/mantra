@@ -393,7 +393,12 @@ template record may be an event with no limit of its own.
   the replicates' median and interval there, overall or per stratum.
 - **Summary:** `mantra.survival-vpc-summary/v1alpha1`.
 
-## Derived-metric checks: `mantra.derived-metric-vpc-request/v1alpha1`
+## Derived-metric checks: `mantra.derived-metric-vpc-request/v1alpha2`
+
+`v1alpha2` adds `scores`: composite item scores (`mantra.score-definition/v1alpha1`, issue #422),
+each scored from the recorded categories on the observed side and from the drawn categories in each
+replicate, then read by `derived` and the views as an endpoint of its own. Its rules are in
+`docs/composite-scores.md`. A `v1alpha1` request is still read, and may not declare `scores`.
 
 Quantities derived from the records, rather than the records themselves, are checked against the same
 quantities derived from each replicate: a change from baseline, a responder at an assessment, the time
@@ -404,7 +409,7 @@ by the derived-metric engine's own sampled reduction
 reports run on an `observed_outcome` schedule.
 
 ```json
-{"schema_version": "mantra.derived-metric-vpc-request/v1alpha1",
+{"schema_version": "mantra.derived-metric-vpc-request/v1alpha2",
  "derived": [{"endpoint": "BIO", "interpolation": "linear_trapezoid",
               "series": [{"id": "pct", "transform": {"kind": "percent_change_from_reference", "direction": "increase",
                           "reference": {"kind": "observed_schedule_value", "time": 0.0}}}],

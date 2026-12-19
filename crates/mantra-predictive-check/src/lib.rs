@@ -1438,10 +1438,10 @@ pub fn derived_metric_vpc(
         scored_simulation = owned;
         for ((score, o), s) in scores.iter().zip(&observed_counts).zip(&simulated_counts) {
             score_notes.push(format!(
-                "composite score `{}` (digest {}): {} observed assessments ({} not evaluable, \
-                 missing visits); {} simulated ({} not evaluable)",
+                "composite score `{}` ({}): {} observed assessments, {} not evaluable; {} \
+                 simulated, {} not evaluable (a non-evaluable assessment is not a visit)",
                 score.definition.id.0,
-                &score.digest[..12.min(score.digest.len())],
+                score.digest,
                 o.evaluable + o.non_evaluable,
                 o.non_evaluable,
                 s.evaluable + s.non_evaluable,

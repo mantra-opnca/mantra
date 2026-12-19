@@ -185,7 +185,7 @@ impl View {
 #[serde(deny_unknown_fields)]
 #[schemars(title = "mantra derived-metric VPC request")]
 pub struct DerivedMetricVpcRequest {
-    /// Always `mantra.derived-metric-vpc-request/v1alpha1`.
+    /// `mantra.derived-metric-vpc-request/v1alpha2`, or `v1alpha1` with no `scores`.
     pub schema_version: String,
     /// Composite item scores (`v1alpha2`, issue #422): each one's id may be named as a
     /// `derived` endpoint, whose visits are then its assessments, observed and in each replicate,

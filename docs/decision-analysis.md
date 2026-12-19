@@ -55,6 +55,12 @@ evaluation error for that scenario, never a silent coercion to a declared route.
   constant: `--sensitivities` reports them `non_differentiable` and `optimize` stops at its start
   with `reason: not_differentiable` (unconverged, named), while enumeration and scans search them. `metric_summary` of `probability_of_condition`,
   `excess_integral` or `restricted_event_free_time` carries an exact gradient.
+* A criterion's metric may take a composite-score target (issue #422, `docs/composite-scores.md`):
+  under `observed_outcome` a criterion reduces realised scores, `E[L(T)]`, never the loss of the
+  expected score; `metric_summary` of `probability_of_condition` is the exact tail of the score's
+  law, and `indicator_rate` of a `condition_at_time` on expected scores is a different number,
+  the rate of subjects whose expected score clears the threshold. Decision gradients are refused by
+  name for a composite target; enumeration and scans search it.
 * Every metric is a #64 primitive on the candidate's own scenario; criteria sharing a trajectory
   share one evaluation. Population reduction is applied to per-realisation errors — never to a
   mean curve. Failed and not-ok realisations stay in the denominators; a loss or summary that

@@ -1,0 +1,274 @@
+{
+  "$defs": {
+    "AssessedItem": {
+      "additionalProperties": false,
+      "description": "An item of one assessment: its record's row and its value or state.",
+      "properties": {
+        "item": {
+          "type": "string"
+        },
+        "source_row": {
+          "description": "The record's source row; absent for an item with no record at the assessment.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ItemState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the item has no value, where it has none."
+        },
+        "value": {
+          "description": "The category drawn or observed, where the record has one.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "item"
+      ],
+      "type": "object"
+    },
+    "AssessmentCounts": {
+      "additionalProperties": false,
+      "description": "Counts of assessments by status.",
+      "properties": {
+        "complete": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "non_evaluable": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "prorated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "complete",
+        "prorated",
+        "non_evaluable"
+      ],
+      "type": "object"
+    },
+    "AssessmentStatus": {
+      "description": "What an assessment's score is.",
+      "oneOf": [
+        {
+          "enum": [
+            "complete"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "prorated",
+          "description": "Prorated under the definition's declared rule.",
+          "type": "string"
+        },
+        {
+          "const": "non_evaluable",
+          "description": "An item has no value and the definition does not prorate it (or too few are answered).",
+          "type": "string"
+        }
+      ]
+    },
+    "ItemState": {
+      "description": "Why an item has no value.",
+      "oneOf": [
+        {
+          "const": "absent",
+          "description": "No record of the item at the assessment.",
+          "type": "string"
+        },
+        {
+          "const": "missing",
+          "description": "A record of the item marked missing.",
+          "type": "string"
+        },
+        {
+          "const": "censored",
+          "description": "A record known only to lie beyond a limit: its category is unknown, never its limit.",
+          "type": "string"
+        },
+        {
+          "const": "excluded",
+          "description": "A record excluded from the analysis.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "A simulated value that was not drawn (a failed subject simulation).",
+          "type": "string"
+        }
+      ]
+    },
+    "ScoredAssessment": {
+      "additionalProperties": false,
+      "description": "One assessment of one subject in one replicate (or of the observed data).",
+      "properties": {
+        "expected": {
+          "description": "`E[T | the replicate's drawn effects]` from every item's prediction and law at the\nassessment: the expectation of the score, never the score of the items' expectations.\nAbsent where an item has no prediction there, or `expected_unavailable` says why.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "items": {
+          "description": "Every item in declared order, answered or not, with its record's row and state.",
+          "items": {
+            "$ref": "#/$defs/AssessedItem"
+          },
+          "type": "array"
+        },
+        "replicate": {
+          "description": "The replicate; absent for observed data.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/AssessmentStatus"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "description": "The score; absent where it is not evaluable.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "subject",
+        "time",
+        "status",
+        "items"
+      ],
+      "type": "object"
+    },
+    "UnscoredSubject": {
+      "additionalProperties": false,
+      "description": "A subject-replicate whose simulation failed: its assessments were never drawn, and it stays\nin every denominator.",
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "replicate",
+        "subject",
+        "reason"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.composite-score-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra.composite-score-report/v1alpha1`: every assessment of a simulation's (or observed\ndata's) item records, scored by one definition.",
+  "properties": {
+    "assessments": {
+      "items": {
+        "$ref": "#/$defs/ScoredAssessment"
+      },
+      "type": "array"
+    },
+    "counts": {
+      "$ref": "#/$defs/AssessmentCounts"
+    },
+    "expected_unavailable": {
+      "description": "Why no expected score is reported, where none is.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "failures": {
+      "items": {
+        "$ref": "#/$defs/UnscoredSubject"
+      },
+      "type": "array"
+    },
+    "model_hash": {
+      "type": "string"
+    },
+    "model_id": {
+      "type": "string"
+    },
+    "replicates": {
+      "description": "The replicates of the simulation scored.",
+      "format": "uint",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "schema_version": {
+      "const": "mantra.composite-score-report/v1alpha1"
+    },
+    "score_digest": {
+      "description": "The canonical digest of the score definition.",
+      "type": "string"
+    },
+    "score_id": {
+      "type": "string"
+    },
+    "source": {
+      "description": "`simulation` (realised scores of the drawn items, no new draws) or `observed`.",
+      "type": "string"
+    },
+    "unit": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "score_id",
+    "score_digest",
+    "unit",
+    "model_id",
+    "model_hash",
+    "source",
+    "counts",
+    "assessments"
+  ],
+  "title": "MANTRA composite item score report: scored assessments with their items' states (issue #422)",
+  "type": "object"
+}

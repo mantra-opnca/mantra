@@ -13,9 +13,7 @@
 use std::collections::BTreeMap;
 
 use mantra_engine::{PredictionRecordState, SimulatedRecord, SimulationReport};
-use mantra_model::score_definition::{
-    AssessmentStatus, CompiledScore, ItemRecord, ItemState, ItemValue,
-};
+use mantra_model::score_definition::{AssessmentStatus, CompiledScore, ItemRecord, ItemValue};
 use mantra_model::ExecutableModelPlan;
 use mantra_types::{SemanticId, SubjectId};
 
@@ -48,18 +46,7 @@ fn item_value(
     value: Option<f64>,
     row: usize,
 ) -> Result<ItemValue, String> {
-    Ok(match (state, value) {
-        (PredictionRecordState::Observed, Some(v)) => ItemValue::Value(v),
-        (PredictionRecordState::Observed, None) => ItemValue::Missing(ItemState::Failed),
-        (PredictionRecordState::Censored, _) => ItemValue::Missing(ItemState::Censored),
-        (PredictionRecordState::Missing, _) => ItemValue::Missing(ItemState::Missing),
-        (PredictionRecordState::Excluded, _) => ItemValue::Missing(ItemState::Excluded),
-        (PredictionRecordState::Aggregate, _) => {
-            return Err(format!(
-                "source row {row} is an aggregate record: a score item is one subject's category"
-            ))
-        }
-    })
+    mantra_engine::composite_score::item_value(state, value, row).map_err(|e| e.to_string())
 }
 
 /// The first item row of an assessment, which its visit is filed under.

@@ -1,0 +1,229 @@
+{
+  "schema_version": "mantra.derived-metric-vpc-request/v1alpha2",
+  "scores": [
+    {
+      "schema_version": "mantra.score-definition/v1alpha1",
+      "id": "TOTAL",
+      "description": "The reduced total: one point per binary item failed, and the ordered items' categories 1 to 4 scored 0 to 3.",
+      "unit": "{points}",
+      "orientation": "higher_is_worse",
+      "items": [
+        {
+          "id": "ori",
+          "endpoint": "ORI",
+          "map": {
+            "kind": "identity",
+            "values": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "id": "nam",
+          "endpoint": "NAM",
+          "map": {
+            "kind": "identity",
+            "values": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "id": "cmd",
+          "endpoint": "CMD",
+          "map": {
+            "kind": "identity",
+            "values": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "id": "prx",
+          "endpoint": "PRX",
+          "map": {
+            "kind": "identity",
+            "values": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "id": "lng",
+          "endpoint": "LNG",
+          "map": {
+            "kind": "table",
+            "scores": [
+              {
+                "value": 1,
+                "score": 0
+              },
+              {
+                "value": 2,
+                "score": 1
+              },
+              {
+                "value": 3,
+                "score": 2
+              },
+              {
+                "value": 4,
+                "score": 3
+              }
+            ]
+          }
+        },
+        {
+          "id": "wfd",
+          "endpoint": "WFD",
+          "map": {
+            "kind": "table",
+            "scores": [
+              {
+                "value": 1,
+                "score": 0
+              },
+              {
+                "value": 2,
+                "score": 1
+              },
+              {
+                "value": 3,
+                "score": 2
+              },
+              {
+                "value": 4,
+                "score": 3
+              }
+            ]
+          }
+        }
+      ],
+      "nodes": [
+        {
+          "id": "binary",
+          "op": {
+            "kind": "sum",
+            "terms": [
+              {
+                "of": "ori"
+              },
+              {
+                "of": "nam"
+              },
+              {
+                "of": "cmd"
+              },
+              {
+                "of": "prx"
+              }
+            ]
+          }
+        },
+        {
+          "id": "total",
+          "op": {
+            "kind": "sum",
+            "terms": [
+              {
+                "of": "binary"
+              },
+              {
+                "of": "lng"
+              },
+              {
+                "of": "wfd"
+              }
+            ]
+          }
+        }
+      ],
+      "output": "total",
+      "support": {
+        "kind": "lattice",
+        "lower": 0,
+        "upper": 10,
+        "step": 1
+      }
+    }
+  ],
+  "derived": [
+    {
+      "endpoint": "TOTAL",
+      "interpolation": "linear_trapezoid",
+      "series": [
+        {
+          "id": "change",
+          "transform": {
+            "kind": "absolute_change_from_reference",
+            "reference": {
+              "kind": "observed_schedule_value",
+              "time": 0.0
+            },
+            "direction": "increase"
+          }
+        }
+      ],
+      "metrics": [
+        {
+          "id": "total_3y",
+          "kind": "value_at_time",
+          "time": 3.0
+        },
+        {
+          "id": "worse_by_3",
+          "kind": "condition_at_time",
+          "time": 3.0,
+          "condition": {
+            "series": "change",
+            "comparison": "greater_than_or_equal",
+            "threshold": 3.0
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "kind": "series",
+      "name": "total",
+      "endpoint": "TOTAL",
+      "x": {
+        "kind": "time"
+      },
+      "binning": {
+        "kind": "distinct_x",
+        "maximum": 10
+      },
+      "quantiles": [
+        0.1,
+        0.5,
+        0.9
+      ],
+      "minimum_records": 5
+    },
+    {
+      "kind": "distribution",
+      "name": "total_3y",
+      "metric": "total_3y",
+      "quantiles": [
+        0.1,
+        0.5,
+        0.9
+      ]
+    },
+    {
+      "kind": "proportion",
+      "name": "worse_by_3",
+      "metric": "worse_by_3"
+    }
+  ],
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "design_assumptions": "assessments as recorded; no dropout",
+  "failure_policy": "keep_in_denominator"
+}

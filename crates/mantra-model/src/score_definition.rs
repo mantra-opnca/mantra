@@ -44,6 +44,7 @@ pub struct ScoreDefinition {
     pub schema_version: String,
     /// The score's id, named in every result that reads it.
     pub id: SemanticId,
+    /// What the score is, for a reader; nothing is computed from it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// The score's unit (`points`, `1`), carried into every result.
@@ -80,6 +81,7 @@ pub enum Orientation {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ScoreItem {
+    /// The item's id, which nodes and results name it by.
     pub id: SemanticId,
     /// The model endpoint whose records are this item's responses.
     pub endpoint: SemanticId,
@@ -92,23 +94,35 @@ pub struct ScoreItem {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ScoreMap {
     /// Each declared value scores itself.
-    Identity { values: Vec<f64> },
+    Identity {
+        /// Every category value the item can take.
+        values: Vec<f64>,
+    },
     /// Each declared value scores `min + max - value` (a reverse-keyed item).
-    Reverse { values: Vec<f64> },
+    Reverse {
+        /// Every category value the item can take.
+        values: Vec<f64>,
+    },
     /// An explicit table: each value and its score (a non-unit or fractional score).
-    Table { scores: Vec<CategoryScore> },
+    Table {
+        /// Every category value the item can take, each with its score.
+        scores: Vec<CategoryScore>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CategoryScore {
+    /// The category's recorded value.
     pub value: f64,
+    /// The score it carries.
     pub score: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ScoreNode {
+    /// The node's id, which other nodes and `output` name it by.
     pub id: SemanticId,
     pub op: ScoreOperation,
 }
@@ -119,26 +133,39 @@ pub struct ScoreNode {
 pub enum ScoreOperation {
     /// `offset + sum_k weight_k * value(of_k)`; a subscale is a sum another node reads.
     Sum {
+        /// The items or nodes summed, each with its weight.
         terms: Vec<WeightedTerm>,
+        /// Added to the weighted sum (default 0).
         #[serde(default)]
         offset: f64,
     },
     /// The product of the values of at least two items or nodes.
-    Product { factors: Vec<SemanticId> },
+    Product {
+        /// The items or nodes multiplied.
+        factors: Vec<SemanticId>,
+    },
     /// `then` where `of` compares with `threshold` as declared, `otherwise` elsewhere.
     Piecewise {
+        /// The comparison that selects the branch.
         condition: ScoreCondition,
+        /// The item or node taken where the condition holds.
         then: SemanticId,
+        /// The item or node taken elsewhere.
         otherwise: SemanticId,
     },
     /// A constant (a branch's fixed value).
-    Constant { value: f64 },
+    Constant {
+        /// The constant's value.
+        value: f64,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct WeightedTerm {
+    /// The item or node.
     pub of: SemanticId,
+    /// Its weight (default 1).
     #[serde(default = "unit_weight")]
     pub weight: f64,
 }
@@ -150,8 +177,11 @@ fn unit_weight() -> f64 {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ScoreCondition {
+    /// The item or node compared.
     pub of: SemanticId,
+    /// How it is compared with the threshold.
     pub comparison: Comparison,
+    /// The value it is compared with.
     pub threshold: f64,
 }
 
@@ -161,9 +191,21 @@ pub struct ScoreCondition {
 pub enum DeclaredSupport {
     /// The values `lower, lower + step, ..., upper` (a fractional `step` such as `0.5` is a
     /// lattice like any other).
-    Lattice { lower: f64, upper: f64, step: f64 },
+    Lattice {
+        /// The least value.
+        lower: f64,
+        /// The greatest value.
+        upper: f64,
+        /// The spacing of the values.
+        step: f64,
+    },
     /// Any value in `[lower, upper]`.
-    Bounded { lower: f64, upper: f64 },
+    Bounded {
+        /// The least value.
+        lower: f64,
+        /// The greatest value.
+        upper: f64,
+    },
 }
 
 /// How an assessment's records are found.
@@ -186,7 +228,10 @@ pub enum IncompleteRule {
     /// For an affine score whose every item has a positive coefficient, with `minimum_answered`
     /// items or more answered: `offset + (sum over answered of c_j s_j) * (sum of all c_j) / (sum
     /// over answered of c_j)`. A prorated value is named `prorated` in every result.
-    Prorate { minimum_answered: usize },
+    Prorate {
+        /// The fewest answered items an assessment is prorated from.
+        minimum_answered: usize,
+    },
 }
 
 /// A reference in the DAG: an item or a node, by index.

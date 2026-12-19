@@ -210,7 +210,8 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
         check::survival::SURVIVAL_VPC_REQUEST_SCHEMA => VpcKind::Survival(
             serde_json::from_value(raw).map_err(|e| parse("Kaplan-Meier VPC request", e))?,
         ),
-        check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA => VpcKind::Derived(
+        check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA
+        | check::derived::DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2 => VpcKind::Derived(
             serde_json::from_value(raw).map_err(|e| parse("derived-metric VPC request", e))?,
         ),
         check::state_occupancy::STATE_OCCUPANCY_VPC_REQUEST_SCHEMA => VpcKind::StateOccupancy(

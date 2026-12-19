@@ -19,7 +19,14 @@ there (`processed_values::metric_class`) before a model can select it.
 | request | report | status |
 |---|---|---|
 | `mantra.derived-metric-request/v1alpha1` | answered by v1alpha2 | read losslessly; may not use a v1alpha2 field |
-| `mantra.derived-metric-request/v1alpha2` | `mantra.derived-metric-report/v1alpha2` | current |
+| `mantra.derived-metric-request/v1alpha2` | `mantra.derived-metric-report/v1alpha2` | read losslessly; may not use a v1alpha3 field |
+| `mantra.derived-metric-request/v1alpha3` | `mantra.derived-metric-report/v1alpha2` | current: adds a composite-score target (issue #422) |
+
+A v1alpha3 request may name `"target": {"composite": DEFINITION}` (a `mantra.score-definition/v1alpha1`,
+with an optional `enumeration_limit` and a declared `monte_carlo {draws, seed}`) in place of an
+endpoint. The metrics are then those of the score: its expectation, its exact tails and the exact
+law of a change from baseline, from its items' laws. Every rule that applies to a composite target
+is stated in `docs/composite-scores.md`, and the report's `endpoint_id` is the score's id.
 
 Every request produces the v1alpha2 report. A result's `output` is a tagged payload. A scalar or
 time result also keeps the v1alpha1 `value`/`time` fields, as a compatibility view; indicators,
@@ -292,4 +299,7 @@ These are refused by name, never approximated:
 - `observed_outcome` endpoints whose draw needs record history or state;
 - occasion and group latent structures in the population report (an occasion plan is read at a
   supplied latent, above);
-- dose values that move an event time.
+- dose values that move an event time;
+- on a composite-score target (`docs/composite-scores.md`): a `continuous_prediction`, a periodic
+  regimen, decision seeds, an item whose law is a hidden Markov chain, an observed lag, an
+  aggregate or a clock reading, and an `observed_outcome` with censoring.

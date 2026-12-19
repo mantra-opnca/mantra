@@ -1,0 +1,1175 @@
+{
+ "endpoint_id": "TOTAL",
+ "results": [
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s01"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s02"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s03"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s04"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s05"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s06"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s07"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s08"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s09"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s10"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s11"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s12"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s13"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s14"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s15"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s16"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s17"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s18"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s19"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s20"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s21"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s22"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s23"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s24"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s25"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s26"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s27"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s28"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s29"
+  },
+  {
+   "metrics": [
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_total",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "pointwise",
+      "tolerance": 1e-08
+     },
+     "id": "expected_change",
+     "status": "ok"
+    },
+    {
+     "certificate": {
+      "discontinuities_considered": [],
+      "evaluations": 24,
+      "refinements": 0,
+      "termination_reason": "exact_conditional_tail",
+      "tolerance": 1e-08
+     },
+     "id": "worse_by_3",
+     "status": "ok",
+     "value": 0.5394488873776482
+    }
+   ],
+   "subject": "s30"
+  }
+ ]
+}
