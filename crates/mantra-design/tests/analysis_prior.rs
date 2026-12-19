@@ -426,7 +426,10 @@ fn two_coefficients_the_data_identify_only_as_a_product_are_refused_unless_the_p
     let report = evaluate(&r).unwrap();
     let split = &report.analysis_prior.as_ref().unwrap().prior_split;
     assert_eq!(split.len(), 1, "{split:?}");
-    assert_eq!((split[0].first.as_str(), split[0].second.as_str()), ("CL", "CL2"));
+    assert_eq!(
+        (split[0].first.as_str(), split[0].second.as_str()),
+        ("CL", "CL2")
+    );
     assert_eq!(split[0].restricted_by, vec!["CL".to_string()]);
     // Without a prior the design is evaluated as before: the criterion reads the data alone, whose
     // rank deficiency is its own report.
@@ -501,11 +504,16 @@ fn a_posterior_decision_reads_the_local_gaussian_at_each_map_and_names_its_rate_
             assert_eq!(decision.action, DecisionAction::NoPosterior);
             continue;
         };
-        let p = decision.probability_lower.unwrap_or_else(|| panic!("{decision:?}"));
+        let p = decision
+            .probability_lower
+            .unwrap_or_else(|| panic!("{decision:?}"));
         assert_eq!(decision.probability_upper, Some(p));
         let exact = gaussian_exceedance(estimates[0], se[0], math::ln(4.0), 0.05);
         let mcse = decision.monte_carlo_se.unwrap();
-        assert!((p - exact).abs() <= 4.0 * mcse + 1e-12, "{p} vs {exact} (mcse {mcse})");
+        assert!(
+            (p - exact).abs() <= 4.0 * mcse + 1e-12,
+            "{p} vs {exact} (mcse {mcse})"
+        );
         checked += 1;
     }
     assert!(checked >= 3, "{checked}");
@@ -545,7 +553,9 @@ fn a_posterior_decision_reads_the_local_gaussian_at_each_map_and_names_its_rate_
     }
     let mut bad = r;
     bad["simulation_estimation"]["decision"]["target"]["label"] = json!("log_SIGMA_ADD");
-    assert!(run(bad).unwrap_err().contains("estimated fixed-effect coordinates"));
+    assert!(run(bad)
+        .unwrap_err()
+        .contains("estimated fixed-effect coordinates"));
 }
 
 #[test]
@@ -569,9 +579,12 @@ fn a_covariate_contrast_the_data_do_not_inform_is_decided_by_the_prior_and_repor
     events["covariates"] = json!([{"id": "WT", "value": {"type": "numeric", "unit": "kg",
         "lower": 30.0, "upper": 200.0}, "missingness": {"policy": "forbidden"}}]);
     let next_row = events["records"].as_array().unwrap().len();
-    events["records"].as_array_mut().unwrap().insert(1, json!(
+    events["records"].as_array_mut().unwrap().insert(
+        1,
+        json!(
         {"subject": "subject-1", "time": 0.0, "source_row": next_row, "kind": "covariate_value",
-         "covariate": "WT", "value": 70.0}));
+         "covariate": "WT", "value": 70.0}),
+    );
     template = serde_json::from_value(events).unwrap();
     let prior = json!({"schema_version": "mantra.population-prior/v1alpha1", "factors": [
         {"kind": "multivariate_normal", "parameters": ["CL", "V"], "measure": "chart",
@@ -650,7 +663,10 @@ fn posterior_study_scores_qualified_samples_only(sampler: &str, draws: usize, ap
     let report = run(r.clone()).unwrap();
     let design = &report.simulation_estimation.as_ref().unwrap().designs[0];
     let study = design.posterior_study.as_ref().unwrap();
-    assert_eq!((study.sampler.as_str(), study.objective.as_str()), (sampler, "BayesianJointContinuous"));
+    assert_eq!(
+        (study.sampler.as_str(), study.objective.as_str()),
+        (sampler, "BayesianJointContinuous")
+    );
     assert_eq!(study.requested, 2);
     assert_eq!(study.qualified + study.not_qualified + study.failed, 2);
     assert!(study.qualified >= 1, "{study:?}");
@@ -672,7 +688,10 @@ fn posterior_study_scores_qualified_samples_only(sampler: &str, draws: usize, ap
             assert_eq!(d.action, DecisionAction::NoPosterior);
             continue;
         }
-        let (estimates, se) = (outcome.estimates.as_ref().unwrap(), outcome.fit_se.as_ref().unwrap());
+        let (estimates, se) = (
+            outcome.estimates.as_ref().unwrap(),
+            outcome.fit_se.as_ref().unwrap(),
+        );
         let gaussian = gaussian_exceedance(estimates[0], se[0], math::ln(4.0), 0.05);
         let p = d.probability_lower.unwrap();
         assert!((p - gaussian).abs() < 0.15, "{p} vs {gaussian}");
@@ -687,7 +706,10 @@ fn posterior_study_scores_qualified_samples_only(sampler: &str, draws: usize, ap
     for outcome in &design.replicates {
         let d = outcome.decision.as_ref().unwrap();
         assert_eq!(d.action, DecisionAction::NoPosterior);
-        assert!(d.message.as_deref().unwrap().contains("not qualified"), "{d:?}");
+        assert!(
+            d.message.as_deref().unwrap().contains("not qualified"),
+            "{d:?}"
+        );
     }
 }
 
@@ -713,14 +735,20 @@ fn a_posterior_studys_sampler_is_declared_and_reads_only_its_own_settings() {
     // Rules with no sampler: never defaulted.
     let mut r = base.clone();
     sampled(&mut r, 25.0);
-    r["simulation_estimation"].as_object_mut().unwrap().remove("posterior_sampler");
+    r["simulation_estimation"]
+        .as_object_mut()
+        .unwrap()
+        .remove("posterior_sampler");
     let error = run(r).unwrap_err();
     assert!(error.contains("needs posterior_sampler"), "{error}");
     // A sampler with no rules.
     let mut r = base.clone();
     r["simulation_estimation"]["posterior_sampler"] = json!("metropolis-gibbs");
     let error = run(r).unwrap_err();
-    assert!(error.contains("declare its rules in posterior_sampling"), "{error}");
+    assert!(
+        error.contains("declare its rules in posterior_sampling"),
+        "{error}"
+    );
     // The other sampler's settings are refused by name.
     let mut r = base.clone();
     sampled_by(&mut r, 25.0, "metropolis-gibbs", 200);
@@ -742,7 +770,10 @@ fn the_laplace_expected_operator_carries_an_analysis_prior() {
                          "draws": {"virtual_subjects": 16, "seed": 49}});
     let with = run(request(laplace.clone(), Some(chart_prior()))).unwrap();
     let without = run(request(laplace, None)).unwrap();
-    let prior = with.analysis_prior.as_ref().expect("an analysis prior report");
+    let prior = with
+        .analysis_prior
+        .as_ref()
+        .expect("an analysis prior report");
     assert!(without.analysis_prior.is_none());
     // Q = I_L + P_A: the prior adds information, so the D-criterion's log determinant rises.
     let value = |r: &ExperimentalDesignReport| r.baseline.value.unwrap();

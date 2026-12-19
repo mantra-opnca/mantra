@@ -60,7 +60,11 @@ fn a_direction_only_the_prior_informs_leaves_posterior_local_and_names_the_likel
     .unwrap();
     // The likelihood's block: unavailable, by its own failure, and flagged.
     assert!(report.metric.log_determinant.is_none());
-    let unavailable = report.coordinate_matrix_summary.unavailable.as_deref().unwrap();
+    let unavailable = report
+        .coordinate_matrix_summary
+        .unavailable
+        .as_deref()
+        .unwrap();
     assert!(unavailable.contains("does not factor"), "{unavailable}");
     assert!(report.coordinate_matrix_summary.covariance.is_none());
     assert!(report
@@ -70,7 +74,10 @@ fn a_direction_only_the_prior_informs_leaves_posterior_local_and_names_the_likel
     // The posterior's: proper, and along BETA the prior's own variance, since the likelihood
     // adds nothing there.
     let posterior = report.posterior_local.as_ref().unwrap();
-    assert_eq!(posterior.metric_spectrum.outcome, MetricOutcome::PositiveDefinite);
+    assert_eq!(
+        posterior.metric_spectrum.outcome,
+        MetricOutcome::PositiveDefinite
+    );
     let summary = &posterior.coordinate_matrix_summary;
     let k = summary.parameters.iter().position(|p| p == "BETA").unwrap();
     let variance = summary.covariance.as_ref().unwrap()[k][k];

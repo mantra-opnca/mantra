@@ -333,7 +333,11 @@ fn prior_policy_derives_a_recorded_prior_and_writes_a_hold_as_a_held_request() {
             .map(String::as_str)
             .collect::<Vec<_>>(),
     );
-    assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+    assert!(
+        made.status.success(),
+        "{}",
+        String::from_utf8_lossy(&made.stderr)
+    );
     let document: Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
     // CL's factor is gone (held), V keeps its marginal variance alone, the rest unchanged.
     let factors = document["factors"].as_array().unwrap();
@@ -354,6 +358,10 @@ fn prior_policy_derives_a_recorded_prior_and_writes_a_hold_as_a_held_request() {
         "--held-request",
         dir.join("held.json").to_str().unwrap(),
     ]);
-    assert!(check.status.success(), "{}", String::from_utf8_lossy(&check.stderr));
+    assert!(
+        check.status.success(),
+        "{}",
+        String::from_utf8_lossy(&check.stderr)
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

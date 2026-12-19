@@ -477,8 +477,8 @@ fn a_declared_generating_structure_is_simulated_and_recovered_against_its_parame
     assert!((bias - math::ln(1.3)).abs() < 0.1, "{bias}");
     // Another parameter set is refused.
     structure["scientific_model"]["parameters"][0]["id"] = json!("CL_OTHER");
-    structure["scientific_model"]["individual_parameters"][0]["expression"]["args"][0]["args"][0]["id"] =
-        json!("CL_OTHER");
+    structure["scientific_model"]["individual_parameters"][0]["expression"]["args"][0]["args"][0]
+        ["id"] = json!("CL_OTHER");
     spec.truth.as_mut().unwrap().structure =
         Some(Box::new(serde_json::from_value(structure).unwrap()));
     let (package, template) = load("oral");
@@ -487,7 +487,10 @@ fn a_declared_generating_structure_is_simulated_and_recovered_against_its_parame
     let error = run_experimental_design(&package, &template, &req, &RuntimePolicy::default())
         .unwrap_err()
         .to_string();
-    assert!(error.contains("truth.structure") && error.contains("parameters"), "{error}");
+    assert!(
+        error.contains("truth.structure") && error.contains("parameters"),
+        "{error}"
+    );
 }
 
 /// Every operator's prediction is reported, and the gain over the baseline each predicts sits

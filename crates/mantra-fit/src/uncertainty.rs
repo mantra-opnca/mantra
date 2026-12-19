@@ -1453,7 +1453,15 @@ pub fn estimate_parameter_uncertainty(
                 spectrum,
                 unregularized,
                 units,
-            }) => (field, Some(metric), ridge, spectrum, unregularized, units, None),
+            }) => (
+                field,
+                Some(metric),
+                ridge,
+                spectrum,
+                unregularized,
+                units,
+                None,
+            ),
             Err(MantraError::Numerical(failure)) if fit.population_prior.is_some() => {
                 let field = PopulationMetricField::new_with_approximation(
                     &model,
@@ -1643,7 +1651,9 @@ pub fn estimate_parameter_uncertainty(
         for summary in [&mut matrices.coordinate, &mut matrices.natural] {
             summary.covariance = None;
             summary.correlation = None;
-            summary.unavailable = Some(format!("the likelihood's metric does not factor: {failure}"));
+            summary.unavailable = Some(format!(
+                "the likelihood's metric does not factor: {failure}"
+            ));
         }
     }
     Ok(ParameterUncertaintyReport {

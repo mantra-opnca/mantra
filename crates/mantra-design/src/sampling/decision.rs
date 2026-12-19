@@ -109,7 +109,8 @@ pub struct PosteriorDecisionSummary {
 }
 
 /// The posterior read, by name.
-pub const LOCAL_GAUSSIAN_APPROXIMATION: &str = "local Gaussian at the MAP of map(LaplaceContinuous) \
+pub const LOCAL_GAUSSIAN_APPROXIMATION: &str =
+    "local Gaussian at the MAP of map(LaplaceContinuous) \
 with posterior_local's fixed-effect covariance (keyed draws); never a sampled posterior";
 
 /// A decision's target, resolved against the model and the template.
@@ -187,7 +188,10 @@ impl ResolvedDecision {
                         "{label} is not one of the estimated fixed-effect coordinates {labels:?}"
                     ))
                 })?;
-                (Target::Coordinate(i), format!("the chart coordinate {label}"))
+                (
+                    Target::Coordinate(i),
+                    format!("the chart coordinate {label}"),
+                )
             }
             DecisionTargetSpec::ParameterContrast {
                 parameter,
@@ -204,7 +208,8 @@ impl ResolvedDecision {
                 let population = mantra_data::compile_event_document(template)?;
                 let mut ranges: BTreeMap<String, (f64, f64)> = BTreeMap::new();
                 for subject in &population.subjects {
-                    for (id, value) in mantra_engine::covariates::resolve_subject_covariates(subject)
+                    for (id, value) in
+                        mantra_engine::covariates::resolve_subject_covariates(subject)
                     {
                         let entry = ranges.entry(id.0).or_insert((value, value));
                         entry.0 = entry.0.min(value);
@@ -214,9 +219,8 @@ impl ResolvedDecision {
                 for (side, values) in [("profile", profile), ("reference", reference)] {
                     for (id, value) in values {
                         match ranges.get(id) {
-                            Some((lo, hi)) if value < lo || value > hi => extrapolated.push(
-                                format!("{side} {id} = {value} (template {lo} to {hi})"),
-                            ),
+                            Some((lo, hi)) if value < lo || value > hi => extrapolated
+                                .push(format!("{side} {id} = {value} (template {lo} to {hi})")),
                             Some(_) => {}
                             None => extrapolated.push(format!(
                                 "{side} {id} = {value} (no template subject declares {id})"
@@ -364,7 +368,11 @@ impl ResolvedDecision {
         };
         let factor = match mantra_model::cholesky(covariance) {
             Ok(l) => l,
-            Err(e) => return none(format!("the local posterior covariance does not factor: {e}")),
+            Err(e) => {
+                return none(format!(
+                    "the local posterior covariance does not factor: {e}"
+                ))
+            }
         };
         let centre = fitted.free_fixed_coordinates();
         let n = centre.len();
@@ -409,9 +417,8 @@ impl ResolvedDecision {
             failed_draws: failed,
             truth_value,
             truth_condition,
-            message: (failed > 0).then(|| {
-                format!("{failed} draws' target could not be evaluated and are unknowns")
-            }),
+            message: (failed > 0)
+                .then(|| format!("{failed} draws' target could not be evaluated and are unknowns")),
         }
     }
 
@@ -504,9 +511,8 @@ impl ResolvedDecision {
             failed_draws: failed,
             truth_value,
             truth_condition,
-            message: (failed > 0).then(|| {
-                format!("{failed} draws' target could not be evaluated and are unknowns")
-            }),
+            message: (failed > 0)
+                .then(|| format!("{failed} draws' target could not be evaluated and are unknowns")),
         }
     }
 
@@ -559,14 +565,20 @@ impl ResolvedDecision {
                     .count();
             [
                 rate("assurance", counts.act, counts.requested),
-                rate("false_action_probability", act_with(false), counts.requested),
+                rate(
+                    "false_action_probability",
+                    act_with(false),
+                    counts.requested,
+                ),
                 rate("correct_decision_probability", correct, counts.requested),
             ]
             .into_iter()
             .flatten()
             .collect()
         } else if condition_true == decisions.len() {
-            rate("power", counts.act, counts.requested).into_iter().collect()
+            rate("power", counts.act, counts.requested)
+                .into_iter()
+                .collect()
         } else {
             rate("false_action_rate", counts.act, counts.requested)
                 .into_iter()

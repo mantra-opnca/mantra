@@ -46,10 +46,7 @@ pub fn view_index(summary: &DerivedMetricVpcSummary, name: Option<&str>) -> Resu
 fn common_notes(figure: &mut Figure, summary: &DerivedMetricVpcSummary, view: &str) {
     // A series view's inner check already states the request's design assumptions (its own
     // summary's note); a figure says each note once.
-    let assumptions = format!(
-        "design assumptions: {}",
-        summary.request.design_assumptions
-    );
+    let assumptions = format!("design assumptions: {}", summary.request.design_assumptions);
     if !figure.notes.contains(&assumptions) {
         figure.notes.push(assumptions);
     }

@@ -304,11 +304,7 @@ impl Gaussian {
                     charts: charts.clone(),
                     measure: *measure,
                     mean: mean.clone(),
-                    covariance: effective_covariance(
-                        covariance,
-                        precision,
-                        *precision_multiplier,
-                    )?,
+                    covariance: effective_covariance(covariance, precision, *precision_multiplier)?,
                 })
             }
             PopulationPriorFactor::Scalar {
@@ -386,7 +382,11 @@ impl Gaussian {
             covariance[na + i][na..].copy_from_slice(row);
         }
         Ok(Self {
-            parameters: self.parameters.into_iter().chain(other.parameters).collect(),
+            parameters: self
+                .parameters
+                .into_iter()
+                .chain(other.parameters)
+                .collect(),
             charts,
             measure: self.measure,
             mean: self.mean.into_iter().chain(other.mean).collect(),

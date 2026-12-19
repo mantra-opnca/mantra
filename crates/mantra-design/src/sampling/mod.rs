@@ -558,7 +558,10 @@ fn same_parameters(analysis: &ModelPackage, structure: &ModelPackage) -> Result<
             .collect::<Vec<_>>()
     };
     let endpoints = |m: &mantra_model::ScientificModel| {
-        m.endpoints.iter().map(|e| e.id.0.clone()).collect::<Vec<_>>()
+        m.endpoints
+            .iter()
+            .map(|e| e.id.0.clone())
+            .collect::<Vec<_>>()
     };
     for (what, x, y) in [
         ("parameters", parameters(a), parameters(s)),
@@ -1456,23 +1459,25 @@ fn run_inner(
 
     let analysis_prior = match &problem.prior {
         None => None,
-        Some(prior) => Some(analysis_prior_report(
-            prior,
-            &source,
-            request,
-            &world_ids,
-            &weights,
-            &terms,
-            &rule,
-            problem,
-            &built.labels,
-            &baseline,
-            selected_point.as_ref(),
-        )
-        .map(|mut report| {
-            report.prior_split = prior_split;
-            report
-        })?),
+        Some(prior) => Some(
+            analysis_prior_report(
+                prior,
+                &source,
+                request,
+                &world_ids,
+                &weights,
+                &terms,
+                &rule,
+                problem,
+                &built.labels,
+                &baseline,
+                selected_point.as_ref(),
+            )
+            .map(|mut report| {
+                report.prior_split = prior_split;
+                report
+            })?,
+        ),
     };
 
     let parameters = labels.len();

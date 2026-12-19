@@ -278,49 +278,48 @@ pub(crate) fn simulate_and_estimate(
         }
     };
     // A fixed-design posterior study samples the analysis prior's posterior.
-    let sampling = match (&spec.posterior_sampling, analysis_prior) {
-        (None, _) => {
-            if let Some(sampler) = spec.posterior_sampler {
-                return Err(MantraError::Validation(format!(
+    let sampling =
+        match (&spec.posterior_sampling, analysis_prior) {
+            (None, _) => {
+                if let Some(sampler) = spec.posterior_sampler {
+                    return Err(MantraError::Validation(format!(
                     "simulation_estimation.posterior_sampler `{}` names the sampler of a posterior \
                      study; declare its rules in posterior_sampling",
                     sampler.name()
                 )));
+                }
+                None
             }
-            None
-        }
-        (Some(_), None) => {
-            return Err(MantraError::Unsupported(
+            (Some(_), None) => return Err(MantraError::Unsupported(
                 "a posterior study samples the posterior under the analysis prior; declare the \
                  request's analysis_prior"
                     .into(),
-            ))
-        }
-        (Some(rules), Some(prior)) => {
-            // The sampler is declared, never defaulted: the two samplers' samples differ.
-            let sampler = spec.posterior_sampler.ok_or_else(|| {
-                MantraError::Validation(
+            )),
+            (Some(rules), Some(prior)) => {
+                // The sampler is declared, never defaulted: the two samplers' samples differ.
+                let sampler = spec.posterior_sampler.ok_or_else(|| {
+                    MantraError::Validation(
                     "simulation_estimation.posterior_sampling needs posterior_sampler, `nuts` or \
                      `metropolis-gibbs`: a posterior study's sampler is declared, never defaulted"
                         .into(),
                 )
-            })?;
-            rules.validate_for(sampler.name())?;
-            // The sampler's target refuses what every replicate would (a coordinate no factor
-            // covers: a sampler has no default density), so it is built once before any.
-            if let Some(first) = designs.first() {
-                let population = compile_event_document(&first.document)?;
-                mantra_fit::posterior_sampling::PosteriorTarget::new(
-                    truth,
-                    &population,
-                    policy,
-                    prior,
-                    "a fixed-design posterior study",
-                )?;
+                })?;
+                rules.validate_for(sampler.name())?;
+                // The sampler's target refuses what every replicate would (a coordinate no factor
+                // covers: a sampler has no default density), so it is built once before any.
+                if let Some(first) = designs.first() {
+                    let population = compile_event_document(&first.document)?;
+                    mantra_fit::posterior_sampling::PosteriorTarget::new(
+                        truth,
+                        &population,
+                        policy,
+                        prior,
+                        "a fixed-design posterior study",
+                    )?;
+                }
+                Some((sampler, rules, prior))
             }
-            Some((sampler, rules, prior))
-        }
-    };
+        };
     let decision = decision.map(|mut d| {
         if let Some((sampler, _, _)) = sampling {
             d.approximation = super::posterior_study::sampled_posterior_approximation(sampler);
@@ -616,9 +615,9 @@ pub(crate) fn simulate_and_estimate(
                         let replicate_decision = decision.as_ref().map(|d| match &sampled {
                             Some((ledger, sample)) => d.decide_from_sample(
                                 &fitted,
-                                sample.as_ref().ok_or_else(|| {
-                                    ledger.error.clone().unwrap_or_default()
-                                }),
+                                sample
+                                    .as_ref()
+                                    .ok_or_else(|| ledger.error.clone().unwrap_or_default()),
                                 truth,
                             ),
                             None => d.decide(

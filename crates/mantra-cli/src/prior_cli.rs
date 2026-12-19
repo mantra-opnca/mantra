@@ -379,8 +379,8 @@ pub(crate) fn run(ctx: &Ctx, action: PriorCommand) -> Result<Exit> {
         } => {
             let base: PopulationPriorDocument = read_json(&base)?;
             let request: population_prior::PriorPolicyRequest = read_json(&request)?;
-            let outcome =
-                population_prior::apply_prior_policy(&base, &request).map_err(anyhow::Error::msg)?;
+            let outcome = population_prior::apply_prior_policy(&base, &request)
+                .map_err(anyhow::Error::msg)?;
             // The analysis's own held set and the policy's together, as the fit will declare
             // them: the derived prior is checked against that plan.
             let bytes = fs::read(&source).with_context(|| format!("read {}", source.display()))?;

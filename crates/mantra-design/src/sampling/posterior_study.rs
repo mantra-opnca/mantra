@@ -171,12 +171,14 @@ fn median(mut values: Vec<f64>) -> Option<f64> {
         return None;
     }
     values.sort_by(f64::total_cmp);
-    Some(mantra_types::quantile::quantile_sorted(
-        &values,
-        0.5,
-        mantra_types::quantile::QuantileType::Type7,
+    Some(
+        mantra_types::quantile::quantile_sorted(
+            &values,
+            0.5,
+            mantra_types::quantile::QuantileType::Type7,
+        )
+        .expect("a non-empty sample"),
     )
-    .expect("a non-empty sample"))
 }
 
 pub(crate) fn summarize(

@@ -63,8 +63,12 @@ fn close(a: f64, b: f64) -> bool {
 
 #[test]
 fn releasing_a_coefficient_keeps_the_marginal_of_the_rest_never_the_precision_block() {
-    let out = apply_prior_policy(&base(), &policy(json!([
-        {"kind": "release", "parameters": ["BETA_WT"]}]))).unwrap();
+    let out = apply_prior_policy(
+        &base(),
+        &policy(json!([
+        {"kind": "release", "parameters": ["BETA_WT"]}])),
+    )
+    .unwrap();
     let (names, mean, covariance) = gaussian(&out.document.factors[0]);
     assert_eq!(names, ["CL", "V"]);
     assert_eq!(mean, [1.1, 3.2]);
@@ -87,19 +91,31 @@ fn releasing_a_coefficient_keeps_the_marginal_of_the_rest_never_the_precision_bl
 #[test]
 fn weakening_one_coordinate_divides_its_variance_and_keeps_every_correlation() {
     let w = 0.25;
-    let out = apply_prior_policy(&base(), &policy(json!([
-        {"kind": "weaken", "parameters": ["BETA_WT"], "precision_multiplier": w}]))).unwrap();
+    let out = apply_prior_policy(
+        &base(),
+        &policy(json!([
+        {"kind": "weaken", "parameters": ["BETA_WT"], "precision_multiplier": w}])),
+    )
+    .unwrap();
     let (_, _, covariance) = gaussian(&out.document.factors[0]);
     assert!(close(covariance[2][2], effective(2, 2) / w));
     assert!(close(covariance[0][0], effective(0, 0)));
     assert!(close(covariance[1][1], effective(1, 1)));
     let correlation = |c: &Vec<Vec<f64>>, i: usize, j: usize| c[i][j] / (c[i][i] * c[j][j]).sqrt();
-    let declared: Vec<Vec<f64>> = (0..3).map(|i| (0..3).map(|j| effective(i, j)).collect()).collect();
-    assert!(close(correlation(&covariance, 0, 2), correlation(&declared, 0, 2)));
+    let declared: Vec<Vec<f64>> = (0..3)
+        .map(|i| (0..3).map(|j| effective(i, j)).collect())
+        .collect();
+    assert!(close(
+        correlation(&covariance, 0, 2),
+        correlation(&declared, 0, 2)
+    ));
     // A multiplier of one or above is no weakening.
     for bad in [1.0, 2.0, 0.0] {
-        let error = apply_prior_policy(&base(), &policy(json!([
-            {"kind": "weaken", "parameters": ["CL"], "precision_multiplier": bad}])))
+        let error = apply_prior_policy(
+            &base(),
+            &policy(json!([
+            {"kind": "weaken", "parameters": ["CL"], "precision_multiplier": bad}])),
+        )
         .unwrap_err()
         .to_string();
         assert!(error.contains("(0, 1)"), "{error}");
@@ -111,8 +127,12 @@ fn recentring_maps_the_typical_value_and_coefficient_by_the_linear_transform() {
     // log CL' = log CL + s BETA_WT: mean A m, covariance A C A', A = [[1, 0, s], [0, 1, 0], [0, 0, 1]]
     // over (CL, V, BETA_WT).
     let s = mantra_types::math::ln(60.0 / 70.0);
-    let out = apply_prior_policy(&base(), &policy(json!([
-        {"kind": "recenter", "typical": "CL", "coefficient": "BETA_WT", "shift": s}]))).unwrap();
+    let out = apply_prior_policy(
+        &base(),
+        &policy(json!([
+        {"kind": "recenter", "typical": "CL", "coefficient": "BETA_WT", "shift": s}])),
+    )
+    .unwrap();
     let (names, mean, covariance) = gaussian(&out.document.factors[0]);
     assert_eq!(names, ["CL", "V", "BETA_WT"]);
     assert!(close(mean[0], 1.1 + s * 0.75));
@@ -125,7 +145,11 @@ fn recentring_maps_the_typical_value_and_coefficient_by_the_linear_transform() {
                     want += a[i][k] * effective(k, l) * a[j][l];
                 }
             }
-            assert!(close(covariance[i][j], want), "[{i}][{j}] {} vs {want}", covariance[i][j]);
+            assert!(
+                close(covariance[i][j], want),
+                "[{i}][{j}] {} vs {want}",
+                covariance[i][j]
+            );
         }
     }
     // Two independent chart normals are merged into the correlated Gaussian the map makes.
@@ -137,29 +161,46 @@ fn recentring_maps_the_typical_value_and_coefficient_by_the_linear_transform() {
             {"kind": "scalar", "parameter": "BETA_WT", "measure": "chart", "chart": "identity",
              "family": {"kind": "normal", "mean": 0.75, "dispersion": {"sd": 0.1}}}]}))
     .unwrap();
-    let out = apply_prior_policy(&separate, &policy(json!([
-        {"kind": "recenter", "typical": "CL", "coefficient": "BETA_WT", "shift": s}]))).unwrap();
+    let out = apply_prior_policy(
+        &separate,
+        &policy(json!([
+        {"kind": "recenter", "typical": "CL", "coefficient": "BETA_WT", "shift": s}])),
+    )
+    .unwrap();
     assert_eq!(out.document.factors.len(), 1);
     let (_, _, c) = gaussian(&out.document.factors[0]);
     assert!(close(c[0][0], 0.04 + s * s * 0.01));
     assert!(close(c[0][1], s * 0.01));
     assert!(close(c[1][1], 0.01));
     // A typical value with a prior over an unpenalized coefficient has no proper recentred prior.
-    let error = apply_prior_policy(&base(), &policy(json!([
+    let error = apply_prior_policy(
+        &base(),
+        &policy(json!([
         {"kind": "release", "parameters": ["BETA_WT"]},
-        {"kind": "recenter", "typical": "CL", "coefficient": "BETA_WT", "shift": s}])))
+        {"kind": "recenter", "typical": "CL", "coefficient": "BETA_WT", "shift": s}])),
+    )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("step 1 (recenter)") && error.contains("declare"), "{error}");
+    assert!(
+        error.contains("step 1 (recenter)") && error.contains("declare"),
+        "{error}"
+    );
 }
 
 #[test]
 fn hold_releases_and_returns_a_held_request_and_targets_are_counted_once() {
-    let out = apply_prior_policy(&base(), &policy(json!([
+    let out = apply_prior_policy(
+        &base(),
+        &policy(json!([
         {"kind": "hold", "parameters": ["BETA_WT"]},
-        {"kind": "skeptical_deviation", "parameter": "DELTA_WT", "sd": 0.2}]))).unwrap();
+        {"kind": "skeptical_deviation", "parameter": "DELTA_WT", "sd": 0.2}])),
+    )
+    .unwrap();
     let held = out.held.expect("a held request");
-    assert_eq!(serde_json::to_value(&held).unwrap()["held"][0]["id"], "BETA_WT");
+    assert_eq!(
+        serde_json::to_value(&held).unwrap()["held"][0]["id"],
+        "BETA_WT"
+    );
     assert_eq!(out.document.policy.as_ref().unwrap().held, ["BETA_WT"]);
     // The deviation's prior is a centred normal on its own value.
     let deviation = serde_json::to_value(&out.document.factors[1]).unwrap();
@@ -167,18 +208,25 @@ fn hold_releases_and_returns_a_held_request_and_targets_are_counted_once() {
     assert_eq!(deviation["family"]["mean"], 0.0);
     assert_eq!(deviation["family"]["dispersion"]["sd"], 0.2);
     // A target factor on a covered coordinate would count it twice.
-    let error = apply_prior_policy(&base(), &policy(json!([{"kind": "proper_weak_target", "factors": [
+    let error = apply_prior_policy(
+        &base(),
+        &policy(json!([{"kind": "proper_weak_target", "factors": [
         {"kind": "scalar", "parameter": "BETA_WT", "measure": "natural",
-         "family": {"kind": "normal", "mean": 0.0, "dispersion": {"sd": 1.0}}}]}])))
+         "family": {"kind": "normal", "mean": 0.0, "dispersion": {"sd": 1.0}}}]}])),
+    )
     .unwrap_err()
     .to_string();
     assert!(error.contains("release it first"), "{error}");
     // Released first, it is the proper weak target policy.
-    let out = apply_prior_policy(&base(), &policy(json!([
+    let out = apply_prior_policy(
+        &base(),
+        &policy(json!([
         {"kind": "release", "parameters": ["BETA_WT"]},
         {"kind": "proper_weak_target", "factors": [
             {"kind": "scalar", "parameter": "BETA_WT", "measure": "natural",
-             "family": {"kind": "normal", "mean": 0.0, "dispersion": {"sd": 1.0}}}]}]))).unwrap();
+             "family": {"kind": "normal", "mean": 0.0, "dispersion": {"sd": 1.0}}}]}])),
+    )
+    .unwrap();
     assert_eq!(out.document.factors.len(), 2);
 }
 
@@ -234,16 +282,25 @@ fn two_coefficients_on_one_predictor_are_a_structural_redundancy_and_two_predict
     .unwrap();
     let found = structural_redundancies(&plan, &population()).unwrap();
     assert_eq!(found.len(), 1, "{found:?}");
-    assert_eq!((found[0].first.as_str(), found[0].second.as_str()), ("BETA_WT", "DELTA_WT"));
+    assert_eq!(
+        (found[0].first.as_str(), found[0].second.as_str()),
+        ("BETA_WT", "DELTA_WT")
+    );
     let plan = mantra_engine::covariates::bind_series_backed_covariates(
         redundant_package(true).compile().unwrap(),
         &population().declarations,
     )
     .unwrap();
-    assert!(structural_redundancies(&plan, &population()).unwrap().is_empty());
+    assert!(structural_redundancies(&plan, &population())
+        .unwrap()
+        .is_empty());
     // The derived prior resolves against the model it is for.
-    let out = apply_prior_policy(&base(), &policy(json!([
+    let out = apply_prior_policy(
+        &base(),
+        &policy(json!([
         {"kind": "release", "parameters": ["BETA_WT"]},
-        {"kind": "skeptical_deviation", "parameter": "DELTA_WT", "sd": 0.2}]))).unwrap();
+        {"kind": "skeptical_deviation", "parameter": "DELTA_WT", "sd": 0.2}])),
+    )
+    .unwrap();
     check_population_prior(&out.document, &plan).unwrap();
 }
