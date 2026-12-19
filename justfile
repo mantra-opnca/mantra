@@ -2777,13 +2777,15 @@ observation-profiles-evidence:
     python3 validation/scripts/render_observation_profiles.py .
 
 # Visual predictive check evidence (issue #87, validation/vpc/README.md): the continuous checks of a
-# fitted model, the categorical and Kaplan-Meier checks, and the derived-metric and responder checks,
-# against independent oracles, and their figures. Under a minute; part of `just validation`.
+# fitted model, the categorical and Kaplan-Meier checks, the derived-metric and responder checks, and
+# the hidden-Markov state and declared-reference checks (#405), against independent oracles, and their
+# figures. About two minutes; part of `just validation`.
 vpc-evidence:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/vpc_evidence.py .
     python3 validation/scripts/vpc_discrete_evidence.py .
     python3 validation/scripts/vpc_derived_evidence.py .
+    python3 validation/scripts/vpc_latent_evidence.py .
     python3 validation/scripts/render_vpc.py .
 
 # `mantra qsp` against the PEtab collection's Fujita_SciSignal2010 benchmark (issue #329,

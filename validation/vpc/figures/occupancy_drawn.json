@@ -1,0 +1,320 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "State-occupancy VPC · FEV1",
+  "analysis": "state_occupancy_vpc",
+  "tables": [
+    {
+      "id": "proportions",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.0,
+              3.0,
+              8.0,
+              8.0,
+              13.0,
+              13.0,
+              18.0,
+              18.0,
+              23.0,
+              23.0,
+              28.0,
+              28.0
+            ]
+          }
+        },
+        {
+          "name": "lower",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.7685,
+              0.03949999999999999,
+              0.7094999999999999,
+              0.08,
+              0.679,
+              0.1,
+              0.629,
+              0.11,
+              0.6295,
+              0.1,
+              0.66,
+              0.11
+            ]
+          }
+        },
+        {
+          "name": "median",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.875,
+              0.125,
+              0.825,
+              0.175,
+              0.79,
+              0.21,
+              0.79,
+              0.21,
+              0.78,
+              0.22,
+              0.79,
+              0.21
+            ]
+          }
+        },
+        {
+          "name": "upper",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.9604999999999999,
+              0.23149999999999993,
+              0.92,
+              0.2904999999999999,
+              0.9,
+              0.32099999999999995,
+              0.89,
+              0.37099999999999994,
+              0.9,
+              0.37049999999999994,
+              0.89,
+              0.34
+            ]
+          }
+        },
+        {
+          "name": "observed",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.8226426634316915,
+              0.17735733656830882,
+              0.8622358259012539,
+              0.13776417409874606,
+              0.725131305468532,
+              0.2748686945314678,
+              0.7286453010563843,
+              0.2713546989436156,
+              0.7805188062012768,
+              0.21948119379872344,
+              0.8346182214423294,
+              0.1653817785576706
+            ]
+          }
+        },
+        {
+          "name": "category",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "remission",
+              "exacerbation"
+            ],
+            "codes": [
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "name": "stratum",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "all"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "group",
+          "values": {
+            "kind": "text",
+            "data": [
+              "all|remission",
+              "all|exacerbation",
+              "all|remission",
+              "all|exacerbation",
+              "all|remission",
+              "all|exacerbation",
+              "all|remission",
+              "all|exacerbation",
+              "all|remission",
+              "all|exacerbation",
+              "all|remission",
+              "all|exacerbation"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "interval",
+      "name": "drawn, each replicate",
+      "role": "simulated_statistic",
+      "geom": {
+        "kind": "ribbon"
+      },
+      "table": "proportions",
+      "mapping": {
+        "x": "x",
+        "ymin": "lower",
+        "ymax": "upper",
+        "group": "group"
+      },
+      "stat": {
+        "transform": "state_occupancy_vpc",
+        "algorithm": "each replicate's proportion of the bin's records in the category, then their median and 90% interval (Hyndman-Fan type 7)",
+        "parameters": {
+          "replicates": 100,
+          "request_digest": "sha256:364112550ce3298f9ee6247034f105ba95d20cdbb884189d71b19e9ff5695ba5"
+        }
+      },
+      "interval": {
+        "description": "90% interval of the share of visits over 100 replicates, their median dashed",
+        "source": "simulation replicates",
+        "level": 0.9,
+        "scale": "share of visits",
+        "qualification": {
+          "state": "qualified"
+        }
+      }
+    },
+    {
+      "id": "median",
+      "name": "drawn, each replicate",
+      "role": "simulated_statistic",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "proportions",
+      "mapping": {
+        "x": "x",
+        "y": "median",
+        "group": "group"
+      },
+      "stat": {
+        "transform": "state_occupancy_vpc",
+        "algorithm": "each replicate's proportion of the bin's records in the category, then their median and 90% interval (Hyndman-Fan type 7)",
+        "parameters": {
+          "replicates": 100,
+          "request_digest": "sha256:364112550ce3298f9ee6247034f105ba95d20cdbb884189d71b19e9ff5695ba5"
+        }
+      },
+      "in_legend": false
+    },
+    {
+      "id": "observed",
+      "name": "decoded from the data",
+      "role": "observed_statistic",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "proportions",
+      "mapping": {
+        "x": "x",
+        "y": "observed",
+        "group": "group"
+      },
+      "stat": {
+        "transform": "state_occupancy_vpc"
+      }
+    },
+    {
+      "id": "observed_points",
+      "name": "decoded from the data",
+      "role": "observed_statistic",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "proportions",
+      "mapping": {
+        "x": "x",
+        "y": "observed"
+      },
+      "stat": {
+        "transform": "state_occupancy_vpc"
+      },
+      "in_legend": false
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "Time",
+    "unit": "wk"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "Share of visits in the state",
+    "limits": [
+      0.0,
+      1.0
+    ]
+  },
+  "facet": {
+    "kind": "wrap",
+    "variables": [
+      {
+        "column": "category",
+        "label": "decoded state",
+        "levels": [
+          "remission",
+          "exacerbation"
+        ]
+      }
+    ],
+    "columns": 2
+  },
+  "notes": [
+    "design assumptions: weekly visits as recorded; no dropout",
+    "comparison: drawn paths: each replicate's states are the path its simulation drew, while the data's side is decoded from the observed records (the states themselves are never observed); a decoding is pulled toward the states the records favour, so the two sides differ even where the model is right",
+    "decoding: each visit's smoothed state probabilities, summed over a bin's visits",
+    "fixed-estimate check: every replicate simulates the package's own values"
+  ],
+  "provenance": {
+    "model_semantic_hash": "9951e453541c078278257ae9c445d3059e917809d5b4815fea4fcb2839dee613",
+    "events_fingerprint": "f34a0e9425ee0f91ffed34ba103fccb6ca89a402c8167f2f00b7b082f654e23a",
+    "objective": "100 replicates, seed 405",
+    "request_digest": "sha256:364112550ce3298f9ee6247034f105ba95d20cdbb884189d71b19e9ff5695ba5",
+    "builder": {
+      "name": "mantra-plot::state_occupancy_vpc",
+      "version": "0.1.0"
+    },
+    "endpoint": "FEV1",
+    "sources": [
+      {
+        "kind": "vpc_summary",
+        "digest": "sha256:d962e5084199e31ce7f1e191f86029742b87f4557915a7f2b2954fad5afa277b"
+      }
+    ]
+  }
+}

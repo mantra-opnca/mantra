@@ -19,9 +19,11 @@ every subject on 100 mg. It runs `mantra vpc` for ten declared checks (`fixtures
   weight stratum).
 
 Three more checks declare a record selection, on a repeated-dose population of their own (see
-"Declared record selection" below). One more is an uncorrected check of an occasion-level plan on that
-population (see "Other latent structures" below). Categorical, Kaplan-Meier and derived-metric checks (a change from
-baseline, responders, competing events, scalars over subjects) have sections of their own below.
+"Declared record selection" below). Two more check an occasion-level plan on that
+population, uncorrected and prediction-corrected by a declared reference (see "Other latent structures"
+below). Categorical, Kaplan-Meier and derived-metric checks (a change from
+baseline, responders, competing events, scalars over subjects) and the checks of hidden-Markov states and
+of chain and mixture references have sections of their own below.
 
 A NumPy oracle then recomputes every statistic of every bin and compares it within a relative
 `1e-9`. The oracle shares no code with the Rust check. It has its own type 7 quantile written out,
@@ -479,8 +481,12 @@ such plan, `fixtures/occasion.model.json`: the basic initial model with a cleara
 at its own values (seed 90, no fit) on the repeated-dose population, and the check (`occasion_uncorrected`
 in "Each check against the oracle" above) is held to the same oracle, which forms no PRED for an uncorrected check.
 
-What reads PRED, or the design's dose times on a plan whose `model_events` rules generate doses of their
-own, is refused by name:
+A corrected check of such a plan declares its reference prediction (issue #405): undeclared, it is refused
+by name and the refusal names the kind to declare. `occasion_pcvpc` above is the occasion plan's
+prediction-corrected check with `reference_prediction: all_effects_zero` (the subject's and every
+occasion's effect at zero), held to the same oracle, which forms the reference from the model's own
+values by the same closed form. The design's dose times on a plan whose `model_events` rules generate
+doses of their own, and a reference that leaves those doses out, are refused by name:
 
 <!-- structures:start -->
 | Request | Refused by name | Message |
@@ -489,6 +495,88 @@ own, is refused by name:
 | time after dose on a plan with `model_events` rules | yes | Error: `x: time_after_dose` reads the dose times of the observed design, and this model's `model_events` rules generate doses that are not in it and fall at another time in each replicate; check it against `x: time`, selecting records by time or by covariates |
 | a dose-number selection on a plan with `model_events` rules | yes | Error: a selection by dose number (`select.doses`) reads the dose times of the observed design, and this model's `model_events` rules generate doses that are not in it and fall at another time in each replicate; check it against `x: time`, selecting records by time or by covariates |
 <!-- structures:end -->
+
+## Hidden-Markov states, chain and mixture references (issue #405)
+
+`validation/scripts/vpc_latent_evidence.py` checks two designs, each simulated 100 times at its
+package's own values: the two-state hidden-Markov FEV1 example (`examples/models/hmm-fev1`) and the
+two-class population mixture example (`examples/models/population-mixture`).
+
+A chain's states are never observed. A state-occupancy check (`mantra.state-occupancy-vpc-request/v1alpha1`)
+compares the share of a bin's visits in each state as decoded from the observed records (at the fitted
+parameters and each subject's conditional mode) with each replicate's, and declares what a replicate's
+states are: its records decoded the same way (`decoded_replicates`), or the path its simulation drew
+(`drawn_paths`). The second compares a decoding with a draw, and a decoding is pulled toward the states
+the records favour, so the two sides differ even where the model is right; the summary says so.
+
+The oracle decodes with a forward-backward and a Viterbi recursion written in the script, at the mode and
+structural prediction `mantra decode` reports, and first holds `mantra decode`'s own probabilities and
+paths to them. It rebuilds each replicate's event document from the simulation, decodes it the same way,
+counts the drawn states from the simulation report, bins visits on its own equal-count edges and forms
+every share and interval. The corrected checks declare `chain_marginal` (the mean emission over the
+chain's state probabilities with no record read), `hidden_state` (one state's mean emission),
+`mixture_class` and `mixture_expected`: the oracle forms each reference itself (the chain's prior
+recursion on the typical prediction from `mantra simulate --no-random-effects --no-residual-noise`, the
+oral closed form at each class's clearance) and recomputes the check with the continuous oracle above.
+The study takes about a minute and runs in `just validation` (`just vpc-evidence` alone).
+
+<!-- latent_summary:start -->
+|  |  |
+|---|---|
+| Hidden-Markov design | `examples/models/hmm-fev1/model.json`: 20 subjects, simulated with seed 405, 0 failed |
+| Mixture design | `examples/models/population-mixture/model.json`: simulated with seed 406, 0 failed |
+| Replicates | 100 |
+| Subject decodings held to the oracle's recursion | 2,020 (0 disagreements) |
+| Values compared with the oracle | 1,830 across 7 checks |
+| Disagreements beyond a relative 1e-09 | 0 |
+| Requests refused by name | 8 of 8 |
+| MANTRA revision | a working tree based at `fdab5c7c37` with uncommitted changes to the code |
+<!-- latent_summary:end -->
+
+<!-- latent_checks:start -->
+| Check | Design | What | Bins | Visits or records | Values compared | Disagreements |
+|---|---|---|---:|---:|---:|---:|
+| `occupancy_decoded_smoothed` | hmm | state occupancy: `decoded_replicates`, `smoothed` | 6 | 600 | 78 | 0 |
+| `occupancy_decoded_viterbi` | hmm | state occupancy: `decoded_replicates`, `viterbi` | 6 | 600 | 78 | 0 |
+| `occupancy_drawn_smoothed` | hmm | state occupancy: `drawn_paths`, `smoothed` | 6 | 600 | 78 | 0 |
+| `chain_marginal_pcvpc` | hmm | prediction-corrected: `chain_marginal` | 30 | 600 | 630 | 0 |
+| `hidden_state_pcvpc` | hmm | prediction-corrected: `hidden_state` `exacerbation` | 30 | 600 | 630 | 0 |
+| `mixture_class_pcvpc` | mixture | prediction-corrected: `mixture_class` `EM` | 8 | 240 | 168 | 0 |
+| `mixture_expected_pcvpc` | mixture | prediction-corrected: `mixture_expected` | 8 | 240 | 168 | 0 |
+<!-- latent_checks:end -->
+
+What a check of these plans refuses, by name:
+
+<!-- latent_refusals:start -->
+| Request | Refused by name | Message |
+|---|---|---|
+| a corrected check of a hidden-Markov endpoint with no reference declared | yes | Error: endpoint `FEV1` has a hidden-Markov likelihood: a corrected check divides by PRED, and a record's typical value under a latent state chain depends on the state it is in; declare `reference_prediction` `hidden_state` (one state's mean emission) or `chain_marginal` (the mean over the chain's state probabilities with no record read), or compare its records uncorrected (`correction: none`) |
+| `hidden_state` on an endpoint with no chain | yes | Error: reference_prediction `hidden_state` reads a hidden-Markov chain, and endpoint `DV` has none |
+| a corrected check of the mixture with no reference declared | yes | Error: a prediction- or reference-corrected check reads the population prediction (PRED), every random effect at zero, which is the default only on single-level plans; this plan has a population mixture, so its reference is declared: `reference_prediction` `mixture_class` (one class's typical prediction) or `mixture_expected` (the weighted mean of the classes'). An uncorrected check (`correction: none`) reads no PRED and is accepted |
+| `all_effects_zero` on the mixture | yes | Error: reference_prediction `all_effects_zero`: a population mixture's prediction at zero effects is a class's; declare `mixture_class` or `mixture_expected` |
+| a mixture class the model does not declare | yes | Error: reference_prediction `mixture_class`: `UM` is not a class of the mixture (EM, PM) |
+| a state the chain does not declare | yes | Error: reference_prediction `hidden_state`: `flare` is not a state of endpoint `FEV1`'s chain (remission, exacerbation) |
+| a binless state-occupancy check | yes | Error: the state-occupancy VPC request is invalid: binning: a state-occupancy check bins its visits (edges, equal_count or distinct_x) |
+| a state-occupancy check of a model with no chain | yes | Error: the model has no hidden-Markov chain: a state-occupancy check decodes one |
+<!-- latent_refusals:end -->
+
+<!-- latent_gallery:start -->
+**State-occupancy VPC · FEV1** (`occupancy_decoded`: `mantra plot vpc` of `occupancy_decoded_smoothed`)
+
+![State-occupancy VPC · FEV1](assets/occupancy_decoded.png)
+
+**State-occupancy VPC · FEV1** (`occupancy_drawn`: `mantra plot vpc` of `occupancy_drawn_smoothed`)
+
+![State-occupancy VPC · FEV1](assets/occupancy_drawn.png)
+
+**Prediction-corrected VPC · FEV1** (`chain_marginal_pcvpc`: `mantra plot vpc` of `chain_marginal_pcvpc` --points)
+
+![Prediction-corrected VPC · FEV1](assets/chain_marginal_pcvpc.png)
+
+**Prediction-corrected VPC · DV** (`mixture_expected_pcvpc`: `mantra plot vpc` of `mixture_expected_pcvpc` --points)
+
+![Prediction-corrected VPC · DV](assets/mixture_expected_pcvpc.png)
+<!-- latent_gallery:end -->
 
 ## Against mgcv (on demand)
 

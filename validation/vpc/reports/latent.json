@@ -1,0 +1,260 @@
+{
+  "schema": "mantra.validation/vpc-latent/v1",
+  "designs": {
+    "hmm": {
+      "model": "examples/models/hmm-fev1/model.json",
+      "events": "examples/models/hmm-fev1/events.json",
+      "seed": 405,
+      "subjects": 20,
+      "failures": 0
+    },
+    "mixture": {
+      "model": "examples/models/population-mixture/model.json",
+      "events": "examples/models/population-mixture/events.json",
+      "seed": 406,
+      "failures": 0
+    }
+  },
+  "replicates": 100,
+  "tolerance": 1e-09,
+  "decoder": {
+    "subjects_decoded": 2020,
+    "mismatches": [],
+    "mismatch_count": 0
+  },
+  "checks": [
+    {
+      "name": "occupancy_decoded_smoothed",
+      "kind": "state occupancy",
+      "design": "hmm",
+      "comparison": "decoded_replicates",
+      "decoding": "smoothed",
+      "bins": 6,
+      "records": 600,
+      "compared": 78,
+      "mismatches": [],
+      "tolerance": 1e-09,
+      "request_digest": "sha256:d4340c9896458bf6e423974c82812e497f98820ac38282005e65382a9473d2cd"
+    },
+    {
+      "name": "occupancy_decoded_viterbi",
+      "kind": "state occupancy",
+      "design": "hmm",
+      "comparison": "decoded_replicates",
+      "decoding": "viterbi",
+      "bins": 6,
+      "records": 600,
+      "compared": 78,
+      "mismatches": [],
+      "tolerance": 1e-09,
+      "request_digest": "sha256:ba63ba2cf4b82b9d4ec541d2e2e3009fd77badab4a758c31df192ed1a3da26ac"
+    },
+    {
+      "name": "occupancy_drawn_smoothed",
+      "kind": "state occupancy",
+      "design": "hmm",
+      "comparison": "drawn_paths",
+      "decoding": "smoothed",
+      "bins": 6,
+      "records": 600,
+      "compared": 78,
+      "mismatches": [],
+      "tolerance": 1e-09,
+      "request_digest": "sha256:364112550ce3298f9ee6247034f105ba95d20cdbb884189d71b19e9ff5695ba5"
+    },
+    {
+      "name": "chain_marginal_pcvpc",
+      "kind": "prediction-corrected",
+      "design": "hmm",
+      "reference": {
+        "kind": "chain_marginal"
+      },
+      "bins": 30,
+      "records": 600,
+      "compared": 630,
+      "mismatches": [],
+      "tolerance": 1e-09,
+      "note": "reference prediction: the mean emission over the chain's state probabilities with no record read, every random effect at zero",
+      "request_digest": "sha256:bdd81eef3c16a5c33ad4cd2c82eeb5443212ad0bd9b6fa0f8ce0d13f624a165f"
+    },
+    {
+      "name": "hidden_state_pcvpc",
+      "kind": "prediction-corrected",
+      "design": "hmm",
+      "reference": {
+        "kind": "hidden_state",
+        "state": "exacerbation"
+      },
+      "bins": 30,
+      "records": 600,
+      "compared": 630,
+      "mismatches": [],
+      "tolerance": 1e-09,
+      "note": "reference prediction: the mean emission in state `exacerbation`, every random effect at zero",
+      "request_digest": "sha256:87b96a12158008a683e8e1422696ae03175dbba5c58cf684462a3bbf8a3cf0c5"
+    },
+    {
+      "name": "mixture_class_pcvpc",
+      "kind": "prediction-corrected",
+      "design": "mixture",
+      "reference": {
+        "kind": "mixture_class",
+        "class": "EM"
+      },
+      "bins": 8,
+      "records": 240,
+      "compared": 168,
+      "mismatches": [],
+      "tolerance": 1e-09,
+      "note": "reference prediction: mixture class `EM`, every random effect at zero",
+      "request_digest": "sha256:bd2c1cf129d7dca3d583e8923dc0f4996af79d94705c9ac68d83dc0e374b2bdf"
+    },
+    {
+      "name": "mixture_expected_pcvpc",
+      "kind": "prediction-corrected",
+      "design": "mixture",
+      "reference": {
+        "kind": "mixture_expected"
+      },
+      "bins": 8,
+      "records": 240,
+      "compared": 168,
+      "mismatches": [],
+      "tolerance": 1e-09,
+      "note": "reference prediction: each mixture class's prediction at zero random effects, weighted by the class weights",
+      "request_digest": "sha256:c447d8f194e79648e49aa269cea15621163fe807cf4d177461b5f82a0f4dff86"
+    }
+  ],
+  "refusals": [
+    {
+      "request": "a corrected check of a hidden-Markov endpoint with no reference declared",
+      "plan": "hmm",
+      "refused": true,
+      "names": true,
+      "message": "Error: endpoint `FEV1` has a hidden-Markov likelihood: a corrected check divides by PRED, and a record's typical value under a latent state chain depends on the state it is in; declare `reference_prediction` `hidden_state` (one state's mean emission) or `chain_marginal` (the mean over the chain's state probabilities with no record read), or compare its records uncorrected (`correction: none`)"
+    },
+    {
+      "request": "`hidden_state` on an endpoint with no chain",
+      "plan": "mixture",
+      "refused": true,
+      "names": true,
+      "message": "Error: reference_prediction `hidden_state` reads a hidden-Markov chain, and endpoint `DV` has none"
+    },
+    {
+      "request": "a corrected check of the mixture with no reference declared",
+      "plan": "mixture",
+      "refused": true,
+      "names": true,
+      "message": "Error: a prediction- or reference-corrected check reads the population prediction (PRED), every random effect at zero, which is the default only on single-level plans; this plan has a population mixture, so its reference is declared: `reference_prediction` `mixture_class` (one class's typical prediction) or `mixture_expected` (the weighted mean of the classes'). An uncorrected check (`correction: none`) reads no PRED and is accepted"
+    },
+    {
+      "request": "`all_effects_zero` on the mixture",
+      "plan": "mixture",
+      "refused": true,
+      "names": true,
+      "message": "Error: reference_prediction `all_effects_zero`: a population mixture's prediction at zero effects is a class's; declare `mixture_class` or `mixture_expected`"
+    },
+    {
+      "request": "a mixture class the model does not declare",
+      "plan": "mixture",
+      "refused": true,
+      "names": true,
+      "message": "Error: reference_prediction `mixture_class`: `UM` is not a class of the mixture (EM, PM)"
+    },
+    {
+      "request": "a state the chain does not declare",
+      "plan": "hmm",
+      "refused": true,
+      "names": true,
+      "message": "Error: reference_prediction `hidden_state`: `flare` is not a state of endpoint `FEV1`'s chain (remission, exacerbation)"
+    },
+    {
+      "request": "a binless state-occupancy check",
+      "plan": "hmm",
+      "refused": true,
+      "names": true,
+      "message": "Error: the state-occupancy VPC request is invalid: binning: a state-occupancy check bins its visits (edges, equal_count or distinct_x)"
+    },
+    {
+      "request": "a state-occupancy check of a model with no chain",
+      "plan": "mixture",
+      "refused": true,
+      "names": true,
+      "message": "Error: the model has no hidden-Markov chain: a state-occupancy check decodes one"
+    }
+  ],
+  "figures": [
+    {
+      "name": "occupancy_decoded",
+      "source": "occupancy_decoded_smoothed",
+      "flags": [],
+      "title": "State-occupancy VPC \u00b7 FEV1",
+      "layers": [
+        "decoded, each replicate",
+        "decoded, each replicate",
+        "decoded from the data",
+        "decoded from the data"
+      ]
+    },
+    {
+      "name": "occupancy_drawn",
+      "source": "occupancy_drawn_smoothed",
+      "flags": [],
+      "title": "State-occupancy VPC \u00b7 FEV1",
+      "layers": [
+        "drawn, each replicate",
+        "drawn, each replicate",
+        "decoded from the data",
+        "decoded from the data"
+      ]
+    },
+    {
+      "name": "chain_marginal_pcvpc",
+      "source": "chain_marginal_pcvpc",
+      "flags": [
+        "--points"
+      ],
+      "title": "Prediction-corrected VPC \u00b7 FEV1",
+      "layers": [
+        "observed records",
+        "simulated 5th and 95th percentiles",
+        "simulated median",
+        "simulated 5th and 95th percentiles",
+        "simulated 5th and 95th percentiles",
+        "simulated median",
+        "simulated 5th and 95th percentiles",
+        "observed percentiles",
+        "observed percentiles",
+        "observed percentiles",
+        "observed percentiles",
+        "observed percentiles",
+        "observed percentiles"
+      ]
+    },
+    {
+      "name": "mixture_expected_pcvpc",
+      "source": "mixture_expected_pcvpc",
+      "flags": [
+        "--points"
+      ],
+      "title": "Prediction-corrected VPC \u00b7 DV",
+      "layers": [
+        "observed records",
+        "simulated 5th and 95th percentiles",
+        "simulated median",
+        "simulated 5th and 95th percentiles",
+        "simulated 5th and 95th percentiles",
+        "simulated median",
+        "simulated 5th and 95th percentiles",
+        "observed percentiles",
+        "observed percentiles",
+        "observed percentiles",
+        "observed percentiles",
+        "observed percentiles",
+        "observed percentiles"
+      ]
+    }
+  ],
+  "head": "fdab5c7c37ec0e7ce27f01c3cb55a217db6fdd2b",
+  "working_tree_dirty": true
+}

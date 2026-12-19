@@ -2569,6 +2569,11 @@
    "command": "just laplace-information-smoke",
    "seconds": 60.0,
    "after": []
+  },
+  {
+   "command": "python3 validation/scripts/vpc_latent_evidence.py .",
+   "seconds": 40.0,
+   "after": []
   }
  ],
  "epilogue": [

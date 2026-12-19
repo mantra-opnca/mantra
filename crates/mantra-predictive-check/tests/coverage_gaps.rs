@@ -24,16 +24,18 @@ fn pred_is_refused_by_name_on_a_mixture_a_frem_block_or_model_events() {
             include_bytes!(
                 "../../../validation/population_mixture/fixtures/two_class_recovery.model.json"
             ),
-            "this plan has a population mixture, where PRED",
+            "this plan has a population mixture, so its reference is declared: \
+             `reference_prediction` `mixture_class`",
         ),
         (
             include_bytes!("../../../fixtures/frem/one_compartment_oral_frem.model.json"),
-            "this plan has a FREM covariate block, where PRED",
+            "this plan has a FREM covariate block, so its reference is declared: none is built",
         ),
         (
             include_bytes!("../../../validation/model_events/fixtures/rescue.model.json"),
             "this plan has `model_events` rules (PRED would have to follow the doses they \
-             generate), where PRED",
+             generate), so its reference is declared: `reference_prediction` \
+             `typical_with_model_events`",
         ),
     ];
     for (model, phrase) in cases {

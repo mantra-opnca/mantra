@@ -91,8 +91,8 @@ pub fn response_records(
 /// Fills each record's population prediction (PRED, every random effect at zero) from `plan`. A
 /// prediction- or reference-corrected check reads it; an uncorrected one never does. A plan whose
 /// population prediction is not the subject-level prior mean is refused by name (occasion, group,
-/// mixture or FREM structure, or model-triggered events): there PRED would need a declared
-/// definition this check does not make.
+/// mixture or FREM structure, or model-triggered events): there the reference is declared
+/// ([`with_reference_predictions`]).
 pub fn with_population_predictions(
     plan: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -375,25 +375,40 @@ fn chain_state_ids(plan: &ExecutableModelPlan, index: usize) -> Vec<String> {
 fn population_prediction_is_defined(plan: &ExecutableModelPlan) -> Result<(), String> {
     let structure = mantra_engine::latent_structure(plan, "a corrected predictive check")
         .map_err(|e| e.to_string())?;
-    let refused = |what: &str| {
+    let refused = |what: &str, declare: &str| {
         Err(format!(
             "a prediction- or reference-corrected check reads the population prediction (PRED), \
-             every random effect at zero, which is defined here for single-level plans; this plan has \
-             {what}, where PRED would need a declared definition this check does not make. An \
-             uncorrected check (`correction: none`) reads no PRED and is accepted"
+             every random effect at zero, which is the default only on single-level plans; this \
+             plan has {what}, so its reference is declared: {declare}. An uncorrected check \
+             (`correction: none`) reads no PRED and is accepted"
         ))
     };
-    if structure != mantra_engine::LatentStructure::SingleLevel {
-        return refused(&format!("{} random effects", structure.name()));
-    }
     if plan.population_mixture.is_some() {
-        return refused("a population mixture");
+        return refused(
+            "a population mixture",
+            "`reference_prediction` `mixture_class` (one class's typical prediction) or \
+             `mixture_expected` (the weighted mean of the classes')",
+        );
     }
     if plan.frem().is_some() {
-        return refused("a FREM covariate block");
+        return refused(
+            "a FREM covariate block",
+            "none is built for a FREM model; check it uncorrected",
+        );
     }
     if has_model_events(plan) {
-        return refused("`model_events` rules (PRED would have to follow the doses they generate)");
+        return refused(
+            "`model_events` rules (PRED would have to follow the doses they generate)",
+            "`reference_prediction` `typical_with_model_events` (the rules' doses on the typical \
+             trajectory)",
+        );
+    }
+    if structure != mantra_engine::LatentStructure::SingleLevel {
+        return refused(
+            &format!("{} random effects", structure.name()),
+            "`reference_prediction` `all_effects_zero` (every random effect, of every level, at \
+             zero)",
+        );
     }
     Ok(())
 }

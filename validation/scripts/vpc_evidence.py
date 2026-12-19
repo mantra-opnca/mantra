@@ -412,7 +412,7 @@ def oracle(req, observed_doc, reference_doc, sim, reference_sim, theta):
     result = {}
     for name in order:
         records = out[name]
-        x_at = {(r["subject"], r["source_row"]): x_of(req["x"], doses[r["subject"]], r["time"]) for r in records}
+        x_at = {(r["subject"], r["source_row"]): x_of(req["x"], doses.get(r["subject"], []), r["time"]) for r in records}
         records = [r for r in records if x_at[(r["subject"], r["source_row"])] is not None]
         xs = [x_at[(r["subject"], r["source_row"])] for r in records]
         binning = req["binning"]
@@ -446,7 +446,10 @@ def oracle(req, observed_doc, reference_doc, sim, reference_sim, theta):
             # An uncorrected check reads no PRED (issue #393): none is formed, and a plan without one
             # (theta None) is checked all the same.
             uncorrected = correction["kind"] == "none"
-            preds = {} if uncorrected else {(r["subject"], r["source_row"]): pred_sum(doses[r["subject"]], r["time"], theta)
+            # `theta` is the oral model's (CL, V, Ka), or a callable giving a record's declared
+            # reference prediction (issue #405, `vpc_latent_evidence.py`).
+            preds = {} if uncorrected else {(r["subject"], r["source_row"]): theta(r) if callable(theta)
+                                            else pred_sum(doses.get(r["subject"], []), r["time"], theta)
                                             for r in m}
             pred_bin = None if uncorrected else q7(sorted(preds.values()), 0.5)
             refs = {(r["subject"], r["source_row"]): pred_sum(ref_doses[r["subject"]], r["time"], theta)
@@ -958,6 +961,11 @@ def compare(summary, expected):
 OCCASION_MODEL = "validation/vpc/fixtures/occasion.model.json"
 OCCASION_CHECKS = [
     ("occasion_uncorrected", request(binning={"kind": "distinct_x", "maximum": 40})),
+    # Issue #405: a corrected check of the plan declares its reference, every random effect (the
+    # subject's and each occasion's) at zero; the oracle forms it from the model's own values.
+    ("occasion_pcvpc", request(binning={"kind": "distinct_x", "maximum": 40},
+                               correction={"kind": "prediction", "lower_bound": 0.0},
+                               reference_prediction={"kind": "all_effects_zero"})),
 ]
 RESCUE_MODEL = "validation/model_events/fixtures/rescue.model.json"
 RESCUE_EVENTS = "validation/model_events/fixtures/rescue.events.json"
@@ -972,6 +980,12 @@ STRUCTURE_REFUSALS = [
     ("a dose-number selection on a plan with `model_events` rules", "rescue",
      request(binning={"kind": "distinct_x", "maximum": 40}, select={"doses": {"kind": "last"}}),
      "`model_events` rules generate doses"),
+    # Issue #405: on a plan with rules, a reference at zero effects without the doses they generate
+    # is not the plan's typical prediction.
+    ("a corrected check of a plan with `model_events` rules declaring `all_effects_zero`", "rescue",
+     request(binning={"kind": "distinct_x", "maximum": 40}, correction={"kind": "prediction", "lower_bound": 0.0},
+             reference_prediction={"kind": "all_effects_zero"}),
+     "declare `typical_with_model_events`"),
 ]
 
 
@@ -1057,9 +1071,13 @@ def main():
         single = ("single", INITIAL, observed_path, fit, sim, sim_report, observed_doc, theta)
         repeated = ("repeated", INITIAL, repeated_path, repeated_fit, repeated_sim, repeated_report, repeated_doc,
                     repeated_theta)
-        # No fit, and no PRED: the oracle reads none for an uncorrected check.
+        # No fit: the model's own values, from which the oracle forms the declared reference of the
+        # corrected check (an uncorrected check reads none).
+        occasion_values = {p["id"]: p["value"]
+                           for p in json.loads((root / OCCASION_MODEL).read_text())["scientific_model"]["parameters"]}
+        occasion_theta = (occasion_values["CL"], occasion_values["V"], occasion_values["Ka"])
         occasion = ("occasion", OCCASION_MODEL, repeated_path, None, occasion_sim, occasion_report, repeated_doc,
-                    None)
+                    occasion_theta)
         checks = []
         runs = [(name, req, reference, single) for name, req, reference in CHECKS]
         runs += [(name, req, False, repeated) for name, req in SELECTED_CHECKS]

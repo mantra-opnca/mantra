@@ -242,6 +242,55 @@ def discrete_blocks(root):
             "discrete_gallery": "\n".join(lines).rstrip() + "\n"}
 
 
+def latent_blocks(root):
+    """The checks of latent structure (`vpc_latent_evidence.py`, issue #405)."""
+    path = root / "validation" / "vpc" / "reports" / "latent.json"
+    if not path.exists():
+        return {}
+    r = json.loads(path.read_text())
+    d = r["designs"]
+    rows = [
+        ["Hidden-Markov design", f"`{d['hmm']['model']}`: {d['hmm']['subjects']} subjects, simulated with seed "
+                                 f"{d['hmm']['seed']}, {d['hmm']['failures']} failed"],
+        ["Mixture design", f"`{d['mixture']['model']}`: simulated with seed {d['mixture']['seed']}, "
+                           f"{d['mixture']['failures']} failed"],
+        ["Replicates", str(r["replicates"])],
+        ["Subject decodings held to the oracle's recursion", f"{r['decoder']['subjects_decoded']:,} "
+                                                              f"({r['decoder']['mismatch_count']} disagreements)"],
+        ["Values compared with the oracle", f"{sum(c['compared'] for c in r['checks']):,} across "
+                                            f"{len(r['checks'])} checks"],
+        [f"Disagreements beyond a relative {r['tolerance']:.0e}",
+         str(sum(len(c["mismatches"]) for c in r["checks"]))],
+        ["Requests refused by name", f"{sum(x['names'] for x in r['refusals'])} of {len(r['refusals'])}"],
+        ["MANTRA revision", describe(r)],
+    ]
+    summary = table(["", ""], ["---", "---"], rows)
+
+    def what(c):
+        if c["kind"] == "state occupancy":
+            return f"state occupancy: `{c['comparison']}`, `{c['decoding']}`"
+        ref = c["reference"]
+        extra = f" `{ref['class']}`" if "class" in ref else f" `{ref['state']}`" if "state" in ref else ""
+        return f"prediction-corrected: `{ref['kind']}`{extra}"
+
+    rows = [[f"`{c['name']}`", c["design"], what(c), str(c["bins"]), f"{c['records']:,}", f"{c['compared']:,}",
+             str(len(c["mismatches"]))] for c in r["checks"]]
+    checks = table(["Check", "Design", "What", "Bins", "Visits or records", "Values compared", "Disagreements"],
+                   ["---", "---", "---", "---:", "---:", "---:", "---:"], rows)
+    rows = [[x["request"], "yes" if x["names"] else "**no**", (x["message"] or "").replace("|", "\\|")]
+            for x in r["refusals"]]
+    refusals = table(["Request", "Refused by name", "Message"], ["---", "---", "---"], rows)
+    lines = []
+    for f in r["figures"]:
+        flags = " ".join(f["flags"])
+        lines.append(f"**{f['title']}** (`{f['name']}`: `mantra plot vpc` of `{f['source']}` {flags})".replace(" )", ")"))
+        lines.append("")
+        lines.append(f"![{f['title']}](assets/{f['name']}.png)")
+        lines.append("")
+    return {"latent_summary": summary, "latent_checks": checks, "latent_refusals": refusals,
+            "latent_gallery": "\n".join(lines).rstrip() + "\n"}
+
+
 def derived_blocks(root):
     """The derived-metric and responder checks (`vpc_derived_evidence.py`)."""
     path = root / "validation" / "vpc" / "reports" / "derived.json"
@@ -330,6 +379,7 @@ def main():
         "r_comparison": r_block(root),
         **discrete_blocks(root),
         **derived_blocks(root),
+        **latent_blocks(root),
         **mgcv_blocks(root),
     }
     if args.check:

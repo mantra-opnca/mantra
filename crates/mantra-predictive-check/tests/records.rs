@@ -281,8 +281,9 @@ fn a_custom_likelihood_is_compared_as_a_continuous_variable_and_says_so() {
 }
 
 /// PRED is the prediction at zero random effects only on a single-level plan with no population
-/// mixture or FREM block; any other plan is refused by name when PRED is asked for, as docs/vpc.md
-/// states (issue #324: an occasion plan was read with its kappas silently at zero). The records
+/// mixture or FREM block; any other plan is refused by name when PRED is asked for and no
+/// reference is declared, as docs/vpc.md states (issue #324: an occasion plan was read with its
+/// kappas silently at zero; issue #405: the refusal names the reference to declare). The records
 /// themselves are listed on every plan, since an uncorrected check reads no PRED (issue #393).
 #[test]
 fn a_plan_whose_population_prediction_is_not_defined_is_refused_by_name() {
@@ -328,6 +329,11 @@ fn a_plan_whose_population_prediction_is_not_defined_is_refused_by_name() {
         let error = with_population_predictions(&model.plan, &population, &policy, &mut records)
             .unwrap_err();
         assert!(error.contains(phrase), "{error}");
+        // The refusal names the reference to declare (issue #405).
+        assert!(
+            error.contains("its reference is declared: `reference_prediction` `all_effects_zero`"),
+            "{error}"
+        );
         assert!(
             error.contains("reads the population prediction (PRED)"),
             "{error}"
