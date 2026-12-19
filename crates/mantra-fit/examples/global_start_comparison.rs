@@ -1181,6 +1181,7 @@ fn prediction_bands(
             stratify: None,
             select: None,
             correction: Correction::None,
+            reference_prediction: None,
             simulated_lloq: lloq,
             minimum_records: 1,
             design_assumptions: "the data's own design replayed for every replicate: no adaptive dosing, sampling or dropout".into(),

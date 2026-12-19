@@ -133,6 +133,241 @@ pub fn with_population_predictions(
     Ok(())
 }
 
+/// Fills the population prediction of each record of `endpoint` under a declared reference
+/// (issue #405, `docs/vpc.md` "Reference predictions"); undeclared, or `typical`, it is
+/// [`with_population_predictions`] unchanged. Each kind is refused by name on a plan it does not
+/// describe.
+pub fn with_reference_predictions(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    reference: Option<&crate::vpc::ReferencePrediction>,
+    endpoint: &str,
+    records: &mut [CheckRecord],
+) -> Result<(), String> {
+    use crate::vpc::ReferencePrediction as R;
+    let Some(reference) = reference else {
+        return with_population_predictions(plan, population, policy, records);
+    };
+    let refuse = |why: String| {
+        Err(format!(
+            "reference_prediction `{}`: {why}",
+            serde_json::to_value(reference)
+                .ok()
+                .and_then(|v| v.get("kind").and_then(|k| k.as_str()).map(str::to_string))
+                .unwrap_or_default()
+        ))
+    };
+    if plan.frem().is_some() {
+        return refuse(
+            "a FREM model's population prediction depends on its covariate experiment; no \
+             reference of one is built"
+                .into(),
+        );
+    }
+    let mixture = plan.population_mixture.as_ref();
+    let first = plan.endpoints[0].id.0.clone();
+    let mut pred: BTreeMap<RecordKey, f64> = BTreeMap::new();
+    let zero = vec![0.0; plan.eta_dimension()];
+    match reference {
+        R::Typical => return with_population_predictions(plan, population, policy, records),
+        R::AllEffectsZero | R::TypicalWithModelEvents => {
+            if mixture.is_some() {
+                return refuse(
+                    "a population mixture's prediction at zero effects is a class's; declare \
+                     `mixture_class` or `mixture_expected`"
+                        .into(),
+                );
+            }
+            match (reference, has_model_events(plan)) {
+                (R::AllEffectsZero, true) => {
+                    return refuse(
+                        "the model's rules generate doses that differ with the trajectory; \
+                         declare `typical_with_model_events` to read the doses they generate on \
+                         the typical one"
+                            .into(),
+                    )
+                }
+                (R::TypicalWithModelEvents, false) => {
+                    return refuse(
+                        "the model declares no `model_events` rules; declare `all_effects_zero`"
+                            .into(),
+                    )
+                }
+                _ => {}
+            }
+            let config = mantra_engine::simulate::SimulationConfig {
+                seed: 0,
+                replicates: 1,
+                with_random_effects: false,
+                with_residual_noise: false,
+                generic_ode_solver: policy.generic_ode_solver,
+                ..Default::default()
+            };
+            let report = if plan.occasion_block.is_some() {
+                mantra_engine::simulate_population_occasion_aware_stochastic(
+                    plan, population, &config, policy, "",
+                )
+            } else {
+                mantra_engine::simulate_population_stochastic(plan, population, &config, policy, "")
+            }
+            .map_err(|e| format!("the prediction with every random effect at zero: {e}"))?;
+            if let Some(failure) = report.failures.first() {
+                return Err(format!(
+                    "the prediction with every random effect at zero failed for subject {}: {}",
+                    failure.subject.0, failure.message
+                ));
+            }
+            for r in &report.records {
+                let e = r
+                    .endpoint
+                    .as_ref()
+                    .map_or_else(|| first.clone(), |e| e.0.clone());
+                pred.insert((r.subject.0.clone(), r.source_row, e), r.prediction);
+            }
+        }
+        R::MixtureClass { .. } | R::MixtureExpected => {
+            let Some(mixture) = mixture else {
+                return refuse("the model declares no population mixture".into());
+            };
+            let classes: Vec<(&mantra_model::MixtureClass, f64)> = match reference {
+                R::MixtureClass { class } => {
+                    let found = mixture.classes.iter().find(|c| c.id.0 == *class);
+                    match found {
+                        Some(c) => vec![(c, 1.0)],
+                        None => {
+                            return refuse(format!(
+                                "`{class}` is not a class of the mixture ({})",
+                                mixture
+                                    .classes
+                                    .iter()
+                                    .map(|c| c.id.0.as_str())
+                                    .collect::<Vec<_>>()
+                                    .join(", ")
+                            ))
+                        }
+                    }
+                }
+                _ => mixture
+                    .classes
+                    .iter()
+                    .zip(mixture.weights.values().iter().copied())
+                    .collect(),
+            };
+            for (class, weight) in classes {
+                let bound = mantra_engine::bind_mixture_class(plan, class)
+                    .map_err(|e| format!("mixture class `{}`: {e}", class.id.0))?;
+                for subject in &population.subjects {
+                    let predictions = mantra_engine::simulate_subject_predictions(
+                        &bound,
+                        subject,
+                        &zero,
+                        policy.generic_ode_solver,
+                    )
+                    .map_err(|e| {
+                        format!(
+                            "the prediction of subject {} in class `{}` at zero random effects: {e}",
+                            subject.subject.0, class.id.0
+                        )
+                    })?;
+                    for p in predictions {
+                        *pred
+                            .entry((
+                                p.subject.0.clone(),
+                                p.source_row,
+                                plan.endpoints[p.endpoint].id.0.clone(),
+                            ))
+                            .or_insert(0.0) += weight * p.prediction;
+                    }
+                }
+            }
+        }
+        R::HiddenState { .. } | R::ChainMarginal => {
+            let structure = mantra_engine::latent_structure(plan, "a corrected predictive check")
+                .map_err(|e| e.to_string())?;
+            if structure != mantra_engine::LatentStructure::SingleLevel || mixture.is_some() {
+                return refuse(
+                    "a chain's reference is built on a single-level plan with no population \
+                     mixture"
+                        .into(),
+                );
+            }
+            let index = plan
+                .endpoints
+                .iter()
+                .position(|e| e.id.0 == endpoint)
+                .ok_or_else(|| format!("no endpoint `{endpoint}`"))?;
+            for subject in &population.subjects {
+                let units = mantra_engine::hidden_markov_decoding::chain_reference(
+                    plan,
+                    subject,
+                    &zero,
+                    policy.generic_ode_solver,
+                )
+                .map_err(|e| {
+                    format!(
+                        "the chain's reference of subject {} at zero random effects: {e}",
+                        subject.subject.0
+                    )
+                })?;
+                for (_, chain_records) in units {
+                    for r in chain_records.iter().filter(|r| r.endpoint == index) {
+                        let value = match reference {
+                            R::HiddenState { state } => {
+                                let states = chain_state_ids(plan, index);
+                                let at =
+                                    states.iter().position(|s| s == state).ok_or_else(|| {
+                                        format!(
+                                        "reference_prediction `hidden_state`: `{state}` is not a \
+                                         state of endpoint `{endpoint}`'s chain ({})",
+                                        states.join(", ")
+                                    )
+                                    })?;
+                                r.state_means[at]
+                            }
+                            _ => r.prior.iter().zip(&r.state_means).map(|(p, m)| p * m).sum(),
+                        };
+                        pred.insert(
+                            (
+                                subject.subject.0.clone(),
+                                r.source_row,
+                                endpoint.to_string(),
+                            ),
+                            value,
+                        );
+                    }
+                }
+            }
+        }
+    }
+    for r in records.iter_mut().filter(|r| r.endpoint == endpoint) {
+        r.pred = Some(*pred.get(&r.key()).ok_or_else(|| {
+            format!(
+                "no reference prediction of subject {} row {} (endpoint {}): a chain's reference \
+                 is defined at the records its chain scores",
+                r.subject, r.source_row, r.endpoint
+            )
+        })?);
+    }
+    Ok(())
+}
+
+/// The state ids of endpoint `index`'s chain, its own or the shared one it is a member of.
+fn chain_state_ids(plan: &ExecutableModelPlan, index: usize) -> Vec<String> {
+    use mantra_model::ResidualError;
+    if let ResidualError::Custom(custom) = &plan.endpoints[index].residual {
+        if let Some(chain) = &custom.hidden_markov {
+            return chain.states.iter().map(|s| s.id.0.clone()).collect();
+        }
+    }
+    plan.hidden_markov_chains
+        .iter()
+        .filter(|c| c.members.iter().any(|m| m.endpoint == index))
+        .flat_map(|c| c.chain.hidden_markov.iter())
+        .flat_map(|h| h.states.iter().map(|s| s.id.0.clone()))
+        .collect()
+}
+
 /// The refusal [`with_population_predictions`] states: PRED is the prediction with the subject-level
 /// random effects at zero only on a single-level plan with no population mixture, FREM covariate
 /// block or model-triggered events. An occasion plan once passed here, its kappas silently at zero

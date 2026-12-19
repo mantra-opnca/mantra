@@ -82,6 +82,110 @@ pub(crate) fn category_column(name: &str, levels: &[String], codes: Vec<Option<u
     Column::category(name, levels.to_vec(), codes)
 }
 
+/// The figure of a state-occupancy VPC summary (issue #405): each state's share of a bin's
+/// visits, drawn by the categorical figure's path with the states as its categories, titled and
+/// labelled as occupancy, and the comparison named in its notes.
+pub fn state_occupancy_figure(
+    summary: &mantra_predictive_check::state_occupancy::StateOccupancyVpcSummary,
+    layout: GroupLayout,
+) -> Figure {
+    use mantra_predictive_check::categorical::{
+        CategoricalBin, CategoricalBinning, CategoricalStratum, CategoricalVpcRequest, Categories,
+        CATEGORICAL_VPC_REQUEST_SCHEMA, CATEGORICAL_VPC_SUMMARY_SCHEMA,
+    };
+    use mantra_predictive_check::vpc::Binning;
+    let request = &summary.request;
+    let view = CategoricalVpcSummary {
+        schema_version: CATEGORICAL_VPC_SUMMARY_SCHEMA.into(),
+        request: CategoricalVpcRequest {
+            schema_version: CATEGORICAL_VPC_REQUEST_SCHEMA.into(),
+            endpoint: Some(summary.chain.clone()),
+            x: request.x,
+            binning: match &request.binning {
+                Binning::Edges { edges, closed } => CategoricalBinning::Edges {
+                    edges: edges.clone(),
+                    closed: *closed,
+                },
+                Binning::EqualCount { bins } => CategoricalBinning::EqualCount { bins: *bins },
+                Binning::DistinctX { maximum }
+                | Binning::Binless {
+                    grid_points: maximum,
+                    ..
+                } => CategoricalBinning::DistinctX { maximum: *maximum },
+            },
+            categories: Categories::Levels {
+                levels: (0..summary.states.len()).map(|s| s as f64).collect(),
+            },
+            statistic: CategoricalStatistic::Proportion,
+            quantile_type: request.quantile_type,
+            interval: request.interval,
+            stratify: request.stratify.clone(),
+            select: None,
+            minimum_records: request.minimum_visits,
+            design_assumptions: request.design_assumptions.clone(),
+            failure_policy: request.failure_policy,
+        },
+        request_digest: summary.request_digest.clone(),
+        endpoint: summary.chain.clone(),
+        time_unit: summary.time_unit.clone(),
+        replicates: summary.replicates,
+        categories: summary.states.clone(),
+        strata: summary
+            .strata
+            .iter()
+            .map(|s| CategoricalStratum {
+                name: s.name.clone(),
+                bins: s
+                    .bins
+                    .iter()
+                    .map(|b| CategoricalBin {
+                        lower: b.lower,
+                        upper: b.upper,
+                        x: b.x,
+                        records: b.visits,
+                        observed_counts: Vec::new(),
+                        proportions: b.shares.clone(),
+                        simulated_expected: b.simulated_expected,
+                        simulated_absent: b.simulated_absent,
+                    })
+                    .collect(),
+                binless: None,
+            })
+            .collect(),
+        excluded: Vec::new(),
+        other_states: BTreeMap::new(),
+        selection: None,
+        notes: summary.notes.clone(),
+        sources: summary.sources.clone(),
+        frem: None,
+    };
+    let mut figure = categorical_figure(&view, layout);
+    figure.title = format!("State-occupancy VPC · {}", summary.chain);
+    figure.y = unit_scale("Share of visits in the state");
+    builder::stamp(&mut figure, "state_occupancy_vpc");
+    figure.analysis = Some("state_occupancy_vpc".into());
+    for layer in &mut figure.layers {
+        layer.name = layer.name.replace("proportion", "share of visits");
+        layer.stat.transform = "state_occupancy_vpc".into();
+        if let Some(interval) = &mut layer.interval {
+            interval.description = interval
+                .description
+                .replace("of the proportion", "of the share of visits");
+            interval.scale = Some("share of visits".into());
+        }
+    }
+    if !summary.failed_replicate_subjects.is_empty() {
+        figure.notes.push(format!(
+            "{} replicate subjects have no visits in a replicate (first: replicate {} subject {}, {})",
+            summary.failed_replicate_subjects.len(),
+            summary.failed_replicate_subjects[0].replicate,
+            summary.failed_replicate_subjects[0].subject,
+            summary.failed_replicate_subjects[0].reason
+        ));
+    }
+    figure
+}
+
 /// The figure of a categorical VPC summary.
 pub fn categorical_figure(summary: &CategoricalVpcSummary, layout: GroupLayout) -> Figure {
     let x_label = match summary.request.x {

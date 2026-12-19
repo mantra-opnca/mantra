@@ -30,6 +30,7 @@ fn request(binning: Binning) -> VpcRequest {
         stratify: None,
         select: None,
         correction: Correction::None,
+        reference_prediction: None,
         simulated_lloq: None,
         minimum_records: 1,
         design_assumptions: "fixed dosing and sampling as recorded".into(),

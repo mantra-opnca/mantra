@@ -474,6 +474,7 @@ impl DerivedMetricVpcRequest {
             stratify: self.stratify.clone(),
             select: None,
             correction: Correction::None,
+            reference_prediction: None,
             simulated_lloq,
             minimum_records: *minimum_records,
             design_assumptions: self.design_assumptions.clone(),

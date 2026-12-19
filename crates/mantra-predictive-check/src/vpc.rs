@@ -363,8 +363,15 @@ pub struct VpcRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub select: Option<crate::selection::RecordSelection>,
     /// `none`, prediction correction or reference correction. A correction reads population
-    /// predictions, so it is refused on occasion, group, mixture and model-events plans.
+    /// predictions (PRED): the prediction with every subject-level random effect at zero, unless
+    /// `reference_prediction` declares another.
     pub correction: Correction,
+    /// The population prediction a corrected check reads, declared where the plan gives PRED more
+    /// than one meaning (issue #405; `docs/vpc.md`, "Reference predictions"): occasion, group,
+    /// mixture, model-event and hidden-Markov plans. Absent, PRED is the prediction with every
+    /// subject-level random effect at zero, defined on a single-level plan with none of those.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_prediction: Option<ReferencePrediction>,
     /// A limit simulated values below are censored at; the observed side uses each record's own
     /// state and limit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -379,9 +386,83 @@ pub struct VpcRequest {
     pub failure_policy: FailurePolicy,
 }
 
+/// A declared population prediction of a corrected check (issue #405).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ReferencePrediction {
+    /// Every subject-level random effect at zero: PRED of a single-level plan, declared.
+    Typical,
+    /// Every random effect at zero at every level (subject, occasion, period, group), the doses
+    /// as recorded: the plan's own simulation with no effect and no residual drawn.
+    AllEffectsZero,
+    /// [`Self::AllEffectsZero`] on a plan with model-triggered events: the doses its rules
+    /// generate on the typical trajectory, which are not the doses of any observed subject.
+    TypicalWithModelEvents,
+    /// A population mixture's class `class`, every random effect at zero.
+    MixtureClass {
+        /// The class, by its declared id.
+        class: String,
+    },
+    /// Each class's prediction at zero random effects, weighted by the class weights.
+    MixtureExpected,
+    /// A hidden-Markov endpoint's mean emission in state `state`, every random effect at zero.
+    HiddenState {
+        /// The state, by its declared id.
+        state: String,
+    },
+    /// A hidden-Markov endpoint's mean emission averaged over the chain's state probabilities at
+    /// the visit with no record read (its initial distribution carried forward by its
+    /// transitions), every random effect at zero.
+    ChainMarginal,
+}
+
+impl ReferencePrediction {
+    pub fn description(&self) -> String {
+        match self {
+            Self::Typical => "every subject-level random effect at zero".into(),
+            Self::AllEffectsZero => {
+                "every random effect at zero at every level, the doses as recorded".into()
+            }
+            Self::TypicalWithModelEvents => {
+                "every random effect at zero, with the doses the model's rules generate on that \
+                 typical trajectory"
+                    .into()
+            }
+            Self::MixtureClass { class } => {
+                format!("mixture class `{class}`, every random effect at zero")
+            }
+            Self::MixtureExpected => {
+                "each mixture class's prediction at zero random effects, weighted by the class \
+                 weights"
+                    .into()
+            }
+            Self::HiddenState { state } => {
+                format!("the mean emission in state `{state}`, every random effect at zero")
+            }
+            Self::ChainMarginal => {
+                "the mean emission over the chain's state probabilities with no record read, \
+                 every random effect at zero"
+                    .into()
+            }
+        }
+    }
+
+    /// Whether the reference reads a hidden-Markov chain.
+    pub fn reads_chain(&self) -> bool {
+        matches!(self, Self::HiddenState { .. } | Self::ChainMarginal)
+    }
+}
+
 impl VpcRequest {
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
+        if self.reference_prediction.is_some() && self.correction == Correction::None {
+            out.push(
+                "reference_prediction: an uncorrected check reads no population prediction; \
+                 declare a correction or leave it out"
+                    .into(),
+            );
+        }
         if self.schema_version != VPC_REQUEST_SCHEMA {
             out.push(format!(
                 "schema_version: expected {VPC_REQUEST_SCHEMA}, found {}",
@@ -1400,6 +1481,7 @@ mod tests {
             stratify: None,
             select: None,
             correction,
+            reference_prediction: None,
             simulated_lloq: None,
             minimum_records: 1,
             design_assumptions: "fixed dosing and sampling as recorded; no dropout".into(),

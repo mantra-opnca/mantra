@@ -1365,3 +1365,267 @@ fn ok_status(args: &[&str]) {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+/// The share of each state over a bin's decoded visits, from a `mantra decode` report's records
+/// (an independent route to the observed side: the decode command's own population decoding).
+fn decoded_shares(report: &Value, edges: &[f64], viterbi: bool) -> Vec<Vec<f64>> {
+    let unit = &report["endpoints"][0];
+    let states: Vec<&str> = unit["states"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s.as_str().unwrap())
+        .collect();
+    let mut sums = vec![vec![0.0; states.len()]; edges.len() - 1];
+    let mut counts = vec![0usize; edges.len() - 1];
+    for subject in unit["subjects"].as_array().unwrap() {
+        for record in subject["records"].as_array().unwrap() {
+            let t = record["time"].as_f64().unwrap();
+            let b = (0..edges.len() - 1)
+                .find(|&b| t >= edges[b] && (t < edges[b + 1] || b == edges.len() - 2))
+                .unwrap();
+            counts[b] += 1;
+            if viterbi {
+                let at = states
+                    .iter()
+                    .position(|s| *s == record["viterbi"].as_str().unwrap())
+                    .unwrap();
+                sums[b][at] += 1.0;
+            } else {
+                for (s, p) in record["smoothed"].as_array().unwrap().iter().enumerate() {
+                    sums[b][s] += p.as_f64().unwrap();
+                }
+            }
+        }
+    }
+    sums.into_iter()
+        .zip(counts)
+        .map(|(row, n)| row.into_iter().map(|v| v / n as f64).collect())
+        .collect()
+}
+
+fn occupancy_request(comparison: &str, decoding: &str, edges: &[f64]) -> Value {
+    json!({
+        "schema_version": "mantra.state-occupancy-vpc-request/v1alpha1",
+        "comparison": comparison,
+        "decoding": decoding,
+        "x": {"kind": "time"},
+        "binning": {"kind": "edges", "edges": edges, "closed": "left"},
+        "quantile_type": "type7",
+        "interval": 0.9,
+        "minimum_visits": 1,
+        "design_assumptions": "weekly visits as recorded",
+        "failure_policy": "keep_in_denominator"
+    })
+}
+
+/// Issue #405: a state-occupancy check decodes the observed records as `mantra decode` does, and
+/// each replicate either alike (`decoded_replicates`: here every replicate's events are rebuilt
+/// from the simulation and decoded by the decode command) or by its drawn path (`drawn_paths`:
+/// the drawn states counted here from the simulation); both sides' shares are summed per bin.
+#[test]
+fn a_state_occupancy_check_decodes_the_records_and_each_replicate_as_declared() {
+    let dir = scratch("occupancy");
+    let model = "examples/models/hmm-fev1/model.json";
+    let events = "examples/models/hmm-fev1/events.json";
+    let edges = [0.0, 10.5, 20.5, 31.0];
+    let sim = simulate(model, events, &dir.join("sim.json"), false, &[]);
+    let simulation = read(Path::new(&sim));
+    let observed_report = ok(&["decode", model, events]);
+    let recorded = read(Path::new(events));
+    let replicate_events = |rep: u64| -> String {
+        let mut doc = recorded.clone();
+        for r in doc["records"].as_array_mut().unwrap() {
+            if r["kind"] != "observation" {
+                continue;
+            }
+            let drawn = simulation["records"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|s| {
+                    s["replicate"] == json!(rep)
+                        && s["subject"] == r["subject"]
+                        && s["source_row"] == r["source_row"]
+                })
+                .unwrap();
+            r["value"] = drawn["simulated_observation"].clone();
+        }
+        write(&dir.join(format!("replicate-{rep}.events.json")), &doc)
+    };
+    let replicate_shares: Vec<Vec<Vec<f64>>> = (0..10)
+        .map(|rep| {
+            let path = replicate_events(rep);
+            decoded_shares(&ok(&["decode", model, &path]), &edges, false)
+        })
+        .collect();
+    let decoded = write(
+        &dir.join("decoded.json"),
+        &occupancy_request("decoded_replicates", "smoothed", &edges),
+    );
+    let summary = ok(&[
+        "vpc",
+        model,
+        events,
+        "--simulation",
+        &sim,
+        "--request",
+        &decoded,
+    ]);
+    assert_eq!(summary["states"], json!(["remission", "exacerbation"]));
+    let observed = decoded_shares(&observed_report, &edges, false);
+    for (b, bin) in summary["strata"][0]["bins"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
+        for (s, share) in bin["shares"].as_array().unwrap().iter().enumerate() {
+            assert!(
+                close(share["observed"].as_f64().unwrap(), observed[b][s]),
+                "{bin}"
+            );
+            let reps: Vec<f64> = replicate_shares.iter().map(|r| r[b][s]).collect();
+            assert!(
+                close(share["median"].as_f64().unwrap(), q7(&reps, 0.5)),
+                "{bin}"
+            );
+            assert!(
+                close(share["lower"].as_f64().unwrap(), q7(&reps, 0.05)),
+                "{bin}"
+            );
+            assert!(
+                close(share["upper"].as_f64().unwrap(), q7(&reps, 0.95)),
+                "{bin}"
+            );
+        }
+    }
+    // Drawn paths: each replicate's share of its records' drawn states.
+    let drawn = write(
+        &dir.join("drawn.json"),
+        &occupancy_request("drawn_paths", "viterbi", &edges),
+    );
+    let summary = ok(&[
+        "vpc",
+        model,
+        events,
+        "--simulation",
+        &sim,
+        "--request",
+        &drawn,
+    ]);
+    let observed = decoded_shares(&observed_report, &edges, true);
+    let mut drawn_shares = vec![vec![vec![0.0; 2]; 3]; 10];
+    let mut drawn_counts = vec![vec![0usize; 3]; 10];
+    for r in simulation["records"].as_array().unwrap() {
+        let t = r["time"].as_f64().unwrap();
+        let Some(b) = (0..3).find(|&b| t >= edges[b] && (t < edges[b + 1] || b == 2)) else {
+            continue;
+        };
+        let rep = r["replicate"].as_u64().unwrap() as usize;
+        let s = usize::from(r["hidden_state"] == "exacerbation");
+        drawn_shares[rep][b][s] += 1.0;
+        drawn_counts[rep][b] += 1;
+    }
+    for (b, bin) in summary["strata"][0]["bins"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
+        for (s, share) in bin["shares"].as_array().unwrap().iter().enumerate() {
+            assert!(
+                close(share["observed"].as_f64().unwrap(), observed[b][s]),
+                "{bin}"
+            );
+            let reps: Vec<f64> = (0..10)
+                .map(|rep| drawn_shares[rep][b][s] / drawn_counts[rep][b] as f64)
+                .collect();
+            assert!(
+                close(share["median"].as_f64().unwrap(), q7(&reps, 0.5)),
+                "{bin}"
+            );
+        }
+    }
+    assert!(summary["notes"].as_array().unwrap().iter().any(|n| n
+        .as_str()
+        .unwrap()
+        .contains("differ even where the model is right")));
+    // A binless request and an unknown chain are refused by name.
+    let mut binless = occupancy_request("drawn_paths", "viterbi", &edges);
+    binless["binning"] = json!({"kind": "binless", "method": {"kind": "kernel_quantile",
+        "bandwidth": {"kind": "silverman"}}, "grid_points": 10});
+    let binless = write(&dir.join("binless.json"), &binless);
+    let error = refused(&[
+        "vpc",
+        model,
+        events,
+        "--simulation",
+        &sim,
+        "--request",
+        &binless,
+    ]);
+    assert!(
+        error.contains("a state-occupancy check bins its visits"),
+        "{error}"
+    );
+    let mut unknown = occupancy_request("drawn_paths", "viterbi", &edges);
+    unknown["chain"] = json!("NOPE");
+    let unknown = write(&dir.join("unknown.json"), &unknown);
+    let error = refused(&[
+        "vpc",
+        model,
+        events,
+        "--simulation",
+        &sim,
+        "--request",
+        &unknown,
+    ]);
+    assert!(
+        error.contains("`NOPE` is not a hidden-Markov chain of the model (FEV1)"),
+        "{error}"
+    );
+}
+
+/// Issue #405: a shared chain's visit is its members' records at one time, counted once.
+#[test]
+fn a_shared_chain_s_visit_is_counted_once() {
+    let dir = scratch("occupancy-shared");
+    let model = "examples/models/hmm-fev1-pro-bivariate/model.json";
+    let events = "examples/models/hmm-fev1-pro-bivariate/events.json";
+    let sim = simulate(model, events, &dir.join("sim.json"), false, &[]);
+    let request = write(
+        &dir.join("request.json"),
+        &occupancy_request("drawn_paths", "smoothed", &[0.0, 15.5, 31.0]),
+    );
+    let summary = ok(&[
+        "vpc",
+        model,
+        events,
+        "--simulation",
+        &sim,
+        "--request",
+        &request,
+    ]);
+    assert_eq!(summary["chain"], json!("copd"));
+    assert_eq!(summary["members"], json!(["FEV1", "PRO"]));
+    let mut visits = std::collections::BTreeSet::new();
+    let mut records = 0usize;
+    for r in read(Path::new(events))["records"].as_array().unwrap() {
+        if r["kind"] == "observation" {
+            records += 1;
+            visits.insert((
+                r["subject"].as_str().unwrap().to_string(),
+                r["time"].as_f64().unwrap().to_bits(),
+            ));
+        }
+    }
+    let counted: u64 = summary["strata"][0]["bins"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b["visits"].as_u64().unwrap())
+        .sum();
+    assert!(records > visits.len());
+    assert_eq!(counted as usize, visits.len());
+}

@@ -3068,6 +3068,21 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 write_figure(ctx, &figure, output.as_deref())?;
                 return Ok(Exit::Success);
             }
+            if schema
+                == mantra_api::predictive_check::state_occupancy::STATE_OCCUPANCY_VPC_SUMMARY_SCHEMA
+            {
+                if points || censored_fraction || unit.is_some() {
+                    bail!("--points, --censored-fraction and --unit draw a continuous VPC; this summary is {schema}");
+                }
+                let summary: mantra_api::predictive_check::state_occupancy::StateOccupancyVpcSummary =
+                    serde_json::from_slice(&read.bytes).with_context(|| {
+                        format!("{} is not a state-occupancy VPC summary", source.display())
+                    })?;
+                let mut figure = plot::vpc_discrete::state_occupancy_figure(&summary, layout);
+                stamp_source(&mut figure, &read);
+                write_figure(ctx, &figure, output.as_deref())?;
+                return Ok(Exit::Success);
+            }
             if schema == categorical::CATEGORICAL_VPC_SUMMARY_SCHEMA
                 || schema == survival::SURVIVAL_VPC_SUMMARY_SCHEMA
             {

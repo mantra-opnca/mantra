@@ -499,6 +499,114 @@ fn decode_unit(
     })
 }
 
+/// One record of a chain's visit with what a declared reference prediction of a hidden-Markov
+/// plan reads (issue #405): the visit's prior state probabilities (the chain's initial
+/// distribution carried forward by its transitions, no record read) and the record's mean
+/// emission in each state at the record's prediction.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChainReferenceRecord {
+    pub source_row: usize,
+    /// The record's endpoint index.
+    pub endpoint: usize,
+    pub time: f64,
+    pub prior: Vec<f64>,
+    pub state_means: Vec<f64>,
+}
+
+/// [`ChainReferenceRecord`]s of every chain of `subject` at random effects `eta`, keyed as
+/// [`decode_subject`] keys its decodings. A state whose emission declares no mean is refused by
+/// name: its mean is not the prediction.
+pub fn chain_reference(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<Vec<(usize, Vec<ChainReferenceRecord>)>> {
+    let predictions = crate::simulate_subject(model, subject, eta, generic_ode_solver)?;
+    let mut out = Vec::new();
+    for unit in crate::hidden_markov::units(model) {
+        let key = match unit.shared {
+            Some(index) => model.endpoints.len() + index,
+            None => unit.members[0].0,
+        };
+        let chain = unit.tables;
+        let hmm = chain.hidden_markov.as_ref().expect("a hidden-Markov chain");
+        let k = hmm.states.len();
+        let parameters: BTreeMap<SemanticId, f64> = unit.parameters(|_, value, _| value);
+        let members = unit.select(&predictions, |p| p);
+        let visits = crate::hidden_markov::Unit::visits(&unit, &members)?;
+        let scored = crate::hidden_markov::Unit::scored_records(&visits, &members);
+        let logits = if scored.is_empty() || crate::hidden_markov::logit_states(chain).is_empty() {
+            BTreeMap::new()
+        } else {
+            crate::hidden_markov::subject_logits(chain, unit.label, scored.iter().copied())?
+        };
+        let log_initial = log_softmax(&hmm.initial, chain, &logits)?;
+        let has_gap = hmm.has_gap_terms();
+        let mut records = Vec::new();
+        let mut previous: Vec<f64> = Vec::new();
+        for (i, visit) in visits.iter().enumerate() {
+            let log_prior: Vec<f64> = if i == 0 {
+                log_initial.clone()
+            } else {
+                let dt = has_gap.then(|| visits[i].time - visits[i - 1].time);
+                let into = transition_log_probabilities(chain, &logits, dt)?;
+                (0..k)
+                    .map(|s| {
+                        mantra_types::math::log_sum_exp(
+                            &(0..k).map(|j| previous[j] + into[j][s]).collect::<Vec<_>>(),
+                        )
+                    })
+                    .collect()
+            };
+            let norm = mantra_types::math::log_sum_exp(&log_prior);
+            previous = log_prior.iter().map(|v| v - norm).collect();
+            let prior: Vec<f64> = previous.iter().map(|v| math::exp(*v)).collect();
+            for entry in &visit.entries {
+                let row = members[entry.position];
+                let states = unit.members[entry.member].1;
+                let mut record = row.likelihood_record();
+                record.observation = None;
+                record.censoring = CensoringLimits::NONE;
+                let state_means = states
+                    .iter()
+                    .map(|state| {
+                        let expression =
+                            state
+                                .emission
+                                .expected_observation
+                                .as_ref()
+                                .ok_or_else(|| {
+                                    MantraError::Unsupported(format!(
+                                        "state `{}` of endpoint `{}` emits a law with no declared \
+                                     mean, so it has no mean emission to be a reference \
+                                     prediction",
+                                        state.id.0, model.endpoints[row.endpoint].id.0
+                                    ))
+                                })?;
+                        mantra_model::evaluate_likelihood_expression_for_record(
+                            expression,
+                            &BTreeMap::new(),
+                            &parameters,
+                            row.prediction,
+                            &record,
+                        )
+                    })
+                    .collect::<Result<Vec<f64>>>()?;
+                records.push(ChainReferenceRecord {
+                    source_row: row.source_row,
+                    endpoint: row.endpoint,
+                    time: row.time,
+                    prior: prior.clone(),
+                    state_means,
+                });
+            }
+        }
+        out.push((key, records));
+    }
+    Ok(out)
+}
+
 /// Decodes every chain of `subject` at random effects `eta`: each single-endpoint chain keyed by
 /// its endpoint's index, then each shared chain keyed by `endpoints + chain index`.
 pub fn decode_subject(

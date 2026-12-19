@@ -171,6 +171,7 @@ fn vpc_request() -> VpcRequest {
         stratify: None,
         select: None,
         correction: Correction::None,
+        reference_prediction: None,
         simulated_lloq: None,
         minimum_records: 1,
         design_assumptions: "dosing and sampling as recorded; no dropout".into(),

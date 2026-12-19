@@ -13,6 +13,7 @@ pub mod nca;
 pub mod opnca;
 pub mod records;
 pub mod selection;
+pub mod state_occupancy;
 pub mod survival;
 pub mod vpc;
 
@@ -21,8 +22,8 @@ use mantra_engine::SimulationReport;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use nca::{NcaCheckRequest, NcaCheckSummary, Provider};
 use records::{
-    dose_times, has_model_events, observed_records, simulated_values, simulated_values_of,
-    with_population_predictions, RecordKey,
+    dose_times, has_model_events, observed_records, response_records, simulated_values,
+    simulated_values_of, with_reference_predictions, RecordKey,
 };
 use std::collections::BTreeMap;
 use vpc::{Stratify, VpcInputs, VpcRequest, VpcSummary, XVariable};
@@ -382,12 +383,32 @@ fn continuous_head(
         .position(|e| e.id.0 == endpoint)
         .expect("resolved above");
     let custom_note = continuous_endpoint(plan, index)?;
-    if request.correction != vpc::Correction::None && !hidden_emissions(plan, index).is_empty() {
+    let chain = !hidden_emissions(plan, index).is_empty();
+    let reads_chain = request
+        .reference_prediction
+        .as_ref()
+        .is_some_and(vpc::ReferencePrediction::reads_chain);
+    if request.correction != vpc::Correction::None && chain && !reads_chain {
         return Err(format!(
             "endpoint `{endpoint}` has a hidden-Markov likelihood: a corrected check divides by \
-             PRED, the prediction at zero random effects, and a record's typical value under a \
-             latent state chain depends on the state it is in, which PRED does not hold; compare \
-             its records uncorrected (`correction: none`)"
+             PRED, and a record's typical value under a latent state chain depends on the state it \
+             is in; declare `reference_prediction` `hidden_state` (one state's mean emission) or \
+             `chain_marginal` (the mean over the chain's state probabilities with no record read), \
+             or compare its records uncorrected (`correction: none`)"
+        ));
+    }
+    if reads_chain && !chain {
+        return Err(format!(
+            "reference_prediction `{}` reads a hidden-Markov chain, and endpoint `{endpoint}` has \
+             none",
+            if matches!(
+                request.reference_prediction,
+                Some(vpc::ReferencePrediction::ChainMarginal)
+            ) {
+                "chain_marginal"
+            } else {
+                "hidden_state"
+            }
         ));
     }
     design_doses_are_complete(plan, request.x, request.select.as_ref())?;
@@ -592,7 +613,14 @@ pub fn vpc(
     )?;
     let mut records = check_records(plan, population, frem_context.as_ref())?;
     if request.correction != vpc::Correction::None {
-        with_population_predictions(plan, population, policy, &mut records)?;
+        with_reference_predictions(
+            plan,
+            population,
+            policy,
+            request.reference_prediction.as_ref(),
+            &endpoint,
+            &mut records,
+        )?;
     }
     let mut x: BTreeMap<RecordKey, f64> = BTreeMap::new();
     let mut strata: BTreeMap<RecordKey, String> = BTreeMap::new();
@@ -633,7 +661,14 @@ pub fn vpc(
     if let Some(reference) = &reference {
         let mut reference_records =
             check_records(plan, reference.population, frem_context.as_ref())?;
-        with_population_predictions(plan, reference.population, policy, &mut reference_records)?;
+        with_reference_predictions(
+            plan,
+            reference.population,
+            policy,
+            request.reference_prediction.as_ref(),
+            &endpoint,
+            &mut reference_records,
+        )?;
         let mut map = BTreeMap::new();
         for r in &reference_records {
             map.insert(r.key(), r.pred.expect("filled above"));
@@ -699,6 +734,11 @@ pub fn vpc(
     summary.selection = selection;
     summary.frem = frem_check;
     summary.notes.extend(custom_note);
+    if let Some(reference) = &request.reference_prediction {
+        summary
+            .notes
+            .push(format!("reference prediction: {}", reference.description()));
+    }
     if read.grid_records > 0 {
         summary.notes.push(format!(
             "{} time-grid records of the simulation are not compared: a VPC compares the design's records",
@@ -1398,5 +1438,428 @@ pub fn derived_metric_vpc(
     summary.selection = selection;
     summary.sources = source_identities(&sources);
     summary.frem = frem_check;
+    Ok(summary)
+}
+
+/// The chain a state-occupancy check reads: its id, member endpoints, states and the key
+/// `decode_subject` gives its decoding.
+struct ChainUnit {
+    id: String,
+    members: Vec<String>,
+    states: Vec<String>,
+    key: usize,
+}
+
+fn chain_units(plan: &ExecutableModelPlan) -> Vec<ChainUnit> {
+    use mantra_model::ResidualError;
+    let mut out = Vec::new();
+    for (index, endpoint) in plan.endpoints.iter().enumerate() {
+        if let ResidualError::Custom(custom) = &endpoint.residual {
+            if let Some(chain) = &custom.hidden_markov {
+                out.push(ChainUnit {
+                    id: endpoint.id.0.clone(),
+                    members: vec![endpoint.id.0.clone()],
+                    states: chain.states.iter().map(|s| s.id.0.clone()).collect(),
+                    key: index,
+                });
+            }
+        }
+    }
+    for (index, shared) in plan.hidden_markov_chains.iter().enumerate() {
+        out.push(ChainUnit {
+            id: shared.id.0.clone(),
+            members: shared
+                .members
+                .iter()
+                .map(|m| plan.endpoints[m.endpoint].id.0.clone())
+                .collect(),
+            states: shared
+                .chain
+                .hidden_markov
+                .as_ref()
+                .map(|c| c.states.iter().map(|s| s.id.0.clone()).collect())
+                .unwrap_or_default(),
+            key: plan.endpoints.len() + index,
+        });
+    }
+    out
+}
+
+/// Each subject's decoded visits, and the subjects that could not be decoded with the reason.
+type DecodedChain = (
+    BTreeMap<String, Vec<state_occupancy::Visit>>,
+    Vec<(String, String)>,
+);
+
+/// Each subject's visits of `unit` decoded at the plan's parameters and its own conditional
+/// mode, and the subjects that could not be decoded, with the reason.
+fn decode_chain(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    unit: &ChainUnit,
+    rule: state_occupancy::DecodedState,
+) -> DecodedChain {
+    let mut visits = BTreeMap::new();
+    let mut failed = Vec::new();
+    let evaluation = match mantra_engine::evaluate_population(plan, population, policy) {
+        Ok(e) => e,
+        Err(e) => {
+            for s in &population.subjects {
+                failed.push((
+                    s.subject.0.clone(),
+                    format!("the population evaluation failed: {e}"),
+                ));
+            }
+            return (visits, failed);
+        }
+    };
+    for f in &evaluation.failures {
+        failed.push((
+            f.subject.0.clone(),
+            format!("its conditional mode search failed: {}", f.message),
+        ));
+    }
+    for subject in &evaluation.subjects {
+        let Some(events) = population
+            .subjects
+            .iter()
+            .find(|s| s.subject == subject.subject)
+        else {
+            continue;
+        };
+        let decoded = mantra_engine::hidden_markov_decoding::decode_subject(
+            plan,
+            events,
+            &subject.eta,
+            policy.generic_ode_solver,
+            0,
+        )
+        .map_err(|e| e.to_string())
+        .and_then(|units| {
+            units
+                .into_iter()
+                .find(|(key, _)| *key == unit.key)
+                .map(|(_, d)| d)
+                .ok_or_else(|| format!("no decoding of the chain `{}`", unit.id))
+        })
+        .and_then(|d| {
+            state_occupancy::visits_of(&subject.subject.0, &d, &unit.states, rule, &unit.members[0])
+        });
+        match decoded {
+            Ok(v) => {
+                visits.insert(subject.subject.0.clone(), v);
+            }
+            Err(e) => failed.push((
+                subject.subject.0.clone(),
+                format!("its decoding failed: {e}"),
+            )),
+        }
+    }
+    (visits, failed)
+}
+
+/// `population` with each observation-class record's value replaced by replicate `replicate`'s
+/// draw of it (censored where the draw is), and the subjects with a record the replicate has no
+/// value of, which are left out with the reason.
+fn replicate_population(
+    population: &SegmentedPopulation,
+    simulated: &BTreeMap<RecordKey, Vec<records::SimulatedValue>>,
+    replicate: usize,
+    first_endpoint: &str,
+) -> (SegmentedPopulation, Vec<(String, String)>) {
+    use mantra_data::EventKind;
+    use mantra_types::CensoringDirection;
+    let mut subjects = Vec::new();
+    let mut failed = Vec::new();
+    'subjects: for subject in &population.subjects {
+        let mut events = subject.clone();
+        for record in &mut events.events {
+            if !matches!(
+                record.event,
+                EventKind::Observation { .. } | EventKind::CensoredObservation { .. }
+            ) {
+                continue;
+            }
+            let endpoint = record
+                .endpoint
+                .as_ref()
+                .map_or_else(|| first_endpoint.to_string(), |e| e.0.clone());
+            let key = (subject.subject.0.clone(), record.source_row, endpoint);
+            let value = simulated
+                .get(&key)
+                .and_then(|v| v.get(replicate))
+                .copied()
+                .unwrap_or(records::SimulatedValue::Absent);
+            let (lloq, uloq) = match &record.event {
+                EventKind::CensoredObservation { lloq, uloq, .. } => (*lloq, *uloq),
+                _ => (None, None),
+            };
+            record.event = match value {
+                records::SimulatedValue::Value(y) => EventKind::Observation { value: y },
+                records::SimulatedValue::Censored => EventKind::CensoredObservation {
+                    direction: CensoringDirection::Left,
+                    lloq,
+                    uloq: None,
+                },
+                records::SimulatedValue::CensoredAbove => EventKind::CensoredObservation {
+                    direction: CensoringDirection::Right,
+                    lloq: None,
+                    uloq,
+                },
+                records::SimulatedValue::CensoredAt(v) => EventKind::CensoredObservation {
+                    direction: CensoringDirection::Right,
+                    lloq: None,
+                    uloq: Some(v),
+                },
+                records::SimulatedValue::Absent
+                | records::SimulatedValue::Unfollowed
+                | records::SimulatedValue::Undefined => {
+                    failed.push((
+                        subject.subject.0.clone(),
+                        format!(
+                            "the replicate has no value of its row {}",
+                            record.source_row
+                        ),
+                    ));
+                    continue 'subjects;
+                }
+            };
+        }
+        subjects.push(events);
+    }
+    (
+        SegmentedPopulation {
+            subjects,
+            total_records: population.total_records,
+            declarations: population.declarations.clone(),
+        },
+        failed,
+    )
+}
+
+/// The state-occupancy check of a hidden-Markov chain (issue #405): the observed records decoded at
+/// the fitted parameters against each replicate's states, decoded alike or drawn, as the request
+/// declares.
+pub fn state_occupancy_vpc(
+    sources: VpcSources,
+    request: &state_occupancy::StateOccupancyVpcRequest,
+    policy: &RuntimePolicy,
+) -> Result<state_occupancy::StateOccupancyVpcSummary, String> {
+    use state_occupancy::{OccupancyComparison, ReplicateVisit};
+    let problems = request.problems();
+    if !problems.is_empty() {
+        return Err(format!(
+            "the state-occupancy VPC request is invalid: {}",
+            problems.join("; ")
+        ));
+    }
+    if sources.simulation.model_hash != sources.model_hash {
+        return Err(format!(
+            "the simulation is of the model with semantic hash {}, not the fitted model ({}): \
+             simulate the fitted model (`mantra simulate --fit`)",
+            sources.simulation.model_hash, sources.model_hash
+        ));
+    }
+    if sources.reference.is_some() {
+        return Err("a reference dataset corrects a continuous VPC only".into());
+    }
+    let plan = sources.plan;
+    if plan.frem().is_some() || sources.frem.is_some() {
+        return Err(
+            "a state-occupancy check decodes a chain at the response effects' conditional mode; \
+             a FREM model's decoding is not built"
+                .into(),
+        );
+    }
+    records::predictive(sources.simulation)?;
+    let replicates = sources.simulation.provenance.replicates;
+    if replicates < 2 {
+        return Err(format!(
+            "a VPC needs at least two simulated replicates ({replicates} given)"
+        ));
+    }
+    let units = chain_units(plan);
+    let unit = match (&request.chain, units.len()) {
+        (_, 0) => {
+            return Err(
+                "the model has no hidden-Markov chain: a state-occupancy check decodes one".into(),
+            )
+        }
+        (None, 1) => &units[0],
+        (None, _) => {
+            return Err(format!(
+                "the model has {} hidden-Markov chains ({}): declare `chain`",
+                units.len(),
+                units
+                    .iter()
+                    .map(|u| u.id.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ))
+        }
+        (Some(id), _) => {
+            units.iter().find(|u| &u.id == id).ok_or_else(|| {
+                format!(
+                "`{id}` is not a hidden-Markov chain of the model ({}): name an endpoint with its \
+                 own chain or a shared chain",
+                units.iter().map(|u| u.id.as_str()).collect::<Vec<_>>().join(", ")
+            )
+            })?
+        }
+    };
+    let first_endpoint = plan.endpoints[0].id.0.clone();
+    let (observed, failed) = decode_chain(plan, sources.population, policy, unit, request.decoding);
+    if let Some((subject, reason)) = failed.first() {
+        return Err(format!(
+            "subject {subject}'s observed records cannot be decoded ({reason}); the observed side \
+             of a state-occupancy check has no denominator to leave a subject out of"
+        ));
+    }
+    let mut visits = Vec::new();
+    let mut x = Vec::new();
+    let mut strata = Vec::new();
+    for subject in &sources.population.subjects {
+        let Some(subject_visits) = observed.get(&subject.subject.0) else {
+            continue;
+        };
+        let doses = dose_times(subject);
+        let stratum = request
+            .stratify
+            .as_ref()
+            .map(|s| stratum_of(s, subject))
+            .transpose()?
+            .unwrap_or_else(|| "all".into());
+        for visit in subject_visits {
+            x.push(match request.x {
+                XVariable::Time => Some(visit.time),
+                XVariable::TimeAfterDose => doses
+                    .iter()
+                    .rev()
+                    .find(|d| **d <= visit.time)
+                    .map(|d| visit.time - d),
+            });
+            strata.push(stratum.clone());
+            visits.push(visit.clone());
+        }
+    }
+    let mut replicate_visits: Vec<Vec<ReplicateVisit>> =
+        vec![vec![ReplicateVisit::Absent; replicates]; visits.len()];
+    let mut failures = Vec::new();
+    match request.comparison {
+        OccupancyComparison::DrawnPaths => {
+            let mut drawn: BTreeMap<(usize, String, usize, String), &mantra_model::SemanticId> =
+                BTreeMap::new();
+            for r in &sources.simulation.records {
+                if r.grid {
+                    continue;
+                }
+                let endpoint = r
+                    .endpoint
+                    .as_ref()
+                    .map_or_else(|| first_endpoint.clone(), |e| e.0.clone());
+                if !unit.members.contains(&endpoint) {
+                    continue;
+                }
+                let Some(state) = &r.hidden_state else {
+                    return Err(format!(
+                        "the simulation's record of subject {} row {} in replicate {} carries no \
+                         drawn state: simulate the fitted model again (`mantra simulate --fit`)",
+                        r.subject.0, r.source_row, r.replicate
+                    ));
+                };
+                drawn.insert(
+                    (r.replicate, r.subject.0.clone(), r.source_row, endpoint),
+                    state,
+                );
+            }
+            for (i, visit) in visits.iter().enumerate() {
+                for (rep, slot) in replicate_visits[i].iter_mut().enumerate() {
+                    let state = visit.records.iter().find_map(|(row, endpoint)| {
+                        drawn.get(&(rep, visit.subject.clone(), *row, endpoint.clone()))
+                    });
+                    if let Some(state) = state {
+                        let at = unit.states.iter().position(|s| *s == state.0).ok_or_else(
+                            || {
+                                format!(
+                                    "the simulation drew a state `{}` the chain does not declare",
+                                    state.0
+                                )
+                            },
+                        )?;
+                        let mut o = vec![0.0; unit.states.len()];
+                        o[at] = 1.0;
+                        *slot = ReplicateVisit::Present(o);
+                    }
+                }
+            }
+            for f in &sources.simulation.failures {
+                failures.push(state_occupancy::FailedReplicateSubject {
+                    replicate: f.replicate,
+                    subject: f.subject.0.clone(),
+                    reason: format!("its simulation failed: {}", f.message),
+                });
+            }
+        }
+        OccupancyComparison::DecodedReplicates => {
+            let read = simulated_values(
+                sources.simulation,
+                &response_records(plan, sources.population)?,
+                &first_endpoint,
+            )?;
+            let per_replicate = mantra_exec::map_outer(
+                mantra_exec::Axis::Replicate,
+                policy.num_threads,
+                replicates,
+                |rep| {
+                    let (population, mut failed) = replicate_population(
+                        sources.population,
+                        &read.values,
+                        rep,
+                        &first_endpoint,
+                    );
+                    let (decoded, decode_failed) =
+                        decode_chain(plan, &population, policy, unit, request.decoding);
+                    failed.extend(decode_failed);
+                    (decoded, failed)
+                },
+            )
+            .map_err(|e| e.to_string())?;
+            for (rep, (decoded, failed)) in per_replicate.into_iter().enumerate() {
+                for (i, visit) in visits.iter().enumerate() {
+                    if let Some(v) = decoded
+                        .get(&visit.subject)
+                        .and_then(|vs| vs.iter().find(|v| v.time == visit.time))
+                    {
+                        replicate_visits[i][rep] = ReplicateVisit::Present(v.occupancy.clone());
+                    }
+                }
+                for (subject, reason) in failed {
+                    failures.push(state_occupancy::FailedReplicateSubject {
+                        replicate: rep,
+                        subject,
+                        reason,
+                    });
+                }
+            }
+        }
+    }
+    let mut summary = state_occupancy::summarize(
+        request,
+        &unit.id,
+        unit.members.clone(),
+        &unit.states,
+        &state_occupancy::OccupancyInputs {
+            visits: &visits,
+            x: &x,
+            strata: &strata,
+            replicate_visits: &replicate_visits,
+            replicates,
+        },
+    )?;
+    summary.time_unit = sources.time_unit.clone();
+    summary.failed_replicate_subjects = failures;
+    summary.notes.extend(failure_notes(sources.simulation, 0));
+    summary.sources = source_identities(&sources);
     Ok(summary)
 }

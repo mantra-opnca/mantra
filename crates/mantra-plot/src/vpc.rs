@@ -868,6 +868,7 @@ mod tests {
             }),
             select: None,
             correction: Correction::None,
+            reference_prediction: None,
             simulated_lloq: censor_below,
             minimum_records: 2,
             design_assumptions: "as recorded".into(),
