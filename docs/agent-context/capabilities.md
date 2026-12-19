@@ -467,8 +467,9 @@ Crossref or publisher record, the text that was read, `verified` or `pending` wi
 the commands, flags and request fields that run it, how MANTRA's version departs from the cited
 works, and its credits, each with a role, the claim, a locator and a short quote; the
 method-selecting flags; the commands and values that credit nothing, with the reason). The binary
-and `run_args` parse through `attribution::cli_command()`, which adds each command's verified
-credits to its `--help` (a pointer under `-h`); `mantra commands` lists them per command
+and `run_args` answer help through `attribution::cli_command()`, which adds each command's verified
+credits to its `--help` (a pointer under `-h`), and parse every other invocation with the plain
+parser, since building the credited one took 12 ms of each run's startup (#437); `mantra commands` lists them per command
 (`credits`), from which R writes `@references`; `mantra references --format markdown` renders the
 README, pending list included. A credit is shown only when both its claim and its work are
 `verified`: a claim is verified only against a text that was read (open access, a preprint, a

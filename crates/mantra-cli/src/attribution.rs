@@ -571,8 +571,8 @@ fn with_credit(
     command
 }
 
-/// The parser with each command's credit in its help. The binary and `run_args` parse with it;
-/// the command catalog reads the parser without it.
+/// The parser with each command's credit in its help. The binary and `run_args` answer help with
+/// it ([`try_parse_from`]); the command catalog reads the parser without it.
 pub fn cli_command() -> clap::Command {
     use clap::CommandFactory;
     let root = crate::Cli::command();
@@ -623,16 +623,34 @@ pub fn cli_command() -> clap::Command {
     root
 }
 
-/// Parses `args` as the binary does, through [`cli_command`].
+/// Parses `args` as the binary does. The credits are only help text (`after_help`,
+/// `after_long_help`), so the arguments are parsed by the plain parser and [`cli_command`] is
+/// built only when clap answers with help: building it decorates every command and took 12 ms of
+/// each invocation's 17 ms of startup (issue #437), more than a fit of a small model spends.
 pub fn try_parse_from<I, T>(args: I) -> Result<crate::Cli, clap::Error>
 where
     I: IntoIterator<Item = T>,
     T: Into<std::ffi::OsString> + Clone,
 {
-    use clap::FromArgMatches;
-    let mut command = cli_command();
-    let matches = command.try_get_matches_from_mut(args)?;
-    crate::Cli::from_arg_matches(&matches).map_err(|error| error.format(&mut command))
+    use clap::{error::ErrorKind, CommandFactory, FromArgMatches};
+    let args: Vec<std::ffi::OsString> = args.into_iter().map(Into::into).collect();
+    let mut command = crate::Cli::command();
+    match command.try_get_matches_from_mut(args.clone()) {
+        Ok(matches) => {
+            crate::Cli::from_arg_matches(&matches).map_err(|error| error.format(&mut command))
+        }
+        Err(error)
+            if matches!(
+                error.kind(),
+                ErrorKind::DisplayHelp | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
+            ) =>
+        {
+            let mut command = cli_command();
+            let matches = command.try_get_matches_from_mut(args)?;
+            crate::Cli::from_arg_matches(&matches).map_err(|error| error.format(&mut command))
+        }
+        Err(error) => Err(error),
+    }
 }
 
 /// One command's verified credits, for the command catalog.
