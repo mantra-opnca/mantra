@@ -10,7 +10,7 @@ capabilities = ["hidden_markov_likelihood", "shifted_binding", "generic_ode", "o
 validation_evidence = ["validation/hidden_markov_likelihoods/README.md", "validation/parameter_relations/README.md"]
 model = "model.json"
 events = "events.json"
-extra_files = ["design.py"]
+extra_files = ["design.py", "vpc-request-placebo.json", "vpc-request-treated.json"]
 
 [authoring]
 script = "build.sh"

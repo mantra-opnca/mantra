@@ -1,13 +1,13 @@
 {
  "endpoints[0].summary": {
   "expected_occupancy": [
-   453.18542231921754,
-   146.81457768078243
+   476.5810429036338,
+   123.4189570963663
   ],
-  "ks_statistic": 0.029591592177102832,
-  "mean_decoding_certainty": 0.9647858800005427,
-  "pseudo_residual_mean": -0.020808720168768655,
-  "pseudo_residual_sd": 1.0007875073137686,
+  "ks_statistic": 0.025033988306413207,
+  "mean_decoding_certainty": 0.9634763372948281,
+  "pseudo_residual_mean": 0.001012265061399308,
+  "pseudo_residual_sd": 0.9931824551056389,
   "pseudo_residuals": 600,
   "scored_records": 600
  }

@@ -10,6 +10,7 @@ capabilities = ["hidden_markov_chain_shared", "hidden_markov_correlation", "hidd
 validation_evidence = ["validation/hidden_markov_likelihoods/README.md"]
 model = "model.json"
 events = "events.json"
+extra_files = ["design.py", "vpc-request-fev1.json", "vpc-request-pro.json", "occupancy-request.json"]
 
 [authoring]
 script = "build.sh"
@@ -139,3 +140,26 @@ tier = "full"
 description = "The figure drawn as SVG (figures/vpc-pro.svg, compared byte for byte)."
 args = ["plot", "render", "{vpc-pro-plot.out}", "--format", "svg", "--output", "{out}"]
 figure = "figures/vpc-pro.svg"
+
+[[workflows]]
+name = "occupancy"
+tier = "full"
+description = "The decoded states checked by state occupancy: each visit's smoothed state probabilities from the observed records against each replicate's records decoded the same way (occupancy-request.json)."
+args = ["vpc", "{model}", "{events}", "--fit", "{fit.out}", "--simulation", "{vpc-simulation.out}", "--request", "{dir}/occupancy-request.json", "--output", "{out}"]
+rtol = 1e-6
+atol = 1e-9
+
+[[workflows]]
+name = "occupancy-plot"
+tier = "full"
+description = "The state-occupancy check as a figure specification."
+args = ["plot", "vpc", "{occupancy.out}", "--output", "{out}"]
+rtol = 0.0
+atol = 0.0
+
+[[workflows]]
+name = "occupancy-figure"
+tier = "full"
+description = "The figure drawn as SVG (figures/occupancy.svg, compared byte for byte)."
+args = ["plot", "render", "{occupancy-plot.out}", "--format", "svg", "--output", "{out}"]
+figure = "figures/occupancy.svg"

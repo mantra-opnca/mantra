@@ -116,11 +116,22 @@ illustrative.
 
 The `vpc-simulation`, `vpc-fev1-*` and `vpc-pro-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`: in each replicate one hidden path per subject, then the emissions), compare them with the data (`mantra vpc`, one check per member, requests `vpc-request-fev1.json` and `vpc-request-pro.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figures are compared byte for byte by `check`; each is a picture of this fit, not validation evidence.
 
-Lines are the observed 5th, 50th and 95th percentiles at each weekly visit; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check is uncorrected (`correction: none`): a record's typical value under the chain depends on the state it is in, which the population prediction does not hold, so `mantra vpc` refuses a corrected check of a hidden Markov endpoint by name (`docs/vpc.md`). One of 90 FEV1 percentiles and four of 90 PRO percentiles fall outside their intervals (three of the latter the PRO's 5th percentile at weeks 5, 6 and 9). The PRO's simulated 95th percentile rises over the first weeks, as more subjects leave the initial remission for an exacerbation.
+Lines are the observed 5th, 50th and 95th percentiles at each weekly visit; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check is uncorrected (`correction: none`): a record's typical value under the chain depends on the state it is in, so a corrected check of a hidden Markov endpoint needs a declared reference prediction (`hidden_state` or `chain_marginal`, `docs/vpc.md`), not used here. One of 90 FEV1 percentiles and four of 90 PRO percentiles fall outside their intervals (three of the latter the PRO's 5th percentile at weeks 5, 6 and 9). The PRO's simulated 95th percentile rises over the first weeks, as more subjects leave the initial remission for an exacerbation.
 
 ![Visual predictive check of FEV1](figures/vpc-fev1.svg)
 
 ![Visual predictive check of the patient-reported outcome](figures/vpc-pro.svg)
+
+The `occupancy`, `occupancy-plot` and `occupancy-figure` workflows check the hidden states (request
+`occupancy-request.json`, `mantra.state-occupancy-vpc-request/v1alpha1`, issue #405). The states are never
+observed: the observed side is each visit's smoothed state probabilities from both members' records (the chain is shared, so a visit is counted once), at the fitted
+parameters and the subject's conditional mode, so its line is labelled "decoded from the data". The request
+declares `comparison: decoded_replicates`, under which every replicate subject's records are decoded by the
+same rule, and the two sides are the same quantity. The other comparison, `drawn_paths`, reads the
+replicates' simulated paths, which are not shrunk as a decoded path is; it must be declared, and it is not
+used here. Each panel is a state; a line is the share of a bin's visits in that state. Over six bins and 1200 visits of 40 subjects (2400 records), every decoded share of both states lies inside its replicates' 90% interval.
+
+![State-occupancy check of the decoded states](figures/occupancy.svg)
 
 ## Running it
 
@@ -141,8 +152,8 @@ target/release/mantra decode $D/model.json $D/events.json --fit-result fit.json
 ## Limitations
 
 - No random effects on the exacerbation shifts, and no drift of the PRO over time (above).
-- The predictive checks compare each member's records, not the hidden states or the two members'
-  correlation: a check of decoded states is not built (issue #405).
+- The record checks compare each member on its own, not the two members' correlation; the
+  state-occupancy check compares decoded states on both sides, not the true ones.
 - The objective's mode search is local (issue #392 names a subject whose two searches disagree); a
   subject with two competing modes makes the objective non-smooth where the kept mode changes
   (issue #404).

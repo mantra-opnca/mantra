@@ -10,6 +10,7 @@ capabilities = ["generic_ode", "output_ports", "multiple_endpoints", "proportion
 validation_evidence = ["validation/tte/README.md"]
 model = "model.json"
 events = "events.json"
+extra_files = ["vpc-request-conc.json", "vpc-request.json"]
 
 [authoring]
 script = "build.sh"

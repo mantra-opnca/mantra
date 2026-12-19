@@ -1,0 +1,14 @@
+{
+ "experiment": "joint",
+ "simulation.provenance": {
+  "execution": {
+   "numerical_mode": "strict",
+   "reduction": "ordered_left_fold"
+  },
+  "replicates": 200,
+  "rng_algorithm": "ChaCha8",
+  "seed": 2361405,
+  "with_random_effects": true,
+  "with_residual_noise": true
+ }
+}

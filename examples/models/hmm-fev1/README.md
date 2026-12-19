@@ -136,13 +136,24 @@ issue #203 studied the Laplace and multimodality questions for hidden Markov mod
 
 The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`: in each replicate one hidden path per subject, then the emissions), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
 
-Lines are the observed 5th, 50th and 95th percentiles at each weekly visit; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check is uncorrected (`correction: none`): a record's typical value under the chain depends on the state it is in, which the population prediction does not hold, so `mantra vpc` refuses a corrected check of a hidden Markov endpoint by name (`docs/vpc.md`). Two of the 90 observed percentiles fall outside their intervals, both medians just above them (weeks 1 and 28).
+Lines are the observed 5th, 50th and 95th percentiles at each weekly visit; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check is uncorrected (`correction: none`): a record's typical value under the chain depends on the state it is in, so a corrected check of a hidden Markov endpoint needs a declared reference prediction (`hidden_state` or `chain_marginal`, `docs/vpc.md`), not used here. Two of the 90 observed percentiles fall outside their intervals, both medians just above them (weeks 1 and 28).
 
 ![Visual predictive check of FEV1](figures/vpc.svg)
 
+The `occupancy`, `occupancy-plot` and `occupancy-figure` workflows check the hidden states (request
+`occupancy-request.json`, `mantra.state-occupancy-vpc-request/v1alpha1`, issue #405). The states are never
+observed: the observed side is each visit's smoothed state probabilities from the records, at the fitted
+parameters and the subject's conditional mode, so its line is labelled "decoded from the data". The request
+declares `comparison: decoded_replicates`, under which every replicate subject's records are decoded by the
+same rule, and the two sides are the same quantity. The other comparison, `drawn_paths`, reads the
+replicates' simulated paths, which are not shrunk as a decoded path is; it must be declared, and it is not
+used here. Each panel is a state; a line is the share of a bin's visits in that state. Over six bins and 600 visits of 20 subjects, every decoded share of both states lies inside its replicates' 90% interval.
+
+![State-occupancy check of the decoded states](figures/occupancy.svg)
+
 ## Limitations
 
-- The predictive check compares the records, not the hidden states: a check of decoded states (observed state occupancy against the replicates' paths) is not built (issue #405).
+- The state-occupancy check compares decoded states on both sides; it says nothing about how well the decoding recovers the true states, which only a simulation with known paths can show (above).
 - No PRO (the bivariate model is its own example), no variability on the exacerbation drop.
 - The objective's mode search is local: a subject with two conditional modes can give different
   objective values depending on where its search starts (above).

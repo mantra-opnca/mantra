@@ -1,0 +1,33 @@
+{
+ "analysis": "state_occupancy_vpc",
+ "layers": [
+  {
+   "geom": "ribbon",
+   "name": "decoded, each replicate",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "decoded, each replicate",
+   "role": "simulated_statistic"
+  },
+  {
+   "geom": "line",
+   "name": "decoded from the data",
+   "role": "observed_statistic"
+  },
+  {
+   "geom": "point",
+   "name": "decoded from the data",
+   "role": "observed_statistic"
+  }
+ ],
+ "notes": [
+  "design assumptions: weekly visits as recorded; no dropout",
+  "comparison: decoded replicates: the states are never observed, so each replicate's records are decoded exactly as the observed records are (fitted parameters, the replicate subject's own conditional mode, the same rule)",
+  "decoding: each visit's smoothed state probabilities, summed over a bin's visits",
+  "fixed-estimate check: every replicate simulates the fitted estimates"
+ ],
+ "schema_version": "mantra.plot-spec/v1alpha2",
+ "title": "State-occupancy VPC \u00b7 FEV1"
+}

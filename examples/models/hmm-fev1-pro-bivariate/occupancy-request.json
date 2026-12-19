@@ -1,0 +1,18 @@
+{
+  "schema_version": "mantra.state-occupancy-vpc-request/v1alpha1",
+  "chain": "copd",
+  "comparison": "decoded_replicates",
+  "decoding": "smoothed",
+  "x": {
+    "kind": "time"
+  },
+  "binning": {
+    "kind": "equal_count",
+    "bins": 6
+  },
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "minimum_visits": 5,
+  "design_assumptions": "weekly visits as recorded; no dropout",
+  "failure_policy": "keep_in_denominator"
+}

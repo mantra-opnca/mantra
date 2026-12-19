@@ -126,9 +126,29 @@ without the joint covariate density, so it refuses a FREM package by name; `frem
 experiment instead (`conditional` here: response effects drawn given each subject's recorded
 covariates).
 
+## Predictive check
+
+The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted
+model under the joint experiment (`mantra frem simulate --experiment joint`: each replicate draws WT and AGE
+with the response effects from the fitted joint block), compare the concentrations with them (`mantra vpc`,
+request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`).
+`mantra vpc` reads a FREM model only from a FREM simulation, which names its experiment, and the summary
+says which (issue #405). The figure is compared byte for byte by `check`; it is a picture of this fit, not
+validation evidence.
+
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval
+of the same percentile across the replicates, its median dashed. One observed percentile of 21 (the median
+at 8 h) falls just above its interval. Under the joint experiment the drawn covariates are checked as their
+own variables in the summary's `frem` section (`expected/vpc.json`), not drawn in the figure: the observed
+5th, 50th and 95th percentiles of WT over subjects (39.1, 65.7 and 142.2 kg) and of AGE (23.2, 40.0 and
+63.0 years, five subjects with none recorded) all lie in their replicates' 90% intervals.
+
+![Visual predictive check of the fit](figures/vpc.svg)
+
 ## Limitations
 
-- No predictive-check figure: `mantra vpc` refuses a FREM model by name (it would evaluate the response model without the joint covariate density; issue #212), although `mantra frem simulate` draws the replicates.
+- The check is uncorrected: no population-prediction reference of a FREM model is built, so a corrected
+  check is refused by name; the covariates' checks are in the summary, not the figure.
 - Baseline (time-invariant) covariates only; a covariate measured with error over time is the
   longitudinal FREM (`frem.trajectories`, `validation/frem/longitudinal/`), and categorical ones take
   the general location model (`validation/frem/categorical/`). Neither is shown.

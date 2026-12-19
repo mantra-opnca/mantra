@@ -126,7 +126,7 @@ uncorrelated it would be about 0.5, so this design cannot claim the effect.
 
 The `vpc-simulation`, `vpc-placebo-*` and `vpc-treated-*` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`: in each replicate one hidden path per subject, then the emissions), compare them with the data (`mantra vpc`, one check per arm, requests `vpc-request-placebo.json` and `vpc-request-treated.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figures are compared byte for byte by `check`; each is a picture of this fit, not validation evidence.
 
-Lines are the observed 5th, 50th and 95th percentiles at each weekly visit; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check is uncorrected (`correction: none`): a record's typical value under the chain depends on the state it is in, which the population prediction does not hold, so `mantra vpc` refuses a corrected check of a hidden Markov endpoint by name (`docs/vpc.md`).
+Lines are the observed 5th, 50th and 95th percentiles at each weekly visit; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check is uncorrected (`correction: none`): a record's typical value under the chain depends on the state it is in, so a corrected check of a hidden Markov endpoint declares its reference (`hidden_state` or `chain_marginal`, `docs/vpc.md` "Reference predictions"); none is drawn here.
 
 Each arm holds ten subjects, and every visit reads the same ten subjects' effects, so the observed percentiles of
 an arm move together across visits and a miss at one visit is not independent of a miss at the next. The arms show
@@ -141,8 +141,9 @@ effects can sit this far to one side.
 
 ## Limitations
 
-- The predictive checks compare the records, not the hidden states: a check of decoded states is not built
-  (issue #405).
+- The predictive checks compare the records, not the hidden states; a check of the decoded states
+  (`mantra.state-occupancy-vpc-request/v1alpha1`, issue #405) is drawn in
+  [`hmm-fev1`](../hmm-fev1/README.md), not here.
 - Categorical, time-invariant treatment only (above); an expression logit for the general case.
 - The objective is the 11-node adaptive quadrature, not the exact marginal: a subject with two
   conditional modes is integrated by a grid centred on the one its mode search found.

@@ -126,9 +126,20 @@ information is reached through the fit's uncertainty report instead.
 
 The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
 
-Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check is uncorrected (`correction: none`): a prediction correction reads the population prediction with every random effect at zero, which an occasion-level plan does not define, so `mantra vpc` refuses it by name, while an uncorrected check reads no population prediction (issue #393). The replicates draw a new clearance and absorption effect at each dose, as the fit does. One observed percentile of 63 (the median at 0.5 h) falls just below its interval.
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check is uncorrected (`correction: none`), which reads no population prediction (issue #393). The replicates draw a new clearance and absorption effect at each dose, as the fit does. One observed percentile of 63 (the median at 0.5 h) falls just below its interval.
 
 ![Visual predictive check of the fit](figures/vpc.svg)
+
+The `pcvpc`, `pcvpc-plot` and `pcvpc-figure` workflows correct the same check by prediction (request
+`pcvpc-request.json`). An occasion-level plan's population prediction is not defined by itself, so the
+request declares its reference (`reference_prediction: all_effects_zero`, issue #405): the prediction with
+the subject's and every occasion's effects at zero and the doses as recorded, which the summary names. The check
+is against time after dose: the three occasions' records at one time after dose share a bin, and each is
+scaled by the bin's median reference over its own, which takes out the accumulation from earlier doses
+(the third occasion's reference is higher than the first's at the same time after dose). Every observed
+percentile of 21 lies inside its interval.
+
+![Prediction-corrected check of the fit](figures/pcvpc.svg)
 
 ## Limitations
 

@@ -1,0 +1,207 @@
+{
+ "chain": "FEV1",
+ "comparison": "decoded replicates: the states are never observed, so each replicate's records are decoded exactly as the observed records are (fitted parameters, the replicate subject's own conditional mode, the same rule)",
+ "members": [
+  "FEV1"
+ ],
+ "notes": [
+  "comparison: decoded replicates: the states are never observed, so each replicate's records are decoded exactly as the observed records are (fitted parameters, the replicate subject's own conditional mode, the same rule)",
+  "decoding: each visit's smoothed state probabilities, summed over a bin's visits",
+  "fixed-estimate check: every replicate simulates the fitted estimates"
+ ],
+ "replicates": 200,
+ "request_digest": "sha256:d4340c9896458bf6e423974c82812e497f98820ac38282005e65382a9473d2cd",
+ "schema_version": "mantra.state-occupancy-vpc-summary/v1alpha1",
+ "states": [
+  "remission",
+  "exacerbation"
+ ],
+ "strata": [
+  {
+   "bins": [
+    {
+     "decoded_occupancy": [
+      81.74746512426715,
+      18.25253487573287
+     ],
+     "lower": 1.0,
+     "shares": [
+      {
+       "decoded": 0.8174746512426715,
+       "defined_replicates": 200,
+       "lower": 0.7097047356035358,
+       "median": 0.8321263310023339,
+       "state": "remission",
+       "upper": 0.9162575377962539
+      },
+      {
+       "decoded": 0.1825253487573287,
+       "defined_replicates": 200,
+       "lower": 0.08374246220374622,
+       "median": 0.16787366899766604,
+       "state": "exacerbation",
+       "upper": 0.29029526439646425
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 20000,
+     "upper": 5.833333333333329,
+     "visits": 100,
+     "x": 3.0
+    },
+    {
+     "decoded_occupancy": [
+      86.70478551141697,
+      13.295214488583012
+     ],
+     "lower": 5.833333333333329,
+     "shares": [
+      {
+       "decoded": 0.8670478551141697,
+       "defined_replicates": 200,
+       "lower": 0.6952873520460012,
+       "median": 0.8122283392764552,
+       "state": "remission",
+       "upper": 0.9040113693715032
+      },
+      {
+       "decoded": 0.13295214488583013,
+       "defined_replicates": 200,
+       "lower": 0.09598863062849719,
+       "median": 0.18777166072354462,
+       "state": "exacerbation",
+       "upper": 0.3047126479539988
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 20000,
+     "upper": 10.666666666666657,
+     "visits": 100,
+     "x": 8.0
+    },
+    {
+     "decoded_occupancy": [
+      72.57582475989713,
+      27.424175240102883
+     ],
+     "lower": 10.666666666666657,
+     "shares": [
+      {
+       "decoded": 0.7257582475989713,
+       "defined_replicates": 200,
+       "lower": 0.6848582361465121,
+       "median": 0.7929406372374026,
+       "state": "remission",
+       "upper": 0.8989350898169339
+      },
+      {
+       "decoded": 0.2742417524010288,
+       "defined_replicates": 200,
+       "lower": 0.10106491018306597,
+       "median": 0.20705936276259718,
+       "state": "exacerbation",
+       "upper": 0.31514176385348786
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 20000,
+     "upper": 15.5,
+     "visits": 100,
+     "x": 13.0
+    },
+    {
+     "decoded_occupancy": [
+      73.39183385600073,
+      26.60816614399928
+     ],
+     "lower": 15.5,
+     "shares": [
+      {
+       "decoded": 0.7339183385600073,
+       "defined_replicates": 200,
+       "lower": 0.6500827909082607,
+       "median": 0.7982703162108647,
+       "state": "remission",
+       "upper": 0.904348211100125
+      },
+      {
+       "decoded": 0.2660816614399928,
+       "defined_replicates": 200,
+       "lower": 0.09565178889987488,
+       "median": 0.20172968378913506,
+       "state": "exacerbation",
+       "upper": 0.34991720909173923
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 20000,
+     "upper": 20.333333333333314,
+     "visits": 100,
+     "x": 18.0
+    },
+    {
+     "decoded_occupancy": [
+      78.08411137256299,
+      21.915888627436985
+     ],
+     "lower": 20.333333333333314,
+     "shares": [
+      {
+       "decoded": 0.7808411137256299,
+       "defined_replicates": 200,
+       "lower": 0.6711037531527272,
+       "median": 0.7937572435606737,
+       "state": "remission",
+       "upper": 0.9132288827417252
+      },
+      {
+       "decoded": 0.21915888627436986,
+       "defined_replicates": 200,
+       "lower": 0.08677111725827505,
+       "median": 0.20624275643932652,
+       "state": "exacerbation",
+       "upper": 0.32889624684727253
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 20000,
+     "upper": 25.166666666666686,
+     "visits": 100,
+     "x": 23.0
+    },
+    {
+     "decoded_occupancy": [
+      84.07702227948873,
+      15.92297772051126
+     ],
+     "lower": 25.166666666666686,
+     "shares": [
+      {
+       "decoded": 0.8407702227948873,
+       "defined_replicates": 200,
+       "lower": 0.670536100586908,
+       "median": 0.7884168066673033,
+       "state": "remission",
+       "upper": 0.8972338363357291
+      },
+      {
+       "decoded": 0.1592297772051126,
+       "defined_replicates": 200,
+       "lower": 0.10276616366427073,
+       "median": 0.21158319333269704,
+       "state": "exacerbation",
+       "upper": 0.3294638994130924
+      }
+     ],
+     "simulated_absent": 0,
+     "simulated_expected": 20000,
+     "upper": 30.0,
+     "visits": 100,
+     "x": 28.0
+    }
+   ],
+   "name": "all"
+  }
+ ],
+ "time_unit": "wk"
+}

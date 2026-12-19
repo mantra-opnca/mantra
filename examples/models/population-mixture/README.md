@@ -119,9 +119,19 @@ shrinkage) assume one continuous eta per subject and refuse a `population_mixtur
 
 The `vpc-simulation`, `vpc`, `vpc-plot` and `vpc-figure` workflows simulate 200 replicates of the fitted model on the observed design (`mantra simulate --fit`), compare them with the data (`mantra vpc`, request `vpc-request.json`) and draw the check (`mantra plot vpc`, then `mantra plot render --format svg`). The figure is compared byte for byte by `check`; it is a picture of this fit, not validation evidence.
 
-Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check is uncorrected (`correction: none`): `mantra vpc` refuses a prediction correction of a population mixture by name, since its population prediction is not one profile (issue #393). Each replicate draws every subject's class from the fitted proportions. The two classes show in the percentiles: the 95th follows the poor metabolizers, whose concentrations stay high to 48 h, while the median and the 5th follow the extensive metabolizers. The observed 5th percentile at 48 h sits on its interval's lower bound (the additive error takes it below zero); every other observed percentile lies inside its interval.
+Lines are the observed 5th, 50th and 95th percentiles at each nominal time; each band is the 90% interval of the same percentile across the replicates, its median dashed. The check is uncorrected (`correction: none`), which reads no population prediction (issue #393). Each replicate draws every subject's class from the fitted proportions. The two classes show in the percentiles: the 95th follows the poor metabolizers, whose concentrations stay high to 48 h, while the median and the 5th follow the extensive metabolizers. The observed 5th percentile at 48 h sits on its interval's lower bound (the additive error takes it below zero); every other observed percentile lies inside its interval.
 
 ![Visual predictive check of the fit](figures/vpc.svg)
+
+The `pcvpc`, `pcvpc-plot` and `pcvpc-figure` workflows correct the same check by prediction (request
+`pcvpc-request.json`). A population mixture's population prediction is not one profile, so the request
+declares its reference (`reference_prediction: mixture_expected`, issue #405): each class's prediction at
+zero random effects, weighted by the fitted class proportions, which the summary names. Each record is
+scaled by its bin's median reference over its own. The two classes show again: the upper band follows the poor metabolizers to 48 h.
+One observed percentile of 24 falls outside its interval: the 5th at 48 h, just below it, where the
+additive error takes corrected values below zero (as in the uncorrected check).
+
+![Prediction-corrected check of the fit](figures/pcvpc.svg)
 
 ## Limitations
 
