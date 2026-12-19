@@ -602,7 +602,8 @@ fn an_export_or_import_interrupted_midway_leaves_no_record_naming_incomplete_con
 
 // ---- identifying fields (issue #430) --------------------------------------------------------
 
-/// Every file under `dir`, by its path relative to `dir`, with its bytes as text.
+/// Every file under `dir`, by its path relative to `dir` written with `/` on every platform, with
+/// its bytes as text.
 fn texts(dir: &Path) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     let mut stack = vec![dir.to_path_buf()];
@@ -615,8 +616,10 @@ fn texts(dir: &Path) -> BTreeMap<String, String> {
                 let relative = path
                     .strip_prefix(dir)
                     .unwrap()
-                    .to_string_lossy()
-                    .into_owned();
+                    .components()
+                    .map(|part| part.as_os_str().to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+                    .join("/");
                 out.insert(
                     relative,
                     String::from_utf8_lossy(&fs::read(&path).unwrap()).into_owned(),
