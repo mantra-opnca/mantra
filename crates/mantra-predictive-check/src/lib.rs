@@ -5,6 +5,7 @@
 
 pub mod binless;
 pub mod categorical;
+mod composite;
 pub mod derived;
 pub mod frem;
 pub mod incidence;
@@ -450,7 +451,16 @@ fn derived_head(
         ));
     }
     let endpoints: Vec<String> = plan.endpoints.iter().map(|e| e.id.0.clone()).collect();
+    composite::compile(plan, &request.scores)?;
     for (endpoint, as_time) in &request.endpoints() {
+        if request.scores.iter().any(|s| s.id.0 == *endpoint) {
+            if *as_time {
+                return Err(format!(
+                    "`{endpoint}` is a composite score, which has assessments, not an event time"
+                ));
+            }
+            continue;
+        }
         let index = endpoints
             .iter()
             .position(|e| e == endpoint)
@@ -1409,9 +1419,38 @@ pub fn derived_metric_vpc(
         request.quantile_type,
         request.interval,
     )?;
-    let records = check_records(plan, sources.population, sources.frem.as_ref())?;
+    let mut records = check_records(plan, sources.population, sources.frem.as_ref())?;
     records::predictive(sources.simulation)?;
-    let replicates = sources.simulation.provenance.replicates;
+    // Composite scores (issue #422): each one's assessments become visits of its id, observed
+    // and in each replicate, from the categories already there.
+    let scores = composite::compile(plan, &request.scores)?;
+    let mut score_notes = Vec::new();
+    let scored_simulation;
+    let simulation = if scores.is_empty() {
+        sources.simulation
+    } else {
+        let (observed, observed_counts) = composite::observed(&scores, &records)?;
+        records.extend(observed);
+        let (simulated, simulated_counts) =
+            composite::simulated(&scores, sources.simulation, &endpoints[0])?;
+        let mut owned = sources.simulation.clone();
+        owned.records.extend(simulated);
+        scored_simulation = owned;
+        for ((score, o), s) in scores.iter().zip(&observed_counts).zip(&simulated_counts) {
+            score_notes.push(format!(
+                "composite score `{}` (digest {}): {} observed assessments ({} not evaluable, \
+                 missing visits); {} simulated ({} not evaluable)",
+                score.definition.id.0,
+                &score.digest[..12.min(score.digest.len())],
+                o.evaluable + o.non_evaluable,
+                o.non_evaluable,
+                s.evaluable + s.non_evaluable,
+                s.non_evaluable
+            ));
+        }
+        &scored_simulation
+    };
+    let replicates = simulation.provenance.replicates;
     if replicates < 2 {
         return Err(format!(
             "a VPC needs at least two simulated replicates ({replicates} given)"
@@ -1438,10 +1477,11 @@ pub fn derived_metric_vpc(
             records: &records,
             population: sources.population,
             strata: &strata,
-            simulation: sources.simulation,
+            simulation,
             first_endpoint: &endpoints[0],
         },
     )?;
+    summary.notes.extend(score_notes);
     summary.time_unit = sources.time_unit.clone();
     for view in &mut summary.views {
         if let derived::ViewSummary::Series {

@@ -5,7 +5,7 @@
 use mantra_types::math;
 
 use mantra_engine::derived_metrics::{
-    EndpointTarget, MetricKind, NumericsPolicy, PeriodicRegimen, PopulationSpec, TrajectorySpec,
+    MetricKind, MetricTarget, NumericsPolicy, PeriodicRegimen, PopulationSpec, TrajectorySpec,
 };
 use mantra_types::SubjectId;
 use schemars::JsonSchema;
@@ -391,7 +391,10 @@ pub struct Criterion {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MetricRef {
-    pub target: EndpointTarget,
+    /// An endpoint, or a composite item score (issue #422): a decision then reduces the score's
+    /// realisations, `E[L(T)]` over drawn assessments under `observed_outcome` and never
+    /// `L(E[T])`, which a `sampled_prediction` of the expected score is, named as such.
+    pub target: MetricTarget,
     pub trajectory: TrajectorySpec,
     /// Issue #255: the derived series the metric's request declares (a change from a baseline, a
     /// running average, ...); a condition metric names one inside its condition.

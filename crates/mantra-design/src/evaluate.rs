@@ -26,7 +26,7 @@ pub(crate) type Key = (String, Option<usize>, Option<usize>, Option<usize>);
 
 #[derive(Clone)]
 pub(crate) struct MetricGroup {
-    pub target: mantra_engine::derived_metrics::EndpointTarget,
+    pub target: mantra_engine::derived_metrics::MetricTarget,
     pub trajectory: mantra_engine::derived_metrics::TrajectorySpec,
     /// The template periodic regimen of the group's metrics (issue #66); a candidate's regimen
     /// decisions are written into a copy of it (`Context::regimens_for`).
@@ -194,7 +194,7 @@ fn metric_label(group: &MetricGroup, spec: &MetricSpec) -> String {
         .unwrap_or_else(|| "metric".into());
     match &spec.series {
         Some(series) => format!("{kind} of series {series}"),
-        None => format!("{kind} of {}", group.target.endpoint.0),
+        None => format!("{kind} of {}", group.target.id().0),
     }
 }
 
@@ -659,8 +659,14 @@ scenarios needs `enumerate` or `optimize`",
         let mut outputs = Vec::new();
         for (group, regimen) in self.groups.iter().zip(regimens) {
             let request = DerivedMetricRequest {
-                schema_version: DERIVED_METRIC_REQUEST_SCHEMA.to_string(),
-                target: group.target.clone().into(),
+                // A composite target is a `v1alpha3` field; an endpoint keeps `v1alpha2`.
+                schema_version: if group.target.composite().is_some() {
+                    mantra_engine::derived_metrics::DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA3
+                        .to_string()
+                } else {
+                    DERIVED_METRIC_REQUEST_SCHEMA.to_string()
+                },
+                target: group.target.clone(),
                 trajectory: group.trajectory.clone(),
                 series: group.series.clone(),
                 metrics: group.specs.clone(),

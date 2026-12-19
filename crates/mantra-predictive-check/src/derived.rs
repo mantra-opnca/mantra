@@ -46,6 +46,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const DERIVED_METRIC_VPC_REQUEST_SCHEMA: &str = "mantra.derived-metric-vpc-request/v1alpha1";
+/// The issue #422 version: `v1alpha1` plus composite scores (`scores`). Only a request that
+/// declares one needs it, so every other request keeps its version.
+pub const DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2: &str =
+    "mantra.derived-metric-vpc-request/v1alpha2";
 pub const DERIVED_METRIC_VPC_SUMMARY_SCHEMA: &str = "mantra.derived-metric-vpc-summary/v1alpha1";
 
 /// The series and metrics derived from one endpoint's visits, in the derived-metric vocabulary.
@@ -183,6 +187,12 @@ impl View {
 pub struct DerivedMetricVpcRequest {
     /// Always `mantra.derived-metric-vpc-request/v1alpha1`.
     pub schema_version: String,
+    /// Composite item scores (`v1alpha2`, issue #422): each one's id may be named as a
+    /// `derived` endpoint, whose visits are then its assessments, observed and in each replicate,
+    /// scored from the items' own records (a non-evaluable assessment is a missing visit, counted
+    /// as one).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scores: Vec<mantra_model::score_definition::ScoreDefinition>,
     /// What is derived from each endpoint's visits.
     pub derived: Vec<EndpointMetrics>,
     /// The comparisons made, one or more, each named once: a series VPC, a cumulative
@@ -280,11 +290,30 @@ fn increasing(times: &[f64]) -> bool {
 impl DerivedMetricVpcRequest {
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
-        if self.schema_version != DERIVED_METRIC_VPC_REQUEST_SCHEMA {
+        if self.schema_version != DERIVED_METRIC_VPC_REQUEST_SCHEMA
+            && self.schema_version != DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2
+        {
             out.push(format!(
-                "schema_version: expected {DERIVED_METRIC_VPC_REQUEST_SCHEMA}, found {}",
+                "schema_version: expected {DERIVED_METRIC_VPC_REQUEST_SCHEMA} or \
+                 {DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2}, found {}",
                 self.schema_version
             ));
+        }
+        if !self.scores.is_empty()
+            && self.schema_version != DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2
+        {
+            out.push(format!(
+                "scores: composite scores are a {DERIVED_METRIC_VPC_REQUEST_SCHEMA_V1ALPHA2} field"
+            ));
+        }
+        let mut score_ids = BTreeSet::new();
+        for (i, score) in self.scores.iter().enumerate() {
+            if !score_ids.insert(score.id.0.as_str()) {
+                out.push(format!(
+                    "scores[{i}].id: `{}` is declared twice",
+                    score.id.0
+                ));
+            }
         }
         if self.derived.is_empty() {
             out.push("derived: declare what is derived from at least one endpoint".into());

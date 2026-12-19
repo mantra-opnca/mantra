@@ -79,14 +79,20 @@ fn metric_unit(
     defs: &ResolvedUnitDefinitions,
 ) -> Result<Option<UnitSignature>> {
     let endpoint_unit = || -> Result<Option<UnitSignature>> {
-        if let Some(scale) = &metric.target.scale {
+        let target = match &metric.target {
+            mantra_engine::derived_metrics::MetricTarget::Composite(target) => {
+                return parse(defs, &target.composite.unit, "a composite score's unit").map(Some);
+            }
+            mantra_engine::derived_metrics::MetricTarget::Endpoint(target) => target,
+        };
+        if let Some(scale) = &target.scale {
             return parse(defs, &scale.output_unit, "scale output_unit").map(Some);
         }
         let Some(endpoint) = plan
             .model
             .endpoints
             .iter()
-            .find(|e| e.id == metric.target.endpoint)
+            .find(|e| e.id == target.endpoint)
         else {
             return Ok(None);
         };

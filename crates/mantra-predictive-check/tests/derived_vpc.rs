@@ -693,7 +693,7 @@ fn every_problem_of_a_request_is_named() {
     }
     let problems = bad.problems();
     for expected in [
-        "schema_version: expected mantra.derived-metric-vpc-request/v1alpha1, found mantra.derived-metric-vpc-request/v0",
+        "schema_version: expected mantra.derived-metric-vpc-request/v1alpha1 or mantra.derived-metric-vpc-request/v1alpha2, found mantra.derived-metric-vpc-request/v0",
         "derived[1].endpoint: `CP` is declared twice",
         "derived[1]: metric `cmax` is declared twice",
         "derived[1] (`CP`): ",
