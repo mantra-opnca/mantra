@@ -9,15 +9,21 @@ quarto render index.qmd          # writes index.html, one self-contained file
 quarto preview index.qmd         # live preview while editing
 ```
 
-`mantra-overview.pdf` is the same deck printed for passing around (34 pages, 16:9). Regenerate it
-after `quarto render`, with reveal.js's print mode in headless Chrome:
+`mantra-overview.pdf` is the same deck printed for passing around (37 pages, 16:9). Regenerate it
+after `quarto render` with the walkthrough's printer (Node 22 or later and Google Chrome), which waits
+for reveal.js to lay out every page:
 
 ```sh
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --no-pdf-header-footer \
-  --virtual-time-budget=20000 --print-to-pdf=mantra-overview.pdf "file://$PWD/index.html?print-pdf"
+node ../mantra-walkthrough/tools/print_pdf.mjs index.html mantra-overview.pdf
 ```
+
+The title, section and closing slides use the announcement film's palette (near-black, warm white,
+one amber accent); `theme.scss` is shared, unchanged, with `talks/mantra-walkthrough`.
 
 Figures are read in place from `validation/*/assets/`, so the deck shows the committed evidence
 and moves with it. The one exception is `figures/pmx_coveval_selection.png`, the selection panel
-cropped from `validation/pmx_coveval/assets/stratified.png` so it can be read on a slide. Rendered output is not committed (`.gitignore`). Facts on the slides are as of
+cropped from `validation/pmx_coveval/assets/stratified.png` so it can be read on a slide. `figures/hero-surface.png`, on the title and closing slides, is the
+`LaplaceContinuous` objective over log Ka × log V of the one-compartment oral study, drawn by
+`mantra plot surface` for the announcement film, cropped to the surface (title, color bar and notes
+removed) and scaled to 1200 px wide. Rendered output is not committed (`.gitignore`). Facts on the slides are as of
 commit history through December 2026; issue numbers refer to the repository's GitHub issues.
