@@ -882,6 +882,12 @@
     "runs": "`just validation` (`ode_fit_cost_comparison`)"
   },
   {
+    "dir": "ode_solver_cost",
+    "evidence": "An integrated generic_ode fit's cost, stage by stage (issue #437): wall time, iterations and evaluations of `lbfgs`, `bfgs`, `rtr` and `rtr` conventional on `mm_oral_ode` and `warfarin_ode_laplace`, one thread, each stage's commit (the flat drive, the affine split, the lane loop) measured by the same instrument in one sitting, the default and factored `tsit45_jet` arms' fit bytes equal at every stage; the declared `vern7_jet`, `affine_split` and predictor arms at the default tolerance and FeRx's, a tolerance ladder, and adaptive Gauss-Hermite fits with and without lanes, equal apart from their lane counts.",
+    "tier": "on demand",
+    "runs": "`just on-demand ode-solver-cost` (builds and runs each stage's commit, about an hour and a half); the bits each stage holds are tested every commit (`cargo test -p mantra-engine`, its `ode_lanes` test included)"
+  },
+  {
     "dir": "omega_conditioning",
     "evidence": "The Laplace objective and its derivatives as a random-effect covariance goes singular along a non-axis direction (issue #280), smallest eigenvalue from `1e-2` to `1e-12`: closure, adjoint, matrix-free and AGQ derivatives against central differences, occasion-aware mode searches and objective, and a two-class mixture by `JointSimultaneous`; everything over the random-effect index now done in the whitened basis; the same study recorded before the issue's first change.",
     "tier": "every commit",

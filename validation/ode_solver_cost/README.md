@@ -23,32 +23,41 @@ second-order node passes the lane loop takes.
 On demand: `just on-demand ode-solver-cost` (it builds each stage; about an hour).
 
 <!-- provenance:start -->
+The study has not run (`just on-demand ode-solver-cost`).
 <!-- provenance:end -->
 
 ## Stages
 
 <!-- stages:start -->
+The study has not run (`just on-demand ode-solver-cost`).
 <!-- stages:end -->
 
 ## The gated arms
 
 <!-- cost:start -->
+The study has not run (`just on-demand ode-solver-cost`).
 <!-- cost:end -->
 
 <!-- bits:start -->
+The study has not run (`just on-demand ode-solver-cost`).
 <!-- bits:end -->
 
 ## The declared realizations, at the last stage
 
 <!-- declared:start -->
+The study has not run (`just on-demand ode-solver-cost`).
 <!-- declared:end -->
 
 ## The tolerance ladder (`mm_oral_ode`, factored `vern7_jet`)
 
 <!-- ladder:start -->
+The study has not run (`just on-demand ode-solver-cost`).
 <!-- ladder:end -->
 
 ## The lane loop
 
 <!-- lanes:start -->
+The study has not run (`just on-demand ode-solver-cost`).
 <!-- lanes:end -->
+
+<!-- evidence-tier: full -->

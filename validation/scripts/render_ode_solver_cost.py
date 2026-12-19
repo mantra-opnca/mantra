@@ -173,11 +173,16 @@ def main():
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     layer = Path(args.root) / "validation/ode_solver_cost"
-    report = json.loads((layer / "reports" / "ode_solver_cost.json").read_text())
-    gate(report)
-    blocks = {"provenance": provenance(report), "stages": stages_block(report), "cost": cost_block(report),
-              "declared": declared_block(report), "ladder": ladder_block(report), "lanes": lanes_block(report),
-              "bits": bits_block(report)}
+    path = layer / "reports" / "ode_solver_cost.json"
+    if path.is_file():
+        report = json.loads(path.read_text())
+        gate(report)
+        blocks = {"provenance": provenance(report), "stages": stages_block(report), "cost": cost_block(report),
+                  "declared": declared_block(report), "ladder": ladder_block(report),
+                  "lanes": lanes_block(report), "bits": bits_block(report)}
+    else:
+        not_run = f"The study has not run (`just on-demand {RECIPE}`)."
+        blocks = {name: not_run for name in ("provenance", "stages", "cost", "declared", "ladder", "lanes", "bits")}
     if args.check:
         evidence_tier.check_readme_blocks(layer, "full", blocks, TITLE, RECIPE, "render_ode_solver_cost.py")
     else:
