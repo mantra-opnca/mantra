@@ -49,6 +49,15 @@ def main():
         base = next(r for r in last["result"]["own_backend"]
                     if r["realization"] == "default" and r["optimizer"] == row["optimizer"])
         check(abs(row["objective"] - base["objective"]) <= 1e-3, f"{name}: its objective")
+    # FeRx's warfarin objective is the same to the bit at both tolerances (its exact linear route),
+    # and its `mm_oral_ode` objective is not (it integrates that case).
+    ferx = report["ferx"]["rows"]
+    for case, same in (("warfarin_ode_laplace", True), ("mm_oral_ode", False)):
+        for optimizer in {r["optimizer"] for r in ferx}:
+            values = {r["tolerance"]: r["objective"] for r in ferx if r["case"] == case and r["optimizer"] == optimizer}
+            check(len(values) == 2, f"ferx {case} {optimizer}: both tolerances")
+            check((values["default"] == values["ferx"]) == same,
+                  f"ferx {case} {optimizer}: objective {'equal' if same else 'differs'} across tolerances")
     # The lane loop takes the node passes with four lanes and none without.
     for row in last["result"]["lanes"]:
         check((row["passes_in_lanes"] > 0) == (row["lanes"] > 1), f"lanes {row['case']} {row['lanes']}: in lanes")

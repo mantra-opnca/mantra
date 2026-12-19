@@ -142,8 +142,11 @@ which therefore runs at scale 2.0):
 | two_cpt_oral_cov | 2.0 | 3.9e-07 | 4.2e-08 |
 | two_cpt_oral_cov | 4.0 | 3.6e-08 | 6.8e-07 |
 
-ODE solver error against the exact analytical-kernel twin (the shipped FeRx tolerances 1e-6/1e-8 are too loose
-to gate on; the gated arm uses `ode_reltol=1e-11`, `ode_abstol=1e-13`; MANTRA runs a fixed rtol 1e-8):
+ODE solver error against the exact analytical-kernel twin. The warfarin ODE is affine in its states, and at the pinned
+ferx-core f636379 FeRx's `ode_method = auto` resolves to its exact linear route for it (`OdeSpec::effective_solver_opts`;
+a degree-13 Pade matrix exponential, `crates/ferx-model/src/ode/linear.rs`), so no FeRx tolerance enters either arm: the
+gated file's `ode_reltol=1e-11`, `ode_abstol=1e-13` and the verbatim file's FeRx default (1e-4/1e-6) give the same rows.
+MANTRA's rows are its integrator at a fixed rtol 1e-8:
 
 | arm | tool | quantity | max rel error vs exact analytical twin |
 |---|---|---|---|
@@ -592,7 +595,9 @@ solver-tolerance floor (default `rtol`), which FeRx's different integrator does 
   FeRx floors the variance at 1e-12. The shipped `oral_with_lagtime` is an information arm and records MANTRA's refusal; the gated arm
   uses additive error; `oral_with_lagtime_excluded` is the same case with those records excluded on both sides, the set
   `--exclude-zero-variance-records` declares (MANTRA `excluded_observation`, FeRx `MDV=1`).
-- FeRx's shipped ODE tolerances put `Q_i` about 3e-2 from the exact twin (MANTRA about 4e-4).
+- FeRx's `Q_i` on the affine warfarin ODE sits at roundoff of the exact twin in both arms (table above): at the pinned
+  f636379 it takes its exact linear route there and integrates nothing, so the comparison holds MANTRA's integrated `Q_i`
+  against an exact one.
 
 ### Censoring (Tier 6): MANTRA's tail-stable `ln Phi` and FeRx's erf-polynomial CDF
 

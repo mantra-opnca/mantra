@@ -19,9 +19,16 @@ FeRx's: the factored pass under `vern7_jet`, under either explicit pair with the
 under `tsit45_jet` with the declared eta predictor. They are not the default's bits and are compared
 with it by objective. A tolerance ladder measures what tighter steps cost and buy (lever 5: measured,
 not built), and a three-node adaptive Gauss-Hermite fit runs with no lanes and with four, whose
-second-order node passes the lane loop takes. FeRx does not integrate `warfarin_ode_laplace` (its
-time does not move with the ODE tolerance), so it is compared there with MANTRA's own backend for
-that case, the matrix exponential, and never with the integrated rows.
+second-order node passes the lane loop takes.
+
+FeRx does not integrate `warfarin_ode_laplace`. Its `ode_method = auto` resolves to its exact
+linear route for an `[odes]` program structurally affine in the states that reads no model time and
+has no absorption forcing (ferx-core f636379, `OdeSpec::effective_solver_opts` in
+`crates/ferx-model/src/ode/predictions.rs`): a degree-13 Pade matrix exponential with an error at
+roundoff, not at `ode_reltol` (`crates/ferx-model/src/ode/linear.rs`). MANTRA's compiler makes the
+same structural choice for this model. So the case is compared with FeRx on MANTRA's own backend,
+and never on the integrated rows; the verify script holds FeRx's objective there the same to the bit
+at both tolerances. `mm_oral_ode`'s Michaelis-Menten term is not affine, and FeRx integrates it.
 
 On demand: `just on-demand ode-solver-cost` (it builds each stage; about two hours).
 

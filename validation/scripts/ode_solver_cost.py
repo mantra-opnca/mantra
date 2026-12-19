@@ -28,9 +28,16 @@ two fits must agree apart from the lane counts.
 
 FeRx (`ferx_fit` from `validation/ferx/harness`, the case's model with the dense `block_omega` that
 MANTRA estimates, as `bench_optimizers.py` runs it, one thread) is timed in the same sitting at
-MANTRA's default tolerances (1e-8/1e-10) and at FeRx's (1e-11/1e-13). On `warfarin_ode_laplace`
-FeRx's time does not move with the ODE tolerance: it does not integrate that case, so it is set
-against MANTRA's own backend for it, the matrix exponential (`OWN_BACKEND`), not the integrator. Writes `reports/ode_solver_cost.json` and `assets/ode_solver_cost.{png,svg}`;
+MANTRA's default tolerances (1e-8/1e-10) and at FeRx's (1e-11/1e-13), its objective recorded. FeRx
+does not integrate `warfarin_ode_laplace`: its `ode_method = auto` resolves to its exact linear route
+for an `[odes]` program structurally affine in the states that reads no model time and has no
+absorption forcing (ferx-core f636379, `OdeSpec::effective_solver_opts` in
+`crates/ferx-model/src/ode/predictions.rs`), which propagates the system by a degree-13 Pade matrix
+exponential with an error at roundoff, not at `ode_reltol` (`crates/ferx-model/src/ode/linear.rs`).
+So the case is set against MANTRA's own backend for it, also the matrix exponential, chosen by the
+same structural test (`OWN_BACKEND`), never against the integrated rows; the verify script holds
+FeRx's objective there the same to the bit at both tolerances. `mm_oral_ode`'s Michaelis-Menten
+term is not affine, so FeRx integrates it. Writes `reports/ode_solver_cost.json` and `assets/ode_solver_cost.{png,svg}`;
 the README is rendered by `render_ode_solver_cost.py`.
 """
 
@@ -289,7 +296,8 @@ def ferx_measured(root, out):
                     document = json.loads(done.stdout)
                 row = {"case": case, "optimizer": optimizer, "tolerance": tolerance,
                        "ode_tolerance": "/".join(tolerance_args), "wall_seconds": statistics.median(walls),
-                       "walls": walls, "iterations": document["n_iterations"], "converged": document["converged"]}
+                       "walls": walls, "iterations": document["n_iterations"], "converged": document["converged"],
+                       "objective": document["ofv"]}
                 rows.append(row)
                 print(f"  ferx {optimizer} {tolerance} {case:50s} {row['wall_seconds'] * 1000:9.1f} ms "
                       f"{row['iterations']:4d} iterations", file=sys.stderr)

@@ -169,8 +169,14 @@ def own_backend_block(report):
     if len(by) == 2:
         text += (f"\n\nFeRx's `nlopt_lbfgs` on `{case}` takes {by['default']['wall_seconds'] * 1000:.1f} ms at "
                  f"{by['default']['ode_tolerance']} and {by['ferx']['wall_seconds'] * 1000:.1f} ms at "
-                 f"{by['ferx']['ode_tolerance']}: its time does not move with the ODE tolerance, so it does not "
-                 f"integrate this case, and it is compared here with MANTRA's own backend for it.")
+                 f"{by['ferx']['ode_tolerance']}, "
+                 + (f"with the same objective to the bit at both ({by['default']['objective']!r})"
+                    if by['default']['objective'] == by['ferx']['objective'] else
+                    f"with objectives {by['default']['objective']!r} and {by['ferx']['objective']!r}")
+                 + f". FeRx does not integrate this case: its `ode_method = auto` "
+                 f"resolves to its exact linear route for an affine `[odes]` program (ferx-core f636379, "
+                 f"`OdeSpec::effective_solver_opts`), a degree-13 Pade matrix exponential with an error at "
+                 f"roundoff (`crates/ferx-model/src/ode/linear.rs`), which is MANTRA's own backend for it.")
     return text
 
 

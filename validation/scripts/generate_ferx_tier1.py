@@ -117,9 +117,12 @@ for name, fixture, ode, block, tight, gated in CASES:
     src = ck / f"plans/laplace-sensitivity-speed/{fixture}.ferx"
     text = src.read_text()
     if tight:
-        # Declared modification: FeRx's shipped ode_reltol/ode_abstol (1e-6/1e-8) are looser than
-        # MANTRA's fixed 1e-8 relative tolerance, which would make the gate measure solver
-        # tolerance, not the objective. The as-shipped arm keeps the verbatim file.
+        # Declared modification: the verbatim file sets no ODE tolerance, so FeRx would integrate at
+        # its default ode_reltol/ode_abstol (1e-4/1e-6 at 4a9510fe and at f636379), looser than
+        # MANTRA's fixed 1e-8, and the gate would measure solver tolerance, not the objective. At
+        # f636379 the affine warfarin ODE takes FeRx's exact linear route (`ode_method = auto`), so
+        # neither tolerance enters it; the cases keep 4a9510fe's files. The as-shipped arm keeps
+        # the verbatim file.
         assert "[fit_options]" in text
         text = text.rstrip("\n") + "\n  ode_reltol  = 1e-11\n  ode_abstol  = 1e-13\n"
     (case / "ferx/model.ferx").write_bytes(text.encode())
