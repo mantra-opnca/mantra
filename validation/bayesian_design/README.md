@@ -423,5 +423,43 @@ The comparison is on natural contrasts: CL, V, the half-life, the AUC of the dos
 Gaussian's error is reported in posterior SDs, and never gated: it is an approximation, and its
 support is what the table shows.
 
+Each sampler's own qualification, and the metric behind the local Gaussian:
+
+<!-- nonlinear_qualification:start -->
+| scenario | posterior_local metric | MANTRA NUTS | MANTRA Metropolis-Gibbs | Stan divergences |
+|---|---|---|---|---:|
+| rich | positive_definite | not qualified: bulk ESS of log_CL is 368.2, below 400 (100 per chain) | qualified | 0 |
+| sparse | positive_definite | not qualified: 31 divergent transitions after warm-up, above 0 | qualified | 3 |
+| conflict | positive_definite | qualified | qualified | 0 |
+| minimal | regularized_indefinite | not qualified: 10 divergent transitions after warm-up, above 0 | qualified | 4 |
+<!-- nonlinear_qualification:end -->
+
+The samplers' moments agree with Stan wherever they ran, qualified or not; the qualification is
+reported beside them, never used to drop a comparison. In the minimal scenario the local metric is
+indefinite and its covariance is the ridge's: its SD is a small fraction of Stan's, and a design
+decision refuses it, because a decision reads only a qualified `posterior_local`.
+
 <!-- nonlinear:start -->
+| scenario | contrast | Stan mean (SD) | MANTRA NUTS mean (SD) | MANTRA Metropolis-Gibbs mean (SD) | local Gaussian error (posterior SDs) | local SD / Stan SD |
+|---|---|---:|---:|---:|---:|---:|
+| rich | CL | 3.911 (0.241) | 3.909 (0.236) | 3.907 (0.244) | -0.0765 | 0.921 |
+| rich | V | 20.43 (1.59) | 20.42 (1.52) | 20.5 (1.59) | -0.0331 | 0.907 |
+| rich | half_life | 3.634 (0.355) | 3.634 (0.335) | 3.652 (0.363) | 0.0168 | 0.916 |
+| rich | auc | 25.66 (1.58) | 25.68 (1.54) | 25.69 (1.6) | 0.0681 | 0.93 |
+| rich | p_cl_exceeds | 0 (0) | 0.00025 (0.0158) | 0.000125 (0.0112) | n/a | n/a |
+| sparse | CL | 4.18 (0.648) | 4.2 (0.638) | 4.209 (0.655) | -0.0501 | 0.856 |
+| sparse | V | 18.25 (2.61) | 18.19 (2.56) | 18.25 (2.69) | -0.177 | 0.843 |
+| sparse | half_life | 3.1 (0.672) | 3.072 (0.651) | 3.079 (0.67) | -0.112 | 0.816 |
+| sparse | auc | 24.5 (3.84) | 24.36 (3.75) | 24.34 (3.81) | 0.0106 | 0.855 |
+| sparse | p_cl_exceeds | 0.106 (0.308) | 0.1017 (0.302) | 0.1134 (0.317) | -0.118 | 0.827 |
+| conflict | CL | 9.12 (0.833) | 9.088 (0.839) | 9.121 (0.827) | 0.135 | 0.867 |
+| conflict | V | 20.27 (2.2) | 20.44 (2.16) | 20.35 (2.2) | -0.0309 | 0.858 |
+| conflict | half_life | 1.552 (0.206) | 1.572 (0.219) | 1.558 (0.213) | -0.13 | 0.849 |
+| conflict | auc | 11.06 (1.04) | 11.1 (1.06) | 11.06 (1.03) | -0.155 | 0.823 |
+| conflict | p_cl_exceeds | 1 (0) | 1 (0) | 1 (0) | n/a | n/a |
+| minimal | CL | 3.486 (0.853) | 3.449 (0.833) | 3.45 (0.824) | 0.0546 | 0.00853 |
+| minimal | V | 17 (3.77) | 17.02 (3.75) | 17.16 (3.99) | -0.891 | 0.00551 |
+| minimal | half_life | 3.636 (1.38) | 3.686 (1.42) | 3.701 (1.43) | -0.696 | 0.00569 |
+| minimal | auc | 30.47 (7.71) | 30.76 (7.77) | 30.69 (7.56) | -0.28 | 0.00756 |
+| minimal | p_cl_exceeds | 0.05275 (0.224) | 0.04075 (0.198) | 0.04244 (0.202) | -0.236 | 0 |
 <!-- nonlinear:end -->

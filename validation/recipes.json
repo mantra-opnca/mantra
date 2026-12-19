@@ -131,6 +131,13 @@
    ],
    "seconds": 2286.6
   },
+  "bayesian-design-stan": {
+   "head": "773fd47829762a91bf42042397ad7be375978142",
+   "reports": [
+    "validation/bayesian_design/reports/nonlinear_reference.json"
+   ],
+   "seconds": 149.7
+  },
   "calibration-ladder": {
    "head": "c12338ced4ba2bed98d55cc0552399a7226eb2d6",
    "reports": [

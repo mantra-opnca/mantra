@@ -159,6 +159,21 @@ def stan_table(s):
                  ["---", "---", "---:", "---:", "---:", "---:", "---:"], rows)
 
 
+def stan_qualification_table(s):
+    rows = []
+    for name, rec in s["scenarios"].items():
+        local = rec.get("local_gaussian", {})
+        row = [name, local.get("outcome", local.get("failed", "n/a"))]
+        for sampler in ("nuts", "metropolis-gibbs"):
+            meta = rec.get("mantra", {}).get(sampler, {})
+            row.append("failed" if "failed" in meta else ("qualified" if meta.get("qualified") else
+                       "not qualified: " + "; ".join(r.split(";")[0] for r in meta.get("reasons", []))))
+        row.append(str(rec.get("stan", {}).get("divergences", "n/a")))
+        rows.append(row)
+    return table(["scenario", "posterior_local metric", "MANTRA NUTS", "MANTRA Metropolis-Gibbs", "Stan divergences"],
+                 ["---", "---", "---", "---", "---:"], rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -204,7 +219,9 @@ def main():
     if args.mode == "full":
         stan_path = layer / "reports" / "nonlinear_reference.json"
         if stan_path.exists():
-            blocks["nonlinear"] = stan_table(json.loads(stan_path.read_text()))
+            stan = json.loads(stan_path.read_text())
+            blocks["nonlinear"] = stan_table(stan)
+            blocks["nonlinear_qualification"] = stan_qualification_table(stan)
     template = None
     if args.mode == "smoke":
         # The smoke page is the full page's prose with the smoke notice, less the on-demand Stan section.

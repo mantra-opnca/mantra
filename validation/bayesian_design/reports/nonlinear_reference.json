@@ -1,0 +1,1287 @@
+{
+ "scenarios": {
+  "rich": {
+   "truth": {
+    "subjects": 24,
+    "cl": 4.0,
+    "v": 20.0
+   },
+   "times": [
+    0.25,
+    1.0,
+    2.0,
+    4.0,
+    8.0,
+    12.0
+   ],
+   "seconds": 32.15547704696655,
+   "stan": {
+    "divergences": 0,
+    "summary": {
+     "CL": {
+      "mean": 3.9114586527795034,
+      "sd": 0.24081775068866532,
+      "mcse_mean": 0.012226268641377281,
+      "mcse_sd": 0.006181376302372157
+     },
+     "V": {
+      "mean": 20.433049856501107,
+      "sd": 1.5852509755324464,
+      "mcse_mean": 0.07086951941019769,
+      "mcse_sd": 0.04972452119482534
+     },
+     "half_life": {
+      "mean": 3.63409541892651,
+      "sd": 0.3551865773188739,
+      "mcse_mean": 0.017118919052078817,
+      "mcse_sd": 0.01018225529799261
+     },
+     "auc": {
+      "mean": 25.662838385759695,
+      "sd": 1.5801735033940512,
+      "mcse_mean": 0.0807188997195104,
+      "mcse_sd": 0.041822852939146164
+     },
+     "p_cl_exceeds": {
+      "mean": 0.0,
+      "sd": 0.0,
+      "mcse_mean": 0.0,
+      "mcse_sd": 0.0
+     }
+    }
+   },
+   "mantra": {
+    "nuts": {
+     "qualified": false,
+     "reasons": [
+      "bulk ESS of log_CL is 368.2, below 400 (100 per chain)"
+     ],
+     "divergences": 0,
+     "summary": {
+      "CL": {
+       "mean": 3.9085693683353187,
+       "sd": 0.2358238808873243,
+       "mcse_mean": 0.012472238657672222,
+       "mcse_sd": 0.007024140714790412
+      },
+      "V": {
+       "mean": 20.424396691227855,
+       "sd": 1.5202122054882459,
+       "mcse_mean": 0.0640805470065888,
+       "mcse_sd": 0.05115861651160715
+      },
+      "half_life": {
+       "mean": 3.633956367687887,
+       "sd": 0.335145595689256,
+       "mcse_mean": 0.015167999012886041,
+       "mcse_sd": 0.008831687018880827
+      },
+      "auc": {
+       "mean": 25.677547340453202,
+       "sd": 1.5438971285129444,
+       "mcse_mean": 0.08145720643988813,
+       "mcse_sd": 0.044862768344102105
+      },
+      "p_cl_exceeds": {
+       "mean": 0.00025,
+       "sd": 0.015811388300841896,
+       "mcse_mean": 0.00024974962462434244,
+       "mcse_sd": 0.007893827697557044
+      }
+     }
+    },
+    "metropolis-gibbs": {
+     "qualified": true,
+     "reasons": [],
+     "divergences": 0,
+     "summary": {
+      "CL": {
+       "mean": 3.9070029626046225,
+       "sd": 0.2436414332362399,
+       "mcse_mean": 0.0019372331032546342,
+       "mcse_sd": 0.0014954027362591555
+      },
+      "V": {
+       "mean": 20.503797366702734,
+       "sd": 1.5901831809202915,
+       "mcse_mean": 0.012873484590625662,
+       "mcse_sd": 0.010076700907361737
+      },
+      "half_life": {
+       "mean": 3.651587336829074,
+       "sd": 0.36257646530574783,
+       "mcse_mean": 0.0028647200268731867,
+       "mcse_sd": 0.002307846780449559
+      },
+      "auc": {
+       "mean": 25.694537139230146,
+       "sd": 1.6018521559400427,
+       "mcse_mean": 0.012729150575870976,
+       "mcse_sd": 0.009709093010898678
+      },
+      "p_cl_exceeds": {
+       "mean": 0.000125,
+       "sd": 0.01117999047457949,
+       "mcse_mean": 8.835611054035082e-05,
+       "mcse_sd": 0.003950541000619155
+      }
+     }
+    }
+   },
+   "local_gaussian": {
+    "outcome": "positive_definite",
+    "mean": [
+     1.3573015070443348,
+     3.011619272704678
+    ],
+    "cov": [
+     [
+      0.00324341086015943,
+      0.00011719900390945615
+     ],
+     [
+      0.00011719900390945621,
+      0.004991976102717424
+     ]
+    ],
+    "error_in_posterior_sd": {
+     "CL": -0.07654376761605354,
+     "V": -0.0330893094757354,
+     "half_life": 0.016792167345985334,
+     "auc": 0.0680958747447742,
+     "p_cl_exceeds": null
+    },
+    "sd_ratio": {
+     "CL": 0.9213572767847814,
+     "V": 0.9071545371394976,
+     "half_life": 0.9162418764667287,
+     "auc": 0.929919650632635,
+     "p_cl_exceeds": null
+    }
+   }
+  },
+  "sparse": {
+   "truth": {
+    "subjects": 6,
+    "cl": 4.0,
+    "v": 20.0
+   },
+   "times": [
+    0.5,
+    8.0
+   ],
+   "seconds": 16.314995765686035,
+   "stan": {
+    "divergences": 3,
+    "summary": {
+     "CL": {
+      "mean": 4.180492669090028,
+      "sd": 0.648015918131389,
+      "mcse_mean": 0.01877818553443097,
+      "mcse_sd": 0.015490771350501972
+     },
+     "V": {
+      "mean": 18.251405474095368,
+      "sd": 2.6145662405538403,
+      "mcse_mean": 0.07209404519285989,
+      "mcse_sd": 0.05202118040720767
+     },
+     "half_life": {
+      "mean": 3.100304142130493,
+      "sd": 0.6718319734054136,
+      "mcse_mean": 0.019323167573758782,
+      "mcse_sd": 0.016408642713527825
+     },
+     "auc": {
+      "mean": 24.497877243182263,
+      "sd": 3.836060634515436,
+      "mcse_mean": 0.11164531400149853,
+      "mcse_sd": 0.10131473396099189
+     },
+     "p_cl_exceeds": {
+      "mean": 0.106,
+      "sd": 0.30787610645230507,
+      "mcse_mean": 0.007836007988749416,
+      "mcse_sd": 0.010028018033434352
+     }
+    }
+   },
+   "mantra": {
+    "nuts": {
+     "qualified": false,
+     "reasons": [
+      "31 divergent transitions after warm-up, above 0; a higher `nuts.target_acceptance` (here 0.8) takes a smaller step and often removes them, at more gradients per draw, and `metropolis-gibbs` samples the centred state where its exact blocks apply"
+     ],
+     "divergences": 31,
+     "summary": {
+      "CL": {
+       "mean": 4.200425448611179,
+       "sd": 0.6378302050696844,
+       "mcse_mean": 0.020577022880051272,
+       "mcse_sd": 0.013798457414872142
+      },
+      "V": {
+       "mean": 18.18625646488516,
+       "sd": 2.5563201242360547,
+       "mcse_mean": 0.06755349649136255,
+       "mcse_sd": 0.04603287764421558
+      },
+      "half_life": {
+       "mean": 3.0715482755080554,
+       "sd": 0.6505961840984276,
+       "mcse_mean": 0.02154958860712229,
+       "mcse_sd": 0.024705580502800514
+      },
+      "auc": {
+       "mean": 24.36228708949501,
+       "sd": 3.7486103329288194,
+       "mcse_mean": 0.13166628402084618,
+       "mcse_sd": 0.10780145185669911
+      },
+      "p_cl_exceeds": {
+       "mean": 0.10175,
+       "sd": 0.3023570611844745,
+       "mcse_mean": 0.007047790481327838,
+       "mcse_sd": 0.009283006483107517
+      }
+     }
+    },
+    "metropolis-gibbs": {
+     "qualified": true,
+     "reasons": [],
+     "divergences": 0,
+     "summary": {
+      "CL": {
+       "mean": 4.208649556515319,
+       "sd": 0.6547440581396036,
+       "mcse_mean": 0.0054282418957307095,
+       "mcse_sd": 0.004448227839305331
+      },
+      "V": {
+       "mean": 18.2505715411659,
+       "sd": 2.6876429954981824,
+       "mcse_mean": 0.025388819709629244,
+       "mcse_sd": 0.019629880735130334
+      },
+      "half_life": {
+       "mean": 3.0791581338310405,
+       "sd": 0.6696529241181212,
+       "mcse_mean": 0.005527368485476691,
+       "mcse_sd": 0.005238767470644271
+      },
+      "auc": {
+       "mean": 24.338108286617956,
+       "sd": 3.8137806215511265,
+       "mcse_mean": 0.031475738631747206,
+       "mcse_sd": 0.027190948191060122
+      },
+      "p_cl_exceeds": {
+       "mean": 0.113375,
+       "sd": 0.3170605499538236,
+       "mcse_mean": 0.002560200345026043,
+       "mcse_sd": 0.0031219193259453223
+      }
+     }
+    }
+   },
+   "local_gaussian": {
+    "outcome": "positive_definite",
+    "mean": [
+     1.413648508069154,
+     2.8698351090365057
+    ],
+    "cov": [
+     [
+      0.017761063098100063,
+      0.00021189296197416331
+     ],
+     [
+      0.00021189296197416334,
+      0.015127549959854214
+     ]
+    ],
+    "error_in_posterior_sd": {
+     "CL": -0.050126132145974944,
+     "V": -0.17677447870920932,
+     "half_life": -0.11239301815532099,
+     "auc": 0.010620375472350747,
+     "p_cl_exceeds": -0.1179045701801593
+    },
+    "sd_ratio": {
+     "CL": 0.8556871802178703,
+     "V": 0.8426205420204457,
+     "half_life": 0.8162458389143534,
+     "auc": 0.855216096949333,
+     "p_cl_exceeds": 0.8270987084352528
+    }
+   }
+  },
+  "conflict": {
+   "truth": {
+    "subjects": 12,
+    "cl": 9.838412444627798,
+    "v": 20.0
+   },
+   "times": [
+    0.25,
+    1.0,
+    2.0,
+    4.0,
+    8.0,
+    12.0
+   ],
+   "seconds": 45.41576814651489,
+   "stan": {
+    "divergences": 0,
+    "summary": {
+     "CL": {
+      "mean": 9.119547769735329,
+      "sd": 0.833342431095539,
+      "mcse_mean": 0.0287052770472641,
+      "mcse_sd": 0.017919147406786344
+     },
+     "V": {
+      "mean": 20.269610010742895,
+      "sd": 2.195049540864825,
+      "mcse_mean": 0.07611411100872353,
+      "mcse_sd": 0.051990441791639204
+     },
+     "half_life": {
+      "mean": 1.5515696374216492,
+      "sd": 0.2064510811231966,
+      "mcse_mean": 0.006634649417549287,
+      "mcse_sd": 0.00522909731299168
+     },
+     "auc": {
+      "mean": 11.059340742749642,
+      "sd": 1.0379922476089367,
+      "mcse_mean": 0.03571284891470634,
+      "mcse_sd": 0.02667113736945401
+     },
+     "p_cl_exceeds": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "mcse_mean": 0.0,
+      "mcse_sd": 0.0
+     }
+    }
+   },
+   "mantra": {
+    "nuts": {
+     "qualified": true,
+     "reasons": [],
+     "divergences": 0,
+     "summary": {
+      "CL": {
+       "mean": 9.08760894379844,
+       "sd": 0.8389818189288872,
+       "mcse_mean": 0.03086389545731506,
+       "mcse_sd": 0.02412986939124637
+      },
+      "V": {
+       "mean": 20.44461143837878,
+       "sd": 2.1637319818499914,
+       "mcse_mean": 0.06865355277832355,
+       "mcse_sd": 0.049246840972331625
+      },
+      "half_life": {
+       "mean": 1.5720395113950039,
+       "sd": 0.21944270549433462,
+       "mcse_mean": 0.007900461453168212,
+       "mcse_sd": 0.0070840823897269254
+      },
+      "auc": {
+       "mean": 11.100472137761606,
+       "sd": 1.0558487124663263,
+       "mcse_mean": 0.03928271248362109,
+       "mcse_sd": 0.037357103000378034
+      },
+      "p_cl_exceeds": {
+       "mean": 1.0,
+       "sd": 0.0,
+       "mcse_mean": 0.0,
+       "mcse_sd": 0.0
+      }
+     }
+    },
+    "metropolis-gibbs": {
+     "qualified": true,
+     "reasons": [],
+     "divergences": 0,
+     "summary": {
+      "CL": {
+       "mean": 9.120724825658515,
+       "sd": 0.8267182798823783,
+       "mcse_mean": 0.007704412003606368,
+       "mcse_sd": 0.0052209552782370655
+      },
+      "V": {
+       "mean": 20.34969365365714,
+       "sd": 2.2042847679522404,
+       "mcse_mean": 0.018390443671829,
+       "mcse_sd": 0.014051454978179083
+      },
+      "half_life": {
+       "mean": 1.5580335937267422,
+       "sd": 0.21320587020155302,
+       "mcse_mean": 0.0017734707295051538,
+       "mcse_sd": 0.0016533585702869747
+      },
+      "auc": {
+       "mean": 11.05644311476248,
+       "sd": 1.0299919889137192,
+       "mcse_mean": 0.009727135007569507,
+       "mcse_sd": 0.007969323937920743
+      },
+      "p_cl_exceeds": {
+       "mean": 1.0,
+       "sd": 0.0,
+       "mcse_mean": 0.0,
+       "mcse_sd": 0.0
+      }
+     }
+    }
+   },
+   "local_gaussian": {
+    "outcome": "positive_definite",
+    "mean": [
+     2.219520500836903,
+     3.000752345452305
+    ],
+    "cov": [
+     [
+      0.006104442081775277,
+      0.0008083529220332944
+     ],
+     [
+      0.0008083529220332944,
+      0.008753726637662683
+     ]
+    ],
+    "error_in_posterior_sd": {
+     "CL": 0.1352005388011737,
+     "V": -0.03092712878209703,
+     "half_life": -0.1297431525508421,
+     "auc": -0.1553698898625348,
+     "p_cl_exceeds": null
+    },
+    "sd_ratio": {
+     "CL": 0.8669034652577527,
+     "V": 0.858210803791182,
+     "half_life": 0.8492404436616166,
+     "auc": 0.8228847842394231,
+     "p_cl_exceeds": null
+    }
+   }
+  },
+  "minimal": {
+   "truth": {
+    "subjects": 3,
+    "cl": 4.0,
+    "v": 20.0
+   },
+   "times": [
+    2.0
+   ],
+   "seconds": 3.932147979736328,
+   "stan": {
+    "divergences": 4,
+    "summary": {
+     "CL": {
+      "mean": 3.485771225430414,
+      "sd": 0.853359798421997,
+      "mcse_mean": 0.017017940002774973,
+      "mcse_sd": 0.014412215536814791
+     },
+     "V": {
+      "mean": 16.99975563985636,
+      "sd": 3.768658288593685,
+      "mcse_mean": 0.07082386283021544,
+      "mcse_sd": 0.06422807082592726
+     },
+     "half_life": {
+      "mean": 3.635950183455173,
+      "sd": 1.3783940492291609,
+      "mcse_mean": 0.027498903047235217,
+      "mcse_sd": 0.028807394804251405
+     },
+     "auc": {
+      "mean": 30.469949863347853,
+      "sd": 7.712384255317327,
+      "mcse_mean": 0.14982805740114383,
+      "mcse_sd": 0.14534121862347843
+     },
+     "p_cl_exceeds": {
+      "mean": 0.05275,
+      "sd": 0.22356192091481228,
+      "mcse_mean": 0.004325635158654064,
+      "mcse_sd": 0.008653711315377456
+     }
+    }
+   },
+   "mantra": {
+    "nuts": {
+     "qualified": false,
+     "reasons": [
+      "10 divergent transitions after warm-up, above 0; a higher `nuts.target_acceptance` (here 0.8) takes a smaller step and often removes them, at more gradients per draw, and `metropolis-gibbs` samples the centred state where its exact blocks apply"
+     ],
+     "divergences": 10,
+     "summary": {
+      "CL": {
+       "mean": 3.4492305458614245,
+       "sd": 0.8331578877898708,
+       "mcse_mean": 0.015292890908902854,
+       "mcse_sd": 0.014395611277264665
+      },
+      "V": {
+       "mean": 17.018993612377205,
+       "sd": 3.750767804460978,
+       "mcse_mean": 0.07132679790789284,
+       "mcse_sd": 0.06647362908451007
+      },
+      "half_life": {
+       "mean": 3.685573097844011,
+       "sd": 1.422077197856133,
+       "mcse_mean": 0.025425617265719017,
+       "mcse_sd": 0.02585756305376653
+      },
+      "auc": {
+       "mean": 30.76308707407469,
+       "sd": 7.77225787142971,
+       "mcse_mean": 0.13922567769166058,
+       "mcse_sd": 0.14149347677347407
+      },
+      "p_cl_exceeds": {
+       "mean": 0.04075,
+       "sd": 0.19773520754553492,
+       "mcse_mean": 0.003874043880296886,
+       "mcse_sd": 0.008997662450257555
+      }
+     }
+    },
+    "metropolis-gibbs": {
+     "qualified": true,
+     "reasons": [],
+     "divergences": 0,
+     "summary": {
+      "CL": {
+       "mean": 3.449845905449555,
+       "sd": 0.8238734283364303,
+       "mcse_mean": 0.013009383722265856,
+       "mcse_sd": 0.006538873009408216
+      },
+      "V": {
+       "mean": 17.162747106118246,
+       "sd": 3.990849417192634,
+       "mcse_mean": 0.0553387827743506,
+       "mcse_sd": 0.030573133666706834
+      },
+      "half_life": {
+       "mean": 3.7014299162045274,
+       "sd": 1.425696670493371,
+       "mcse_mean": 0.024658830618187053,
+       "mcse_sd": 0.01668144989226784
+      },
+      "auc": {
+       "mean": 30.691947373470065,
+       "sd": 7.5600846749862916,
+       "mcse_mean": 0.1235281601202155,
+       "mcse_sd": 0.07835436941532789
+      },
+      "p_cl_exceeds": {
+       "mean": 0.0424375,
+       "sd": 0.20159141484053478,
+       "mcse_mean": 0.0019623285479507665,
+       "mcse_sd": 0.004453998980720389
+      }
+     }
+    }
+   },
+   "local_gaussian": {
+    "outcome": "regularized_indefinite",
+    "mean": [
+     1.2619854160855497,
+     2.613158994362865
+    ],
+    "cov": [
+     [
+      4.224490373711305e-06,
+      -9.889347223436014e-07
+     ],
+     [
+      -9.88934722343601e-07,
+      2.2960338804707697e-06
+     ]
+    ],
+    "error_in_posterior_sd": {
+     "CL": 0.054633564966666236,
+     "V": -0.8909765180146466,
+     "half_life": -0.6957574211147295,
+     "auc": -0.28012236710273813,
+     "p_cl_exceeds": -0.23595252619116766
+    },
+    "sd_ratio": {
+     "CL": 0.008529846285003488,
+     "V": 0.00550949050591479,
+     "half_life": 0.005685816211201422,
+     "auc": 0.0075637853317437305,
+     "p_cl_exceeds": 0.0
+    }
+   }
+  }
+ },
+ "samplers": {
+  "nuts": 1000,
+  "metropolis-gibbs": 4000
+ },
+ "criterion": "|difference| < 4.0 combined MCSE (each MANTRA sampler against Stan's NUTS)",
+ "versions": {
+  "cmdstan": "2.36",
+  "cmdstanpy": "1.2.5"
+ },
+ "gates": [
+  {
+   "scenario": "rich",
+   "sampler": "nuts",
+   "contrast": "CL",
+   "statistic": "mean",
+   "z": -0.16542953728713464,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "nuts",
+   "contrast": "CL",
+   "statistic": "sd",
+   "z": -0.5337208704420191,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "nuts",
+   "contrast": "V",
+   "statistic": "mean",
+   "z": -0.09056659223733125,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "nuts",
+   "contrast": "V",
+   "statistic": "sd",
+   "z": -0.9116431223520618,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "nuts",
+   "contrast": "half_life",
+   "statistic": "mean",
+   "z": -0.006079556261438001,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "nuts",
+   "contrast": "half_life",
+   "statistic": "sd",
+   "z": -1.4868562845839228,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "nuts",
+   "contrast": "auc",
+   "statistic": "mean",
+   "z": 0.12826419472371434,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "nuts",
+   "contrast": "auc",
+   "statistic": "sd",
+   "z": -0.5914593923805774,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "nuts",
+   "contrast": "p_cl_exceeds",
+   "statistic": "mean",
+   "z": 1.0010025055134084,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "nuts",
+   "contrast": "p_cl_exceeds",
+   "statistic": "sd",
+   "z": 2.0030065142839577,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "metropolis-gibbs",
+   "contrast": "CL",
+   "statistic": "mean",
+   "z": -0.3599454456112063,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "metropolis-gibbs",
+   "contrast": "CL",
+   "statistic": "sd",
+   "z": 0.4439969646092624,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "metropolis-gibbs",
+   "contrast": "V",
+   "statistic": "mean",
+   "z": 0.9822050478446699,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "metropolis-gibbs",
+   "contrast": "V",
+   "statistic": "sd",
+   "z": 0.09721452379450303,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "metropolis-gibbs",
+   "contrast": "half_life",
+   "statistic": "mean",
+   "z": 1.0077755181173285,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "metropolis-gibbs",
+   "contrast": "half_life",
+   "statistic": "sd",
+   "z": 0.7078083511535547,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "metropolis-gibbs",
+   "contrast": "auc",
+   "statistic": "mean",
+   "z": 0.3879117127310849,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "metropolis-gibbs",
+   "contrast": "auc",
+   "statistic": "sd",
+   "z": 0.5049175078689265,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "metropolis-gibbs",
+   "contrast": "p_cl_exceeds",
+   "statistic": "mean",
+   "z": 1.4147295442901429,
+   "passed": true
+  },
+  {
+   "scenario": "rich",
+   "sampler": "metropolis-gibbs",
+   "contrast": "p_cl_exceeds",
+   "statistic": "sd",
+   "z": 2.8299897337674227,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "nuts",
+   "contrast": "CL",
+   "statistic": "mean",
+   "z": 0.7155293524634,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "nuts",
+   "contrast": "CL",
+   "statistic": "sd",
+   "z": -0.4909923998798737,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "nuts",
+   "contrast": "V",
+   "statistic": "mean",
+   "z": -0.6594169027751038,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "nuts",
+   "contrast": "V",
+   "statistic": "sd",
+   "z": -0.8385095377808809,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "nuts",
+   "contrast": "half_life",
+   "statistic": "mean",
+   "z": -0.9934915295180148,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "nuts",
+   "contrast": "half_life",
+   "statistic": "sd",
+   "z": -0.7160172916308525,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "nuts",
+   "contrast": "auc",
+   "statistic": "mean",
+   "z": -0.7854436242444659,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "nuts",
+   "contrast": "auc",
+   "statistic": "sd",
+   "z": -0.591125667299477,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "nuts",
+   "contrast": "p_cl_exceeds",
+   "statistic": "mean",
+   "z": -0.4032570763016021,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "nuts",
+   "contrast": "p_cl_exceeds",
+   "statistic": "sd",
+   "z": -0.4038784495222193,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "metropolis-gibbs",
+   "contrast": "CL",
+   "statistic": "mean",
+   "z": 1.4404694323316227,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "metropolis-gibbs",
+   "contrast": "CL",
+   "statistic": "sd",
+   "z": 0.4174616964245921,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "metropolis-gibbs",
+   "contrast": "V",
+   "statistic": "mean",
+   "z": -0.010910509010460489,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "metropolis-gibbs",
+   "contrast": "V",
+   "statistic": "sd",
+   "z": 1.3142928336532107,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "metropolis-gibbs",
+   "contrast": "half_life",
+   "statistic": "mean",
+   "z": -1.0521357838483272,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "metropolis-gibbs",
+   "contrast": "half_life",
+   "statistic": "sd",
+   "z": -0.1265076787784718,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "metropolis-gibbs",
+   "contrast": "auc",
+   "statistic": "mean",
+   "z": -1.3773493882712706,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "metropolis-gibbs",
+   "contrast": "auc",
+   "statistic": "sd",
+   "z": -0.21239275331529528,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "metropolis-gibbs",
+   "contrast": "p_cl_exceeds",
+   "statistic": "mean",
+   "z": 0.8946287651748305,
+   "passed": true
+  },
+  {
+   "scenario": "sparse",
+   "sampler": "metropolis-gibbs",
+   "contrast": "p_cl_exceeds",
+   "statistic": "sd",
+   "z": 0.874480792508445,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "nuts",
+   "contrast": "CL",
+   "statistic": "mean",
+   "z": -0.757752577103953,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "nuts",
+   "contrast": "CL",
+   "statistic": "sd",
+   "z": 0.18763108683245466,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "nuts",
+   "contrast": "V",
+   "statistic": "mean",
+   "z": 1.7072970219855352,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "nuts",
+   "contrast": "V",
+   "statistic": "sd",
+   "z": -0.4373236835594933,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "nuts",
+   "contrast": "half_life",
+   "statistic": "mean",
+   "z": 1.9841347974116008,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "nuts",
+   "contrast": "half_life",
+   "statistic": "sd",
+   "z": 1.4754858726796767,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "nuts",
+   "contrast": "auc",
+   "statistic": "mean",
+   "z": 0.77474968626916,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "nuts",
+   "contrast": "auc",
+   "statistic": "sd",
+   "z": 0.3890211758350754,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "nuts",
+   "contrast": "p_cl_exceeds",
+   "statistic": "mean",
+   "z": 0.0,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "nuts",
+   "contrast": "p_cl_exceeds",
+   "statistic": "sd",
+   "z": 0.0,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "metropolis-gibbs",
+   "contrast": "CL",
+   "statistic": "mean",
+   "z": 0.03960321746261633,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "metropolis-gibbs",
+   "contrast": "CL",
+   "statistic": "sd",
+   "z": -0.3549111971121824,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "metropolis-gibbs",
+   "contrast": "V",
+   "statistic": "mean",
+   "z": 1.0227231950300708,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "metropolis-gibbs",
+   "contrast": "V",
+   "statistic": "sd",
+   "z": 0.17148057471065234,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "metropolis-gibbs",
+   "contrast": "half_life",
+   "statistic": "mean",
+   "z": 0.9412265074123991,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "metropolis-gibbs",
+   "contrast": "half_life",
+   "statistic": "sd",
+   "z": 1.2316693948944213,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "metropolis-gibbs",
+   "contrast": "auc",
+   "statistic": "mean",
+   "z": -0.07828497620637417,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "metropolis-gibbs",
+   "contrast": "auc",
+   "statistic": "sd",
+   "z": -0.2874037930764711,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "metropolis-gibbs",
+   "contrast": "p_cl_exceeds",
+   "statistic": "mean",
+   "z": 0.0,
+   "passed": true
+  },
+  {
+   "scenario": "conflict",
+   "sampler": "metropolis-gibbs",
+   "contrast": "p_cl_exceeds",
+   "statistic": "sd",
+   "z": 0.0,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "nuts",
+   "contrast": "CL",
+   "statistic": "mean",
+   "z": -1.5970753769036694,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "nuts",
+   "contrast": "CL",
+   "statistic": "sd",
+   "z": -0.9917378162726505,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "nuts",
+   "contrast": "V",
+   "statistic": "mean",
+   "z": 0.19139152241167348,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "nuts",
+   "contrast": "V",
+   "statistic": "sd",
+   "z": -0.1935493721861735,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "nuts",
+   "contrast": "half_life",
+   "statistic": "mean",
+   "z": 1.3249739770592932,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "nuts",
+   "contrast": "half_life",
+   "statistic": "sd",
+   "z": 1.1284661133530003,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "nuts",
+   "contrast": "auc",
+   "statistic": "mean",
+   "z": 1.4332284190050155,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "nuts",
+   "contrast": "auc",
+   "statistic": "sd",
+   "z": 0.29517510897333166,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "nuts",
+   "contrast": "p_cl_exceeds",
+   "statistic": "mean",
+   "z": -2.066530132620402,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "nuts",
+   "contrast": "p_cl_exceeds",
+   "statistic": "sd",
+   "z": -2.0688223290153664,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "metropolis-gibbs",
+   "contrast": "CL",
+   "statistic": "mean",
+   "z": -1.677116454579031,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "metropolis-gibbs",
+   "contrast": "CL",
+   "statistic": "sd",
+   "z": -1.863135667225269,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "metropolis-gibbs",
+   "contrast": "V",
+   "statistic": "mean",
+   "z": 1.8134357726040102,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "metropolis-gibbs",
+   "contrast": "V",
+   "statistic": "sd",
+   "z": 3.1235833924999667,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "metropolis-gibbs",
+   "contrast": "half_life",
+   "statistic": "mean",
+   "z": 1.7728022717708485,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "metropolis-gibbs",
+   "contrast": "half_life",
+   "statistic": "sd",
+   "z": 1.4209818331700972,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "metropolis-gibbs",
+   "contrast": "auc",
+   "statistic": "mean",
+   "z": 1.1432293140028704,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "metropolis-gibbs",
+   "contrast": "auc",
+   "statistic": "sd",
+   "z": -0.9223761935107156,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "metropolis-gibbs",
+   "contrast": "p_cl_exceeds",
+   "statistic": "mean",
+   "z": -2.1710837676266905,
+   "passed": true
+  },
+  {
+   "scenario": "minimal",
+   "sampler": "metropolis-gibbs",
+   "contrast": "p_cl_exceeds",
+   "statistic": "sd",
+   "z": -2.25739808121017,
+   "passed": true
+  }
+ ],
+ "passed": true,
+ "head": "773fd47829762a91bf42042397ad7be375978142",
+ "working_tree_dirty": false
+}

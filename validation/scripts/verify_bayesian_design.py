@@ -127,6 +127,9 @@ def verify_stan(path):
     for gate in s["gates"]:
         claim(gate["passed"], f"MANTRA {gate['sampler']} against Stan: {gate['scenario']} {gate['contrast']} "
                               f"{gate['statistic']} z = {gate['z']:.2f}")
+    minimal = s["scenarios"]["minimal"]["local_gaussian"]
+    claim(minimal.get("outcome") != "positive_definite" and max(minimal["sd_ratio"][k] for k in ("CL", "V")) < 0.1,
+          "the minimal scenario's local metric is not positive definite and its SD is a small fraction of Stan's")
     claim({gate["sampler"] for gate in s["gates"]} == {"nuts", "metropolis-gibbs"},
           "both MANTRA samplers are held to Stan")
 
