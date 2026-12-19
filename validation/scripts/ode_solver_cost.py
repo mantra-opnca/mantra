@@ -275,11 +275,13 @@ def figure(report, assets):
         return (k - (series - 1) / 2) * width
 
     for ax, case in zip(axes, CASES):
+        heights = []
         for k, stage in enumerate(stages):
             walls = [next(r for r in stage["result"]["arms"] if r["realization"] == "factored tsit45_jet"
                           and r["case"] == case and r["optimizer"] == o).get("wall_seconds", 0) * 1000
                      for o in optimizers]
             ax.bar([i + offset(k) for i in range(len(optimizers))], walls, width, color=colours[k])
+            heights += [w for w in walls if w > 0]
         for j, (realization, tolerance, hatch) in enumerate(declared):
             for i, optimizer in enumerate(optimizers):
                 row = next((r for r in last["declared"] if r["realization"] == realization
@@ -288,12 +290,20 @@ def figure(report, assets):
                 if row:
                     ax.bar(i + offset(len(stages) + j), row["wall_seconds"] * 1000, width, color=style.BG_CARD,
                            edgecolor=style.ORANGE, hatch=hatch)
+                    heights.append(row["wall_seconds"] * 1000)
         for i, optimizer in enumerate(optimizers):
             pair = FERX_PAIRS.get(optimizer)
             if pair and (case, pair) in ferx:
                 ax.plot([i - 0.42, i + 0.42], [ferx[(case, pair)] * 1000] * 2, color=style.PINK,
                         linestyle="--", linewidth=1.4)
+                heights.append(ferx[(case, pair)] * 1000)
         ax.set_yscale("log")
+        # A log axis's autoscaled floor sits at the shortest bar's top, which hides that bar.
+        ax.set_ylim(bottom=min(heights) / 1.6)
+        low, high = ax.get_ylim()
+        ticks = [t for t in (50, 100, 200, 300, 500, 1000, 2000, 3000, 5000) if low <= t <= high]
+        ax.minorticks_off()
+        ax.set_yticks(ticks, [f"{t:g}" for t in ticks])
         ax.set_xticks(range(len(optimizers)), optimizers, fontsize=9)
         ax.set_ylabel("median wall per fit (ms, one thread)")
         ax.set_title(f"`{case}`" + (", integrator backend" if case in INTEGRATOR else ""), fontsize=10)
