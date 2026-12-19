@@ -45,10 +45,13 @@ impl JobId {
             .map(|d| d.subsec_nanos() as u64)
             .unwrap_or(0);
         let (date, time) = civil(seconds);
-        // A small mix of the sub-second time and the salt; uniqueness within a root is what the
-        // id promises, and a collision is refused by the directory creation, not by this value.
-        let mixed = (nanos ^ salt.rotate_left(17) ^ (seconds << 7)).wrapping_mul(0x9E37_79B9);
-        Self(format!("{command}-{date}-{time}-{:04x}", mixed & 0xffff))
+        // A mix of the sub-second time and the salt; uniqueness within a root is what the id
+        // promises, and a collision is refused by the directory creation, not by this value. Every
+        // bit of each input reaches the suffix: the clock's sub-second part is often whole
+        // microseconds, and a multiply kept only its low bits, which dropped the salt and left
+        // about 8192 suffixes within a second.
+        let mixed = finalize(seconds ^ finalize(nanos ^ finalize(salt)));
+        Self(format!("{command}-{date}-{time}-{:04x}", mixed >> 48))
     }
 
     /// Accepts a string in the id's form.
@@ -311,6 +314,13 @@ pub struct JobExit {
     pub last_progress: Option<LastProgress>,
 }
 
+/// SplitMix64's finalizer: a bijection on 64 bits in which every input bit moves every output bit.
+fn finalize(mut z: u64) -> u64 {
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -326,6 +336,35 @@ mod tests {
         assert!(later > id);
         assert!(JobId::parse("fit-2026-017").is_err());
         assert!(JobId::parse("fit-20261017-141832-9c3f").is_ok());
+    }
+
+    #[test]
+    fn the_salt_and_every_sub_second_bit_reach_the_suffix() {
+        use std::collections::BTreeSet;
+        // A clock that reads whole microseconds, as macOS's does, at one instant.
+        let at = UNIX_EPOCH + std::time::Duration::from_micros(1_792_000_000_123_456);
+        let by_salt: BTreeSet<_> = (0..512u64)
+            .map(|pid| JobId::new("import", at, 40_000 + pid))
+            .collect();
+        assert!(
+            by_salt.len() > 500,
+            "{} suffixes of 512 salts",
+            by_salt.len()
+        );
+        // The job directory's retry step moves the suffix.
+        let first = JobId::new("import", at, 40_000);
+        let retried = JobId::new("import", at, 40_000u64.wrapping_add(0x9E37_79B9));
+        assert_ne!(first, retried);
+        let by_micros: BTreeSet<_> = (0..4096u64)
+            .map(|us| JobId::new("import", at + std::time::Duration::from_micros(us), 7))
+            .filter(|id| id.as_str().contains("-20261014-"))
+            .map(|id| id.as_str().rsplit('-').next().unwrap().to_string())
+            .collect();
+        assert!(
+            by_micros.len() > 3900,
+            "{} suffixes of 4096 microseconds",
+            by_micros.len()
+        );
     }
 
     #[test]
