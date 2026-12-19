@@ -950,6 +950,16 @@ mod tests {
                 "fixtures/one_compartment_iv_bolus_michaelis_menten.events.json",
                 "higher-order method solves",
             ),
+            (
+                "fixtures/mammillary_complex_routes_iv.model.json",
+                "fixtures/mammillary_complex_routes_iv.events.json",
+                "a dose reads the parameters",
+            ),
+            (
+                "fixtures/hidden_markov_fev1_emission_treatment.model.json",
+                "fixtures/hidden_markov_fev1_emission_treatment.events.json",
+                "an endpoint is behind a hidden chain",
+            ),
         ];
         // Under `rodas4_jet` the integrator is covered, and a network's dynamics still are not.
         let jet = GenericOdeSolverPolicy {

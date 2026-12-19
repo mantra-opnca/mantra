@@ -242,16 +242,43 @@ pub fn local_hostname() -> String {
             return String::from_utf8_lossy(&buffer[..end]).into_owned();
         }
     }
-    // Windows names the host in COMPUTERNAME; HOSTNAME is the shells' convention elsewhere.
+    hostname_from_environment(|name| std::env::var(name).ok())
+}
+
+/// The host the environment names, where the system call is not used or fails: Windows names it
+/// in COMPUTERNAME, the shells elsewhere in HOSTNAME; unset or empty is `localhost`.
+fn hostname_from_environment(lookup: impl Fn(&str) -> Option<String>) -> String {
     let name = if cfg!(windows) {
         "COMPUTERNAME"
     } else {
         "HOSTNAME"
     };
-    std::env::var(name)
-        .ok()
+    lookup(name)
         .filter(|h| !h.is_empty())
         .unwrap_or_else(|| "localhost".to_string())
+}
+
+#[cfg(test)]
+mod environment_tests {
+    use super::hostname_from_environment;
+
+    /// The fallback reads the platform's own variable, and an unset or empty one is `localhost`,
+    /// never an empty name that every host would share.
+    #[test]
+    fn the_fallback_host_is_the_platform_variable_or_localhost() {
+        let expected = if cfg!(windows) {
+            "COMPUTERNAME"
+        } else {
+            "HOSTNAME"
+        };
+        let named = hostname_from_environment(|name| (name == expected).then(|| "node-7".into()));
+        assert_eq!(named, "node-7");
+        assert_eq!(
+            hostname_from_environment(|_| Some(String::new())),
+            "localhost"
+        );
+        assert_eq!(hostname_from_environment(|_| None), "localhost");
+    }
 }
 
 #[cfg(all(test, unix))]
