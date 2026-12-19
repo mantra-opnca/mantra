@@ -12,6 +12,7 @@ mod carrier;
 pub mod chain_diagnostics;
 pub mod clocks;
 pub mod composed_latent_treatment;
+pub mod composite_score;
 pub mod conditional_sampler;
 pub mod covariates;
 pub mod derived_metrics;

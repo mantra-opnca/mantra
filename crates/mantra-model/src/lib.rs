@@ -34,6 +34,7 @@ pub mod linalg;
 mod mammillary_backend;
 mod network_fusion;
 pub mod scale_separation;
+pub mod score_definition;
 pub mod weighted_chi_square;
 pub use mammillary_backend::{
     CompilationNotice, CompilationNoticeCode, CompiledMammillaryBackend, ExecutionBackend,

@@ -142,7 +142,7 @@ the support is a **record error**. Counts and categories are checked to be integ
 | `geometric` | `p` | integer `y ≥ 0` | failures before the first success |
 | `shifted_binomial` | `n`, `theta` | integer `1 ≤ y ≤ n+1` | `y − 1 ~ Binomial(n, theta)`; a CUB rating component |
 | `discrete_uniform` | `lower`, `upper` | integer `lower ≤ y ≤ upper` | both constants |
-| `ordered_logistic` | `eta`, `c1`, `d2`, …, `d{K-1}` | integer `1 ≤ y ≤ K` | cutpoints `c1`, `c1+d2`, …; increments `d_j > 0`; `K ≥ 3` |
+| `ordered_logistic` | `eta`, `c1`, `d2`, …, `d{K-1}` | integer `1 ≤ y ≤ K` | cutpoints `c1`, `c1+d2`, …; increments `d_j > 0`; `K ≥ 3`; mean `1 + Σ_k expit(eta - c_k)` (exact, issue #422: before it the mean fell back to `eta`) |
 
 `weibull_ph`, `gompertz` and `log_logistic` are not Stan families; they exist for time-to-event models.
 The `distribution` kind covers a survival endpoint end to end: an observed record contributes the

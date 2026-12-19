@@ -36,6 +36,8 @@ pub enum Support {
 pub type Unavailable = String;
 
 const MAX_DISCRETE_TERMS: usize = 400_000;
+/// How far from zero a discrete law's first support point is looked for.
+const MAX_SUPPORT_START: i64 = 4096;
 const MASS_TOLERANCE: f64 = 1e-6;
 const GRID_POINTS: usize = 4001;
 
@@ -304,7 +306,27 @@ it; declare the custom likelihood's `support` (issue #415)"
                 break;
             }
         }
-        let lo = lo.ok_or_else(|| Unavailable::from("no mass on integers near zero"))?;
+        // Issue #422: a support that starts away from zero (a score item coded 10..14, a
+        // shifted count) is found by scanning outward, then walking down to its first point; the
+        // first branch above is unchanged, so every law with mass near zero enumerates as before.
+        let lo = match lo {
+            Some(lo) => lo,
+            None => {
+                let found = (3..=MAX_SUPPORT_START)
+                    .flat_map(|k| [-k, k])
+                    .find(|&k| pmf(k) > 0.0)
+                    .ok_or_else(|| {
+                        Unavailable::from(format!(
+                            "no mass on the integers within {MAX_SUPPORT_START} of zero"
+                        ))
+                    })?;
+                let mut lo = found;
+                while pmf(lo - 1) > 0.0 {
+                    lo -= 1;
+                }
+                lo
+            }
+        };
         let mut probs = Vec::new();
         let mut total = 0.0;
         let mut zero_run = 0;

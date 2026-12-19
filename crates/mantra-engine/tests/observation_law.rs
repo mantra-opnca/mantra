@@ -676,3 +676,52 @@ fn an_unambiguous_density_keeps_its_classified_support_and_a_declaration_decides
         Ok(Support::Discrete)
     );
 }
+
+#[test]
+fn a_discrete_law_whose_support_starts_away_from_zero_is_enumerated() {
+    // Issue #422: the first support point was looked for in -2..=2 only, so a score item coded
+    // 10..14 had no table. Fails under that scan (no table) and under a start found without walking
+    // down to the first point (a table missing its lowest values).
+    for (lower, upper) in [(10.0, 14.0), (-14.0, -10.0), (3.0, 3.5e3)] {
+        let mut case = cases()
+            .into_iter()
+            .find(|c| c.family == F::DiscreteUniform)
+            .unwrap();
+        case.parameters.insert("lower".into(), lower);
+        case.parameters.insert("upper".into(), upper);
+        // Both bounds are constants, so no parameter reads the prediction.
+        let built = build(case.family, &bindings(&case, None)).unwrap();
+        let residual = ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+            declared_support: Default::default(),
+            family: LikelihoodFamily::Distribution(case.family),
+            expected_information: built.expected_information(),
+            parameter_ids: Vec::new(),
+            parameter_values: Vec::new(),
+            observed_nll: built.observed_nll,
+            censored_nll: built.censored_nll,
+            right_censored_nll: built.right_censored_nll,
+            interval_censored_nll: built.interval_censored_nll,
+            fisher_weight: built.fisher_weight.ok(),
+            expected_observation: built.expected_observation,
+            bindings: None,
+            mixed: None,
+            observed_lag: None,
+            hidden_markov: None,
+            aggregate: None,
+        }));
+        let table = ObservationLaw::new(&residual, 0.0, None)
+            .pmf_table()
+            .unwrap();
+        let n = (upper - lower) as usize + 1;
+        assert_eq!(
+            (table.lo, table.probs.len()),
+            (lower as i64, n),
+            "{lower}..{upper}"
+        );
+        assert!(table
+            .probs
+            .iter()
+            .all(|p| (p - 1.0 / n as f64).abs() < 1e-12));
+        assert!((table.mean() - (lower + upper) / 2.0).abs() < 1e-9);
+    }
+}

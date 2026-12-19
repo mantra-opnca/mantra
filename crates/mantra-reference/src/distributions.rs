@@ -749,13 +749,16 @@ pub fn reference_mean(family: F, p: &[f64]) -> Option<f64> {
         F::Geometric => (1.0 - p[0]) / p[0],
         F::ShiftedBinomial => 1.0 + p[0] * p[1],
         F::DiscreteUniform => (p[0] + p[1]) / 2.0,
-        F::Cauchy
-        | F::InvGamma
-        | F::Frechet
-        | F::Pareto
-        | F::Gompertz
-        | F::LogLogistic
-        | F::OrderedLogistic => return None,
+        // Issue #422: the expected category, summed over the reference's own category masses.
+        F::OrderedLogistic => (1..=cutpoints(p).len() + 1)
+            .map(|m| {
+                let m = m as f64;
+                reference_log_density(family, m, p).map_or(0.0, |l| m * math::exp(l))
+            })
+            .sum(),
+        F::Cauchy | F::InvGamma | F::Frechet | F::Pareto | F::Gompertz | F::LogLogistic => {
+            return None
+        }
     })
 }
 

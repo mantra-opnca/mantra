@@ -1690,6 +1690,12 @@ fn ordered_logistic(p: &Params) -> Formulas {
     // P(Y > x) = expit(eta - c_x) for 1 <= x <= K-1, `1` below and `0` above. Each is a chain of
     // data-only selects over the (compile-time) category count, in log form (`-softplus`).
     let kf = k as f64;
+    // E[Y] = sum_m m P(Y = m) = 1 + sum_{m=1}^{K-1} P(Y > m) = 1 + sum_m expit(eta - c_m), exact
+    // (issue #422): an ordered item's expected category, never its linear predictor.
+    let mut mean = c(1.0);
+    for cut in &cutpoints {
+        mean = mean + (eta.clone() - cut.clone()).expit();
+    }
     let (cut_cdf, eta_cdf) = (cutpoints.clone(), eta.clone());
     let (cut_sf, eta_sf) = (cutpoints, eta);
     let cdf = Cdf::new(
@@ -1719,7 +1725,7 @@ fn ordered_logistic(p: &Params) -> Formulas {
             select_value(SelectComparison::Gt, c(1.0), x, c(0.0), value)
         },
     );
-    (nll, Some(cdf), None)
+    (nll, Some(cdf), Some(mean))
 }
 
 /// `ln 0` as a data-dependent value: a censoring threshold outside the support carries no
