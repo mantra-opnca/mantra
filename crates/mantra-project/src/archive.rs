@@ -608,15 +608,19 @@ fn is_absolute_path(text: &str) -> bool {
             && matches!(bytes[2], b'\\' | b'/'))
 }
 
-/// An absolute path made relative to the project root it lies under, or `<withheld>`.
+/// An absolute path made relative to the project root it lies under, written with `/` whatever
+/// the platform that recorded it (an archive is read elsewhere), or `<withheld>`.
 fn redact_path(text: &str, roots: &[PathBuf]) -> String {
     for root in roots {
         if let Ok(relative) = Path::new(text).strip_prefix(root) {
-            let relative = relative.to_string_lossy();
-            return if relative.is_empty() {
+            let parts: Vec<String> = relative
+                .components()
+                .map(|part| part.as_os_str().to_string_lossy().into_owned())
+                .collect();
+            return if parts.is_empty() {
                 ".".into()
             } else {
-                relative.into_owned()
+                parts.join("/")
             };
         }
     }

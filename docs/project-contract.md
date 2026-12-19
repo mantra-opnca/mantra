@@ -408,7 +408,8 @@ portability and migration (Stage 2).
   **Identifying fields** (issue #430): the exporting store keeps every field; the archive's
   copies of attempts and runs have each absolute path in `environment.cli_args` (a whole argument
   or a `--flag=PATH`) and each quoted one in `environment.frontend.call` made relative to the
-  project root where it lies under it, and `<withheld>` where it does not; `archive.json`'s
+  project root where it lies under it (written with `/` on every platform), and `<withheld>` where
+  it does not; `archive.json`'s
   `agent.user` is dropped. `withheld_fields` names each field, its treatment
   (`paths_relative_or_withheld`, `dropped`) and the copies it changed. A content-addressed
   manifest is copied as it is, since its id is a hash over the field: `retained_fields` lists the
