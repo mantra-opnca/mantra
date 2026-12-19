@@ -1403,6 +1403,17 @@ laplace-fit-cost:
     python3 validation/scripts/render_laplace_fit_cost.py .
     python3 validation/scripts/verify_laplace_fit_cost.py .
 
+# Issue #437, on demand: an integrated generic_ode fit's wall time at each stage listed in
+# validation/ode_solver_cost/stages.json, every stage's `mantra` built in a worktree under target/ and
+# run in one sitting, single-threaded (lbfgs, bfgs, rtr, rtr's conventional step) on mm_oral_ode and
+# warfarin_ode_laplace under the integrator; every stage must write the gated fits' same bytes. At the
+# last stage, the declared steppers and affine split at the default and FeRx's tolerances, a tolerance
+# ladder and the lane loop. About an hour.
+ode-solver-cost:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/ode_solver_cost.py .
+    python3 validation/scripts/render_ode_solver_cost.py .
+    python3 validation/scripts/verify_ode_solver_cost.py .
+
 # Issue #411, on demand: a generic_ode sensitivity solve's per-call leaf bookkeeping at each stage listed in
 # validation/generic_ode_leaf_cost/stages.json, every stage's commit built in a worktree under target/ and
 # run in one sitting, single-threaded: the Fujita QSP local fit (fetched at a pinned commit, needs network

@@ -1,0 +1,24 @@
+{
+ "stages": [
+  {
+   "label": "baseline",
+   "revision": "55c66d834bc598fc41eae760d90f34ac8f05fe05",
+   "change": "before issue #437 (main after #434: tsit45_jet on its carrier drive, the factored pass and its adjoint gradient)"
+  },
+  {
+   "label": "flat drive",
+   "revision": "81028a4712edde7361881d6a4fec62f086faabd2",
+   "change": "the explicit pairs step the state's entries as flat f64 arrays where the recorded program runs, the carrier drive's bits; vern7_jet declared"
+  },
+  {
+   "label": "affine split",
+   "revision": "bbec373c032bfae15627c75bb4284b955f893cc4",
+   "change": "a feed-forward affine block solved in closed form under the declared --generic-ode-backend affine_split"
+  },
+  {
+   "label": "lane loop",
+   "revision": "91f2e1ca6f4a2e5bf47044e0617a13d8dd6e90ed",
+   "change": "a subject's quadrature nodes stepped as lanes of the explicit pairs under --lanes, each lane on its own steps and its own scalar bits"
+  }
+ ]
+}

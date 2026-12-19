@@ -1241,6 +1241,9 @@
   },
   "laplace-fit-cost": {
    "class": "record"
+  },
+  "ode-solver-cost": {
+   "class": "record"
   }
  }
 }
