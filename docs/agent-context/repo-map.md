@@ -64,7 +64,10 @@ crates/
                        physical jets, every step decided by the state's value alone, and its
                        entry points for `vern7_jet` (#437); `explicit_flat` (#437): the explicit
                        pairs' drive over the jets' flat entries (the carrier drive's bits where a
-                       recorded program is in force) and the Verner 7(6) tableau
+                       recorded program is in force), the Verner 7(6) tableau and the lane drive
+                       (`drive_lanes`: a subject's points, each lane its own steps and its own
+                       scalar bits, reached from `ode::simulate_subject_ode_forward_second_order_lanes`
+                       and `lane_passes::joint_gradient_hessians_at` under `--lanes`)
   mantra-kernel-jit    optional (#425, research): recorded scalar programs compiled by Cranelift
                        (`CompiledProgram`, the `Cranelift` back end of the engine's kernel programs),
                        held to the interpreter's bits. The only crate with a code generator among its
