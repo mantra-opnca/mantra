@@ -17,7 +17,6 @@
 //! replicate subject whose simulation, mode search or decoding failed has no visits in that
 //! replicate: they are counted absent and the subject is named, never dropped.
 
-use crate::categorical::CategoryProportion;
 use crate::vpc::{
     bin_of, digest, edges_of, quantile_of, sorted, Binning, ExcludedRecord, FailurePolicy,
     Stratify, XVariable,
@@ -48,13 +47,15 @@ impl OccupancyComparison {
     pub fn description(self) -> &'static str {
         match self {
             Self::DecodedReplicates => {
-                "decoded replicates: each replicate's records decoded as the observed records are \
-                 (fitted parameters, the replicate subject's own conditional mode, the same rule)"
+                "decoded replicates: the states are never observed, so each replicate's records \
+                 are decoded exactly as the observed records are (fitted parameters, the replicate \
+                 subject's own conditional mode, the same rule)"
             }
             Self::DrawnPaths => {
                 "drawn paths: each replicate's states are the path its simulation drew, while the \
-                 observed states are decoded; a decoding is pulled toward the states the records \
-                 favour, so the two sides differ even where the model is right"
+                 data's side is decoded from the observed records (the states themselves are never \
+                 observed); a decoding is pulled toward the states the records favour, so the two \
+                 sides differ even where the model is right"
             }
         }
     }
@@ -226,15 +227,37 @@ pub struct OccupancyBin {
     /// The median x of the bin's visits.
     pub x: f64,
     pub visits: usize,
-    /// The observed visits' summed occupancy of each state, in declared state order: an expected
-    /// count under `smoothed`, a count under `viterbi`.
-    pub observed_occupancy: Vec<f64>,
-    /// Each state's share of the bin's visits, observed and across replicates.
-    pub shares: Vec<CategoryProportion>,
+    /// The visits' summed occupancy of each state as decoded from the observed records, in
+    /// declared state order: an expected count under `smoothed`, a count under `viterbi`. The
+    /// states are never observed; this is a decoding at the fitted parameters.
+    pub decoded_occupancy: Vec<f64>,
+    /// Each state's share of the bin's visits, decoded from the observed records and across
+    /// replicates.
+    pub shares: Vec<StateShare>,
     /// Replicate visits the bin should have had over every replicate, and of those the absent
     /// ones.
     pub simulated_expected: usize,
     pub simulated_absent: usize,
+}
+
+/// One state's share of a bin's visits.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StateShare {
+    pub state: String,
+    /// The share decoded from the observed records (absent below `minimum_visits`): an inference
+    /// about the latent state, not an observation of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decoded: Option<f64>,
+    /// The replicates' shares, decoded or drawn as `comparison` declares.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub median: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lower: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upper: Option<f64>,
+    /// Replicates with at least `minimum_visits` visits in the bin.
+    pub defined_replicates: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -374,10 +397,10 @@ pub fn summarize(
                 request.quantile_type,
             )
             .unwrap_or(0.5 * (lower + upper));
-            let mut observed_occupancy = vec![0.0; k];
+            let mut decoded_occupancy = vec![0.0; k];
             for &i in visits {
                 for (s, p) in inputs.visits[i].occupancy.iter().enumerate() {
-                    observed_occupancy[s] += p;
+                    decoded_occupancy[s] += p;
                 }
             }
             let n = visits.len();
@@ -412,10 +435,10 @@ pub fn summarize(
             let shares = (0..k)
                 .map(|s| {
                     let reps = sorted(per_state[s].clone());
-                    CategoryProportion {
-                        category: states[s].clone(),
-                        observed: (n >= request.minimum_visits)
-                            .then(|| observed_occupancy[s] / n as f64),
+                    StateShare {
+                        state: states[s].clone(),
+                        decoded: (n >= request.minimum_visits)
+                            .then(|| decoded_occupancy[s] / n as f64),
                         median: quantile_of(&reps, 0.5, request.quantile_type),
                         lower: quantile_of(&reps, lower_p, request.quantile_type),
                         upper: quantile_of(&reps, 1.0 - lower_p, request.quantile_type),
@@ -428,7 +451,7 @@ pub fn summarize(
                 upper,
                 x,
                 visits: n,
-                observed_occupancy,
+                decoded_occupancy,
                 shares,
                 simulated_expected: n * inputs.replicates,
                 simulated_absent: absent,

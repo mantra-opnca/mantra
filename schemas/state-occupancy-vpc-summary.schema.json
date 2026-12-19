@@ -1,0 +1,733 @@
+{
+  "$defs": {
+    "Bandwidth": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A declared bandwidth, in x's unit.",
+          "properties": {
+            "h": {
+              "description": "The bandwidth, positive and finite, in x's unit.",
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "h"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Silverman's rule of thumb on the stratum's x values: `0.9 min(sd, IQR / 1.34) n^(-1/5)`.",
+          "properties": {
+            "kind": {
+              "const": "silverman",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "BinlessMethod": {
+      "description": "How a binless check smooths a percentile over x.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "At each x, the weighted quantile of the stratum's values, Gaussian kernel weights in x.",
+          "properties": {
+            "bandwidth": {
+              "$ref": "#/$defs/Bandwidth",
+              "description": "The Gaussian kernel's bandwidth in x: declared, or Silverman's rule on the stratum's x."
+            },
+            "kind": {
+              "const": "kernel_quantile",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "bandwidth"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Additive quantile regression (Jamsen et al. 2018; Koenker, Ng & Portnoy 1994): per\npercentile, the piecewise-linear function with knots at the distinct x minimizing the\ncheck loss plus half `lambda` times the total variation of its slope (quantreg's `rqss`\nconvention), `lambda` chosen on the observed records and used for every replicate.",
+          "properties": {
+            "kind": {
+              "const": "additive_quantile_regression",
+              "type": "string"
+            },
+            "lambda": {
+              "$ref": "#/$defs/Lambda",
+              "description": "The smoothing parameter: declared, or chosen per percentile by AIC on the observed\nrecords."
+            }
+          },
+          "required": [
+            "kind",
+            "lambda"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Binning": {
+      "description": "How records are binned on x, in each stratum.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Declared edges, ascending; a record outside them is excluded by name.",
+          "properties": {
+            "closed": {
+              "$ref": "#/$defs/Closed",
+              "description": "Which end of a bin is closed: `left` is `[a, b)` with the last bin `[a, b]`, `right`\nthe mirror."
+            },
+            "edges": {
+              "description": "The bin edges on x, at least two and strictly increasing.",
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "edges",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "edges",
+            "closed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`bins` bins with edges at the type-7 quantiles of the stratum's x values (equal counts up\nto ties), left-closed.",
+          "properties": {
+            "bins": {
+              "description": "The number of bins in each stratum, at least one; tied edges are merged.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "equal_count",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "bins"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Each distinct x value its own bin (a nominal-time design), at most `maximum` of them.",
+          "properties": {
+            "kind": {
+              "const": "distinct_x",
+              "type": "string"
+            },
+            "maximum": {
+              "description": "The most distinct x values a stratum may have; more refuse the check, naming edges or\nequal-count bins instead.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "maximum"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "No bins: each percentile a smooth function of x, evaluated at `grid_points` evenly spaced\nx values from the stratum's least to its greatest (`docs/vpc.md`, \"Binless checks\").",
+          "properties": {
+            "grid_points": {
+              "description": "The number of evenly spaced x values the smooth is read at, from the stratum's least x\nto its greatest; at least two.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "binless",
+              "type": "string"
+            },
+            "method": {
+              "$ref": "#/$defs/BinlessMethod",
+              "description": "How each percentile is smoothed over x, the same setting on the observed records and\nin every replicate."
+            }
+          },
+          "required": [
+            "kind",
+            "method",
+            "grid_points"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Closed": {
+      "oneOf": [
+        {
+          "const": "left",
+          "description": "`[a, b)`, the last bin `[a, b]`.",
+          "type": "string"
+        },
+        {
+          "const": "right",
+          "description": "`(a, b]`, the first bin `[a, b]`.",
+          "type": "string"
+        }
+      ]
+    },
+    "DecodedState": {
+      "description": "How a visit's state is read from a decoding.",
+      "oneOf": [
+        {
+          "const": "smoothed",
+          "description": "The visit's smoothed probability of each state, `P(s_t | y_1..y_T)`: a bin's occupancy is\nthe sum over its visits.",
+          "type": "string"
+        },
+        {
+          "const": "viterbi",
+          "description": "The state on the most probable whole path (Viterbi), counted.",
+          "type": "string"
+        }
+      ]
+    },
+    "ExcludedRecord": {
+      "additionalProperties": false,
+      "description": "A record left out of the check, and why.",
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "source_row",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "FailedReplicateSubject": {
+      "additionalProperties": false,
+      "description": "A replicate subject with no visits in that replicate, and why.",
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "replicate",
+        "subject",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "FailurePolicy": {
+      "oneOf": [
+        {
+          "const": "keep_in_denominator",
+          "description": "A failed replicate's absent values stay in the denominator, counted; its statistics are\nformed from the values it has.",
+          "type": "string"
+        },
+        {
+          "const": "refuse",
+          "description": "Any absent simulated value refuses the check.",
+          "type": "string"
+        }
+      ]
+    },
+    "Lambda": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "One declared smoothing parameter for every percentile.",
+          "properties": {
+            "kind": {
+              "const": "value",
+              "type": "string"
+            },
+            "lambda": {
+              "description": "The smoothing parameter, finite and nonnegative, used for every percentile and every\nreplicate.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lambda"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Per percentile, the candidate with the least AIC on the observed records (quantreg's\n`AIC.rqss`: `-2 n (ln(tau (1 - tau)) - 1 - ln(mean check loss)) + 2 edf`, `edf` the\nrecords the fit interpolates).",
+          "properties": {
+            "candidates": {
+              "description": "The candidate values, one or more, finite and nonnegative; a tie goes to the first\nlisted, and a candidate whose fit interpolates every record has no AIC.",
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "aic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "candidates"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MissingStratum": {
+      "enum": [
+        "refuse",
+        "stratum"
+      ],
+      "type": "string"
+    },
+    "OccupancyBin": {
+      "additionalProperties": false,
+      "properties": {
+        "decoded_occupancy": {
+          "description": "The visits' summed occupancy of each state as decoded from the observed records, in\ndeclared state order: an expected count under `smoothed`, a count under `viterbi`. The\nstates are never observed; this is a decoding at the fitted parameters.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "shares": {
+          "description": "Each state's share of the bin's visits, decoded from the observed records and across\nreplicates.",
+          "items": {
+            "$ref": "#/$defs/StateShare"
+          },
+          "type": "array"
+        },
+        "simulated_absent": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "simulated_expected": {
+          "description": "Replicate visits the bin should have had over every replicate, and of those the absent\nones.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        },
+        "visits": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "x": {
+          "description": "The median x of the bin's visits.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lower",
+        "upper",
+        "x",
+        "visits",
+        "decoded_occupancy",
+        "shares",
+        "simulated_expected",
+        "simulated_absent"
+      ],
+      "type": "object"
+    },
+    "OccupancyComparison": {
+      "description": "What each replicate's states are.",
+      "oneOf": [
+        {
+          "const": "decoded_replicates",
+          "description": "Each replicate's records decoded as the observed records are: at the fitted parameters,\neach replicate subject's own conditional mode, under the same decoding rule.",
+          "type": "string"
+        },
+        {
+          "const": "drawn_paths",
+          "description": "Each replicate's drawn latent path. The observed side is a decoding, so the two sides\ndiffer even under the right model: a decoding is pulled toward the states the records\nfavour.",
+          "type": "string"
+        }
+      ]
+    },
+    "OccupancyStratum": {
+      "additionalProperties": false,
+      "properties": {
+        "bins": {
+          "items": {
+            "$ref": "#/$defs/OccupancyBin"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "bins"
+      ],
+      "type": "object"
+    },
+    "QuantileType": {
+      "description": "Hyndman and Fan's sample quantile definitions. `Type7` is R's and NumPy's default (linear\ninterpolation between order statistics at `(n - 1) p`); `Type6` is the Weibull plotting\nposition `p (n + 1)`; `Type2` averages at discontinuities; `Type1` is the inverse of the\nempirical distribution function.",
+      "enum": [
+        "type1",
+        "type2",
+        "type3",
+        "type4",
+        "type5",
+        "type6",
+        "type7",
+        "type8",
+        "type9"
+      ],
+      "type": "string"
+    },
+    "StateOccupancyVpcRequest": {
+      "additionalProperties": false,
+      "description": "`mantra.state-occupancy-vpc-request/v1alpha1`.",
+      "properties": {
+        "binning": {
+          "$ref": "#/$defs/Binning",
+          "description": "Edges, equal-count or distinct-x bins of the visits; a binless check is not offered."
+        },
+        "chain": {
+          "description": "The chain checked: an endpoint with its own `hidden_markov_likelihood`, or a shared\nchain's id; required where the model has more than one chain.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "comparison": {
+          "$ref": "#/$defs/OccupancyComparison",
+          "description": "What each replicate's states are. Required: the two answer different questions."
+        },
+        "decoding": {
+          "$ref": "#/$defs/DecodedState",
+          "description": "How a visit's state is read from a decoding, on the observed side and, under\n`decoded_replicates`, in every replicate. Required."
+        },
+        "design_assumptions": {
+          "description": "What the simulations assume of dosing, sampling and dropout, printed on the figure.\nRequired.",
+          "type": "string"
+        },
+        "failure_policy": {
+          "$ref": "#/$defs/FailurePolicy",
+          "description": "What an absent replicate visit does: `keep_in_denominator` leaves it out of that\nreplicate's shares and counts it, `refuse` refuses the check."
+        },
+        "interval": {
+          "description": "The level of the interval of each simulated share across replicates, in (0, 1).",
+          "format": "double",
+          "type": "number"
+        },
+        "minimum_visits": {
+          "description": "Fewer visits on a side leave that side's shares undefined. At least one.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "quantile_type": {
+          "$ref": "#/$defs/QuantileType",
+          "description": "The sample quantile definition of the interval across replicates and of each bin's x."
+        },
+        "schema_version": {
+          "description": "Always `mantra.state-occupancy-vpc-request/v1alpha1`.",
+          "type": "string"
+        },
+        "stratify": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Stratify"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Strata by a subject's baseline covariate, in the declaration's order; absent, every visit\nis in one stratum."
+        },
+        "x": {
+          "$ref": "#/$defs/XVariable",
+          "description": "The x axis: `time`, or `time_after_dose` (a visit with no dose at or before it is\nexcluded by name)."
+        }
+      },
+      "required": [
+        "schema_version",
+        "comparison",
+        "decoding",
+        "x",
+        "binning",
+        "quantile_type",
+        "interval",
+        "minimum_visits",
+        "design_assumptions",
+        "failure_policy"
+      ],
+      "title": "mantra state-occupancy VPC request",
+      "type": "object"
+    },
+    "StateShare": {
+      "additionalProperties": false,
+      "description": "One state's share of a bin's visits.",
+      "properties": {
+        "decoded": {
+          "description": "The share decoded from the observed records (absent below `minimum_visits`): an inference\nabout the latent state, not an observation of it.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "defined_replicates": {
+          "description": "Replicates with at least `minimum_visits` visits in the bin.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lower": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "median": {
+          "description": "The replicates' shares, decoded or drawn as `comparison` declares.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "state": {
+          "type": "string"
+        },
+        "upper": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "state",
+        "defined_replicates"
+      ],
+      "type": "object"
+    },
+    "Stratify": {
+      "additionalProperties": false,
+      "description": "A stratification by a subject's baseline covariate: its declared level, or for a numeric\ncovariate the interval between declared breaks it falls in.",
+      "properties": {
+        "breaks": {
+          "description": "For a numeric covariate: ascending breaks; strata are `< b1`, `[b1, b2)`, ..., `>= bk`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "covariate": {
+          "description": "The baseline covariate a subject's stratum is read from: its level, or with `breaks` the\ninterval its value falls in.",
+          "type": "string"
+        },
+        "levels": {
+          "description": "For a categorical covariate: its levels in the order the strata are reported (issue\n#380). A subject at a level not listed is refused by name. Absent: the order the levels\nare first met in the records.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "missing": {
+          "$ref": "#/$defs/MissingStratum",
+          "description": "What a subject with no baseline value of the covariate is (issue #380): refused, or a\nstratum of its own, named as missing and reported last. Nothing is imputed."
+        }
+      },
+      "required": [
+        "covariate"
+      ],
+      "type": "object"
+    },
+    "XVariable": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The record's event time.",
+          "properties": {
+            "kind": {
+              "const": "time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Time since the most recent dose at or before the record (a record with none is excluded\nby name).",
+          "properties": {
+            "kind": {
+              "const": "time_after_dose",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.state-occupancy-vpc-summary/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra.state-occupancy-vpc-summary/v1alpha1`.",
+  "properties": {
+    "chain": {
+      "description": "The chain checked: its endpoint, or the shared chain's id.",
+      "type": "string"
+    },
+    "comparison": {
+      "description": "What each replicate's states are, in words.",
+      "type": "string"
+    },
+    "excluded": {
+      "items": {
+        "$ref": "#/$defs/ExcludedRecord"
+      },
+      "type": "array"
+    },
+    "failed_replicate_subjects": {
+      "description": "Replicate subjects with no visits in a replicate, with the reason; their visits are\ncounted absent.",
+      "items": {
+        "$ref": "#/$defs/FailedReplicateSubject"
+      },
+      "type": "array"
+    },
+    "members": {
+      "description": "The endpoints whose records are the chain's visits.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "replicates": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "request": {
+      "$ref": "#/$defs/StateOccupancyVpcRequest"
+    },
+    "request_digest": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.state-occupancy-vpc-summary/v1alpha1"
+    },
+    "sources": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {},
+      "type": "object"
+    },
+    "states": {
+      "description": "The chain's states, in declared order.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "strata": {
+      "items": {
+        "$ref": "#/$defs/OccupancyStratum"
+      },
+      "type": "array"
+    },
+    "time_unit": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "request",
+    "request_digest",
+    "chain",
+    "members",
+    "states",
+    "comparison",
+    "replicates",
+    "strata"
+  ],
+  "title": "MANTRA hidden-Markov state-occupancy visual predictive check summary",
+  "type": "object"
+}

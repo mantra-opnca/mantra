@@ -1186,6 +1186,18 @@ PFIM; issue #49)",
             mantra_api::predictive_check::categorical::CATEGORICAL_VPC_SUMMARY_SCHEMA,
             "MANTRA categorical visual predictive check summary",
         ),
+        reg::<mantra_api::predictive_check::state_occupancy::StateOccupancyVpcRequest>(
+            Role::Input,
+            "state-occupancy-vpc-request",
+            mantra_api::predictive_check::state_occupancy::STATE_OCCUPANCY_VPC_REQUEST_SCHEMA,
+            "MANTRA hidden-Markov state-occupancy visual predictive check request",
+        ),
+        reg::<mantra_api::predictive_check::state_occupancy::StateOccupancyVpcSummary>(
+            Role::Output,
+            "state-occupancy-vpc-summary",
+            mantra_api::predictive_check::state_occupancy::STATE_OCCUPANCY_VPC_SUMMARY_SCHEMA,
+            "MANTRA hidden-Markov state-occupancy visual predictive check summary",
+        ),
         reg::<mantra_api::predictive_check::survival::SurvivalVpcRequest>(
             Role::Input,
             "survival-vpc-request",

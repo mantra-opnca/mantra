@@ -493,6 +493,119 @@
       },
       "type": "object"
     },
+    "ReferencePrediction": {
+      "description": "A declared population prediction of a corrected check (issue #405).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every subject-level random effect at zero: PRED of a single-level plan, declared.",
+          "properties": {
+            "kind": {
+              "const": "typical",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Every random effect at zero at every level (subject, occasion, period, group), the doses\nas recorded: the plan's own simulation with no effect and no residual drawn.",
+          "properties": {
+            "kind": {
+              "const": "all_effects_zero",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "[`Self::AllEffectsZero`] on a plan with model-triggered events: the doses its rules\ngenerate on the typical trajectory, which are not the doses of any observed subject.",
+          "properties": {
+            "kind": {
+              "const": "typical_with_model_events",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A population mixture's class `class`, every random effect at zero.",
+          "properties": {
+            "class": {
+              "description": "The class, by its declared id.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "mixture_class",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "class"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Each class's prediction at zero random effects, weighted by the class weights.",
+          "properties": {
+            "kind": {
+              "const": "mixture_expected",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A hidden-Markov endpoint's mean emission in state `state`, every random effect at zero.",
+          "properties": {
+            "kind": {
+              "const": "hidden_state",
+              "type": "string"
+            },
+            "state": {
+              "description": "The state, by its declared id.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "state"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A hidden-Markov endpoint's mean emission averaged over the chain's state probabilities at\nthe visit with no record read (its initial distribution carried forward by its\ntransitions), every random effect at zero.",
+          "properties": {
+            "kind": {
+              "const": "chain_marginal",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "Stratify": {
       "additionalProperties": false,
       "description": "A stratification by a subject's baseline covariate: its declared level, or for a numeric\ncovariate the interval between declared breaks it falls in.",
@@ -605,7 +718,7 @@
     },
     "correction": {
       "$ref": "#/$defs/Correction",
-      "description": "`none`, prediction correction or reference correction. A correction reads population\npredictions, so it is refused on occasion, group, mixture and model-events plans."
+      "description": "`none`, prediction correction or reference correction. A correction reads population\npredictions (PRED): the prediction with every subject-level random effect at zero, unless\n`reference_prediction` declares another."
     },
     "design_assumptions": {
       "description": "What the simulations assume of dosing, sampling and dropout, printed on the figure\n(Hughes, Bergstrand & Keizer 2026: an adaptive design can make a correct model look wrong).",
@@ -644,6 +757,17 @@
         "type": "number"
       },
       "type": "array"
+    },
+    "reference_prediction": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReferencePrediction"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The population prediction a corrected check reads, declared where the plan gives PRED more\nthan one meaning (issue #405; `docs/vpc.md`, \"Reference predictions\"): occasion, group,\nmixture, model-event and hidden-Markov plans. Absent, PRED is the prediction with every\nsubject-level random effect at zero, defined on a single-level plan with none of those."
     },
     "schema_version": {
       "const": "mantra.vpc-request/v1alpha1"

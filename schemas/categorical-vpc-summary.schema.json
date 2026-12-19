@@ -640,6 +640,43 @@
         }
       ]
     },
+    "ContinuousCovariateCheck": {
+      "additionalProperties": false,
+      "description": "A continuous FREM covariate's quantiles over subjects, in the model's declared unit.",
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "missing_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observed_subjects": {
+          "description": "Subjects with a recorded value; those without one are missing, never imputed.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "quantiles": {
+          "items": {
+            "$ref": "#/$defs/CovariateQuantile"
+          },
+          "type": "array"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "covariate",
+        "unit",
+        "observed_subjects",
+        "missing_subjects",
+        "quantiles"
+      ],
+      "type": "object"
+    },
     "CovariateCondition": {
       "description": "A subject's baseline value of a covariate: one of the listed levels of a categorical\ncovariate, or `[from, to)` of a numeric one. A subject with no baseline value is refused by\nname, never left out unannounced.",
       "oneOf": [
@@ -706,6 +743,48 @@
           "type": "object"
         }
       ]
+    },
+    "CovariateQuantile": {
+      "additionalProperties": false,
+      "description": "One quantile over subjects of a FREM covariate: observed, and the replicates' median and\ninterval of the same quantile.",
+      "properties": {
+        "observed": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "probability": {
+          "format": "double",
+          "type": "number"
+        },
+        "simulated_lower": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "simulated_median": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "simulated_upper": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "probability"
+      ],
+      "type": "object"
     },
     "DoseNumber": {
       "description": "A record's dose number is the number of distinct dose times at or before it (doses at one\ntime are one dose); a record before the first dose has number 0.",
@@ -811,6 +890,50 @@
         }
       ]
     },
+    "FremCheck": {
+      "additionalProperties": false,
+      "description": "What a check of a FREM model says of its experiment and, in the joint experiment, of the\ncovariates the replicates drew.",
+      "properties": {
+        "continuous": {
+          "items": {
+            "$ref": "#/$defs/ContinuousCovariateCheck"
+          },
+          "type": "array"
+        },
+        "experiment": {
+          "$ref": "#/$defs/FremSimulationExperiment"
+        },
+        "experiment_description": {
+          "type": "string"
+        },
+        "levels": {
+          "items": {
+            "$ref": "#/$defs/LevelCovariateCheck"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "experiment",
+        "experiment_description"
+      ],
+      "type": "object"
+    },
+    "FremSimulationExperiment": {
+      "description": "Which experiment a FREM simulation runs (issue #212). Neither is a default: the two answer\ndifferent questions, and a report always says which it is.",
+      "oneOf": [
+        {
+          "const": "joint",
+          "description": "The joint model: each subject's response effects and covariate coordinates drawn\ntogether, `w ~ N(0, I)`, `eta = Lee w`, `z = mu + Lze w + Lzz u`, `c = h^-1(z)`; the\ncovariates the events record are not read, and the drawn ones are reported.",
+          "type": "string"
+        },
+        {
+          "const": "conditional_on_recorded_covariates",
+          "description": "The response model given each subject's recorded covariates: `eta | z_O`, the Gaussian\nconditional `N(B_O (z_O - mu_O), V_O)` of the joint block (`w` from its posterior given\n`z_O`), a subject with every covariate missing drawing from the marginal `N(0, Omega)`.",
+          "type": "string"
+        }
+      ]
+    },
     "LeftOut": {
       "additionalProperties": false,
       "properties": {
@@ -857,6 +980,79 @@
           "type": "string"
         }
       ]
+    },
+    "LevelCovariateCheck": {
+      "additionalProperties": false,
+      "description": "An ordinal or categorical FREM covariate's level shares.",
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "levels": {
+          "items": {
+            "$ref": "#/$defs/LevelShare"
+          },
+          "type": "array"
+        },
+        "missing_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observed_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "covariate",
+        "observed_subjects",
+        "missing_subjects",
+        "levels"
+      ],
+      "type": "object"
+    },
+    "LevelShare": {
+      "additionalProperties": false,
+      "description": "One level's share of subjects: observed (of the subjects with a recorded level), and the\nreplicates' median and interval.",
+      "properties": {
+        "level": {
+          "type": "string"
+        },
+        "observed": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "simulated_lower": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "simulated_median": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "simulated_upper": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "level"
+      ],
+      "type": "object"
     },
     "LogitLambda": {
       "oneOf": [
@@ -1189,6 +1385,17 @@
         "$ref": "#/$defs/ExcludedRecord"
       },
       "type": "array"
+    },
+    "frem": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FremCheck"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A FREM model's experiment and, in the joint experiment, its drawn covariates checked as\ntheir own variables (issue #405)."
     },
     "notes": {
       "items": {

@@ -478,13 +478,14 @@ fn derived_head(
     Ok(())
 }
 
-/// A request of one of the four check families, for [`check_design`].
+/// A request of one of the five check families, for [`check_design`].
 #[derive(Debug, Clone, Copy)]
 pub enum DesignRequest<'a> {
     Continuous(&'a VpcRequest),
     Categorical(&'a categorical::CategoricalVpcRequest),
     Survival(&'a survival::SurvivalVpcRequest),
     Derived(&'a derived::DerivedMetricVpcRequest),
+    StateOccupancy(&'a state_occupancy::StateOccupancyVpcRequest),
 }
 
 /// Every check a predictive check makes of its request against the model and the observed events
@@ -540,6 +541,27 @@ pub fn check_design(
                 )?],
                 r.stratify.as_ref(),
                 r.select.as_ref(),
+            )
+        }
+        DesignRequest::StateOccupancy(r) => {
+            let problems = r.problems();
+            if !problems.is_empty() {
+                return Err(format!(
+                    "the state-occupancy VPC request is invalid: {}",
+                    problems.join("; ")
+                ));
+            }
+            if plan.frem().is_some() {
+                return Err(
+                    "a state-occupancy check decodes a chain at the response effects' conditional \
+                     mode; a FREM model's decoding is not built"
+                        .into(),
+                );
+            }
+            (
+                resolve_chain(plan, r.chain.as_ref())?.members,
+                r.stratify.as_ref(),
+                None,
             )
         }
         DesignRequest::Derived(r) => {
@@ -1485,6 +1507,32 @@ fn chain_units(plan: &ExecutableModelPlan) -> Vec<ChainUnit> {
     out
 }
 
+/// The chain a state-occupancy request names, or the model's only one.
+fn resolve_chain(plan: &ExecutableModelPlan, chain: Option<&String>) -> Result<ChainUnit, String> {
+    let mut units = chain_units(plan);
+    let names = units
+        .iter()
+        .map(|u| u.id.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    match (chain, units.len()) {
+        (_, 0) => {
+            Err("the model has no hidden-Markov chain: a state-occupancy check decodes one".into())
+        }
+        (None, 1) => Ok(units.remove(0)),
+        (None, n) => Err(format!(
+            "the model has {n} hidden-Markov chains ({names}): declare `chain`"
+        )),
+        (Some(id), _) => match units.iter().position(|u| &u.id == id) {
+            Some(at) => Ok(units.remove(at)),
+            None => Err(format!(
+                "`{id}` is not a hidden-Markov chain of the model ({names}): name an endpoint \
+                 with its own chain or a shared chain"
+            )),
+        },
+    }
+}
+
 /// Each subject's decoded visits, and the subjects that could not be decoded with the reason.
 type DecodedChain = (
     BTreeMap<String, Vec<state_occupancy::Visit>>,
@@ -1679,35 +1727,7 @@ pub fn state_occupancy_vpc(
             "a VPC needs at least two simulated replicates ({replicates} given)"
         ));
     }
-    let units = chain_units(plan);
-    let unit = match (&request.chain, units.len()) {
-        (_, 0) => {
-            return Err(
-                "the model has no hidden-Markov chain: a state-occupancy check decodes one".into(),
-            )
-        }
-        (None, 1) => &units[0],
-        (None, _) => {
-            return Err(format!(
-                "the model has {} hidden-Markov chains ({}): declare `chain`",
-                units.len(),
-                units
-                    .iter()
-                    .map(|u| u.id.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ))
-        }
-        (Some(id), _) => {
-            units.iter().find(|u| &u.id == id).ok_or_else(|| {
-                format!(
-                "`{id}` is not a hidden-Markov chain of the model ({}): name an endpoint with its \
-                 own chain or a shared chain",
-                units.iter().map(|u| u.id.as_str()).collect::<Vec<_>>().join(", ")
-            )
-            })?
-        }
-    };
+    let unit = &resolve_chain(plan, request.chain.as_ref())?;
     let first_endpoint = plan.endpoints[0].id.0.clone();
     let (observed, failed) = decode_chain(plan, sources.population, policy, unit, request.decoding);
     if let Some((subject, reason)) = failed.first() {
@@ -1779,14 +1799,16 @@ pub fn state_occupancy_vpc(
                         drawn.get(&(rep, visit.subject.clone(), *row, endpoint.clone()))
                     });
                     if let Some(state) = state {
-                        let at = unit.states.iter().position(|s| *s == state.0).ok_or_else(
-                            || {
-                                format!(
+                        let at =
+                            unit.states
+                                .iter()
+                                .position(|s| *s == state.0)
+                                .ok_or_else(|| {
+                                    format!(
                                     "the simulation drew a state `{}` the chain does not declare",
                                     state.0
                                 )
-                            },
-                        )?;
+                                })?;
                         let mut o = vec![0.0; unit.states.len()];
                         o[at] = 1.0;
                         *slot = ReplicateVisit::Present(o);

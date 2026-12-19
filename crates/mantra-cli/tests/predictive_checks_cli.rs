@@ -1482,7 +1482,7 @@ fn a_state_occupancy_check_decodes_the_records_and_each_replicate_as_declared() 
     {
         for (s, share) in bin["shares"].as_array().unwrap().iter().enumerate() {
             assert!(
-                close(share["observed"].as_f64().unwrap(), observed[b][s]),
+                close(share["decoded"].as_f64().unwrap(), observed[b][s]),
                 "{bin}"
             );
             let reps: Vec<f64> = replicate_shares.iter().map(|r| r[b][s]).collect();
@@ -1535,7 +1535,7 @@ fn a_state_occupancy_check_decodes_the_records_and_each_replicate_as_declared() 
     {
         for (s, share) in bin["shares"].as_array().unwrap().iter().enumerate() {
             assert!(
-                close(share["observed"].as_f64().unwrap(), observed[b][s]),
+                close(share["decoded"].as_f64().unwrap(), observed[b][s]),
                 "{bin}"
             );
             let reps: Vec<f64> = (0..10)

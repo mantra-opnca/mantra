@@ -119,6 +119,13 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
         ],
     ),
     (
+        "state-occupancy-vpc-request",
+        &[
+            ("vpc", "request"),
+            ("project starter-plotset", "vpc_request"),
+        ],
+    ),
+    (
         "derived-metric-vpc-request",
         &[
             ("vpc", "request"),
@@ -437,6 +444,13 @@ pub(crate) fn attach(entry: &mut Entry) {
         "survival-vpc-request" => vpc_family(entry, |v| {
             Ok(DesignOwned::Survival(serde_json::from_value(v.clone())?))
         }),
+        "state-occupancy-vpc-request" => {
+            vpc_family(entry, |v| {
+                Ok(DesignOwned::StateOccupancy(serde_json::from_value(v.clone())?))
+            });
+            // It names a chain, not an endpoint.
+            entry.hints = Hints::default();
+        }
         "derived-metric-vpc-request" => {
             vpc_family(entry, |v| {
                 Ok(DesignOwned::Derived(serde_json::from_value(v.clone())?))
@@ -757,6 +771,7 @@ enum DesignOwned {
     Categorical(check::categorical::CategoricalVpcRequest),
     Survival(check::survival::SurvivalVpcRequest),
     Derived(check::derived::DerivedMetricVpcRequest),
+    StateOccupancy(check::state_occupancy::StateOccupancyVpcRequest),
 }
 
 impl DesignOwned {
@@ -766,6 +781,7 @@ impl DesignOwned {
             Self::Categorical(r) => r.problems(),
             Self::Survival(r) => r.problems(),
             Self::Derived(r) => r.problems(),
+            Self::StateOccupancy(r) => r.problems(),
         }
     }
 
@@ -775,6 +791,7 @@ impl DesignOwned {
             Self::Categorical(r) => DesignRequest::Categorical(r),
             Self::Survival(r) => DesignRequest::Survival(r),
             Self::Derived(r) => DesignRequest::Derived(r),
+            Self::StateOccupancy(r) => DesignRequest::StateOccupancy(r),
         }
     }
 }

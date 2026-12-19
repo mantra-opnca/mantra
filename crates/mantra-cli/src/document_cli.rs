@@ -1540,14 +1540,15 @@ mod tests {
             .collect();
         assert_eq!(
             keys.len(),
-            4,
-            "expected the four VPC request families, found {keys:?}"
+            5,
+            "expected the five VPC request families, found {keys:?}"
         );
         for key in [
             "vpc-request",
             "categorical-vpc-request",
             "survival-vpc-request",
             "derived-metric-vpc-request",
+            "state-occupancy-vpc-request",
         ] {
             assert!(keys.contains(&key));
         }
@@ -1556,12 +1557,13 @@ mod tests {
     /// The contracts the issue's workflows author (#384): every field they reach is described,
     /// by the owning type's doc comments. The coverage matrix reports every other contract's
     /// share.
-    pub(crate) const DESCRIBED: [&str; 9] = [
+    pub(crate) const DESCRIBED: [&str; 10] = [
         "data-binding",
         "vpc-request",
         "categorical-vpc-request",
         "survival-vpc-request",
         "derived-metric-vpc-request",
+        "state-occupancy-vpc-request",
         "plot-spec",
         "plot-theme",
         "plotset",

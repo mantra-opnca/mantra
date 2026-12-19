@@ -14,7 +14,9 @@ use crate::{
     FacetVariable, Figure, Geom, IntervalDefinition, Layer, Mapping, Qualification, Scale,
     SeriesRole, StatRecord, StepDirection,
 };
-use mantra_predictive_check::categorical::{CategoricalStatistic, CategoricalVpcSummary};
+use mantra_predictive_check::categorical::{
+    CategoricalStatistic, CategoricalVpcSummary, CategoryProportion,
+};
 use mantra_predictive_check::survival::SurvivalVpcSummary;
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -144,7 +146,18 @@ pub fn state_occupancy_figure(
                         x: b.x,
                         records: b.visits,
                         observed_counts: Vec::new(),
-                        proportions: b.shares.clone(),
+                        proportions: b
+                            .shares
+                            .iter()
+                            .map(|share| CategoryProportion {
+                                category: share.state.clone(),
+                                observed: share.decoded,
+                                median: share.median,
+                                lower: share.lower,
+                                upper: share.upper,
+                                defined_replicates: share.defined_replicates,
+                            })
+                            .collect(),
                         simulated_expected: b.simulated_expected,
                         simulated_absent: b.simulated_absent,
                     })
@@ -164,8 +177,29 @@ pub fn state_occupancy_figure(
     figure.y = unit_scale("Share of visits in the state");
     builder::stamp(&mut figure, "state_occupancy_vpc");
     figure.analysis = Some("state_occupancy_vpc".into());
+    // The states are inferred, never observed: each side is named for what it is.
+    let replicate_side = match summary.request.comparison {
+        mantra_predictive_check::state_occupancy::OccupancyComparison::DecodedReplicates => {
+            "decoded, each replicate"
+        }
+        mantra_predictive_check::state_occupancy::OccupancyComparison::DrawnPaths => {
+            "drawn, each replicate"
+        }
+    };
+    // Panels are the chain's states, not its endpoint.
+    if let Some(mantra_plot_spec::Facet::Wrap { variables, .. }) = &mut figure.facet {
+        for variable in variables.iter_mut().filter(|v| v.column == "category") {
+            variable.label = "decoded state".into();
+        }
+    }
+    for note in &mut figure.notes {
+        *note = note.replace("observed proportion", "decoded share");
+    }
     for layer in &mut figure.layers {
-        layer.name = layer.name.replace("proportion", "share of visits");
+        layer.name = layer
+            .name
+            .replace("observed proportion", "decoded from the data")
+            .replace("simulated proportion", replicate_side);
         layer.stat.transform = "state_occupancy_vpc".into();
         if let Some(interval) = &mut layer.interval {
             interval.description = interval

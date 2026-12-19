@@ -1,5 +1,48 @@
 {
   "$defs": {
+    "AtomFraction": {
+      "additionalProperties": false,
+      "description": "The fraction of a bin's records at one point mass of a `mixed_likelihood` with a continuous\ncomponent (issue #405), on the original scale: observed, and the replicates' median and\ninterval. A continuous component puts no mass at a point, so a value at the atom is the atom's.",
+      "properties": {
+        "atom": {
+          "description": "The point mass's value.",
+          "format": "double",
+          "type": "number"
+        },
+        "observed": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "simulated_lower": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "simulated_median": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "simulated_upper": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "atom"
+      ],
+      "type": "object"
+    },
     "Bandwidth": {
       "oneOf": [
         {
@@ -328,6 +371,43 @@
       ],
       "type": "object"
     },
+    "ContinuousCovariateCheck": {
+      "additionalProperties": false,
+      "description": "A continuous FREM covariate's quantiles over subjects, in the model's declared unit.",
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "missing_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observed_subjects": {
+          "description": "Subjects with a recorded value; those without one are missing, never imputed.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "quantiles": {
+          "items": {
+            "$ref": "#/$defs/CovariateQuantile"
+          },
+          "type": "array"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "covariate",
+        "unit",
+        "observed_subjects",
+        "missing_subjects",
+        "quantiles"
+      ],
+      "type": "object"
+    },
     "Correction": {
       "oneOf": [
         {
@@ -456,6 +536,48 @@
           "type": "object"
         }
       ]
+    },
+    "CovariateQuantile": {
+      "additionalProperties": false,
+      "description": "One quantile over subjects of a FREM covariate: observed, and the replicates' median and\ninterval of the same quantile.",
+      "properties": {
+        "observed": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "probability": {
+          "format": "double",
+          "type": "number"
+        },
+        "simulated_lower": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "simulated_median": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "simulated_upper": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "probability"
+      ],
+      "type": "object"
     },
     "CrossingDirection": {
       "enum": [
@@ -955,6 +1077,50 @@
       ],
       "type": "object"
     },
+    "FremCheck": {
+      "additionalProperties": false,
+      "description": "What a check of a FREM model says of its experiment and, in the joint experiment, of the\ncovariates the replicates drew.",
+      "properties": {
+        "continuous": {
+          "items": {
+            "$ref": "#/$defs/ContinuousCovariateCheck"
+          },
+          "type": "array"
+        },
+        "experiment": {
+          "$ref": "#/$defs/FremSimulationExperiment"
+        },
+        "experiment_description": {
+          "type": "string"
+        },
+        "levels": {
+          "items": {
+            "$ref": "#/$defs/LevelCovariateCheck"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "experiment",
+        "experiment_description"
+      ],
+      "type": "object"
+    },
+    "FremSimulationExperiment": {
+      "description": "Which experiment a FREM simulation runs (issue #212). Neither is a default: the two answer\ndifferent questions, and a report always says which it is.",
+      "oneOf": [
+        {
+          "const": "joint",
+          "description": "The joint model: each subject's response effects and covariate coordinates drawn\ntogether, `w ~ N(0, I)`, `eta = Lee w`, `z = mu + Lze w + Lzz u`, `c = h^-1(z)`; the\ncovariates the events record are not read, and the drawn ones are reported.",
+          "type": "string"
+        },
+        {
+          "const": "conditional_on_recorded_covariates",
+          "description": "The response model given each subject's recorded covariates: `eta | z_O`, the Gaussian\nconditional `N(B_O (z_O - mu_O), V_O)` of the joint block (`w` from its posterior given\n`z_O`), a subject with every covariate missing drawing from the marginal `N(0, Omega)`.",
+          "type": "string"
+        }
+      ]
+    },
     "IncidencePoint": {
       "additionalProperties": false,
       "description": "One cause at one time: the observed cumulative incidence and the replicates' median and\ninterval.",
@@ -1188,6 +1354,79 @@
           "type": "string"
         }
       ]
+    },
+    "LevelCovariateCheck": {
+      "additionalProperties": false,
+      "description": "An ordinal or categorical FREM covariate's level shares.",
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "levels": {
+          "items": {
+            "$ref": "#/$defs/LevelShare"
+          },
+          "type": "array"
+        },
+        "missing_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observed_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "covariate",
+        "observed_subjects",
+        "missing_subjects",
+        "levels"
+      ],
+      "type": "object"
+    },
+    "LevelShare": {
+      "additionalProperties": false,
+      "description": "One level's share of subjects: observed (of the subjects with a recorded level), and the\nreplicates' median and interval.",
+      "properties": {
+        "level": {
+          "type": "string"
+        },
+        "observed": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "simulated_lower": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "simulated_median": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "simulated_upper": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "level"
+      ],
+      "type": "object"
     },
     "MetricSpec": {
       "description": "The primitive metric kinds (issues #64, #255, #237). Convenience aliases (`auc`, `cmax`,\n`tmax`, `cmin`, `trough`, `nadir`, ...) belong in a CLI/R layer above this type; the report\nretains only the primitive definition. Terminal-slope extrapolation is absent: the integral to\ninfinity is certified from the kernel's own linear generator or not given at all.",
@@ -2630,6 +2869,119 @@
       },
       "type": "object"
     },
+    "ReferencePrediction": {
+      "description": "A declared population prediction of a corrected check (issue #405).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every subject-level random effect at zero: PRED of a single-level plan, declared.",
+          "properties": {
+            "kind": {
+              "const": "typical",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Every random effect at zero at every level (subject, occasion, period, group), the doses\nas recorded: the plan's own simulation with no effect and no residual drawn.",
+          "properties": {
+            "kind": {
+              "const": "all_effects_zero",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "[`Self::AllEffectsZero`] on a plan with model-triggered events: the doses its rules\ngenerate on the typical trajectory, which are not the doses of any observed subject.",
+          "properties": {
+            "kind": {
+              "const": "typical_with_model_events",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A population mixture's class `class`, every random effect at zero.",
+          "properties": {
+            "class": {
+              "description": "The class, by its declared id.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "mixture_class",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "class"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Each class's prediction at zero random effects, weighted by the class weights.",
+          "properties": {
+            "kind": {
+              "const": "mixture_expected",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A hidden-Markov endpoint's mean emission in state `state`, every random effect at zero.",
+          "properties": {
+            "kind": {
+              "const": "hidden_state",
+              "type": "string"
+            },
+            "state": {
+              "description": "The state, by its declared id.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "state"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A hidden-Markov endpoint's mean emission averaged over the chain's state probabilities at\nthe visit with no record read (its initial distribution carried forward by its\ntransitions), every random effect at zero.",
+          "properties": {
+            "kind": {
+              "const": "chain_marginal",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ReferenceSpec": {
       "description": "A per-realisation reference value, always explicit: a baseline is never inferred from an\nendpoint name or from data order.",
       "oneOf": [
@@ -3452,6 +3804,13 @@
     "VpcBin": {
       "additionalProperties": false,
       "properties": {
+        "atom_fractions": {
+          "description": "Each point mass's fraction, where the endpoint is a mixture with a continuous component.",
+          "items": {
+            "$ref": "#/$defs/AtomFraction"
+          },
+          "type": "array"
+        },
         "censored_fraction": {
           "anyOf": [
             {
@@ -3594,7 +3953,7 @@
         },
         "correction": {
           "$ref": "#/$defs/Correction",
-          "description": "`none`, prediction correction or reference correction. A correction reads population\npredictions, so it is refused on occasion, group, mixture and model-events plans."
+          "description": "`none`, prediction correction or reference correction. A correction reads population\npredictions (PRED): the prediction with every subject-level random effect at zero, unless\n`reference_prediction` declares another."
         },
         "design_assumptions": {
           "description": "What the simulations assume of dosing, sampling and dropout, printed on the figure\n(Hughes, Bergstrand & Keizer 2026: an adaptive design can make a correct model look wrong).",
@@ -3633,6 +3992,17 @@
             "type": "number"
           },
           "type": "array"
+        },
+        "reference_prediction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferencePrediction"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The population prediction a corrected check reads, declared where the plan gives PRED more\nthan one meaning (issue #405; `docs/vpc.md`, \"Reference predictions\"): occasion, group,\nmixture, model-event and hidden-Markov plans. Absent, PRED is the prediction with every\nsubject-level random effect at zero, defined on a single-level plan with none of those."
         },
         "schema_version": {
           "description": "Always `mantra.vpc-request/v1alpha1`.",
@@ -3758,6 +4128,17 @@
             "$ref": "#/$defs/ExcludedRecord"
           },
           "type": "array"
+        },
+        "frem": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FremCheck"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A FREM model's experiment and, in the joint experiment, its drawn covariates checked as\ntheir own variables (issue #405)."
         },
         "kind": {
           "description": "`vpc`, `pcvpc` or `rcvpc`: a corrected check is never named an ordinary one.",
@@ -3887,6 +4268,17 @@
     "follow_up_ended": {
       "$ref": "#/$defs/FollowUpEnded",
       "description": "Subjects (subject-replicates on the simulated side) whose follow-up a terminal event ended\nbefore a later visit."
+    },
+    "frem": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FremCheck"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A FREM model's experiment and, in the joint experiment, its drawn covariates checked as\ntheir own variables (issue #405)."
     },
     "metrics": {
       "description": "Every metric's results by status: the denominators.",

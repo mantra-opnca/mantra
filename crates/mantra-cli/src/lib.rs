@@ -1676,7 +1676,10 @@ enum Command {
     /// says which check: `mantra.vpc-request/v1alpha1` (percentiles of a continuous endpoint,
     /// binned or binless, stratified, prediction- or reference-corrected),
     /// `mantra.categorical-vpc-request/v1alpha1` (the proportion in each category of a discrete
-    /// endpoint) or `mantra.survival-vpc-request/v1alpha1` (Kaplan-Meier curves of event times).
+    /// endpoint), `mantra.survival-vpc-request/v1alpha1` (Kaplan-Meier curves of event times),
+    /// `mantra.derived-metric-vpc-request/v1alpha1` (metrics derived from each subject's records)
+    /// or `mantra.state-occupancy-vpc-request/v1alpha1` (a hidden-Markov chain's decoded states,
+    /// against each replicate's decoded or drawn states).
     /// Reads artifacts only: make the simulation with `mantra simulate MODEL EVENTS --fit FIT
     /// --replicates N --seed S`. Draw it with `mantra plot vpc`.
     Vpc {
@@ -3394,7 +3397,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 130] = [
+        let cases: [(&str, &[&str]); 131] = [
             (
                 "model-package.schema.json",
                 &[
@@ -3942,6 +3945,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "categorical-vpc-summary.schema.json",
                 &["validation/vpc/reports/summaries/categorical_counts_stratified.json"],
+            ),
+            (
+                "state-occupancy-vpc-request.schema.json",
+                &["validation/vpc/fixtures/requests/state_occupancy.json"],
             ),
             (
                 "survival-vpc-request.schema.json",
