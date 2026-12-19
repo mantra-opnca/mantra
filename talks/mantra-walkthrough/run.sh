@@ -68,6 +68,11 @@ I=inputs/p2; P2=run/p2; E2=$I/population.events.json; B=$I/base.model.json
 
 # Base fit, then a score screen at it (no refits)
 q fit $B $E2 --bundle $P2/base --max-iterations 300
+
+# The NONMEM-style route on the same study: ITS, then importance EM with proposals at each mode
+# (IMPMAP-like), then LaplaceContinuous, as one pipeline. Part 1's study is not used: ITS refuses
+# censored records by name (issue #440).
+q fit-pipeline $B $E2 inputs/pipeline.request.json --bundle $P2/pipeline
 q screen-covariates $B $E2 --fit-result $P2/base/estimates.json --request $I/screen-request.json \
   --output $P2/screen.json
 
@@ -120,8 +125,10 @@ done
 # Compare base and final, and record the decision
 "$M" project compare --project $PR base final --name base-vs-final > $P2/compare.json
 CMP=$("${PY[@]}" -c "import json;print(json.load(open('$P2/compare.json'))['comparison_id'])")
+DROP=$("${PY[@]}" -c "import json;o=lambda f:json.load(open(f))['objective'];\
+print(f\"{o('$P2/base/estimates.json')-o('$P2/final/estimates.json'):.1f}\")")
 "$M" project decide --project $PR --comparison "$CMP" --select final --name covariate-model \
-  --criterion "commensurate comparison; objective drop 55.3 for 3 parameters" \
+  --criterion "commensurate comparison; objective drop $DROP for 3 parameters" \
   --rationale "COSSAC selected CL~WT, V~WT and CL~SEX; PostRe and FREM agree on direction and size; \
 matched VPC improves in every WT stratum" > $P2/decide.json
 

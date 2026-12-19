@@ -23,5 +23,5 @@ components (1)
     clearance = CL_i
     volume = V_i
 endpoints (1)
-  DV: PK central_concentration — combined_normal(sigma_add=SIGMA_ADD, sigma_prop=SIGMA_PROP)
+  DV: PK central_concentration — combined_normal(sigma_add = SIGMA_ADD, sigma_prop = SIGMA_PROP)
 ```

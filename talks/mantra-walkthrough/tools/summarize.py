@@ -59,12 +59,15 @@ def part1():
     review = read(P1 / "review.json")
     endpoint = review["endpoints"][0]
     ev = review["data"]["evaluation"]
-    lines = [f"DV: {endpoint['definition']}"]
-    for r in endpoint["residual_parameters"]:
-        lines.append(f"  {r['parameter']} = {r['value']} {r['unit']}  (read as {r['scale'].replace('_', ' ')})")
+    law = endpoint["law"]
+    lines = [f"{endpoint['id']}: " + "; ".join(law["lines"])]
+    for r in law["parameters"]:
+        lines.append(f"  {r['parameter']} = {r['value']} {r['unit']}  (read as {r['meaning'].replace('_', ' ')})")
     for block in review["random_effects"]:
         for e in block["effects"]:
-            lines.append(f"{e['id']}: variance {e['variance']}, SD {e['sd']:.3f}, enters {', '.join(e['read_by'])}")
+            enters = [r["consumer"].removeprefix("individual ") for r in e["readers"]["readers"]
+                      if r["section"] == "individual_parameters"]
+            lines.append(f"{e['id']}: variance {e['variance']}, SD {e['sd']:.3f}, enters {', '.join(enters)}")
     states = ", ".join(f"{k} {v}" for k, v in ev["records_by_state"].items() if v)
     lines.append(f"evaluated at eta = 0 on {ev['records']} records: {states}")
     lines.append("unit boundary: " + review["data"]["unit_boundary"]["state"] + "; "
@@ -138,6 +141,8 @@ def part2():
         f"{search['fits']} structures fitted (base included), {search['failed_fits']} failed",
         f"stop: {search['stop']}"]))
 
+    pipeline(read(P2 / "pipeline" / "pipeline-result.json"), read(P2 / "base" / "estimates.json"))
+
     base = read(P2 / "base" / "estimates.json")
     final = read(P2 / "final" / "estimates.json")
     est = {p["id"]: p["value"] for p in final["model"]["parameters"]}
@@ -188,6 +193,34 @@ def part2():
     dosing(read(P2 / "dosing.json"), read(P2 / "dosing-uncertain.json"))
 
 
+def pipeline(result, direct):
+    """One row per stage: its law, how it stopped, its value under its own name, its cost, and its point."""
+    rows = []
+    for st in result["stages"]:
+        out = st["outcome"]
+        if out["kind"] != "ran":
+            rows.append([f"`{st['stage_id']}`", out["kind"], "–", "–", "–", "–", "–", "–"])
+            continue
+        h, body = out["result"]["header"], out["result"]["payload"]["result"]
+        value = f"{h['standing']['objective']:.2f}"
+        if "objective_standard_error" in body:
+            value += f" ± {body['objective_standard_error']:.2f} (MC SE)"
+        if body.get("evaluator") and body["evaluator"] != h["objective_name"]:
+            value += f", read as {body['evaluator']}"
+        par = {q["id"]: q["value"] for q in h["model"]["parameters"]}
+        rows.append([f"`{st['stage_id']}`", f"`{h['objective_name']}`", h["terminal_reason"].replace("_", " "),
+                     value, h["cost"]["iterations"], f"{h['cost']['wall_seconds']:.1f} s",
+                     f"{par['CL']:.3f} / {par['V']:.2f} / {par['Ka']:.3f}",
+                     "yes" if result.get("authoritative_stage") == st["stage_id"] else "no"])
+    par = {q["id"]: q["value"] for q in direct["model"]["parameters"]}
+    rows.append(["direct `fit`", "`LaplaceContinuous`", "converged" if direct["converged"] else "not converged",
+                 f"{direct['objective']:.2f}", len(direct["iterations"]), "–",
+                 f"{par['CL']:.3f} / {par['V']:.2f} / {par['Ka']:.3f}", "–"])
+    write("p2-pipeline.md", table(
+        ["stage", "law", "stop", "objective under the stage law", "iterations", "wall", "CL / V / Ka", "authoritative"],
+        rows, ["l", "l", "l", "l", "r", "r", "r", "c"]))
+
+
 def dosing(point, uncertain):
     """One row per weight band: the dose at the estimates, over parameter draws, and per draw."""
     decision = point["request"]["decisions"][0]
@@ -211,16 +244,16 @@ def dosing(point, uncertain):
         spread = ", ".join(f"{d:g} mg {100 * n / len(worlds):.0f}%" for d, n in sorted(per.items()))
         rows.append([label, sizes[band], f"**{at_point[band]:g} mg**", f"**{over_draws[band]:g} mg**", spread])
     write("p2-dosing.md", table(
-        ["weight band", "virtual subjects", "at the estimates", "expected over draws",
-         f"each draw's own best ({len(worlds)} draws)"], rows, ["l", "r", "r", "r", "l"]))
+        ["weight band", "virtual individuals", "at the estimates", "expected over draws",
+         f"best dose by draw ({len(worlds)} draws)"], rows, ["l", "r", "r", "r", "l"]))
     same = sum(1 for w in worlds if w["selected"]["dose"] == over_draws)
     write("p2-dosing-notes.md", "\n".join([
         f"RMSE of log(AUC/target): {crit_point['value']:.3f} at the estimates; "
         f"{crit_draws['value']:.3f} averaged over {re['evaluated_worlds']} parameter draws "
         f"({re['failed_worlds']} failed).",
         "",
-        f"The whole table is each draw's own best in {same} of {len(worlds)} draws. Mean regret of the chosen table "
-        f"against each draw's own best: {re['regret']['mean']:.4f} (worst {re['regret']['maximum']:.4f}).",
+        f"The chosen table is also the best table in {same} of {len(worlds)} draws. Mean regret of the chosen table "
+        f"against the best table in each draw: {re['regret']['mean']:.4f} (worst {re['regret']['maximum']:.4f}).",
     ]))
 
 

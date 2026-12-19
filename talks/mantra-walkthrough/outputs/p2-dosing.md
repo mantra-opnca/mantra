@@ -1,4 +1,4 @@
-| weight band | virtual subjects | at the estimates | expected over draws | each draw's own best (50 draws) |
+| weight band | virtual individuals | at the estimates | expected over draws | best dose by draw (50 draws) |
 |:---|---:|---:|---:|:---|
 | < 55 kg | 18 | **80 mg** | **80 mg** | 80 mg 64%, 100 mg 36% |
 | 55–70 kg | 28 | **100 mg** | **100 mg** | 100 mg 100% |

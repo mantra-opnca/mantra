@@ -1,63 +1,108 @@
 /*-- scss:defaults --*/
+// Palette shared with the announcement film (output/mantra-announcement/src/theme.ts):
+// near-black, warm white, one amber accent, a cool blue for links and diagrams.
+$film-bg: #0b0d10;
+$film-ink: #ece7dd;
+$film-dim: #8a9099;
+$film-accent: #e8a652;
+$film-accent-ink: #a8691c;   // the amber darkened to read on white
+$film-cool: #2f7cc4;
+
 $body-bg: #ffffff;
 $body-color: #1d2433;
-$link-color: #0b6e99;
-$presentation-heading-color: #12263f;
+$link-color: $film-cool;
+$presentation-heading-color: #12161c;
 $presentation-heading-font-weight: 650;
 $presentation-font-size-root: 36px;
 $presentation-h2-font-size: 1.45em;
 $presentation-h3-font-size: 1.1em;
 $code-block-font-size: 0.62em;
-$font-family-sans-serif: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+$font-family-sans-serif: "Helvetica Neue", "Inter", Helvetica, Arial, sans-serif;
 $font-family-monospace: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
 
 /*-- scss:rules --*/
 .reveal h2 {
-  border-bottom: 3px solid #0b6e99;
+  border-bottom: 3px solid $film-accent;
   padding-bottom: 0.15em;
   margin-bottom: 0.5em;
+  letter-spacing: -0.01em;
 }
-.reveal .slide-number { color: #7a8599; }
+.reveal .slide-number { color: #7a8599; background: transparent; }
 .reveal table { font-size: 0.8em; }
-.reveal table th { background: #eef3f8; }
+.reveal table th { background: #f4efe6; }
 .reveal table td, .reveal table th { padding: 0.22em 0.5em; }
 .reveal .slides section.smaller { font-size: 0.82em; }
 .reveal .slides section.smaller table { font-size: 0.82em; }
 .reveal table code { font-size: 0.9em; }
 .reveal pre code { max-height: 640px; }
 .reveal .kicker {
-  color: #0b6e99; font-size: 0.6em; text-transform: uppercase;
+  color: $film-accent-ink; font-size: 0.6em; text-transform: uppercase;
   letter-spacing: 0.12em; font-weight: 600;
 }
 .reveal .note {
-  font-size: 0.6em; color: #5c677d; border-left: 4px solid #c9d3e0;
+  font-size: 0.6em; color: #5c677d; border-left: 4px solid $film-accent;
   padding-left: 0.6em; margin-top: 0.6em;
 }
 .reveal .tag {
-  display: inline-block; font-size: 0.55em; padding: 0.05em 0.45em;
+  display: inline-block; font-size: 0.68em; padding: 0.08em 0.5em;
   border-radius: 0.3em; font-weight: 600; vertical-align: middle;
 }
 .reveal .tag.prod { background: #dff3e4; color: #1b6b34; }
 .reveal .tag.opt  { background: #e3eefb; color: #1b4f8c; }
 .reveal .tag.ref  { background: #fff1d6; color: #8a5a00; }
 .reveal .tag.res  { background: #f4e3f7; color: #6d2a7c; }
+.reveal .tag.exp  { background: #fff1d6; color: #8a5a00; }
 .reveal .callout { font-size: 0.75em; }
-.reveal section.section-title h1 { color: #0b6e99; }
 .reveal .figcap { font-size: 0.5em; color: #5c677d; }
 .reveal .box {
-  border: 1px solid #c9d3e0; border-radius: 8px; padding: 0.4em 0.7em;
-  background: #f7f9fc; font-size: 0.75em;
+  border: 1px solid #d9d2c5; border-radius: 8px; padding: 0.4em 0.7em;
+  background: #faf8f4; font-size: 0.75em;
+}
+
+/* Dark bookends: the title, section and closing slides take the film's look. */
+.reveal .slides section.section-title h1,
+.reveal .slides section.dark h1,
+.reveal .slides section.dark h2 { color: $film-ink; border: none; }
+.reveal .slides section.section-title h1 { font-weight: 600; letter-spacing: -0.015em; }
+.reveal .slides section.section-title h1::before {
+  content: ""; display: block; width: 2.2em; height: 4px; background: $film-accent; margin-bottom: 0.45em;
+}
+.reveal .slides section.dark { color: $film-ink; }
+.reveal .slides section.dark .note { color: $film-dim; border-left-color: $film-accent; }
+.reveal .slides section.dark code { color: $film-ink; background: transparent; }
+.reveal .slides section.dark pre code { background: #14181e; }
+.reveal .wordmark {
+  color: $film-ink; font-weight: 700; letter-spacing: 0.42em; font-size: 0.62em;
+}
+.reveal .tagline { color: $film-ink; font-size: 2.1em; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+.reveal .tagline-sub { color: $film-dim; font-size: 0.95em; letter-spacing: 0.02em; margin-top: 0.4em; }
+.reveal .accent { color: $film-accent; }
+
+/* The generated title slide */
+.reveal #title-slide { text-align: left; }
+.reveal #title-slide .title {
+  color: $film-ink; font-size: 0.72em; font-weight: 700; letter-spacing: 0.42em; margin-bottom: 1.4em;
+}
+.reveal #title-slide .subtitle {
+  color: $film-ink; font-size: 1.3em; font-weight: 600; line-height: 1.15; letter-spacing: -0.015em;
+  max-width: 44%;
+}
+.reveal #title-slide .subtitle::after {
+  content: ""; display: block; width: 2.2em; height: 4px; background: $film-accent; margin-top: 0.6em;
 }
 
 /* the artifact diagram on "The portable model package" */
 .reveal .flow { display: grid; grid-template-columns: 1.15fr 0.25fr 1fr 0.25fr 0.9fr; align-items: center;
   gap: 0; font-size: 0.6em; margin-top: 0.3em; }
 .reveal .flow .col { display: flex; flex-direction: column; gap: 0.45em; }
-.reveal .flow .card { border: 2px solid #9fb3c8; border-radius: 10px; padding: 0.35em 0.6em; background: #f7f9fc; line-height: 1.25; }
-.reveal .flow .card b { color: #12263f; }
-.reveal .flow .card.model { border-color: #0b6e99; background: #e6f2f8; }
+.reveal .flow .card { border: 2px solid #b9c3cf; border-radius: 10px; padding: 0.35em 0.6em; background: #f7f9fc; line-height: 1.25; }
+.reveal .flow .card b { color: #12161c; }
+.reveal .flow .card.model { border-color: $film-cool; background: #e8f1fa; }
 .reveal .flow .card.side { border-style: dashed; }
-.reveal .flow .plan { border: 3px solid #0b6e99; border-radius: 999px; padding: 0.9em 0.8em; text-align: center;
-  background: #0b6e99; color: white; font-weight: 600; }
-.reveal .flow .arrow { text-align: center; color: #0b6e99; font-size: 2em; }
-.reveal .flow .out { border-left: 5px solid #0b6e99; padding: 0.15em 0.5em; background: #f7f9fc; }
+.reveal .flow .plan { border: 3px solid $film-bg; border-radius: 999px; padding: 0.9em 0.8em; text-align: center;
+  background: $film-bg; color: $film-ink; font-weight: 600; box-shadow: inset 0 -4px 0 $film-accent; }
+.reveal .flow .arrow { text-align: center; color: $film-accent-ink; font-size: 2em; }
+.reveal .flow .out { border-left: 5px solid $film-accent; padding: 0.15em 0.5em; background: #faf8f4; }
+.reveal #title-slide .subtitle .acr {
+  display: block; color: #8a9099; font-size: 0.42em; font-weight: 400; letter-spacing: 0.02em; margin-top: 0.7em;
+}

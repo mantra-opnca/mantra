@@ -1,6 +1,11 @@
 ---
-title: "MANTRA in practice"
-subtitle: "A typical analysis from CSV to VPC,<br>then a harder one: from covariates to a dose for each weight band"
+title: "MANTRA"
+subtitle: "MANTRA in practice<br><span class='acr'>A typical analysis from CSV to VPC, then a harder one: from covariates to a dose for each weight band</span>"
+title-slide-attributes:
+  data-background-color: "#14171c"
+  data-background-image: ../mantra-overview/figures/hero-surface.png
+  data-background-size: "50%"
+  data-background-position: "right 3% center"
 format:
   revealjs:
     theme: [default, theme.scss]
@@ -18,7 +23,7 @@ format:
     toc: false
     include-in-header:
       text: |
-        <meta name="claude:search" content="A walkthrough deck showing MANTRA, a Rust population PK/NLME runtime, at work. Part 1 takes a 45-subject oral study from a NONMEM-style CSV through data binding, model authoring, a LaplaceContinuous fit, diagnostics, parameter uncertainty and a prediction-corrected VPC. Part 2 takes an 80-subject study with weight and sex through a score screen, a COSSAC search, PostRe and FREM, a refit, a recorded project comparison and decision, and a weight-banded dose choice under parameter uncertainty. Every number and figure comes from a script in the talk folder.">
+        <meta name="claude:search" content="A walkthrough deck showing MANTRA, a Rust population PK/NLME runtime, at work. Part 1 takes a study of 45 individuals from a NONMEM-style CSV through data binding, model authoring, a LaplaceContinuous fit, diagnostics, parameter uncertainty and a prediction-corrected VPC. Part 2 takes a study of 80 individuals with weight and sex through a score screen, a COSSAC search, PostRe and FREM, a refit, a recorded project comparison and decision, and a weight-banded dose choice under parameter uncertainty. Every number and figure comes from a script in the talk folder.">
 execute:
   echo: false
 ---
@@ -32,7 +37,7 @@ execute:
 
 One oral study, from the CSV a pharmacometrician already has to a prediction-corrected VPC:
 
-bind the data → write the model → check it → fit → uncertainty → diagnostics → VPC
+bind the data → write the model → check it → fit → uncertainty → diagnostics → VPC, then the same fit as chained ITS → IMPMAP → Laplace stages
 :::
 :::
 ::: {.column width="4%"}
@@ -41,7 +46,7 @@ bind the data → write the model → check it → fit → uncertainty → diagn
 ::: {.box}
 **Part 2. A harder problem**
 
-"Which covariates, and so which dose for whom?", kept in one project:
+"Which covariates, and so which dose for whom?", recorded in one project:
 
 screen → search → three estimates of the same effects → refit → compare and decide → a dose per weight band, with and without parameter uncertainty
 :::
@@ -51,21 +56,21 @@ screen → search → three estimates of the same effects → refit → compare 
 Part 2 assumes Part 1 and does not repeat it. Every command shown is the one that ran.
 
 ::: {.note}
-Every number, table and figure on these slides was written by `run.sh` in the talk's folder (under ten minutes on a laptop),
-with the `mantra` binary of this repository. Nothing on a slide is typed by hand from a result.
+Every number, table and figure on these slides was written by `run.sh` in the talk's folder (about seven minutes on a
+laptop), with the `mantra` binary of this repository. No result on a slide was typed by hand.
 For the concepts behind each step, see the overview deck (`talks/mantra-overview`).
 :::
 
-# Part 1. A typical analysis {.section-title}
+# Part 1. A typical analysis {.section-title background-color="#0b0d10"}
 
 ## The study {.smaller}
 
 ::: {.columns}
 ::: {.column width="55%"}
-- 45 subjects, one oral dose: 50, 100 or 200 mg
+- 45 individuals, one oral dose: 50, 100 or 200 mg
 - 11 samples from 0.25 to 24 h
 - body weight recorded (not used in Part 1's model)
-- LLOQ 0.05 mg/L: 22 samples below it, kept as censored records, not dropped
+- LLOQ 0.05 mg/L, with 22 samples below it, recorded as censored
 
 The data arrive as a NONMEM-style CSV:
 
@@ -119,8 +124,8 @@ The report counts every record state separately:
 {{< include outputs/p1-bind.md >}}
 
 ::: {.note}
-Censored, missing, excluded, dose and observed records are distinct states. Each source row's canonical records are kept
-in the report's lineage, and the profile and source are hashed into it.
+Censored, missing, excluded, dose and observed records are distinct states. The report's lineage lists the canonical
+records made from each source row, and the profile and source are hashed into it.
 :::
 :::
 :::
@@ -146,7 +151,7 @@ mantra model add-endpoint oral.model.json DV --component PK \
 
 ::: {.note}
 Each edit rewrites the JSON file, prints its diff and says whether the model compiles yet.
-How an effect enters (`--mapping`) and whether its spread is a variance or an SD are stated, never assumed.
+How an effect enters (`--mapping`) and whether its spread is a variance or an SD are both stated explicitly.
 :::
 :::
 ::: {.column width="48%"}
@@ -156,18 +161,18 @@ How an effect enters (`--mapping`) and whether its spread is a variance or an SD
 :::
 :::
 
-## Before fitting: what does the model say? {.smaller}
+## What the model says, before fitting {.smaller}
 
 `mantra model review oral.model.json --events study.events.json --evaluate` restates the model in the terms the compiler reads it:
 
 {{< include outputs/p1-review.md >}}
 
 `mantra evaluate-population oral.model.json study.events.json` gives the objective at the start:
-the same `LaplaceContinuous` objective the fit will minimize, with each subject's term and its parts.
+the same `LaplaceContinuous` objective the fit will minimize, with each individual's term and its parts.
 
 ::: {.note}
-The review is an audit aid, not a proof: it catches a variance written where an SD was meant, an unread covariate,
-a unit that does not match the data. It does not say the model is the right one.
+The review is an audit aid. It catches a variance written where an SD was meant, an unread covariate, or a unit that
+does not match the data, but it cannot say whether the model is the right one.
 :::
 
 ## The fit {.smaller}
@@ -182,8 +187,8 @@ mantra fit oral.model.json study.events.json --bundle fit/ \
 
 {{< include outputs/p1-fit.md >}}
 
-Defaults: the `LaplaceContinuous` objective (the Laplace approximation with exact
-derivatives, no finite differences) and the Riemannian trust-region optimizer. Each is named in the result.
+The defaults are the `LaplaceContinuous` objective (the Laplace approximation with exact
+derivatives) and the Riemannian trust-region optimizer, and the result names both.
 :::
 ::: {.column width="50%"}
 The bundle is one directory with everything needed to read or rerun the fit, each file hashed in its manifest:
@@ -204,9 +209,9 @@ mantra verify-bundle fit/
 {{< include outputs/p1-estimates.md >}}
 
 ::: {.note}
-Covariances of Omega are left out of the table, but they are in the plot. The standard errors are the inverse of the observed Laplace Hessian
-on each parameter's chart, mapped to the natural scale. The report checks the metric's spectrum before any ridge and says whether it is
-qualified.
+The table leaves out the covariances of Omega, which the plot includes. The standard errors come from the inverse of the
+observed Laplace Hessian on each parameter's chart, mapped to the natural scale. The report checks the metric's spectrum
+before any ridge and says whether it is qualified.
 :::
 :::
 ::: {.column width="60%"}
@@ -223,8 +228,8 @@ qualified.
 ![](figures/p1-obs.png){height="560px" fig-align="center"}
 
 ::: {.figcap}
-The curves are the model evaluated on a 0.1 h grid at each subject's conditional mode (individual) and at η = 0 (typical),
-not lines joining the records. The points are IPRED and PRED at the records, from the diagnostics report.
+The curves are the model evaluated on a 0.1 h grid at each individual's conditional mode (individual) and at η = 0
+(typical). The points are IPRED and PRED at the records, from the diagnostics report.
 :::
 
 ## Residuals {.smaller}
@@ -249,7 +254,7 @@ mantra plot residual-qq fit/diagnostics.json
 {{< include outputs/p1-shrinkage.md >}}
 
 ::: {.note}
-The 22 censored records have no CWRES. They are counted in each figure's notes, not dropped silently.
+The 22 censored records have no CWRES, and each figure's notes count them.
 :::
 
 ## A prediction-corrected VPC {.smaller}
@@ -279,7 +284,7 @@ Censoring is applied the same way to observed and simulated records, and failed 
 ## The same analysis from R {.smaller}
 
 The R package has one function per CLI command, generated from the same parser and run in process.
-Each one returns the command's report, and a bundle it writes is the CLI's bundle.
+Each one returns the command's report, and writes the same bundle the CLI does.
 
 ```r
 library(mantra)
@@ -293,29 +298,53 @@ mantra_vpc("oral.model.json", "study.events.json", simulation = "sim", fit = "fi
 ```
 
 ::: {.note}
-`validation/r_cli_parity` holds every R function's report and bundle to the binary's.
+`validation/r_cli_parity` checks every R function's report and bundle against the binary's.
 :::
 
 ## Part 1 in NONMEM terms {.smaller}
 
 | in a NONMEM workflow | here | the difference that matters |
 |:---|:---|:---|
-| `$INPUT`, `$DATA`, `IGNORE=` | a binding profile, `bind-data` | censored, missing, excluded and dose records stay distinct states, and the report counts them |
+| `$INPUT`, `$DATA`, `IGNORE=` | a binding profile, `bind-data` | censored, missing, excluded and dose records are distinct states, and the report counts them |
 | `$PK`, `$ERROR`, `$THETA`/`$OMEGA`/`$SIGMA` | one JSON model package, written by `mantra model` | typed and hashed, and it compiles or says exactly what is missing |
-| `$EST METHOD=COND INTER` | `fit` with `LaplaceContinuous` | the closest analogue, not the same algorithm; no compatibility is claimed |
+| `$EST METHOD=COND INTER` | `fit` with `LaplaceContinuous` | the closest analogue; the algorithms differ and no compatibility is claimed |
+| chained `$EST METHOD=ITS`, `IMPMAP`, … | `fit-pipeline` with named stages | each stage reports under the name of its law; only the last marginal fit can be authoritative |
 | `$COV` | `parameter-uncertainty.json`, written with every fit | says which matrix it inverted, on which chart, and whether that is qualified |
 | run directory, `.lst` | a bundle, `verify-bundle` | every file hashed, and the same bundle from the CLI or R |
-| PsN `vpc` | `simulate` → `vpc` → `plot vpc` | the request is a file, and failed replicates stay in the denominator |
+| PsN `vpc` | `simulate` → `vpc` → `plot vpc` | the request is a file, and failed replicates are counted in the denominator |
 
-# Part 2. From covariates to a dose for each weight band {.section-title}
+## ITS → IMPMAP → Laplace as one pipeline {.smaller}
+
+```sh
+mantra fit-pipeline base.model.json population.events.json pipeline.request.json --bundle pipeline/
+```
+
+```text
+"stages": [
+  {"id": "its",     "optimizer": "iterative-two-stage", ...},
+  {"id": "impmap",  "optimizer": "importance-em", "from": "its",
+   "config": {"importance_em": {"proposal_policy": {"kind": "mode_curvature"}, "draws": 300, ...}}},
+  {"id": "laplace", "optimizer": "rtr", "from": "impmap"}]
+```
+
+{{< include outputs/p2-pipeline.md >}}
+
+::: {.note}
+This runs on Part 2's study of 80 individuals, which has no BLQ records. On Part 1's study the ITS stage stops before
+it starts and names the censored record it cannot use (#440). Each stage starts from the estimates of the one before
+and reports under the name of its law. Only a final marginal fit that converged is authoritative. `mode_curvature`
+re-centers each individual's proposal at the mode every iteration, as IMPMAP does, though the algorithm is not NONMEM's.
+:::
+
+# Part 2. From covariates to a dose for each weight band {.section-title background-color="#0b0d10"}
 
 ## The question {.smaller}
 
-80 subjects, one oral dose of 100 mg, 7 samples each. Body weight (41–107 kg) and sex (28 of 80 male) are recorded.
+80 individuals, one oral dose of 100 mg, 7 samples each. Body weight (41–107 kg) and sex (28 of 80 male) are recorded.
 The data were simulated, so the truth is known:
 CL ∝ (WT/70)^0.75^ × 1.3 for men, V ∝ WT/70, no sex effect on V.
 
-**What do we do?**
+**The plan**
 
 ::: {.flow style="grid-template-columns: 1fr 0.15fr 1fr 0.15fr 1fr 0.15fr 1fr; font-size: 0.78em;"}
 ::: {.col}
@@ -337,7 +366,7 @@ CL ∝ (WT/70)^0.75^ × 1.3 for men, V ∝ WT/70, no sex effect on V.
 **PostRe**<br>one draw bank, no refits
 :::
 ::: {.card}
-**FREM**<br>covariates modelled jointly
+**FREM**<br>covariates modeled jointly
 :::
 :::
 ::: {.arrow}
@@ -385,8 +414,8 @@ mantra screen-covariates base.model.json population.events.json \
 Each candidate's score test is the efficient score at the base fit, against the Laplace expected information.
 That means one fit for the whole family, in under a second.
 
-It is a shortlist, not a selection. Each candidate is tested alone, against a base model that puts the whole weight
-effect into Ω. Here it passes `V~SEX`, which is not in the truth, and narrowly misses `CL~WT`, which is.
+The screen gives a shortlist. Each candidate is tested alone, against a base model that puts the whole weight effect
+into Ω. Here it passes `V~SEX`, which is not in the truth, and narrowly misses `CL~WT`, which is.
 :::
 :::
 
@@ -404,13 +433,13 @@ mantra search-covariates base.model.json population.events.json --fit-result bas
 {{< include outputs/p2-search-stop.md >}}
 :::
 ::: {.column width="55%"}
-A test on samples of each subject's conditional distribution queues candidates. The best-ranked one is refitted,
+A test on samples of each individual's conditional distribution queues candidates. The best-ranked one is refitted,
 and its change in −2 log L decides.
 :::
 :::
 
 ::: {.note}
-COSSAC as published (Ayral et al. 2021), on `LaplaceContinuous` fits. No agreement with Monolix is claimed, and the selected structure carries no post-selection p-value.
+COSSAC as published (Ayral et al. 2021), on `LaplaceContinuous` fits. No agreement with Monolix is claimed, and the selected structure has no post-selection p-value.
 :::
 
 ## The same effects, estimated three ways {.smaller}
@@ -428,17 +457,17 @@ mantra frem construct base.model.json population.events.json --request frem-cons
 ::: {.columns}
 ::: {.column width="33%"}
 ::: {.box}
-**COSSAC → refit**: four structures fitted in the search (base included), then the selected one refitted on its own.
+**COSSAC → refit**: four structures fitted in the search (base included), then the selected one refitted alone.
 :::
 :::
 ::: {.column width="33%"}
 ::: {.box}
-**PostRe full model**: every candidate at once, from 500 importance draws at the base fit. No refits: the bank and the full model together take well under a second here.
+**PostRe full model**: every candidate at once, from 500 importance draws at the base fit. Nothing is refitted, and the bank and the full model together take well under a second here.
 :::
 :::
 ::: {.column width="33%"}
 ::: {.box}
-**FREM**: weight and sex modelled as random variables jointly with η. The ratios are read from the fitted joint covariance.
+**FREM**: weight and sex modeled as random variables jointly with η. The ratios are read from the fitted joint covariance.
 :::
 :::
 :::
@@ -450,7 +479,7 @@ mantra frem construct base.model.json population.events.json --request frem-cons
 ![](figures/p2-search-effects-forest.png){height="560px"}
 
 ::: {.figcap}
-PostRe full model, 90% Wald intervals (a research estimate, marked unqualified in the notes)
+PostRe full model, 90% Wald intervals (an experimental estimate, marked unqualified in the notes)
 :::
 :::
 ::: {.column width="50%"}
@@ -464,10 +493,10 @@ FREM contrasts with 5th–95th percentiles over 300 parameter draws
 
 ::: {.note}
 Both figures were written by `mantra project starter-plotset --kind covariate-search|covariate-frem` from the runs recorded in the project.
-Anything the inputs cannot support is listed as omitted, not drawn. "DRAFT" is the figure's lifecycle state in the project.
+Anything the inputs cannot support is listed as omitted. "DRAFT" is the figure's lifecycle state in the project.
 :::
 
-## Refit the chosen structure, and check it {.smaller}
+## Refitting the chosen structure {.smaller}
 
 ::: {.columns}
 ::: {.column width="45%"}
@@ -499,7 +528,7 @@ VPC by weight band, base (left) and refit (right): the same request, events and 
 :::
 :::
 
-## Compare and decide, on the record {.smaller}
+## Comparing and deciding in the project {.smaller}
 
 ```sh
 mantra project compare --project covariates base final --name base-vs-final
@@ -510,12 +539,12 @@ mantra project decide --project covariates --comparison cmp:… --select final \
 {{< include outputs/p2-compare.md >}}
 
 ::: {.note}
-A comparison first checks that the two fits can be ranked at all: the same data cut, the same records in each state,
-the same objective and likelihood treatment, the same numerical mode. If one check fails, the ranking says so rather than
-ranking anyway. The decision freezes its universe and rationale, and nothing is removed from the project.
+A comparison first checks that the two fits can be ranked at all, with the same data cut, the same records in each
+state, the same objective and likelihood treatment and the same numerical mode. If one check fails, the ranking says so.
+The decision records its universe and rationale, and nothing is removed from the project.
 :::
 
-## Carry the estimates into the model {.smaller}
+## Moving the estimates into the model {.smaller}
 
 ```sh
 mantra project transfer --project covariates --from-attempt final --to rev:… --name final-estimates
@@ -525,10 +554,10 @@ mantra project lineage  --project covariates rev:…
 
 {{< include outputs/p2-lineage.md >}}
 
-The transfer is a new model revision `initialized_from` the final fit. The record shows every value taken, what had no place,
-and the source's convergence and audit. The dose decision that follows runs on this package, so the dose table traces back to the fit.
+The transfer is a new model revision `initialized_from` the final fit. The record shows every value taken, any value
+with no place in the model, and the source's convergence and audit. The dose decision that follows runs on this package, so the dose table traces back to the fit.
 
-## Who gets which dose? {.smaller}
+## Choosing a dose for each weight band {.smaller}
 
 ::: {.columns}
 ::: {.column width="50%"}
@@ -554,9 +583,9 @@ A decision request, separate from the model:
 ```
 :::
 ::: {.column width="50%"}
-- 120 virtual adults, 45–110 kg, half of them men, each with their own η draw
+- 120 virtual adults, 45–110 kg, half of them men, each with a separate η draw
 - one dose per weight band, chosen from the grid
-- the loss is the RMSE of log(AUC~0–24~ / 25 mg·h/L) over the band's subjects
+- the loss is the RMSE of log(AUC~0–24~ / 25 mg·h/L) over the band's individuals
 
 ```sh
 mantra design fitted.model.json virtual-population.events.json \
@@ -585,11 +614,12 @@ Read across a row: a band whose dose moves between the two columns, or whose dra
 more data or a finer grid would pay off. A band whose draws all agree is settled.
 
 ::: {.note}
-The variability between subjects is drawn once and held fixed across every candidate and every parameter draw (common random numbers),
-so a change in the selected dose reflects parameter uncertainty, not new noise. A draw that fails stays in the denominator.
+The variability between individuals is drawn once and reused for every candidate and every parameter draw (common
+random numbers), so a change in the selected dose comes from parameter uncertainty alone. A draw that fails is counted
+in the denominator.
 :::
 
-## What Part 2 did not need to leave MANTRA for {.smaller}
+## Part 2, all within MANTRA {.smaller}
 
 | step | done with |
 |:---|:---|
@@ -603,9 +633,28 @@ so a change in the selected dose reflects parameter uncertainty, not new noise. 
 | estimates into the model | `project transfer` / `extract` |
 | a dose for each weight band | `design`, at the estimates and over 50 parameter draws |
 
-Not shown: occasion effects (IOV), model-integrated bioequivalence, SAEM and NUTS, model-triggered dosing, and fitting stages run as a
-pipeline. The overview deck covers them.
+Not shown: occasion effects (IOV), model-integrated bioequivalence, SAEM and NUTS, and model-triggered dosing. The overview deck
+covers them.
 
 ::: {.note}
 Rerun everything with `./run.sh` in `talks/mantra-walkthrough`.
+:::
+
+## {.dark background-color="#14171c" background-image="../mantra-overview/figures/hero-surface.png" background-size="42%" background-position="right 4% center"}
+
+::: {style="margin-top: 1.2em;"}
+[M A N T R A]{.wordmark}
+
+::: {.tagline style="margin-top: 1.6em;"}
+Leave a wake.
+:::
+
+::: {.tagline-sub}
+Fit. Explore. <span class="accent">Decide.</span>
+:::
+:::
+
+::: {.note style="position: absolute; bottom: 1.4em; max-width: 55%;"}
+Research software, not validated for clinical or regulatory decisions. The data on these slides are simulated.
+Background: the `LaplaceContinuous` objective over log Ka × log V, drawn by `mantra plot surface`.
 :::
