@@ -355,17 +355,17 @@ The matrix comes from `mantra document schemas --format json`.
 | Role | Built here | Built by another command | Read only | Refused | Entries |
 |---|---:|---:|---:|---:|---:|
 | both | 5 | 1 | 1 | 0 | 7 |
-| input | 61 | 0 | 0 | 0 | 61 |
+| input | 62 | 0 | 0 | 0 | 62 |
 | legacy | 0 | 0 | 3 | 0 | 3 |
-| output | 0 | 0 | 112 | 0 | 112 |
-| record | 0 | 0 | 23 | 0 | 23 |
+| output | 0 | 0 | 117 | 0 | 117 |
+| record | 0 | 0 | 26 | 0 | 26 |
 | stream_header | 0 | 0 | 2 | 0 | 2 |
 | stream_row | 0 | 0 | 3 | 0 | 3 |
-| all | 66 | 1 | 144 | 0 | 211 |
+| all | 67 | 1 | 152 | 0 | 220 |
 <!-- coverage-summary:end -->
 
 <!-- descriptions:start -->
-Of the 66 contracts built here, 14 describe every field. Over all 211 contracts, 21514 of 39507 fields carry a description.
+Of the 67 contracts built here, 15 describe every field. Over all 220 contracts, 21683 of 39711 fields carry a description.
 <!-- descriptions:end -->
 
 The contracts that are inputs. "Owner layers" lists the checks the contract's owner adds after
@@ -401,6 +401,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `postre-request` | input | generic | typed | none | `postre bank --request`; `postre surface --request`; `postre select --request`; `postre stepwise --request`; `postre lasso --request`; `postre full-model --request`; `postre frem --request`; `postre search --request`; `postre projpred --request`; `postre library --request`; `postre refit --request`; `postre export --request`; `postre decide --request` | 264 of 424 |
 | `held-out-density-request` | input | generic | typed | none | `held-out-density --request` | 8 of 10 |
 | `conventional-trust-region` | input | generic | typed | none | `fit --trust-region-bounds` | 5 of 9 |
+| `evaluation-point` | input | generic | typed | none | `evaluate-point --point` | 4 of 4 |
 | `group-lasso-request` | input | generic | typed | none | `fit --group-lasso-request` | 3 of 7 |
 | `mie-bioequivalence-request` | input | generic | typed, standalone | none | `mie-be --request` | 255 of 255 |
 | `mie-bioequivalence-design-request` | input | generic | typed | none | `design-mie-be --request` | 306 of 354 |
@@ -452,7 +453,7 @@ The `execution` layer is never run here; only the consumer runs.
 <!-- coverage-authorable:end -->
 
 <!-- coverage-rest:start -->
-<details><summary>The 144 read-only contracts</summary>
+<details><summary>The 152 read-only contracts</summary>
 
 | Contract | Role | Why it is not built here | Owner layers | Described fields |
 |---|---|---|---|---:|
@@ -490,6 +491,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `postre-export` | output | a command writes it | typed | 36 of 65 |
 | `postre-decision` | output | a command writes it | typed | 16 of 51 |
 | `held-out-density` | output | a command writes it | typed | 20 of 36 |
+| `point-evaluation` | output | a command writes it | typed | 21 of 26 |
 | `postre-library-search` | output | a command writes it | typed | 81 of 175 |
 | `covariate-search` | output | a command writes it | typed | 89 of 192 |
 | `postre-refit` | output | a command writes it | typed | 29 of 60 |
@@ -541,6 +543,13 @@ The `execution` layer is never run here; only the consumer runs.
 | `run-record` | record | a command keeps it | typed | 24 of 57 |
 | `step` | record | a command keeps it | typed | 8 of 25 |
 | `step-receipt` | record | a command keeps it | typed | 5 of 13 |
+| `pipeline-submission` | record | a command keeps it | typed | 5 of 5 |
+| `project-pipeline-run` | output | a command writes it | typed | 6 of 15 |
+| `project-show` | output | a command writes it | typed | 5 of 5 |
+| `command-spec` | output | a command writes it | typed | 22 of 42 |
+| `bibliography` | record | a command keeps it | typed | 25 of 25 |
+| `method-attribution` | record | a command keeps it | typed | 28 of 28 |
+| `references` | output | a command writes it | typed | 46 of 46 |
 | `comparison` | record | a command keeps it | typed | 57 of 160 |
 | `decision` | record | a command keeps it | typed | 16 of 24 |
 | `run-table` | output | a command writes it | typed | 4 of 23 |
@@ -551,7 +560,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `covariate-screening-report` | output | a command writes it | typed | 221 of 384 |
 | `screening-report` | output | a command writes it | typed | 1282 of 2965 |
 | `screening-candidate-graph` | output | a command writes it | typed | 750 of 1409 |
-| `project-archive` | record | a command keeps it | typed | 16 of 28 |
+| `project-archive` | record | a command keeps it | typed | 23 of 36 |
 | `data-correction` | record | a command keeps it | typed | 9 of 9 |
 | `staleness-report` | output | a command writes it | typed | 22 of 39 |
 | `lineage` | record | a command keeps it | typed | 14 of 43 |
@@ -610,38 +619,38 @@ keyword would make its contract `refused`, with the keyword and its pointer name
 <!-- vocabulary:start -->
 | Keyword | Supported | Schema nodes | Contracts |
 |---|---|---:|---:|
-| `$defs` | yes | 208 | 208 |
-| `$id` | yes | 211 | 211 |
-| `$ref` | yes | 10774 | 208 |
-| `$schema` | yes | 211 | 211 |
-| `additionalProperties` | yes | 8627 | 206 |
-| `anyOf` | yes | 2298 | 145 |
-| `const` | yes | 8622 | 208 |
+| `$defs` | yes | 215 | 215 |
+| `$id` | yes | 220 | 220 |
+| `$ref` | yes | 10818 | 215 |
+| `$schema` | yes | 220 | 220 |
+| `additionalProperties` | yes | 8664 | 214 |
+| `anyOf` | yes | 2302 | 149 |
+| `const` | yes | 8698 | 217 |
 | `default` | yes | 1252 | 98 |
-| `description` | yes | 22245 | 211 |
-| `enum` | yes | 914 | 146 |
-| `format` | yes | 9135 | 191 |
-| `format:double` | yes | 5851 | 162 |
+| `description` | yes | 22507 | 220 |
+| `enum` | yes | 916 | 148 |
+| `format` | yes | 9153 | 196 |
+| `format:double` | yes | 5864 | 164 |
 | `format:int32` | yes | 50 | 35 |
 | `format:int64` | yes | 2 | 2 |
 | `format:int8` | yes | 7 | 4 |
-| `format:uint` | yes | 2570 | 151 |
+| `format:uint` | yes | 2573 | 152 |
 | `format:uint16` | yes | 4 | 2 |
-| `format:uint32` | yes | 148 | 41 |
+| `format:uint32` | yes | 150 | 43 |
 | `format:uint64` | yes | 492 | 106 |
 | `format:uint8` | yes | 11 | 8 |
-| `items` | yes | 4218 | 197 |
+| `items` | yes | 4261 | 205 |
 | `maxItems` | yes | 123 | 46 |
 | `maximum` | yes | 22 | 12 |
 | `minItems` | yes | 123 | 46 |
-| `minimum` | yes | 3232 | 178 |
-| `oneOf` | yes | 2189 | 182 |
+| `minimum` | yes | 3237 | 181 |
+| `oneOf` | yes | 2200 | 187 |
 | `patternProperties` | yes | 9 | 5 |
 | `prefixItems` | yes | 49 | 19 |
-| `properties` | yes | 9326 | 211 |
-| `required` | yes | 9034 | 211 |
-| `title` | yes | 228 | 211 |
-| `type` | yes | 43452 | 211 |
+| `properties` | yes | 9361 | 220 |
+| `required` | yes | 9069 | 220 |
+| `title` | yes | 238 | 220 |
+| `type` | yes | 43743 | 220 |
 | `unevaluatedProperties` | yes | 2 | 2 |
 | `uniqueItems` | yes | 1 | 1 |
 <!-- vocabulary:end -->

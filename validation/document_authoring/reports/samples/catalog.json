@@ -570,6 +570,31 @@
       "described_fields": 5
     },
     {
+      "key": "evaluation-point",
+      "schema_id": "mantra.evaluation-point/v1alpha1",
+      "title": "MANTRA evaluation point: parameter values, covariance and eta of a single-level model (issue #248)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_cli::evaluate_point_cli::EvaluationPoint",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "evaluate-point",
+          "argument": "point"
+        }
+      ],
+      "fields": 4,
+      "described_fields": 4
+    },
+    {
       "key": "group-lasso-request",
       "schema_id": "mantra.group-lasso-request/v1alpha1",
       "title": "MANTRA group-LASSO request of the group-lasso optimizer (issue #368)",
@@ -1739,44 +1764,44 @@
     {
       "keyword": "$defs",
       "supported": true,
-      "nodes": 59,
-      "entries": 59
+      "nodes": 60,
+      "entries": 60
     },
     {
       "keyword": "$id",
       "supported": true,
-      "nodes": 61,
-      "entries": 61
+      "nodes": 62,
+      "entries": 62
     },
     {
       "keyword": "$ref",
       "supported": true,
-      "nodes": 2836,
-      "entries": 59
+      "nodes": 2838,
+      "entries": 60
     },
     {
       "keyword": "$schema",
       "supported": true,
-      "nodes": 61,
-      "entries": 61
+      "nodes": 62,
+      "entries": 62
     },
     {
       "keyword": "additionalProperties",
       "supported": true,
-      "nodes": 2289,
-      "entries": 61
+      "nodes": 2292,
+      "entries": 62
     },
     {
       "keyword": "anyOf",
       "supported": true,
-      "nodes": 698,
-      "entries": 43
+      "nodes": 699,
+      "entries": 44
     },
     {
       "keyword": "const",
       "supported": true,
-      "nodes": 2637,
-      "entries": 59
+      "nodes": 2638,
+      "entries": 60
     },
     {
       "keyword": "default",
@@ -1787,26 +1812,26 @@
     {
       "keyword": "description",
       "supported": true,
-      "nodes": 6082,
-      "entries": 61
+      "nodes": 6086,
+      "entries": 62
     },
     {
       "keyword": "enum",
       "supported": true,
-      "nodes": 277,
-      "entries": 45
+      "nodes": 278,
+      "entries": 46
     },
     {
       "keyword": "format",
       "supported": true,
-      "nodes": 1903,
-      "entries": 55
+      "nodes": 1906,
+      "entries": 56
     },
     {
       "keyword": "format:double",
       "supported": true,
-      "nodes": 1315,
-      "entries": 53
+      "nodes": 1318,
+      "entries": 54
     },
     {
       "keyword": "format:int32",
@@ -1841,8 +1866,8 @@
     {
       "keyword": "items",
       "supported": true,
-      "nodes": 706,
-      "entries": 56
+      "nodes": 709,
+      "entries": 57
     },
     {
       "keyword": "maxItems",
@@ -1877,26 +1902,26 @@
     {
       "keyword": "properties",
       "supported": true,
-      "nodes": 2613,
-      "entries": 61
+      "nodes": 2614,
+      "entries": 62
     },
     {
       "keyword": "required",
       "supported": true,
-      "nodes": 2504,
-      "entries": 61
+      "nodes": 2505,
+      "entries": 62
     },
     {
       "keyword": "title",
       "supported": true,
-      "nodes": 62,
-      "entries": 61
+      "nodes": 63,
+      "entries": 62
     },
     {
       "keyword": "type",
       "supported": true,
-      "nodes": 10210,
-      "entries": 61
+      "nodes": 10220,
+      "entries": 62
     },
     {
       "keyword": "uniqueItems",

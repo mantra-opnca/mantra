@@ -2281,6 +2281,34 @@
         "described_fields": 5
       },
       {
+        "key": "evaluation-point",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "evaluate-point --point"
+        ],
+        "fields": 4,
+        "described_fields": 4
+      },
+      {
+        "key": "point-evaluation",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 26,
+        "described_fields": 21
+      },
+      {
         "key": "group-lasso-request",
         "role": "input",
         "authoring": "generic",
@@ -3363,6 +3391,97 @@
         "described_fields": 5
       },
       {
+        "key": "pipeline-submission",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 5,
+        "described_fields": 5
+      },
+      {
+        "key": "project-pipeline-run",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 15,
+        "described_fields": 6
+      },
+      {
+        "key": "project-show",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 5,
+        "described_fields": 5
+      },
+      {
+        "key": "command-spec",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 42,
+        "described_fields": 22
+      },
+      {
+        "key": "bibliography",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 25,
+        "described_fields": 25
+      },
+      {
+        "key": "method-attribution",
+        "role": "record",
+        "authoring": "read_only",
+        "reason": "a command keeps it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 28,
+        "described_fields": 28
+      },
+      {
+        "key": "references",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 46,
+        "described_fields": 46
+      },
+      {
         "key": "comparison",
         "role": "record",
         "authoring": "read_only",
@@ -3605,8 +3724,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 28,
-        "described_fields": 16
+        "fields": 36,
+        "described_fields": 23
       },
       {
         "key": "data-correction",
@@ -4497,44 +4616,44 @@
       {
         "keyword": "$defs",
         "supported": true,
-        "nodes": 208,
-        "entries": 208
+        "nodes": 215,
+        "entries": 215
       },
       {
         "keyword": "$id",
         "supported": true,
-        "nodes": 211,
-        "entries": 211
+        "nodes": 220,
+        "entries": 220
       },
       {
         "keyword": "$ref",
         "supported": true,
-        "nodes": 10774,
-        "entries": 208
+        "nodes": 10818,
+        "entries": 215
       },
       {
         "keyword": "$schema",
         "supported": true,
-        "nodes": 211,
-        "entries": 211
+        "nodes": 220,
+        "entries": 220
       },
       {
         "keyword": "additionalProperties",
         "supported": true,
-        "nodes": 8627,
-        "entries": 206
+        "nodes": 8664,
+        "entries": 214
       },
       {
         "keyword": "anyOf",
         "supported": true,
-        "nodes": 2298,
-        "entries": 145
+        "nodes": 2302,
+        "entries": 149
       },
       {
         "keyword": "const",
         "supported": true,
-        "nodes": 8622,
-        "entries": 208
+        "nodes": 8698,
+        "entries": 217
       },
       {
         "keyword": "default",
@@ -4545,26 +4664,26 @@
       {
         "keyword": "description",
         "supported": true,
-        "nodes": 22245,
-        "entries": 211
+        "nodes": 22507,
+        "entries": 220
       },
       {
         "keyword": "enum",
         "supported": true,
-        "nodes": 914,
-        "entries": 146
+        "nodes": 916,
+        "entries": 148
       },
       {
         "keyword": "format",
         "supported": true,
-        "nodes": 9135,
-        "entries": 191
+        "nodes": 9153,
+        "entries": 196
       },
       {
         "keyword": "format:double",
         "supported": true,
-        "nodes": 5851,
-        "entries": 162
+        "nodes": 5864,
+        "entries": 164
       },
       {
         "keyword": "format:int32",
@@ -4587,8 +4706,8 @@
       {
         "keyword": "format:uint",
         "supported": true,
-        "nodes": 2570,
-        "entries": 151
+        "nodes": 2573,
+        "entries": 152
       },
       {
         "keyword": "format:uint16",
@@ -4599,8 +4718,8 @@
       {
         "keyword": "format:uint32",
         "supported": true,
-        "nodes": 148,
-        "entries": 41
+        "nodes": 150,
+        "entries": 43
       },
       {
         "keyword": "format:uint64",
@@ -4617,8 +4736,8 @@
       {
         "keyword": "items",
         "supported": true,
-        "nodes": 4218,
-        "entries": 197
+        "nodes": 4261,
+        "entries": 205
       },
       {
         "keyword": "maxItems",
@@ -4641,14 +4760,14 @@
       {
         "keyword": "minimum",
         "supported": true,
-        "nodes": 3232,
-        "entries": 178
+        "nodes": 3237,
+        "entries": 181
       },
       {
         "keyword": "oneOf",
         "supported": true,
-        "nodes": 2189,
-        "entries": 182
+        "nodes": 2200,
+        "entries": 187
       },
       {
         "keyword": "patternProperties",
@@ -4665,26 +4784,26 @@
       {
         "keyword": "properties",
         "supported": true,
-        "nodes": 9326,
-        "entries": 211
+        "nodes": 9361,
+        "entries": 220
       },
       {
         "keyword": "required",
         "supported": true,
-        "nodes": 9034,
-        "entries": 211
+        "nodes": 9069,
+        "entries": 220
       },
       {
         "keyword": "title",
         "supported": true,
-        "nodes": 228,
-        "entries": 211
+        "nodes": 238,
+        "entries": 220
       },
       {
         "keyword": "type",
         "supported": true,
-        "nodes": 43452,
-        "entries": 211
+        "nodes": 43743,
+        "entries": 220
       },
       {
         "keyword": "unevaluatedProperties",
