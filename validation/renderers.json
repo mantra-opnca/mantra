@@ -1255,6 +1255,14 @@
   ]
  },
  {
+  "script": "render_ode_solver_cost.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/ode_solver_cost/reports/ode_solver_cost.json"
+  ]
+ },
+ {
   "script": "render_model_map.py",
   "args": [],
   "write": true,
