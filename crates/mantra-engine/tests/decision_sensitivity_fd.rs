@@ -225,7 +225,8 @@ fn read_numerics(
         target: EndpointTarget {
             endpoint: SemanticId(endpoint.0.clone()),
             scale: None,
-        },
+        }
+        .into(),
         trajectory,
         metrics: metric_list
             .into_iter()

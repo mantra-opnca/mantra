@@ -543,7 +543,11 @@ pub(super) fn evaluate(
                 scenario: &scenario,
                 eta,
                 solver: policy.generic_ode_solver,
-                endpoint: request.target.endpoint.clone(),
+                endpoint: request
+                    .target
+                    .endpoint("a periodic regimen")?
+                    .endpoint
+                    .clone(),
                 endpoint_index,
                 factor: 1.0,
                 segments: Vec::new(),

@@ -6,9 +6,10 @@ use crate::derived_metrics::report::{
     RealisationResult, RngProvenance, SeriesProvenance, DERIVED_METRIC_REPORT_SCHEMA,
 };
 use crate::derived_metrics::request::{
-    DerivedMetricRequest, Detection, IndividualEffectSource, MetricKind, MetricSpec, OutputKind,
-    PopulationSpec, PrevalentConvention, ReferenceSpec, SeriesSpec, SeriesTransform,
+    DerivedMetricRequest, Detection, IndividualEffectSource, MetricKind, MetricSpec, MetricTarget,
+    OutputKind, PopulationSpec, PrevalentConvention, ReferenceSpec, SeriesSpec, SeriesTransform,
     TrajectorySpec, DERIVED_METRIC_REQUEST_SCHEMA, DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA1,
+    DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA3,
 };
 use crate::derived_metrics::summaries;
 use crate::derived_metrics::trajectory::{
@@ -26,14 +27,46 @@ fn is_v1alpha1(request: &DerivedMetricRequest) -> bool {
 }
 
 fn validate_request(request: &DerivedMetricRequest) -> Result<()> {
-    if request.schema_version != DERIVED_METRIC_REQUEST_SCHEMA && !is_v1alpha1(request) {
+    if request.schema_version != DERIVED_METRIC_REQUEST_SCHEMA
+        && request.schema_version != DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA3
+        && !is_v1alpha1(request)
+    {
         return Err(MantraError::Validation(format!(
-            "unsupported derived-metric request schema version {}; expected {} (or the issue #64 \
-             {})",
+            "unsupported derived-metric request schema version {}; expected {}, {} (a composite \
+             score, issue #422) or the issue #64 {}",
             request.schema_version,
             DERIVED_METRIC_REQUEST_SCHEMA,
+            DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA3,
             DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA1
         )));
+    }
+    if let Some(composite) = request.target.composite() {
+        if request.schema_version != DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA3 {
+            return Err(MantraError::Validation(format!(
+                "a composite-score target (`{}`) is a {DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA3} \
+                 field; a {} request cannot declare one",
+                composite.composite.id.0, request.schema_version
+            )));
+        }
+        if request.regimen.is_some() {
+            return Err(MantraError::Unsupported(format!(
+                "a periodic regimen is not defined for a composite-score target (`{}`): it \
+                 certifies one endpoint's steady state",
+                composite.composite.id.0
+            )));
+        }
+        if let Some(monte_carlo) = &composite.monte_carlo {
+            if monte_carlo.draws == 0 {
+                return Err(MantraError::Validation(
+                    "a composite target's monte_carlo needs at least one draw".into(),
+                ));
+            }
+        }
+        if composite.enumeration_limit == Some(0) {
+            return Err(MantraError::Validation(
+                "a composite target's enumeration_limit must be at least one".into(),
+            ));
+        }
     }
     if is_v1alpha1(request) {
         let extended = !request.series.is_empty()
@@ -119,7 +152,7 @@ fn validate_request(request: &DerivedMetricRequest) -> Result<()> {
             ));
         }
     }
-    if let Some(scale) = &request.target.scale {
+    if let Some(scale) = request.target.scale() {
         if !(scale.factor.is_finite() && scale.factor > 0.0) || scale.output_unit.trim().is_empty()
         {
             return Err(MantraError::Validation(
@@ -247,6 +280,7 @@ fn validate_v1alpha2(request: &DerivedMetricRequest) -> Result<()> {
         &request.metrics,
         &request.trajectory,
         request.regimen.is_some(),
+        request.target.composite().is_some(),
     )?;
     if let Some(summary) = &request.summary {
         if let Some(interval) = &summary.indicator_interval {
@@ -276,6 +310,7 @@ pub(crate) fn validate_declarations(
     metrics: &[MetricSpec],
     trajectory: &TrajectorySpec,
     regimen: bool,
+    composite: bool,
 ) -> Result<()> {
     let continuous = matches!(trajectory, TrajectorySpec::ContinuousPrediction { .. });
     let mut series_ids: Vec<&str> = Vec::new();
@@ -387,7 +422,23 @@ pub(crate) fn validate_declarations(
                 check_reference(reference, trajectory, &label)?
             }
             MetricKind::ProbabilityOfCondition { condition, .. } => {
-                if condition.series.is_some() {
+                // A composite score's realised change from a trajectory_value reference has an
+                // exact law (issue #422); every other series is a statement about a trajectory.
+                let responder = composite
+                    && condition.series.as_ref().is_some_and(|id| {
+                        series.iter().any(|spec| {
+                            spec.id == *id
+                                && spec.source.is_none()
+                                && matches!(
+                                    spec.transform,
+                                    SeriesTransform::AbsoluteChangeFromReference {
+                                        reference: ReferenceSpec::TrajectoryValue { .. },
+                                        ..
+                                    }
+                                )
+                        })
+                    });
+                if condition.series.is_some() && !responder {
                     return Err(MantraError::Validation(format!(
                         "{label}: probability_of_condition is a statement about the observation \
                          itself; its condition cannot name a derived series"
@@ -511,15 +562,18 @@ fn resolve_provenance(
     if is_v1alpha1(request) {
         return Ok((Vec::new(), Vec::new()));
     }
-    let endpoint_unit: Option<String> = match &request.target.scale {
-        Some(scale) => Some(scale.output_unit.clone()),
-        None => model
-            .model
-            .endpoints
-            .iter()
-            .find(|e| e.id == request.target.endpoint)
-            .and_then(|e| e.unit.as_ref())
-            .map(|u| u.symbol.clone()),
+    let endpoint_unit: Option<String> = match &request.target {
+        MetricTarget::Composite(target) => Some(target.composite.unit.clone()),
+        MetricTarget::Endpoint(target) => match &target.scale {
+            Some(scale) => Some(scale.output_unit.clone()),
+            None => model
+                .model
+                .endpoints
+                .iter()
+                .find(|e| e.id == target.endpoint)
+                .and_then(|e| e.unit.as_ref())
+                .map(|u| u.symbol.clone()),
+        },
     };
     let declared_unit = |reference: &ReferenceSpec| -> Option<Option<String>> {
         let value = match reference {
@@ -699,14 +753,15 @@ fn validate_stochastic(
 /// `output_unit` only when `factor = endpoint_scale / output_scale`. An endpoint that declares no
 /// unit cannot be checked; the scale is then provenance, as before.
 fn validate_scale_units(model: &ExecutableModelPlan, request: &DerivedMetricRequest) -> Result<()> {
-    let Some(scale) = &request.target.scale else {
+    let (MetricTarget::Endpoint(target), Some(scale)) = (&request.target, request.target.scale())
+    else {
         return Ok(());
     };
     let Some(endpoint) = model
         .model
         .endpoints
         .iter()
-        .find(|endpoint| endpoint.id == request.target.endpoint)
+        .find(|endpoint| endpoint.id == target.endpoint)
     else {
         return Ok(());
     };
@@ -959,7 +1014,7 @@ pub fn evaluate_subject_metrics(
             latent.eta.len()
         )));
     }
-    let endpoint_index = model.endpoint_index(Some(&request.target.endpoint))?;
+    let endpoint_index = target_endpoint_index(model, request)?;
     let scenario = scenario_without_observations(subject);
     let occasion_latent = if model.occasion_block.is_some() || model.period_block.is_some() {
         if request.numerics.integration_method
@@ -1021,6 +1076,22 @@ pub fn evaluate_subject_metrics(
     )
 }
 
+/// The target endpoint's index; a composite score is compiled against the plan instead (its
+/// refusals raised before any realisation) and reads its items' own endpoints, so the index is
+/// unused there.
+fn target_endpoint_index(
+    model: &ExecutableModelPlan,
+    request: &DerivedMetricRequest,
+) -> Result<usize> {
+    match &request.target {
+        MetricTarget::Endpoint(target) => model.endpoint_index(Some(&target.endpoint)),
+        MetricTarget::Composite(target) => {
+            crate::derived_metrics::composite::compile(model, target)?;
+            Ok(0)
+        }
+    }
+}
+
 /// Reduces every requested metric on one already-built scenario (observation records stripped).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn evaluate_scenario(
@@ -1044,13 +1115,29 @@ pub(super) fn evaluate_scenario(
         cuts.sort_by(f64::total_cmp);
         cuts.dedup();
     }
-    let factor = request.target.scale.as_ref().map_or(1.0, |s| s.factor);
+    let target = match &request.target {
+        MetricTarget::Composite(target) => {
+            return crate::derived_metrics::composite::evaluate(
+                model,
+                scenario,
+                eta,
+                request,
+                target,
+                policy,
+                noise,
+                occasion_latent,
+                &cuts,
+            )
+        }
+        MetricTarget::Endpoint(target) => target,
+    };
+    let factor = target.scale.as_ref().map_or(1.0, |s| s.factor);
     let mut sampler = KernelSampler {
         model,
         scenario,
         eta,
         solver: policy.generic_ode_solver,
-        endpoint: request.target.endpoint.clone(),
+        endpoint: target.endpoint.clone(),
         endpoint_index,
         factor,
         segments: segments_for(&request.trajectory, &cuts)?,
@@ -1491,7 +1578,7 @@ fn run(
         .ok_or_else(|| {
             MantraError::Validation("no parameter draw produced a usable model".into())
         })?;
-    let endpoint_index = first_model.endpoint_index(Some(&request.target.endpoint))?;
+    let endpoint_index = target_endpoint_index(first_model, request)?;
     let (metric_provenance, series_provenance) =
         resolve_provenance(first_model, request, population)?;
     let observed = match &request.trajectory {
@@ -1503,7 +1590,7 @@ fn run(
         )),
         _ => None,
     };
-    if observed.is_some() {
+    if observed.is_some() && request.target.composite().is_none() {
         // Issue #255: what the target endpoint's draw needs that a metric schedule does not carry
         // is refused by name, never drawn from an empty record.
         let endpoint = &first_model.endpoints[endpoint_index];
@@ -1721,8 +1808,8 @@ fn run(
         scenario_fingerprint: mantra_data::scenario_fingerprint(population)?,
         request_hash: mantra_data::canonical_hash(request)?,
         request: request.clone(),
-        endpoint_id: request.target.endpoint.clone(),
-        scale: request.target.scale.clone(),
+        endpoint_id: request.target.id(),
+        scale: request.target.scale().cloned(),
         provenance: DerivedMetricProvenance {
             trajectory_semantics: request.trajectory.clone(),
             population: request.population.clone(),
@@ -1794,7 +1881,8 @@ pub fn endpoint_window_integral(
         target: EndpointTarget {
             endpoint: endpoint.clone(),
             scale: None,
-        },
+        }
+        .into(),
         trajectory: TrajectorySpec::ContinuousPrediction {
             window: Window { start, end },
             event_side: Some(EventSide::After),

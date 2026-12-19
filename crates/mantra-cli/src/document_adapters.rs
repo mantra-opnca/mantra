@@ -446,7 +446,9 @@ pub(crate) fn attach(entry: &mut Entry) {
         }),
         "state-occupancy-vpc-request" => {
             vpc_family(entry, |v| {
-                Ok(DesignOwned::StateOccupancy(serde_json::from_value(v.clone())?))
+                Ok(DesignOwned::StateOccupancy(serde_json::from_value(
+                    v.clone(),
+                )?))
             });
             // It names a chain, not an endpoint.
             entry.hints = Hints::default();

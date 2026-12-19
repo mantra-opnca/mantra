@@ -8,7 +8,9 @@ use crate::derived_metrics::events::{
     Derivative, Truth,
 };
 use crate::derived_metrics::primitives::{self, Extremum, Outcome, Sampler, Segment};
-use crate::derived_metrics::probability::{condition_probability, ProbabilityContext, EXACT_BASIS};
+use crate::derived_metrics::probability::{
+    condition_probability, ProbabilityContext, TailSource, EXACT_BASIS,
+};
 use crate::derived_metrics::probe::AnalysisProbeSide;
 use crate::derived_metrics::report::{
     AssessmentCounts, DetectionCertificate, Episode, IndicatorState, MetricCertificate,
@@ -1110,7 +1112,7 @@ pub(crate) struct SampledInputs<'a> {
     pub context: SampledContext<'a>,
     pub numerics: &'a NumericsPolicy,
     /// For `probability_of_condition` on a `sampled_prediction`.
-    pub probability: Option<ProbabilityContext>,
+    pub probability: Option<TailSource>,
 }
 
 impl SampledInputs<'_> {
@@ -1653,15 +1655,34 @@ pub(crate) fn sampled_metric(
             condition, time, ..
         } => match value_at(slot, *time, "probability_of_condition")? {
             Err(status) => Built::status(status, "sample_value"),
-            Ok(value) => match value.value() {
-                None => Built::status(MetricStatus::Indeterminate, "sample_censored"),
-                Some(prediction) => Built::ok(
+            Ok(value) => match (
+                value.value(),
+                inputs
+                    .probability
+                    .as_ref()
+                    .expect("built for every probability metric"),
+            ) {
+                (None, _) => Built::status(MetricStatus::Indeterminate, "sample_censored"),
+                (Some(_), TailSource::Composite(tails)) => {
+                    let (value, basis) = tails.probability(
+                        *time,
+                        condition.series.as_deref(),
+                        condition.comparison,
+                        condition.threshold,
+                    )?;
+                    Built::ok(
+                        MetricOutput::Scalar {
+                            value,
+                            basis: Some(basis.into()),
+                            estimated_error: None,
+                        },
+                        basis,
+                    )
+                }
+                (Some(prediction), TailSource::Law(context)) => Built::ok(
                     MetricOutput::Scalar {
                         value: condition_probability(
-                            inputs
-                                .probability
-                                .as_ref()
-                                .expect("built for every probability metric"),
+                            context,
                             prediction,
                             condition.comparison,
                             condition.threshold,

@@ -30,6 +30,79 @@ pub(crate) struct ProbabilityContext {
     pub factor: f64,
 }
 
+/// What a `probability_of_condition` reads: one endpoint's law, or a composite score's.
+pub(crate) enum TailSource {
+    Law(ProbabilityContext),
+    Composite(CompositeTails),
+}
+
+/// A composite score's law at each schedule time of one realisation (issue #422), and the
+/// declared changes a responder condition may name.
+pub(crate) struct CompositeTails {
+    /// `(time, law of T(time) given the realisation's effects)`, schedule order.
+    pub laws: Vec<(f64, crate::composite_score::ScoreLaw)>,
+    /// A series id naming `T(t) - T(t0)` (`increase`) or `T(t0) - T(t)` (`decrease`): its
+    /// reference time `t0` and direction.
+    pub changes: BTreeMap<String, (f64, mantra_model::metric_contract::ChangeDirection)>,
+    /// Whether every law is exact (no Monte Carlo estimate among them).
+    pub exact: bool,
+}
+
+/// The basis recorded with a composite tail estimated from a declared Monte Carlo score law.
+pub(crate) const MONTE_CARLO_SCORE_BASIS: &str = "monte_carlo_score_law";
+
+impl CompositeTails {
+    fn law_at(&self, time: f64) -> Result<&crate::composite_score::ScoreLaw> {
+        self.laws
+            .iter()
+            .find(|(t, _)| *t == time)
+            .map(|(_, law)| law)
+            .ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "probability_of_condition: a composite score's law is read at a schedule \
+                     time, and {time} is not one"
+                ))
+            })
+    }
+
+    /// `P[T <comparison> threshold]`, or of the named change; with its basis.
+    pub(crate) fn probability(
+        &self,
+        time: f64,
+        series: Option<&str>,
+        comparison: Comparison,
+        threshold: f64,
+    ) -> Result<(f64, &'static str)> {
+        let at = self.law_at(time)?;
+        let value = match series {
+            None => at.tail(comparison, threshold),
+            Some(id) => {
+                let (reference, direction) = self.changes.get(id).ok_or_else(|| {
+                    MantraError::Unsupported(format!(
+                        "probability_of_condition on a composite score names the series `{id}`, \
+                         which is not an absolute change from a trajectory_value reference: \
+                         only the realised change has an exact law here"
+                    ))
+                })?;
+                let base = self.law_at(*reference)?;
+                let change = match direction {
+                    mantra_model::metric_contract::ChangeDirection::Increase => at.minus(base),
+                    mantra_model::metric_contract::ChangeDirection::Decrease => base.minus(at),
+                };
+                change.tail(comparison, threshold)
+            }
+        };
+        Ok((
+            value,
+            if self.exact {
+                EXACT_BASIS
+            } else {
+                MONTE_CARLO_SCORE_BASIS
+            },
+        ))
+    }
+}
+
 /// The basis recorded with an exact tail probability.
 pub(crate) const EXACT_BASIS: &str = "exact_conditional_tail";
 

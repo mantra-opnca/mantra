@@ -375,7 +375,8 @@ fn a_processed_value_agrees_with_the_metrics_report_over_the_same_window() {
         target: EndpointTarget {
             endpoint: mantra_types::SemanticId("CONC".into()),
             scale: None,
-        },
+        }
+        .into(),
         trajectory: TrajectorySpec::ContinuousPrediction {
             window: Window {
                 start: 0.0,

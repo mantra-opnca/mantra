@@ -371,7 +371,8 @@ fn report_agreement() -> Value {
         target: EndpointTarget {
             endpoint: SemanticId("pk.CONC".into()),
             scale: None,
-        },
+        }
+        .into(),
         trajectory: TrajectorySpec::ContinuousPrediction {
             window: Window {
                 start: 0.0,

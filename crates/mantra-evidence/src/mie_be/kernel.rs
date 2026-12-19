@@ -121,7 +121,8 @@ fn metric_groups(request: &MieBeRequest) -> Vec<MetricGroup> {
                 target: EndpointTarget {
                     endpoint: SemanticId(request.endpoint.clone()),
                     scale: None,
-                },
+                }
+                .into(),
                 trajectory,
                 series: Vec::new(),
                 metrics,

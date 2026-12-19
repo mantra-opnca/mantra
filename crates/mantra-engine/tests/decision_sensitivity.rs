@@ -72,7 +72,8 @@ fn run(
         target: EndpointTarget {
             endpoint: SemanticId("DV".into()),
             scale: None,
-        },
+        }
+        .into(),
         trajectory: TrajectorySpec::ContinuousPrediction {
             window: Window { start: 0.0, end },
             event_side: Some(EventSide::After),

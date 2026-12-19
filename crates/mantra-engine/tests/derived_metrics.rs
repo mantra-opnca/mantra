@@ -48,6 +48,13 @@ fn auc(t: f64) -> f64 {
     DOSE * KA / (V * (KA - k)) * ((1.0 - math::exp(-k * t)) / k - (1.0 - math::exp(-KA * t)) / KA)
 }
 
+fn set_scale(target: &mut mantra_engine::derived_metrics::MetricTarget, scale: Scale) {
+    let mantra_engine::derived_metrics::MetricTarget::Endpoint(target) = target else {
+        panic!("an endpoint target");
+    };
+    target.scale = Some(scale);
+}
+
 fn request(metrics: Vec<(&str, MetricKind)>, end: f64) -> DerivedMetricRequest {
     DerivedMetricRequest {
         series: Vec::new(),
@@ -56,7 +63,8 @@ fn request(metrics: Vec<(&str, MetricKind)>, end: f64) -> DerivedMetricRequest {
         target: EndpointTarget {
             endpoint: SemanticId("DV".into()),
             scale: None,
-        },
+        }
+        .into(),
         trajectory: TrajectorySpec::ContinuousPrediction {
             window: Window { start: 0.0, end },
             event_side: Some(EventSide::After),
@@ -262,10 +270,13 @@ fn an_explicit_scale_multiplies_the_trajectory_and_states_its_unit() {
         vec![("auc", MetricKind::Integral), ("cmax", MetricKind::Maximum)],
         24.0,
     );
-    scaled.target.scale = Some(Scale {
-        factor: 1000.0,
-        output_unit: "ug/L".into(),
-    });
+    set_scale(
+        &mut scaled.target,
+        Scale {
+            factor: 1000.0,
+            output_unit: "ug/L".into(),
+        },
+    );
     let report = run(&scaled);
     assert!((metric(&report, 0, "auc").value.unwrap() - 1000.0 * auc(24.0)).abs() < 1e-3);
     assert_eq!(report.scale.as_ref().unwrap().output_unit, "ug/L");
@@ -290,10 +301,13 @@ fn a_scale_must_be_the_conversion_between_the_endpoint_unit_and_its_output_unit(
     let (_, population, hash) = fixture();
     let attempt = |factor: f64, unit: &str| {
         let mut scaled = request(vec![("cmax", MetricKind::Maximum)], 24.0);
-        scaled.target.scale = Some(Scale {
-            factor,
-            output_unit: unit.into(),
-        });
+        set_scale(
+            &mut scaled.target,
+            Scale {
+                factor,
+                output_unit: unit.into(),
+            },
+        );
         compute_derived_metrics(
             &model,
             &population,
@@ -339,10 +353,13 @@ fn a_scale_may_cross_a_declared_molar_mass_and_is_still_checked() {
     let (_, population, hash) = fixture();
     let attempt = |factor: f64, unit: &str| {
         let mut scaled = request(vec![("cmax", MetricKind::Maximum)], 24.0);
-        scaled.target.scale = Some(Scale {
-            factor,
-            output_unit: unit.into(),
-        });
+        set_scale(
+            &mut scaled.target,
+            Scale {
+                factor,
+                output_unit: unit.into(),
+            },
+        );
         compute_derived_metrics(
             &model,
             &population,
@@ -910,7 +927,8 @@ fn steady_request(burn_in: BurnInPolicy, tau: f64, endpoint: &str) -> DerivedMet
         target: EndpointTarget {
             endpoint: SemanticId(endpoint.into()),
             scale: None,
-        },
+        }
+        .into(),
         trajectory: TrajectorySpec::ContinuousPrediction {
             window: Window {
                 start: 0.0,
@@ -1764,10 +1782,13 @@ fn ode_output_integral_honours_the_declared_scale_and_a_tighter_tolerance_moves_
         IntegrationMethod::OdeOutputIntegral,
         vec![("auc", MetricKind::Integral)],
     );
-    scaled.target.scale = Some(Scale {
-        factor: 1000.0,
-        output_unit: "ug".into(),
-    });
+    set_scale(
+        &mut scaled.target,
+        Scale {
+            factor: 1000.0,
+            output_unit: "ug".into(),
+        },
+    );
     let (value, _) = auc_of(&mm_metric(&doses, &scaled, &policy).unwrap(), "auc");
     assert!((value - 1000.0 * exact).abs() < 1e-6 * 1000.0 * exact);
 

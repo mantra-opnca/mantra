@@ -5,6 +5,7 @@
 //! for the wire contract and this module's own doc comments (as they land, stage by stage) for
 //! the `TrajectoryEvaluator` this contract runs on.
 
+mod composite;
 mod compute;
 pub use compute::endpoint_window_integral;
 mod events;
@@ -45,12 +46,13 @@ pub use report::{
     SeriesPointSummary, SeriesProvenance, SteadyStateEvidence, DERIVED_METRIC_REPORT_SCHEMA,
 };
 pub use request::{
-    BoundaryConvention, BurnInPolicy, CensoringPolicy, ChangeDirection, Comparison, ConditionSpec,
-    CrossingDirection, DerivedMetricRequest, Detection, EndpointTarget, EventDefinition, EventSide,
-    IncompleteWindowPolicy, IndividualEffectSource, IntegrationMethod, IntervalMethod,
-    IntervalSpec, MetricKind, MetricSpec, NumericsPolicy, ObservationCensoring, OutputKind,
-    PeriodicRegimen, PopulationSpec, PrevalentConvention, ReferenceSpec, Refractory,
-    RefractoryAnchor, RegimenAction, SampleInterpolation, Scale, SeriesSpec, SeriesTransform,
-    SummarySpec, TiePolicy, TrajectorySpec, Window, WindowAlignment, DERIVED_METRIC_REQUEST_SCHEMA,
-    DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA1,
+    BoundaryConvention, BurnInPolicy, CensoringPolicy, ChangeDirection, Comparison,
+    CompositeTarget, ConditionSpec, CrossingDirection, DerivedMetricRequest, Detection,
+    EndpointTarget, EventDefinition, EventSide, IncompleteWindowPolicy, IndividualEffectSource,
+    IntegrationMethod, IntervalMethod, IntervalSpec, MetricKind, MetricSpec, MetricTarget,
+    NumericsPolicy, ObservationCensoring, OutputKind, PeriodicRegimen, PopulationSpec,
+    PrevalentConvention, ReferenceSpec, Refractory, RefractoryAnchor, RegimenAction,
+    SampleInterpolation, Scale, ScoreMonteCarlo, SeriesSpec, SeriesTransform, SummarySpec,
+    TiePolicy, TrajectorySpec, Window, WindowAlignment, DERIVED_METRIC_REQUEST_SCHEMA,
+    DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA1, DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA3,
 };

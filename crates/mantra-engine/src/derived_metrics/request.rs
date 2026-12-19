@@ -23,6 +23,10 @@ pub use mantra_model::metric_contract::{
 pub const DERIVED_METRIC_REQUEST_SCHEMA: &str = "mantra.derived-metric-request/v1alpha2";
 /// The issue #64 request version, still read.
 pub const DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA1: &str = "mantra.derived-metric-request/v1alpha1";
+/// The issue #422 request version: `v1alpha2` plus a composite-score target. Only a composite
+/// target needs it, so every endpoint-target document keeps its `v1alpha2` version and hash; a
+/// `v1alpha2` document with a composite target is refused by name.
+pub const DERIVED_METRIC_REQUEST_SCHEMA_V1ALPHA3: &str = "mantra.derived-metric-request/v1alpha3";
 
 fn default_absolute_tolerance() -> f64 {
     1e-8
@@ -40,7 +44,8 @@ fn default_maximum_refinements() -> usize {
 #[serde(deny_unknown_fields)]
 pub struct DerivedMetricRequest {
     pub schema_version: String,
-    pub target: EndpointTarget,
+    /// A compiled endpoint, or (`v1alpha3`, issue #422) a composite item score.
+    pub target: MetricTarget,
     pub trajectory: TrajectorySpec,
     /// Declared derived series (issue #255): a closed transform of the endpoint trajectory, or of
     /// a series declared before it, that metrics and conditions name by id.
@@ -70,6 +75,90 @@ pub struct EndpointTarget {
     pub endpoint: SemanticId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scale: Option<Scale>,
+}
+
+/// What a request's metrics are computed on.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum MetricTarget {
+    /// One compiled endpoint's trajectory.
+    Endpoint(EndpointTarget),
+    /// A composite score of several item endpoints (issue #422, `v1alpha3`).
+    Composite(Box<CompositeTarget>),
+}
+
+impl From<EndpointTarget> for MetricTarget {
+    fn from(target: EndpointTarget) -> Self {
+        Self::Endpoint(target)
+    }
+}
+
+impl MetricTarget {
+    /// The endpoint target, or a refusal naming what `what` cannot read of a composite score.
+    pub fn endpoint(&self, what: &str) -> mantra_types::Result<&EndpointTarget> {
+        match self {
+            Self::Endpoint(target) => Ok(target),
+            Self::Composite(target) => Err(mantra_types::MantraError::Unsupported(format!(
+                "{what} is not defined for a composite-score target (`{}`): it reads one \
+                 endpoint's trajectory",
+                target.composite.id.0
+            ))),
+        }
+    }
+
+    /// The declared scale; a composite score is in its own declared unit and has none.
+    pub fn scale(&self) -> Option<&Scale> {
+        match self {
+            Self::Endpoint(target) => target.scale.as_ref(),
+            Self::Composite(_) => None,
+        }
+    }
+
+    /// The composite target, if it is one.
+    pub fn composite(&self) -> Option<&CompositeTarget> {
+        match self {
+            Self::Endpoint(_) => None,
+            Self::Composite(target) => Some(target),
+        }
+    }
+
+    /// The id the report is filed under: the endpoint, or the score definition's id.
+    pub fn id(&self) -> SemanticId {
+        match self {
+            Self::Endpoint(target) => target.endpoint.clone(),
+            Self::Composite(target) => target.composite.id.clone(),
+        }
+    }
+}
+
+/// A composite item score as a metric target (issue #422, `docs/composite-scores.md`). At each
+/// schedule time a `sampled_prediction` reads the score's expectation `E[T(t) | effects]` from its
+/// items' laws (never the score of the items' expectations), an `observed_outcome` draws every item
+/// and scores the draw, and `probability_of_condition` is the score law's exact tail (or, on a
+/// change from a `trajectory_value` reference, the exact law of the realised change, both visits
+/// read under the same effects).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CompositeTarget {
+    /// The score definition (`mantra.score-definition/v1alpha1`), held whole so the request hash
+    /// covers it.
+    pub composite: mantra_model::score_definition::ScoreDefinition,
+    /// Joint item outcomes a nonlinear score's law may enumerate; the default where absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enumeration_limit: Option<u64>,
+    /// A declared Monte Carlo estimate of a nonlinear score's law past the enumeration limit;
+    /// absent, such a score is refused by name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub monte_carlo: Option<ScoreMonteCarlo>,
+}
+
+/// A declared Monte Carlo estimate of a score's law: `draws` joint item draws per law, keyed by
+/// `seed`, the subject and the schedule time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ScoreMonteCarlo {
+    pub draws: usize,
+    pub seed: u64,
 }
 
 /// An explicit multiplicative factor plus the unit of the scaled trajectory, recorded verbatim in

@@ -138,7 +138,7 @@ pub fn resolve_on_visits(series: &[SeriesSpec], metrics: &[MetricSpec]) -> Resul
         censoring: None,
         seed: None,
     };
-    validate_declarations(series, metrics, &trajectory, false)?;
+    validate_declarations(series, metrics, &trajectory, false, false)?;
     super::trajectory::refuse_unrecorded(series, metrics)?;
     Ok(metrics.iter().map(|m| resolve_metric(m, false)).collect())
 }

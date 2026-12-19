@@ -660,7 +660,7 @@ scenarios needs `enumerate` or `optimize`",
         for (group, regimen) in self.groups.iter().zip(regimens) {
             let request = DerivedMetricRequest {
                 schema_version: DERIVED_METRIC_REQUEST_SCHEMA.to_string(),
-                target: group.target.clone(),
+                target: group.target.clone().into(),
                 trajectory: group.trajectory.clone(),
                 series: group.series.clone(),
                 metrics: group.specs.clone(),

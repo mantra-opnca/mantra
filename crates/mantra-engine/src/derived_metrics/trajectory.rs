@@ -26,7 +26,7 @@
 
 use crate::derived_metrics::extended::{self, is_extended, SampledInputs};
 use crate::derived_metrics::primitives::{self, Extremum, Outcome, Sampler, Segment};
-use crate::derived_metrics::probability::ProbabilityContext;
+use crate::derived_metrics::probability::{ProbabilityContext, TailSource};
 use crate::derived_metrics::probe::{lower_probes_for_execution, AnalysisProbeSide};
 use crate::derived_metrics::report::{MetricCertificate, MetricResult, MetricStatus};
 use crate::derived_metrics::request::{
@@ -755,7 +755,7 @@ fn value_at_time(
     })
 }
 
-fn validate_schedule(
+pub(crate) fn validate_schedule(
     times: &[f64],
     event_side: Option<EventSide>,
     discontinuities: &[f64],
@@ -836,7 +836,7 @@ pub(crate) fn evaluate_sampled(
                 .iter()
                 .find(|m| matches!(m.kind, MetricKind::ProbabilityOfCondition { .. }))
             {
-                Some(spec) => probability_context(sampler, spec)?,
+                Some(spec) => probability_context(sampler, spec)?.map(TailSource::Law),
                 None => None,
             },
         )?)
@@ -858,12 +858,12 @@ pub(crate) fn evaluate_sampled(
     )
 }
 
-fn sampled_inputs<'a>(
+pub(crate) fn sampled_inputs<'a>(
     series_specs: &[SeriesSpec],
     slot: SampledSeries,
     context: SampledContext<'a>,
     numerics: &'a NumericsPolicy,
-    probability: Option<ProbabilityContext>,
+    probability: Option<TailSource>,
 ) -> Result<SampledInputs<'a>> {
     let slots = series::sampled_series(series_specs, slot, &context)?;
     Ok(SampledInputs {
@@ -1186,7 +1186,7 @@ fn inside_window(discontinuities: &[f64], times: &[f64]) -> Vec<f64> {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn reduce_samples(
+pub(crate) fn reduce_samples(
     samples: &[(f64, f64)],
     times: &[f64],
     metrics: &[MetricSpec],
@@ -1225,7 +1225,11 @@ fn reduce_samples(
                         &metric,
                         samples,
                         gradients,
-                        inputs.probability.as_ref(),
+                        match inputs.probability.as_ref() {
+                            Some(TailSource::Law(context)) => Some(context),
+                            // A composite score reports no gradient (refused before any read).
+                            _ => None,
+                        },
                     ),
                 });
             }

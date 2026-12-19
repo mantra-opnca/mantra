@@ -1012,3 +1012,150 @@ fn dedup_sorted(mut values: Vec<f64>) -> Vec<f64> {
     }
     out
 }
+
+// ---- assessments -----------------------------------------------------------------------------
+
+/// One record of a score item at a subject's visit, as an assessment reads it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ItemRecord {
+    /// The record's endpoint.
+    pub endpoint: String,
+    pub time: f64,
+    pub source_row: usize,
+    /// Its value, or the state it has instead of one.
+    pub value: ItemValue,
+}
+
+/// An item of one assessment: its record's row and its value or state.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AssessedItem {
+    pub item: String,
+    /// The record's source row; absent for an item with no record at the assessment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_row: Option<usize>,
+    /// The category drawn or observed, where the record has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    /// Why the item has no value, where it has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<ItemState>,
+}
+
+/// What an assessment's score is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AssessmentStatus {
+    Complete,
+    /// Prorated under the definition's declared rule.
+    Prorated,
+    /// An item has no value and the definition does not prorate it (or too few are answered).
+    NonEvaluable,
+}
+
+/// One assessment of a subject: its time, score and the lineage of every item.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Assessment {
+    pub time: f64,
+    pub status: AssessmentStatus,
+    /// The score; absent where it is not evaluable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    /// Every item in declared order, answered or not.
+    pub items: Vec<AssessedItem>,
+}
+
+impl CompiledScore {
+    /// One subject's assessments from its item records (any order; records of other endpoints
+    /// are not given): under `same_time`, the records at one time are one assessment, an item
+    /// with no record there is `absent`, and a second record of an item at one time is refused,
+    /// naming both rows. Assessments are in time order.
+    pub fn assess(&self, records: &[ItemRecord]) -> Result<Vec<Assessment>, String> {
+        let AssessmentRule::SameTime = self.definition.assessment;
+        let mut by_time: BTreeMap<u64, (f64, Vec<Option<&ItemRecord>>)> = BTreeMap::new();
+        for record in records {
+            let Some(j) = self
+                .items
+                .iter()
+                .position(|i| i.endpoint == record.endpoint)
+            else {
+                return Err(format!(
+                    "a record of endpoint `{}` (source row {}) is not an item of score `{}`",
+                    record.endpoint, record.source_row, self.definition.id.0
+                ));
+            };
+            if !record.time.is_finite() {
+                return Err(format!(
+                    "source row {} has a non-finite time",
+                    record.source_row
+                ));
+            }
+            // Order by time: a finite non-negative-or-negative time keyed by its total order.
+            let key = record.time.to_bits()
+                ^ if record.time.is_sign_negative() {
+                    u64::MAX
+                } else {
+                    1 << 63
+                };
+            let slot = by_time
+                .entry(key)
+                .or_insert_with(|| (record.time, vec![None; self.items.len()]));
+            if let Some(first) = slot.1[j] {
+                return Err(format!(
+                    "score `{}`: item `{}` has two records at time {} (source rows {} and {}); an \
+                     assessment reads one record per item",
+                    self.definition.id.0,
+                    self.items[j].id,
+                    record.time,
+                    first.source_row,
+                    record.source_row
+                ));
+            }
+            slot.1[j] = Some(record);
+        }
+        let mut out = Vec::with_capacity(by_time.len());
+        for (time, found) in by_time.into_values() {
+            let values: Vec<ItemValue> = found
+                .iter()
+                .map(|r| r.map_or(ItemValue::Missing(ItemState::Absent), |r| r.value))
+                .collect();
+            let score = self.evaluate(&values)?;
+            let items = self
+                .items
+                .iter()
+                .zip(&found)
+                .zip(&values)
+                .map(|((item, record), value)| AssessedItem {
+                    item: item.id.clone(),
+                    source_row: record.map(|r| r.source_row),
+                    value: match value {
+                        ItemValue::Value(v) => Some(*v),
+                        ItemValue::Missing(_) => None,
+                    },
+                    state: match value {
+                        ItemValue::Value(_) => None,
+                        ItemValue::Missing(state) => Some(*state),
+                    },
+                })
+                .collect();
+            let (status, value) = match score {
+                ScoreValue::Complete(v) => (AssessmentStatus::Complete, Some(v)),
+                ScoreValue::Prorated { value, .. } => (AssessmentStatus::Prorated, Some(value)),
+                ScoreValue::NonEvaluable(_) => (AssessmentStatus::NonEvaluable, None),
+            };
+            out.push(Assessment {
+                time,
+                status,
+                value,
+                items,
+            });
+        }
+        Ok(out)
+    }
+
+    /// Whether `endpoint` is one of the score's item endpoints.
+    pub fn reads(&self, endpoint: &str) -> bool {
+        self.items.iter().any(|i| i.endpoint == endpoint)
+    }
+}
