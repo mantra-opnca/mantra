@@ -510,6 +510,87 @@ pub struct CensoredFraction {
     pub simulated_upper: f64,
 }
 
+/// The fraction of a bin's records at one point mass of a `mixed_likelihood` with a continuous
+/// component (issue #405), on the original scale: observed, and the replicates' median and
+/// interval. A continuous component puts no mass at a point, so a value at the atom is the atom's.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AtomFraction {
+    /// The point mass's value.
+    pub atom: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub simulated_median: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub simulated_lower: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub simulated_upper: Option<f64>,
+}
+
+/// Each atom's fraction among `kept`'s values on the original scale, weighted by `weights` where
+/// given (a kernel grid point), observed and in each replicate, then across replicates. A value
+/// absent, unfollowed or undefined is out of its replicate's denominator; a censored one is in it
+/// (it is not at the atom).
+pub(crate) fn atom_fractions(
+    atoms: &[f64],
+    kept: &[&CheckRecord],
+    simulated: &BTreeMap<RecordKey, Vec<SimulatedValue>>,
+    replicates: usize,
+    weights: Option<&[f64]>,
+    kind: QuantileType,
+    interval: f64,
+) -> Vec<AtomFraction> {
+    let lower_p = (1.0 - interval) / 2.0;
+    let w = |i: usize| weights.map_or(1.0, |w| w[i]);
+    atoms
+        .iter()
+        .map(|&atom| {
+            let (mut at, mut all) = (0.0, 0.0);
+            for (i, r) in kept.iter().enumerate() {
+                all += w(i);
+                if r.state == PredictionRecordState::Observed && r.value == Some(atom) {
+                    at += w(i);
+                }
+            }
+            let observed = (all > 0.0).then(|| at / all);
+            let rows: Vec<&Vec<SimulatedValue>> =
+                kept.iter().map(|r| &simulated[&r.key()]).collect();
+            let mut fractions = Vec::new();
+            for k in 0..replicates {
+                let (mut at, mut all) = (0.0, 0.0);
+                for (i, row) in rows.iter().enumerate() {
+                    match row[k] {
+                        SimulatedValue::Value(y) => {
+                            all += w(i);
+                            if y == atom {
+                                at += w(i);
+                            }
+                        }
+                        SimulatedValue::Censored
+                        | SimulatedValue::CensoredAbove
+                        | SimulatedValue::CensoredAt(_) => all += w(i),
+                        SimulatedValue::Absent
+                        | SimulatedValue::Unfollowed
+                        | SimulatedValue::Undefined => {}
+                    }
+                }
+                if all > 0.0 {
+                    fractions.push(at / all);
+                }
+            }
+            let f = sorted(fractions);
+            AtomFraction {
+                atom,
+                observed,
+                simulated_median: quantile_of(&f, 0.5, kind),
+                simulated_lower: quantile_of(&f, lower_p, kind),
+                simulated_upper: quantile_of(&f, 1.0 - lower_p, kind),
+            }
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct VpcBin {
@@ -527,6 +608,9 @@ pub struct VpcBin {
     pub simulated: Vec<SimulatedQuantile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub censored_fraction: Option<CensoredFraction>,
+    /// Each point mass's fraction, where the endpoint is a mixture with a continuous component.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub atom_fractions: Vec<AtomFraction>,
     /// Simulated values the bin's records should have had over every replicate.
     pub simulated_expected: usize,
     /// Of those, absent (a failed subject simulation, no value drawn).
@@ -614,6 +698,10 @@ pub struct VpcSummary {
     /// Model, events, simulation and reference identities, filled by the caller.
     #[serde(default)]
     pub sources: BTreeMap<String, String>,
+    /// A FREM model's experiment and, in the joint experiment, its drawn covariates checked as
+    /// their own variables (issue #405).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frem: Option<crate::frem::FremCheck>,
 }
 
 /// The inputs of the computation, resolved from artifacts: the records of the endpoint, their x,
@@ -629,6 +717,9 @@ pub struct VpcInputs<'a> {
     pub reference_pred: Option<&'a BTreeMap<RecordKey, f64>>,
     /// The reference dataset's simulated values per record (the variability correction).
     pub reference_simulated: Option<&'a BTreeMap<RecordKey, Vec<SimulatedValue>>>,
+    /// The point masses of a `mixed_likelihood` with a continuous component, whose fractions each
+    /// bin reports (issue #405); empty for any other endpoint.
+    pub atoms: &'a [f64],
 }
 
 fn is_zero(n: &usize) -> bool {
@@ -1187,6 +1278,15 @@ pub fn summarize(
                 observed,
                 simulated,
                 censored_fraction,
+                atom_fractions: atom_fractions(
+                    inputs.atoms,
+                    &kept,
+                    inputs.simulated,
+                    inputs.replicates,
+                    None,
+                    kind,
+                    request.interval,
+                ),
                 simulated_expected: kept.len() * inputs.replicates,
                 simulated_absent: absent_total,
                 replicates_with_absent_values: replicates_with_absent,
@@ -1252,6 +1352,7 @@ pub fn summarize(
         selection: None,
         notes,
         sources: BTreeMap::new(),
+        frem: None,
     })
 }
 
@@ -1354,6 +1455,7 @@ mod tests {
                 replicates,
                 reference_pred: None,
                 reference_simulated: None,
+                atoms: &[],
             },
         )
     }
@@ -1571,6 +1673,7 @@ mod tests {
                 replicates: 2,
                 reference_pred: Some(&reference),
                 reference_simulated: None,
+                atoms: &[],
             },
         )
         .unwrap();

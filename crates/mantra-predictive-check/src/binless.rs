@@ -518,6 +518,7 @@ pub(crate) fn stratum(
         vec![vec![vec![None; grid.len()]; p_count]; inputs.replicates];
     let mut effective_records = vec![None; grid.len()];
     let mut fractions: Vec<Option<(f64, Vec<f64>)>> = vec![None; grid.len()];
+    let mut atoms_at: Vec<Vec<crate::vpc::AtomFraction>> = vec![Vec::new(); grid.len()];
     let mut lambdas = Vec::new();
     match method {
         BinlessMethod::KernelQuantile { .. } => {
@@ -566,6 +567,15 @@ pub(crate) fn stratum(
                     }
                 }
                 fractions[g] = below(&observed).map(|f| (f, simulated_fractions));
+                atoms_at[g] = crate::vpc::atom_fractions(
+                    inputs.atoms,
+                    &kept,
+                    inputs.simulated,
+                    inputs.replicates,
+                    Some(&weights),
+                    kind,
+                    request.interval,
+                );
             }
         }
         BinlessMethod::AdditiveQuantileRegression { lambda } => {
@@ -722,6 +732,7 @@ pub(crate) fn stratum(
             observed,
             simulated,
             censored_fraction,
+            atom_fractions: std::mem::take(&mut atoms_at[g]),
             simulated_expected: kept.len() * inputs.replicates,
             simulated_absent,
             replicates_with_absent_values: replicates_with_absent,

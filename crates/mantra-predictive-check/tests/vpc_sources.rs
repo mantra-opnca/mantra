@@ -82,6 +82,7 @@ fn sources<'a>(
         time_unit: Some("h".into()),
         simulation,
         reference: None,
+        frem: None,
     }
 }
 
@@ -569,8 +570,11 @@ fn a_corrected_check_of_a_hidden_markov_endpoint_is_refused_by_name() {
     assert!(error.contains("`correction: none`"), "{error}");
 }
 
+/// A chain whose every state emits a discrete law (issue #405) is a categorical check of its
+/// records: the continuous check refuses it and names the categorical one, which counts every
+/// observed record once and compares it with the replicates' path-first draws.
 #[test]
-fn a_hidden_markov_endpoint_with_a_discrete_emission_is_refused_by_name() {
+fn a_hidden_markov_endpoint_with_discrete_emissions_is_a_categorical_check() {
     let fitted = package(SEIZURES);
     let plan = fitted.compile().unwrap();
     let hash = fitted.semantic_hash().unwrap();
@@ -587,9 +591,83 @@ fn a_hidden_markov_endpoint_with_a_discrete_emission_is_refused_by_name() {
         "{error}"
     );
     assert!(
-        error.contains("a check of the decoded states, not built yet"),
+        error.contains(
+            "`mantra.categorical-vpc-request/v1alpha1` (every state emits a discrete law)"
+        ),
         "{error}"
     );
+    let request: mantra_predictive_check::categorical::CategoricalVpcRequest =
+        serde_json::from_value(serde_json::json!({
+            "schema_version": "mantra.categorical-vpc-request/v1alpha1",
+            "x": {"kind": "time"},
+            "binning": {"kind": "distinct_x", "maximum": 40},
+            "categories": {"kind": "counts", "maximum": 4},
+            "statistic": "proportion",
+            "quantile_type": "type7",
+            "interval": 0.9,
+            "minimum_records": 1,
+            "design_assumptions": "sampling as recorded",
+            "failure_policy": "keep_in_denominator"
+        }))
+        .unwrap();
+    let summary = mantra_predictive_check::categorical_vpc(
+        sources(&plan, &hash, &population, &simulation),
+        &request,
+    )
+    .unwrap();
+    let observed_records = population
+        .subjects
+        .iter()
+        .flat_map(|s| &s.events)
+        .filter(|r| matches!(r.event, mantra_data::EventKind::Observation { .. }))
+        .count();
+    let counted: usize = summary
+        .strata
+        .iter()
+        .flat_map(|s| &s.bins)
+        .map(|b| b.observed_counts.iter().sum::<usize>())
+        .sum();
+    assert_eq!(counted, observed_records);
+    for bin in summary.strata.iter().flat_map(|s| &s.bins) {
+        assert_eq!(bin.simulated_absent, 0);
+        assert_eq!(bin.simulated_expected, bin.records * 20);
+    }
+}
+
+/// Derived metrics of a chain's records (issue #405) reduce its visits as any endpoint's: the
+/// refusal is gone, for continuous and discrete emissions alike.
+#[test]
+fn derived_metrics_of_a_hidden_markov_endpoint_are_computed() {
+    for (model, events, endpoint) in [
+        (SEIZURES, SEIZURE_EVENTS, None),
+        (SHARED_CHAIN, SHARED_CHAIN_EVENTS, Some("FEV1")),
+    ] {
+        let fitted = package(model);
+        let plan = fitted.compile().unwrap();
+        let hash = fitted.semantic_hash().unwrap();
+        let population = population(events);
+        let simulation = simulate(&plan, &population, config(), &hash);
+        let endpoint = endpoint.map_or_else(|| plan.endpoints[0].id.0.clone(), String::from);
+        let request: mantra_predictive_check::derived::DerivedMetricVpcRequest =
+            serde_json::from_value(serde_json::json!({
+                "schema_version": "mantra.derived-metric-vpc-request/v1alpha1",
+                "derived": [{"endpoint": endpoint, "interpolation": "linear_trapezoid",
+                             "metrics": [{"id": "peak", "kind": "maximum"}]}],
+                "views": [{"kind": "distribution", "name": "peak", "metric": "peak",
+                           "quantiles": [0.1, 0.5, 0.9]}],
+                "quantile_type": "type7",
+                "interval": 0.9,
+                "design_assumptions": "sampling as recorded",
+                "failure_policy": "keep_in_denominator"
+            }))
+            .unwrap();
+        let summary = mantra_predictive_check::derived_metric_vpc(
+            sources(&plan, &hash, &population, &simulation),
+            &request,
+        )
+        .unwrap_or_else(|e| panic!("{endpoint}: {e}"));
+        assert_eq!(summary.views.len(), 1);
+    }
 }
 
 /// An observed record naming an endpoint the fitted model does not have is refused with its

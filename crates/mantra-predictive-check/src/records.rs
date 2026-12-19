@@ -43,11 +43,23 @@ pub fn observed_records(
 ) -> Result<Vec<CheckRecord>, String> {
     if plan.frem().is_some() {
         return Err(
-            "a predictive check does not read a FREM model: its covariate records are observations \
-             of the joint objective, which the check does not compare (docs/frem.md)"
+            "a predictive check of a FREM model reads a FREM simulation (`mantra frem simulate`), \
+             which says whether its replicates drew the covariates with the effects (`joint`) or \
+             conditioned on the recorded ones (`conditional`); a plain simulation does not \
+             (docs/vpc.md, \"FREM models\")"
                 .into(),
         );
     }
+    response_records(plan, population)
+}
+
+/// Every observation-class record of `population`: a FREM plan's are its response records, its
+/// baseline covariates being declared covariates of the events, not records. Read through
+/// [`observed_records`] unless the check has its FREM simulation's experiment (issue #405).
+pub fn response_records(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+) -> Result<Vec<CheckRecord>, String> {
     let mut out = Vec::new();
     for subject in &population.subjects {
         for record in &subject.events {

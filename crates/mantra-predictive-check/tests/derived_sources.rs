@@ -189,6 +189,7 @@ fn sources<'a>(
         time_unit: Some("h".into()),
         simulation,
         reference: None,
+        frem: None,
     }
 }
 
@@ -400,32 +401,8 @@ fn what_the_check_cannot_read_is_refused_by_name() {
         ),
         "{err}"
     );
-
-    // A hidden-Markov member's records are compared by a VPC of quantiles; no derived metric
-    // reads them (issue #405).
-    let chain = package(include_bytes!(
-        "../../../fixtures/hidden_markov_shared_chain_bivariate.model.json"
-    ));
-    let chain_plan = chain.compile().unwrap();
-    let chain_hash = chain.semantic_hash().unwrap();
-    let chain_sim = simulation_with(&simulation, |s| s.model_hash = chain_hash.clone());
-    let request = request(json!({
-        "derived": [{"endpoint": "FEV1", "interpolation": "linear_trapezoid",
-                     "metrics": [{"id": "cmax", "kind": "maximum"}]}],
-        "views": [{"kind": "distribution", "name": "cmax", "metric": "cmax", "quantiles": [0.5]}],
-    }));
-    let err = derived_metric_vpc(
-        sources(&chain_plan, &chain_hash, &population, &chain_sim),
-        &request,
-    )
-    .unwrap_err();
-    assert!(
-        err.contains(
-            "endpoint `FEV1` has a hidden-Markov likelihood: derived metrics of a latent state \
-             chain's records are not built"
-        ),
-        "{err}"
-    );
+    // A hidden-Markov member's derived metrics are computed (issue #405):
+    // `vpc_sources.rs`'s `derived_metrics_of_a_hidden_markov_endpoint_are_computed`.
 }
 
 #[test]

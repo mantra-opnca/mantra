@@ -39,6 +39,26 @@ pub(crate) struct ReadSimulation {
     pub report: SimulationReport,
     pub parameters: SimulatedParameters,
     pub bundle_id: Option<String>,
+    /// A FREM simulation's experiment and drawn covariates (issue #405).
+    pub frem: Option<FremDraws>,
+}
+
+/// What a FREM simulation adds to its records: the experiment and, in the joint one, the
+/// covariates and cells it drew.
+pub(crate) struct FremDraws {
+    pub experiment: mantra_api::engine::frem::FremSimulationExperiment,
+    pub covariates: Vec<mantra_api::engine::frem::SimulatedFremCovariate>,
+    pub cells: Vec<mantra_api::engine::frem::SimulatedFremCell>,
+}
+
+impl FremDraws {
+    pub(crate) fn context(&self) -> check::frem::FremContext<'_> {
+        check::frem::FremContext {
+            experiment: self.experiment,
+            covariates: &self.covariates,
+            cells: &self.cells,
+        }
+    }
 }
 
 /// Where a simulation's replicates take their parameters.
@@ -51,8 +71,9 @@ pub(crate) enum SimulatedParameters {
     Posterior(fit::posterior_sampling::PosteriorPredictiveSource),
 }
 
-const SIMULATION_KINDS: [&str; 4] = [
+const SIMULATION_KINDS: [&str; 5] = [
     "simulation_report",
+    "frem_simulation_report",
     "parameter_uncertainty_simulation_report",
     "occasion_parameter_uncertainty_simulation_report",
     "posterior_predictive_simulation_report",
@@ -103,6 +124,22 @@ pub(crate) fn read_simulation(path: &Path) -> Result<ReadSimulation> {
     let value: Value =
         serde_json::from_slice(&bytes).with_context(|| format!("parse {}", path.display()))?;
     if value.get("schema_version").and_then(Value::as_str)
+        == Some(mantra_api::engine::frem::FREM_SIMULATION_REPORT_SCHEMA)
+    {
+        let report: mantra_api::engine::frem::FremSimulationReport = serde_json::from_value(value)
+            .with_context(|| format!("parse {} as a FREM simulation", path.display()))?;
+        return Ok(ReadSimulation {
+            report: report.simulation,
+            parameters: SimulatedParameters::Fixed,
+            bundle_id,
+            frem: Some(FremDraws {
+                experiment: report.experiment,
+                covariates: report.covariates,
+                cells: report.cells,
+            }),
+        });
+    }
+    if value.get("schema_version").and_then(Value::as_str)
         == Some(fit::posterior_sampling::POSTERIOR_PREDICTIVE_REPORT_SCHEMA)
     {
         let report: fit::posterior_sampling::PosteriorPredictiveReport =
@@ -116,6 +153,7 @@ pub(crate) fn read_simulation(path: &Path) -> Result<ReadSimulation> {
             parameters: SimulatedParameters::Posterior(report.source),
             report: report.simulation,
             bundle_id,
+            frem: None,
         });
     }
     // A simulation with parameter uncertainty wraps the simulation report with its source.
@@ -133,6 +171,7 @@ pub(crate) fn read_simulation(path: &Path) -> Result<ReadSimulation> {
             },
             report: wrapped.simulation,
             bundle_id,
+            frem: None,
         });
     }
     if value.get("simulation").is_some() {
@@ -146,6 +185,7 @@ pub(crate) fn read_simulation(path: &Path) -> Result<ReadSimulation> {
             .with_context(|| format!("parse {} as a simulation report", path.display()))?,
         parameters: SimulatedParameters::Fixed,
         bundle_id,
+        frem: None,
     })
 }
 
@@ -205,7 +245,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
         ..model::RuntimePolicy::default()
     };
     let _phase = ctx.progress.phase("predictive check");
-    let label = uncertainty_label(
+    let mut label = uncertainty_label(
         &simulation.parameters,
         if args.fit.is_some() {
             "the fitted estimates"
@@ -213,6 +253,9 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
             "the package's own values"
         },
     );
+    if let Some(frem) = &simulation.frem {
+        label = format!("{label}; FREM experiment {}", frem.experiment.description());
+    }
     let sources = check::VpcSources {
         plan: &plan,
         model_hash: &model_hash,
@@ -220,6 +263,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
         time_unit: time_unit.clone(),
         simulation: &simulation.report,
         reference: None,
+        frem: simulation.frem.as_ref().map(FremDraws::context),
     };
     let request = match request {
         VpcKind::Continuous(request) => request,
@@ -272,6 +316,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, args: VpcArgs) -> Result<()> {
                     population,
                     simulation: reference_simulation.as_ref(),
                 }),
+            frem: simulation.frem.as_ref().map(FremDraws::context),
         },
         &request,
         &policy,

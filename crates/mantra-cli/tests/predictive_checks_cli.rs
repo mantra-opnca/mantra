@@ -1048,8 +1048,8 @@ fn an_uncorrected_check_reads_any_latent_structure_and_a_corrected_one_needs_pre
 
 /// Issue #394: a `mixed_likelihood` of point masses and discrete distributions (a zero-inflated
 /// Poisson) is a count: a categorical check reads it, with the observed counts of the records, and
-/// an ordinary VPC points to it. A mixture with a continuous component is refused by both, naming
-/// the component.
+/// an ordinary VPC points to it. A mixture with a continuous component is refused by the categorical
+/// check, naming the component, and compared by quantiles with its atom's fraction (issue #405).
 #[test]
 fn a_discrete_mixture_is_checked_by_its_categories_and_a_continuous_component_is_named() {
     let dir = scratch("mixtures");
@@ -1117,7 +1117,9 @@ fn a_discrete_mixture_is_checked_by_its_categories_and_a_continuous_component_is
         error.contains("has a mixed_likelihood likelihood with a continuous component (lognormal)"),
         "{error}"
     );
-    let error = refused(&[
+    // Issue #405: the continuous check compares it by quantiles, and each bin gives the fraction
+    // of values at the point mass, observed (counted here from the events) and simulated.
+    let summary = ok(&[
         "vpc",
         &hurdle,
         events,
@@ -1127,10 +1129,28 @@ fn a_discrete_mixture_is_checked_by_its_categories_and_a_continuous_component_is
         &continuous,
     ]);
     assert!(
-        error.contains("(a mixture with a continuous component)")
-            && error.contains("a check of its own, not built yet"),
-        "{error}"
+        summary["notes"].as_array().unwrap().iter().any(|n| n
+            .as_str()
+            .unwrap()
+            .contains("a mixture with a continuous component (lognormal)")),
+        "{summary}"
     );
+    for bin in summary["strata"][0]["bins"].as_array().unwrap() {
+        let values = &by_time[&format!("{}", bin["x"].as_f64().unwrap())];
+        let zeros = values.iter().filter(|v| **v == 0.0).count() as f64;
+        let fractions = bin["atom_fractions"].as_array().unwrap();
+        assert_eq!(fractions.len(), 1, "{bin}");
+        assert_eq!(fractions[0]["atom"], json!(0.0));
+        assert_eq!(
+            fractions[0]["observed"].as_f64().unwrap(),
+            zeros / values.len() as f64
+        );
+        let (lo, hi) = (
+            fractions[0]["simulated_lower"].as_f64().unwrap(),
+            fractions[0]["simulated_upper"].as_f64().unwrap(),
+        );
+        assert!((0.0..=1.0).contains(&lo) && lo <= hi && hi <= 1.0, "{bin}");
+    }
 }
 
 /// Issue #395: `--y-scale log10` declares the y scale's transform and changes no value; the
@@ -1211,5 +1231,137 @@ fn a_log_y_axis_is_declared_and_what_it_cannot_place_is_counted() {
     assert!(
         error.contains("mantra.categorical-vpc-summary/v1alpha1"),
         "{error}"
+    );
+}
+
+/// Issue #405: a FREM model is checked against a FREM simulation, which names its experiment. The
+/// conditional experiment compares the response records alone; the joint one also checks each
+/// drawn covariate as its own variable (each subject's recorded value, counted here from the
+/// events, against the replicates' draws), and refuses a stratum on a covariate it draws. A plain
+/// simulation of a FREM model is refused by name.
+#[test]
+fn a_frem_model_is_checked_against_its_simulation_s_experiment() {
+    let dir = scratch("frem");
+    let model = "fixtures/frem/one_compartment_oral_frem.model.json";
+    let events = "fixtures/frem/one_compartment_oral_frem.events.json";
+    let request = write(
+        &dir.join("continuous.json"),
+        &continuous_request("time", json!({"kind": "none"})),
+    );
+    let mut sims = BTreeMap::new();
+    for experiment in ["conditional", "joint"] {
+        let out = dir.join(format!("{experiment}.json"));
+        ok_status(&[
+            "frem",
+            "simulate",
+            model,
+            events,
+            "--experiment",
+            experiment,
+            "--replicates",
+            "20",
+            "--seed",
+            "405",
+            "--output",
+            &s(&out),
+        ]);
+        sims.insert(experiment, s(&out));
+    }
+    let conditional = ok(&[
+        "vpc",
+        model,
+        events,
+        "--simulation",
+        &sims["conditional"],
+        "--request",
+        &request,
+    ]);
+    assert_eq!(
+        conditional["frem"]["experiment"],
+        json!("conditional_on_recorded_covariates")
+    );
+    assert!(conditional["frem"].get("continuous").is_none());
+    let joint = ok(&[
+        "vpc",
+        model,
+        events,
+        "--simulation",
+        &sims["joint"],
+        "--request",
+        &request,
+    ]);
+    assert_eq!(joint["frem"]["experiment"], json!("joint"));
+    let recorded = read(Path::new(events));
+    for check in joint["frem"]["continuous"].as_array().unwrap() {
+        let covariate = check["covariate"].as_str().unwrap();
+        let values: Vec<f64> = recorded["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| r["kind"] == "covariate_value" && r["covariate"] == covariate)
+            .filter_map(|r| r["value"].as_f64())
+            .collect();
+        assert_eq!(check["observed_subjects"], json!(values.len()));
+        for q in check["quantiles"].as_array().unwrap() {
+            let p = q["probability"].as_f64().unwrap();
+            assert!(
+                close(q["observed"].as_f64().unwrap(), q7(&values, p)),
+                "{covariate} {q}"
+            );
+            assert!(q["simulated_lower"].as_f64() <= q["simulated_upper"].as_f64());
+        }
+    }
+    let mut stratified = continuous_request("time", json!({"kind": "none"}));
+    stratified["stratify"] = json!({"covariate": "WT", "breaks": [70.0], "missing": "stratum"});
+    let stratified = write(&dir.join("stratified.json"), &stratified);
+    let error = refused(&[
+        "vpc",
+        model,
+        events,
+        "--simulation",
+        &sims["joint"],
+        "--request",
+        &stratified,
+    ]);
+    assert!(
+        error.contains("the stratification reads `WT`, which the joint FREM experiment draws"),
+        "{error}"
+    );
+    ok(&[
+        "vpc",
+        model,
+        events,
+        "--simulation",
+        &sims["conditional"],
+        "--request",
+        &stratified,
+    ]);
+    // A plain simulation says nothing of the covariates: the stored one is the response model
+    // run as an ordinary plan.
+    let plain = dir.join("plain.json");
+    let mut wrapped = read(Path::new(&sims["conditional"]));
+    fs::write(
+        &plain,
+        serde_json::to_vec(&wrapped["simulation"].take()).unwrap(),
+    )
+    .unwrap();
+    let error = refused(&[
+        "vpc",
+        model,
+        events,
+        "--simulation",
+        &s(&plain),
+        "--request",
+        &request,
+    ]);
+    assert!(error.contains("reads a FREM simulation"), "{error}");
+}
+
+fn ok_status(args: &[&str]) {
+    let output = mantra(args);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
     );
 }

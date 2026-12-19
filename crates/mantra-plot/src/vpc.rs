@@ -884,6 +884,7 @@ mod tests {
                 replicates: 10,
                 reference_pred: None,
                 reference_simulated: None,
+                atoms: &[],
             },
         )
         .unwrap()

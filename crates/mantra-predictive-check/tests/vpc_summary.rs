@@ -82,6 +82,7 @@ impl Case {
                 replicates: self.replicates,
                 reference_pred: self.reference_pred.as_ref(),
                 reference_simulated: self.reference_simulated.as_ref(),
+                atoms: &[],
             },
         )
     }

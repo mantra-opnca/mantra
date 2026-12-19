@@ -6,6 +6,7 @@
 pub mod binless;
 pub mod categorical;
 pub mod derived;
+pub mod frem;
 pub mod incidence;
 pub mod multinomial_spline;
 pub mod nca;
@@ -100,6 +101,57 @@ pub struct VpcSources<'a> {
     pub time_unit: Option<String>,
     pub simulation: &'a SimulationReport,
     pub reference: Option<Reference<'a>>,
+    /// A FREM simulation's experiment and drawn covariates (issue #405): required of a FREM
+    /// plan, refused of any other.
+    pub frem: Option<frem::FremContext<'a>>,
+}
+
+/// The records a check compares: a FREM plan's response records only with its simulation's
+/// experiment (issue #405), every other plan's observation-class records.
+fn check_records(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    frem_context: Option<&frem::FremContext<'_>>,
+) -> Result<Vec<records::CheckRecord>, String> {
+    match (frem_context, plan.frem()) {
+        (Some(_), Some(_)) => records::response_records(plan, population),
+        (Some(_), None) => Err(
+            "a FREM simulation was given for a model with no FREM covariate block: simulate it \
+             with `mantra simulate`"
+                .into(),
+        ),
+        (None, _) => observed_records(plan, population),
+    }
+}
+
+/// The FREM section of a check of `sources`, after refusing a stratum or selection on a covariate
+/// the joint experiment draws; `None` for any other plan.
+fn frem_section(
+    sources: &VpcSources,
+    stratify: Option<&Stratify>,
+    selection: Option<&selection::RecordSelection>,
+    quantiles: &[f64],
+    kind: mantra_types::quantile::QuantileType,
+    interval: f64,
+) -> Result<Option<frem::FremCheck>, String> {
+    let Some(context) = &sources.frem else {
+        return Ok(None);
+    };
+    frem::refuse_drawn_covariates(
+        sources.plan,
+        context,
+        frem::read_covariates(stratify, selection),
+    )?;
+    frem::frem_check(
+        sources.plan,
+        sources.population,
+        context,
+        sources.simulation.provenance.replicates,
+        quantiles,
+        kind,
+        interval,
+    )
+    .map(Some)
 }
 
 /// The endpoint a check names, or the model's only one.
@@ -147,6 +199,28 @@ fn hidden_emissions(
         .collect()
 }
 
+/// Whether an emission (or any compiled likelihood) is a law of a discrete variable: a count,
+/// binary or discrete library family, or a mixture of point masses and discrete distributions.
+fn discrete_law(custom: &mantra_model::CompiledCustomLikelihood) -> bool {
+    use mantra_model::LikelihoodFamily as F;
+    match custom.family {
+        F::Poisson | F::NegativeBinomial | F::BernoulliLogit => true,
+        F::Distribution(d) => d.is_discrete(),
+        F::MixedLikelihood => discrete_mixture(custom),
+        _ => false,
+    }
+}
+
+/// The first latent state of hidden-Markov endpoint `index` whose emission is not discrete, if
+/// any; `None` where every state emits a discrete law (issue #405), which a categorical check
+/// compares.
+fn non_discrete_emission(plan: &ExecutableModelPlan, index: usize) -> Option<String> {
+    hidden_emissions(plan, index)
+        .into_iter()
+        .find(|state| !discrete_law(&state.emission))
+        .map(|state| state.id.0.clone())
+}
+
 /// The first latent state of hidden-Markov endpoint `index` whose emission is not a continuous
 /// library distribution (a discrete or event-time-only family, or a mixture), if any.
 fn non_continuous_emission(plan: &ExecutableModelPlan, index: usize) -> Option<String> {
@@ -185,9 +259,18 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
                 F::Distribution(d) if event_time_only(d) => {
                     "a Kaplan-Meier check, `mantra.survival-vpc-request/v1alpha1`"
                 }
+                F::HiddenMarkovLikelihood | F::HiddenMarkovMember
+                    if non_discrete_emission(plan, index).is_none() =>
+                {
+                    "a categorical check, `mantra.categorical-vpc-request/v1alpha1` (every state \
+                     emits a discrete law); its states are checked by \
+                     `mantra.state-occupancy-vpc-request/v1alpha1`"
+                }
                 F::HiddenMarkovLikelihood | F::HiddenMarkovMember => {
-                    "a check of the decoded states, not built yet (a chain whose every state \
-                     emits a continuous distribution is compared as continuous)"
+                    "a check of each state's records apart: a chain whose every state emits a \
+                     continuous distribution is compared as continuous, one whose every state \
+                     emits a discrete law by a categorical check, and its states by \
+                     `mantra.state-occupancy-vpc-request/v1alpha1`"
                 }
                 F::Poisson | F::NegativeBinomial | F::BernoulliLogit => {
                     "a categorical check, `mantra.categorical-vpc-request/v1alpha1`"
@@ -210,7 +293,20 @@ fn continuous_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<Optio
         F::MixedLikelihood if discrete_mixture(custom) => {
             refused("a mixture of point masses and discrete distributions")
         }
-        F::MixedLikelihood => refused("a mixture with a continuous component"),
+        // A mixture with a continuous component (issue #405): its values are compared by
+        // quantiles, which a point mass's ties leave defined, and each bin reports the fraction at
+        // each point mass, which the quantiles alone hide.
+        F::MixedLikelihood => Ok(Some(format!(
+            "endpoint `{}` is a mixture with a continuous component ({}): its values are compared \
+             by quantiles, and each bin gives the fraction of values at each point mass{}",
+            endpoint.id.0,
+            continuous_component(custom).unwrap_or("its components not compiled"),
+            if mixture_atoms(custom).is_empty() {
+                " (it has none)"
+            } else {
+                ""
+            }
+        ))),
         F::ObservedLagLikelihood => refused("conditional on the previous observation"),
         F::HiddenMarkovLikelihood | F::HiddenMarkovMember => {
             match non_continuous_emission(plan, index) {
@@ -440,7 +536,7 @@ pub fn check_design(
         }
     }
     if let Some(selection) = selection {
-        let records = observed_records(plan, population)?;
+        let records = records::response_records(plan, population)?;
         selection::apply_to(selection, population, &endpoints, records)?;
     }
     Ok(endpoints)
@@ -459,6 +555,7 @@ pub fn vpc(
         time_unit,
         simulation,
         reference,
+        frem: frem_context,
     } = sources;
     if simulation.model_hash != model_hash {
         return Err(format!(
@@ -477,7 +574,23 @@ pub fn vpc(
     }
     let endpoints: Vec<String> = plan.endpoints.iter().map(|e| e.id.0.clone()).collect();
     let (endpoint, custom_note) = continuous_head(plan, request)?;
-    let mut records = observed_records(plan, population)?;
+    let frem_check = frem_section(
+        &VpcSources {
+            plan,
+            model_hash,
+            population,
+            time_unit: None,
+            simulation,
+            reference: None,
+            frem: frem_context,
+        },
+        request.stratify.as_ref(),
+        request.select.as_ref(),
+        &request.quantiles,
+        request.quantile_type,
+        request.interval,
+    )?;
+    let mut records = check_records(plan, population, frem_context.as_ref())?;
     if request.correction != vpc::Correction::None {
         with_population_predictions(plan, population, policy, &mut records)?;
     }
@@ -518,7 +631,8 @@ pub fn vpc(
     let mut reference_pred = None;
     let mut reference_simulated = None;
     if let Some(reference) = &reference {
-        let mut reference_records = observed_records(plan, reference.population)?;
+        let mut reference_records =
+            check_records(plan, reference.population, frem_context.as_ref())?;
         with_population_predictions(plan, reference.population, policy, &mut reference_records)?;
         let mut map = BTreeMap::new();
         for r in &reference_records {
@@ -545,6 +659,13 @@ pub fn vpc(
         }
     }
     let (records, selection) = select(request.select.as_ref(), population, &endpoint, records)?;
+    let atoms = endpoint_atoms(
+        plan,
+        endpoints
+            .iter()
+            .position(|e| *e == endpoint)
+            .expect("resolved"),
+    );
     let inputs = VpcInputs {
         records: &records,
         x: &x,
@@ -553,13 +674,30 @@ pub fn vpc(
         replicates,
         reference_pred: reference_pred.as_ref(),
         reference_simulated: reference_simulated.as_ref(),
+        atoms: &atoms,
     };
     let mut summary = vpc::summarize(request, &endpoint, &inputs)?;
+    if !atoms.is_empty()
+        && matches!(
+            request.binning,
+            vpc::Binning::Binless {
+                method: vpc::BinlessMethod::AdditiveQuantileRegression { .. },
+                ..
+            }
+        )
+    {
+        summary.notes.push(
+            "the fraction at each point mass is reported by bins or by kernel quantiles; an \
+             additive quantile regression gives the quantiles only"
+                .into(),
+        );
+    }
     summary.time_unit = time_unit;
     if let Some(s) = &selection {
         summary.notes.push(s.note());
     }
     summary.selection = selection;
+    summary.frem = frem_check;
     summary.notes.extend(custom_note);
     if read.grid_records > 0 {
         summary.notes.push(format!(
@@ -845,6 +983,34 @@ fn continuous_component(custom: &mantra_model::CompiledCustomLikelihood) -> Opti
     })
 }
 
+/// The point masses of a `mixed_likelihood`, in declaration order; empty for any other likelihood.
+fn mixture_atoms(custom: &mantra_model::CompiledCustomLikelihood) -> Vec<f64> {
+    use mantra_model::CompiledMixedSource as S;
+    let mut atoms = Vec::new();
+    for c in custom.mixed.iter().flat_map(|m| &m.components) {
+        if let S::PointMass(v) = c.source {
+            if !atoms.contains(&v) {
+                atoms.push(v);
+            }
+        }
+    }
+    atoms
+}
+
+/// The point masses whose fractions a continuous check of endpoint `index` reports: a mixture
+/// with a continuous component's (issue #405), none otherwise.
+fn endpoint_atoms(plan: &ExecutableModelPlan, index: usize) -> Vec<f64> {
+    match &plan.endpoints[index].residual {
+        mantra_model::ResidualError::Custom(custom)
+            if custom.family == mantra_model::LikelihoodFamily::MixedLikelihood
+                && !discrete_mixture(custom) =>
+        {
+            mixture_atoms(custom)
+        }
+        _ => Vec::new(),
+    }
+}
+
 /// Whether `custom` is a `mixed_likelihood` of point masses and discrete distributions alone.
 fn discrete_mixture(custom: &mantra_model::CompiledCustomLikelihood) -> bool {
     custom.family == mantra_model::LikelihoodFamily::MixedLikelihood
@@ -870,6 +1036,20 @@ fn discrete_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<(), Str
         F::Poisson | F::NegativeBinomial | F::BernoulliLogit => Ok(()),
         F::Distribution(d) if d.is_discrete() => Ok(()),
         F::MixedLikelihood if discrete_mixture(custom) => Ok(()),
+        // A chain whose every state emits a discrete law (issue #405): its records' predictive
+        // law is a mixture of discrete laws over the chain's paths, which the simulation draws
+        // path first, so its categories are compared as any discrete endpoint's.
+        F::HiddenMarkovLikelihood | F::HiddenMarkovMember => {
+            match non_discrete_emission(plan, index) {
+                None => Ok(()),
+                Some(state) => Err(format!(
+                    "endpoint `{}` has a latent state chain whose state `{state}` emits a law that \
+                     is not discrete: a categorical check compares a chain whose every state emits \
+                     a count, binary or ordinal law",
+                    endpoint.id.0
+                )),
+            }
+        }
         F::MixedLikelihood => Err(format!(
             "endpoint `{}` has a mixed_likelihood likelihood with a continuous component ({}), which \
              is not discrete: a categorical check compares the categories of a mixture of point \
@@ -942,7 +1122,7 @@ fn prepare(
     let plan = sources.plan;
     let endpoints: Vec<String> = plan.endpoints.iter().map(|e| e.id.0.clone()).collect();
     let endpoint = prepared_head(plan, requested, x_variable, selection, family)?;
-    let records = observed_records(plan, sources.population)?;
+    let records = check_records(plan, sources.population, sources.frem.as_ref())?;
     let mut x = BTreeMap::new();
     let mut strata = BTreeMap::new();
     for subject in &sources.population.subjects {
@@ -1043,6 +1223,14 @@ pub fn categorical_vpc(
         request.select.as_ref(),
         discrete_endpoint,
     )?;
+    let frem_check = frem_section(
+        &sources,
+        request.stratify.as_ref(),
+        request.select.as_ref(),
+        &frem::DEFAULT_COVARIATE_QUANTILES,
+        request.quantile_type,
+        request.interval,
+    )?;
     let mut summary = categorical::summarize(
         request,
         &prepared.endpoint,
@@ -1064,6 +1252,7 @@ pub fn categorical_vpc(
     }
     summary.selection = prepared.selection.clone();
     summary.sources = source_identities(&sources);
+    summary.frem = frem_check;
     Ok(summary)
 }
 
@@ -1079,6 +1268,14 @@ pub fn survival_vpc(
         request.stratify.as_ref(),
         request.select.as_ref(),
         event_time_endpoint,
+    )?;
+    let frem_check = frem_section(
+        &sources,
+        request.stratify.as_ref(),
+        request.select.as_ref(),
+        &frem::DEFAULT_COVARIATE_QUANTILES,
+        request.quantile_type,
+        request.interval,
     )?;
     let mut summary = survival::summarize(
         request,
@@ -1100,6 +1297,7 @@ pub fn survival_vpc(
     }
     summary.selection = prepared.selection.clone();
     summary.sources = source_identities(&sources);
+    summary.frem = frem_check;
     Ok(summary)
 }
 
@@ -1112,15 +1310,11 @@ fn valued_endpoint(plan: &ExecutableModelPlan, index: usize) -> Result<(), Strin
             plan.endpoints[index].id.0
         ));
     }
+    // A latent state chain's records are values like any other (issue #405): a metric reduces each
+    // subject's visits, and the simulation draws each replicate's visits path first, so the
+    // replicates carry the chain's dependence between visits.
     if discrete_endpoint(plan, index).is_ok() {
         return Ok(());
-    }
-    if !hidden_emissions(plan, index).is_empty() {
-        return Err(format!(
-            "endpoint `{}` has a hidden-Markov likelihood: derived metrics of a latent state \
-             chain's records are not built (its records are compared by a VPC of quantiles)",
-            plan.endpoints[index].id.0
-        ));
     }
     continuous_endpoint(plan, index).map(|_| ()).map_err(|e| {
         format!("{e}; derived metrics read the values of a continuous or discrete endpoint")
@@ -1145,7 +1339,15 @@ pub fn derived_metric_vpc(
     let plan = sources.plan;
     let endpoints: Vec<String> = plan.endpoints.iter().map(|e| e.id.0.clone()).collect();
     derived_head(plan, request)?;
-    let records = observed_records(plan, sources.population)?;
+    let frem_check = frem_section(
+        &sources,
+        request.stratify.as_ref(),
+        request.select.as_ref(),
+        &frem::DEFAULT_COVARIATE_QUANTILES,
+        request.quantile_type,
+        request.interval,
+    )?;
+    let records = check_records(plan, sources.population, sources.frem.as_ref())?;
     records::predictive(sources.simulation)?;
     let replicates = sources.simulation.provenance.replicates;
     if replicates < 2 {
@@ -1195,5 +1397,6 @@ pub fn derived_metric_vpc(
     }
     summary.selection = selection;
     summary.sources = source_identities(&sources);
+    summary.frem = frem_check;
     Ok(summary)
 }

@@ -311,7 +311,7 @@ fn a_plan_whose_population_prediction_is_not_defined_is_refused_by_name() {
         let population = population(events);
         if model.plan.frem().is_some() {
             let error = observed_records(&model.plan, &population).unwrap_err();
-            assert!(error.contains("does not read a FREM model"), "{error}");
+            assert!(error.contains("reads a FREM simulation"), "{error}");
             continue;
         }
         let mut records = observed_records(&model.plan, &population).unwrap();

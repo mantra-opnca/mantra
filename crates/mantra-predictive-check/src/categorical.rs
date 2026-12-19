@@ -520,6 +520,10 @@ pub struct CategoricalVpcSummary {
     pub notes: Vec<String>,
     #[serde(default)]
     pub sources: BTreeMap<String, String>,
+    /// A FREM model's experiment and, in the joint experiment, its drawn covariates checked as
+    /// their own variables (issue #405).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frem: Option<crate::frem::FremCheck>,
 }
 
 /// The inputs of a categorical check.
@@ -791,6 +795,7 @@ pub fn summarize(
         selection: None,
         notes,
         sources: BTreeMap::new(),
+        frem: None,
     })
 }
 

@@ -1084,6 +1084,10 @@ pub struct DerivedMetricVpcSummary {
     pub notes: Vec<String>,
     #[serde(default)]
     pub sources: BTreeMap<String, String>,
+    /// A FREM model's experiment and, in the joint experiment, its drawn covariates checked as
+    /// their own variables (issue #405).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frem: Option<crate::frem::FremCheck>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1696,6 +1700,7 @@ pub fn summarize(
                         replicates,
                         reference_pred: None,
                         reference_simulated: None,
+                        atoms: &[],
                     },
                 )
                 .map_err(|e| format!("view `{name}`: {e}"))?;
@@ -1950,5 +1955,6 @@ pub fn summarize(
         selection: None,
         notes,
         sources: BTreeMap::new(),
+        frem: None,
     })
 }

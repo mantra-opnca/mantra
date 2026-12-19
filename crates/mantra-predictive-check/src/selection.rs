@@ -88,7 +88,7 @@ pub enum CovariateCondition {
 }
 
 impl CovariateCondition {
-    fn covariate(&self) -> &str {
+    pub(crate) fn covariate(&self) -> &str {
         match self {
             Self::Levels { covariate, .. } | Self::Range { covariate, .. } => covariate,
         }

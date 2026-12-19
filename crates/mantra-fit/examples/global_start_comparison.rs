@@ -1194,6 +1194,7 @@ fn prediction_bands(
             replicates: simulated.replicates,
             reference_pred: None,
             reference_simulated: None,
+            atoms: &[],
         };
         let summary = match summarize(&request, &endpoint, &inputs) {
             Ok(summary) => summary,

@@ -4284,7 +4284,7 @@ const MODEL_EVENT_COMMANDS: [&str; 7] = [
 /// The commands taught a FREM plan's joint objective (issue #212, `docs/frem.md`): every other
 /// command that compiles a plan against a population refuses one by name rather than run the
 /// response model without the covariate density.
-const FREM_COMMANDS: [&str; 7] = [
+const FREM_COMMANDS: [&str; 8] = [
     "evaluate-population",
     "fit",
     "uncertainty",
@@ -4292,6 +4292,8 @@ const FREM_COMMANDS: [&str; 7] = [
     "explore",
     "information",
     "frem",
+    // A check reads a FREM simulation, which names its experiment (issue #405).
+    "vpc",
 ];
 
 impl Ctx<'_> {
