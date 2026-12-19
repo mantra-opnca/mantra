@@ -1,0 +1,27 @@
+{
+  "schema_version": "mantra.categorical-vpc-request/v1alpha1",
+  "endpoint": "SEIZURES",
+  "x": {
+    "kind": "time"
+  },
+  "binning": {
+    "kind": "edges",
+    "edges": [
+      0.5,
+      6.5,
+      12.5,
+      18.5,
+      26.5
+    ],
+    "closed": "left"
+  },
+  "categories": {
+    "kind": "counts",
+    "maximum": 10
+  },
+  "quantile_type": "type7",
+  "interval": 0.9,
+  "minimum_records": 5,
+  "design_assumptions": "weekly counts as recorded; no dropout",
+  "failure_policy": "keep_in_denominator"
+}

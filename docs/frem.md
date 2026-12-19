@@ -264,6 +264,9 @@ predictive.
   stochastically. A categorical cell table, an ordinal covariate and a `same` replica are refused
   by name;
 - `frem construct`, `report`, `simulate` and `predict`;
+- `vpc` (issue #405, `docs/vpc.md` "FREM models"), against a `frem simulate` report only: uncorrected,
+  under either experiment; under `joint` the drawn covariates are checked as their own variables, and a
+  stratification or selection that reads one is refused by name;
 - `inspect-model` and `lower-model`, which carry the section.
 
 **Refused by name:**
@@ -278,7 +281,8 @@ predictive.
 - composition of a FREM child;
 - the PharmPy export, since no PharmPy model holds the exact covariate density.
 
-`crates/mantra-cli/tests/frem_cli.rs` runs the matrix.
+`crates/mantra-cli/tests/frem_cli.rs` runs the matrix, and `crates/mantra-cli/tests/predictive_checks_cli.rs`
+its `vpc` row.
 
 ## Categorical covariates
 

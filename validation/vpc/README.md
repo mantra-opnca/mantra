@@ -498,9 +498,12 @@ doses of their own, and a reference that leaves those doses out, are refused by 
 
 ## Hidden-Markov states, chain and mixture references (issue #405)
 
-`validation/scripts/vpc_latent_evidence.py` checks two designs, each simulated 100 times at its
-package's own values: the two-state hidden-Markov FEV1 example (`examples/models/hmm-fev1`) and the
-two-class population mixture example (`examples/models/population-mixture`).
+`validation/scripts/vpc_latent_evidence.py` checks three designs, each simulated 100 times at its
+package's own values: the two-state hidden-Markov FEV1 example (`examples/models/hmm-fev1`), the
+two-class population mixture example (`examples/models/population-mixture`), and a chain of Poisson
+emissions (`validation/hidden_markov_likelihoods/fixtures/seizure_chain`, weekly seizure counts in a
+calm and a cluster state), whose records are checked by category: the oracle counts each bin's records
+in each category, observed and per replicate.
 
 A chain's states are never observed. A state-occupancy check (`mantra.state-occupancy-vpc-request/v1alpha1`)
 compares the share of a bin's visits in each state as decoded from the observed records (at the fitted
@@ -525,17 +528,19 @@ The study takes about a minute and runs in `just validation` (`just vpc-evidence
 |---|---|
 | Hidden-Markov design | `examples/models/hmm-fev1/model.json`: 20 subjects, simulated with seed 405, 0 failed |
 | Mixture design | `examples/models/population-mixture/model.json`: simulated with seed 406, 0 failed |
+| Discrete-emission chain | `validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json`: 20 subjects, simulated with seed 407 |
 | Replicates | 100 |
 | Subject decodings held to the oracle's recursion | 2,020 (0 disagreements) |
-| Values compared with the oracle | 1,830 across 7 checks |
+| Values compared with the oracle | 2,098 across 8 checks |
 | Disagreements beyond a relative 1e-09 | 0 |
 | Requests refused by name | 8 of 8 |
-| MANTRA revision | a working tree based at `fdab5c7c37` with uncommitted changes to the code |
+| MANTRA revision | a working tree based at `8a5a22a25a` with uncommitted changes to the code |
 <!-- latent_summary:end -->
 
 <!-- latent_checks:start -->
 | Check | Design | What | Bins | Visits or records | Values compared | Disagreements |
 |---|---|---|---:|---:|---:|---:|
+| `seizure_chain_counts` | seizures | categorical: counts 0 to 9 and 10 or more | 4 | 500 | 268 | 0 |
 | `occupancy_decoded_smoothed` | hmm | state occupancy: `decoded_replicates`, `smoothed` | 6 | 600 | 78 | 0 |
 | `occupancy_decoded_viterbi` | hmm | state occupancy: `decoded_replicates`, `viterbi` | 6 | 600 | 78 | 0 |
 | `occupancy_drawn_smoothed` | hmm | state occupancy: `drawn_paths`, `smoothed` | 6 | 600 | 78 | 0 |
@@ -576,6 +581,10 @@ What a check of these plans refuses, by name:
 **Prediction-corrected VPC · DV** (`mixture_expected_pcvpc`: `mantra plot vpc` of `mixture_expected_pcvpc` --points)
 
 ![Prediction-corrected VPC · DV](assets/mixture_expected_pcvpc.png)
+
+**Categorical VPC · SEIZURES** (`seizure_chain_counts`: `mantra plot vpc` of `seizure_chain_counts`)
+
+![Categorical VPC · SEIZURES](assets/seizure_chain_counts.png)
 <!-- latent_gallery:end -->
 
 ## Against mgcv (on demand)

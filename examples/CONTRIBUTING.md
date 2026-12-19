@@ -94,11 +94,14 @@ Every new runnable example must answer these, mostly in its README:
    - one figure per endpoint where there are several (`endpoint` in each request).
 
    Read the figure before committing it, and say in the README what it shows, including any
-   observed statistic outside its interval. An occasion-level, group-level, population-mixture or
-   model-events plan takes an uncorrected check only (`correction: none`; a model with `model_events`
-   rules also `x: time`, issue #393). A discrete `mixed_likelihood` takes a categorical check (issue
-   #394). `mantra vpc` refuses FREM models and hidden Markov endpoints; say so in the Limitations
-   instead. Draw a concentration on a log axis (`plot vpc --y-scale log10`, issue #395) when the
+   observed statistic outside its interval. A corrected check of an occasion-level, group-level,
+   population-mixture, model-events or hidden-Markov plan declares its `reference_prediction`
+   (`docs/vpc.md` "Reference predictions", issue #405; a model with `model_events` rules is checked
+   against `x: time`, issue #393). A discrete `mixed_likelihood` or a chain of discrete emissions takes
+   a categorical check (issue #394, #405); a mixture with a continuous component reports its atom
+   fractions. A hidden-Markov example also draws its decoded states
+   (`mantra.state-occupancy-vpc-request/v1alpha1`, `decoded_replicates`), and a FREM example checks
+   its `mantra frem simulate` report. Draw a concentration on a log axis (`plot vpc --y-scale log10`, issue #395) when the
    linear one flattens its terminal phase or a secondary peak. Where a replicate
    subject cannot be drawn, add `--capture-failures` to the simulation: the check keeps its records
    as absent values and marks its intervals unqualified.

@@ -9,7 +9,10 @@ Two designs, each simulated 100 times at its package's own values:
   `chain_marginal` and `hidden_state`;
 - a two-class population mixture on an oral one-compartment model
   (`examples/models/population-mixture`): prediction-corrected by `mixture_class` and by
-  `mixture_expected`.
+  `mixture_expected`;
+- a chain of Poisson emissions (`validation/hidden_markov_likelihoods/fixtures/seizure_chain`, weekly
+  seizure counts, a calm and a cluster state): checked by category, the proportion of each bin's
+  records with 0, 1, ..., 9 and 10 or more seizures.
 
 An independent oracle forms every statistic from the event documents, the simulation reports and
 `mantra decode`'s report. The state probabilities are a forward-backward and a Viterbi recursion
@@ -36,6 +39,9 @@ import evidence_provenance  # noqa: E402
 import vpc_evidence as base  # noqa: E402
 
 HMM = "examples/models/hmm-fev1"
+SEIZURES = "validation/hidden_markov_likelihoods/fixtures/seizure_chain"
+SEIZURE_EDGES = [0.5, 6.5, 12.5, 18.5, 26.5]
+SEIZURE_MAXIMUM = 10
 MIXTURE = "examples/models/population-mixture"
 REPLICATES = 100
 SEED = 405
@@ -230,6 +236,88 @@ def compare_occupancy(summary, expected):
     return compared, mismatches
 
 
+def category_of(value):
+    k = int(round(value))
+    return min(k, SEIZURE_MAXIMUM)
+
+
+def seizure_oracle(req, doc, sim):
+    """Each bin's observed proportion in each count category and the replicates' interval."""
+    edges = req["binning"]["edges"]
+    obs = [r for r in doc["records"] if r["kind"] == "observation"]
+
+    def bin_index(t):
+        if t < edges[0] or t > edges[-1]:
+            return None
+        if t == edges[-1]:
+            return len(edges) - 2
+        return max(i for i in range(len(edges) - 1) if edges[i] <= t)
+
+    sims = {}
+    for r in sim["records"]:
+        sims.setdefault(r["replicate"], {})[(r["subject"], r["source_row"])] = r
+    lo = (1 - req["interval"]) / 2
+    k = SEIZURE_MAXIMUM + 1
+    bins = []
+    for b in range(len(edges) - 1):
+        members = [r for r in obs if bin_index(r["time"]) == b]
+        counts = [0] * k
+        for r in members:
+            counts[category_of(r["value"])] += 1
+        per = [[] for _ in range(k)]
+        for rep in sorted(sims):
+            values = [sims[rep][(r["subject"], r["source_row"])]["simulated_observation"] for r in members]
+            if len(values) < req["minimum_records"]:
+                continue
+            c = [0] * k
+            for v in values:
+                c[category_of(v)] += 1
+            for j in range(k):
+                per[j].append(c[j] / len(values))
+        props = []
+        for j in range(k):
+            v = sorted(per[j])
+            props.append({"observed": counts[j] / len(members), "median": base.q7(v, 0.5), "lower": base.q7(v, lo),
+                          "upper": base.q7(v, 1 - lo), "defined": len(v)})
+        bins.append({"records": len(members), "counts": counts, "proportions": props})
+    return bins
+
+
+def compare_categorical(summary, expected):
+    compared, mismatches = 0, []
+    bins = summary["strata"][0]["bins"]
+    for b, o in zip(bins, expected):
+        pairs = [("records", b["records"], o["records"])]
+        pairs += [(f"count {j}", mine, theirs) for j, (mine, theirs) in enumerate(zip(b["observed_counts"], o["counts"]))]
+        for p, q in zip(b["proportions"], o["proportions"]):
+            pairs += [(f"{p['category']} observed", p.get("observed"), q["observed"]),
+                      (f"{p['category']} median", p.get("median"), q["median"]),
+                      (f"{p['category']} lower", p.get("lower"), q["lower"]),
+                      (f"{p['category']} upper", p.get("upper"), q["upper"]),
+                      (f"{p['category']} defined", p["defined_replicates"], q["defined"])]
+        for what, mine, theirs in pairs:
+            compared += 1
+            if not base.close(mine, theirs):
+                mismatches.append(f"[{b['lower']}, {b['upper']}] {what}: {mine} against {theirs}")
+    if len(bins) != len(expected):
+        mismatches.append(f"{len(bins)} bins against {len(expected)}")
+    return compared, mismatches
+
+
+SEIZURE_REQUEST = {
+    "schema_version": "mantra.categorical-vpc-request/v1alpha1",
+    "endpoint": "SEIZURES",
+    "x": {"kind": "time"},
+    "binning": {"kind": "edges", "edges": SEIZURE_EDGES, "closed": "left"},
+    "categories": {"kind": "counts", "maximum": SEIZURE_MAXIMUM},
+    "quantile_type": "type7",
+    "interval": 0.9,
+    "minimum_records": 5,
+    "design_assumptions": "weekly counts as recorded; no dropout",
+    "failure_policy": "keep_in_denominator",
+}
+
+
 def occupancy_request(comparison, decoding):
     return {
         "schema_version": "mantra.state-occupancy-vpc-request/v1alpha1",
@@ -303,6 +391,7 @@ FIGURES = [
     ("occupancy_drawn", "occupancy_drawn_smoothed", []),
     ("chain_marginal_pcvpc", "chain_marginal_pcvpc", ["--points"]),
     ("mixture_expected_pcvpc", "mixture_expected_pcvpc", ["--points"]),
+    ("seizure_chain_counts", "seizure_chain_counts", []),
 ]
 
 
@@ -333,6 +422,25 @@ def main():
                 "--output", str(path))
             sims[name] = (path, json.loads(path.read_text()))
         hmm_sim = sims["hmm"][1]
+        # A chain of discrete emissions, checked by category (its records' predictive distribution
+        # is a mixture over the chain's paths, drawn path first).
+        seizure_sim = scratch / "seizure_simulation.json"
+        run(binary, "simulate", f"{SEIZURES}.model.json", f"{SEIZURES}.events.json", "--replicates", str(REPLICATES),
+            "--seed", str(SEED + 2), "--output", str(seizure_sim))
+        request_path = layer / "fixtures" / "requests" / "seizure_chain_counts.json"
+        base.write_json(request_path, SEIZURE_REQUEST)
+        summary_path = layer / "reports" / "summaries" / "seizure_chain_counts.json"
+        run(binary, "vpc", f"{SEIZURES}.model.json", f"{SEIZURES}.events.json", "--simulation", str(seizure_sim),
+            "--request", str(request_path.relative_to(root)), "--output", str(summary_path))
+        summary = json.loads(summary_path.read_text())
+        seizure_doc = json.loads((root / f"{SEIZURES}.events.json").read_text())
+        expected = seizure_oracle(SEIZURE_REQUEST, seizure_doc, json.loads(seizure_sim.read_text()))
+        compared, mismatches = compare_categorical(summary, expected)
+        bins = summary["strata"][0]["bins"]
+        checks.append({"name": "seizure_chain_counts", "kind": "categorical", "design": "seizures",
+                       "bins": len(bins), "records": sum(b["records"] for b in bins), "compared": compared,
+                       "mismatches": mismatches, "tolerance": TOLERANCE,
+                       "request_digest": summary["request_digest"]})
         # The decoded states of the data and of each replicate's records, the oracle's recursion at
         # each decode's mode.
         observed = decoded_visits(binary, hmm_model, root / hmm_events, hmm_theta, trt, decode_mismatches,
@@ -450,7 +558,9 @@ def main():
         "designs": {"hmm": {"model": hmm_model, "events": hmm_events, "seed": SEED,
                             "subjects": len(trt), "failures": len(hmm_sim.get("failures", []))},
                     "mixture": {"model": mix_model, "events": mix_events, "seed": SEED + 1,
-                                "failures": len(sims["mixture"][1].get("failures", []))}},
+                                "failures": len(sims["mixture"][1].get("failures", []))},
+                    "seizures": {"model": f"{SEIZURES}.model.json", "events": f"{SEIZURES}.events.json",
+                                 "seed": SEED + 2, "subjects": len({r["subject"] for r in seizure_doc["records"]})}},
         "replicates": REPLICATES,
         "tolerance": TOLERANCE,
         "decoder": {"subjects_decoded": len(observed) * (1 + REPLICATES), "mismatches": decode_mismatches[:20],

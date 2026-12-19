@@ -38,6 +38,10 @@ parity_cases <- function() {
   nca_model <- file.path(fx, "one_compartment_multi_route.model.json")
   count_model <- "validation/custom_likelihood/fixtures/one_compartment_poisson.model.json"
   count_events <- "validation/vpc/fixtures/counts.events.json"
+  hmm_model <- "examples/models/hmm-fev1/model.json"
+  hmm_events <- "examples/models/hmm-fev1/events.json"
+  mixture_model <- "examples/models/population-mixture/model.json"
+  mixture_events <- "examples/models/population-mixture/events.json"
   nca_events <- "validation/nca_check/fixtures/observed.events.json"
   oral_model <- file.path(fx, "one_compartment_oral.model.json")
   # `mantra document` (issue #384): a committed draft copied into a case's own directory, so each
@@ -1498,6 +1502,34 @@ parity_cases <- function() {
           output = file.path(out, "simulation.json"))
         c("vpc", count_model, count_events, "--simulation", file.path(out, "simulation.json"),
           "--request", "validation/vpc/fixtures/requests/categorical_counts_stratified.json")
+      }),
+    # Issue #405: a hidden-Markov chain's decoded states by state occupancy, each replicate decoded
+    # as the data are, and a corrected check of a population mixture by a declared reference.
+    case("vpc state occupancy", "vpc",
+      function(out) {
+        mantra::mantra_simulate(hmm_model, hmm_events, replicates = 10L, seed = 405L,
+          output = file.path(out, "simulation.json"))
+        mantra::mantra_vpc(hmm_model, hmm_events, simulation = file.path(out, "simulation.json"),
+          request = "validation/vpc/fixtures/requests/state_occupancy.json")
+      },
+      function(out) {
+        mantra::mantra_simulate(hmm_model, hmm_events, replicates = 10L, seed = 405L,
+          output = file.path(out, "simulation.json"))
+        c("vpc", hmm_model, hmm_events, "--simulation", file.path(out, "simulation.json"),
+          "--request", "validation/vpc/fixtures/requests/state_occupancy.json")
+      }),
+    case("vpc mixture reference", "vpc",
+      function(out) {
+        mantra::mantra_simulate(mixture_model, mixture_events, replicates = 20L, seed = 406L,
+          output = file.path(out, "simulation.json"))
+        mantra::mantra_vpc(mixture_model, mixture_events, simulation = file.path(out, "simulation.json"),
+          request = "validation/vpc/fixtures/requests/mixture_expected_pcvpc.json")
+      },
+      function(out) {
+        mantra::mantra_simulate(mixture_model, mixture_events, replicates = 20L, seed = 406L,
+          output = file.path(out, "simulation.json"))
+        c("vpc", mixture_model, mixture_events, "--simulation", file.path(out, "simulation.json"),
+          "--request", "validation/vpc/fixtures/requests/mixture_expected_pcvpc.json")
       }),
     # Issue #87, slice 3: an NCA check of the study's observed data, from a simulation each side
     # makes with the same seed, every metric from MANTRA's reducers.

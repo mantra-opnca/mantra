@@ -38,26 +38,33 @@ a run of its own; `mantra vpc` reads it and runs nothing.
 - **A continuous endpoint.** A check of quantiles compares a continuous variable. A discrete endpoint
   (Poisson, negative binomial, Bernoulli, a discrete library distribution), a time-to-event one
   (`exponential_tte`, or the library's event-time-only `weibull_ph`, `gompertz` and `log_logistic`;
-  `exponential`, `weibull` and `lognormal` also model continuous variables and are compared as such), a
-  `mixed_likelihood`, an observed-lag likelihood, or a hidden-Markov likelihood with a state whose
-  emission is not a continuous library distribution is refused by name, with the check it needs: a
-  categorical check (below) for a discrete endpoint, a discrete mixture among them, a Kaplan-Meier
-  check (below) for an event time; a check of decoded states, and one for a mixture with a
-  continuous component, are not built.
+  `exponential`, `weibull` and `lognormal` also model continuous variables and are compared as such),
+  an observed-lag likelihood, or a hidden-Markov likelihood whose states mix continuous and discrete
+  emissions is refused by name, with the check it needs: a categorical check (below) for a discrete
+  endpoint, a discrete mixture among them, or a hidden-Markov endpoint whose every state emits a
+  discrete distribution (issue #405); a Kaplan-Meier check (below) for an event time.
+  A `mixed_likelihood` with a continuous component (a hurdle: a point mass at zero and a lognormal,
+  say) is compared as continuous, and each bin also reports the fraction of its records at each atom,
+  observed and the replicates' median and interval (`atom_fractions`): a draw from a continuous
+  component has no mass at an atom, so a value is at an atom only where the atom drew it (issue #405).
   A hidden-Markov endpoint (its own chain, or a member of a shared one, #386) whose every state emits
   a continuous distribution is compared as continuous: its records' predictive distribution is a
-  mixture over the chain's paths, which the simulation draws path first. Only uncorrected: a
-  correction divides by PRED, and a record's typical value under a chain depends on its state, which
-  PRED does not hold, so a corrected check of one is refused by name, as are derived metrics of one.
+  mixture over the chain's paths, which the simulation draws path first. A corrected check of one
+  declares its reference (`hidden_state` or `chain_marginal`, "Reference predictions" below); derived
+  metrics of its records are computed as any endpoint's. Its states are never observed: they are
+  checked by decoding, in a check of their own ("Hidden-Markov states" below).
   A user-written `custom` likelihood is compared as continuous, and the summary says so.
 - **Population predictions, only where a correction reads them.** PRED is the model's prediction with
   every random effect at zero, computed per record on the fitted plan. Only a prediction- or
   reference-corrected check reads it. An uncorrected check compares the records with the replicates
   alone, so it is accepted on any plan `simulate --fit` simulates, and the records are listed from
-  the design without running the model (issue #393). A corrected check of a plan whose population
-  prediction is not that is refused by name: occasion, group or mixture structure, or
-  model-triggered events. A FREM model is refused by every check: its covariate records belong to
-  the joint objective.
+  the design without running the model (issue #393). On a plan whose population prediction is not
+  that (occasion, group, mixture or chain structure, or model-triggered events), a corrected check
+  declares its reference (`reference_prediction`, "Reference predictions" below); undeclared, it is
+  refused by name, and the refusal names the kinds to declare.
+- **A FREM model** is checked only against a FREM simulation (`mantra frem simulate`), which says which
+  experiment it ran ("FREM models" below). A plain simulation of a FREM plan is refused by name: its
+  covariate records belong to the joint objective.
 - **Model-triggered events.** The doses a model's `model_events` rules generate are not in the
   observed events, and each replicate generates them at its own times. A check of such a model reads
   no dose time of the design: `x: time_after_dose`, a selection by dose number or by a time window
@@ -233,12 +240,80 @@ standard deviations are the sample SDs (n - 1) of the logs of the replicates' va
 and not censored by either limit; a record with fewer than two such values on either side is left
 uncorrected by eq. 1. The reference description is printed on the figure.
 
+## Reference predictions
+
+Where PRED, every random effect at zero, is not a plan's typical prediction, a corrected check
+declares the reference it divides by in `reference_prediction` (issue #405). Each kind is refused by
+name on a plan it does not describe, a declaration with `correction: none` is refused (nothing reads
+it), and the summary names the reference in a note. Undeclared, the check is the one above, byte for
+byte, where PRED is defined.
+
+| Kind | The reference of a record | On |
+|---|---|---|
+| `typical` | PRED, as undeclared | a single-level plan |
+| `all_effects_zero` | the prediction with every random effect of every level (subject, occasion, group) at zero, the doses as recorded | occasion and group plans; refused on a mixture (a class's prediction) and on a plan with `model_events` rules, naming `typical_with_model_events` |
+| `typical_with_model_events` | the same, with the doses the model's rules generate along that typical trajectory | a plan with `model_events` rules; refused on one without, naming `all_effects_zero` |
+| `mixture_class {class}` | the class's prediction at zero random effects | a population mixture; an undeclared class is refused, naming the declared ones |
+| `mixture_expected` | each class's prediction at zero random effects, weighted by the class weights | a population mixture |
+| `hidden_state {state}` | the state's mean emission at zero random effects | a hidden-Markov endpoint; an undeclared state is refused, naming the chain's |
+| `chain_marginal` | the mean emission over the chain's state probabilities with no record read (the initial probabilities carried forward by the transitions), at zero random effects | a hidden-Markov endpoint |
+
+A chain's references read a state's `expected_observation`; an emission with no mean is refused by
+name. A chain's reference is built on a single-level plan with no population mixture. A FREM model's
+population prediction depends on its covariate experiment, and no reference of one is built: check it
+uncorrected. `validation/vpc` holds `all_effects_zero` on an occasion plan, both chain kinds and both
+mixture kinds to an independent oracle.
+
+## Hidden-Markov states: `mantra.state-occupancy-vpc-request/v1alpha1`
+
+A chain's states are never observed: they are inferred from the records. This check compares the
+share of a bin's visits in each state as decoded from the observed records with the replicates'
+(issue #405). The data's side is each subject's records decoded at the fitted parameters and the
+subject's own conditional mode (`mantra decode`'s decoding). `decoding` declares how a visit's state
+is read: `smoothed`, each state's smoothed probability `P(s_t | y_1..y_T)`, summed over a bin's visits
+(an expected count), or `viterbi`, the state on the most probable whole path, counted.
+
+`comparison` declares what a replicate's states are, and has no default:
+
+- `decoded_replicates`: each replicate's records decoded exactly as the observed records are (the
+  fitted parameters, the replicate subject's own conditional mode, the same rule). Both sides are
+  decodings, so a decoding's pull toward the states the records favour is on both.
+- `drawn_paths`: the path each replicate's simulation drew. A decoding is compared with a draw, so the
+  two sides differ even where the model is right; the summary says so. It is cheaper, and reads no mode.
+
+`chain` names the chain: an endpoint with its own, or a shared chain's id (issue #386), whose members'
+records at one time are one visit, counted once. A model with one chain needs none. Binning is `edges`,
+`equal_count` or `distinct_x` (a binless request is refused by name); `minimum_visits` leaves a bin's
+share undefined on either side below it. A replicate subject that cannot be decoded keeps its visits
+out of that replicate's bins, and the summary lists it (`failed_replicate_subjects`). A subject of the
+data that cannot be decoded refuses the check. `mantra plot vpc` draws it: a panel per state, the
+share decoded from the data as a line and the replicates' as a ribbon and median, labelled decoded or
+drawn as declared.
+
+## FREM models
+
+A FREM model is checked against a FREM simulation (`mantra frem simulate`, issue #405), which declares
+its experiment, and the summary names it:
+
+- `conditional_on_recorded_covariates`: the response model given each subject's recorded covariates.
+  The response records are checked as any plan's.
+- `joint`: each replicate draws the covariates with the random effects. The response records are
+  checked as any plan's, and the drawn covariates are checked as their own variables in the summary's
+  `frem` section: each continuous covariate's quantiles over subjects, and each ordinal or categorical
+  covariate's level proportions, observed against the replicates'. A stratification or a selection
+  that reads a covariate the joint experiment draws is refused by name: a subject's stratum would
+  differ by replicate.
+
+A corrected check of a FREM model is refused: no reference of one is built.
+
 ## Categorical and count endpoints: `mantra.categorical-vpc-request/v1alpha1`
 
 A discrete endpoint (Poisson, negative binomial, Bernoulli-logit, a discrete library distribution, or a
 `mixed_likelihood` whose every component is a point mass or a discrete distribution, such as a
 zero-inflated Poisson; issue #394) is checked by the proportion of each bin's records in each category.
-A mixture with a continuous component is refused by name, naming the component.
+A hidden-Markov endpoint whose every state emits a discrete distribution is checked the same way: its
+records' predictive distribution is a mixture over the chain's paths (issue #405). A mixture with a
+continuous component is compared by the continuous check, with its atom fractions.
 
 - **Categories:** `levels` (each declared value its own category, any other value refused by name) or
   `counts {maximum}` (`0, 1, ..., maximum - 1` each a category and `>= maximum` the last).

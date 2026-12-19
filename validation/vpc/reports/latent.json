@@ -13,6 +13,12 @@
       "events": "examples/models/population-mixture/events.json",
       "seed": 406,
       "failures": 0
+    },
+    "seizures": {
+      "model": "validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json",
+      "events": "validation/hidden_markov_likelihoods/fixtures/seizure_chain.events.json",
+      "seed": 407,
+      "subjects": 20
     }
   },
   "replicates": 100,
@@ -23,6 +29,17 @@
     "mismatch_count": 0
   },
   "checks": [
+    {
+      "name": "seizure_chain_counts",
+      "kind": "categorical",
+      "design": "seizures",
+      "bins": 4,
+      "records": 500,
+      "compared": 268,
+      "mismatches": [],
+      "tolerance": 1e-09,
+      "request_digest": "sha256:58523253edde622783871b12e8cc1dd5e3674d53efb300ef650bffb33b4c0e3c"
+    },
     {
       "name": "occupancy_decoded_smoothed",
       "kind": "state occupancy",
@@ -253,8 +270,20 @@
         "observed percentiles",
         "observed percentiles"
       ]
+    },
+    {
+      "name": "seizure_chain_counts",
+      "source": "seizure_chain_counts",
+      "flags": [],
+      "title": "Categorical VPC \u00b7 SEIZURES",
+      "layers": [
+        "simulated proportion",
+        "simulated proportion",
+        "observed proportion",
+        "observed proportion"
+      ]
     }
   ],
-  "head": "fdab5c7c37ec0e7ce27f01c3cb55a217db6fdd2b",
+  "head": "8a5a22a25a47f7e0384392f9ab25f2104512239c",
   "working_tree_dirty": true
 }

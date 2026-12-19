@@ -1,0 +1,587 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha2",
+  "title": "Categorical VPC · SEIZURES",
+  "analysis": "categorical_vpc",
+  "tables": [
+    {
+      "id": "proportions",
+      "columns": [
+        {
+          "name": "x",
+          "values": {
+            "kind": "number",
+            "data": [
+              3.5,
+              3.5,
+              3.5,
+              3.5,
+              3.5,
+              3.5,
+              3.5,
+              3.5,
+              3.5,
+              3.5,
+              3.5,
+              10.0,
+              10.0,
+              10.0,
+              10.0,
+              10.0,
+              10.0,
+              10.0,
+              10.0,
+              10.0,
+              10.0,
+              10.0,
+              15.5,
+              15.5,
+              15.5,
+              15.5,
+              15.5,
+              15.5,
+              15.5,
+              15.5,
+              15.5,
+              15.5,
+              15.5,
+              22.5,
+              22.5,
+              22.5,
+              22.5,
+              22.5,
+              22.5,
+              22.5,
+              22.5,
+              22.5,
+              22.5,
+              22.5
+            ]
+          }
+        },
+        {
+          "name": "lower",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.0,
+              0.016249999999999994,
+              0.03333333333333333,
+              0.058333333333333334,
+              0.06666666666666667,
+              0.05,
+              0.05791666666666666,
+              0.041666666666666664,
+              0.03333333333333333,
+              0.025,
+              0.1745833333333333,
+              0.0,
+              0.03,
+              0.08,
+              0.0895,
+              0.07,
+              0.05949999999999999,
+              0.03,
+              0.02,
+              0.02,
+              0.01,
+              0.0995,
+              0.008333333333333333,
+              0.05,
+              0.1,
+              0.1,
+              0.06624999999999999,
+              0.041666666666666664,
+              0.025,
+              0.025,
+              0.02458333333333333,
+              0.02458333333333333,
+              0.09124999999999998,
+              0.01875,
+              0.0809375,
+              0.11843749999999999,
+              0.10593749999999999,
+              0.075,
+              0.04375,
+              0.025,
+              0.024687499999999998,
+              0.025,
+              0.01875,
+              0.08125
+            ]
+          }
+        },
+        {
+          "name": "median",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.008333333333333333,
+              0.03333333333333333,
+              0.06666666666666667,
+              0.1,
+              0.11666666666666667,
+              0.10833333333333334,
+              0.1,
+              0.075,
+              0.06666666666666667,
+              0.06666666666666667,
+              0.24166666666666667,
+              0.02,
+              0.08,
+              0.13,
+              0.14,
+              0.13,
+              0.09,
+              0.07,
+              0.06,
+              0.055,
+              0.05,
+              0.16,
+              0.0375,
+              0.1,
+              0.15,
+              0.15833333333333333,
+              0.10833333333333334,
+              0.08333333333333333,
+              0.058333333333333334,
+              0.058333333333333334,
+              0.05,
+              0.05,
+              0.14166666666666666,
+              0.05,
+              0.125,
+              0.1625,
+              0.14687499999999998,
+              0.10625,
+              0.075,
+              0.05625,
+              0.05,
+              0.05625,
+              0.04375,
+              0.125
+            ]
+          }
+        },
+        {
+          "name": "upper",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.03333333333333333,
+              0.06666666666666667,
+              0.11666666666666667,
+              0.15833333333333333,
+              0.16666666666666666,
+              0.175,
+              0.13333333333333333,
+              0.10874999999999999,
+              0.10833333333333334,
+              0.10041666666666665,
+              0.30874999999999997,
+              0.05,
+              0.13,
+              0.2,
+              0.21,
+              0.18,
+              0.15,
+              0.11,
+              0.11,
+              0.1,
+              0.09,
+              0.24049999999999996,
+              0.058333333333333334,
+              0.15,
+              0.20875,
+              0.21666666666666667,
+              0.15874999999999997,
+              0.11666666666666667,
+              0.1,
+              0.09208333333333331,
+              0.09166666666666666,
+              0.07541666666666665,
+              0.20875,
+              0.06875,
+              0.18125,
+              0.2003125,
+              0.1940625,
+              0.14375,
+              0.1125,
+              0.0875,
+              0.0875,
+              0.0875,
+              0.06875,
+              0.17562499999999995
+            ]
+          }
+        },
+        {
+          "name": "observed",
+          "values": {
+            "kind": "number",
+            "data": [
+              0.008333333333333333,
+              0.05,
+              0.058333333333333334,
+              0.10833333333333334,
+              0.10833333333333334,
+              0.13333333333333333,
+              0.1,
+              0.09166666666666666,
+              0.05,
+              0.075,
+              0.21666666666666667,
+              0.02,
+              0.07,
+              0.14,
+              0.11,
+              0.12,
+              0.03,
+              0.1,
+              0.02,
+              0.08,
+              0.05,
+              0.26,
+              0.03333333333333333,
+              0.125,
+              0.20833333333333334,
+              0.14166666666666666,
+              0.15833333333333333,
+              0.075,
+              0.041666666666666664,
+              0.025,
+              0.008333333333333333,
+              0.075,
+              0.10833333333333334,
+              0.04375,
+              0.14375,
+              0.21875,
+              0.175,
+              0.0875,
+              0.05625,
+              0.04375,
+              0.04375,
+              0.03125,
+              0.025,
+              0.13125
+            ]
+          }
+        },
+        {
+          "name": "category",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "0",
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6",
+              "7",
+              "8",
+              "9",
+              ">= 10"
+            ],
+            "codes": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          }
+        },
+        {
+          "name": "stratum",
+          "values": {
+            "kind": "category",
+            "levels": [
+              "all"
+            ],
+            "codes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "group",
+          "values": {
+            "kind": "text",
+            "data": [
+              "all|0",
+              "all|1",
+              "all|2",
+              "all|3",
+              "all|4",
+              "all|5",
+              "all|6",
+              "all|7",
+              "all|8",
+              "all|9",
+              "all|>= 10",
+              "all|0",
+              "all|1",
+              "all|2",
+              "all|3",
+              "all|4",
+              "all|5",
+              "all|6",
+              "all|7",
+              "all|8",
+              "all|9",
+              "all|>= 10",
+              "all|0",
+              "all|1",
+              "all|2",
+              "all|3",
+              "all|4",
+              "all|5",
+              "all|6",
+              "all|7",
+              "all|8",
+              "all|9",
+              "all|>= 10",
+              "all|0",
+              "all|1",
+              "all|2",
+              "all|3",
+              "all|4",
+              "all|5",
+              "all|6",
+              "all|7",
+              "all|8",
+              "all|9",
+              "all|>= 10"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": "interval",
+      "name": "simulated proportion",
+      "role": "simulated_statistic",
+      "geom": {
+        "kind": "ribbon"
+      },
+      "table": "proportions",
+      "mapping": {
+        "x": "x",
+        "ymin": "lower",
+        "ymax": "upper",
+        "group": "group"
+      },
+      "stat": {
+        "transform": "categorical_vpc",
+        "algorithm": "each replicate's proportion of the bin's records in the category, then their median and 90% interval (Hyndman-Fan type 7)",
+        "parameters": {
+          "replicates": 100,
+          "request_digest": "sha256:58523253edde622783871b12e8cc1dd5e3674d53efb300ef650bffb33b4c0e3c"
+        }
+      },
+      "interval": {
+        "description": "90% interval of the proportion over 100 replicates, their median dashed",
+        "source": "simulation replicates",
+        "level": 0.9,
+        "scale": "proportion",
+        "qualification": {
+          "state": "qualified"
+        }
+      }
+    },
+    {
+      "id": "median",
+      "name": "simulated proportion",
+      "role": "simulated_statistic",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "proportions",
+      "mapping": {
+        "x": "x",
+        "y": "median",
+        "group": "group"
+      },
+      "stat": {
+        "transform": "categorical_vpc",
+        "algorithm": "each replicate's proportion of the bin's records in the category, then their median and 90% interval (Hyndman-Fan type 7)",
+        "parameters": {
+          "replicates": 100,
+          "request_digest": "sha256:58523253edde622783871b12e8cc1dd5e3674d53efb300ef650bffb33b4c0e3c"
+        }
+      },
+      "in_legend": false
+    },
+    {
+      "id": "observed",
+      "name": "observed proportion",
+      "role": "observed_statistic",
+      "geom": {
+        "kind": "line"
+      },
+      "table": "proportions",
+      "mapping": {
+        "x": "x",
+        "y": "observed",
+        "group": "group"
+      }
+    },
+    {
+      "id": "observed_points",
+      "name": "observed proportion",
+      "role": "observed_statistic",
+      "geom": {
+        "kind": "point"
+      },
+      "table": "proportions",
+      "mapping": {
+        "x": "x",
+        "y": "observed"
+      },
+      "in_legend": false
+    }
+  ],
+  "x": {
+    "kind": "continuous",
+    "label": "Time",
+    "unit": "wk"
+  },
+  "y": {
+    "kind": "continuous",
+    "label": "Proportion of records",
+    "limits": [
+      0.0,
+      1.0
+    ]
+  },
+  "facet": {
+    "kind": "wrap",
+    "variables": [
+      {
+        "column": "category",
+        "label": "SEIZURES",
+        "levels": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          ">= 10"
+        ]
+      }
+    ],
+    "columns": 5
+  },
+  "notes": [
+    "design assumptions: weekly counts as recorded; no dropout",
+    "fixed-estimate check: every replicate simulates the package's own values",
+    "not compared: 20 missing"
+  ],
+  "provenance": {
+    "model_semantic_hash": "499b5837e73b273e604c7799e3e1721b1a1a93656bf6296414724b5ebd3ab168",
+    "events_fingerprint": "25ad758a231707f12285fb5fc1ea3b9e037aadb52443d6e2d37630e2fa5b7fff",
+    "objective": "100 replicates, seed 407",
+    "request_digest": "sha256:58523253edde622783871b12e8cc1dd5e3674d53efb300ef650bffb33b4c0e3c",
+    "builder": {
+      "name": "mantra-plot::categorical_vpc",
+      "version": "0.1.0"
+    },
+    "endpoint": "SEIZURES",
+    "sources": [
+      {
+        "kind": "vpc_summary",
+        "digest": "sha256:d2cc91443d8eb05ab8f8b9bf0422c752be0c1d8112df843a27822e4f884add6a"
+      }
+    ]
+  }
+}

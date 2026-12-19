@@ -229,14 +229,20 @@ crates/
                        `levels`, then as met) with an opt-in `missing: stratum` last (#380; default refuse); a discrete endpoint (#394: a
                        mixture of point masses and discrete distributions included) by category proportions (`categorical.rs`; binned, or binless by
                        kernel proportions or a symmetric penalized multinomial logit, `multinomial_spline.rs`), an
-                       event time by Kaplan-Meier curves (`survival.rs`), a hidden-Markov endpoint with continuous emissions
-                       as continuous (uncorrected only), other state endpoints refused by name; derived metrics
+                       event time by Kaplan-Meier curves (`survival.rs`), a hidden-Markov endpoint as continuous or, every
+                       emission discrete, categorical; a mixture with a continuous component as continuous with
+                       atom fractions; a corrected check of a non-single-level plan by a declared
+                       `reference_prediction` (#405, `records::with_reference_predictions`, the engine's
+                       `hidden_markov_decoding::chain_reference`); decoded states by state occupancy
+                       (`state_occupancy.rs`, `decoded_replicates` or `drawn_paths`); a FREM model against a
+                       `frem simulate` report (`frem.rs`, joint covariates checked as variables); derived metrics
                        (`derived.rs`: series and metrics in the derived-metric vocabulary, computed per subject on observed
                        and simulated visits by `sampled_profile::metrics_on_visits`, the planned design's own visits on the
                        simulated side, a terminal event ending follow-up) as a series VPC, cumulative incidence (Kaplan-Meier
                        or Aalen-Johansen, `incidence.rs`), responder shares or quantiles over subjects; `statistic: at_least`
                        for ordinal responders.
-                       `validation/vpc`: NumPy/HiGHS and pure-Python oracles every commit, R `vpc` and
+                       `validation/vpc`: NumPy/HiGHS and pure-Python oracles every commit (the decoder too,
+                       `vpc_latent_evidence.py`), R `vpc` and
                        `quantreg::rqss`, and the logit against `mgcv::gam`, on demand. `mantra nca-check`
                        (`nca.rs`, docs/nca-check.md): one declared NCA recipe on every observed profile and the same
                        profile in each replicate, below-limit rule applied once before any provider, each metric from

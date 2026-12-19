@@ -254,6 +254,8 @@ def latent_blocks(root):
                                  f"{d['hmm']['seed']}, {d['hmm']['failures']} failed"],
         ["Mixture design", f"`{d['mixture']['model']}`: simulated with seed {d['mixture']['seed']}, "
                            f"{d['mixture']['failures']} failed"],
+        ["Discrete-emission chain", f"`{d['seizures']['model']}`: {d['seizures']['subjects']} subjects, simulated "
+                                    f"with seed {d['seizures']['seed']}"],
         ["Replicates", str(r["replicates"])],
         ["Subject decodings held to the oracle's recursion", f"{r['decoder']['subjects_decoded']:,} "
                                                               f"({r['decoder']['mismatch_count']} disagreements)"],
@@ -267,6 +269,8 @@ def latent_blocks(root):
     summary = table(["", ""], ["---", "---"], rows)
 
     def what(c):
+        if c["kind"] == "categorical":
+            return "categorical: counts 0 to 9 and 10 or more"
         if c["kind"] == "state occupancy":
             return f"state occupancy: `{c['comparison']}`, `{c['decoding']}`"
         ref = c["reference"]
