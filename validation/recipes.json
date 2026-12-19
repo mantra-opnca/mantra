@@ -1646,11 +1646,11 @@
    "seconds": 381.7
   },
   "ode-solver-cost": {
-   "head": "7dff9fe846df179b7c4b83abc0052c9dea981cea",
+   "head": "48ef3c8f3e7140fcf3c715dcd29b1a53c2d3b099",
    "reports": [
     "validation/ode_solver_cost/reports/ode_solver_cost.json"
    ],
-   "seconds": 5397.0
+   "seconds": 6291.2
   },
   "optimizer-scaling": {
    "head": "2d22aa468f4adbf5ff03ff4276875bc8d26908ae",
