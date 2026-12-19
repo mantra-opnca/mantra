@@ -98,6 +98,15 @@ def verify_sampled(s):
                   f"{where}: an unqualified sample is never scored")
 
 
+def verify_sampler_contrast(s):
+    """The README: on the pediatric cells a coordinate-wise random walk does not qualify at its length."""
+    for c in s["cells"]:
+        if c["cell"].startswith("ped_"):
+            ps = c["sampled"]["metropolis-gibbs"]["posterior_study"]
+            claim(ps["qualified"] < ps["requested"],
+                  f"{c['cell']}: metropolis-gibbs does not qualify on every pediatric replicate")
+
+
 def verify_invariance(inv):
     for r in inv["runs"]:
         claim(r["equal"] and len(set(r["digests"].values())) == 1,
@@ -135,6 +144,7 @@ def main():
     verify_sampled(r["sampled"])
     verify_invariance(r["invariance"])
     if args.mode == "full":
+        verify_sampler_contrast(r["sampled"])
         verify_stan(layer / "reports" / "nonlinear_reference.json")
     if FAILURES:
         print("\n".join(f"FAIL {f}" for f in FAILURES))

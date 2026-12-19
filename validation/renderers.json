@@ -1478,5 +1478,16 @@
   "needs": [
    "validation/bayesian_design/reports/bayesian_design_smoke.json"
   ]
+ },
+ {
+  "script": "render_bayesian_design.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/bayesian_design/reports/bayesian_design.json"
+  ]
  }
 ]

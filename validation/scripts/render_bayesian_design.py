@@ -194,6 +194,13 @@ def main():
                  g(max((c.get("runtime_max_rss_bytes") or 0) for c in cells) / 1e6, 4)]]
                if args.mode == "full" else [])),
     }
+    figures = {"figure_oracle": ("oracle-schur-order", "Ds of Q, the oracle and the wrong Schur order by prior strength"),
+               "figure_ranking": ("ranking-against-prior", "Design ranks against prior strength"),
+               "figure_decisions": ("decision-rates", "Decision rates with Clopper-Pearson intervals, a panel per fixture"),
+               "figure_strata": ("pediatric-strata", "RMSE of the log typical CL by target stratum"),
+               "figure_sampled": ("sampled-readings", "Each sampled cell's replicates by reading")}
+    for block, (stem, alt) in figures.items():
+        blocks[block] = f"![{alt}](assets/{evidence_tier.asset_name(stem, 'png', args.mode)})"
     if args.mode == "full":
         stan_path = layer / "reports" / "nonlinear_reference.json"
         if stan_path.exists():
@@ -204,6 +211,7 @@ def main():
         heading, _, body = (layer / "README.md").read_text().partition("\n")
         body = body[:body.index("## 6. Nonlinear reference against Stan")].rstrip("\n") + "\n"
         template = heading + "\n\n" + evidence_tier.smoke_notice("on-demand bayesian-design") + body
+        template = f"{template.rstrip(chr(10))}\n\n{evidence_tier.STAMP.format(mode='smoke')}\n"
     render(evidence_tier.readme_path(layer, args.mode), blocks, args.check,
            f"python3 validation/scripts/render_bayesian_design.py . --mode {args.mode}", template)
 

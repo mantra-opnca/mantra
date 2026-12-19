@@ -124,6 +124,13 @@
    ],
    "seconds": 206.6
   },
+  "bayesian-design": {
+   "head": "e36bcd4f9b3a12576cd1ac90e0e87b4579e31a23",
+   "reports": [
+    "validation/bayesian_design/reports/bayesian_design.json"
+   ],
+   "seconds": 2286.6
+  },
   "calibration-ladder": {
    "head": "c12338ced4ba2bed98d55cc0552399a7226eb2d6",
    "reports": [

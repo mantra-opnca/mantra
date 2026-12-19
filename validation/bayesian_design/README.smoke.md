@@ -106,6 +106,10 @@ data alone give the lowest:
 | none (data alone) | 4.768623258 |  |  |  |
 <!-- strength:end -->
 
+<!-- figure_oracle:start -->
+![Ds of Q, the oracle and the wrong Schur order by prior strength](assets/oracle-schur-order-smoke.png)
+<!-- figure_oracle:end -->
+
 The two information-gain rows below show two things:
 - The Gaussian information gain about `(THETA, BETA)` is what MANTRA's criterion gives, and a Monte
   Carlo estimate of `E[ln p(theta | y) - ln p(theta)]` agrees.
@@ -161,6 +165,10 @@ is the design's place in its column.
 | sparse_36_narrow | -0.4013 (9) | 0.4261 (9) | 3.391 (8) | 5.038 (8) |
 <!-- ranking:end -->
 
+<!-- figure_ranking:start -->
+![Design ranks against prior strength](assets/ranking-against-prior-smoke.png)
+<!-- figure_ranking:end -->
+
 The constructed pair changes order as the exponent's prior strengthens:
 - with no prior (or a vague one), the decorrelated design gives more information on the age effect;
 - once the exponent is known well enough, the growth curve's wider age range wins.
@@ -210,6 +218,10 @@ Clopper-Pearson at 95%. "Unresolved" means the probability's interval, widened b
 errors, holds the threshold. "No posterior" means the fit did not converge, or `posterior_local`
 is not qualified.
 
+<!-- figure_decisions:start -->
+![Decision rates with Clopper-Pearson intervals, a panel per fixture](assets/decision-rates-smoke.png)
+<!-- figure_decisions:end -->
+
 ### Pediatric
 
 The target is `AGE_CL`, the age effect on log CL per `log(AGE / 5)`, conditional on weight. The
@@ -222,6 +234,10 @@ decision acts where `P(|AGE_CL| > 0.05 | y) > 0.9`.
 | ped_rich_12_broad_age0.2 | 6/6 | -0.0139 | 0.0476 | 1 | 0.0681 | power 5/6 = 0.83 [0.36, 1.00] | 1/0 | 0.176 / 0.168 |  |
 | ped_weight_deviation_+0.15 | 6/6 | 0.0447 | 0.0693 | 0.83 | 0.0753 | false_action_rate 0/6 = 0.00 [0.00, 0.46] | 1/0 | 0.178 / 0.164 | EXP_CL+DEV_CL |
 <!-- pediatric:end -->
+
+<!-- figure_strata:start -->
+![RMSE of the log typical CL by target stratum](assets/pediatric-strata-smoke.png)
+<!-- figure_strata:end -->
 
 ### Rare disease
 
@@ -272,6 +288,10 @@ replicate in its denominator, and the qualifications are separate.
 | rare_n12_balanced_beta0 | metropolis-gibbs | 0/4/0/0 | 4/0/0 | 0 | 1.001 | 2511 | - |
 <!-- sampled:end -->
 
+<!-- figure_sampled:start -->
+![Each sampled cell's replicates by reading](assets/sampled-readings-smoke.png)
+<!-- figure_sampled:end -->
+
 ## 5. Reproducibility
 
 Each run below is repeated at 1, 2 and 8 threads, and its report is compared once timings are
@@ -293,3 +313,5 @@ All are equal bit for bit, the failures included.
 | rare_n12_balanced_beta0.405 (metropolis-gibbs) | 200 | 3 | 0 | 0 | 42628e2c09a1da61 | 42628e2c09a1da61 | 42628e2c09a1da61 | yes |
 | ped_rich_12_broad_age0.2 | 3 | 8 | 8 | 8 | 566900dbcbe12db2 | 566900dbcbe12db2 | 566900dbcbe12db2 | yes |
 <!-- invariance:end -->
+
+<!-- evidence-tier: smoke -->

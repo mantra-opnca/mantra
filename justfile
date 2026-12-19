@@ -2809,6 +2809,7 @@ composite-scores:
 # needs the release binary; part of `just validation`. The full study is `just bayesian-design`.
 bayesian-design-smoke:
     python3 validation/scripts/bayesian_design_evidence.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_bayesian_design.py . --mode smoke
     python3 validation/scripts/render_bayesian_design.py . --mode smoke
     python3 validation/scripts/verify_bayesian_design.py . --mode smoke
 
@@ -2818,6 +2819,7 @@ bayesian-design-smoke:
 bayesian-design:
     cargo build --release -p mantra-cli
     python3 validation/scripts/bayesian_design_evidence.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_bayesian_design.py . --mode full
     python3 validation/scripts/render_bayesian_design.py . --mode full
     python3 validation/scripts/verify_bayesian_design.py . --mode full
 
