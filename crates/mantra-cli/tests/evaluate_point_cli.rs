@@ -418,3 +418,51 @@ fn a_chart_is_never_defaulted_and_what_the_point_cannot_set_is_refused_by_name()
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// What the point document itself gets wrong is refused by name before any evaluation: another
+/// schema, a covariance of another size than the block's, an eta vector of another length than
+/// the model's, and an eta for a subject the events do not hold.
+#[test]
+fn a_malformed_point_is_refused_by_name() {
+    let dir = scratch("malformed");
+    let refused = |point: Value| -> String {
+        let output = evaluate_with(&dir, MODEL, EVENTS, &point, "natural");
+        assert!(!output.status.success());
+        String::from_utf8_lossy(&output.stderr).into_owned()
+    };
+    let mut schema = Point::base().document(json!("zero"));
+    schema["schema_version"] = json!("mantra.evaluation-point/v0");
+    let error = refused(schema);
+    assert!(
+        error.contains("`mantra.evaluation-point/v0`")
+            && error.contains("not `mantra.evaluation-point/v1alpha1`"),
+        "{error}"
+    );
+
+    let mut small = Point::base().document(json!("zero"));
+    small["covariance"] = json!([[0.1, 0.0], [0.0, 0.1]]);
+    let error = refused(small);
+    assert!(error.contains("is not 3 x 3"), "{error}");
+
+    let short = Point::base().document(json!({
+        "subject-1": [0.0, 0.0],
+        "subject-2": [0.0, 0.0, 0.0]
+    }));
+    let error = refused(short);
+    assert!(
+        error.contains("subject `subject-1` has 2 entries; the model declares 3"),
+        "{error}"
+    );
+
+    let extra = Point::base().document(json!({
+        "subject-1": [0.0, 0.0, 0.0],
+        "subject-2": [0.0, 0.0, 0.0],
+        "subject-9": [0.0, 0.0, 0.0]
+    }));
+    let error = refused(extra);
+    assert!(
+        error.contains("names subject `subject-9`, which the events do not hold"),
+        "{error}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
