@@ -125,7 +125,7 @@ def run_map(binary, model, work):
 
 def run_sampler(binary, model, work, seed, sampler):
     rules = {"seed": seed, "chains": CHAINS, "warmup": WARMUP, "draws": SAMPLERS[sampler], "start": {"kind": "prior"}}
-    (work / f"rules-{sampler}.json").write_text(json.dumps(rules))
+    (work / f"rules-{sampler}.json").write_bytes(json.dumps(rules).encode())
     out = subprocess.run([binary, "fit", str(model), str(work / "events.json"), "--optimizer", sampler,
                           "--population-objective", "bayesian-joint-continuous", "--population-prior",
                           str(work / "prior.json"), "--sampling-request", str(work / f"rules-{sampler}.json"),
@@ -160,8 +160,8 @@ def main():
         times, y = generate(name)
         work = scratch / name
         work.mkdir()
-        (work / "events.json").write_text(json.dumps(events(times, y)))
-        (work / "prior.json").write_text(json.dumps(sbc.prior("mode")))
+        (work / "events.json").write_bytes(json.dumps(events(times, y)).encode())
+        (work / "prior.json").write_bytes(json.dumps(sbc.prior("mode")).encode())
         started = time.time()
         local[name] = {"map": run_map(binary, model, work)}
         local[name]["samples"] = {sampler: run_sampler(binary, model, work, 20_000 + SCENARIOS[name]["seed"], sampler)
@@ -179,8 +179,8 @@ def main():
         fits.append({"name": name, "data": data, "seed": 30_000 + SCENARIOS[name]["seed"], "adapt_delta": 0.95,
                      "max_treedepth": 10, "warmup": WARMUP, "draws": DRAWS, "inits": inits})
     config = scratch / "stan-config.json"
-    config.write_text(json.dumps({"stan_file": str(root / STAN_FILE), "workers": args.workers, "fits": fits,
-                                  "points": []}))
+    config.write_bytes(json.dumps({"stan_file": str(root / STAN_FILE), "workers": args.workers, "fits": fits,
+                                   "points": []}).encode())
     out = scratch / "stan-out.json"
     subprocess.run([str(stan_env / "bin/python"), str(HERE / "posterior_stan_cmdstan.py"), str(config), str(out)],
                    check=True, env={**os.environ, "CMDSTAN": str(cmdstan[-1])})
