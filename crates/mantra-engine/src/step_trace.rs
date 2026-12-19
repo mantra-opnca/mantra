@@ -90,6 +90,11 @@ pub fn under_shared_error<R>(
     result
 }
 
+/// Whether a shared error norm is in force on this thread ([`under_shared_error`]).
+pub(crate) fn is_sharing_error() -> bool {
+    SHARING.get()
+}
+
 pub(crate) fn is_tracing() -> bool {
     RUNS.with(|runs| runs.borrow().is_some())
 }

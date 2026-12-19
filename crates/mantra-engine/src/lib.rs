@@ -31,6 +31,7 @@ mod processed;
 mod step_test_support;
 mod switch_jumps;
 pub use dose_events::EventScopedValues;
+pub use explicit_flat::lane_drive_statistics;
 mod bolus_only_lanes;
 pub mod dense;
 mod explicit_flat;
@@ -4121,6 +4122,61 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
         subject,
         eta,
         generic_ode_solver,
+    )
+}
+
+/// [`simulate_subject_with_joint_second_order_sensitivities`] of one subject at each of `etas`,
+/// the points lanes of the explicit jet steppers' lane drive (issue #437,
+/// `ode::simulate_subject_ode_forward_second_order_lanes`): each point's result is that
+/// function's, bit for bit. `None` where the function would not reach an integrated `generic_ode`
+/// solve, or where the lane loop does not take the subject: the caller then takes each point
+/// through the function.
+pub(crate) fn joint_second_order_sensitivities_in_ode_lanes(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    etas: &[&[f64]],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Option<Vec<Result<Vec<PredictionJointSecondOrderSensitivity>>>> {
+    let name = "simulate_subject_with_joint_second_order_sensitivities";
+    if reject_occasion_level_random_effects(model, name).is_err()
+        || reject_group_level_random_effects(model, name).is_err()
+        || reject_non_subject_residual_effect_bindings(model, name).is_err()
+        || !model.iov_lumped.is_empty()
+        || !matches!(model.kernel, CompiledComponent::GenericOde(_))
+        || generic_ode_exponential::selected(model, generic_ode_solver)
+    {
+        return None;
+    }
+    let points: Vec<_> = etas
+        .iter()
+        .map(|eta| second_order_pass::SecondOrderSeeding::Joint.leaf_maps(model, eta))
+        .collect();
+    let lanes = ode::simulate_subject_ode_forward_second_order_lanes(
+        model,
+        subject,
+        &points,
+        generic_ode_solver,
+        telemetry::SolveOrder::Second,
+    )?;
+    Some(
+        lanes
+            .into_iter()
+            .map(|lane| {
+                lane.map(|rows| {
+                    rows.into_iter()
+                        .map(|(prediction, value)| {
+                            let (gradient, hessian) = value.into_gradient_and_hessian();
+                            PredictionJointSecondOrderSensitivity::from(SecondOrderPrediction {
+                                prediction,
+                                gradient,
+                                hessian,
+                                binary_units: None,
+                            })
+                        })
+                        .collect()
+                })
+            })
+            .collect(),
     )
 }
 

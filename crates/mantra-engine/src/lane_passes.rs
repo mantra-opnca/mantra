@@ -1001,6 +1001,19 @@ fn joint_gradient_hessians_at(
             crate::observation_nll_joint_gradient_hessian(model, subject, eta, generic_ode_solver)
         }
     };
+    if LANE_COUNTS.contains(&lanes) && etas.len() > 1 {
+        if let Some(found) = ode_lanes_at(
+            model,
+            subject,
+            etas,
+            lanes,
+            generic_ode_solver,
+            with_prior,
+            &single,
+        ) {
+            return found;
+        }
+    }
     let columns = (LANE_COUNTS.contains(&lanes) && etas.len() > 1)
         .then(|| prepared::columns_of(subject))
         .flatten()
@@ -1066,6 +1079,72 @@ fn joint_gradient_hessians_at(
         }
     }
     (results, in_lanes)
+}
+
+/// [`joint_gradient_hessians_at`] for an integrated `generic_ode` (issue #437): up to `lanes`
+/// points share one run of the second-order lane loop
+/// ([`crate::joint_second_order_sensitivities_in_ode_lanes`]), each point on its own steps, and
+/// each point's sensitivities are composed as the per-subject function composes them. `None`
+/// where the loop does not take the subject's first group; a later group it does not take runs
+/// its points through `single`.
+fn ode_lanes_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    etas: &[&[f64]],
+    lanes: usize,
+    generic_ode_solver: GenericOdeSolverPolicy,
+    with_prior: bool,
+    single: &dyn Fn(&[f64]) -> Result<JointGradientHessian>,
+) -> Option<(Vec<Result<JointGradientHessian>>, usize)> {
+    let joint = crate::SecondOrderJoint::new(model).ok()?;
+    let structural = joint.structural_model();
+    let mut results = Vec::with_capacity(etas.len());
+    let mut in_lanes = 0;
+    for (index, group) in etas.chunks(lanes).enumerate() {
+        let passes = (group.len() > 1)
+            .then(|| {
+                crate::joint_second_order_sensitivities_in_ode_lanes(
+                    structural,
+                    subject,
+                    group,
+                    generic_ode_solver,
+                )
+            })
+            .flatten();
+        let Some(passes) = passes else {
+            if index == 0 {
+                return None;
+            }
+            results.extend(group.iter().map(|eta| single(eta)));
+            continue;
+        };
+        in_lanes += group.len();
+        for (eta, pass) in group.iter().zip(passes) {
+            let compose = |rows: &[PredictionJointSecondOrderSensitivity]| {
+                if with_prior {
+                    joint.compose(eta, rows)
+                } else {
+                    joint.compose_observation_term(eta, rows)
+                }
+            };
+            // The per-subject function's composition, its log-space rerun included (issue #357).
+            results.push(pass.and_then(|rows| {
+                compose(&rows).or_else(|error| {
+                    crate::log_space::joint_rerun(
+                        model,
+                        structural,
+                        subject,
+                        eta,
+                        &rows,
+                        generic_ode_solver,
+                        error,
+                        compose,
+                    )
+                })
+            }));
+        }
+    }
+    Some((results, in_lanes))
 }
 
 /// The joint pass through `max_order` (three or four) of every pass of `passes`, in that order

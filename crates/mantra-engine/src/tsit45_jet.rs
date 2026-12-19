@@ -1046,6 +1046,168 @@ stack_entry!(
     ]
 );
 
+/// A point's `(fixed, random)` maps.
+type PointMaps<'a, T> = (&'a BTreeMap<SemanticId, T>, &'a BTreeMap<SemanticId, T>);
+
+/// [`drive_converted`] for several points of one subject at once (issue #437): each lane's
+/// maps and state on the stack carrier `F`, each lane with the program handle its own drive
+/// would take, every lane through [`crate::explicit_flat::drive_lanes`] on the flat drive.
+/// `None` where a lane's derivative comes back in another layout than its state's, or the lane
+/// drive does not run (a step trace): the caller then runs each point through its own drive.
+#[allow(clippy::too_many_arguments)]
+fn lanes_converted<T: DualNumber, F: FlatJet + FlatCarrier<f64> + 'static>(
+    pair: ExplicitPair,
+    to: impl Fn(&T) -> F,
+    back: impl Fn(&F) -> T,
+    program: impl Fn() -> Option<TapeProgram>,
+    plan: &ExecutableModelPlan,
+    compartments: &[SemanticId],
+    points: &[PointMaps<'_, T>],
+    infusion_rates: &[&[f64]],
+    y0s: &[Vec<T>],
+    base_time: f64,
+    targets: &[f64],
+    rtol: f64,
+    atol: &[f64],
+    solve_order: telemetry::SolveOrder,
+    budget: usize,
+) -> Option<Vec<Result<Vec<Vec<T>>>>> {
+    let convert = |map: &BTreeMap<SemanticId, T>| -> BTreeMap<SemanticId, F> {
+        map.iter()
+            .map(|(id, value)| (id.clone(), to(value)))
+            .collect()
+    };
+    let none = BTreeMap::new();
+    let maps: Vec<(BTreeMap<SemanticId, F>, BTreeMap<SemanticId, F>)> = points
+        .iter()
+        .map(|(fixed, random)| (convert(fixed), convert(random)))
+        .collect();
+    let starts: Vec<Vec<F>> = y0s.iter().map(|y0| y0.iter().map(&to).collect()).collect();
+    let leaves: Vec<Option<JetRhsLeaves<F>>> = maps
+        .iter()
+        .map(|(fixed, random)| {
+            JetRhsLeaves::resolve(plan, compartments, fixed, random, &none).map(|leaves| {
+                leaves.with_program(program().map(|program| -> Box<dyn RhsProgram<F>> {
+                    Box::new(LeafProgram {
+                        program,
+                        push: <F as FlatCarrier<f64>>::push_entries,
+                        from: <F as FlatCarrier<f64>>::from_entries,
+                        head: None,
+                    })
+                }))
+            })
+        })
+        .collect();
+    // `Tsit5`'s scalar drive takes the flat drive where the recorded program takes entries, and
+    // the carrier drive otherwise: the lanes run only where every lane's would be the flat one.
+    if pair == ExplicitPair::Tsit5
+        && !leaves
+            .iter()
+            .all(|leaves| leaves.as_ref().is_some_and(JetRhsLeaves::takes_entries))
+    {
+        return None;
+    }
+    let problems: Vec<FlatRhs<'_, F>> = maps
+        .iter()
+        .zip(&leaves)
+        .zip(infusion_rates)
+        .zip(&starts)
+        .map(
+            |((((fixed, random), leaves), infusion_rates), y0)| FlatRhs {
+                plan,
+                compartments,
+                fixed,
+                random,
+                continuous: &none,
+                leaves: leaves.as_ref(),
+                infusion_rates,
+                dimension: crate::rodas4_jet::jet_dimension(y0, fixed, random),
+                split: None,
+            },
+        )
+        .collect();
+    let tableau: &ExplicitTableau = match pair {
+        ExplicitPair::Tsit5 => &TSIT5_FLAT,
+        ExplicitPair::Vern7 => &crate::explicit_flat::VERN7,
+    };
+    let outcomes = crate::explicit_flat::drive_lanes(
+        tableau,
+        &problems,
+        &starts,
+        base_time,
+        targets,
+        rtol,
+        atol,
+        solve_order,
+        budget,
+    )?;
+    outcomes
+        .into_iter()
+        .map(|outcome| match outcome {
+            FlatOutcome::Solved(result) => Some(result.map(|states| {
+                states
+                    .iter()
+                    .map(|state| state.iter().map(&back).collect())
+                    .collect()
+            })),
+            FlatOutcome::OtherShape => None,
+        })
+        .collect()
+}
+
+macro_rules! lane_entry {
+    ($(#[$doc:meta])* $name:ident, $heap:ty, $width:expr, $program:path,
+     [$(($n:literal, $stack:ty, $to:expr, $back:expr)),* $(,)?]) => {
+        $(#[$doc])*
+        #[allow(clippy::too_many_arguments)]
+        pub(crate) fn $name(
+            pair: ExplicitPair,
+            plan: &ExecutableModelPlan,
+            compartments: &[SemanticId],
+            points: &[(&BTreeMap<SemanticId, $heap>, &BTreeMap<SemanticId, $heap>)],
+            infusion_rates: &[&[f64]],
+            y0s: &[Vec<$heap>],
+            base_time: f64,
+            targets: &[f64],
+            rtol: f64,
+            atol: &[f64],
+            solve_order: telemetry::SolveOrder,
+            budget: usize,
+        ) -> Option<Vec<Result<Vec<Vec<$heap>>>>> {
+            let jets = points
+                .iter()
+                .flat_map(|(fixed, random)| fixed.values().chain(random.values()))
+                .chain(y0s.iter().flatten());
+            match shared_width(jets, $width) {
+                $(Some($n) => lanes_converted::<$heap, $stack>(
+                    pair, $to, $back, || $program(plan, $n), plan, compartments, points,
+                    infusion_rates, y0s, base_time, targets, rtol, atol, solve_order, budget,
+                ),)*
+                _ => None,
+            }
+        }
+    };
+}
+
+lane_entry!(
+    /// [`drive_second_order`] at several points of one subject, each lane on its own steps
+    /// (issue #437): `SecondOrderFixed<N>` up to eight coordinates, every point of one width.
+    drive_second_order_lanes,
+    mantra_model::SecondOrderDual,
+    |jet: &mantra_model::SecondOrderDual| jet.gradient.len(),
+    TapeProgram::second_order,
+    [
+        (1, SecondOrderFixed<1>, SecondOrderFixed::<1>::from_dynamic, SecondOrderFixed::<1>::to_dynamic),
+        (2, SecondOrderFixed<2>, SecondOrderFixed::<2>::from_dynamic, SecondOrderFixed::<2>::to_dynamic),
+        (3, SecondOrderFixed<3>, SecondOrderFixed::<3>::from_dynamic, SecondOrderFixed::<3>::to_dynamic),
+        (4, SecondOrderFixed<4>, SecondOrderFixed::<4>::from_dynamic, SecondOrderFixed::<4>::to_dynamic),
+        (5, SecondOrderFixed<5>, SecondOrderFixed::<5>::from_dynamic, SecondOrderFixed::<5>::to_dynamic),
+        (6, SecondOrderFixed<6>, SecondOrderFixed::<6>::from_dynamic, SecondOrderFixed::<6>::to_dynamic),
+        (7, SecondOrderFixed<7>, SecondOrderFixed::<7>::from_dynamic, SecondOrderFixed::<7>::to_dynamic),
+        (8, SecondOrderFixed<8>, SecondOrderFixed::<8>::from_dynamic, SecondOrderFixed::<8>::to_dynamic),
+    ]
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

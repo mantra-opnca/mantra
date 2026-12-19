@@ -12291,6 +12291,462 @@ compartment (no compartment names): absorption-history state cannot be partially
     Ok(predictions)
 }
 
+/// A point's seeded `(fixed, random)` maps.
+type SeededPoint = (
+    BTreeMap<SemanticId, SecondOrderDual>,
+    BTreeMap<SemanticId, SecondOrderDual>,
+);
+
+/// A second-order loop's predictions, each with its carrier.
+type SecondOrderRows = Vec<(Prediction, SecondOrderDual)>;
+
+/// One point of [`simulate_subject_ode_forward_second_order_lanes`]: the scalar loop's locals.
+struct PointLane<'a> {
+    fixed: BTreeMap<SemanticId, SecondOrderDual>,
+    random: &'a BTreeMap<SemanticId, SecondOrderDual>,
+    dimension: usize,
+    initial: crate::initial_state::InitialState<SecondOrderDual>,
+    state: OdeStateSecondOrder,
+    jumps: crate::switch_jumps::Jumps<SecondOrderDual>,
+    processed: crate::processed::SubjectProcessed<SecondOrderDual>,
+    breakpoints: Vec<crate::covariates::SeriesCovariateBreakpoint>,
+    predictions: Vec<(Prediction, SecondOrderDual)>,
+    failed: Option<MantraError>,
+}
+
+/// [`simulate_subject_ode_forward_second_order_probing`] of one subject at several points
+/// (`points`, each its seeded maps), every point a lane of the explicit jet steppers' lane drive
+/// (issue #437, `crate::explicit_flat::drive_lanes`): the subject's schedule is the same in every
+/// lane, so the loop runs once over the lanes' states and only the stepping is per lane. Each
+/// lane's predictions are its own scalar loop's, bit for bit, and a lane that fails fails as its
+/// own loop does while the others go on.
+///
+/// `None` outside the subset this loop covers, decided before any solve where the plan decides
+/// it and otherwise at the record that leaves it (a dose resolved later, or a step trace): the
+/// caller then runs each point through the scalar loop. The subset: a directly dosed
+/// `generic_ode` under `tsit45_jet` or `vern7_jet` at second order, integrated, with no model
+/// events, processed values, series or smooth covariates, switch instants, dose values that move
+/// a dose (a lag, a duration, a rate or a dose input) and no analysis probes.
+pub(crate) fn simulate_subject_ode_forward_second_order_lanes(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    points: &[SeededPoint],
+    solver: GenericOdeSolverPolicy,
+    order: telemetry::SolveOrder,
+) -> Option<Vec<Result<SecondOrderRows>>> {
+    let ode = generic_ode_kernel(model).ok()?;
+    let tolerances = Integration::of(&solver).ok()?;
+    let method = solver.second_order;
+    if points.len() < 2
+        || !matches!(
+            method,
+            GenericOdeSolverMethod::Tsit45Jet | GenericOdeSolverMethod::Vern7Jet
+        )
+        || tolerances.affine_split
+        || !matches!(ode.dosing, CompiledGenericOdeDosing::Direct { .. })
+        || !model.model_events.is_empty()
+        || !model.processed.is_empty()
+        || model.model.has_dose_input_levels()
+        || model.model.dose_value_blocks().iter().any(|(_, values)| {
+            values.lag.is_some()
+                || values.duration.is_some()
+                || values.rate.is_some()
+                || values.lag_spread.is_some()
+        })
+        || subject
+            .events
+            .iter()
+            .any(|record| matches!(record.event, EventKind::AnalysisProbe { .. }))
+        || crate::step_trace::is_tracing()
+        || crate::step_trace::is_sharing_error()
+    {
+        return None;
+    }
+    // Every setup error is the scalar loop's to report.
+    require_bound_covariates(model, &points[0].0).ok()?;
+    check_endpoint_readouts(model).ok()?;
+    let table = model.kernel.route_table();
+    let n = ode.compartments.len();
+    let plan = Rc::new(model.clone());
+    let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject).ok()?;
+    if !smooth.is_empty() {
+        return None;
+    }
+    let atol = tolerances.atol_for_states(&ode.compartments).ok()?;
+    let mut lanes = Vec::with_capacity(points.len());
+    for (fixed, random) in points {
+        let dimension = fixed
+            .values()
+            .next()
+            .map_or(0, |value| value.gradient.len());
+        // The scalar segment solve builds the packed tolerances before it steps.
+        augmented_atol(
+            tolerances.tolerances,
+            &ode.compartments,
+            augmented_second_order_len(n, dimension),
+            second_order_chunk_len(dimension),
+        )
+        .ok()?;
+        let initial = crate::initial_state::InitialState::evaluate(model, subject, |time| {
+            model.initial_state_forward(fixed, random, dimension, time)
+        })
+        .ok()?;
+        let state = OdeStateSecondOrder {
+            compartments: (0..n)
+                .map(|index| {
+                    crate::initial_state::amount_or_zero(initial.at_start(), index, dimension)
+                })
+                .collect(),
+            infusion_rates: vec![0.0; n],
+            transit_history: Vec::new(),
+            time: subject.state_start(),
+        };
+        let mut fixed = fixed.clone();
+        let mut breakpoints = crate::covariates::generic_ode_breakpoints(model, subject).ok()?;
+        if !breakpoints.is_empty() {
+            return None;
+        }
+        let jumps = crate::switch_jumps::Jumps::resolve(
+            model,
+            subject,
+            &mut fixed,
+            random,
+            &mut breakpoints,
+            solver,
+        )
+        .ok()?;
+        let mut reference = |plan: &ExecutableModelPlan,
+                             events: &SubjectEvents,
+                             slots: &BTreeMap<SemanticId, SecondOrderDual>|
+         -> Result<Vec<SecondOrderDual>> {
+            Ok(simulate_subject_ode_forward_second_order_probing(
+                plan, events, slots, random, solver, order, None,
+            )?
+            .into_iter()
+            .map(|(_, carrier)| carrier)
+            .collect())
+        };
+        let processed = crate::processed::SubjectProcessed::resolve(
+            model,
+            subject,
+            &mut fixed,
+            &mut breakpoints,
+            dimension,
+            true,
+            &mut reference,
+        )
+        .ok()?;
+        if !breakpoints.is_empty() {
+            return None;
+        }
+        lanes.push(PointLane {
+            fixed,
+            random,
+            dimension,
+            initial,
+            state,
+            jumps,
+            processed,
+            breakpoints,
+            predictions: Vec::new(),
+            failed: None,
+        });
+    }
+    let subject_clocks = crate::clocks::SubjectClocks::resolve(model, subject).ok()?;
+    let lowered = crate::dose_events::events_for_execution(model, subject).ok()?;
+    let contexts: Vec<_> = lanes
+        .iter()
+        .map(|lane| crate::dose_events::styles::seeded(model, &lane.fixed, lane.random))
+        .collect();
+    let mut schedulers = Vec::with_capacity(lanes.len());
+    for (lane, context) in lanes.iter().zip(&contexts) {
+        let mut scheduler =
+            crate::dose_events::EventScheduler::new(model, &lowered, context.as_ref()).ok()?;
+        scheduler.set_registers(lane.jumps.register_rows());
+        schedulers.push(scheduler);
+    }
+
+    // The lanes' states from their common time to `targets` (none at that time), each lane that
+    // has not failed: the scalar run's and segment's checks, then one lane drive.
+    let solve = |lanes: &mut [PointLane<'_>],
+                 targets: &[f64]|
+     -> Option<Vec<Option<Vec<OdeStateSecondOrder>>>> {
+        let mut live = Vec::new();
+        let mut out: Vec<Option<Vec<OdeStateSecondOrder>>> = vec![None; lanes.len()];
+        for (k, lane) in lanes.iter_mut().enumerate() {
+            if lane.failed.is_some() {
+                continue;
+            }
+            let finite = lane
+                .fixed
+                .values()
+                .chain(lane.random.values())
+                .all(|value| value.value.is_finite());
+            if !finite {
+                lane.failed = Some(MantraError::Numerical(
+                    "non-finite parameter passed to the generic_ode solver".into(),
+                ));
+            } else if !lane.state.compartments.iter().all(|c| c.value.is_finite()) {
+                lane.failed = Some(MantraError::Numerical(
+                    "non-finite state passed to the generic_ode solver".into(),
+                ));
+            } else {
+                live.push(k);
+            }
+        }
+        if live.is_empty() {
+            return Some(out);
+        }
+        let maps: Vec<_> = live
+            .iter()
+            .map(|&k| (&lanes[k].fixed, lanes[k].random))
+            .collect();
+        let rates: Vec<&[f64]> = live
+            .iter()
+            .map(|&k| lanes[k].state.infusion_rates.as_slice())
+            .collect();
+        let starts: Vec<Vec<SecondOrderDual>> = live
+            .iter()
+            .map(|&k| lanes[k].state.compartments.clone())
+            .collect();
+        let base_time = lanes[live[0]].state.time;
+        let results = crate::tsit45_jet::drive_second_order_lanes(
+            crate::tsit45_jet::ExplicitPair::of(method).expect("an explicit jet method"),
+            &plan,
+            &ode.compartments,
+            &maps,
+            &rates,
+            &starts,
+            base_time,
+            targets,
+            tolerances.rtol,
+            &atol,
+            order,
+            tolerances.step_budget,
+        )?;
+        for (&k, result) in live.iter().zip(results) {
+            let lane = &mut lanes[k];
+            match result {
+                Ok(raw) => {
+                    out[k] = Some(
+                        raw.into_iter()
+                            .zip(targets)
+                            .map(|(compartments, &time)| OdeStateSecondOrder {
+                                compartments,
+                                infusion_rates: lane.state.infusion_rates.clone(),
+                                transit_history: lane.state.transit_history.clone(),
+                                time,
+                            })
+                            .collect(),
+                    )
+                }
+                Err(error) => lane.failed = Some(error),
+            }
+        }
+        Some(out)
+    };
+
+    let events = &lowered.events;
+    let mut i = 0usize;
+    while i < events.len() {
+        for lane in lanes.iter().filter(|lane| lane.failed.is_none()) {
+            if events.get(i).is_none_or(|r| r.time > lane.state.time)
+                && !lane.processed.due(lane.state.time, true).is_empty()
+            {
+                return None;
+            }
+        }
+        let run_start = i;
+        while i < events.len() && is_observation_like(&events[i].event) {
+            i += 1;
+        }
+        let time = lanes
+            .iter()
+            .find(|lane| lane.failed.is_none())
+            .map_or(f64::NEG_INFINITY, |lane| lane.state.time);
+        if i > run_start {
+            let targets: Vec<f64> = events[run_start..i].iter().map(|r| r.time).collect();
+            if targets.iter().any(|&t| t < time) {
+                for lane in lanes.iter_mut().filter(|lane| lane.failed.is_none()) {
+                    lane.failed = Some(MantraError::Validation(
+                        "events are not time ordered".into(),
+                    ));
+                }
+            }
+            let at_start = targets.iter().take_while(|&&t| t == time).count();
+            let solved = if at_start == targets.len() {
+                vec![Some(Vec::new()); lanes.len()]
+            } else {
+                solve(&mut lanes, &targets[at_start..])?
+            };
+            for (lane, solved) in lanes.iter_mut().zip(solved) {
+                if lane.failed.is_some() {
+                    continue;
+                }
+                let Some(solved) = solved else { continue };
+                let run_states = std::iter::repeat_n(lane.state.clone(), at_start).chain(solved);
+                for (record, run_state) in events[run_start..i].iter().zip(run_states) {
+                    lane.state = run_state;
+                    let pushed = push_second_order_prediction_or_probe(
+                        &mut lane.predictions,
+                        None,
+                        subject,
+                        record,
+                        &lane.state,
+                        model,
+                        &fixed_at_record(
+                            &lane.fixed,
+                            &smooth,
+                            &subject_clocks.at(subject, record.time, Some(record.source_row)),
+                            model.reads_time,
+                            record.time,
+                            lane.dimension,
+                        ),
+                        lane.random,
+                    );
+                    if let Err(error) = pushed {
+                        lane.failed = Some(error);
+                        break;
+                    }
+                }
+            }
+            continue;
+        }
+
+        let record = &events[i];
+        if record.time < time {
+            for lane in lanes.iter_mut().filter(|lane| lane.failed.is_none()) {
+                lane.failed = Some(MantraError::Validation(
+                    "events are not time ordered".into(),
+                ));
+            }
+        } else if record.time > time {
+            let solved = solve(&mut lanes, &[record.time])?;
+            for (lane, solved) in lanes.iter_mut().zip(solved) {
+                if let Some(mut solved) = solved {
+                    lane.state = solved.pop().expect("one target");
+                }
+            }
+        }
+        for (lane, scheduler) in lanes.iter_mut().zip(schedulers.iter_mut()) {
+            if lane.failed.is_some() {
+                continue;
+            }
+            let acted: Result<()> = (|| {
+                match record.event {
+                    EventKind::StateStart => {}
+                    EventKind::Dose { .. } => {
+                        let state = &lane.state;
+                        let resolved = crate::dose_events::resolve_now_or_later_in(
+                            crate::dose_events::DoseSite::subject(scheduler),
+                            record,
+                            &mut || {
+                                crate::dose_events::amounts_by_name(
+                                    &ode.compartments,
+                                    &state.compartments,
+                                )
+                            },
+                            &table,
+                        )?;
+                        let crate::dose_events::Resolved::Now(action) = resolved else {
+                            return Err(MantraError::Unsupported(LEFT_THE_LANES.into()));
+                        };
+                        match action_dose_effect(ode, action)? {
+                            OdeDoseEffect::Jump { index, amount } => {
+                                lane.state.compartments[index] =
+                                    lane.state.compartments[index].add(&amount);
+                            }
+                            OdeDoseEffect::Transit { .. }
+                            | OdeDoseEffect::InflowStart { .. }
+                            | OdeDoseEffect::InflowStop { .. } => {
+                                return Err(MantraError::Unsupported(LEFT_THE_LANES.into()));
+                            }
+                        }
+                        lane.processed.on_dose(
+                            model,
+                            subject,
+                            record,
+                            &lane.jumps,
+                            &mut lane.breakpoints,
+                        )?;
+                    }
+                    EventKind::Reset { ref compartments } => {
+                        for index in crate::initial_state::reset_indices(model, compartments)? {
+                            lane.state.compartments[index] = crate::initial_state::amount_or_zero(
+                                lane.initial.at_reset(record.time),
+                                index,
+                                lane.dimension,
+                            );
+                        }
+                    }
+                    EventKind::BolusDose { .. }
+                    | EventKind::ExtravascularDose { .. }
+                    | EventKind::InfusionStart { .. }
+                    | EventKind::InfusionStop { .. } => {
+                        match static_dose_effect(ode, &record.event)?
+                            .expect("a dose record has an effect")
+                        {
+                            OdeDoseEffect::Jump { index, amount } => {
+                                lane.state.compartments[index] = lane.state.compartments[index]
+                                    .add(&SecondOrderDual::constant(amount, lane.dimension));
+                            }
+                            OdeDoseEffect::Transit { .. } => {
+                                return Err(MantraError::Unsupported(LEFT_THE_LANES.into()));
+                            }
+                            OdeDoseEffect::InflowStart { index, rate } => {
+                                start_inflow(&mut lane.state.infusion_rates, index, rate);
+                            }
+                            OdeDoseEffect::InflowStop { index, rate } => {
+                                stop_inflow(&mut lane.state.infusion_rates, index, rate)?;
+                            }
+                        }
+                    }
+                    _ => return Err(MantraError::Unsupported(LEFT_THE_LANES.into())),
+                }
+                Ok(())
+            })();
+            match acted {
+                Ok(()) => {}
+                Err(MantraError::Unsupported(message)) if message == LEFT_THE_LANES => return None,
+                Err(error) => {
+                    lane.failed = Some(error);
+                    continue;
+                }
+            }
+            if !lane.breakpoints.is_empty() {
+                return None;
+            }
+            lane.jumps
+                .after_record(record.source_row, &lane.state.compartments);
+            if lane.processed.wants(record.time) {
+                return None;
+            }
+        }
+        i += 1;
+    }
+    Some(
+        lanes
+            .into_iter()
+            .map(|mut lane| match lane.failed {
+                Some(error) => Err(error),
+                None => {
+                    crate::record_data::attach_record_data(
+                        model,
+                        subject,
+                        lane.predictions
+                            .iter_mut()
+                            .map(|(prediction, _)| prediction),
+                    )?;
+                    Ok(lane.predictions)
+                }
+            })
+            .collect(),
+    )
+}
+
+/// The marker of a record [`simulate_subject_ode_forward_second_order_lanes`] does not take.
+const LEFT_THE_LANES: &str = "a record outside the second-order lane loop's subset";
+
 /// One prediction from [`simulate_subject_ode_occasion_aware_second_order_pass`]: its dual is at
 /// global width `q + r·K` for the full pass, or at local width `q + r` (`[eta; own group's kappa]`)
 /// for the washout-truncated pass, in which case `group` says which kappa block it belongs to.

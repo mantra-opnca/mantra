@@ -283,6 +283,19 @@ adjoint gradient to rounding), and the `auto` gradient backend picks that gradie
 default or a fallback without the owner's decision on the `validation/laplace_fit_cost/`
 measurements.
 
+The explicit jet steppers have a **lane loop** (issue #437, groundwork for a device back end):
+`ode::simulate_subject_ode_forward_second_order_lanes` runs one subject at several points, each
+point a lane of `explicit_flat::drive_lanes` with its own step size and acceptance, the rounds
+evaluating every lane's right-hand side at one point. Each lane is its own scalar loop's result
+bit for bit, its failures included (`crates/mantra-engine/tests/ode_lanes.rs`). It is reached
+under `--lanes` by the second-order node passes of a quadrature closure
+(`lane_passes::joint_gradient_hessians_at`) for an integrated `generic_ode` under `vern7_jet`, or
+`tsit45_jet` where its recorded program runs; a plan or record outside its subset (model events,
+processed values, series covariates, moved doses, transit) runs each point on its own. On the CPU
+it takes the time of the points one by one (0.94x to 1.02x; lane use 0.88 to 0.98 on
+`mm_oral_ode` and `warfarin_ode_laplace`): a speedup waits for a compiled lane program. The
+first-order node passes do not reach it.
+
 A **population prior** (issue #202, `docs/population-priors.md`) is an analysis request,
 `mantra.population-prior/v1alpha1` (`FitConfig::population_prior`, `mantra fit --population-prior`),
 never part of a model package: declared factors (`scalar` normal/lognormal/student_t/beta/

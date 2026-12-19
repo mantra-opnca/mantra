@@ -182,7 +182,7 @@ program, which is #88's first phase. Section 4 says what exists to lower.
 | `matrix_exponential` | yes: first-order and fourth-order passes; the second-order pass was measured slower in lanes | lowerable with masking: scaling depth and pivoting are decided per lane (section 11) | a matrix exponential whose squaring count and pivots are selected per lane |
 | `mammillary_linear` past three peripherals (the matrix-exponential backend compilation infers, issue #92) | no: the scalar loop | lowerable with masking, as `matrix_exponential`'s step it reuses; not built | the `matrix_exponential` lane step with the mammillary read-out (`central / V`) and depot targets |
 | `mammillary_linear` with an absorption model, `transit_absorption_linear` | no | needs a dose history per lane and series each lane ends for itself; not built | a per-lane history and per-lane series termination |
-| `generic_ode` | no (gate G5a: not built) | subject-local: a backend is handed one subject's solve, not a lane of one | a stepper with a step size per lane. The right-hand side already lowers to lanes with the scalar walk's bits, and 85% or more of lane slots do work under per-lane steps; the only stepper that can be lowered (Rosenbrock) does 2.1x to 30x the work of the CPU default at the same accuracy (section 12) |
+| `generic_ode` | the second-order pass at points of one subject (quadrature nodes), integrated, under `vern7_jet` or `tsit45_jet` with its recorded program (issue #437): each lane its own step size and acceptance, each lane the scalar loop's bits. No other pass | a lane loop over the points' states, rounds of one step attempt per lane (`explicit_flat::drive_lanes`); 88% to 98% of lane slots do work | a compiled lane program for the right-hand side and the stage combinations, with a per-lane accept mask. Section 12's gate (G5a) was closed for Rosenbrock, the only stepper that could then be lowered; the explicit pairs need no linear solve, and on the CPU the loop takes the points' time one by one (0.94x to 1.02x) |
 
 A pass falls back to the per-subject function for the reasons listed in section 10's capability
 table (series-backed covariates, doses resolved at execution, resets, occasion- and group-level
@@ -216,7 +216,9 @@ The axes a backend can batch over, in the order the measurements favour them:
   transcendentals, which the plan for #17 listed, were not built: a full relaxed mode was judged
   a lot of surface for a small CPU gain, and folded into this contract with one measured
   sub-gate.
-- **No ODE lanes** (gate G5a), and no lane form for the dose-history kernels.
+- **ODE lanes only at a subject's points, second order** (issue #437; gate G5a closed the
+  Rosenbrock lowering): the first-order node passes, subjects as lanes and the dose-history
+  kernels have no lane form.
 - **Lanes are opt-in** (gate G3). They reach the Laplace, quadrature and mixture closures and,
   through the first-order lane pass of issue #362, the posterior sampler's gradient and the
   quadrature gradient's nodes (`validation/first_order_cost/`).
