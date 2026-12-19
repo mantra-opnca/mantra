@@ -19,6 +19,11 @@
    "label": "lane loop",
    "revision": "91f2e1ca6f4a2e5bf47044e0617a13d8dd6e90ed",
    "change": "a subject's quadrature nodes stepped as lanes of the explicit pairs under --lanes, each lane on its own steps and its own scalar bits"
+  },
+  {
+   "label": "startup",
+   "revision": "e869495106503ba7044fa4edfe5d554599f3bb97",
+   "change": "the credited parser built only to answer help: 12 ms less startup on every invocation, the same Cli"
   }
  ]
 }

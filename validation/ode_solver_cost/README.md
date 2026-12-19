@@ -1,11 +1,12 @@
 # The cost of an integrated generic_ode fit (issue #437)
 
 Issue #437 followed issue #434 ([`validation/laplace_fit_cost`](../laplace_fit_cost)) onto the cases
-whose ODE the integrator steps: the Michaelis-Menten `mm_oral_ode` and `warfarin_ode_laplace` under
-`--generic-ode-backend integrator`, as the FeRx benchmarks run them. There the time is in stepping,
-and FeRx runs its integrator at 1e-11/1e-13 where MANTRA's default is 1e-8/1e-10. This layer times a
-fit stage by stage, single-threaded, from each case's first point, under `lbfgs`, `bfgs`, `rtr` and
-`rtr`'s conventional step.
+whose ODE the integrator steps: the Michaelis-Menten `mm_oral_ode` and the affine
+`warfarin_ode_laplace` forced onto `--generic-ode-backend integrator`. There the time is in
+stepping. FeRx's own benchmark files set its ODE tolerances to 1e-11/1e-13, MANTRA's default is
+1e-8/1e-10, and FeRx is timed here, in the same sitting, at both. This layer times a fit stage by
+stage, single-threaded, from each case's first point, under `lbfgs`, `bfgs`, `rtr` and `rtr`'s
+conventional step.
 
 Each stage's commit is checked out under `target/`, its `mantra` built there, and every stage runs
 the same command lines in one sitting. Two realizations form the same-bytes gate at every stage: the
@@ -18,9 +19,11 @@ FeRx's: the factored pass under `vern7_jet`, under either explicit pair with the
 under `tsit45_jet` with the declared eta predictor. They are not the default's bits and are compared
 with it by objective. A tolerance ladder measures what tighter steps cost and buy (lever 5: measured,
 not built), and a three-node adaptive Gauss-Hermite fit runs with no lanes and with four, whose
-second-order node passes the lane loop takes.
+second-order node passes the lane loop takes. FeRx does not integrate `warfarin_ode_laplace` (its
+time does not move with the ODE tolerance), so it is compared there with MANTRA's own backend for
+that case, the matrix exponential, and never with the integrated rows.
 
-On demand: `just on-demand ode-solver-cost` (it builds each stage; about an hour and a half).
+On demand: `just on-demand ode-solver-cost` (it builds each stage; about two hours).
 
 <!-- provenance:start -->
 Run at `89b7b402`, every stage on 1 thread in one sitting on arm64 Darwin (load average 7.33 at the start). FeRx's rows are `validation/ferx/reports/optimizer_benchmark.json`, at its tolerances 1e-11/1e-13.
@@ -115,48 +118,11 @@ Refused by name, before any evaluation: `factored tsit45_jet affine_split` (Erro
 | `warfarin_ode_laplace` (integrator) | 4 | 5201.9 | 29 | 15080 |
 <!-- lanes:end -->
 
+## `warfarin_ode_laplace` on its own backend, against FeRx
+
+<!-- own_backend:start -->
+<!-- own_backend:end -->
+
 ![Wall time of the factored `tsit45_jet` arm by stage and of the declared `vern7_jet` arm at the last stage, against FeRx](assets/ode_solver_cost.png)
-
-## Reading
-
-The run is one sitting on a machine that was not quiet (load average 7.3 at the start), so the
-numbers compare stages with each other, not with another day's run. Every claim below is asserted by
-`verify_ode_solver_cost.py`.
-
-- **The flat drive is the bit-holding gain.** Every factored `tsit45_jet` arm is 1.37x to 1.69x
-  faster at the flat drive than at the baseline with the same output bytes: `mm_oral_ode` under
-  `lbfgs` from 2840 to 1680 ms, `warfarin_ode_laplace` (integrator) from 912 to 586 ms. The later
-  stages hold it there. No stage touches the default's BDF path, whose arms stay within 5% of the
-  baseline at every stage.
-- **`vern7_jet` (declared) is where `mm_oral_ode` passes FeRx at MANTRA's tolerance.** At the
-  default 1e-8/1e-10 the factored `vern7_jet` fit takes 1146 ms under `lbfgs` and 1096 ms under
-  `bfgs`, against FeRx's 1630 and 1615 ms at its own 1e-11/1e-13, and about 2.5x faster than the
-  baseline's factored `tsit45_jet` (2840 ms); its objective is within 1e-4 nats of the default's. At FeRx's
-  tolerance it takes 2897 ms under `lbfgs`, 1.8x FeRx's time: the gap at equal tolerance is
-  narrowed (the default takes 11570 ms there), not closed.
-- **`warfarin_ode_laplace` integrated is not closed.** FeRx's 76 ms (`nlopt_lbfgs`) stays well under
-  the best integrated MANTRA fit, factored `vern7_jet` at 484 ms; this layer does not measure why.
-  The plan's own backend for this affine system is the matrix exponential, which steps nothing
-  (`validation/laplace_fit_cost`), and the affine split refuses it by name for the same reason.
-- **The affine split does not pay on `mm_oral_ode`.** With the depot solved in closed form the
-  factored fits are slower: `vern7_jet` under `lbfgs` from 1146 to 1398 ms, `tsit45_jet` from 1650 to
-  1830 ms; the jet matrix exponential and its multiply at every stage cost more than the steps they
-  save. It stays declared for stiff linear upstream blocks, where the integrator would step what the
-  closed form does not.
-- **The eta predictor (declared)** shortens the conventional trust region's factored `tsit45_jet`
-  fit from 641 to 559 ms on `mm_oral_ode` and from 374 to 292 ms on `warfarin_ode_laplace`.
-- **Tolerance (lever 5, measured, not built).** From 1e-6 to 1e-11 a factored `vern7_jet` fit of
-  `mm_oral_ode` costs 3.9x under `lbfgs` and 3.2x under `rtr`. At the default 1e-8 the objective is
-  within 1e-6 nats of the tightest; at 1e-6 it is 1.6e-4 nats off under `lbfgs`. FeRx's tolerance
-  buys no objective a fit can resolve here.
-- **The lane loop holds bits and saves no time on the CPU.** Four lanes take 6160 of the
-  `mm_oral_ode` fit's node passes and 15080 of `warfarin_ode_laplace`'s, with the fits' bytes equal
-  apart from the lane counts, and the wall time within 2% of one lane. It is groundwork for a device
-  back end (issue #88), not a CPU saving.
-- **The discrete adjoint (lever 3) was not built.** A session prototype (not in this report)
-  differentiated the recorded order-2 step program in reverse on one `mm_oral_ode` subject: the
-  forward pass at order 2 and the reverse sweep took 4604 us against 4907 us for the order-3 forward
-  pass it would replace (0.94x), and the order-3 pass is about a quarter of a factored `vern7_jet` fit
-  at FeRx's tolerance, so at most about 1.6% of a fit was to be had.
 
 <!-- evidence-tier: full -->

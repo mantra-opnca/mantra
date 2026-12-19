@@ -24,8 +24,13 @@ eta predictor; a refusal by name is recorded as one. They are compared with the 
 default by objective. A tolerance ladder (`LADDER`, lever 5 of the issue: measured, not built)
 runs the factored `vern7_jet` fit at four relative tolerances. The lane loop (`LANES`) runs a
 three-node adaptive Gauss-Hermite `rtr` fit under `vern7_jet` with no lanes and with four: the
-two fits must agree apart from the lane counts. FeRx's rows are read from its committed optimizer
-benchmark, not rerun. Writes `reports/ode_solver_cost.json` and `assets/ode_solver_cost.{png,svg}`;
+two fits must agree apart from the lane counts.
+
+FeRx (`ferx_fit` from `validation/ferx/harness`, the case's model with the dense `block_omega` that
+MANTRA estimates, as `bench_optimizers.py` runs it, one thread) is timed in the same sitting at
+MANTRA's default tolerances (1e-8/1e-10) and at FeRx's (1e-11/1e-13). On `warfarin_ode_laplace`
+FeRx's time does not move with the ODE tolerance: it does not integrate that case, so it is set
+against MANTRA's own backend for it, the matrix exponential (`OWN_BACKEND`), not the integrator. Writes `reports/ode_solver_cost.json` and `assets/ode_solver_cost.{png,svg}`;
 the README is rendered by `render_ode_solver_cost.py`.
 """
 
@@ -42,6 +47,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_provenance  # noqa: E402
+from ferx_inputs import dense_omega  # noqa: E402
 
 LAYER = "validation/ode_solver_cost"
 WORKTREE = "target/ode-solver-cost-worktree"
@@ -88,8 +94,19 @@ LADDER = {"rtols": [1e-6, 1e-8, 1e-10, 1e-11], "optimizers": ("lbfgs", "rtr"), "
 # The lane loop: a three-node adaptive Gauss-Hermite fit, whose second-order node passes it runs.
 LANES = {"flags": ["--agq-nodes", "3", *stepper("vern7_jet")], "optimizer": "rtr", "counts": [1, 4]}
 LANE_KEYS = {"lanes", "passes_offered_to_lanes", "passes_in_lanes"}
-FERX_REPORT = "validation/ferx/reports/optimizer_benchmark.json"
+FERX_FIT = "validation/ferx/harness/target/release/ferx_fit"
 FERX_PAIRS = {"lbfgs": "nlopt_lbfgs", "bfgs": "bfgs"}
+# FeRx's ODE tolerances at MANTRA's default and at FeRx's own benchmark setting.
+FERX_TOLERANCES = {"default": ["1e-8", "1e-10"], "ferx": ["1e-11", "1e-13"]}
+# `warfarin_ode_laplace` on its own backend (the matrix exponential), where FeRx is compared.
+OWN_BACKEND = {
+    "case": "warfarin_ode_laplace",
+    "realizations": {
+        "default": (["--generic-ode-backend", "auto"], tuple(OPTIMIZERS)),
+        "factored": (["--generic-ode-backend", "auto", *FACTORED], tuple(OPTIMIZERS)),
+        "factored predictor": (["--generic-ode-backend", "auto", *FACTORED, *PREDICTOR], ("rtr conventional",)),
+    },
+}
 QUICK_SECONDS = 2.0
 
 
@@ -238,16 +255,45 @@ def measure(root, stage, out, last=False):
             row = timed(binary, root, case, models[case], LANES["optimizer"], out, flags)
             result["lanes"].append({"case": case, "lanes": count, **row})
             report_row(f"lanes {count} {case}", row)
+    result["own_backend"] = []
+    case = OWN_BACKEND["case"]
+    for realization, (flags, optimizers) in OWN_BACKEND["realizations"].items():
+        for optimizer in optimizers:
+            row = timed(binary, root, case, models[case], optimizer, out, flags)
+            result["own_backend"].append({"realization": realization, "case": case, "optimizer": optimizer, **row})
+            report_row(f"own backend {realization} {case} {optimizer}", row)
     return result
 
 
-def ferx_reference(root):
-    report = json.loads((root / FERX_REPORT).read_text())
-    rows = [{"case": r["case"], "optimizer": r["optimizer"], "wall_seconds": r["wall_seconds"],
-             "iterations": r.get("iterations"), "converged": r.get("converged")}
-            for r in report["rows"] if r["tool"] == "ferx" and r["case"] in CASES
-            and r["optimizer"] in FERX_PAIRS.values() and not r.get("failed")]
-    return {"report": FERX_REPORT, "head": report.get("head"), "rows": rows}
+def ferx_measured(root, out):
+    """FeRx's comparable optimizers on each case at each tolerance, timed as the MANTRA arms are."""
+    binary = root / FERX_FIT
+    if not binary.is_file():
+        raise SystemExit(f"{FERX_FIT} is not built: cargo build --release in validation/ferx/harness")
+    env = dict(os.environ, RAYON_NUM_THREADS="1", OMP_NUM_THREADS="1")
+    rows = []
+    for case in CASES:
+        directory = root / "validation/ferx/cases" / case
+        model = out / f"{case}.dense.ferx"
+        model.write_text(dense_omega((directory / "ferx/model.ferx").read_text()))
+        for tolerance, tolerance_args in FERX_TOLERANCES.items():
+            for optimizer in FERX_PAIRS.values():
+                walls, document = [], None
+                while len(walls) < (5 if not walls or walls[0] < QUICK_SECONDS else 3):
+                    start = time.perf_counter()
+                    done = subprocess.run([str(binary), str(model), str(directory / "ferx/data.csv"), optimizer,
+                                           *tolerance_args], cwd=root, env=env, capture_output=True, text=True)
+                    walls.append(time.perf_counter() - start)
+                    if done.returncode != 0:
+                        raise SystemExit(f"ferx {case} {optimizer} {tolerance}: {done.stderr.strip()[-300:]}")
+                    document = json.loads(done.stdout)
+                row = {"case": case, "optimizer": optimizer, "tolerance": tolerance,
+                       "ode_tolerance": "/".join(tolerance_args), "wall_seconds": statistics.median(walls),
+                       "walls": walls, "iterations": document["n_iterations"], "converged": document["converged"]}
+                rows.append(row)
+                print(f"  ferx {optimizer} {tolerance} {case:50s} {row['wall_seconds'] * 1000:9.1f} ms "
+                      f"{row['iterations']:4d} iterations", file=sys.stderr)
+    return {"harness": FERX_FIT, "model": "the case's FeRx model with a dense block_omega", "rows": rows}
 
 
 def figure(report, assets):
@@ -263,7 +309,8 @@ def figure(report, assets):
     last = stages[-1]["result"]
     ramp = LinearSegmentedColormap.from_list("stages", [style.PURPLE, style.BLUE, style.TEAL])
     colours = [ramp(k / max(1, len(stages) - 1)) for k in range(len(stages))]
-    ferx = {(r["case"], r["optimizer"]): r["wall_seconds"] for r in report["ferx"]["rows"]}
+    ferx = {(r["case"], r["optimizer"], r["tolerance"]): r["wall_seconds"] for r in report["ferx"]["rows"]}
+    ferx_styles = {"default": "--", "ferx": ":"}
     # The factored `tsit45_jet` arm at every stage, then the declared steppers at the last.
     declared = [("factored vern7_jet", "default", "////"), ("factored vern7_jet", "ferx", "xxx")]
     series = len(stages) + len(declared)
@@ -293,10 +340,12 @@ def figure(report, assets):
                     heights.append(row["wall_seconds"] * 1000)
         for i, optimizer in enumerate(optimizers):
             pair = FERX_PAIRS.get(optimizer)
-            if pair and (case, pair) in ferx:
-                ax.plot([i - 0.42, i + 0.42], [ferx[(case, pair)] * 1000] * 2, color=style.PINK,
-                        linestyle="--", linewidth=1.4)
-                heights.append(ferx[(case, pair)] * 1000)
+            # FeRx does not integrate a case run here on the integrator: no line where none compares.
+            for tolerance, linestyle in ferx_styles.items():
+                if pair and case not in INTEGRATOR and (case, pair, tolerance) in ferx:
+                    wall = ferx[(case, pair, tolerance)] * 1000
+                    ax.plot([i - 0.42, i + 0.42], [wall] * 2, color=style.PINK, linestyle=linestyle, linewidth=1.4)
+                    heights.append(wall)
         ax.set_yscale("log")
         # A log axis's autoscaled floor sits at the shortest bar's top, which hides that bar.
         ax.set_ylim(bottom=min(heights) / 1.6)
@@ -309,10 +358,11 @@ def figure(report, assets):
         ax.set_title(f"`{case}`" + (", integrator backend" if case in INTEGRATOR else ""), fontsize=10)
     handles = [Patch(color=colours[k], label=f"{s['label']}: factored `tsit45_jet`") for k, s in enumerate(stages)]
     handles += [Patch(facecolor=style.BG_CARD, edgecolor=style.ORANGE, hatch=hatch,
-                      label=f"last stage, factored `vern7_jet`, {tolerance} tolerance")
+                      label=f"last stage, factored `vern7_jet` at {'/'.join(FERX_TOLERANCES[tolerance])}")
                 for _, tolerance, hatch in declared]
-    handles.append(Line2D([], [], color=style.PINK, linestyle="--",
-                          label="FeRx at 1e-11/1e-13 (committed benchmark)"))
+    handles += [Line2D([], [], color=style.PINK, linestyle=linestyle,
+                       label=f"FeRx at {'/'.join(FERX_TOLERANCES[tolerance])} (same sitting)")
+                for tolerance, linestyle in ferx_styles.items()]
     fig.legend(handles=handles, loc="lower center", ncol=3, fontsize=9, frameon=False)
     fig.suptitle("An integrated generic_ode fit's wall time by stage (issue #437); every stage gives the "
                  "baseline's bytes; hatched bars are declared", fontsize=12)
@@ -344,9 +394,11 @@ def main():
             print(f"{stage['label']}: {stage['revision'][:10]}", file=sys.stderr)
             last = k == len(plan["stages"]) - 1
             stages.append({**stage, "result": measure(root, stage, Path(tmp), last=last)})
+        print("ferx", file=sys.stderr)
+        ferx = ferx_measured(root, Path(tmp))
     report = {"schema": "mantra.ode-solver-cost/v1alpha1", "issue": 437, "threads": 1,
               "host": os.uname().machine + " " + os.uname().sysname,
-              "load_average_at_start": load, "stages": stages, "ferx": ferx_reference(root)}
+              "load_average_at_start": load, "stages": stages, "ferx": ferx}
     evidence_provenance.stamp(report, root)
     path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     figure(report, layer / "assets")

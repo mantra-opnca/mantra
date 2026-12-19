@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_tier  # noqa: E402
-from ode_solver_cost import CASES, DECLARED, FERX_PAIRS, GATED, INTEGRATOR, OPTIMIZERS  # noqa: E402
+from ode_solver_cost import CASES, DECLARED, FERX_PAIRS, GATED, INTEGRATOR, OPTIMIZERS, OWN_BACKEND  # noqa: E402
 from readme_blocks import table  # noqa: E402
 
 TITLE = "The cost of an integrated generic_ode fit (issue #437)"
@@ -55,9 +55,9 @@ def provenance(report):
     return (f"Run at `{(report.get('head') or 'unknown')[:8]}`"
             + (" on a modified tree" if report.get("working_tree_dirty") else "")
             + f", every stage on {report['threads']} thread in one sitting on {report['host']} "
-            f"(load average {report['load_average_at_start'][0]:.2f} at the start). FeRx's rows are "
-            f"`{ferx['report']}`" + (f" (run at `{ferx['head'][:8]}`)" if ferx.get("head") else "")
-            + ", at its tolerances 1e-11/1e-13.")
+            f"(load average {report['load_average_at_start'][0]:.2f} at the start). FeRx is "
+            f"`{ferx['harness']}` on {ferx['model']}, one thread, timed in the same sitting at "
+            + " and at ".join(dict.fromkeys(f"{r['ode_tolerance']} ({r['tolerance']})" for r in ferx["rows"])) + ".")
 
 
 def stages_block(report):
@@ -70,9 +70,12 @@ def arm(stage, realization, case, optimizer):
                 if r["realization"] == realization and r["case"] == case and r["optimizer"] == optimizer)
 
 
-def ferx_wall(report, case, optimizer):
+def ferx_wall(report, case, optimizer, tolerance):
+    """FeRx's comparable optimizer at `tolerance`, where it is comparable: never against an
+    integrated case FeRx does not integrate."""
     pair = FERX_PAIRS.get(optimizer)
-    return next((r for r in report["ferx"]["rows"] if r["case"] == case and r["optimizer"] == pair), None)
+    return next((r for r in report["ferx"]["rows"] if r["case"] == case and r["optimizer"] == pair
+                 and r["tolerance"] == tolerance), None)
 
 
 def label(case):
@@ -123,7 +126,7 @@ def declared_block(report):
                     else:
                         cells.append(f"{row['wall_seconds'] * 1000:.1f} ({row['iterations']} it, "
                                      f"{row['objective'] - base['objective']:+.1e})")
-                ferx = ferx_wall(report, case, optimizer)
+                ferx = None if case in INTEGRATOR else ferx_wall(report, case, optimizer, tolerance)
                 cells.append("" if ferx is None else f"{ferx['wall_seconds'] * 1000:.1f}")
                 rows.append(cells)
     head = ["tolerance", "case", "optimizer", *[f"`{r}`: ms (iterations, objective - default's)" for r in realizations],
@@ -148,6 +151,27 @@ def ladder_block(report):
                     str(row["iterations"]), f"{row['objective'] - tightest[row['optimizer']]['objective']:+.1e}"])
     return table(["relative tolerance", "optimizer", "ms", "iterations", "objective - tightest's (nats)"],
                  ["---:", "---", "---:", "---:", "---:"], out)
+
+
+def own_backend_block(report):
+    rows = report["stages"][-1]["result"].get("own_backend", [])
+    out = []
+    for row in rows:
+        ferx = ferx_wall(report, row["case"], row["optimizer"], "default")
+        out.append([f"`{row['realization']}`", f"`{row['optimizer']}`", ms(row),
+                    "" if "failed" in row else str(row["iterations"]),
+                    "" if ferx is None else f"{ferx['wall_seconds'] * 1000:.1f} ({ferx['iterations']} it)",
+                    "" if ferx is None or "failed" in row else f"{row['wall_seconds'] / ferx['wall_seconds']:.2f}"])
+    text = table(["realization", "optimizer", "ms", "iterations", "FeRx ms", "MANTRA / FeRx"],
+                 ["---", "---", "---:", "---:", "---:", "---:"], out)
+    case = OWN_BACKEND["case"]
+    by = {r["tolerance"]: r for r in report["ferx"]["rows"] if r["case"] == case and r["optimizer"] == "nlopt_lbfgs"}
+    if len(by) == 2:
+        text += (f"\n\nFeRx's `nlopt_lbfgs` on `{case}` takes {by['default']['wall_seconds'] * 1000:.1f} ms at "
+                 f"{by['default']['ode_tolerance']} and {by['ferx']['wall_seconds'] * 1000:.1f} ms at "
+                 f"{by['ferx']['ode_tolerance']}: its time does not move with the ODE tolerance, so it does not "
+                 f"integrate this case, and it is compared here with MANTRA's own backend for it.")
+    return text
 
 
 def lanes_block(report):
@@ -179,10 +203,11 @@ def main():
         gate(report)
         blocks = {"provenance": provenance(report), "stages": stages_block(report), "cost": cost_block(report),
                   "declared": declared_block(report), "ladder": ladder_block(report),
-                  "lanes": lanes_block(report), "bits": bits_block(report)}
+                  "lanes": lanes_block(report), "own_backend": own_backend_block(report), "bits": bits_block(report)}
     else:
         not_run = f"The study has not run (`just on-demand {RECIPE}`)."
-        blocks = {name: not_run for name in ("provenance", "stages", "cost", "declared", "ladder", "lanes", "bits")}
+        blocks = {name: not_run for name in ("provenance", "stages", "cost", "declared", "ladder", "lanes",
+                                             "own_backend", "bits")}
     if args.check:
         evidence_tier.check_readme_blocks(layer, "full", blocks, TITLE, RECIPE, "render_ode_solver_cost.py")
     else:
