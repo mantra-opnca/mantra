@@ -3,8 +3,11 @@
 Issue #437 followed issue #434 ([`validation/laplace_fit_cost`](../laplace_fit_cost)) onto the cases
 whose ODE the integrator steps: the Michaelis-Menten `mm_oral_ode` and the affine
 `warfarin_ode_laplace` forced onto `--generic-ode-backend integrator`. There the time is in
-stepping. FeRx's own benchmark files set its ODE tolerances to 1e-11/1e-13, MANTRA's default is
-1e-8/1e-10, and FeRx is timed here, in the same sitting, at both. This layer times a fit stage by
+stepping. MANTRA's default ODE tolerances are 1e-8/1e-10; the FeRx case files of the
+cross-validation (`validation/ferx/cases/*/ferx/model.ferx`) declare 1e-11/1e-13, and FeRx's own
+default is 1e-4/1e-6 (`DEFAULT_RELTOL`, ferx-core f636379). FeRx is timed here, in the same sitting,
+at the first two; its harness writes the tolerances it is given into the model, whatever the file
+declared (`validation/ferx/harness/src/bin/ferx_fit.rs`). This layer times a fit stage by
 stage, single-threaded, from each case's first point, under `lbfgs`, `bfgs`, `rtr` and `rtr`'s
 conventional step.
 
@@ -145,5 +148,56 @@ FeRx's `nlopt_lbfgs` on `warfarin_ode_laplace` takes 64.1 ms at 1e-8/1e-10 and 6
 <!-- own_backend:end -->
 
 ![Wall time of the factored `tsit45_jet` arm by stage and of the declared `vern7_jet` arm at the last stage, against FeRx](assets/ode_solver_cost.png)
+
+## Reading
+
+- **The flat drive holds bits and pays 1.38-1.71x.** Every factored `tsit45_jet` arm ran faster
+  at the flat-drive stage than at the baseline: from 1.38x (`warfarin_ode_laplace`, `rtr`'s
+  conventional step) to 1.71x (`mm_oral_ode`, `bfgs`). It gave the baseline's bytes. The default
+  arms do not step the explicit pairs, and no stage moved them by more than 3%.
+- **`mm_oral_ode` under the declared `vern7_jet` is faster than FeRx at both tolerances.** At
+  1e-8/1e-10, `lbfgs` took 1130 ms against FeRx's 1587 (0.71x) and `bfgs` 1088 against 1575 (0.69x).
+  At the FeRx cases' 1e-11/1e-13 the gap is wider: 2897 against 4646 (0.62x) and 2483 against 4695
+  (0.53x). Under `tsit45_jet` the factored pass is level with FeRx at 1e-8 (1.04x and 0.98x) and
+  slower at 1e-11 (1.24x and 1.16x). The default realization takes about twice FeRx's time at
+  both tolerances (1.94-2.48x). The fastest MANTRA arm is `rtr`'s conventional step under
+  `vern7_jet`: 457 ms at 1e-8 and 981 ms at 1e-11, in 8 iterations.
+- **`warfarin_ode_laplace` on its own backend is at FeRx's time under the factored pass.**
+  - Factored `bfgs` took 62.7 ms against FeRx's 63.8 (0.98x).
+  - Factored `lbfgs` took 74.0 against 64.1 (1.15x).
+  - `rtr`'s conventional step with the declared eta predictor took 58.7 ms, under FeRx's 64.
+  - The default, unfactored pass is 2.2x FeRx.
+  - MANTRA's quasi-Newton fits take 39-41 iterations to FeRx's 47, so the gap that remains is per
+    iteration.
+  - A profile outside this report put about 12.6 ms of each fit in fixed work. That is 1.5 ms for
+    the starting evaluation, 1.9 for the first gradient, 3.0 for the closing two-start (issue
+    #400) and 2.3 for the closing metrics and diagnostics.
+- **The startup stage's 12 ms are not visible on these second-long fits.** No gated arm moved by
+  more than 3% from the lane-loop stage. Its saving is in the own-backend rows above, where 12 ms is
+  a fifth of a fit: `mantra --version` went from 17 ms to 5.
+- **The affine split is slower here, and is kept declared.** On `mm_oral_ode`, every arm under it
+  took longer than the same stepper without it, at both tolerances. For example, `vern7_jet`
+  `lbfgs` took 1377 ms against 1130 at 1e-8, because the jet matrix exponential and its product at
+  every stage cost more than stepping the one-state depot. It is refused by name where the whole
+  system is affine, as on `warfarin_ode_laplace`.
+- **The declared eta predictor cuts `rtr`'s conventional step by 14-26%:**
+
+  | case | tolerance | without predictor | with predictor |
+  | --- | --- | ---: | ---: |
+  | `mm_oral_ode` | 1e-8 | 637 ms | 547 ms |
+  | `mm_oral_ode` | 1e-11 | 2121 ms | 1822 ms |
+  | `warfarin_ode_laplace` (integrated) | 1e-8 | 367 ms | 281 ms |
+  | `warfarin_ode_laplace` (integrated) | 1e-11 | 1098 ms | 813 ms |
+- **Tightening costs time and buys little past 1e-8 (lever 5: measured, not built).** From
+  1e-6 to 1e-11, `vern7_jet` `lbfgs` takes 3.9x as long (680 ms to 2622). The objective moves
+  1.6e-4 nats at 1e-6, 9.3e-7 at 1e-8 and 7e-9 at 1e-10 against the tightest.
+- **The lane loop holds bits and gives no CPU gain.** With four lanes the three-node adaptive
+  Gauss-Hermite fits took 1.01x the time with none, on the same bytes apart from the lane counts.
+  It is groundwork for a device back end, not a CPU lever.
+- **The discrete adjoint was prototyped and not built.** Its reverse sweep over the recorded
+  second-order step program, with the forward pass, cost 0.94x the third-order forward pass it
+  would replace, on one `mm_oral_ode` subject. That pass is about a quarter of a factored
+  `vern7_jet` fit at 1e-11, so the ceiling was under 2% of a fit. FeRx's first-order BFGS mode
+  search was not built either: it is a measured difference, not a lever this study pulled.
 
 <!-- evidence-tier: full -->

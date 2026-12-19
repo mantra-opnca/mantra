@@ -103,7 +103,9 @@ LANES = {"flags": ["--agq-nodes", "3", *stepper("vern7_jet")], "optimizer": "rtr
 LANE_KEYS = {"lanes", "passes_offered_to_lanes", "passes_in_lanes"}
 FERX_FIT = "validation/ferx/harness/target/release/ferx_fit"
 FERX_PAIRS = {"lbfgs": "nlopt_lbfgs", "bfgs": "bfgs"}
-# FeRx's ODE tolerances at MANTRA's default and at FeRx's own benchmark setting.
+# FeRx's ODE tolerances, passed to the harness (which reads no `[fit_options]`): MANTRA's default, and
+# the 1e-11/1e-13 the FeRx case files declare (`validation/ferx/cases/*/ferx/model.ferx`). FeRx's
+# own default is 1e-4/1e-6 (`DEFAULT_RELTOL`, ferx-core f636379).
 FERX_TOLERANCES = {"default": ["1e-8", "1e-10"], "ferx": ["1e-11", "1e-13"]}
 # `warfarin_ode_laplace` on its own backend (the matrix exponential), where FeRx is compared.
 OWN_BACKEND = {
