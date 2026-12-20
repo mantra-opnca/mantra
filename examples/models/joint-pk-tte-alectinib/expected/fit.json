@@ -2,33 +2,33 @@
  "converged": true,
  "estimates": {
   "parameters": {
-   "BETA": -2.0073513029383565,
-   "CL": 1903.962343490527,
-   "H0": 0.00240424698317924,
-   "PROP": 0.15141072507402595,
-   "V": 3813.662343818305
+   "BETA": -2.007351302932388,
+   "CL": 1903.9623434718424,
+   "H0": 0.002404246983180011,
+   "PROP": 0.15141072507438436,
+   "V": 3813.6623438252896
   },
   "random_effects": {
    "IIV": [
     [
-     0.09478905559398906
+     0.094789055592959
     ]
    ]
   }
  },
  "latent_structure": "single_level",
- "objective": 24.772928607401127,
+ "objective": 24.772928607650677,
  "optimizer": "riemannian_trust_region_product_manifold",
  "uncertainty": {
   "metric_operator": "full_observed_laplace_hessian",
   "qualified": true,
   "standard_errors": {
-   "BETA": 1.2178699196091363,
-   "CL": 110.84403888780611,
-   "H0": 0.0005296938617214434,
-   "PROP": 0.009885027331958155,
-   "V": 135.44920361893762,
-   "omega_variance[ETA_CL]": 0.026356204469841032
+   "BETA": 1.2178699196100167,
+   "CL": 110.84403888613653,
+   "H0": 0.0005296938617221056,
+   "PROP": 0.009885027332010497,
+   "V": 135.4492036195827,
+   "omega_variance[ETA_CL]": 0.026356204469434034
   },
   "status": "ok"
  }
