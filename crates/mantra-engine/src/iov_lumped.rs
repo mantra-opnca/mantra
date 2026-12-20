@@ -221,7 +221,7 @@ crate::simulate_subject_forward for a model without one"
         };
         match &record.event {
             // A state start (issue #303) carries no action: the state already begins at its time.
-            mantra_data::EventKind::StateStart => {}
+            mantra_data::EventKind::StateStart { .. } => {}
             mantra_data::EventKind::OccasionSwitch { .. } => {}
             mantra_data::EventKind::Dose { .. }
             | mantra_data::EventKind::SeriesEvent { .. }

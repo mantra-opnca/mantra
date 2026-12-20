@@ -148,14 +148,67 @@ the fit result, at the values simulated or reported) states the scaled residual 
 (|x_i| + absolute_floor)`, each state's terms, and whether it is within `residual_tolerance`. A run
 that fails is reported in the result and on stderr, never dropped; the fit is kept.
 
+A **root** equilibration (`"method": "newton"` or `"auto"`, with `max_iterations` and no
+`duration`) starts the experiment at a root `x*` of the dynamics, `f(x*, p) = 0`, reached from the
+declared initial state `x0`, never at `x0` itself:
+
+```json
+"initial_state": {"policy": "equilibrated", "method": "newton", "max_iterations": 50,
+                  "residual_tolerance": 1e-10, "absolute_floor": 1e-12,
+                  "pre_condition": "untreated"}
+```
+
+The compile path writes it onto the experiment's state start record (`{"kind": "state_start",
+"equilibrate": {...}}`, `mantra.events`), with no run and no negative timeline, and the engine
+solves it where every evaluator reads the subject's initial state (`mantra-model`'s
+`equilibrium.rs`):
+
+- **The system.** Each conserved total holds where it started. A state whose derivative is the
+  constant zero keeps its value, and each conserved moiety of the declared reactions (exact
+  rational elimination, `reactions.rs`) keeps `c' x = c' x0`. Each total replaces the row of `f`
+  its elimination pivots on, so the system `R(x) = 0` is square. A total the model does not declare
+  leaves `R_x` singular, and the start is refused by name rather than pick a root.
+- **The value.** Damped Newton from `x0`, each step halved until the scaled residual norm falls;
+  past the residual test, up to two more full steps that lower it, so the root is at rounding.
+  `auto` adds, where Newton fails, pseudo-transient continuation: backward-Euler steps of the
+  dynamics from `x0` (each keeping every conserved total, since `c' f_x = 0`), the step growing as
+  the residual falls, polished by Newton. Both attempts are reported.
+- **The derivatives** are the implicit ones, `dx*/dp = -R_x^-1 R_p` and their higher orders,
+  whatever found the value: five chord steps `x <- x - J^-1 R(x, p)` on the caller's carrier from
+  the root, `J` the value of `R_x` there, each gaining at least one exact order. Every evaluator
+  that reads a baseline reads them, at every derivative order.
+- **A pre-condition** (PEtab's pre-equilibration) names a declared condition whose covariate values
+  the root is found under, `x0` included; the experiment's own condition applies from its state
+  start on. A pre-condition with a categorical level is refused; a pre-condition covariate the
+  model does not read at subject level is refused by name.
+- **A reset** after the start restores the model's declared state, never the equilibrium: the
+  equilibrium belongs to the state start.
+
+The certificate repeats the engine's solve on values and reports, beside the residual and each
+state's rate at the root, every attempt, the conserved totals held, and the eigenvalues of `f_x`
+on the directions the totals leave free (`Q' f_x Q`, `Q` an orthonormal basis of their null space).
+The root is `stable` where every one has a negative real part, `marginal` where the largest real part
+is within `1e-8` of the spectrum's largest modulus, `unstable` past it, and `nonphysical` with a
+state below `-absolute_floor`, which the engine also refuses as a start. An unstable, marginal or
+nonphysical root is said on stderr. Whether the root is the only one is not checked
+(`multiplicity: not_checked`).
+
 Refused by name: a non-positive or non-finite `duration`, `residual_tolerance` or `absolute_floor`;
-an equilibrated experiment on a model whose dynamics read the event time (a non-autonomous system has
-no equilibrium); a measurement inside the run. Not built, and so unavailable: a Newton solve of
-`f(x, p) = 0` with implicit derivatives (and the conservation rows declared reactions give it),
-pre-equilibration under another condition, and a spectrum of the Jacobian in the certificate.
+a `duration` on a root method, `max_iterations` or `pre_condition` on `integrate` (a subject's
+condition is one set of covariate values, so a pre-condition is solved by a root method), and a
+`pre_condition` the protocol does not declare; an equilibrated experiment on a model whose dynamics
+read the event time (a non-autonomous system has no equilibrium); a measurement inside an
+`integrate` run. A root equilibration is also refused by name by every path that does not evaluate
+one: closed-form kernels, a transit-dosed `generic_ode`, a hidden quadrature, the checkpointed
+adjoint, occasion and lumped-occasion plans, model-triggered events and the factored joint pass.
 `crates/mantra-qsp/tests/equilibrium.rs` holds an integrated run to the closed-form equilibrium of
 the binding fixture (`fixtures/reactions/binding.model.json`, `L + R <-> C`), its conserved totals,
-a dose acting on the settled state, a run too short to settle reported failing, and each refusal.
+a dose acting on the settled state, a run too short to settle reported failing, both root methods
+to the same closed form with a stable one-eigenvalue free spectrum, a pre-condition doubling the
+ligand total, and each refusal; `crates/mantra-engine/tests/start_equilibrium.rs` holds the root's
+derivatives to the closed form's at first order and to its differences at second and third, on
+both backends, the singular system without the reaction declaration, and a reset restoring the
+declared state.
 
 ## The compile path
 

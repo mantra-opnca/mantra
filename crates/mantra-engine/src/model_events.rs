@@ -454,6 +454,12 @@ fn resolve_schedule_with<T: DualNumber>(
     solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<GeneratedSchedule<T>> {
     let rules = &plan.model_events.rules;
+    if !rules.is_empty() {
+        crate::initial_state::refuse_equilibrated_start(
+            subject,
+            "a model-triggered event's schedule",
+        )?;
+    }
     let initial_random = random_at(ChainRoot::Start);
     let dimension = fixed
         .values()

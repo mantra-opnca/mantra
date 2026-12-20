@@ -287,6 +287,16 @@
           "const": "integrate",
           "description": "The model integrated for the declared duration: the experiment's state start is the end\nof that run, carrying the run's exact sensitivities, and the residual test is checked\nthere (`equilibria` in the simulation and fit reports).",
           "type": "string"
+        },
+        {
+          "const": "newton",
+          "description": "A root of the dynamics from the declared initial state by damped Newton, each conserved\ntotal of the declared reactions held, with its implicit derivatives (`docs/qsp.md`).",
+          "type": "string"
+        },
+        {
+          "const": "auto",
+          "description": "Newton, and where it fails, pseudo-transient continuation polished by Newton; both\nattempts are reported.",
+          "type": "string"
         }
       ]
     },
@@ -362,9 +372,21 @@
               "type": "number"
             },
             "duration": {
-              "description": "How long the system runs, in the protocol's time unit, from the model's declared initial\nstate under the experiment's condition before the experiment's state start.",
+              "description": "`integrate` only: how long the system runs, in the protocol's time unit, from the\nmodel's declared initial state under the experiment's condition before the experiment's\nstate start.",
               "format": "double",
-              "type": "number"
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "max_iterations": {
+              "description": "`newton` and `auto` only: the most Newton (and continuation) steps taken.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "method": {
               "$ref": "#/$defs/EquilibrationMethod"
@@ -373,8 +395,15 @@
               "const": "equilibrated",
               "type": "string"
             },
+            "pre_condition": {
+              "description": "`newton` and `auto` only: a condition the equilibrium is found under in place of the\nexperiment's own (PEtab's pre-equilibration); the experiment's condition applies from its\nstate start on.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "residual_tolerance": {
-              "description": "The scaled residual test at the end of the run: `max_i |dx_i/dt| / (|x_i| +\nabsolute_floor)`, in the inverse of the protocol's time unit, must not exceed it.",
+              "description": "The scaled residual test: `max_i |dx_i/dt| / (|x_i| + absolute_floor)`, in the inverse\nof the protocol's time unit, must not exceed it (at the end of the run, or at the root).",
               "format": "double",
               "type": "number"
             }
@@ -382,7 +411,6 @@
           "required": [
             "policy",
             "method",
-            "duration",
             "residual_tolerance",
             "absolute_floor"
           ],

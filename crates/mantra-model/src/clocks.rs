@@ -1080,6 +1080,9 @@ pub struct ClockInstant {
     /// The declared state assignment a reset at this instant applies (issue #329, slice 3), or
     /// `None` for the initial state.
     pub assignment: Option<SemanticId>,
+    /// The declared equilibration of the state start this instant is (issue #329, slice 3): the
+    /// baseline is then the dynamics' equilibrium from the declared initial state.
+    pub equilibrate: Option<mantra_types::equilibration::StartEquilibration>,
 }
 
 impl From<f64> for ClockInstant {
@@ -1088,11 +1091,21 @@ impl From<f64> for ClockInstant {
             time,
             slots: BTreeMap::new(),
             assignment: None,
+            equilibrate: None,
         }
     }
 }
 
 impl ClockInstant {
+    /// The same instant as an equilibrated state start, when `equilibrate` is declared.
+    pub fn with_equilibration(
+        mut self,
+        equilibrate: Option<&mantra_types::equilibration::StartEquilibration>,
+    ) -> Self {
+        self.equilibrate = equilibrate.cloned();
+        self
+    }
+
     /// The same instant, evaluating the declared state assignment `assignment` in place of the
     /// initial state.
     pub fn with_assignment(mut self, assignment: Option<&str>) -> Self {

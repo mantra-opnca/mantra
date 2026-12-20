@@ -547,13 +547,16 @@ enum Encoding {
 }
 
 /// The levels of `values` for `variable`, under the request's cuts, cap and continuity.
+/// What names a value's level: `None` where the value takes no level.
+type LevelOf = Box<dyn Fn(&Option<Value>) -> Option<String>>;
+
 fn encode(
     variable: &Variable,
     values: &[&Option<Value>],
     request: &GroupingRequest,
     context: &RecordContext,
     as_color: bool,
-) -> Result<(Encoding, Box<dyn Fn(&Option<Value>) -> Option<String>>), String> {
+) -> Result<(Encoding, LevelOf), String> {
     let name = variable.name().to_string();
     let numeric = values
         .iter()
@@ -1025,7 +1028,7 @@ fn encode_figure(
             }
             if let Encoding::Levels { levels, .. } = encoding {
                 let counts: BTreeMap<String, String> =
-                    level_counts(figure, &[column.clone()], context)
+                    level_counts(figure, std::slice::from_ref(&column), context)
                         .into_iter()
                         .filter_map(|(key, text)| Some((key.into_iter().next()?, text)))
                         .collect();

@@ -86,6 +86,25 @@
       ],
       "type": "object"
     },
+    "Eigenvalue": {
+      "additionalProperties": false,
+      "description": "An eigenvalue of the dynamics' Jacobian at the root, on the free directions.",
+      "properties": {
+        "im": {
+          "format": "double",
+          "type": "number"
+        },
+        "re": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "re",
+        "im"
+      ],
+      "type": "object"
+    },
     "EndpointTrajectory": {
       "additionalProperties": false,
       "properties": {
@@ -128,20 +147,34 @@
           "const": "integrate",
           "description": "The model integrated for the declared duration: the experiment's state start is the end\nof that run, carrying the run's exact sensitivities, and the residual test is checked\nthere (`equilibria` in the simulation and fit reports).",
           "type": "string"
+        },
+        {
+          "const": "newton",
+          "description": "A root of the dynamics from the declared initial state by damped Newton, each conserved\ntotal of the declared reactions held, with its implicit derivatives (`docs/qsp.md`).",
+          "type": "string"
+        },
+        {
+          "const": "auto",
+          "description": "Newton, and where it fails, pseudo-transient continuation polished by Newton; both\nattempts are reported.",
+          "type": "string"
         }
       ]
     },
     "EquilibriumCertificate": {
       "additionalProperties": false,
-      "description": "The residual test of one equilibrated experiment's run.",
+      "description": "The residual test of one equilibrated experiment's run or root.",
       "properties": {
         "absolute_floor": {
           "format": "double",
           "type": "number"
         },
         "duration": {
+          "description": "`integrate` only: the run's length.",
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "experiment": {
           "type": "string"
@@ -160,6 +193,13 @@
           "description": "Whether the residual is within the tolerance.",
           "type": "boolean"
         },
+        "pre_condition": {
+          "description": "The condition a root was found under, where it is not the experiment's own.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "residual": {
           "description": "The largest scaled rate; absent where the test could not be read.",
           "format": "double",
@@ -171,6 +211,17 @@
         "residual_tolerance": {
           "format": "double",
           "type": "number"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RootReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`newton` and `auto` only."
         },
         "states": {
           "items": {
@@ -187,7 +238,6 @@
       "required": [
         "experiment",
         "method",
-        "duration",
         "time",
         "residual_tolerance",
         "absolute_floor",
@@ -321,6 +371,13 @@
         "records"
       ],
       "type": "object"
+    },
+    "Multiplicity": {
+      "description": "Whether the root's uniqueness was examined: never, so far.",
+      "enum": [
+        "not_checked"
+      ],
+      "type": "string"
     },
     "QuantityTrajectory": {
       "additionalProperties": false,
@@ -479,6 +536,127 @@
         "excluded"
       ],
       "type": "string"
+    },
+    "RootAttempt": {
+      "additionalProperties": false,
+      "properties": {
+        "converged": {
+          "type": "boolean"
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "method": {
+          "$ref": "#/$defs/RootAttemptMethod"
+        },
+        "residual": {
+          "description": "The scaled residual where the attempt converged.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "method",
+        "iterations",
+        "converged"
+      ],
+      "type": "object"
+    },
+    "RootAttemptMethod": {
+      "description": "What one attempt at the root did.",
+      "oneOf": [
+        {
+          "enum": [
+            "newton"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "continuation",
+          "description": "Pseudo-transient continuation, then Newton.",
+          "type": "string"
+        }
+      ]
+    },
+    "RootClass": {
+      "description": "What a root equilibration's root is.",
+      "oneOf": [
+        {
+          "const": "stable",
+          "description": "Every free eigenvalue has a negative real part.",
+          "type": "string"
+        },
+        {
+          "const": "marginal",
+          "description": "The largest real part is within the marginal band of zero.",
+          "type": "string"
+        },
+        {
+          "const": "unstable",
+          "description": "An eigenvalue's real part is positive past the marginal band.",
+          "type": "string"
+        },
+        {
+          "const": "nonphysical",
+          "description": "A state is below `-absolute_floor`; the engine refuses it as a start.",
+          "type": "string"
+        }
+      ]
+    },
+    "RootReport": {
+      "additionalProperties": false,
+      "description": "What a root equilibration's solve found: every attempt, the totals held, the root's class and\nits free spectrum.",
+      "properties": {
+        "attempts": {
+          "items": {
+            "$ref": "#/$defs/RootAttempt"
+          },
+          "type": "array"
+        },
+        "class": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RootClass"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Absent where no root was found."
+        },
+        "conserved": {
+          "description": "Each conserved total held, as the compiler names it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "free_spectrum": {
+          "items": {
+            "$ref": "#/$defs/Eigenvalue"
+          },
+          "type": "array"
+        },
+        "multiplicity": {
+          "$ref": "#/$defs/Multiplicity"
+        }
+      },
+      "required": [
+        "attempts",
+        "multiplicity"
+      ],
+      "type": "object"
     },
     "Split": {
       "description": "Which records of an experiment enter an objective.",

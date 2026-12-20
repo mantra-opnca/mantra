@@ -464,17 +464,36 @@ pub(crate) fn run(
 /// result and said on stderr (issue #329, slice 3).
 fn warn_equilibria(ctx: &Ctx<'_>, certificates: &[qsp::equilibrium::EquilibriumCertificate]) {
     for certificate in certificates.iter().filter(|c| !c.passed) {
+        let what = match certificate.duration {
+            Some(duration) => {
+                format!("its initial state is the end of a {duration}-long run, not an equilibrium")
+            }
+            None => "no root was certified".into(),
+        };
         ctx.frontend.warning(&format!(
-            "experiment {}'s equilibration run did not pass its residual test: {} (tolerance \
-             {}); its initial state is the end of a {}-long run, not an equilibrium \
-             (`equilibria` in the result)",
+            "experiment {}'s equilibration did not pass its residual test: {} (tolerance {}); \
+             {what} (`equilibria` in the result)",
             certificate.experiment,
             certificate.residual.map_or_else(
                 || certificate.failure.clone().unwrap_or_default(),
                 |r| format!("residual {r:e}")
             ),
             certificate.residual_tolerance,
-            certificate.duration
         ));
+    }
+    for certificate in certificates {
+        let class = certificate.root.as_ref().and_then(|root| root.class);
+        if let Some(
+            class @ (qsp::equilibrium::RootClass::Unstable
+            | qsp::equilibrium::RootClass::Marginal
+            | qsp::equilibrium::RootClass::Nonphysical),
+        ) = class
+        {
+            ctx.frontend.warning(&format!(
+                "experiment {}'s equilibrium is {} (`equilibria` in the result)",
+                certificate.experiment,
+                serde_json::to_value(class).unwrap_or_default()
+            ));
+        }
     }
 }

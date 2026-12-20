@@ -4,7 +4,9 @@
 //! ordinary event loader so every event refusal applies unchanged.
 
 use crate::measurements::{MeasuredRecord, MeasurementRow, QspMeasurements};
-use crate::protocol::{Action, Experiment, InitialStatePolicy, QspProtocol, Split};
+use crate::protocol::{
+    Action, EquilibrationMethod, Experiment, InitialStatePolicy, QspProtocol, Split,
+};
 use crate::request::{ObjectiveDeclaration, QspCalibrationRequest, ResidualTransform};
 use mantra_data::{CanonicalEventDocument, SegmentedPopulation, SeriesValue};
 use mantra_model::held::HeldTarget;
@@ -562,6 +564,19 @@ fn build_records(protocol: &QspProtocol, rows: &[MeasurementRow]) -> Result<Buil
                 );
             }
             let equilibrated = equilibration_start(experiment);
+            // A root equilibration is declared on the state start record itself.
+            let root = root_equilibration(experiment, protocol)?;
+            if root.is_some()
+                && !experiment
+                    .interventions
+                    .iter()
+                    .any(|i| matches!(i.action, Action::StateStart))
+            {
+                push(
+                    json!({"kind": "state_start", "time": 0.0, "equilibrate": root}),
+                    Origin::EquilibrationStart,
+                );
+            }
             if let Some(run_start) = equilibrated {
                 if !experiment
                     .interventions
@@ -582,6 +597,9 @@ fn build_records(protocol: &QspProtocol, rows: &[MeasurementRow]) -> Result<Buil
                     _ => intervention.time,
                 };
                 record.insert("time".into(), json!(time));
+                if let (Action::StateStart, Some(root)) = (&intervention.action, &root) {
+                    record.insert("equilibrate".into(), root.clone());
+                }
                 if let Some(order) = intervention.order {
                     record.insert("order".into(), json!(order));
                 }
@@ -619,10 +637,56 @@ fn build_records(protocol: &QspProtocol, rows: &[MeasurementRow]) -> Result<Buil
     Ok((records, experiments, source_rows))
 }
 
+/// The `equilibrate` block of a root equilibration's state start (`newton` or `auto`), with a
+/// pre-condition's covariate values, or `None` for any other initial state.
+fn root_equilibration(experiment: &Experiment, protocol: &QspProtocol) -> Result<Option<Value>> {
+    let InitialStatePolicy::Equilibrated(e) = &experiment.initial_state else {
+        return Ok(None);
+    };
+    let method = match e.method {
+        EquilibrationMethod::Integrate => return Ok(None),
+        EquilibrationMethod::Newton => "newton",
+        EquilibrationMethod::Auto => "auto",
+    };
+    let mut covariates = Map::new();
+    if let Some(pre) = &e.pre_condition {
+        let condition = protocol
+            .condition(pre)
+            .expect("a pre-condition is validated against the protocol");
+        for (covariate, value) in &condition.values {
+            match value {
+                mantra_data::SeriesValue::Number(number) => {
+                    covariates.insert(covariate.clone(), json!(number));
+                }
+                mantra_data::SeriesValue::Level(level) => {
+                    return Err(MantraError::Unsupported(format!(
+                        "experiment {}'s pre-condition {pre} sets covariate {covariate} to the \
+                         level {level:?}: a root equilibration takes numeric covariate values \
+                         only (issue #329)",
+                        experiment.id
+                    )))
+                }
+            }
+        }
+    }
+    let mut block = json!({
+        "method": method,
+        "residual_tolerance": e.residual_tolerance,
+        "absolute_floor": e.absolute_floor,
+        "max_iterations": e.max_iterations,
+    });
+    if !covariates.is_empty() {
+        block["covariates"] = Value::Object(covariates);
+    }
+    Ok(Some(block))
+}
+
 /// Where an equilibrated experiment's run begins: its declared duration before its state start.
 pub(crate) fn equilibration_start(experiment: &Experiment) -> Option<f64> {
     match &experiment.initial_state {
-        InitialStatePolicy::Equilibrated(e) => Some(state_start(experiment) - e.duration),
+        InitialStatePolicy::Equilibrated(e) => e
+            .run_duration()
+            .map(|duration| state_start(experiment) - duration),
         InitialStatePolicy::Declared => None,
     }
 }
@@ -637,7 +701,7 @@ fn check_equilibrations(
     let equilibrated: Vec<&Experiment> = protocol
         .experiments
         .iter()
-        .filter(|e| equilibration_start(e).is_some())
+        .filter(|e| matches!(e.initial_state, InitialStatePolicy::Equilibrated(_)))
         .collect();
     if equilibrated.is_empty() {
         return Ok(());
@@ -651,7 +715,10 @@ fn check_equilibrations(
             )));
         }
     }
-    for experiment in equilibrated {
+    for experiment in equilibrated
+        .into_iter()
+        .filter(|e| equilibration_start(e).is_some())
+    {
         let start = state_start(experiment);
         if let Some(row) = rows
             .iter()

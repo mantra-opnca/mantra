@@ -199,13 +199,13 @@ fn state_assignments_are_added_renamed_and_removed_by_name() {
     );
     let values = &renamed["scientific_model"]["components"][0]["assignments"][0]["values"];
     assert_eq!(values["LIGAND"], json!({"source": "literal", "value": 0.0}));
-    assert_eq!(values["C"], json!({"source": "individual", "id": "R_START"}));
+    assert_eq!(
+        values["C"],
+        json!({"source": "individual", "id": "R_START"})
+    );
     assert!(values.get("L").is_none());
     compiles(&renamed).unwrap();
-    let removed = applied(
-        &added,
-        json!([{"kind": "remove_assignment", "id": "wash"}]),
-    );
+    let removed = applied(&added, json!([{"kind": "remove_assignment", "id": "wash"}]));
     assert!(removed["scientific_model"]["components"][0]
         .get("assignments")
         .is_none());

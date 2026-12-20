@@ -21,7 +21,7 @@ fn role_of(record: &EventRecord) -> SeriesRole {
         EventKind::CovariateMeasurement { .. } => SeriesRole::CovariateMeasurement,
         EventKind::SeriesEvent { .. }
         | EventKind::CovariateValue { .. }
-        | EventKind::StateStart
+        | EventKind::StateStart { .. }
         | EventKind::CalendarOrigin { .. }
         | EventKind::OccasionSwitch { .. }
         | EventKind::AnalysisProbe { .. } => SeriesRole::Event,

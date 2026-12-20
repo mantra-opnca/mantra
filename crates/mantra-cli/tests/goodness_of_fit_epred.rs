@@ -4,6 +4,7 @@
 //! production code read). A figure drawn against PRED instead, or a mean over fewer replicates,
 //! misses by more than the declared Monte Carlo bound.
 
+use mantra_types::math::exp;
 use serde_json::Value;
 use std::path::PathBuf;
 use std::process::Command;
@@ -42,7 +43,7 @@ fn marginal_moments(t: f64) -> (f64, f64) {
     let l22 = omega[2][2].sqrt();
     let (n, lo, hi) = (61usize, -6.0_f64, 6.0_f64);
     let h = (hi - lo) / (n - 1) as f64;
-    let phi = |z: f64| (-0.5 * z * z).exp() / (2.0 * std::f64::consts::PI).sqrt();
+    let phi = |z: f64| exp(-0.5 * z * z) / (2.0 * std::f64::consts::PI).sqrt();
     let (mut m1, mut m2) = (0.0, 0.0);
     for i in 0..n {
         let z0 = lo + h * i as f64;
@@ -51,11 +52,11 @@ fn marginal_moments(t: f64) -> (f64, f64) {
             for k in 0..n {
                 let z2 = lo + h * k as f64;
                 let w = phi(z0) * phi(z1) * phi(z2) * h * h * h;
-                let cl = 4.0 * (l00 * z0).exp();
-                let v = 20.0 * (l10 * z0 + l11 * z1).exp();
-                let ka = 1.2 * (l22 * z2).exp();
+                let cl = 4.0 * exp(l00 * z0);
+                let v = 20.0 * exp(l10 * z0 + l11 * z1);
+                let ka = 1.2 * exp(l22 * z2);
                 let ke = cl / v;
-                let f = 100.0 * ka / (v * (ka - ke)) * ((-ke * t).exp() - (-ka * t).exp());
+                let f = 100.0 * ka / (v * (ka - ke)) * (exp(-ke * t) - exp(-ka * t));
                 m1 += w * f;
                 m2 += w * f * f;
             }

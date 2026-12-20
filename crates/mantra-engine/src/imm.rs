@@ -369,7 +369,7 @@ fn interval_subject(
             event,
         });
     };
-    push(EventKind::StateStart);
+    push(EventKind::StateStart { equilibrate: None });
     // Every covariate value, and the last value of each series before the update, in force at
     // the interval's start.
     let mut series: Vec<(String, EventKind)> = Vec::new();

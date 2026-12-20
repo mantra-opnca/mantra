@@ -2040,8 +2040,18 @@
           "type": "object"
         },
         {
-          "description": "Where the subject's state begins (issue #303): the declared `initial_state` is applied\nhere, and parameters, covariates and clocks are evaluated at this signed event time. At\nmost one per subject; every action and observation of the subject is at or after it. A\nsubject without one starts at event time zero. It carries no state action of its own, so\nit is kept in the lowered execution stream (sorted ahead of every record sharing its time)\nonly for a kernel to read [`SubjectEvents::state_start`] from.",
+          "description": "Where the subject's state begins (issue #303): the declared `initial_state` is applied\nhere, and parameters, covariates and clocks are evaluated at this signed event time. At\nmost one per subject; every action and observation of the subject is at or after it. A\nsubject without one starts at event time zero. It carries no state action of its own, so\nit is kept in the lowered execution stream (sorted ahead of every record sharing its time)\nonly for a kernel to read [`SubjectEvents::state_start`] from.\n\nWith `equilibrate` (issue #329, slice 3) the state begins at the dynamics' equilibrium\nfrom the declared initial state rather than at the declared state itself (see\n[`mantra_types::equilibration::StartEquilibration`]).",
           "properties": {
+            "equilibrate": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/StartEquilibration"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "kind": {
               "const": "state_start",
               "type": "string"
@@ -6964,6 +6974,21 @@
       ],
       "type": "object"
     },
+    "RootMethod": {
+      "description": "How the root is found. Its derivatives are the implicit ones either way.",
+      "oneOf": [
+        {
+          "const": "newton",
+          "description": "Damped Newton on `f(x, p) = 0` from the declared initial state, each conserved total held\nby its row.",
+          "type": "string"
+        },
+        {
+          "const": "auto",
+          "description": "Newton, and where it fails, pseudo-transient continuation (backward-Euler steps of the\ndynamics with a growing step, which keep every conserved total) from the declared initial\nstate, polished by Newton. Both attempts are reported.",
+          "type": "string"
+        }
+      ]
+    },
     "RoughnessLine": {
       "additionalProperties": false,
       "description": "One line of a roughness factor: input `input` from `from` to `to` (in the input's unit), every\nother input at its `at` value or, absent there, its center. The integral is composite Simpson\non `points` equally spaced nodes (odd, at least 5).",
@@ -8552,6 +8577,46 @@
           "type": "object"
         }
       ]
+    },
+    "StartEquilibration": {
+      "additionalProperties": false,
+      "description": "A state start at the dynamics' equilibrium.",
+      "properties": {
+        "absolute_floor": {
+          "description": "The amount below which a state reads as zero in the root test, in each state's own unit.",
+          "format": "double",
+          "type": "number"
+        },
+        "covariates": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "A pre-condition (PEtab's pre-equilibration): covariate values the equilibrium is found\nunder in place of the subject's own, by covariate id. The subject's own values apply from\nthe state start on.",
+          "type": "object"
+        },
+        "max_iterations": {
+          "description": "The most Newton steps (and, under `auto`, continuation steps) taken.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "method": {
+          "$ref": "#/$defs/RootMethod"
+        },
+        "residual_tolerance": {
+          "description": "The root test: `max_i |f_i(x)| / (|x_i| + absolute_floor)` must not exceed it, in the\ninverse of the event time unit.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "method",
+        "residual_tolerance",
+        "absolute_floor",
+        "max_iterations"
+      ],
+      "type": "object"
     },
     "StartPolicy": {
       "description": "Where each chain starts.",

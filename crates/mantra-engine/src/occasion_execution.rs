@@ -435,7 +435,7 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
                 };
                 match &record.event {
                     // A state start (issue #303) carries no action: the state already begins at its time.
-                    EventKind::StateStart => {}
+                    EventKind::StateStart { .. } => {}
                     EventKind::OccasionSwitch { .. } => {}
                     EventKind::Dose { .. }
                     | EventKind::SeriesEvent { .. }
@@ -1709,7 +1709,7 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
             };
             match &record.event {
                 // A state start (issue #303) carries no action: the state already begins at its time.
-                EventKind::StateStart => {}
+                EventKind::StateStart { .. } => {}
                 EventKind::OccasionSwitch { .. } => {}
                 EventKind::Dose { .. }
                 | EventKind::SeriesEvent { .. }
@@ -3107,7 +3107,7 @@ pub(crate) fn occasion_aware_directed_third_order_pass(
                 };
                 match &record.event {
                     // A state start (issue #303) carries no action: the state already begins at its time.
-                    EventKind::StateStart => {}
+                    EventKind::StateStart { .. } => {}
                     EventKind::OccasionSwitch { .. } => {}
                     EventKind::Dose { .. }
                     | EventKind::SeriesEvent { .. }

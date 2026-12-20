@@ -297,7 +297,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
 
         match record.event {
             // A state start (issue #303) carries no action: the state already begins at its time.
-            EventKind::StateStart => {}
+            EventKind::StateStart { .. } => {}
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
@@ -1515,7 +1515,7 @@ rate with a data amount): its stop time is a data time (issue #259)"
         })?;
         let (record_state, observation, lloq, uloq, exclusion_reason) = match &record.event {
             // A state start (issue #303) carries no action: the state already begins at its time.
-            EventKind::StateStart => continue,
+            EventKind::StateStart { .. } => continue,
             EventKind::Reset {
                 compartments,
                 assignment,

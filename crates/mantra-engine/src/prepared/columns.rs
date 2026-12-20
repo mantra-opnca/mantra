@@ -60,7 +60,7 @@ impl RecordKind {
                 Self::CovariateValue
             }
             EventKind::Reset { .. } => Self::Reset,
-            EventKind::StateStart => Self::StateStart,
+            EventKind::StateStart { .. } => Self::StateStart,
             EventKind::BolusDose { .. } => Self::BolusDose,
             EventKind::ExtravascularDose { .. } => Self::ExtravascularDose,
             EventKind::InfusionStart { administration, .. } => match administration {
@@ -136,7 +136,7 @@ fn numbers(event: &EventKind) -> (f64, f64, f64) {
         | EventKind::CovariateValue { .. }
         | EventKind::CalendarOrigin { .. }
         | EventKind::Reset { .. }
-        | EventKind::StateStart
+        | EventKind::StateStart { .. }
         | EventKind::OccasionSwitch { .. }
         | EventKind::AnalysisProbe { .. }
         | EventKind::MissingObservation => (f64::NAN, f64::NAN, f64::NAN),

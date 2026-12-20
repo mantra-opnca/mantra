@@ -7157,7 +7157,7 @@ fn apply_ode_boundary_effect<'a>(
     let table = model.kernel.route_table();
     match record.event {
         // A state start (issue #303) carries no action: the state already begins at its time.
-        EventKind::StateStart => Ok(()),
+        EventKind::StateStart { .. } => Ok(()),
         EventKind::Dose { .. } => {
             // Only reached for a model with `dose_values`, whose nominal doses are resolved here
             // against the pre-dose amounts (issue #99); the callers that cannot resolve pass no
@@ -7362,7 +7362,7 @@ fn push_forward_value_prediction(
         | EventKind::InfusionStart { .. }
         | EventKind::InfusionStop { .. }
         | EventKind::Reset { .. }
-        | EventKind::StateStart => return Ok(()),
+        | EventKind::StateStart { .. } => return Ok(()),
         EventKind::SeriesEvent { .. }
         | EventKind::CovariateValue { .. }
         | EventKind::CalendarOrigin { .. }
@@ -8608,7 +8608,7 @@ fn value_only_prediction(
         | EventKind::InfusionStart { .. }
         | EventKind::InfusionStop { .. }
         | EventKind::Reset { .. }
-        | EventKind::StateStart => return None,
+        | EventKind::StateStart { .. } => return None,
         EventKind::SeriesEvent { .. }
         | EventKind::CovariateValue { .. }
         | EventKind::CalendarOrigin { .. }
@@ -8717,6 +8717,7 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
     dgdu: impl Fn(&Prediction) -> Result<RecordCotangent>,
     solver: GenericOdeSolverPolicy,
 ) -> Result<(Vec<Prediction>, Vec<f64>)> {
+    crate::initial_state::refuse_equilibrated_start(subject, "the checkpointed adjoint")?;
     if crate::dose_events::resolves_doses_at_execution(model) {
         // Model `dose_values` (issue #197): every dose is resolved once, in a value pass, with
         // its derivatives in the parameters and in the state it reads, and the chain below carries
@@ -8793,7 +8794,7 @@ fn adjoint_chain(
         let splits = match record.event {
             EventKind::Reset { .. } => true,
             // Where a resolved dose read the state (issue #197).
-            EventKind::StateStart => resolved.is_some(),
+            EventKind::StateStart { .. } => resolved.is_some(),
             EventKind::BolusDose { .. }
             | EventKind::ExtravascularDose { .. }
             | EventKind::InfusionStart { .. }
@@ -9230,7 +9231,7 @@ time between events (issue #303); the forward passes do"
             dose_times.push(record.time);
             if record.time > 0.0 {
                 let mut marker = (*record).clone();
-                marker.event = EventKind::StateStart;
+                marker.event = EventKind::StateStart { equilibrate: None };
                 events.push(marker);
             }
         }
@@ -9283,7 +9284,7 @@ time between events (issue #303); the forward passes do"
             time: at,
             order: None,
             source_row,
-            event: EventKind::StateStart,
+            event: EventKind::StateStart { equilibrate: None },
         };
         let administration = match &action {
             crate::dose_events::Action::InfusionStart { administration, .. }
@@ -9705,7 +9706,7 @@ fn simulate_subject_ode_forward_adjoint_chunk(
         }
         match &record.event {
             // A state start (issue #303) carries no action: the state already begins at its time.
-            EventKind::StateStart => {}
+            EventKind::StateStart { .. } => {}
             EventKind::Reset {
                 compartments,
                 assignment,
@@ -12193,7 +12194,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
         )?;
         match record.event {
             // A state start (issue #303) carries no action: the state already begins at its time.
-            EventKind::StateStart => {}
+            EventKind::StateStart { .. } => {}
             EventKind::Dose { .. } => {
                 let resolved = crate::dose_events::resolve_now_or_later_in(
                     crate::dose_events::DoseSite::subject(&mut scheduler),
@@ -12694,7 +12695,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_lanes(
             }
             let acted: Result<()> = (|| {
                 match record.event {
-                    EventKind::StateStart => {}
+                    EventKind::StateStart { .. } => {}
                     EventKind::Dose { .. } => {
                         let state = &lane.state;
                         let resolved = crate::dose_events::resolve_now_or_later_in(
@@ -13701,7 +13702,7 @@ the full derivative scope (issue #197)"
         )?;
         match &record.event {
             // A state start (issue #303) carries no action: the state already begins at its time.
-            EventKind::StateStart => {}
+            EventKind::StateStart { .. } => {}
             EventKind::OccasionSwitch { .. } => {}
             EventKind::Dose { .. } => {
                 // Only a model with `dose_values` keeps a nominal dose in the stream (issue #99).
@@ -15810,7 +15811,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order_driven(
         )?;
         match record.event {
             // A state start (issue #303) carries no action: the state already begins at its time.
-            EventKind::StateStart => {}
+            EventKind::StateStart { .. } => {}
             EventKind::Dose { .. } => {
                 let site = match drive {
                     Some(drive) => crate::dose_events::DoseSite {

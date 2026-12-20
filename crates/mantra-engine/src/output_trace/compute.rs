@@ -1407,7 +1407,7 @@ fn event_state_name(event: &EventKind) -> &'static str {
         EventKind::CovariateValue { .. } | EventKind::CalendarOrigin { .. } => "covariate_value",
         EventKind::CovariateMeasurement { .. } => "covariate_measurement",
         EventKind::Reset { .. } => "reset",
-        EventKind::StateStart => "state_start",
+        EventKind::StateStart { .. } => "state_start",
         EventKind::OccasionSwitch { .. } => "occasion_switch",
         EventKind::AnalysisProbe { .. } => "analysis_probe",
     }

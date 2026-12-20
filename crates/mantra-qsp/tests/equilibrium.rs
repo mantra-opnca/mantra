@@ -226,7 +226,7 @@ fn an_equilibrated_experiment_with_no_compiled_subject_is_certified_failing_by_n
     assert!(!certificate.passed);
     assert_eq!(certificate.residual, None);
     assert!(certificate.states.is_empty());
-    assert_eq!(certificate.duration, 150.0);
+    assert_eq!(certificate.duration, Some(150.0));
     assert_eq!(certificate.time, 2.5);
     assert_eq!(certificate.residual_tolerance, 1e-8);
     assert_eq!(certificate.absolute_floor, 1e-9);
@@ -322,4 +322,135 @@ fn an_analytical_kernel_is_certified_over_its_own_compartments() {
     }
     assert_eq!(certificate.residual, Some(0.0));
     assert!(certificate.passed);
+}
+
+/// A root equilibration (`newton` or `auto`) on the closed binding system.
+fn root_protocol(method: &str, pre_condition: Option<&str>) -> QspProtocol {
+    let mut initial = json!({
+        "policy": "equilibrated", "method": method, "max_iterations": 50,
+        "residual_tolerance": 1e-10, "absolute_floor": 1e-12
+    });
+    if let Some(pre) = pre_condition {
+        initial["pre_condition"] = json!(pre);
+    }
+    serde_json::from_value(json!({
+        "schema_version": "mantra.qsp-protocol/v1alpha1",
+        "id": "binding-root",
+        "context_of_use": {"question": "Where does the system settle?",
+                           "intended_outputs": ["complex concentration"]},
+        "units": {"time": "h", "amount": "nmol", "concentration": "nmol/L"},
+        "covariates": [{"id": "SCALE", "value": {"type": "numeric", "unit": "1"},
+                        "missingness": {"policy": "forbidden"}}],
+        "conditions": [{"id": "baseline", "values": {"SCALE": 1.0}},
+                       {"id": "loaded", "values": {"SCALE": 2.0}}],
+        "experiments": [{
+            "id": "settled", "condition": "baseline", "split": "calibration",
+            "initial_state": initial,
+            "interventions": [],
+            "outputs": [{"endpoint": "COMPLEX", "times": [0.0, 2.0]}]
+        }]
+    }))
+    .unwrap()
+}
+
+/// The binding fixture with its ligand total scaled by the covariate `SCALE`, which only the
+/// initial state reads.
+fn scaled_package() -> ModelPackage {
+    let mut document: Value = serde_json::from_slice(&std::fs::read(FIXTURE).unwrap()).unwrap();
+    let individual = document["scientific_model"]["individual_parameters"]
+        .as_array_mut()
+        .unwrap();
+    let l0 = individual.iter_mut().find(|p| p["id"] == "L0_i").unwrap();
+    l0["expression"]["args"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"op": "covariate", "id": "SCALE"}));
+    load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+}
+
+#[test]
+fn a_root_equilibration_starts_at_the_closed_form_and_certifies_its_root() {
+    let package = scaled_package();
+    let expected = closed_form_complex(&package);
+    for method in ["newton", "auto"] {
+        let trajectories = mantra_qsp::trajectories::simulate(
+            &package,
+            &root_protocol(method, None),
+            None,
+            &RuntimePolicy::default(),
+        )
+        .unwrap();
+        let endpoint = &trajectories.experiments[0].endpoints[0];
+        for value in &endpoint.values {
+            assert!(
+                (value - expected).abs() <= 1e-9 * expected,
+                "{method}: {value} against {expected}"
+            );
+        }
+        let certificate = &trajectories.equilibria[0];
+        assert!(certificate.passed, "{certificate:?}");
+        assert_eq!(certificate.duration, None);
+        let root = certificate.root.as_ref().unwrap();
+        assert_eq!(root.class, Some(mantra_qsp::equilibrium::RootClass::Stable));
+        assert_eq!(root.conserved.len(), 2, "{root:?}");
+        assert_eq!(root.free_spectrum.len(), 1);
+        assert!(root.attempts[0].converged);
+        let serialized = serde_json::to_value(certificate).unwrap();
+        assert_eq!(serialized["root"]["multiplicity"], "not_checked");
+    }
+}
+
+#[test]
+fn a_pre_condition_sets_the_totals_the_root_is_found_under() {
+    // Under `loaded` the ligand total is doubled; the dynamics do not read SCALE, so the
+    // experiment holds the loaded equilibrium after its state start under `baseline`.
+    let package = scaled_package();
+    let (b, kd) = (
+        parameter(&package, "R0"),
+        parameter(&package, "KOFF") / parameter(&package, "KON"),
+    );
+    let a = 2.0 * parameter(&package, "L0");
+    let s = a + b + kd;
+    let expected = (s - (s * s - 4.0 * a * b).sqrt()) / 2.0;
+    let trajectories = mantra_qsp::trajectories::simulate(
+        &package,
+        &root_protocol("newton", Some("loaded")),
+        None,
+        &RuntimePolicy::default(),
+    )
+    .unwrap();
+    for value in &trajectories.experiments[0].endpoints[0].values {
+        assert!(
+            (value - expected).abs() <= 1e-9 * expected,
+            "{value} against {expected}"
+        );
+    }
+    let certificate = &trajectories.equilibria[0];
+    assert!(certificate.passed, "{certificate:?}");
+    assert_eq!(certificate.pre_condition.as_deref(), Some("loaded"));
+}
+
+#[test]
+fn a_root_equilibration_refuses_mismatched_settings_by_name() {
+    for (edit, expected) in [
+        (json!({"duration": 10.0}), "takes no duration"),
+        (json!({"max_iterations": 0}), "max_iterations"),
+        (json!({"pre_condition": "nowhere"}), "pre-condition nowhere"),
+    ] {
+        let mut document = serde_json::to_value(root_protocol("newton", None)).unwrap();
+        for (key, value) in edit.as_object().unwrap() {
+            document["experiments"][0]["initial_state"][key] = value.clone();
+        }
+        let protocol: QspProtocol = serde_json::from_value(document).unwrap();
+        let error = protocol.validate().unwrap_err().to_string();
+        assert!(error.contains(expected), "{expected}: {error}");
+    }
+    // An integrate run takes no pre-condition.
+    let mut document = serde_json::to_value(protocol(200.0, json!([]))).unwrap();
+    document["experiments"][0]["initial_state"]["pre_condition"] = json!("baseline");
+    let protocol: QspProtocol = serde_json::from_value(document).unwrap();
+    let error = protocol.validate().unwrap_err().to_string();
+    assert!(error.contains("pre_condition"), "{error}");
 }

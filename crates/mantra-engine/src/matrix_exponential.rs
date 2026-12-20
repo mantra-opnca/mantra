@@ -748,8 +748,25 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
     // wherever either changes.
     let mut memo = crate::kernel_steps::matrix_exponential::ExponentialMemo::new();
     let mut initial = model.initial_state_forward(&fixed, &random, dim, start)?;
+    // An equilibrated state start (issue #329, slice 3) begins at the equilibrium; a reset still
+    // restores the declared state, `initial`.
+    let equilibrium = match subject.start_equilibration() {
+        Some(equilibrate) => Some(model.initial_state_forward(
+            &fixed,
+            &random,
+            dim,
+            ClockInstant::from(start).with_equilibration(Some(equilibrate)),
+        )?),
+        None => None,
+    };
     let mut amounts: Vec<T> = (0..n)
-        .map(|index| crate::initial_state::amount_or_zero(&initial, index, dim))
+        .map(|index| {
+            crate::initial_state::amount_or_zero(
+                equilibrium.as_deref().unwrap_or(&initial),
+                index,
+                dim,
+            )
+        })
         .collect();
     let mut infusion_rates = vec![T::constant(0.0, dim); n];
     let mut current_time = crate::dose_events::EventTime::<T>::fixed(start);
@@ -878,7 +895,7 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
         };
         match &record.event {
             // A state start (issue #303) carries no action: the state already begins at its time.
-            EventKind::StateStart => {}
+            EventKind::StateStart { .. } => {}
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }

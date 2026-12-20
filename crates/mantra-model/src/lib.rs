@@ -17,6 +17,7 @@ pub mod aggregate;
 pub mod chi_square;
 pub mod distributions;
 pub mod eigen;
+pub mod equilibrium;
 pub mod estimate_transfer;
 pub mod factored_dynamics;
 mod fixed_jet;
@@ -13206,7 +13207,33 @@ feed-forward affine block"
         dimension: usize,
         at: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<T>>> {
-        let at = at.into();
+        let mut at = at.into();
+        // An equilibrated state start (issue #329, slice 3) is the dynamics' equilibrium from
+        // the declared initial state, both under any pre-condition's covariate values.
+        if let Some(request) = at.equilibrate.take() {
+            if at.assignment.is_some() {
+                return Err(MantraError::Validation(
+                    "an instant is either an equilibrated state start or a reset to a state \
+                     assignment, never both"
+                        .into(),
+                ));
+            }
+            let conditioned = self.equilibration_conditions(fixed, dimension, &request)?;
+            let declared = self.initial_state_forward(&conditioned, random, dimension, at)?;
+            let n = self.kernel.compartment_names().len();
+            let start: Vec<T> = (0..n)
+                .map(|i| {
+                    declared
+                        .get(i)
+                        .cloned()
+                        .flatten()
+                        .unwrap_or_else(|| T::constant(0.0, dimension))
+                })
+                .collect();
+            let root =
+                self.equilibrium_forward(&conditioned, random, dimension, &start, &request)?;
+            return Ok(root.into_iter().map(Some).collect());
+        }
         // A reset to a declared assignment (issue #329) evaluates the assignment's values in
         // place of the initial state; a state it does not name is left `None` here and kept by
         // the reset, which addresses only the assignment's states.

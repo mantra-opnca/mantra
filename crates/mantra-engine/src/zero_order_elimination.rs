@@ -218,7 +218,7 @@ one_compartment_zero_order_elimination component"
         };
         match record.event {
             // A state start (issue #303) carries no action: the state already begins at its time.
-            EventKind::StateStart => {}
+            EventKind::StateStart { .. } => {}
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }

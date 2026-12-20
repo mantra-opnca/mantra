@@ -29,6 +29,9 @@ pub(crate) type InitialAmounts<T> = Vec<Option<T>>;
 #[derive(Debug, Clone)]
 pub(crate) struct InitialState<T> {
     start: InitialAmounts<T>,
+    /// The declared initial state where the start is an equilibrium (issue #329, slice 3): what
+    /// a reset restores, since the equilibrium is the state start's and not the model's.
+    declared: Option<InitialAmounts<T>>,
     resets: Vec<(f64, InitialAmounts<T>)>,
     /// The values of each reset to a declared state assignment (issue #329, slice 3), by time and
     /// assignment id: always evaluated at the reset's own time.
@@ -46,7 +49,17 @@ impl<T> InitialState<T> {
         // Issue #303: an initial value that reads an anchored clock reads it at the instant it is
         // applied, outside any record.
         let clocks = crate::clocks::SubjectClocks::for_initial_state(model, subject)?;
-        let start = evaluate(clocks.instant(subject.state_start()))?;
+        let (start, declared) = match subject.start_equilibration() {
+            Some(equilibrate) => {
+                let at = clocks.instant(subject.state_start());
+                let declared = evaluate(at.clone())?;
+                (
+                    evaluate(at.with_equilibration(Some(equilibrate)))?,
+                    Some(declared),
+                )
+            }
+            None => (evaluate(clocks.instant(subject.state_start()))?, None),
+        };
         let mut resets = Vec::new();
         let mut assigned: Vec<(f64, String, InitialAmounts<T>)> = Vec::new();
         for record in &subject.events {
@@ -73,6 +86,7 @@ impl<T> InitialState<T> {
         }
         Ok(Self {
             start,
+            declared,
             resets,
             assigned,
         })
@@ -83,6 +97,7 @@ impl<T> InitialState<T> {
     pub(crate) fn constant(start: InitialAmounts<T>) -> Self {
         Self {
             start,
+            declared: None,
             resets: Vec::new(),
             assigned: Vec::new(),
         }
@@ -96,6 +111,7 @@ impl<T> InitialState<T> {
     ) -> InitialState<U> {
         InitialState {
             start: convert(self.start),
+            declared: self.declared.map(&mut convert),
             resets: self
                 .resets
                 .into_iter()
@@ -126,7 +142,7 @@ impl<T> InitialState<T> {
                 .expect("every reset to an assignment is evaluated for the subject it runs");
         }
         if self.resets.is_empty() {
-            return &self.start;
+            return self.declared.as_deref().unwrap_or(&self.start);
         }
         self.resets
             .iter()
@@ -147,6 +163,27 @@ pub(crate) fn amount_or_zero<T: DualNumber>(
         .and_then(Option::as_ref)
         .cloned()
         .unwrap_or_else(|| T::constant(0.0, dimension))
+}
+
+/// Whether `subject` under `model` has a baseline to evaluate: declared state values, or an
+/// equilibrated state start (issue #329, slice 3), which starts at the equilibrium even from a
+/// zero declared state.
+pub(crate) fn needs_baseline(model: &ExecutableModelPlan, subject: &SubjectEvents) -> bool {
+    model.declares_state_values() || subject.start_equilibration().is_some()
+}
+
+/// Refuses an equilibrated state start (issue #329, slice 3) on a path that does not evaluate
+/// one: the checkpointed adjoint, occasion and lumped-occasion plans, model-triggered events and
+/// the factored joint pass.
+pub(crate) fn refuse_equilibrated_start(subject: &SubjectEvents, path: &str) -> Result<()> {
+    if subject.start_equilibration().is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "subject {}: {path} does not start a subject at an equilibrated state start (issue \
+#329): only a single-level generic_ode's forward passes do",
+            subject.subject.0
+        )));
+    }
+    Ok(())
 }
 
 /// The refusal of a reset to a declared state assignment (issue #329, slice 3) by a path that
@@ -201,7 +238,7 @@ pub(crate) fn value_style(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<InitialState<ForwardValue>> {
-    if !model.declares_state_values() {
+    if !needs_baseline(model, subject) {
         return Ok(InitialState::constant(Vec::new()));
     }
     let dimension = model
@@ -239,7 +276,7 @@ pub(crate) fn first_order(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<InitialState<ForwardValue>> {
-    if !model.declares_state_values() {
+    if !needs_baseline(model, subject) {
         return Ok(InitialState::constant(Vec::new()));
     }
     let (fixed, random) = ode::seed_fixed_and_random(model, eta);
@@ -259,7 +296,7 @@ pub(crate) fn second_order(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<InitialState<SecondOrderDual>> {
-    if !model.declares_state_values() {
+    if !needs_baseline(model, subject) {
         return Ok(InitialState::constant(Vec::new()));
     }
     let (fixed, random) = ode::seed_eta_second_order(model, eta);
@@ -274,7 +311,7 @@ pub(crate) fn joint_second_order(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<InitialState<SecondOrderDual>> {
-    if !model.declares_state_values() {
+    if !needs_baseline(model, subject) {
         return Ok(InitialState::constant(Vec::new()));
     }
     let (fixed, random) = ode::seed_joint_second_order(model, eta);
@@ -296,7 +333,7 @@ pub(crate) fn joint_second_order_with_group(
     eta: &[f64],
     group: &[f64],
 ) -> Result<InitialState<SecondOrderDual>> {
-    if !model.declares_state_values() {
+    if !needs_baseline(model, subject) {
         return Ok(InitialState::constant(Vec::new()));
     }
     let (fixed, random) = ode::seed_joint_second_order_with_group(model, eta, group);
@@ -319,7 +356,7 @@ pub(crate) fn joint_higher_order(
     policy: GradingPolicy,
     fixed_direction: Option<&[f64]>,
 ) -> Result<InitialState<HigherOrderDual>> {
-    if !model.declares_state_values() {
+    if !needs_baseline(model, subject) {
         return Ok(InitialState::constant(Vec::new()));
     }
     let (fixed, random) = ode::seed_joint_higher_order_through_directed(

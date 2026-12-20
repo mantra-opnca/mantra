@@ -10,6 +10,15 @@
 //! (`state`, `net_internal_rate`, the state before any intervention at that time), and the scaled
 //! residual `max_i |dx_i/dt| / (|x_i| + absolute_floor)` must not exceed the declared tolerance. A
 //! certificate that fails is reported with its residual, never dropped.
+//!
+//! A `newton` or `auto` equilibration is a root the engine finds at the state start itself
+//! (`mantra_model::equilibrium`). Its certificate repeats that solve on values under the same
+//! conditions (a pre-condition's, where one is declared) and reports each attempt, the conserved
+//! totals held, the residual at the root and the eigenvalues of the dynamics' Jacobian on the
+//! directions the totals leave free: a root is `stable` where every one has a negative real part,
+//! `marginal` where the largest real part is within [`MARGINAL_RELATIVE`] of the largest modulus,
+//! `unstable` past it, `nonphysical` with a state below `-absolute_floor`. Whether the root is the
+//! only one reachable is not checked (`multiplicity: not_checked`).
 
 use crate::compile::{subject_id, Compiled};
 use crate::protocol::{Equilibration, EquilibrationMethod, InitialStatePolicy, QspProtocol};
@@ -34,13 +43,71 @@ pub struct EquilibriumState {
     pub scaled_rate: f64,
 }
 
-/// The residual test of one equilibrated experiment's run.
+/// The relative band around zero in which the largest real part of the free spectrum makes a
+/// root `marginal`: a fraction of the spectrum's largest modulus.
+pub const MARGINAL_RELATIVE: f64 = 1e-8;
+
+/// What a root equilibration's root is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RootClass {
+    /// Every free eigenvalue has a negative real part.
+    Stable,
+    /// The largest real part is within the marginal band of zero.
+    Marginal,
+    /// An eigenvalue's real part is positive past the marginal band.
+    Unstable,
+    /// A state is below `-absolute_floor`; the engine refuses it as a start.
+    Nonphysical,
+}
+
+/// Whether the root's uniqueness was examined: never, so far.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Multiplicity {
+    NotChecked,
+}
+
+/// An eigenvalue of the dynamics' Jacobian at the root, on the free directions.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Eigenvalue {
+    pub re: f64,
+    pub im: f64,
+}
+
+/// What a root equilibration's solve found: every attempt, the totals held, the root's class and
+/// its free spectrum.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RootReport {
+    pub attempts: Vec<mantra_model::equilibrium::RootAttempt>,
+    /// Each conserved total held, as the compiler names it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub conserved: Vec<String>,
+    /// Absent where no root was found.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class: Option<RootClass>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub free_spectrum: Vec<Eigenvalue>,
+    pub multiplicity: Multiplicity,
+}
+
+/// The residual test of one equilibrated experiment's run or root.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EquilibriumCertificate {
     pub experiment: String,
     pub method: EquilibrationMethod,
-    pub duration: f64,
+    /// `integrate` only: the run's length.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration: Option<f64>,
+    /// The condition a root was found under, where it is not the experiment's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pre_condition: Option<String>,
+    /// `newton` and `auto` only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub root: Option<RootReport>,
     /// The experiment's state start, where the run ends and the test is read.
     pub time: f64,
     pub residual_tolerance: f64,
@@ -106,6 +173,18 @@ pub fn certificates(
                     subjects: vec![subject],
                     ..compiled.population.clone()
                 };
+                if equilibration.run_duration().is_none() {
+                    out.push(root_certificate(
+                        plan,
+                        protocol,
+                        &population.subjects[0],
+                        &states,
+                        &experiment.id,
+                        equilibration,
+                        time,
+                    )?);
+                    continue;
+                }
                 certificate(
                     plan,
                     &population,
@@ -132,7 +211,9 @@ fn failed(
     EquilibriumCertificate {
         experiment,
         method: e.method,
-        duration: e.duration,
+        duration: e.run_duration(),
+        pre_condition: e.pre_condition.clone(),
+        root: None,
         time,
         residual_tolerance: e.residual_tolerance,
         absolute_floor: e.absolute_floor,
@@ -240,7 +321,9 @@ fn certificate(
     Ok(EquilibriumCertificate {
         experiment: experiment.to_string(),
         method: equilibration.method,
-        duration: equilibration.duration,
+        duration: equilibration.run_duration(),
+        pre_condition: None,
+        root: None,
         time,
         residual_tolerance: equilibration.residual_tolerance,
         absolute_floor: equilibration.absolute_floor,
@@ -249,4 +332,119 @@ fn certificate(
         states: out,
         failure: None,
     })
+}
+
+/// The certificate of a root equilibration: the engine's solve repeated on values under the
+/// state start's conditions.
+fn root_certificate(
+    plan: &mantra_model::ExecutableModelPlan,
+    protocol: &QspProtocol,
+    subject: &mantra_data::SubjectEvents,
+    states: &[String],
+    experiment: &str,
+    equilibration: &Equilibration,
+    time: f64,
+) -> Result<EquilibriumCertificate> {
+    let mut request = mantra_types::equilibration::StartEquilibration {
+        method: match equilibration.method {
+            EquilibrationMethod::Auto => mantra_types::equilibration::RootMethod::Auto,
+            EquilibrationMethod::Newton | EquilibrationMethod::Integrate => {
+                mantra_types::equilibration::RootMethod::Newton
+            }
+        },
+        residual_tolerance: equilibration.residual_tolerance,
+        absolute_floor: equilibration.absolute_floor,
+        max_iterations: equilibration.max_iterations.unwrap_or(1),
+        covariates: Default::default(),
+    };
+    if let Some(pre) = &equilibration.pre_condition {
+        let condition = protocol
+            .condition(pre)
+            .expect("a pre-condition is validated against the protocol");
+        for (covariate, value) in &condition.values {
+            if let mantra_data::SeriesValue::Number(number) = value {
+                request.covariates.insert(covariate.clone(), *number);
+            }
+        }
+    }
+    let bound = mantra_engine::covariates::bind_subject_covariates(plan, subject)?;
+    let plan = bound.as_ref().unwrap_or(plan);
+    let fixed = plan
+        .model
+        .parameters
+        .iter()
+        .map(|p| (p.id.clone(), p.value))
+        .collect();
+    let random = plan.eta_ids.iter().map(|id| (id.clone(), 0.0)).collect();
+    let mut certificate = failed(experiment.to_string(), equilibration, time, "");
+    certificate.failure = None;
+    let report = |attempts, conserved, class, free_spectrum| RootReport {
+        attempts,
+        conserved,
+        class,
+        free_spectrum,
+        multiplicity: Multiplicity::NotChecked,
+    };
+    let equilibrium = match plan.equilibrium_at(&fixed, &random, time, &request) {
+        Ok(equilibrium) => equilibrium,
+        Err(error) => {
+            certificate.failure = Some(error.to_string());
+            certificate.root = Some(report(Vec::new(), Vec::new(), None, Vec::new()));
+            return Ok(certificate);
+        }
+    };
+    let spectrum: Vec<Eigenvalue> = equilibrium
+        .free_spectrum()
+        .into_iter()
+        .map(|(re, im)| Eigenvalue { re, im })
+        .collect();
+    let modulus = spectrum
+        .iter()
+        .map(|z| mantra_types::math::hypot(z.re, z.im))
+        .fold(0.0_f64, f64::max);
+    let abscissa = spectrum
+        .iter()
+        .map(|z| z.re)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let class = if equilibrium
+        .root
+        .iter()
+        .any(|x| *x < -equilibration.absolute_floor)
+    {
+        RootClass::Nonphysical
+    } else if spectrum.is_empty() || abscissa.abs() <= MARGINAL_RELATIVE * modulus {
+        RootClass::Marginal
+    } else if abscissa < 0.0 {
+        RootClass::Stable
+    } else {
+        RootClass::Unstable
+    };
+    let names: Vec<&str> = equilibrium.states.iter().map(|s| s.0.as_str()).collect();
+    certificate.states = states
+        .iter()
+        .filter_map(|state| {
+            let i = names.iter().position(|n| n == state)?;
+            let amount = equilibrium.root[i];
+            let rate = equilibrium.rates[i];
+            Some(EquilibriumState {
+                state: state.clone(),
+                amount,
+                rate,
+                scaled_rate: rate.abs() / (amount.abs() + equilibration.absolute_floor),
+            })
+        })
+        .collect();
+    certificate.residual = Some(equilibrium.residual);
+    certificate.passed = equilibrium.residual <= equilibration.residual_tolerance;
+    certificate.root = Some(report(
+        equilibrium.attempts.clone(),
+        equilibrium
+            .conservation
+            .iter()
+            .map(|row| row.source.clone())
+            .collect(),
+        Some(class),
+        spectrum,
+    ));
+    Ok(certificate)
 }

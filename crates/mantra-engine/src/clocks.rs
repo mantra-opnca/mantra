@@ -295,7 +295,7 @@ impl SubjectClocks {
         plan: &ExecutableModelPlan,
         subject: &SubjectEvents,
     ) -> Result<Self> {
-        if plan.clocks.is_empty() || !plan.declares_state_values() {
+        if plan.clocks.is_empty() || !crate::initial_state::needs_baseline(plan, subject) {
             Ok(Self::default())
         } else {
             Self::resolve(plan, subject)
@@ -443,6 +443,7 @@ impl SubjectClocks {
             time,
             slots: self.at_instant(time),
             assignment: None,
+            equilibrate: None,
         }
     }
 
@@ -582,7 +583,9 @@ fn select(
 fn is_counted_record(record: &EventRecord) -> bool {
     !matches!(
         record.event,
-        EventKind::SeriesEvent { .. } | EventKind::CovariateValue { .. } | EventKind::StateStart
+        EventKind::SeriesEvent { .. }
+            | EventKind::CovariateValue { .. }
+            | EventKind::StateStart { .. }
     )
 }
 

@@ -146,7 +146,7 @@ fn the_state_start_sorts_ahead_of_every_record_at_its_time() {
     ))
     .unwrap_or_else(|error| panic!("{error}"));
     let events = &population.subjects[0].events;
-    assert!(matches!(events[0].event, EventKind::StateStart));
+    assert!(matches!(events[0].event, EventKind::StateStart { .. }));
     assert!(execution_order(&events[0], &events[1]).is_lt());
     assert!(execution_order(&events[1], &events[0]).is_gt());
 }

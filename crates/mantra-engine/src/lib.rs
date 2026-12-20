@@ -3626,6 +3626,7 @@ pub fn conditional_nll_adjoint_gradient(
     reject_time_varying_inputs_except_dose_inputs(model, "conditional_nll_adjoint_gradient")?;
     // The checkpointed adjoint splits a subject's solve into chunks at its resets, taking time zero
     // as where the first chunk begins (issue #303 keeps it there; it is research only).
+    crate::initial_state::refuse_equilibrated_start(subject, "conditional_nll_adjoint_gradient")?;
     if subject.state_start() != 0.0 {
         return Err(MantraError::Unsupported(format!(
             "conditional_nll_adjoint_gradient begins every subject's state at event time 0, and \
@@ -4676,7 +4677,7 @@ fn simulate_subject_forward<T: DualNumber>(
         };
         match record.event {
             // A state start (issue #303) carries no action: the state already begins at its time.
-            EventKind::StateStart => {}
+            EventKind::StateStart { .. } => {}
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }

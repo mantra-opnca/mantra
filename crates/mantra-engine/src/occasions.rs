@@ -521,6 +521,7 @@ pub fn build_subject_schedule(
     rule: &OccasionRule,
     subject: &SubjectEvents,
 ) -> Result<SubjectOccasionSchedule> {
+    crate::initial_state::refuse_equilibrated_start(subject, "an occasion schedule")?;
     // Pass 1: triggers and their keys, in compiled order.
     let mut triggers: Vec<(usize, Option<String>)> = Vec::new();
     let mut in_force: Option<String> = None;
@@ -622,7 +623,7 @@ pub fn build_subject_schedule(
             record.event,
             EventKind::SeriesEvent { .. }
                 | EventKind::CovariateValue { .. }
-                | EventKind::StateStart
+                | EventKind::StateStart { .. }
                 | EventKind::AnalysisProbe { .. }
         )
     };

@@ -2312,7 +2312,14 @@ again at each reset, and an initial value that reads `time` is evaluated at each
 that varies within a solve). A model that reads no `time` cannot tell where zero is: moving every
 record and the state start together moves its predictions and leaves their values and derivatives
 (`validation/clocks`, "The signed timeline"). The checkpointed adjoint, which chains its chunks
-from zero, refuses a state start elsewhere by name. A FREM trajectory's `time_origin` is either
+from zero, refuses a state start elsewhere by name. A state start may declare `equilibrate`
+(issue #329, slice 3; `mantra_types::equilibration::StartEquilibration`: `method` `newton` or
+`auto`, `residual_tolerance`, `absolute_floor`, `max_iterations`, optional pre-condition
+`covariates`): the subject's state then begins at the root of the `generic_ode` dynamics reached
+from the declared initial state, each declared conserved total held, with implicit derivatives at
+every order, and a reset restores the declared state (`docs/qsp.md`, "Equilibrated initial
+states"). It travels on the `ClockInstant` of the state start (`ClockInstant::equilibrate`), and
+every path that does not evaluate one refuses it by name. A FREM trajectory's `time_origin` is either
 `{"anchor": "state_start"}` or an event time that every subject's state start must equal.
 
 **Anchored clocks.** `{"op": "time_since", "anchor": A, "select": S, "side": D, "unit": U}`

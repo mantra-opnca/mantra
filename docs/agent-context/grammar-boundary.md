@@ -522,6 +522,18 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   beside an assignment, an undeclared assignment, and the closed-form dose-history kernels, a
   transit-dosed `generic_ode` and the checkpointed adjoint. A package without assignments keeps its
   bytes and semantic hash.
+- Equilibrated state starts (#329 slice 3, `docs/qsp.md` "Equilibrated initial states",
+  `mantra-model`'s `equilibrium.rs`): an event document's `state_start` may declare `equilibrate`
+  (Newton or `auto` with pseudo-transient continuation, every number declared, optional
+  pre-condition covariate values). The subject starts at the root of the `generic_ode` dynamics from
+  the declared initial state, constant states and the declared reactions' conserved moieties held in
+  place of the rows their elimination pivots on (an undeclared total is a singular system, refused
+  by name); the value is found on values and the derivatives are implicit at every order (five chord
+  steps on the caller's carrier, `CHORD_STEPS`). It travels on the state start's `ClockInstant`
+  into `initial_state_forward`; `InitialState` keeps the declared state for resets. Refused by
+  name: closed-form kernels, transit dosing, hidden quadratures, time-reading dynamics, a root below
+  `-absolute_floor`, the checkpointed adjoint, occasion and `iov_lumped` schedules, model-triggered
+  events and the factored joint pass.
 - Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
   unsupported cases. Do not add partial shortcuts: implement the full capability and
   derivative contract or preserve the rejection.

@@ -111,7 +111,14 @@ pub enum EventKind {
     /// subject without one starts at event time zero. It carries no state action of its own, so
     /// it is kept in the lowered execution stream (sorted ahead of every record sharing its time)
     /// only for a kernel to read [`SubjectEvents::state_start`] from.
-    StateStart,
+    ///
+    /// With `equilibrate` (issue #329, slice 3) the state begins at the dynamics' equilibrium
+    /// from the declared initial state rather than at the declared state itself (see
+    /// [`mantra_types::equilibration::StartEquilibration`]).
+    StateStart {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        equilibrate: Option<mantra_types::equilibration::StartEquilibration>,
+    },
     /// What this record's event time is in civil terms (issue #303, Stage 4): the UTC `instant`
     /// (RFC 3339 with an offset) and the IANA `time_zone` calendar clocks are read in. At most one
     /// per subject; a calendar clock of a subject without one has no value. It carries no state
@@ -373,6 +380,9 @@ impl EventKind {
                 }
                 Ok(())
             }
+            Self::StateStart {
+                equilibrate: Some(equilibrate),
+            } => equilibrate.validate(),
             Self::Reset {
                 compartments,
                 assignment,
@@ -536,7 +546,7 @@ value or a declared missing state; a blank is never read as missing"
     /// The subject's declared state start (issue #303), which is neither an action nor an
     /// observation nor a declared value.
     pub fn is_state_start(&self) -> bool {
-        matches!(self, Self::StateStart)
+        matches!(self, Self::StateStart { .. })
     }
 
     fn is_action(&self) -> bool {
@@ -734,6 +744,7 @@ impl<'de> Deserialize<'de> for EventRecord {
                 || (matches!(kind, "covariate_value" | "covariate_measurement")
                     && matches!(key.as_str(), "covariate" | "value" | "missing"))
                 || (kind == "reset" && matches!(key.as_str(), "compartments" | "assignment"))
+                || (kind == "state_start" && key.as_str() == "equilibrate")
                 || (kind == "calendar_origin" && matches!(key.as_str(), "instant" | "time_zone"))
                 || (kind == "excluded_observation" && matches!(key.as_str(), "value" | "reason"))
                 || (kind == "censored_observation"
@@ -1204,6 +1215,14 @@ impl SubjectEvents {
             .iter()
             .find(|record| record.event.is_state_start())
             .map_or(0.0, |record| record.time)
+    }
+
+    /// The declared equilibration of the subject's state start (issue #329, slice 3), if any.
+    pub fn start_equilibration(&self) -> Option<&mantra_types::equilibration::StartEquilibration> {
+        self.events.iter().find_map(|record| match &record.event {
+            EventKind::StateStart { equilibrate } => equilibrate.as_ref(),
+            _ => None,
+        })
     }
 
     /// The subject's declared calendar origin (issue #303): `(event time, instant, time zone)`.
@@ -2087,7 +2106,7 @@ impl EventPriorities {
             // CSV binding never produces a reset (`RESET` is an unsupported semantic column).
             EventKind::Reset { .. } => None,
             // A state start sorts ahead of every record at its time by kind, never by order.
-            EventKind::StateStart => None,
+            EventKind::StateStart { .. } => None,
             // Written by the binding itself, once per subject, never from a row's EVID.
             EventKind::CalendarOrigin { .. } => None,
             // Never produced by CSV binding: OccasionSwitch is inserted by execution-time
@@ -3471,7 +3490,7 @@ pub fn event_state(event: &EventKind) -> &'static str {
         EventKind::CovariateMeasurement { value: Some(_), .. } => "covariate_measured",
         EventKind::CovariateMeasurement { value: None, .. } => "covariate_measurement_missing",
         EventKind::Reset { .. } => "reset",
-        EventKind::StateStart => "state_start",
+        EventKind::StateStart { .. } => "state_start",
         EventKind::CalendarOrigin { .. } => "calendar_origin",
         EventKind::OccasionSwitch { .. } => "occasion_switch",
         EventKind::AnalysisProbe { .. } => "analysis_probe",
@@ -3918,7 +3937,12 @@ are not declared, and a nominal time is never synthesized (issues #303, #318)"
             let mut output = Vec::new();
             match class {
                 BindingRowClass::StateStart => {
-                    output.push((EventKind::StateStart, time, order, None));
+                    output.push((
+                        EventKind::StateStart { equilibrate: None },
+                        time,
+                        order,
+                        None,
+                    ));
                 }
                 BindingRowClass::Observation => {
                     let dv = parse_number(
@@ -8065,7 +8089,7 @@ s1,1,0,,,0,1,,,1,R\n";
             Some(5)
         );
         for event in [
-            EventKind::StateStart,
+            EventKind::StateStart { equilibrate: None },
             EventKind::CalendarOrigin {
                 instant: "2024-01-01T00:00:00Z".into(),
                 time_zone: "UTC".into(),

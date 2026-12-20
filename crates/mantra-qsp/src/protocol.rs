@@ -71,7 +71,7 @@ pub enum Split {
 }
 
 /// Where an experiment's state begins.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "policy", rename_all = "snake_case")]
 pub enum InitialStatePolicy {
     /// The model's declared `initial_state`, evaluated at the experiment's state start under its
@@ -83,19 +83,29 @@ pub enum InitialStatePolicy {
 }
 
 /// How an equilibrated state is reached and checked. Every number is declared; none is defaulted.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Equilibration {
     pub method: EquilibrationMethod,
-    /// How long the system runs, in the protocol's time unit, from the model's declared initial
-    /// state under the experiment's condition before the experiment's state start.
-    pub duration: f64,
-    /// The scaled residual test at the end of the run: `max_i |dx_i/dt| / (|x_i| +
-    /// absolute_floor)`, in the inverse of the protocol's time unit, must not exceed it.
+    /// `integrate` only: how long the system runs, in the protocol's time unit, from the
+    /// model's declared initial state under the experiment's condition before the experiment's
+    /// state start.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration: Option<f64>,
+    /// The scaled residual test: `max_i |dx_i/dt| / (|x_i| + absolute_floor)`, in the inverse
+    /// of the protocol's time unit, must not exceed it (at the end of the run, or at the root).
     pub residual_tolerance: f64,
     /// The amount below which a state is read as zero in the scaled residual, in each state's
     /// own unit.
     pub absolute_floor: f64,
+    /// `newton` and `auto` only: the most Newton (and continuation) steps taken.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_iterations: Option<usize>,
+    /// `newton` and `auto` only: a condition the equilibrium is found under in place of the
+    /// experiment's own (PEtab's pre-equilibration); the experiment's condition applies from its
+    /// state start on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pre_condition: Option<String>,
 }
 
 /// How the equilibrated state is found.
@@ -106,28 +116,69 @@ pub enum EquilibrationMethod {
     /// of that run, carrying the run's exact sensitivities, and the residual test is checked
     /// there (`equilibria` in the simulation and fit reports).
     Integrate,
+    /// A root of the dynamics from the declared initial state by damped Newton, each conserved
+    /// total of the declared reactions held, with its implicit derivatives (`docs/qsp.md`).
+    Newton,
+    /// Newton, and where it fails, pseudo-transient continuation polished by Newton; both
+    /// attempts are reported.
+    Auto,
 }
 
 impl Equilibration {
     fn validate(&self, experiment: &str) -> Result<()> {
-        if !(self.duration.is_finite() && self.duration > 0.0) {
-            return Err(MantraError::Validation(format!(
-                "experiment {experiment}'s equilibration duration must be finite and positive"
-            )));
+        let refuse = |message: String| Err(MantraError::Validation(message));
+        match self.method {
+            EquilibrationMethod::Integrate => {
+                if !self.duration.is_some_and(|d| d.is_finite() && d > 0.0) {
+                    return refuse(format!(
+                        "experiment {experiment}'s integrate equilibration needs a finite, \
+                         positive duration"
+                    ));
+                }
+                if self.max_iterations.is_some() || self.pre_condition.is_some() {
+                    return refuse(format!(
+                        "experiment {experiment}'s integrate equilibration takes neither \
+                         max_iterations nor pre_condition: a pre-condition is solved by \
+                         `newton` or `auto`, since a subject's condition is one set of covariate \
+                         values"
+                    ));
+                }
+            }
+            EquilibrationMethod::Newton | EquilibrationMethod::Auto => {
+                if self.duration.is_some() {
+                    return refuse(format!(
+                        "experiment {experiment}'s root equilibration takes no duration"
+                    ));
+                }
+                if !self.max_iterations.is_some_and(|n| n > 0) {
+                    return refuse(format!(
+                        "experiment {experiment}'s root equilibration needs max_iterations of \
+                         at least one"
+                    ));
+                }
+            }
         }
         if !(self.residual_tolerance.is_finite() && self.residual_tolerance > 0.0) {
-            return Err(MantraError::Validation(format!(
+            return refuse(format!(
                 "experiment {experiment}'s equilibration residual_tolerance must be finite and \
                  positive"
-            )));
+            ));
         }
         if !(self.absolute_floor.is_finite() && self.absolute_floor > 0.0) {
-            return Err(MantraError::Validation(format!(
+            return refuse(format!(
                 "experiment {experiment}'s equilibration absolute_floor must be finite and \
                  positive"
-            )));
+            ));
         }
         Ok(())
+    }
+
+    /// The run's length before the state start: `integrate` only.
+    pub fn run_duration(&self) -> Option<f64> {
+        match self.method {
+            EquilibrationMethod::Integrate => self.duration,
+            EquilibrationMethod::Newton | EquilibrationMethod::Auto => None,
+        }
     }
 }
 
@@ -287,6 +338,15 @@ impl QspProtocol {
             }
             if let InitialStatePolicy::Equilibrated(equilibration) = &experiment.initial_state {
                 equilibration.validate(&experiment.id)?;
+                if let Some(pre) = &equilibration.pre_condition {
+                    if !conditions.contains(pre.as_str()) {
+                        return Err(MantraError::Validation(format!(
+                            "experiment {}'s equilibration names pre-condition {pre}, which the \
+                             protocol does not declare",
+                            experiment.id
+                        )));
+                    }
+                }
             }
             for intervention in &experiment.interventions {
                 if !intervention.time.is_finite() {

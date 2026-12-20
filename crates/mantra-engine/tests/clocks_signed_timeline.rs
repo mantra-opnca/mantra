@@ -45,7 +45,7 @@ fn state_start(subject: &SubjectEvents, time: f64) -> EventRecord {
         order: None,
         source_row: usize::MAX,
         endpoint: None,
-        event: EventKind::StateStart,
+        event: EventKind::StateStart { equilibrate: None },
     }
 }
 
@@ -329,7 +329,7 @@ fn timed_baseline_subject() -> SubjectEvents {
     SubjectEvents {
         subject: mantra_types::SubjectId("1".into()),
         events: vec![
-            record(-2.0, 0, EventKind::StateStart),
+            record(-2.0, 0, EventKind::StateStart { equilibrate: None }),
             observe(-1.0, 1),
             observe(1.0, 2),
             record(
@@ -460,7 +460,7 @@ fn a_trajectory_origin_is_checked_against_the_subjects_state_start() {
     .unwrap();
     let starts_early = SubjectEvents {
         subject: mantra_types::SubjectId("1".into()),
-        events: vec![record(-1.0, 0, EventKind::StateStart)],
+        events: vec![record(-1.0, 0, EventKind::StateStart { equilibrate: None })],
     };
     let plan = compile_value(&document);
     let error = mantra_engine::frem::check_trajectory_measurements(&plan, &starts_early)

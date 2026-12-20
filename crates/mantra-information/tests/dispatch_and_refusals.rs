@@ -153,7 +153,11 @@ fn every_record_state_is_classified_and_only_observation_classes_carry_informati
             "reset",
             false,
         ),
-        (EventKind::StateStart, "state_start", false),
+        (
+            EventKind::StateStart { equilibrate: None },
+            "state_start",
+            false,
+        ),
         (
             EventKind::CalendarOrigin {
                 instant: "2024-01-01T00:00:00".into(),

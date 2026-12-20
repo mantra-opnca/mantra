@@ -125,7 +125,7 @@ fn a_covariate_measurement_names_its_covariate() {
 #[test]
 fn a_timeline_origin_needs_a_name_and_units_read_under_the_declared_definitions() {
     let mut timed = document(vec![
-        record("s1", 0, -2.0, EventKind::StateStart),
+        record("s1", 0, -2.0, EventKind::StateStart { equilibrate: None }),
         record("s1", 1, -1.0, dose(Some(1.0), None, None)),
     ]);
     timed.timeline = serde_json::from_value(json!({"origin": {"name": "first_dose"}})).unwrap();
@@ -334,7 +334,7 @@ fn simultaneous_infusion_boundaries_order_the_stop_first() {
     assert_eq!(execution_order(&stop, &start), std::cmp::Ordering::Less);
     assert_eq!(execution_order(&start, &stop), std::cmp::Ordering::Greater);
     // A state start sorts ahead of everything at its time, whatever its row.
-    let mut first = at(EventKind::StateStart);
+    let mut first = at(EventKind::StateStart { equilibrate: None });
     first.source_row = 9;
     assert_eq!(execution_order(&first, &start), std::cmp::Ordering::Less);
 }
@@ -379,7 +379,7 @@ fn every_event_kind_has_its_own_state_word() {
             },
             "reset",
         ),
-        (EventKind::StateStart, "state_start"),
+        (EventKind::StateStart { equilibrate: None }, "state_start"),
         (
             EventKind::CalendarOrigin {
                 instant: "2024-01-01T00:00:00Z".into(),

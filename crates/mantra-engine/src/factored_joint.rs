@@ -159,6 +159,7 @@ pub(crate) fn factors(
     if let Some(reason) = refusal(model, solver) {
         return Err(refused(&reason));
     }
+    crate::initial_state::refuse_equilibrated_start(subject, "the factored joint pass")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_count();
     let q = eta.len();

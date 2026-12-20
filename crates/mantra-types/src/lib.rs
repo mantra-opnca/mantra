@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use thiserror::Error;
 
 mod c_runtime_math;
+pub mod equilibration;
 pub mod math;
 pub mod quantile;
 pub mod unit_definitions;

@@ -309,7 +309,7 @@ fn is_boundary(event: &EventKind) -> bool {
             | EventKind::Reset { .. }
             | EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
-            | EventKind::StateStart
+            | EventKind::StateStart { .. }
             | EventKind::OccasionSwitch { .. }
     )
 }
