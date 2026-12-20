@@ -11,7 +11,8 @@ conditional distribution, drawn by the same sampler the `importance-sampling` ev
 (`mantra_engine::importance_sampling`). Its M-step is the shared one of
 [`iterative-two-stage.md`](iterative-two-stage.md), unchanged. It is an opt-in stage, never the
 production estimator, and never authoritative in a pipeline. NONMEM's `IMP` and `IMPMAP` name the
-proposal policies it offers; no compatibility with any tool is claimed.
+proposal policies it offers (see "Mode-refreshed normal proposals" below); no compatibility with
+any tool is claimed.
 
 ## One iterate
 
@@ -96,6 +97,58 @@ The defaults were decided at issue #304's gate GA from the evidence in `validati
   0.03 to 0.05 standard errors of Monte Carlo error that nlmixr2's longer runs did not keep;
 - Caffo et al.'s `alpha = beta = 0.25` and nimble's `gamma = 0.05`;
 - no resampling of the surrogate's points, since the draws are not the bottleneck.
+
+## Mode-refreshed normal proposals (the `IMPMAP`-style preset, issue #438)
+
+`docs/requests/importance-em-mode-refreshed-normal.json` is a ready-to-run request:
+- `proposal: normal` at `proposal_scale: 1.0`;
+- `proposal_policy: mode_curvature`, so every subject is re-centred at every iterate;
+- the default `refuse_iteration`;
+- a production-sized budget (300 starting draws, 100 iterates, up to 6000 draws);
+- its own `final_evaluation` (1000 Student's t draws on a separate seed).
+
+At iterate `k` each subject's proposal is `q_i = N(z_i, W_i^-1)`. Here `z_i` is the mode of its
+conditional law at the current population point, in the basis `eta = L_k z` of the current prior
+factor. `W_i` is the undamped **observed** conditional Hessian there, read from the same production
+`LaplaceContinuous` evaluation that places every proposal. A draw's log weight is
+`log p(y_i | L_k z, psi_k) + log phi(z) - log q_i(z)`, with `phi` the standard normal density. Positive
+weights are normalized per subject by the sampler. The M-step, the ascent rule, the stops and the
+final evaluation are the stage's own, unchanged.
+
+```sh
+mantra fit MODEL EVENTS --optimizer importance-em \
+  --population-objective importance-sampling-em \
+  --importance-em-request docs/requests/importance-em-mode-refreshed-normal.json
+```
+
+**What the name refers to.** NONMEM's guide (Bauer 2022, section I.37) describes `IMPMAP` as a
+multivariate normal proposal at the conditional modes, refreshed every iteration, with a
+*first-order (expected)* variance. MANTRA's preset uses the exact observed conditional Hessian
+instead. "IMPMAP-style" is a search term only, and no compatibility with NONMEM or nlmixr2 is
+claimed. A proposal curvature from an expected information would be a separately declared option,
+with its own likelihood envelope and evidence, and it is not built.
+
+**What makes it exact on a linear-Gaussian model.** There the conditional law is Gaussian, and the
+mode and observed Hessian are its mean and precision. The proposal is then the conditional law
+itself: every raw weight equals the subject's marginal likelihood, and the effective sample size
+equals the sample. `crates/mantra-fit/tests/importance_em.rs` holds this at every iterate of the
+checked-in preset, which also reaches the exact maximum-likelihood estimate. The engine's sampler
+test `every_weight_is_the_marginal_likelihood_under_the_exact_posterior` holds the same identity
+draw by draw. On a nonlinear model the proposal is a Gaussian approximation: the weights correct
+for it, and a thin tail shows up in the effective sample size and Pareto `k`.
+
+**The four related procedures**, which are different estimands or roles:
+
+| procedure | E-step | points per subject | what is reported |
+|---|---|---|---|
+| iterative two-stage (`iterative-two-stage`, `IterativeTwoStageGaussian`) | a Gaussian at each mode, with its covariance | 1, with its covariance `C_i` | a recovery stage; `LaplaceContinuous` evaluates its iterates |
+| mode-refreshed importance EM (this preset) | normal draws at each mode, refreshed every iterate | `S` weighted draws | `ImportanceSamplingEm`, objective by the final `ImportanceSamplingContinuous` evaluation |
+| moment-adapted and hybrid importance EM (the default `hybrid`) | Student's t draws at the previous iterate's weighted moments, re-centred on modes every 5 iterates | `S` weighted draws | as above |
+| importance-sampling evaluation (`importance-sampling`) | none: no population parameter moves | `S` weighted draws | `ImportanceSamplingContinuous` at a fixed point, with its standard error |
+
+`docs/requests/its-then-mode-refreshed-importance-em-then-laplace.pipeline.json` chains the first
+two into a `LaplaceContinuous` fit (`rtr`). Only that last stage can be authoritative, and only by
+its own convergence (`docs/fit-pipeline.md`).
 
 ## What it reports
 

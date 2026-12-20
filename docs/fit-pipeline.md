@@ -82,6 +82,15 @@ request's `only` keeps Pi at its declaration while carrying everything else;
  ]}
 ```
 
+A recovery pipeline (issue #438, `docs/requests/its-then-mode-refreshed-importance-em-then-laplace.pipeline.json`)
+runs the iterative two-stage stage, then mode-refreshed importance EM (`docs/importance-em.md`),
+then a `LaplaceContinuous` fit by `rtr`. Each hand-over goes through the shared estimate transfer
+below. The two-stage stage's latent seed is offered to the next stage, which places its proposals
+from fresh modes in any case. Only the last stage is a marginal-integral fit, so only it can be
+authoritative, and only when it converges. The importance-sampling evaluation
+(`importance-sampling`) is a separate stage that evaluates the objective at a fixed point and moves
+no parameter.
+
 The request is validated before any stage runs. Stage ids must be unique. `from` names an earlier
 stage and a fallback names a later one. Each stage's objective and optimizer must belong together.
 

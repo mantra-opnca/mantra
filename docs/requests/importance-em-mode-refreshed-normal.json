@@ -1,0 +1,26 @@
+{
+  "seed": 20261304,
+  "draws": 300,
+  "proposal": {"kind": "normal"},
+  "proposal_scale": 1.0,
+  "proposal_policy": {"kind": "mode_curvature"},
+  "iterations": 100,
+  "ascent": {
+    "alpha": 0.25,
+    "beta": 0.25,
+    "gamma": 0.05,
+    "tolerance": 0.001,
+    "growth_divisor": 3,
+    "maximum_draws": 6000
+  },
+  "conditional_maximization_steps": 3,
+  "failed_subject": "refuse_iteration",
+  "final_evaluation": {
+    "seed": 20260054,
+    "draws": 1000,
+    "proposal": {"kind": "student_t", "degrees_of_freedom": 4.0},
+    "proposal_scale": 1.0,
+    "minimum_effective_sample_size": 100.0,
+    "population_updates": 0
+  }
+}
