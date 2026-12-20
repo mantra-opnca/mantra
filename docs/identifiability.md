@@ -31,7 +31,9 @@ can be passed as `fit_report` directly.
 | `indeterminate` | Failed subjects, a Monte Carlo interval that straddles a cutoff, an unsupported or approximated treatment, non-minimal curvature of an observed Hessian, a probe that could not run, or an evaluation error. |
 
 "Structurally identifiable" is reserved for a method with a continuous noise-free input/output
-theorem; none is implemented here. Rank is invariant under a smooth non-singular reparameterization;
+theorem. That question has its own command, `mantra structural-identifiability`
+([`structural-identifiability.md`](structural-identifiability.md)), whose report is separate from
+this one; nothing here states it. Rank is invariant under a smooth non-singular reparameterization;
 eigenvalues, condition numbers, loadings and the weak cutoff are chart- and scale-dependent and are
 reported in the declared chart.
 

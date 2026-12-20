@@ -2875,6 +2875,13 @@ qsp-dynamics:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/qsp_dynamics.py .
 
+# `mantra structural-identifiability` against an independent SymPy oracle (symbolic Lie
+# derivatives, rank over the rationals) and the literature's answers for textbook models (issue
+# #329, slice 5, validation/structural_identifiability/README.md); about half a minute, on demand.
+structural-identifiability:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/structural_identifiability.py .
+
 # `mantra qsp cohort`, `qsp vpop`, `qsp simulate --vpop` and `qsp sensitivity` against the closed
 # binding's closed form and an independent primal solve of the weights (issue #329, slice 4,
 # validation/qsp_vpop/README.md): statuses, outputs, weights, weighted summaries, Morris and Sobol'

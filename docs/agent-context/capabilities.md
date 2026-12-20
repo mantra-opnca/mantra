@@ -603,6 +603,15 @@ dependence, optimizer and search.
     value-only and first-order solves and the checkpointed adjoint, dense by default (bits kept);
     `sparse` is the same solve to the tolerance; `auto` decides from the compiled structural pattern
     (`CompiledOdeComponent::jacobian_nonzeros`) against thresholds fixed before any timing.
+  - **Structural identifiability** (`docs/structural-identifiability.md`,
+    `mantra structural-identifiability`, `mantra-identifiability::structural`): Sedoglavic's
+    probabilistic local test, the rank of the observed outputs' Taylor coefficients over the prime
+    field `2^61 - 1` at random points, each coefficient's derivatives exact as duals. Full column
+    rank is certain; a deficiency carries the Schwartz-Zippel bound it reports. Only rational
+    dynamics are evaluated: a non-rational node that depends on an unknown or the state is refused
+    by name, and a known one is folded by the model's evaluator and embedded exactly. The report is
+    never merged with #61's numeric rank. Evidence: `validation/structural_identifiability/` (on
+    demand, a SymPy Lie-derivative oracle and the literature's answers).
 
 **The conventional trust region, a declared step for `rtr`** (issue #413,
 `docs/conventional-trust-region.md`): `FitConfig::trust_region_step` (`mantra fit

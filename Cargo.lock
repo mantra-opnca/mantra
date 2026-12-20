@@ -2274,6 +2274,8 @@ dependencies = [
  "mantra-reference",
  "mantra-types",
  "nalgebra 0.33.3",
+ "rand 0.9.5",
+ "rand_chacha",
  "schemars",
  "serde",
  "serde_json",

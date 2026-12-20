@@ -1,0 +1,186 @@
+{
+  "$defs": {
+    "StructuralInput": {
+      "description": "How the system is driven, into the component's dose compartment.",
+      "oneOf": [
+        {
+          "const": "bolus",
+          "description": "One bolus of a known, generic amount at the start.",
+          "type": "string"
+        },
+        {
+          "const": "infusion",
+          "description": "A constant infusion of a known, generic rate from the start.",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "No input: the declared initial state alone drives the system.",
+          "type": "string"
+        }
+      ]
+    },
+    "StructuralStatus": {
+      "description": "An unknown's finding.",
+      "oneOf": [
+        {
+          "const": "locally_identifiable",
+          "description": "Removing the unknown's column lowers the rank: locally identifiable.",
+          "type": "string"
+        },
+        {
+          "const": "not_locally_identifiable",
+          "description": "Removing it keeps the rank: not locally identifiable from the coefficients used.",
+          "type": "string"
+        }
+      ]
+    },
+    "StructuralUnknown": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/StructuralUnknownKind"
+        },
+        "status": {
+          "$ref": "#/$defs/StructuralStatus"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "status"
+      ],
+      "type": "object"
+    },
+    "StructuralUnknownKind": {
+      "description": "What kind of unknown a column of the rank matrix is.",
+      "enum": [
+        "parameter",
+        "initial_state"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.structural-identifiability-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "`mantra.structural-identifiability-report/v1alpha1`.",
+  "properties": {
+    "all_locally_identifiable": {
+      "description": "Whether every unknown is locally identifiable: certain, since full column rank cannot\ncome from an accident of the points.",
+      "type": "boolean"
+    },
+    "degree_bound": {
+      "description": "A bound on the degree of the polynomial whose vanishing at a point hides rank.",
+      "format": "double",
+      "type": "number"
+    },
+    "endpoints": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "error_probability_bound": {
+      "description": "A bound on the probability that any finding is an accident of the points:\n`(m + 1) (degree_bound / p)^points`, zero when every unknown is identifiable.",
+      "format": "double",
+      "type": "number"
+    },
+    "generic_initial_state": {
+      "description": "Whether every state's initial value is an unknown, the generic case in which\n`n + m` orders are known to suffice.",
+      "type": "boolean"
+    },
+    "input": {
+      "$ref": "#/$defs/StructuralInput"
+    },
+    "method": {
+      "type": "string"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "orders": {
+      "description": "Orders `0..orders` of each output's Taylor series.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "points": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "prime": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "rank": {
+      "description": "The rank of the coefficients' Jacobian, the largest over the points.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "rank_profile": {
+      "description": "The rank after each order, at a point attaining `rank`.",
+      "items": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "redrawn_points": {
+      "description": "Draws replaced because a denominator vanished at the start.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "mantra.structural-identifiability-report/v1alpha1"
+    },
+    "seed": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "states": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "unknowns": {
+      "items": {
+        "$ref": "#/$defs/StructuralUnknown"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "method",
+    "input",
+    "states",
+    "endpoints",
+    "unknowns",
+    "orders",
+    "prime",
+    "points",
+    "seed",
+    "redrawn_points",
+    "rank",
+    "rank_profile",
+    "all_locally_identifiable",
+    "degree_bound",
+    "error_probability_bound",
+    "generic_initial_state",
+    "notes"
+  ],
+  "title": "MANTRA structural identifiability report",
+  "type": "object"
+}

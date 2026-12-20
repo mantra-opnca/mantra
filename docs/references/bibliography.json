@@ -6475,6 +6475,56 @@
         "checked_on": "2026-12-20",
         "pending_reason": "ACM journal, paywalled; text not read"
       }
+    },
+    {
+      "key": "sedoglavic2002",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Sedoglavic",
+          "given": "Alexandre"
+        }
+      ],
+      "title": "A Probabilistic Algorithm to Test Local Algebraic Observability in Polynomial Time",
+      "container": "Journal of Symbolic Computation",
+      "year": 2002,
+      "volume": "33",
+      "issue": "5",
+      "pages": "735-755",
+      "doi": "10.1006/jsco.2002.0532",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-20",
+        "pending_reason": "Elsevier journal, paywalled; no open preprint located; text not read"
+      }
+    },
+    {
+      "key": "bellman1970",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Bellman",
+          "given": "R."
+        },
+        {
+          "family": "Åström",
+          "given": "K.J."
+        }
+      ],
+      "title": "On structural identifiability",
+      "container": "Mathematical Biosciences",
+      "year": 1970,
+      "volume": "7",
+      "issue": "3-4",
+      "pages": "329-339",
+      "doi": "10.1016/0025-5564(70)90132-X",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-20",
+        "pending_reason": "Elsevier journal, paywalled; text not read"
+      }
     }
   ]
 }

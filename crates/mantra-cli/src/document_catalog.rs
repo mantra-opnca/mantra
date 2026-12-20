@@ -111,6 +111,18 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             identifiability::IDENTIFIABILITY_REPORT_SCHEMA,
             "MANTRA identifiability report",
         ),
+        reg::<identifiability::StructuralIdentifiabilityRequest>(
+            Role::Input,
+            "structural-identifiability-request",
+            identifiability::STRUCTURAL_IDENTIFIABILITY_REQUEST_SCHEMA,
+            "MANTRA structural identifiability request",
+        ),
+        reg::<identifiability::StructuralIdentifiabilityReport>(
+            Role::Output,
+            "structural-identifiability-report",
+            identifiability::STRUCTURAL_IDENTIFIABILITY_REPORT_SCHEMA,
+            "MANTRA structural identifiability report",
+        ),
         reg::<mantra_api::effect_discovery::SampleRequest>(
             Role::Input,
             "effect-sample-request",

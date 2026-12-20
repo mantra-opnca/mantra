@@ -153,6 +153,10 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
     ("nca-check-request", &[("nca-check", "request")]),
     ("geometry-request", &[("geometry", "request")]),
     ("identifiability-request", &[("identifiability", "request")]),
+    (
+        "structural-identifiability-request",
+        &[("structural-identifiability", "request")],
+    ),
     ("causal-er-request", &[("causal-er", "request")]),
     ("mie-bioequivalence-request", &[("mie-be", "request")]),
     ("fit-benchmark-request", &[("benchmark-fit", "request")]),

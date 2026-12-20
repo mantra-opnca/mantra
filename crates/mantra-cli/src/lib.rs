@@ -239,6 +239,9 @@ impl Command {
             Command::Geometry { output, .. } => ("geometry", output.is_none()),
             Command::LaplaceAdequacy { output, .. } => ("laplace-adequacy", output.is_none()),
             Command::Identifiability { output, .. } => ("identifiability", output.is_none()),
+            Command::StructuralIdentifiability { output, .. } => {
+                ("structural-identifiability", output.is_none())
+            }
             Command::BenchmarkFit { output, .. } => ("benchmark-fit", output.is_none()),
             Command::Uncertainty { output, .. } => ("uncertainty", output.is_none()),
             Command::Sir { output, .. } => ("sir", output.is_none()),
@@ -1877,6 +1880,24 @@ enum Command {
         threads: Option<usize>,
         #[arg(long)]
         capture_failures: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Structural identifiability of a `generic_ode` model's unknowns (issue #329, slice 5):
+    /// Sedoglavic's exact rank test of the observed outputs' Taylor coefficients over a prime
+    /// field at random points, from a `mantra.structural-identifiability-request/v1alpha1`. It is
+    /// the noise-free question, what the outputs as functions of time determine under the declared
+    /// input, never what a dataset determines (that is `mantra identifiability`). Full rank is
+    /// certain; a deficiency carries the reported probability bound. Only rational dynamics are
+    /// evaluated, and any other node that depends on an unknown or the state is refused by name.
+    StructuralIdentifiability {
+        model: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        /// The parameters a fit holds (`mantra.held-parameter-request/v1alpha1`), known in the
+        /// question.
+        #[arg(long)]
+        held_request: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -7674,6 +7695,25 @@ fn run(
                 );
             }
             report.fitted_estimates = fitted_estimates;
+            ctx.write_json(&report, output.as_deref())?;
+        }
+        Command::StructuralIdentifiability {
+            model: source,
+            request,
+            held_request,
+            output,
+        } => {
+            let bytes = fs::read(&source).with_context(|| format!("read {}", source.display()))?;
+            let package = model::load_model_package(&bytes)
+                .map_err(anyhow::Error::msg)?
+                .package;
+            let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let (plan, _) = apply_held_request(plan, &package, held_request.as_deref())?;
+            let request_document: identifiability::StructuralIdentifiabilityRequest =
+                read_json(&request)?;
+            let _phase = ctx.progress.phase("structural identifiability");
+            let report = identifiability::assess_structural(&plan, &request_document)
+                .map_err(anyhow::Error::msg)?;
             ctx.write_json(&report, output.as_deref())?;
         }
         Command::Identifiability {

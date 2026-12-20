@@ -88,7 +88,10 @@ crates/
                        (#252) and its opt-in `laplace_information.rs` (#53)
   mantra-identifiability  pre-/post-fit identifiability (#61): null/weak/informed directions of a
                        *named* information operator, point audit, bounded alternative-solution
-                       probe; never an unqualified "identifiable"
+                       probe; never an unqualified "identifiable"; `structural.rs` (#329 slice 5,
+                       `mantra structural-identifiability`, docs/structural-identifiability.md):
+                       Sedoglavic's exact rank test over a prime field, the noise-free question,
+                       its own report and algorithm
   mantra-explore       parameter-space surface exploration (#65, docs/surface-exploration.md): slices and
                        nuisance profiles over a declared, named evaluand (`mantra explore`), and local
                        parametric sensitivity (`mantra explore-sensitivity`); a plan with no random

@@ -16,6 +16,8 @@ mantra-geometry = { path = "../mantra-geometry" }
 mantra-information = { path = "../mantra-information" }
 mantra-model = { path = "../mantra-model" }
 mantra-types = { path = "../mantra-types" }
+rand.workspace = true
+rand_chacha.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true

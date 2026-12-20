@@ -129,6 +129,8 @@ Analysis requests and research capabilities:
   every marginal-fit reader. Slice 3: reactions proved `N v`, state assignments, `integrate` or
   root equilibration with a certificate, SBML, PEtab v2 and OMEX (`docs/exchange.md`). Slice 4
   (`docs/qsp-vpop.md`): VP cohorts, prevalence-weighted VPops, Morris and Sobol' of an output.
+  Slice 5: the checkpointed adjoint (`--ode-gradient`) and sparse LU (`--generic-ode-linear-solver`),
+  both declared; `mantra structural-identifiability` (`docs/structural-identifiability.md`).
 
 ## Scientific constraints
 

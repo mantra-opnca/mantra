@@ -1,0 +1,99 @@
+{
+  "$defs": {
+    "StructuralInput": {
+      "description": "How the system is driven, into the component's dose compartment.",
+      "oneOf": [
+        {
+          "const": "bolus",
+          "description": "One bolus of a known, generic amount at the start.",
+          "type": "string"
+        },
+        {
+          "const": "infusion",
+          "description": "A constant infusion of a known, generic rate from the start.",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "No input: the declared initial state alone drives the system.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.structural-identifiability-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra.structural-identifiability-request/v1alpha1`: what is unknown, what is observed and how\nthe system is driven. Everything not declared unknown is known at the package's value.",
+  "properties": {
+    "covariates": {
+      "additionalProperties": {
+        "format": "double",
+        "type": "number"
+      },
+      "description": "A known value of every covariate the model reads; never defaulted.",
+      "type": "object"
+    },
+    "endpoints": {
+      "description": "The observed endpoints. Omitted: every endpoint.",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "input": {
+      "$ref": "#/$defs/StructuralInput"
+    },
+    "orders": {
+      "description": "How many Taylor coefficients of each output enter the rank (orders `0..orders`).\nOmitted: `2 (n + m) + 1` for `n` states and `m` unknowns.",
+      "format": "uint",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "parameters": {
+      "description": "The unknown parameters. Omitted: every estimated structural parameter the dynamics, the\ninitial state or an observed output reads.",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "points": {
+      "description": "How many independent random points the rank is taken at (the largest rank is kept).",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "mantra.structural-identifiability-request/v1alpha1"
+    },
+    "seed": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "unknown_initial_states": {
+      "description": "The states whose initial values are unknown too.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "input",
+    "points",
+    "seed"
+  ],
+  "title": "MANTRA structural identifiability request",
+  "type": "object"
+}

@@ -5154,6 +5154,34 @@
       ]
     },
     {
+      "method": "structural-identifiability",
+      "name": "assess_structural",
+      "title": "Structural identifiability by an exact rank test over a prime field",
+      "surfaces": [
+        {
+          "command": "structural-identifiability"
+        }
+      ],
+      "doc": "docs/structural-identifiability.md",
+      "variant": "Issue #329, slice 5: the observed outputs' Taylor coefficients at the start, computed by truncated power-series arithmetic over F_p (p = 2^61 - 1) at uniformly drawn points, with each coefficient's exact derivative in every unknown carried as a dual number; the rank of their Jacobian, its profile by order and each unknown's column test (`crates/mantra-identifiability/src/structural.rs`). It follows Sedoglavic's approach of evaluating modulo a prime at random points; it does not implement his bound on the number of orders for a non-generic initial state (the order count is declared and the profile reported), fixes the prime instead of drawing it, and folds every node that depends on neither an unknown nor the state with the model's own evaluator, embedding the f64 result as the dyadic rational it is.",
+      "credits": [
+        {
+          "key": "sedoglavic2002",
+          "role": "variant_implemented",
+          "claim": "Gives a probabilistic polynomial-time test of local algebraic observability and identifiability by computing output power series modulo a prime at random points.",
+          "status": "pending",
+          "pending_reason": "text not read: paywalled"
+        },
+        {
+          "key": "bellman1970",
+          "role": "origin",
+          "claim": "Introduces structural identifiability of compartment models, with the two-compartment example whose elimination from both compartments leaves the rates unidentifiable.",
+          "status": "pending",
+          "pending_reason": "text not read: paywalled"
+        }
+      ]
+    },
+    {
       "method": "transform-both-sides",
       "title": "Transform-both-sides likelihood",
       "surfaces": [
