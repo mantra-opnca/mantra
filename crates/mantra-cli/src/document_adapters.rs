@@ -331,6 +331,8 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("design-mie-be", "studies", "directory"),
     ("project extract", "model_file", "output"),
     ("project export", "archive", "output"),
+    ("exchange sbml-import", "certificate", "output"),
+    ("exchange sbml-export", "certificate", "output"),
     // Stores, directories, archives and executables.
     ("*", "project", "store"),
     ("*", "jobs_root", "store"),
@@ -346,6 +348,8 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     // Tables.
     ("bind-data", "source", "csv"),
     ("project add-data", "source", "csv"),
+    // An SBML document (issue #329), read by the importer and never a registered contract.
+    ("exchange sbml-import", "sbml", "sbml"),
     // A batch of `mantra model` operations: that command's own file, never a contract here.
     ("*", "to_batch", "model_operations"),
     // The document service's own subjects: any registered contract.

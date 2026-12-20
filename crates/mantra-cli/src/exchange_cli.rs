@@ -20,7 +20,7 @@ pub enum ExchangeCommand {
     /// sets, and doses enter `--dose-compartment` (the first state by default).
     SbmlImport {
         /// The SBML document.
-        model: PathBuf,
+        sbml: PathBuf,
         /// Where the package is written.
         #[arg(long)]
         output: PathBuf,
@@ -75,7 +75,7 @@ impl ExchangeCommand {
 pub(crate) fn run(ctx: &Ctx<'_>, command: ExchangeCommand) -> Result<()> {
     match command {
         ExchangeCommand::SbmlImport {
-            model,
+            sbml,
             output,
             certificate,
             observe,
@@ -83,8 +83,8 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: ExchangeCommand) -> Result<()> {
             dose_compartment,
             allow_lossy,
         } => {
-            let text = std::fs::read_to_string(&model)
-                .with_context(|| format!("reading {}", model.display()))?;
+            let text = std::fs::read_to_string(&sbml)
+                .with_context(|| format!("reading {}", sbml.display()))?;
             let imported = import_sbml(
                 &text,
                 &SbmlImportRequest {
@@ -94,7 +94,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: ExchangeCommand) -> Result<()> {
                     allow_lossy,
                 },
             )
-            .map_err(|e| anyhow!("{}: {e}", model.display()))?;
+            .map_err(|e| anyhow!("{}: {e}", sbml.display()))?;
             // The package must load and compile before it is written.
             let package =
                 mantra_api::model::load_model_package(&serde_json::to_vec(&imported.package)?)
