@@ -18,7 +18,7 @@ use crate::protocol::{QspProtocol, Split};
 use crate::request::{
     ObjectiveDeclaration, QspCalibrationRequest, ResidualTransform, VarianceMeaning,
 };
-use crate::trajectories::{simulate, Trajectories};
+use crate::trajectories::Trajectories;
 use mantra_engine::rng::KeyedRng;
 use mantra_engine::simulate::sample_observation_noise_at;
 use mantra_engine::Prediction;
@@ -140,6 +140,7 @@ pub fn fitted_view(
     fit: &QspFitResult,
     grid_points: Option<usize>,
     band: Option<BandRequest>,
+    traces: crate::trajectories::TraceSelection,
     policy: &RuntimePolicy,
 ) -> Result<Trajectories> {
     let compiled = compile(package, protocol, Some(measurements), Some(request))?;
@@ -191,7 +192,8 @@ pub fn fitted_view(
             ));
         }
     }
-    let mut trajectories = simulate(&fitted, protocol, grid_points, policy)?;
+    let mut trajectories =
+        crate::trajectories::simulate_with(&fitted, protocol, grid_points, traces, policy)?;
     let refitted = compile(&fitted, protocol, Some(measurements), Some(request))?;
     let records = mantra_exec::scope(policy.num_threads, || {
         records_of(

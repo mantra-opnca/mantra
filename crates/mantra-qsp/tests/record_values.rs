@@ -293,6 +293,7 @@ fn the_drawn_band_is_each_records_own_law() {
             draws: 30,
             seed: 329,
         }),
+        mantra_qsp::trajectories::TraceSelection::default(),
         &threads(2),
     )
     .unwrap();

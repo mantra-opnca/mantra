@@ -2,7 +2,7 @@
 
 ```sh
 mantra qsp compile  MODEL PROTOCOL [--measurements M] [--request R] --out-dir DIR
-mantra qsp simulate MODEL PROTOCOL [--fit QSP_FIT] --output TRAJECTORIES
+mantra qsp simulate MODEL PROTOCOL [--fit QSP_FIT] [--states] [--fluxes] --output TRAJECTORIES
 mantra qsp fit      MODEL PROTOCOL MEASUREMENTS REQUEST --output QSP_FIT
 mantra qsp profile  MODEL PROTOCOL MEASUREMENTS REQUEST --fit QSP_FIT --output PROFILES
 ```
@@ -224,6 +224,17 @@ refused by name. An experiment that cannot be simulated keeps its place in the r
 `failure` and no values. Both splits are simulated, each labelled with its split. With `--fit`
 the values are the fitted ones (see "Residual and trajectory views"). Without it they are the
 package's own values.
+
+**States and fluxes.** `--states` adds every dynamic state's amount, and `--fluxes` every declared
+reaction's flux (amount per time, its basis applied: the `v_j` of the proved `N v`), at each
+experiment's output times, each distinct time once (`states` and `fluxes`, one series per state
+or reaction). They are read through the output trace's `state` and `reaction` sources at the
+output records' own places in the event order, so a value at an intervention's time is read before
+it, as the endpoints' are. A model with no `reactions` declaration refuses `--fluxes` by name:
+a flux is never inferred from the derivatives. Where a value cannot be read, the experiment
+names it (`trace_failure`) and carries no series. `crates/mantra-qsp/tests/traces.rs` holds each
+flux to its reaction's rate law at the traced states, and the binding fixture's conserved totals
+flat, moved by a dose by exactly its amount.
 
 **Solver tolerances.** Every QSP command solves under the runtime policy's `generic_ode` tolerances
 (`--generic-ode-rtol`, default `1e-8`; `--generic-ode-atol`, default `1e-10`), as every other

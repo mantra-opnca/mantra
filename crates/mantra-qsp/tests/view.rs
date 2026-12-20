@@ -93,6 +93,7 @@ fn the_likelihood_views_residuals_give_back_the_fits_total() {
             draws: 4000,
             seed: 329,
         }),
+        mantra_qsp::trajectories::TraceSelection::default(),
         &threads(2),
     )
     .unwrap();
@@ -185,6 +186,7 @@ fn the_residual_costs_view_gives_back_the_cost_and_bands_only_known_variances() 
             &result,
             Some(5),
             band,
+            mantra_qsp::trajectories::TraceSelection::default(),
             &threads(n),
         )
         .unwrap()
@@ -229,6 +231,7 @@ fn the_residual_costs_view_gives_back_the_cost_and_bands_only_known_variances() 
         &relative_fit,
         None,
         band,
+        mantra_qsp::trajectories::TraceSelection::default(),
         &threads(1),
     )
     .unwrap_err()
@@ -258,6 +261,7 @@ fn a_fit_of_other_measurements_is_refused() {
         &result,
         None,
         None,
+        mantra_qsp::trajectories::TraceSelection::default(),
         &threads(1),
     )
     .unwrap_err()

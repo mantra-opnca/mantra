@@ -52,6 +52,39 @@ pub struct ExperimentTrajectory {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<String>,
     pub endpoints: Vec<EndpointTrajectory>,
+    /// With `--states`: every dynamic state's amount at the experiment's output times.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub states: Vec<QuantityTrajectory>,
+    /// With `--fluxes`: every declared reaction's flux at the experiment's output times.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fluxes: Vec<QuantityTrajectory>,
+    /// Why the states or fluxes asked for could not be read, when one value could not: then none
+    /// of them is written for the experiment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trace_failure: Option<String>,
+}
+
+/// One state's amount or one reaction's flux over an experiment's output times (each distinct
+/// output time once, read at the same place in the event order as the endpoints' values).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct QuantityTrajectory {
+    /// The state's or the reaction's id.
+    pub id: String,
+    /// The amount's unit, or the flux's (amount per time).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    pub times: Vec<f64>,
+    pub values: Vec<f64>,
+}
+
+/// The internal quantities `mantra qsp simulate` adds to the endpoints.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TraceSelection {
+    /// Every dynamic state's amount.
+    pub states: bool,
+    /// Every declared reaction's flux; refused for a model that declares no reactions.
+    pub fluxes: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -162,13 +195,39 @@ pub fn simulate(
     grid_points: Option<usize>,
     policy: &RuntimePolicy,
 ) -> Result<Trajectories> {
-    policy.generic_ode_solver.tolerances.validate()?;
+    simulate_with(
+        package,
+        protocol,
+        grid_points,
+        TraceSelection::default(),
+        policy,
+    )
+}
+
+/// [`simulate`], with the states and reaction fluxes `traces` asks for.
+pub fn simulate_with(
+    package: &ModelPackage,
+    protocol: &QspProtocol,
+    grid_points: Option<usize>,
+    traces: TraceSelection,
+    policy: &RuntimePolicy,
+) -> Result<Trajectories> {
+    policy.validate()?;
     let outputs = output_measurements(protocol, grid_points)?;
     let compiled = compile(package, protocol, Some(&outputs), None)?;
     let solver = policy.generic_ode_solver;
     let mut trajectories = mantra_exec::scope(policy.num_threads, || {
         trajectories_of(&compiled, protocol, &outputs, grid_points, solver)
     })??;
+    if traces.states || traces.fluxes {
+        add_traces(
+            &mut trajectories,
+            &compiled,
+            traces,
+            solver,
+            policy.num_threads.unwrap_or(1),
+        )?;
+    }
     trajectories.equilibria = crate::equilibrium::certificates(
         &compiled,
         protocol,
@@ -246,6 +305,9 @@ fn trajectories_of(
                 split: experiment.split,
                 failure,
                 endpoints,
+                states: Vec::new(),
+                fluxes: Vec::new(),
+                trace_failure: None,
             },
         );
     }
@@ -264,4 +326,168 @@ fn trajectories_of(
         fitted: None,
         equilibria: Vec::new(),
     })
+}
+
+/// Reads the states and fluxes `traces` asks for at every output record, through the engine's
+/// output trace (`state` and `reaction` row sources), on the side before the record in the event
+/// order: the place the endpoints' values are read, so an output at an intervention's time reads
+/// both before it. Each distinct time of an experiment is written once.
+fn add_traces(
+    trajectories: &mut Trajectories,
+    compiled: &Compiled,
+    traces: TraceSelection,
+    solver: GenericOdeSolverPolicy,
+    threads: usize,
+) -> Result<()> {
+    use mantra_engine::output_trace::{
+        compute_output_traces, ComponentFlow, EventSelector, OutputTraceInputs, OutputTraceRequest,
+        RecordClass, RowQuantity, RowSource, Side, TraceContext, TraceSchedule, ValueStatus,
+        OUTPUT_TRACE_REQUEST_SCHEMA,
+    };
+    use mantra_types::SemanticId;
+    let plan = &compiled.plan;
+    let states = if traces.states {
+        crate::equilibrium::state_names(plan)
+    } else {
+        Vec::new()
+    };
+    let reactions: Vec<String> = if traces.fluxes {
+        let declared = match &plan.kernel {
+            mantra_model::CompiledComponent::GenericOde(ode) => ode.reactions.as_ref(),
+            _ => None,
+        };
+        let Some(declared) = declared else {
+            return Err(MantraError::Validation(
+                "the model declares no reactions: fluxes are read only from declared reactions, \
+                 never inferred from the derivatives (`docs/qsp.md`, \"Reaction declarations\")"
+                    .into(),
+            ));
+        };
+        declared.ids.iter().map(|id| id.0.clone()).collect()
+    } else {
+        Vec::new()
+    };
+    let mut row_quantities = Vec::new();
+    for state in &states {
+        row_quantities.push(RowQuantity {
+            id: SemanticId(format!("state:{state}")),
+            source: RowSource::State {
+                compartment: SemanticId(state.clone()),
+            },
+            unit: None,
+        });
+    }
+    for reaction in &reactions {
+        row_quantities.push(RowQuantity {
+            id: SemanticId(format!("flux:{reaction}")),
+            source: RowSource::ComponentFlow {
+                flow: ComponentFlow::Reaction {
+                    reaction: SemanticId(reaction.clone()),
+                },
+            },
+            unit: None,
+        });
+    }
+    let request = OutputTraceRequest {
+        schema_version: OUTPUT_TRACE_REQUEST_SCHEMA.into(),
+        context: TraceContext::TypicalForSubject,
+        schedule: TraceSchedule::Events {
+            selector: EventSelector {
+                record_classes: vec![RecordClass::Missing],
+                ..EventSelector::default()
+            },
+            record_side: Side::Before,
+        },
+        row_quantities,
+        subject_quantities: Vec::new(),
+        run_quantities: Vec::new(),
+    };
+    let inputs = OutputTraceInputs {
+        model_hash: String::new(),
+        event_fingerprint: String::new(),
+        solver,
+        threads,
+        evaluation: None,
+    };
+    let report = compute_output_traces(plan, &compiled.population, &request, &inputs)?;
+    let mut failures: BTreeMap<String, String> = BTreeMap::new();
+    for failure in &report.failures {
+        failures
+            .entry(failure.subject.clone())
+            .or_insert_with(|| failure.message.clone());
+    }
+    // Each experiment's rows, in the trace's order (the subject's event order).
+    let mut read: BTreeMap<String, (Vec<QuantityTrajectory>, Vec<QuantityTrajectory>)> =
+        BTreeMap::new();
+    let mut seen: BTreeMap<String, std::collections::BTreeSet<u64>> = BTreeMap::new();
+    for row in &report.rows {
+        let Some((experiment, _)) = compiled.experiment_of(&row.subject) else {
+            continue;
+        };
+        if failures.contains_key(&row.subject) {
+            continue;
+        }
+        if !seen
+            .entry(experiment.id.clone())
+            .or_default()
+            .insert(row.time.to_bits())
+        {
+            continue;
+        }
+        let entry = read.entry(experiment.id.clone()).or_insert_with(|| {
+            let make = |ids: &[String]| {
+                ids.iter()
+                    .map(|id| QuantityTrajectory {
+                        id: id.clone(),
+                        unit: None,
+                        times: Vec::new(),
+                        values: Vec::new(),
+                    })
+                    .collect::<Vec<_>>()
+            };
+            (make(&states), make(&reactions))
+        });
+        let mut push = |set: &mut Vec<QuantityTrajectory>, prefix: &str| {
+            for quantity in set.iter_mut() {
+                let key = format!("{prefix}:{}", quantity.id);
+                let value = row.values.iter().find(|v| v.id.0 == key);
+                match value.map(|v| (v.status, v.value, v)) {
+                    Some((ValueStatus::Ok, Some(x), v)) => {
+                        if quantity.unit.is_none() {
+                            quantity.unit = v.unit.clone();
+                        }
+                        quantity.times.push(row.time);
+                        quantity.values.push(x);
+                    }
+                    other => {
+                        let reason = other
+                            .and_then(|(_, _, v)| v.reason.clone())
+                            .unwrap_or_else(|| "no value".into());
+                        failures.entry(row.subject.clone()).or_insert_with(|| {
+                            format!("{} at time {}: {reason}", quantity.id, row.time)
+                        });
+                    }
+                }
+            }
+        };
+        push(&mut entry.0, "state");
+        push(&mut entry.1, "flux");
+    }
+    for experiment in &mut trajectories.experiments {
+        let failed = compiled
+            .report
+            .experiments
+            .iter()
+            .find(|e| e.id == experiment.id)
+            .and_then(|e| e.subjects.iter().find_map(|s| failures.get(&s.subject)));
+        if let Some(reason) = failed {
+            experiment.trace_failure = Some(reason.clone());
+            continue;
+        }
+        if let Some((states, fluxes)) = read.remove(&experiment.id) {
+            experiment.states = states;
+            experiment.fluxes = fluxes;
+        }
+    }
+    Ok(())
 }

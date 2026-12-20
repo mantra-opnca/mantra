@@ -244,11 +244,32 @@
             "null"
           ]
         },
+        "fluxes": {
+          "description": "With `--fluxes`: every declared reaction's flux at the experiment's output times.",
+          "items": {
+            "$ref": "#/$defs/QuantityTrajectory"
+          },
+          "type": "array"
+        },
         "id": {
           "type": "string"
         },
         "split": {
           "$ref": "#/$defs/Split"
+        },
+        "states": {
+          "description": "With `--states`: every dynamic state's amount at the experiment's output times.",
+          "items": {
+            "$ref": "#/$defs/QuantityTrajectory"
+          },
+          "type": "array"
+        },
+        "trace_failure": {
+          "description": "Why the states or fluxes asked for could not be read, when one value could not: then none\nof them is written for the experiment.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -298,6 +319,43 @@
         "digests",
         "residual_scale",
         "records"
+      ],
+      "type": "object"
+    },
+    "QuantityTrajectory": {
+      "additionalProperties": false,
+      "description": "One state's amount or one reaction's flux over an experiment's output times (each distinct\noutput time once, read at the same place in the event order as the endpoints' values).",
+      "properties": {
+        "id": {
+          "description": "The state's or the reaction's id.",
+          "type": "string"
+        },
+        "times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "unit": {
+          "description": "The amount's unit, or the flux's (amount per time).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "times",
+        "values"
       ],
       "type": "object"
     },

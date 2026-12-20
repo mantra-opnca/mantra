@@ -57,6 +57,19 @@ pub struct EquilibriumCertificate {
     pub failure: Option<String>,
 }
 
+/// The component's dynamic states, in plan order: a `generic_ode`'s compartments without its
+/// output quadratures, or a kernel's compartments.
+pub(crate) fn state_names(plan: &mantra_model::ExecutableModelPlan) -> Vec<String> {
+    match &plan.kernel {
+        mantra_model::CompiledComponent::GenericOde(ode) => ode.compartments
+            [..ode.compartments.len() - ode.quadratures]
+            .iter()
+            .map(|c| c.0.clone())
+            .collect(),
+        kernel => kernel.compartment_names(),
+    }
+}
+
 /// The certificate of every equilibrated experiment, in protocol order, under `compiled.plan`'s
 /// values. The model is deterministic, so one replicate stands for the experiment.
 pub fn certificates(
@@ -66,14 +79,7 @@ pub fn certificates(
     threads: usize,
 ) -> Result<Vec<EquilibriumCertificate>> {
     let plan = &compiled.plan;
-    let states: Vec<String> = match &plan.kernel {
-        mantra_model::CompiledComponent::GenericOde(ode) => ode.compartments
-            [..ode.compartments.len() - ode.quadratures]
-            .iter()
-            .map(|c| c.0.clone())
-            .collect(),
-        kernel => kernel.compartment_names(),
-    };
+    let states = state_names(plan);
     let mut out = Vec::new();
     for experiment in &protocol.experiments {
         let InitialStatePolicy::Equilibrated(equilibration) = &experiment.initial_state else {

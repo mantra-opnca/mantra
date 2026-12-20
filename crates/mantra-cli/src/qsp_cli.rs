@@ -56,6 +56,13 @@ pub enum QspCommand {
         /// declared output time, to every requested output.
         #[arg(long)]
         grid: Option<usize>,
+        /// Add every dynamic state's amount at each experiment's output times.
+        #[arg(long)]
+        states: bool,
+        /// Add every declared reaction's flux at each experiment's output times; refused for a
+        /// model that declares no reactions (fluxes are never inferred from the derivatives).
+        #[arg(long)]
+        fluxes: bool,
         /// A `mantra.qsp-fit-result/v1alpha1` of this model, protocol, measurements and request.
         #[arg(long, requires_all = ["measurements", "request"])]
         fit: Option<PathBuf>,
@@ -249,6 +256,8 @@ pub(crate) fn run(
             model: model_path,
             protocol: protocol_path,
             grid,
+            states,
+            fluxes,
             fit: fit_path,
             measurements: measurements_path,
             request: request_path,
@@ -257,6 +266,7 @@ pub(crate) fn run(
             seed,
             output,
         } => {
+            let traces = qsp::trajectories::TraceSelection { states, fluxes };
             let policy = runtime.policy(
                 generic_ode_solver,
                 model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
@@ -291,13 +301,14 @@ pub(crate) fn run(
                         &fit,
                         grid,
                         band,
+                        traces,
                         &policy,
                     )
                     .map_err(anyhow::Error::msg)?
                 }
                 _ => {
                     let _phase = ctx.progress.phase("simulate");
-                    qsp::trajectories::simulate(&package, &protocol, grid, &policy)
+                    qsp::trajectories::simulate_with(&package, &protocol, grid, traces, &policy)
                         .map_err(anyhow::Error::msg)?
                 }
             };
