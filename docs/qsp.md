@@ -427,6 +427,11 @@ A command that takes no gradient (`qsp simulate`, a profile scored by value, a s
 candidates) is unchanged under either value. `crates/mantra-qsp/tests/fit.rs` fits the
 demonstrator under both realizations to the same optimum.
 
+A large network's implicit solves, the adjoint's included, may factor their Jacobian by sparse
+LU (`--generic-ode-linear-solver sparse`, or `auto`, which chooses it from the network's structure
+at 40 states or more). The default stays dense, which keeps every bit
+([`execution-contract.md`](execution-contract.md), "The sparse linear solver").
+
 ### `WeightedResidualCost`
 
 $$

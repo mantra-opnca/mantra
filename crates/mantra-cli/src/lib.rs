@@ -99,6 +99,15 @@ pub struct Cli {
     /// and tolerance flags apply only where the integrator runs.
     #[arg(long, global = true, value_name = "BACKEND")]
     generic_ode_backend: Option<String>,
+    /// The linear solver of a `generic_ode`'s implicit (`bdf`, `esdirk34`, `rodas4`) value-only and
+    /// first-order solves and of the checkpointed adjoint (issue #329, slice 5): `dense` (the
+    /// default, every result's bits as before), `sparse` (sparse LU over the Jacobian's detected
+    /// pattern: the same solve to the solver's tolerance, not the same bits), or `auto` (sparse
+    /// where the component has at least 40 states and its derivatives' structural pattern fills at
+    /// most 15% of the square, dense otherwise; decided from the structure, never from a solve).
+    /// Second- and higher-order solves keep their own solvers.
+    #[arg(long, global = true, value_name = "SOLVER")]
+    generic_ode_linear_solver: Option<String>,
     /// The margin, as a fraction of a comparison's sides (at least one), within which a
     /// model-event guard's decisive comparison is refused by name (issue #326): runtime policy,
     /// recorded in run bundles. Default `1e-6`. Must be positive and below `1e-2`.
@@ -943,6 +952,14 @@ fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolv
                 anyhow::anyhow!(
                     "--generic-ode-backend must be `auto`, `integrator` or `affine_split`, got \
 `{name}`"
+                )
+            })?,
+        },
+        linear_solver: match cli.generic_ode_linear_solver.as_deref() {
+            None => model::GenericOdeLinearSolver::Dense,
+            Some(name) => model::GenericOdeLinearSolver::from_name(name).ok_or_else(|| {
+                anyhow::anyhow!(
+                    "--generic-ode-linear-solver must be `dense`, `sparse` or `auto`, got `{name}`"
                 )
             })?,
         },
@@ -11047,6 +11064,10 @@ mod tests {
             message(&["--generic-ode-backend", "gpu"]),
             "--generic-ode-backend must be `auto`, `integrator` or `affine_split`, got `gpu`"
         );
+        assert_eq!(
+            message(&["--generic-ode-linear-solver", "klu"]),
+            "--generic-ode-linear-solver must be `dense`, `sparse` or `auto`, got `klu`"
+        );
         // A tolerance outside its documented range is refused, not clamped.
         assert!(!message(&["--generic-ode-rtol", "0.5"]).is_empty());
         assert!(!message(&["--generic-ode-atol", "0"]).is_empty());
@@ -11099,6 +11120,15 @@ mod tests {
         assert_eq!(policy.backend, model::GenericOdeBackendChoice::Integrator);
         let explicit_auto = solver_policy(&["--generic-ode-backend", "auto"]).unwrap();
         assert_eq!(explicit_auto.backend, model::GenericOdeBackendChoice::Auto);
+        assert_eq!(policy.linear_solver, model::GenericOdeLinearSolver::Dense);
+        for (name, choice) in [
+            ("dense", model::GenericOdeLinearSolver::Dense),
+            ("sparse", model::GenericOdeLinearSolver::Sparse),
+            ("auto", model::GenericOdeLinearSolver::Auto),
+        ] {
+            let policy = solver_policy(&["--generic-ode-linear-solver", name]).unwrap();
+            assert_eq!(policy.linear_solver, choice);
+        }
     }
 
     #[test]

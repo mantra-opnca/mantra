@@ -110,6 +110,40 @@ type M = NalgebraMat<f64>;
 type LS = NalgebraLU<f64>;
 type V = NalgebraVec<f64>;
 
+/// The matrix, vector and linear solver an implicit value-only or first-order solve runs on
+/// (issue #329, slice 5; `GenericOdeSolverPolicy::linear_solver`): [`DenseAlgebra`] (the default,
+/// `M`/`V`/`LS` above) or [`SparseAlgebra`], diffsol's faer sparse LU over the pattern its builder
+/// detects by probing the Jacobian-vector product. The same solve to the solver's tolerance.
+pub(crate) trait OdeAlgebra: 'static {
+    type M: diffsol::Matrix<T = f64, V = Self::V, C = Self::C> + diffsol::DefaultSolver;
+    type V: diffsol::Vector<T = f64, C = Self::C>
+        + diffsol::DefaultDenseMatrix
+        + std::ops::Index<usize, Output = f64>
+        + std::ops::IndexMut<usize, Output = f64>;
+    type C: diffsol::Context + Copy;
+    type LS: diffsol::LinearSolver<Self::M>;
+}
+
+/// Dense LU of the dense Jacobian: the default, and every result's bits before slice 5.
+pub(crate) struct DenseAlgebra;
+
+impl OdeAlgebra for DenseAlgebra {
+    type M = M;
+    type V = V;
+    type C = diffsol::NalgebraContext;
+    type LS = LS;
+}
+
+/// Sparse LU of the Jacobian over its detected pattern (issue #329, slice 5).
+pub(crate) struct SparseAlgebra;
+
+impl OdeAlgebra for SparseAlgebra {
+    type M = FaerSparseMat<f64>;
+    type V = FaerVec<f64>;
+    type C = diffsol::FaerContext;
+    type LS = FaerSparseLU<f64>;
+}
+
 /// Issue #130 Phase 1: drop-in replacement for `LS` at the augmented (second-order/directional)
 /// Newton solve sites, exploiting the shared-diagonal-block structure documented on
 /// `solve_ode_segment_second_order`. See `crate::shared_block_solver`'s module doc comment.
@@ -1561,25 +1595,32 @@ outputs read from the state"
 /// starts from the forward pass's last step, the step diffsol assigns before its estimate, which
 /// lies within the solve; everywhere else the estimate is diffsol's, bit for bit.
 #[allow(clippy::type_complexity)]
-fn bdf_adjoint_solver<'a, Eqn, S>(
+fn bdf_adjoint_solver<'a, A: OdeAlgebra, Eqn, S>(
     problem: &'a OdeSolverProblem<Eqn>,
     checkpointer: diffsol::CheckpointingPath<Eqn, S::State>,
     forward: S,
     nout: usize,
 ) -> std::result::Result<
-    diffsol::Bdf<'a, Eqn, LS, M, diffsol::AdjointEquations<'a, Eqn, S>>,
+    diffsol::Bdf<
+        'a,
+        Eqn,
+        A::LS,
+        <A::V as diffsol::DefaultDenseMatrix>::M,
+        diffsol::AdjointEquations<'a, Eqn, S>,
+    >,
     diffsol::DiffsolError,
 >
 where
-    Eqn: diffsol::OdeEquationsImplicitAdjoint<T = f64, V = V, M = M, C = diffsol::NalgebraContext>
-        + 'a,
+    Eqn: diffsol::OdeEquationsImplicitAdjoint<T = f64, V = A::V, M = A::M, C = A::C> + 'a,
     S: OdeSolverMethod<'a, Eqn>,
+    for<'b> &'b A::V: diffsol::VectorRef<A::V>,
+    for<'b> &'b A::M: diffsol_la::matrix::MatrixRef<A::M>,
 {
     use diffsol::OdeSolverState;
     let mut augmented = problem.adjoint_equations(checkpointer, Some(forward), Some(nout));
     let last_h = augmented.last_h();
     let t = augmented.last_t();
-    let mut newton = diffsol::NewtonNonlinearSolver::new(LS::default(), diffsol::NoLineSearch);
+    let mut newton = diffsol::NewtonNonlinearSolver::new(A::LS::default(), diffsol::NoLineSearch);
     let mut state =
         diffsol::BdfState::new_without_initialise_augmented_at(problem, &mut augmented, t)?;
     *state.as_mut().t = t;
@@ -1613,7 +1654,7 @@ where
             .as_mut()
             .set_step_size(h, &problem.atol, problem.rtol, &augmented, 1);
     }
-    problem.bdf_solver_adjoint_from_state::<LS, _>(state, augmented)
+    problem.bdf_solver_adjoint_from_state::<A::LS, _>(state, augmented)
 }
 
 /// Hands one solve's diffsol-side counters to [`crate::telemetry`], whether it finished or failed
@@ -2158,6 +2199,8 @@ fn rodas4_jet_unimplemented_order() -> MantraError {
 pub(crate) struct Integration {
     pub(crate) tolerances: GenericOdeTolerances,
     pub(crate) affine_split: bool,
+    /// The implicit value-only and first-order solves' linear solver (issue #329, slice 5).
+    pub(crate) linear_solver: mantra_model::GenericOdeLinearSolver,
 }
 
 impl std::ops::Deref for Integration {
@@ -2194,7 +2237,23 @@ order (`--generic-ode-solver-value-only`, `-first-order`, `-second-order`, `-hig
         Ok(Self {
             tolerances: solver.tolerances,
             affine_split,
+            linear_solver: solver.linear_solver,
         })
+    }
+
+    /// Whether an implicit solve of `ode` by `method` runs on sparse LU: never for an explicit
+    /// stepper, which solves no linear system, so its bits never move.
+    pub(crate) fn sparse(
+        &self,
+        ode: &CompiledOdeComponent,
+        method: GenericOdeSolverMethod,
+    ) -> bool {
+        matches!(
+            method,
+            GenericOdeSolverMethod::Bdf
+                | GenericOdeSolverMethod::Esdirk34
+                | GenericOdeSolverMethod::Rodas4
+        ) && ode.solves_sparse(self.linear_solver)
     }
 }
 
@@ -2259,6 +2318,53 @@ fn solve_ode_segment(
     tolerances: Integration,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeState> {
+    if tolerances.sparse(ode, method) {
+        solve_ode_segment_in::<SparseAlgebra>(
+            ode,
+            plan,
+            state,
+            target,
+            fixed,
+            random,
+            coordinate_of,
+            method,
+            tolerances,
+            smooth,
+        )
+    } else {
+        solve_ode_segment_in::<DenseAlgebra>(
+            ode,
+            plan,
+            state,
+            target,
+            fixed,
+            random,
+            coordinate_of,
+            method,
+            tolerances,
+            smooth,
+        )
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn solve_ode_segment_in<A: OdeAlgebra>(
+    ode: &CompiledOdeComponent,
+    plan: &Rc<ExecutableModelPlan>,
+    state: &OdeState,
+    target: f64,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    coordinate_of: &BTreeMap<SemanticId, usize>,
+    method: GenericOdeSolverMethod,
+    tolerances: Integration,
+    smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+) -> Result<OdeState>
+where
+    for<'b> &'b A::V: diffsol::VectorRef<A::V>,
+    for<'b> &'b A::M: diffsol_la::matrix::MatrixRef<A::M>,
+    for<'b> A::M: std::ops::Add<&'b A::M, Output = A::M>,
+{
     let reads_time = rhs_reads_time(ode, smooth);
     if method == GenericOdeSolverMethod::Auto {
         return solve_with_auto_fallback(method, |m| {
@@ -2395,7 +2501,7 @@ fn solve_ode_segment(
         smooth,
         0,
     ));
-    let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
+    let rhs = move |x: &A::V, _p: &A::V, t: f64, y: &mut A::V| {
         let forcing_at = |time: f64| {
             sum_transit_forcing(
                 &rhs_transit_values,
@@ -2516,7 +2622,7 @@ fn solve_ode_segment(
         smooth,
         1,
     ));
-    let jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
+    let jac = move |x: &A::V, _p: &A::V, t: f64, v: &A::V, y: &mut A::V| {
         if let Some(columns) = &jac_columns {
             if columns.try_jvp(x, v, y) {
                 return;
@@ -2629,7 +2735,7 @@ fn solve_ode_segment(
             })
             .flatten(),
     );
-    let sens = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
+    let sens = move |x: &A::V, _p: &A::V, t: f64, v: &A::V, y: &mut A::V| {
         telemetry::record_native_sens_closure_call();
         if let Some(columns) = &sens_columns {
             if columns.try_column(x, v, y) {
@@ -2756,13 +2862,13 @@ fn solve_ode_segment(
     };
 
     let y0_for_init = y0.clone();
-    let init = move |_p: &V, _t: f64, y: &mut V| {
+    let init = move |_p: &A::V, _t: f64, y: &mut A::V| {
         for (i, value) in y0_for_init.iter().enumerate() {
             y[i] = *value;
         }
     };
     let dy0_dp_for_init = dy0_dp.clone();
-    let init_sens = move |_p: &V, _t: f64, v: &V, y: &mut V| {
+    let init_sens = move |_p: &A::V, _t: f64, v: &A::V, y: &mut A::V| {
         for i in 0..n {
             y[i] = dy0_dp_for_init
                 .iter()
@@ -2779,7 +2885,7 @@ fn solve_ode_segment(
     let p = vec![0.0; dimension];
 
     let construction_started = std::time::Instant::now();
-    let mut problem = OdeBuilder::<M>::new()
+    let mut problem = OdeBuilder::<A::M>::new()
         .p(p)
         .rtol(rtol)
         .atol(tolerances.atol_for_states(&ode.compartments)?)
@@ -2794,7 +2900,9 @@ fn solve_ode_segment(
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
     generic_ode_solver_options(&mut problem, method, tolerances.step_budget);
 
-    let build_compartments = |y_mat: &M, sens_mats: &[M]| -> Vec<ForwardValue> {
+    let build_compartments = |y_mat: &<A::V as diffsol::DefaultDenseMatrix>::M,
+                              sens_mats: &[<A::V as diffsol::DefaultDenseMatrix>::M]|
+     -> Vec<ForwardValue> {
         crate::step_trace::record_output_state(state.time + dt, n, |i| y_mat.get_index(i, 0));
         (0..n)
             .map(|i| {
@@ -2812,7 +2920,7 @@ fn solve_ode_segment(
     let compartments = match method {
         GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
         GenericOdeSolverMethod::Bdf => {
-            let mut solver = problem.bdf_sens::<LS>().map_err(|e| {
+            let mut solver = problem.bdf_sens::<A::LS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -2834,7 +2942,7 @@ fn solve_ode_segment(
             build_compartments(&y_mat, &sens_mats)
         }
         GenericOdeSolverMethod::Esdirk34 => {
-            let mut solver = problem.esdirk34_sens::<LS>().map_err(|e| {
+            let mut solver = problem.esdirk34_sens::<A::LS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -2919,7 +3027,7 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
             // The stepper hands this closure absolute time (issue #303): the event time and any
             // smooth covariate are read there, as every other method's closures read them.
             let aug_smooth = smooth.clone();
-            let rhs_aug = move |x: &V, _p: &V, t: f64, y: &mut V| {
+            let rhs_aug = move |x: &A::V, _p: &A::V, t: f64, y: &mut A::V| {
                 let state_map: BTreeMap<SemanticId, ForwardValue> = aug_compartments
                     .iter()
                     .enumerate()
@@ -2966,18 +3074,18 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
             // (see that function's doc comment) — this identity JVP only satisfies
             // `rhs_implicit`'s type signature and gives diffsol's own sparsity auto-detection a
             // well-defined (if unused) answer during `.build()`.
-            let jac_aug = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+            let jac_aug = move |_x: &A::V, _p: &A::V, _t: f64, v: &A::V, y: &mut A::V| {
                 for i in 0..augmented_len {
                     y[i] = v[i];
                 }
             };
             let y0_packed_for_init = y0_packed.clone();
-            let init_aug = move |_p: &V, _t: f64, y: &mut V| {
+            let init_aug = move |_p: &A::V, _t: f64, y: &mut A::V| {
                 for (i, value) in y0_packed_for_init.iter().enumerate() {
                     y[i] = *value;
                 }
             };
-            let aug_problem = OdeBuilder::<M>::new()
+            let aug_problem = OdeBuilder::<A::M>::new()
                 .rtol(rtol)
                 .atol(tolerances.atol_for_packed_states(&ode.compartments, chunk_len, 1.0)?)
                 .rhs_implicit(rhs_aug, jac_aug)
@@ -2988,11 +3096,11 @@ forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
                 })?;
             let rhs_op = aug_problem.eqn().rhs();
             let ctx = *rhs_op.context();
-            let mut y0_v = V::zeros(augmented_len, ctx);
+            let mut y0_v = A::V::zeros(augmented_len, ctx);
             for (i, value) in y0_packed.iter().enumerate() {
                 y0_v.set_index(i, *value);
             }
-            let results = crate::rodas4::drive_rodas4_run::<_, LS>(
+            let results = crate::rodas4::drive_rodas4_run::<_, A::LS>(
                 &rhs_op,
                 augmented_len,
                 y0_v,
@@ -3092,6 +3200,50 @@ fn solve_ode_run(
     method: GenericOdeSolverMethod,
     tolerances: Integration,
 ) -> Result<Vec<OdeState>> {
+    if tolerances.sparse(ode, method) {
+        solve_ode_run_in::<SparseAlgebra>(
+            ode,
+            plan,
+            state,
+            targets,
+            fixed,
+            random,
+            coordinate_of,
+            method,
+            tolerances,
+        )
+    } else {
+        solve_ode_run_in::<DenseAlgebra>(
+            ode,
+            plan,
+            state,
+            targets,
+            fixed,
+            random,
+            coordinate_of,
+            method,
+            tolerances,
+        )
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn solve_ode_run_in<A: OdeAlgebra>(
+    ode: &CompiledOdeComponent,
+    plan: &Rc<ExecutableModelPlan>,
+    state: &OdeState,
+    targets: &[f64],
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    coordinate_of: &BTreeMap<SemanticId, usize>,
+    method: GenericOdeSolverMethod,
+    tolerances: Integration,
+) -> Result<Vec<OdeState>>
+where
+    for<'b> &'b A::V: diffsol::VectorRef<A::V>,
+    for<'b> &'b A::M: diffsol_la::matrix::MatrixRef<A::M>,
+    for<'b> A::M: std::ops::Add<&'b A::M, Output = A::M>,
+{
     if method == GenericOdeSolverMethod::Auto {
         return solve_with_auto_fallback(method, |m| {
             solve_ode_run(
@@ -3219,7 +3371,7 @@ fn solve_ode_run(
         &BTreeMap::new(),
         0,
     ));
-    let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
+    let rhs = move |x: &A::V, _p: &A::V, t: f64, y: &mut A::V| {
         let mut leaves = rhs_leaves.borrow_mut();
         let mut state_map = rhs_state.borrow_mut();
         let mut scratch = rhs_scratch.borrow_mut();
@@ -3283,7 +3435,7 @@ fn solve_ode_run(
         &BTreeMap::new(),
         1,
     ));
-    let jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
+    let jac = move |x: &A::V, _p: &A::V, t: f64, v: &A::V, y: &mut A::V| {
         if jac_columns.try_jvp(x, v, y) {
             return;
         }
@@ -3353,7 +3505,7 @@ fn solve_ode_run(
             .collect(),
     );
     let sens_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
-    let sens = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+    let sens = move |x: &A::V, _p: &A::V, _t: f64, v: &A::V, y: &mut A::V| {
         telemetry::record_native_sens_closure_call();
         if sens_columns.try_column(x, v, y) {
             return;
@@ -3404,13 +3556,13 @@ fn solve_ode_run(
     };
 
     let y0_for_init = y0.clone();
-    let init = move |_p: &V, _t: f64, y: &mut V| {
+    let init = move |_p: &A::V, _t: f64, y: &mut A::V| {
         for (i, value) in y0_for_init.iter().enumerate() {
             y[i] = *value;
         }
     };
     let dy0_dp_for_init = dy0_dp.clone();
-    let init_sens = move |_p: &V, _t: f64, v: &V, y: &mut V| {
+    let init_sens = move |_p: &A::V, _t: f64, v: &A::V, y: &mut A::V| {
         for i in 0..n {
             y[i] = dy0_dp_for_init
                 .iter()
@@ -3424,7 +3576,7 @@ fn solve_ode_run(
     let p = vec![0.0; dimension];
 
     let construction_started = std::time::Instant::now();
-    let mut problem = OdeBuilder::<M>::new()
+    let mut problem = OdeBuilder::<A::M>::new()
         .p(p)
         .rtol(rtol)
         .atol(tolerances.atol_for_states(&ode.compartments)?)
@@ -3450,7 +3602,9 @@ fn solve_ode_run(
     }
 
     let dts: Vec<f64> = targets[next_idx..].iter().map(|&t| t - base_time).collect();
-    let build_states = |y_mat: &M, sens_mats: &[M]| -> Vec<OdeState> {
+    let build_states = |y_mat: &<A::V as diffsol::DefaultDenseMatrix>::M,
+                        sens_mats: &[<A::V as diffsol::DefaultDenseMatrix>::M]|
+     -> Vec<OdeState> {
         dts.iter()
             .enumerate()
             .map(|(col, &dt)| {
@@ -3481,7 +3635,7 @@ fn solve_ode_run(
     let extra = match method {
         GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
         GenericOdeSolverMethod::Bdf => {
-            let mut solver = problem.bdf_sens::<LS>().map_err(|e| {
+            let mut solver = problem.bdf_sens::<A::LS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -3498,7 +3652,7 @@ fn solve_ode_run(
             build_states(&y_mat, &sens_mats)
         }
         GenericOdeSolverMethod::Esdirk34 => {
-            let mut solver = problem.esdirk34_sens::<LS>().map_err(|e| {
+            let mut solver = problem.esdirk34_sens::<A::LS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -3550,7 +3704,7 @@ fn solve_ode_run(
             let aug_random = random.clone();
             let rhs_aug_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
             let rhs_infusion_rates = infusion_rates.clone();
-            let rhs_aug = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+            let rhs_aug = move |x: &A::V, _p: &A::V, _t: f64, y: &mut A::V| {
                 let state_map: BTreeMap<SemanticId, ForwardValue> = aug_compartments
                     .iter()
                     .enumerate()
@@ -3585,18 +3739,18 @@ fn solve_ode_run(
                     }
                 }
             };
-            let jac_aug = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+            let jac_aug = move |_x: &A::V, _p: &A::V, _t: f64, v: &A::V, y: &mut A::V| {
                 for i in 0..augmented_len {
                     y[i] = v[i];
                 }
             };
             let y0_packed_for_init = y0_packed.clone();
-            let init_aug = move |_p: &V, _t: f64, y: &mut V| {
+            let init_aug = move |_p: &A::V, _t: f64, y: &mut A::V| {
                 for (i, value) in y0_packed_for_init.iter().enumerate() {
                     y[i] = *value;
                 }
             };
-            let aug_problem = OdeBuilder::<M>::new()
+            let aug_problem = OdeBuilder::<A::M>::new()
                 .rtol(rtol)
                 .atol(tolerances.atol_for_packed_states(&ode.compartments, chunk_len, 1.0)?)
                 .rhs_implicit(rhs_aug, jac_aug)
@@ -3607,12 +3761,12 @@ fn solve_ode_run(
                 })?;
             let rhs_op = aug_problem.eqn().rhs();
             let ctx = *rhs_op.context();
-            let mut y0_v = V::zeros(augmented_len, ctx);
+            let mut y0_v = A::V::zeros(augmented_len, ctx);
             for (i, value) in y0_packed.iter().enumerate() {
                 y0_v.set_index(i, *value);
             }
             let abs_targets: Vec<f64> = dts.iter().map(|&dt| base_time + dt).collect();
-            let raw = crate::rodas4::drive_rodas4_run::<_, LS>(
+            let raw = crate::rodas4::drive_rodas4_run::<_, A::LS>(
                 &rhs_op,
                 augmented_len,
                 y0_v,
@@ -3714,7 +3868,7 @@ fn solve_ode_run(
 /// [`solve_ode_segment_output_integral`] (issue #64 stage 4) so the integrated output can never be
 /// computed against a different vector field than the state it accompanies.
 #[allow(clippy::type_complexity)]
-fn value_only_segment_system(
+fn value_only_segment_system<A: OdeAlgebra>(
     ode: &CompiledOdeComponent,
     plan: &Rc<ExecutableModelPlan>,
     state: &OdeState,
@@ -3724,10 +3878,15 @@ fn value_only_segment_system(
     // What the closures add to the solver's time to read absolute time (`closure_time_base`).
     time_base: f64,
 ) -> Result<(
-    impl Fn(&V, &V, f64, &mut V),
-    impl Fn(&V, &V, f64, &V, &mut V),
+    impl Fn(&A::V, &A::V, f64, &mut A::V),
+    impl Fn(&A::V, &A::V, f64, &A::V, &mut A::V),
     Vec<f64>,
-)> {
+)>
+where
+    for<'b> &'b A::V: diffsol::VectorRef<A::V>,
+    for<'b> &'b A::M: diffsol_la::matrix::MatrixRef<A::M>,
+    for<'b> A::M: std::ops::Add<&'b A::M, Output = A::M>,
+{
     let n = ode.compartments.len();
     let transit_index = transit_target_index(ode);
 
@@ -3780,7 +3939,7 @@ fn value_only_segment_system(
         smooth,
         0,
     ));
-    let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
+    let rhs = move |x: &A::V, _p: &A::V, t: f64, y: &mut A::V| {
         let mut leaves = rhs_leaves.borrow_mut();
         let mut state_map = rhs_state.borrow_mut();
         let mut scratch = rhs_scratch.borrow_mut();
@@ -3851,7 +4010,7 @@ fn value_only_segment_system(
         smooth,
         1,
     ));
-    let jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
+    let jac = move |x: &A::V, _p: &A::V, t: f64, v: &A::V, y: &mut A::V| {
         let mut leaves = jac_leaves.borrow_mut();
         let mut state_map = jac_state.borrow_mut();
         let mut scratch = jac_scratch.borrow_mut();
@@ -3919,8 +4078,37 @@ fn solve_ode_segment_value_only(
     method: GenericOdeSolverMethod,
     tolerances: Integration,
     smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
-    mut watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
+    watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<OdeState> {
+    if tolerances.sparse(ode, method) {
+        solve_ode_segment_value_only_in::<SparseAlgebra>(
+            ode, plan, state, target, fixed, random, method, tolerances, smooth, watch,
+        )
+    } else {
+        solve_ode_segment_value_only_in::<DenseAlgebra>(
+            ode, plan, state, target, fixed, random, method, tolerances, smooth, watch,
+        )
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn solve_ode_segment_value_only_in<A: OdeAlgebra>(
+    ode: &CompiledOdeComponent,
+    plan: &Rc<ExecutableModelPlan>,
+    state: &OdeState,
+    target: f64,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    method: GenericOdeSolverMethod,
+    tolerances: Integration,
+    smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    mut watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
+) -> Result<OdeState>
+where
+    for<'b> &'b A::V: diffsol::VectorRef<A::V>,
+    for<'b> &'b A::M: diffsol_la::matrix::MatrixRef<A::M>,
+    for<'b> A::M: std::ops::Add<&'b A::M, Output = A::M>,
+{
     let reads_time = rhs_reads_time(ode, smooth);
     if method == GenericOdeSolverMethod::Auto {
         return solve_with_auto_fallback(method, |m| {
@@ -3969,7 +4157,7 @@ fn solve_ode_segment_value_only(
         let values: Vec<f64> = state.compartments.iter().map(|c| c.value).collect();
         watch.begin(state.time, &values);
     }
-    let (rhs, jac, y0) = value_only_segment_system(
+    let (rhs, jac, y0) = value_only_segment_system::<A>(
         ode,
         plan,
         state,
@@ -3980,7 +4168,7 @@ fn solve_ode_segment_value_only(
     )?;
 
     let y0_for_init = y0.clone();
-    let init = move |_p: &V, _t: f64, y: &mut V| {
+    let init = move |_p: &A::V, _t: f64, y: &mut A::V| {
         for (i, value) in y0_for_init.iter().enumerate() {
             y[i] = *value;
         }
@@ -3993,14 +4181,14 @@ fn solve_ode_segment_value_only(
         .values()
         .next()
         .map_or(0, |value| value.derivatives.len());
-    let extract = |y: &V| -> Vec<ForwardValue> {
+    let extract = |y: &A::V| -> Vec<ForwardValue> {
         (0..n)
             .map(|i| ForwardValue::constant(y[i], dimension))
             .collect()
     };
 
     let construction_started = std::time::Instant::now();
-    let mut problem = OdeBuilder::<M>::new()
+    let mut problem = OdeBuilder::<A::M>::new()
         .rtol(rtol)
         .atol(tolerances.atol_for_states(&ode.compartments)?)
         .rhs_implicit(rhs, jac)
@@ -4012,7 +4200,7 @@ fn solve_ode_segment_value_only(
     let compartments = match method {
         GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
         GenericOdeSolverMethod::Bdf => {
-            let mut solver = problem.bdf::<LS>().map_err(|e| {
+            let mut solver = problem.bdf::<A::LS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -4036,7 +4224,7 @@ fn solve_ode_segment_value_only(
             extract(&*solver.solution()?)
         }
         GenericOdeSolverMethod::Esdirk34 => {
-            let mut solver = problem.esdirk34::<LS>().map_err(|e| {
+            let mut solver = problem.esdirk34::<A::LS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -4086,11 +4274,11 @@ fn solve_ode_segment_value_only(
         GenericOdeSolverMethod::Rodas4 => {
             let rhs_op = problem.eqn().rhs();
             let ctx = *rhs_op.context();
-            let mut y0_v = V::zeros(n, ctx);
+            let mut y0_v = A::V::zeros(n, ctx);
             for (i, value) in y0.iter().enumerate() {
                 y0_v.set_index(i, *value);
             }
-            let results = crate::rodas4::drive_rodas4_run_watched::<_, LS>(
+            let results = crate::rodas4::drive_rodas4_run_watched::<_, A::LS>(
                 &rhs_op,
                 n,
                 y0_v,
@@ -4190,6 +4378,39 @@ fn solve_ode_segment_output_integral(
     out_atol: f64,
     out_rtol: f64,
 ) -> Result<(OdeState, f64)> {
+    if tolerances.sparse(ode, method) {
+        solve_ode_segment_output_integral_in::<SparseAlgebra>(
+            ode, plan, state, target, fixed, random, method, tolerances, smooth, readout, out_atol,
+            out_rtol,
+        )
+    } else {
+        solve_ode_segment_output_integral_in::<DenseAlgebra>(
+            ode, plan, state, target, fixed, random, method, tolerances, smooth, readout, out_atol,
+            out_rtol,
+        )
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn solve_ode_segment_output_integral_in<A: OdeAlgebra>(
+    ode: &CompiledOdeComponent,
+    plan: &Rc<ExecutableModelPlan>,
+    state: &OdeState,
+    target: f64,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    method: GenericOdeSolverMethod,
+    tolerances: Integration,
+    smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    readout: IntegralReadout,
+    out_atol: f64,
+    out_rtol: f64,
+) -> Result<(OdeState, f64)>
+where
+    for<'b> &'b A::V: diffsol::VectorRef<A::V>,
+    for<'b> &'b A::M: diffsol_la::matrix::MatrixRef<A::M>,
+    for<'b> A::M: std::ops::Add<&'b A::M, Output = A::M>,
+{
     let reads_time = rhs_reads_time(ode, smooth);
     let dt = target - state.time;
     if dt < 0.0 {
@@ -4228,8 +4449,8 @@ fn solve_ode_segment_output_integral(
         ));
     }
     let (rhs, jac, y0) =
-        value_only_segment_system(ode, plan, state, fixed, random, smooth, state.time)?;
-    let init = move |_p: &V, _t: f64, y: &mut V| {
+        value_only_segment_system::<A>(ode, plan, state, fixed, random, smooth, state.time)?;
+    let init = move |_p: &A::V, _t: f64, y: &mut A::V| {
         for (i, value) in y0.iter().enumerate() {
             y[i] = *value;
         }
@@ -4249,7 +4470,7 @@ fn solve_ode_segment_output_integral(
         let leaves = RefCell::new(state_leaf_template(&ids, width));
         let smooth = smooth.clone();
         let segment_start = state.time;
-        move |output: usize, x: &V, tangent: Option<&V>, t: f64| -> f64 {
+        move |output: usize, x: &A::V, tangent: Option<&A::V>, t: f64| -> f64 {
             let mut leaves = leaves.borrow_mut();
             for (i, id) in ids.iter().enumerate() {
                 set_state_leaf(&mut leaves, id, x[i], tangent.map(|v| v[i]));
@@ -4273,13 +4494,13 @@ fn solve_ode_segment_output_integral(
     };
     let output_value = output_reader(0);
     let output_derivative = output_reader(1);
-    let out = move |x: &V, _p: &V, t: f64, y: &mut V| {
+    let out = move |x: &A::V, _p: &A::V, t: f64, y: &mut A::V| {
         y[0] = match readout {
             IntegralReadout::Compartment(compartment) => x[compartment],
             IntegralReadout::Output(output) => output_value(output, x, None, t),
         };
     };
-    let out_jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
+    let out_jac = move |x: &A::V, _p: &A::V, t: f64, v: &A::V, y: &mut A::V| {
         y[0] = match readout {
             IntegralReadout::Compartment(compartment) => v[compartment],
             IntegralReadout::Output(output) => output_derivative(output, x, Some(v), t),
@@ -4289,14 +4510,14 @@ fn solve_ode_segment_output_integral(
         .values()
         .next()
         .map_or(0, |value| value.derivatives.len());
-    let extract = |y: &V| -> Vec<ForwardValue> {
+    let extract = |y: &A::V| -> Vec<ForwardValue> {
         (0..n)
             .map(|i| ForwardValue::constant(y[i], dimension))
             .collect()
     };
 
     // Same state tolerances as `solve_ode_segment_value_only`.
-    let mut problem = OdeBuilder::<M>::new()
+    let mut problem = OdeBuilder::<A::M>::new()
         .rtol(tolerances.rtol)
         .atol(tolerances.atol_for_states(&ode.compartments)?)
         .rhs_implicit(rhs, jac)
@@ -4326,8 +4547,8 @@ fn solve_ode_segment_output_integral(
     }
     let (compartments, integral) = match method {
         GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
-        GenericOdeSolverMethod::Bdf => drive!(problem.bdf::<LS>()),
-        GenericOdeSolverMethod::Esdirk34 => drive!(problem.esdirk34::<LS>()),
+        GenericOdeSolverMethod::Bdf => drive!(problem.bdf::<A::LS>()),
+        GenericOdeSolverMethod::Esdirk34 => drive!(problem.esdirk34::<A::LS>()),
         GenericOdeSolverMethod::Tsit45 => drive!(problem.tsit45()),
         GenericOdeSolverMethod::Rodas4
         | GenericOdeSolverMethod::Rodas4Jet
@@ -4378,8 +4599,36 @@ fn solve_ode_run_value_only(
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
     tolerances: Integration,
-    mut watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
+    watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<Vec<OdeState>> {
+    if tolerances.sparse(ode, method) {
+        solve_ode_run_value_only_in::<SparseAlgebra>(
+            ode, plan, state, targets, fixed, random, method, tolerances, watch,
+        )
+    } else {
+        solve_ode_run_value_only_in::<DenseAlgebra>(
+            ode, plan, state, targets, fixed, random, method, tolerances, watch,
+        )
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn solve_ode_run_value_only_in<A: OdeAlgebra>(
+    ode: &CompiledOdeComponent,
+    plan: &Rc<ExecutableModelPlan>,
+    state: &OdeState,
+    targets: &[f64],
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    method: GenericOdeSolverMethod,
+    tolerances: Integration,
+    mut watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
+) -> Result<Vec<OdeState>>
+where
+    for<'b> &'b A::V: diffsol::VectorRef<A::V>,
+    for<'b> &'b A::M: diffsol_la::matrix::MatrixRef<A::M>,
+    for<'b> A::M: std::ops::Add<&'b A::M, Output = A::M>,
+{
     if method == GenericOdeSolverMethod::Auto {
         return solve_with_auto_fallback(method, |m| {
             solve_ode_run_value_only(
@@ -4477,7 +4726,7 @@ fn solve_ode_run_value_only(
         &BTreeMap::new(),
         0,
     ));
-    let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
+    let rhs = move |x: &A::V, _p: &A::V, t: f64, y: &mut A::V| {
         let mut leaves = rhs_leaves.borrow_mut();
         let mut state_map = rhs_state.borrow_mut();
         let mut scratch = rhs_scratch.borrow_mut();
@@ -4527,7 +4776,7 @@ fn solve_ode_run_value_only(
         &BTreeMap::new(),
         1,
     ));
-    let jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
+    let jac = move |x: &A::V, _p: &A::V, t: f64, v: &A::V, y: &mut A::V| {
         let mut leaves = jac_leaves.borrow_mut();
         let mut state_map = jac_state.borrow_mut();
         let mut scratch = jac_scratch.borrow_mut();
@@ -4555,7 +4804,7 @@ fn solve_ode_run_value_only(
     };
 
     let y0_for_init = y0.clone();
-    let init = move |_p: &V, _t: f64, y: &mut V| {
+    let init = move |_p: &A::V, _t: f64, y: &mut A::V| {
         for (i, value) in y0_for_init.iter().enumerate() {
             y[i] = *value;
         }
@@ -4568,7 +4817,7 @@ fn solve_ode_run_value_only(
         .values()
         .next()
         .map_or(0, |value| value.derivatives.len());
-    let extract = |y: &V, time: f64| -> OdeState {
+    let extract = |y: &A::V, time: f64| -> OdeState {
         let compartments = (0..n)
             .map(|i| ForwardValue::constant(y[i], dimension))
             .collect();
@@ -4592,7 +4841,7 @@ fn solve_ode_run_value_only(
     let remaining_targets = &targets[next_idx..];
 
     let construction_started = std::time::Instant::now();
-    let mut problem = OdeBuilder::<M>::new()
+    let mut problem = OdeBuilder::<A::M>::new()
         .rtol(rtol)
         .atol(tolerances.atol_for_states(&ode.compartments)?)
         .rhs_implicit(rhs, jac)
@@ -4604,7 +4853,7 @@ fn solve_ode_run_value_only(
     match method {
         GenericOdeSolverMethod::Auto => return Err(auto_method_unsupported()),
         GenericOdeSolverMethod::Bdf => {
-            let mut solver = problem.bdf::<LS>().map_err(|e| {
+            let mut solver = problem.bdf::<A::LS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -4628,7 +4877,7 @@ fn solve_ode_run_value_only(
             )?);
         }
         GenericOdeSolverMethod::Esdirk34 => {
-            let mut solver = problem.esdirk34::<LS>().map_err(|e| {
+            let mut solver = problem.esdirk34::<A::LS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -4678,11 +4927,11 @@ fn solve_ode_run_value_only(
         GenericOdeSolverMethod::Rodas4 => {
             let rhs_op = problem.eqn().rhs();
             let ctx = *rhs_op.context();
-            let mut y0_v = V::zeros(n, ctx);
+            let mut y0_v = A::V::zeros(n, ctx);
             for (i, value) in y0.iter().enumerate() {
                 y0_v.set_index(i, *value);
             }
-            let raw = crate::rodas4::drive_rodas4_run_watched::<_, LS>(
+            let raw = crate::rodas4::drive_rodas4_run_watched::<_, A::LS>(
                 &rhs_op,
                 n,
                 y0_v,
@@ -4995,7 +5244,7 @@ trait SensPass {
     fn run(
         &self,
         plan: &ExecutableModelPlan,
-        x: &V,
+        x: &[f64],
         n: usize,
         d: usize,
         cache: &mut SensColumnsCache,
@@ -5049,7 +5298,7 @@ impl SensPass for DynamicSensPass {
     fn run(
         &self,
         plan: &ExecutableModelPlan,
-        x: &V,
+        x: &[f64],
         n: usize,
         d: usize,
         cache: &mut SensColumnsCache,
@@ -5164,7 +5413,7 @@ impl<const W: usize> SensPass for FixedSensPass<W> {
     fn run(
         &self,
         plan: &ExecutableModelPlan,
-        x: &V,
+        x: &[f64],
         n: usize,
         d: usize,
         cache: &mut SensColumnsCache,
@@ -5349,7 +5598,12 @@ impl IndexedLeaves {
 
     /// Writes the state `x` (and, for a directional pass, its tangent `v`) into the state leaves and every smooth leaf's value at
     /// `t`.
-    fn set_point(&mut self, x: &V, tangent: Option<&V>, t: f64) {
+    fn set_point<X: std::ops::Index<usize, Output = f64> + ?Sized>(
+        &mut self,
+        x: &X,
+        tangent: Option<&X>,
+        t: f64,
+    ) {
         for (leaf, &compartment) in self.state.iter_mut().zip(&self.state_compartment) {
             leaf.value = x[compartment];
             if let Some(v) = tangent {
@@ -5362,7 +5616,7 @@ impl IndexedLeaves {
     }
 
     /// Seeds every fixed and random leaf's tangent along the parameter direction `v`.
-    fn seed(&mut self, v: &V) {
+    fn seed<X: std::ops::Index<usize, Output = f64> + ?Sized>(&mut self, v: &X) {
         for (leaf, seed) in self.fixed.iter_mut().zip(&self.fixed_seed) {
             match seed {
                 LeafSeed::Coordinate(idx, chart) => leaf.derivatives[0] = v[*idx] * chart,
@@ -5379,11 +5633,11 @@ impl IndexedLeaves {
 
     /// Walks the tape at the leaves as set. A state watch (issue #14) sees the point as [`tape_forward`] shows it: every
     /// compartment's amount, when each compartment's leaf (the state `x`, with its tangent `v` if any) is finite.
-    fn forward(
+    fn forward<X: std::ops::Index<usize, Output = f64> + ?Sized>(
         &mut self,
         plan: &ExecutableModelPlan,
-        x: &V,
-        tangent: Option<&V>,
+        x: &X,
+        tangent: Option<&X>,
         n: usize,
     ) -> bool {
         let ok = self.forward_in_program(plan)
@@ -5555,7 +5809,10 @@ impl FirstOrderSensColumns {
     }
 
     /// `Some(j)` when the first `len` entries of `v` are bit-for-bit the unit vector `e_j`.
-    fn unit_direction(v: &V, len: usize) -> Option<usize> {
+    fn unit_direction<X: std::ops::Index<usize, Output = f64> + ?Sized>(
+        v: &X,
+        len: usize,
+    ) -> Option<usize> {
         let mut found = None;
         for k in 0..len {
             let bits = v[k].to_bits();
@@ -5574,7 +5831,10 @@ impl FirstOrderSensColumns {
     /// The cache at state `x`, filling it from one tape pass of width `n + d` when `x` is new: columns `0..n` are the Jacobian
     /// `df/dx` (state leaves seeded with unit tangents), columns `n..n + d` the sensitivity matrix `df/dp`. Tangent slots do not
     /// interact, so the sensitivity columns are the same bits the width-`d` pass gave.
-    fn at_state(&self, x: &V) -> std::cell::RefMut<'_, SensColumnsCache> {
+    fn at_state<X: std::ops::Index<usize, Output = f64> + ?Sized>(
+        &self,
+        x: &X,
+    ) -> std::cell::RefMut<'_, SensColumnsCache> {
         let mut cache = self.cache.borrow_mut();
         let same_state = !matches!(cache.state, SensColumnsState::Empty)
             && (0..self.n).all(|i| cache.x[i].to_bits() == x[i].to_bits());
@@ -5586,11 +5846,23 @@ impl FirstOrderSensColumns {
         }
         cache.state = SensColumnsState::Failed;
         cache.jacobian_finite = false;
-        self.pass.run(&self.plan, x, self.n, self.d, &mut cache);
+        // The state as the pass reads it: the values just cached, whatever vector carried them
+        // (issue #329, slice 5).
+        let state: Vec<f64> = cache.x[..self.n].to_vec();
+        self.pass
+            .run(&self.plan, &state, self.n, self.d, &mut cache);
         cache
     }
 
-    fn try_column(&self, x: &V, v: &V, y: &mut V) -> bool {
+    fn try_column<
+        X: std::ops::Index<usize, Output = f64> + ?Sized,
+        Y: std::ops::IndexMut<usize, Output = f64> + ?Sized,
+    >(
+        &self,
+        x: &X,
+        v: &X,
+        y: &mut Y,
+    ) -> bool {
         let Some(j) = Self::unit_direction(v, self.d) else {
             return false;
         };
@@ -5609,7 +5881,15 @@ impl FirstOrderSensColumns {
     /// bits; any other finite `v` is the dense product, summed in column order, which rounds differently from the tape's tangent
     /// propagation (issue #256, stage 4). `false` (the caller runs the tape) for a non-finite `v`, a non-finite Jacobian entry or a
     /// failed pass.
-    fn try_jvp(&self, x: &V, v: &V, y: &mut V) -> bool {
+    fn try_jvp<
+        X: std::ops::Index<usize, Output = f64> + ?Sized,
+        Y: std::ops::IndexMut<usize, Output = f64> + ?Sized,
+    >(
+        &self,
+        x: &X,
+        v: &X,
+        y: &mut Y,
+    ) -> bool {
         let n = self.n;
         if (0..n).any(|k| !v[k].is_finite()) {
             return false;
@@ -9809,6 +10089,32 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     solver: GenericOdeSolverPolicy,
     link: &AdjointChunkLink,
 ) -> Result<AdjointChunkResult> {
+    // The forward and backward solves' linear solver (issue #329, slice 5).
+    if generic_ode_kernel(model)?.solves_sparse(solver.linear_solver) {
+        simulate_subject_ode_forward_adjoint_chunk_in::<SparseAlgebra>(
+            model, subject, fixed, random, dgdu, solver, link,
+        )
+    } else {
+        simulate_subject_ode_forward_adjoint_chunk_in::<DenseAlgebra>(
+            model, subject, fixed, random, dgdu, solver, link,
+        )
+    }
+}
+
+fn simulate_subject_ode_forward_adjoint_chunk_in<A: OdeAlgebra>(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, f64>,
+    random: &BTreeMap<SemanticId, f64>,
+    dgdu: impl Fn(&Prediction) -> Result<RecordCotangent>,
+    solver: GenericOdeSolverPolicy,
+    link: &AdjointChunkLink,
+) -> Result<AdjointChunkResult>
+where
+    for<'b> &'b A::V: diffsol::VectorRef<A::V>,
+    for<'b> &'b A::M: diffsol_la::matrix::MatrixRef<A::M>,
+    for<'b> A::M: std::ops::Add<&'b A::M, Output = A::M>,
+{
     // A chunk solves the lowered stream it is handed: a model's `dose_values` were resolved into
     // it by `resolve_adjoint_doses` (issue #197).
     let ode = generic_ode_kernel(model)?;
@@ -10119,7 +10425,7 @@ unsplit (issues #129, #261)"
     let rhs_transit_values = adjoint_transit_values.clone();
     let rhs_transit_history = adjoint_transit_history.clone();
     let rhs_initial_infusion_rates = initial_infusion_rates.clone();
-    let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
+    let rhs = move |x: &A::V, _p: &A::V, t: f64, y: &mut A::V| {
         let mut state_map = rhs_state.borrow_mut();
         for (i, id) in rhs_compartments.iter().enumerate() {
             set_state_leaf(&mut state_map, id, x[i], None);
@@ -10166,7 +10472,7 @@ unsplit (issues #129, #261)"
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
-    let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+    let jac = move |x: &A::V, _p: &A::V, _t: f64, v: &A::V, y: &mut A::V| {
         let mut state_map = jac_state.borrow_mut();
         for (i, id) in jac_compartments.iter().enumerate() {
             set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
@@ -10228,7 +10534,7 @@ unsplit (issues #129, #261)"
             .collect(),
     );
     let radj_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
-    let rhs_adjoint = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+    let rhs_adjoint = move |x: &A::V, _p: &A::V, _t: f64, v: &A::V, y: &mut A::V| {
         {
             let mut state_map = radj_state_template.borrow_mut();
             for (i, id) in radj_compartments.iter().enumerate() {
@@ -10345,7 +10651,7 @@ unsplit (issues #129, #261)"
     let rsadj_transit_values =
         resolve_generic_ode_transit_values(ode, &rsadj_plan, &fixed_map, &random_map)?;
     let rsadj_transit_history = adjoint_transit_history.clone();
-    let rhs_sens_adjoint = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
+    let rhs_sens_adjoint = move |x: &A::V, _p: &A::V, t: f64, v: &A::V, y: &mut A::V| {
         let k_dim = rsadj_k_dim;
         {
             let mut state_map = rsadj_state_template.borrow_mut();
@@ -10412,13 +10718,13 @@ unsplit (issues #129, #261)"
     };
 
     let y0_for_init = y0.clone();
-    let init = move |_p: &V, _t: f64, y: &mut V| {
+    let init = move |_p: &A::V, _t: f64, y: &mut A::V| {
         for (i, value) in y0_for_init.iter().enumerate() {
             y[i] = *value;
         }
     };
     // `-(dy0/dtheta)^T v` (diffsol's negated adjoint convention, like every closure here).
-    let init_sens_adjoint = move |_p: &V, _t: f64, v: &V, y: &mut V| {
+    let init_sens_adjoint = move |_p: &A::V, _t: f64, v: &A::V, y: &mut A::V| {
         for k in 0..dimension {
             let mut acc = 0.0;
             for (i, row) in y0_sens.iter().enumerate() {
@@ -10439,7 +10745,7 @@ unsplit (issues #129, #261)"
     // Outputs `0..endpoint_count` are the endpoints' compartments; the next `extra_outputs` are the
     // identity map on the state.
     let out_compartments = endpoint_compartments.clone();
-    let out = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+    let out = move |x: &A::V, _p: &A::V, _t: f64, y: &mut A::V| {
         for (e, &compartment) in out_compartments.iter().enumerate() {
             y[e] = compartment.map_or(0.0, |c| x[c]);
         }
@@ -10448,7 +10754,7 @@ unsplit (issues #129, #261)"
         }
     };
     let jac_compartments = endpoint_compartments.clone();
-    let out_jac_mul = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+    let out_jac_mul = move |_x: &A::V, _p: &A::V, _t: f64, v: &A::V, y: &mut A::V| {
         for (e, &compartment) in jac_compartments.iter().enumerate() {
             y[e] = compartment.map_or(0.0, |c| v[c]);
         }
@@ -10457,7 +10763,7 @@ unsplit (issues #129, #261)"
         }
     };
     let adj_compartments = endpoint_compartments.clone();
-    let out_adj_mul = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+    let out_adj_mul = move |_x: &A::V, _p: &A::V, _t: f64, v: &A::V, y: &mut A::V| {
         let offset = adj_compartments.len();
         for i in 0..n {
             let endpoint: f64 = adj_compartments
@@ -10474,7 +10780,7 @@ unsplit (issues #129, #261)"
             y[i] = -(endpoint + identity);
         }
     };
-    let out_sens_adj = move |_x: &V, _p: &V, _t: f64, _v: &V, y: &mut V| {
+    let out_sens_adj = move |_x: &A::V, _p: &A::V, _t: f64, _v: &A::V, y: &mut A::V| {
         for k in 0..parameter_count {
             y[k] = 0.0;
         }
@@ -10495,7 +10801,7 @@ unsplit (issues #129, #261)"
     };
 
     let construction_started = std::time::Instant::now();
-    let mut problem = OdeBuilder::<M>::new()
+    let mut problem = OdeBuilder::<A::M>::new()
         .p(vec![0.0; parameter_count])
         .rtol(rtol)
         .atol(vec![atol; n])
@@ -10514,7 +10820,7 @@ unsplit (issues #129, #261)"
         solver.tolerances.step_budget,
     );
 
-    let mut s = problem.bdf::<LS>().map_err(|e| {
+    let mut s = problem.bdf::<A::LS>().map_err(|e| {
         MantraError::Numerical(format!("generic_ode adjoint solver setup failed: {e}"))
     })?;
     let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -10545,7 +10851,7 @@ unsplit (issues #129, #261)"
 
     let mut predictions = Vec::with_capacity(observation_records.len());
     let ctx = *problem.context();
-    let mut dgdu_mat = ctx.dense_mat_zeros::<V>(output_count, times.len());
+    let mut dgdu_mat = ctx.dense_mat_zeros::<A::V>(output_count, times.len());
     // `d(objective)/d(coordinate)` that reaches a declared output directly, not through the state.
     let mut output_gradient = vec![0.0; dimension];
     for (record, &column) in observation_records.iter().copied().zip(&record_columns) {
@@ -10634,9 +10940,10 @@ unsplit (issues #129, #261)"
         }
     }
 
-    let adjoint_solver = bdf_adjoint_solver(&problem, checkpointer, s, 1).map_err(|e| {
-        MantraError::Numerical(format!("generic_ode adjoint backward solve failed: {e}"))
-    })?;
+    let adjoint_solver =
+        bdf_adjoint_solver::<A, _, _>(&problem, checkpointer, s, 1).map_err(|e| {
+            MantraError::Numerical(format!("generic_ode adjoint backward solve failed: {e}"))
+        })?;
     // The backward pass applies a time's seed only at or before the forward solve's end, so a
     // last time read where the solver stopped a rounding short of it is given as that time.
     if let Some(last) = times.last_mut() {
@@ -17766,10 +18073,11 @@ mod tests {
             assert!((columns[0][0] / exact - 1.0).abs() < 1e-5, "{columns:?}");
             let mut dgdu = problem.context().dense_mat_zeros::<V>(1, 1);
             dgdu.set_index(0, 0, 1.0);
-            let (state, _) = bdf_adjoint_solver(&problem, checkpointer, solver, 1)
-                .unwrap()
-                .solve_adjoint_backwards_pass(&[backward_time.unwrap_or(reached)], &[&dgdu])
-                .unwrap();
+            let (state, _) =
+                bdf_adjoint_solver::<DenseAlgebra, _, _>(&problem, checkpointer, solver, 1)
+                    .unwrap()
+                    .solve_adjoint_backwards_pass(&[backward_time.unwrap_or(reached)], &[&dgdu])
+                    .unwrap();
             state.into_common().sg[0][0]
         };
         // diffsol's own constructor of the backward pass panics on so short a solve: its

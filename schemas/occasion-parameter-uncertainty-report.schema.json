@@ -395,6 +395,26 @@
         }
       ]
     },
+    "GenericOdeLinearSolver": {
+      "description": "The linear solver of a `generic_ode`'s implicit value-only and first-order solves and of its\ncheckpointed adjoint (issue #329, slice 5); see [`GenericOdeSolverPolicy::linear_solver`]. The\nsecond- and higher-order solves keep their own block solvers whatever it says, and an explicit\nstepper solves no linear system.",
+      "oneOf": [
+        {
+          "const": "dense",
+          "description": "Dense LU of the dense Jacobian.",
+          "type": "string"
+        },
+        {
+          "const": "sparse",
+          "description": "Sparse LU of the Jacobian over the pattern diffsol detects by probing the\nJacobian-vector product with a NaN in each state.",
+          "type": "string"
+        },
+        {
+          "const": "auto",
+          "description": "Sparse where the component has at least [`SPARSE_LINEAR_SOLVER_MIN_STATES`] states and its\nderivatives' structural pattern fills at most [`SPARSE_LINEAR_SOLVER_MAX_DENSITY`] of the\nsquare, dense otherwise: decided from the component's structure, never from a solve.",
+          "type": "string"
+        }
+      ]
+    },
     "GenericOdeSolverMethod": {
       "description": "Selects the diffsol (or, for `Rodas4`/`Rodas4Jet`, MANTRA-native) time-stepping method used\nfor one `generic_ode` derivative order (issue #137 research spike). `Bdf` is the conservative,\nuniversally applicable method and the default at every order except `second_order`; `Auto`\n(issue #251) is the default there. `Rodas4Jet` (issue #145) is a production-supported\nopt-in — validated (correctness cross-checks against `bdf`/`rodas4`, an independent\nclosed-form oracle, tolerance convergence, bitwise thread-count determinism) and measurably\nfaster than the existing `Rodas4` on wide-augmented-carrier fixtures.\n`Tsit45`/`Esdirk34`/`Rodas4` remain explicit research-policy choices for comparing\nstiffness/derivative-order behavior against `bdf`. This is deliberately distinct from\n`EtaOptimizerMode`: that selects the outer conditional-mode search algorithm, this selects the\ninner ODE time-stepper diffsol (or the MANTRA-native steppers) run to evaluate the model\nitself.\n\n`Auto` (issue #251) runs the explicit `Tsit45` stepper and, if that solve fails with a typed\nstiffness symptom (`OdeSolverFailureKind::StepBudgetExceeded` or `MinimumStepSizeReached`),\nre-solves the same segment with `Bdf`. It is stateless and deterministic: the same inputs\nalways take the same path, and a non-stiffness failure (a non-finite state, say) propagates\nunchanged. The reason it exists: at the same `rtol`, `bdf`'s global error is roughly 100x\n`tsit45`'s on a non-stiff model, and the conditional-mode search runs on the second-order\nsolve, so `bdf` there moves the reported mode (`validation/generic_ode_stepper_default/`).\nA stiff model pays for the failed explicit attempt before falling back. Supported at\n`value_only`, `first_order`, `second_order` and `higher_order` solves; the paths that cannot\nbe retried (window integrals, output integrals) reject it explicitly, and the checkpointed\nadjoint still requires `bdf` at `first_order`.",
       "oneOf": [
@@ -449,6 +469,10 @@
         "higher_order": {
           "$ref": "#/$defs/GenericOdeSolverMethod",
           "default": "bdf"
+        },
+        "linear_solver": {
+          "$ref": "#/$defs/GenericOdeLinearSolver",
+          "description": "The linear solver of the implicit (`bdf`, `esdirk34`, `rodas4`) value-only and first-order\nsolves and of the checkpointed adjoint's forward and backward solves (issue #329, slice 5):\ntheir Newton iterations' Jacobian as a dense matrix factored by dense LU (the default), or\nas a sparse matrix whose pattern diffsol detects from the Jacobian-vector product, factored\nby sparse LU. The same solve to the solver's tolerance, not the same bits. Omitted from a\nserialized policy at its default."
         },
         "second_order": {
           "$ref": "#/$defs/GenericOdeSolverMethod",

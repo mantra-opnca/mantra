@@ -6339,6 +6339,142 @@
           "url": "https://api.crossref.org/works/10.1093/pan/mpr025"
         }
       }
+    },
+    {
+      "key": "cao2003",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Cao",
+          "given": "Yang"
+        },
+        {
+          "family": "Li",
+          "given": "Shengtai"
+        },
+        {
+          "family": "Petzold",
+          "given": "Linda"
+        },
+        {
+          "family": "Serban",
+          "given": "Radu"
+        }
+      ],
+      "title": "Adjoint Sensitivity Analysis for Differential-Algebraic Equations: The Adjoint DAE System and Its Numerical Solution",
+      "container": "SIAM Journal on Scientific Computing",
+      "year": 2003,
+      "volume": "24",
+      "issue": "3",
+      "pages": "1076-1089",
+      "doi": "10.1137/S1064827501380630",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-20",
+        "pending_reason": "SIAM journal, paywalled; text not read"
+      }
+    },
+    {
+      "key": "gilbert1988",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Gilbert",
+          "given": "John R."
+        },
+        {
+          "family": "Peierls",
+          "given": "Tim"
+        }
+      ],
+      "title": "Sparse Partial Pivoting in Time Proportional to Arithmetic Operations",
+      "container": "SIAM Journal on Scientific and Statistical Computing",
+      "year": 1988,
+      "volume": "9",
+      "issue": "5",
+      "pages": "862-874",
+      "doi": "10.1137/0909058",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-20",
+        "pending_reason": "SIAM journal, paywalled; text not read"
+      }
+    },
+    {
+      "key": "demmel1999",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Demmel",
+          "given": "James W."
+        },
+        {
+          "family": "Eisenstat",
+          "given": "Stanley C."
+        },
+        {
+          "family": "Gilbert",
+          "given": "John R."
+        },
+        {
+          "family": "Li",
+          "given": "Xiaoye S."
+        },
+        {
+          "family": "Liu",
+          "given": "Joseph W. H."
+        }
+      ],
+      "title": "A Supernodal Approach to Sparse Partial Pivoting",
+      "container": "SIAM Journal on Matrix Analysis and Applications",
+      "year": 1999,
+      "volume": "20",
+      "issue": "3",
+      "pages": "720-755",
+      "doi": "10.1137/S0895479895291765",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-20",
+        "pending_reason": "SIAM journal, paywalled; text not read"
+      }
+    },
+    {
+      "key": "davis2004colamd",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Davis",
+          "given": "Timothy A."
+        },
+        {
+          "family": "Gilbert",
+          "given": "John R."
+        },
+        {
+          "family": "Larimore",
+          "given": "Stefan I."
+        },
+        {
+          "family": "Ng",
+          "given": "Esmond G."
+        }
+      ],
+      "title": "A column approximate minimum degree ordering algorithm",
+      "container": "ACM Transactions on Mathematical Software",
+      "year": 2004,
+      "volume": "30",
+      "issue": "3",
+      "pages": "353-376",
+      "doi": "10.1145/1024074.1024079",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-20",
+        "pending_reason": "ACM journal, paywalled; text not read"
+      }
     }
   ]
 }

@@ -598,6 +598,11 @@ dependence, optimizer and search.
     them; refused by name by every other optimizer, by a plan with random effects, by any solver
     but `bdf`, and by `WeightedResidualCost`. It carries equilibrated starts, assignments, a moved
     timeline, declared outputs and step series covariates.
+  - **Sparse Jacobian/LU** (`docs/execution-contract.md` "The sparse linear solver",
+    `--generic-ode-linear-solver dense|sparse|auto`): a declared runtime policy for the implicit
+    value-only and first-order solves and the checkpointed adjoint, dense by default (bits kept);
+    `sparse` is the same solve to the tolerance; `auto` decides from the compiled structural pattern
+    (`CompiledOdeComponent::jacobian_nonzeros`) against thresholds fixed before any timing.
 
 **The conventional trust region, a declared step for `rtr`** (issue #413,
 `docs/conventional-trust-region.md`): `FitConfig::trust_region_step` (`mantra fit

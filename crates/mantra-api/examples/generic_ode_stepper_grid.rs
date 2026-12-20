@@ -158,6 +158,7 @@ fn main() {
             // The grid measures the integrator's steppers, also on a model proved affine (#139).
             backend: GenericOdeBackendChoice::Integrator,
             guard_margin: mantra_model::DEFAULT_GUARD_MARGIN,
+            linear_solver: mantra_model::GenericOdeLinearSolver::Dense,
         };
         policy.tolerances.validate().expect("tolerances");
         for subject in &population.subjects {

@@ -5221,6 +5221,11 @@ pub struct CompiledOdeComponent {
     pub affine_split: AffineSplitAnalysis,
     /// How the dynamics are propagated between events (issue #139).
     pub backend: CompiledGenericOdeBackend,
+    /// The structural nonzeros of the dynamics' Jacobian in the state (issue #329, slice 5): each
+    /// derivative's state reads, directly or through a dynamics-scoped definition, with the
+    /// diagonal, over every compartment (hidden quadratures included). The `auto` linear solver
+    /// decides from it ([`Self::jacobian_density`]); it decides no value.
+    pub jacobian_nonzeros: usize,
     /// Why a component proved affine is still integrated, when it is: the plan has occasion-,
     /// period-level or lumped random effects, whose truncated occasion derivative scopes exist
     /// only on the integrator (issue #139).
@@ -5238,6 +5243,31 @@ pub struct CompiledOdeComponent {
     /// The verified reaction declaration (issue #329, slice 3), or `None` where the component
     /// declares none.
     pub reactions: Option<reactions::CompiledReactions>,
+}
+
+impl CompiledOdeComponent {
+    /// The share of the state Jacobian's square that is structurally nonzero (issue #329, slice 5).
+    pub fn jacobian_density(&self) -> f64 {
+        let n = self.compartments.len();
+        if n == 0 {
+            return 1.0;
+        }
+        self.jacobian_nonzeros as f64 / (n * n) as f64
+    }
+
+    /// Whether `choice` solves this component's implicit value-only and first-order systems by
+    /// sparse LU (issue #329, slice 5): `auto` decides from the state count and the structural
+    /// pattern alone, against thresholds fixed before any timing.
+    pub fn solves_sparse(&self, choice: GenericOdeLinearSolver) -> bool {
+        match choice {
+            GenericOdeLinearSolver::Dense => false,
+            GenericOdeLinearSolver::Sparse => true,
+            GenericOdeLinearSolver::Auto => {
+                self.compartments.len() >= SPARSE_LINEAR_SOLVER_MIN_STATES
+                    && self.jacobian_density() <= SPARSE_LINEAR_SOLVER_MAX_DENSITY
+            }
+        }
+    }
 }
 
 /// How a compiled `generic_ode` component's dynamics are propagated between events (issue #139).
@@ -21492,8 +21522,11 @@ declare exactly one"
                         &smooth_covariate_ids,
                     )?
                 };
+                let jacobian_nonzeros =
+                    jacobian_structural_nonzeros(compartments, derivatives, &tape_definitions);
                 CompiledComponent::GenericOde(CompiledOdeComponent {
                     id: id.clone(),
+                    jacobian_nonzeros,
                     reactions: compiled_reactions,
                     compartments: compartments.clone(),
                     derivatives: derivatives.clone(),
@@ -27686,6 +27719,65 @@ fn likelihood_state_reads(
     Ok((reads, residual))
 }
 
+/// The structural nonzeros of a `generic_ode`'s Jacobian in its state (issue #329, slice 5): the
+/// pairs `(i, j)` where derivative `i` reads state `j`, directly or through a dynamics-scoped
+/// definition (a network's lowered operations), and every diagonal pair. A definition that reads
+/// the state outside the dynamics is evaluated at events and is constant inside a solve.
+fn jacobian_structural_nonzeros(
+    compartments: &[SemanticId],
+    derivatives: &[Expression],
+    definitions: &BTreeMap<SemanticId, &Expression>,
+) -> usize {
+    let dynamics = dynamics_scoped_parameter_ids(definitions);
+    // Each dynamics-scoped definition's state reads, through the definitions it reads.
+    let mut memo: BTreeMap<SemanticId, BTreeSet<SemanticId>> = BTreeMap::new();
+    fn reads(
+        expression: &Expression,
+        definitions: &BTreeMap<SemanticId, &Expression>,
+        dynamics: &BTreeSet<SemanticId>,
+        memo: &mut BTreeMap<SemanticId, BTreeSet<SemanticId>>,
+        depth: usize,
+    ) -> BTreeSet<SemanticId> {
+        let mut out = expression_leaf_ids(expression, "state");
+        if depth > 256 {
+            return out;
+        }
+        for id in expression_leaf_ids(expression, "individual") {
+            if !dynamics.contains(&id) {
+                continue;
+            }
+            if let Some(known) = memo.get(&id) {
+                out.extend(known.iter().cloned());
+                continue;
+            }
+            if let Some(definition) = definitions.get(&id) {
+                let found = reads(definition, definitions, dynamics, memo, depth + 1);
+                memo.insert(id.clone(), found.clone());
+                out.extend(found);
+            }
+        }
+        out
+    }
+    let index: BTreeMap<&SemanticId, usize> = compartments
+        .iter()
+        .enumerate()
+        .map(|(position, id)| (id, position))
+        .collect();
+    derivatives
+        .iter()
+        .enumerate()
+        .map(|(row, derivative)| {
+            let mut columns: BTreeSet<usize> =
+                reads(derivative, definitions, &dynamics, &mut memo, 0)
+                    .iter()
+                    .filter_map(|id| index.get(id).copied())
+                    .collect();
+            columns.insert(row);
+            columns.len()
+        })
+        .sum()
+}
+
 pub fn expression_leaf_ids(expression: &Expression, op: &str) -> BTreeSet<SemanticId> {
     let mut found = BTreeSet::new();
     if let Ok(value) = serde_json::to_value(expression) {
@@ -30940,6 +31032,64 @@ pub struct GenericOdeSolverPolicy {
         skip_serializing_if = "is_default_guard_margin"
     )]
     pub guard_margin: f64,
+    /// The linear solver of the implicit (`bdf`, `esdirk34`, `rodas4`) value-only and first-order
+    /// solves and of the checkpointed adjoint's forward and backward solves (issue #329, slice 5):
+    /// their Newton iterations' Jacobian as a dense matrix factored by dense LU (the default), or
+    /// as a sparse matrix whose pattern diffsol detects from the Jacobian-vector product, factored
+    /// by sparse LU. The same solve to the solver's tolerance, not the same bits. Omitted from a
+    /// serialized policy at its default.
+    #[serde(default, skip_serializing_if = "GenericOdeLinearSolver::is_dense")]
+    pub linear_solver: GenericOdeLinearSolver,
+}
+
+/// The linear solver of a `generic_ode`'s implicit value-only and first-order solves and of its
+/// checkpointed adjoint (issue #329, slice 5); see [`GenericOdeSolverPolicy::linear_solver`]. The
+/// second- and higher-order solves keep their own block solvers whatever it says, and an explicit
+/// stepper solves no linear system.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum GenericOdeLinearSolver {
+    /// Dense LU of the dense Jacobian.
+    #[default]
+    Dense,
+    /// Sparse LU of the Jacobian over the pattern diffsol detects by probing the
+    /// Jacobian-vector product with a NaN in each state.
+    Sparse,
+    /// Sparse where the component has at least [`SPARSE_LINEAR_SOLVER_MIN_STATES`] states and its
+    /// derivatives' structural pattern fills at most [`SPARSE_LINEAR_SOLVER_MAX_DENSITY`] of the
+    /// square, dense otherwise: decided from the component's structure, never from a solve.
+    Auto,
+}
+
+/// The fewest states `auto` solves sparsely (issue #329, slice 5), fixed before any timing.
+pub const SPARSE_LINEAR_SOLVER_MIN_STATES: usize = 40;
+/// The densest structural pattern `auto` solves sparsely (issue #329, slice 5), fixed before any
+/// timing.
+pub const SPARSE_LINEAR_SOLVER_MAX_DENSITY: f64 = 0.15;
+
+impl GenericOdeLinearSolver {
+    pub const NAMES: [&'static str; 3] = ["dense", "sparse", "auto"];
+
+    pub fn is_dense(&self) -> bool {
+        *self == Self::Dense
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Dense => "dense",
+            Self::Sparse => "sparse",
+            Self::Auto => "auto",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "dense" => Some(Self::Dense),
+            "sparse" => Some(Self::Sparse),
+            "auto" => Some(Self::Auto),
+            _ => None,
+        }
+    }
 }
 
 /// The default [`GenericOdeSolverPolicy::guard_margin`] (issue #326).
@@ -31013,6 +31163,7 @@ impl Default for GenericOdeSolverPolicy {
             tolerances: GenericOdeTolerances::default(),
             backend: GenericOdeBackendChoice::Auto,
             guard_margin: DEFAULT_GUARD_MARGIN,
+            linear_solver: GenericOdeLinearSolver::Dense,
         }
     }
 }

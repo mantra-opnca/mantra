@@ -22,6 +22,7 @@ an analysis request, and changing any of it never changes which model is being f
 | Numerical mode | the order a population's contributions are summed in | `RuntimePolicy.execution`, `mantra fit --numerical-mode`; `mantra-exec::reduce` | the last bits, in the relaxed mode only |
 | Joint pass | the coordinate a subject's third- or fourth-order joint derivative is carried in | `RuntimePolicy.execution.joint_pass`, `mantra fit --joint-pass`; `mantra-engine::factored_joint` | to rounding, in the factored pass only (section "The factored joint pass") |
 | ODE gradient | how a fixed-effects fit's gradient of an integrated `generic_ode` is taken: forward sensitivities, or one backward solve per subject | `RuntimePolicy.execution.ode_gradient`, `--ode-gradient`; `mantra-information::checkpointed_adjoint` | to the solver's tolerance, under `checkpointed_adjoint` only (section "The checkpointed adjoint gradient") |
+| ODE linear solver | how an implicit `generic_ode` solve factors its Newton iterations' Jacobian: dense LU, or sparse LU over the detected pattern | `RuntimePolicy.generic_ode_solver.linear_solver`, `--generic-ode-linear-solver`; `mantra-engine::ode` (`OdeAlgebra`) | to the solver's tolerance, under `sparse` or an `auto` that chose it (section "The sparse linear solver") |
 | Batch boundary | what a backend other than this process is handed, and what it must hand back | `mantra-exec::backend` | by a declared tolerance, for a backend that declares one |
 
 `mantra-exec` is the only crate that depends on rayon (`just check` enforces it), so a parallel
@@ -560,6 +561,34 @@ subjects through the policy's reducer.
   gradients. That is where a gradient whose cost does not grow with the coordinates is expected to
   pay. Its cost against the forward gradient is measured with the optimizer benchmarks. Until
   then, no speedup is claimed.
+
+## The sparse linear solver (issue #329, slice 5)
+
+An implicit solve (`bdf`, `esdirk34`, `rodas4`) takes a Newton iteration on every step, and each
+iteration solves a linear system in `I - h gamma J`, where `J` is the states' Jacobian. By default
+that system is a dense matrix factored by dense LU, whose cost grows as the cube of the states. A
+reaction network's state reads few other states, so its Jacobian is mostly zeros. The declared
+policy `GenericOdeSolverPolicy::linear_solver` (`--generic-ode-linear-solver`) chooses:
+
+- `dense`, the default: every result keeps its bits.
+- `sparse`: the Jacobian as a sparse matrix (faer's), its pattern detected by diffsol from the
+  Jacobian-vector product with a NaN in one state at a time, factored by sparse LU. It is the same
+  solve to the solver's tolerance, never the dense solve's bits.
+- `auto`: sparse where the component has at least `SPARSE_LINEAR_SOLVER_MIN_STATES` (40) states
+  and the structural pattern of its derivatives fills at most `SPARSE_LINEAR_SOLVER_MAX_DENSITY`
+  (15%) of the square, dense otherwise. The pattern is counted at compilation from the states each
+  derivative reads, through the dynamics' definitions, with the diagonal always in it
+  (`CompiledOdeComponent::jacobian_nonzeros`). The thresholds were fixed before any timing, and
+  the choice never depends on a solve. A small model is dense under `auto`, so its bits do not move.
+
+It applies to the value-only and first-order solves and to the checkpointed adjoint's forward and
+backward solves. The explicit steppers solve no linear system and are unchanged. The second- and
+higher-order solves keep their own block solvers whatever it says. The engine holds one generic
+body per solve over an `OdeAlgebra` (`DenseAlgebra`, `SparseAlgebra`) and picks it once per solve.
+`crates/mantra-engine/tests/sparse_linear_solver.rs` holds a 60-state saturable chain to the
+dense solve under each implicit method, the adjoint included, and holds `auto`'s choice to the
+structure. Its cost against dense is measured with the optimizer benchmarks. Until then, no
+speedup is claimed.
 
 ## A Laplace fit's cost at the same bits (issue #434)
 

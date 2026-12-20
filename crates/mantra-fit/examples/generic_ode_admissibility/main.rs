@@ -125,6 +125,7 @@ fn every_order_policy(method: GenericOdeSolverMethod, run: &Value) -> GenericOde
         tolerances: tolerances(run),
         backend: GenericOdeBackendChoice::Integrator,
         guard_margin: mantra_model::DEFAULT_GUARD_MARGIN,
+        linear_solver: mantra_model::GenericOdeLinearSolver::Dense,
     }
 }
 

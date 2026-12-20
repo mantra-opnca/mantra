@@ -78,7 +78,11 @@ a solver does, so a gradient solve takes the value solve's steps rather than the
 asks for, and its derivatives' own accuracy is no longer controlled (`crates/mantra-engine/tests/step_budget.rs` holds
 both to a closed form). It applies to the first-order solves of `bdf`, `esdirk34` and `tsit45`; `rodas4`,
 `rodas4_jet` and `tsit45_jet` already test the state alone, and the second- and higher-order solves of the diffsol
-steppers keep their error test over every derivative slot. `tsit45_jet` (issue #434, declared, never a default) is
+steppers keep their error test over every derivative slot. How an implicit solve factors its Newton iterations' Jacobian is
+declared too (`linear_solver`, `--generic-ode-linear-solver dense|sparse|auto`, issue #329 slice 5;
+`docs/execution-contract.md`, "The sparse linear solver"): `dense`, the default, keeps every bit; `sparse` factors the
+detected pattern by sparse LU, the same solve to the tolerance; `auto` chooses sparse from the component's structure
+alone (at least 40 states, at most 15% of the square filled). `tsit45_jet` (issue #434, declared, never a default) is
 `tsit45`'s Tsitouras 5(4) method written natively over a physical-width jet-valued state
 (`mantra-engine`'s `tsit45_jet.rs`): every decision (the error test, the starting step, the budget) reads the
 state's value alone, so its value, first-, second-, third- and fourth-order solves take the same steps and compute

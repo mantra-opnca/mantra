@@ -5089,6 +5089,71 @@
       ]
     },
     {
+      "method": "checkpointed-adjoint",
+      "name": "OdeGradientRealization::CheckpointedAdjoint",
+      "title": "Checkpointed adjoint gradient of an ODE likelihood",
+      "surfaces": [
+        {
+          "command": "*",
+          "flag": "--ode-gradient",
+          "value": "checkpointed_adjoint"
+        }
+      ],
+      "doc": "docs/execution-contract.md",
+      "variant": "A declared runtime realization (issue #329, slice 5) of a fixed-effects fit's gradient: diffsol's BDF adjoint per chunk of a subject's timeline, the forward pass keeping checkpoints and the backward pass integrating the adjoint state and the parameter quadrature, chained across dose, reset, assignment and covariate-breakpoint chunks by MANTRA (`mantra-engine`'s `ode.rs`). Same derivative to the solver's tolerance, not the forward sensitivities' bits; read only by gradient-only optimizers.",
+      "credits": [
+        {
+          "key": "cao2003",
+          "role": "origin",
+          "claim": "Derives the adjoint system of a DAE and its numerical solution with checkpointing, the scheme CVODES/IDAS implement and diffsol's adjoint follows.",
+          "status": "pending",
+          "pending_reason": "text not read: paywalled"
+        }
+      ]
+    },
+    {
+      "method": "sparse-lu",
+      "name": "GenericOdeLinearSolver::Sparse",
+      "title": "Sparse LU of an implicit ODE solve's Jacobian",
+      "surfaces": [
+        {
+          "command": "*",
+          "flag": "--generic-ode-linear-solver",
+          "value": "sparse"
+        },
+        {
+          "command": "*",
+          "flag": "--generic-ode-linear-solver",
+          "value": "auto"
+        }
+      ],
+      "doc": "docs/execution-contract.md",
+      "variant": "A declared runtime policy (issue #329, slice 5): the implicit solves' Jacobian as a faer sparse matrix over the pattern diffsol detects by NaN probing, factored by faer's sparse LU, which orders the columns by COLAMD and factors by a simplicial (left-looking) or a supernodal LU chosen by its flop-ratio threshold. `auto` is MANTRA's own structural rule (at least 40 states, at most 15% of the square filled), fixed before any timing. Same solve to the tolerance, not the dense solve's bits.",
+      "credits": [
+        {
+          "key": "gilbert1988",
+          "role": "variant_implemented",
+          "claim": "Gives the left-looking sparse LU with partial pivoting whose time is proportional to the arithmetic operations, the simplicial branch faer's LU takes.",
+          "status": "pending",
+          "pending_reason": "text not read: paywalled"
+        },
+        {
+          "key": "demmel1999",
+          "role": "variant_implemented",
+          "claim": "Gives the supernodal sparse LU with partial pivoting (SuperLU), the supernodal branch faer's LU takes.",
+          "status": "pending",
+          "pending_reason": "text not read: paywalled"
+        },
+        {
+          "key": "davis2004colamd",
+          "role": "variant_implemented",
+          "claim": "Gives the column approximate minimum degree ordering faer's LU orders the columns by.",
+          "status": "pending",
+          "pending_reason": "text not read: paywalled"
+        }
+      ]
+    },
+    {
       "method": "transform-both-sides",
       "title": "Transform-both-sides likelihood",
       "surfaces": [
