@@ -184,8 +184,30 @@ fn goodness_of_fit_draws_a_bundle_s_records_and_refuses_an_unknown_kind() {
         "goodness-of-fit",
         "validation/plotting/fixtures/golden_bundle",
         "--against",
-        "epred",
+        "eipred",
     ]);
     assert!(!out.status.success());
-    assert!(String::from_utf8_lossy(&out.stderr).contains("unknown prediction `epred`"));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("unknown prediction `eipred`"));
+    // A calibration view needs its bins declared.
+    let out = mantra(&[
+        "plot",
+        "goodness-of-fit",
+        "validation/plotting/fixtures/golden_bundle",
+        "--view",
+        "calibration",
+    ]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("needs a declared --bins"));
+    let out = mantra(&[
+        "plot",
+        "goodness-of-fit",
+        "validation/plotting/fixtures/golden_bundle",
+        "--view",
+        "calibration",
+        "--bins",
+        "4",
+        "--output",
+        dir.join("calibration.json").to_str().unwrap(),
+    ]);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
 }

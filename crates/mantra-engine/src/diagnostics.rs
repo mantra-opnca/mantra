@@ -137,6 +137,13 @@ pub struct ResidualRecord {
     /// only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cpred: Option<f64>,
+    /// A censored record's limits (issue #439): `lloq` alone below, `uloq` alone above, both for
+    /// an interval, as the record declares them. Absent on every other state, so a report with
+    /// no censored record is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lloq: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uloq: Option<f64>,
     pub pde: Option<f64>,
     pub npde: Option<f64>,
     pub geometric_leverage: Option<f64>,
@@ -1449,6 +1456,12 @@ pub fn compute_population_diagnostics(
                 iwres,
                 cwres,
                 cpred,
+                lloq: (state == PredictionRecordState::Censored)
+                    .then_some(ip_row.prediction.lloq)
+                    .flatten(),
+                uloq: (state == PredictionRecordState::Censored)
+                    .then_some(ip_row.prediction.uloq)
+                    .flatten(),
                 pde,
                 npde,
                 geometric_leverage: leverage,

@@ -1262,6 +1262,7 @@
           "type": "array"
         },
         "observed_censored": {
+          "description": "Observed records censored on either side (below a limit or above one); the censored\nfraction counts only those below.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"

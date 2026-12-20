@@ -121,7 +121,7 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `timeline::observations_vs_time`, `fit::overlay_predictions` | an event document; a diagnostics report's predictions | `observations EVENTS [--diagnostics D]` |
 | `profiles::observation_profiles` | an event document, output-trace reports, optionally a diagnostics report | `observations EVENTS --curve-source trace --trace T... --subject ID...` |
 | `diagnostics::residuals` | a diagnostics report | `residuals D [--kind K] [--against time\|prediction]` |
-| `diagnostics::goodness_of_fit` | a diagnostics report (issue #439) | `goodness-of-fit D [--against pred\|ipred\|cpred] [--endpoint E] [--log]` |
+| `diagnostics::goodness_of_fit`, `diagnostics::calibration` | a diagnostics report; for EPRED, a simulation of the fitted model (issue #439) | `goodness-of-fit D [--against pred\|ipred\|cpred\|epred] [--simulation S] [--view scatter\|calibration --bins N] [--endpoint E] [--log]` |
 | `diagnostics::eta_shrinkage` | a diagnostics report | `shrinkage D` |
 | `random_effects::*` | a diagnostics report (and its events) | `random-effects D [--view distribution\|qq\|covariate] [--level subject\|occasion]` |
 | `simulation::simulated_observations` | a simulation report | `simulation S [--subject] [--replicate]` |
@@ -565,8 +565,8 @@ value-coloured arrows share the figure's one fill scale, so they are not drawn o
 
 ### Goodness of fit (issue #439)
 
-`plot goodness-of-fit D --against pred|ipred|cpred` draws each observed record's value against one
-prediction of the report, with an identity line and the kind's definition in the notes
+`plot goodness-of-fit D --against pred|ipred|cpred|epred` draws each observed record's value against
+one prediction, with an identity line and the kind's definition in the notes
 (`diagnostics::PredictionKind`, one enum shared by the figure and its parser; no wildcard arm):
 
 - **PRED**: `E[Y]` of the endpoint's law at `eta = 0`.
@@ -576,21 +576,44 @@ prediction of the report, with an identity line and the kind's definition in the
   new optional field of a diagnostics report's records (observed records only), written where CWRES
   is formed, and never called NONMEM's CPRED. A report from before it holds none and the figure is
   refused by name.
+- **EPRED**: the mean of the record's simulated observations over the replicates of `--simulation S`,
+  a simulation of the same model (its hash checked) with random effects and residual error both
+  drawn (`mantra simulate --fit ... --replicates N`): a Monte Carlo estimate of the marginal `E[Y]`.
+  It is never read from the diagnostics report (`diagnostics::SimulationMeans`). A record that some
+  replicate did not simulate (a failed subject, a draw with no value) has no EPRED and is counted:
+  the mean is never taken over fewer replicates. The notes name the replicate count.
+  `tests/goodness_of_fit_epred.rs` holds it to the closed-form marginal mean of the oral
+  one-compartment fixture, within its Monte Carlo bound, a bound PRED misses.
 
-Only observed records are drawn. Censored, missing, excluded and aggregate records are counted by
-state in the notes and never drawn as observed values. `--log` puts both axes on log10, and records
-with a non-positive coordinate are counted. A multi-endpoint report is drawn as one panel per endpoint,
-each on its own scales (`free`), never pooled; `--endpoint` keeps one. A discrete endpoint (its
-records carry a PIT interval) is refused by name: an observation against a location is not its view,
-and the calibration view (observed against expected frequency, binned) is not built. Neither are a
-smoother or the simulation means EPRED/EIPRED. The same change fixed `plot residuals --against
-prediction`, which drew a record without a PRED against its IPRED under the axis "Population
-prediction": such a record is now counted, never drawn.
+No EIPRED is offered: IPRED is already `E[Y]` of the law at the conditional mode, not the law's
+location, so a simulation mean around it estimates IPRED itself.
 
-The figures as drawn are recorded on demand in `validation/goodness_of_fit/README.md` (`just
-on-demand goodness-of-fit-figures`). Issue #439 stays open: drawing censored records at their limit,
-the calibration view and EPRED/EIPRED are not built, and the issue's comments list the notes and
-legend fixes the recorded figures show. Colour and facets by a named variable are #441.
+A censored record is drawn at its one declared limit against the prediction, in its own series
+(`SeriesRole::Censored`, "censored (drawn at its limit)"), never as an observed value. The limits
+are optional fields `lloq`/`uloq` of a diagnostics report's censored records (#439), so an
+interval-censored record, or one in a report written before they were recorded, is counted, not
+drawn; so is a censored record with no value of the kind (CPRED is formed for observed records
+only). Missing, excluded and aggregate records are counted by state in the notes. A legend is drawn
+only when two series are (a legend naming one series says nothing). `--log` puts both axes on
+log10, and records with a non-positive coordinate are counted. A multi-endpoint report is drawn as
+one panel per endpoint, each on its own scales (`free`), never pooled; `--endpoint` keeps one. The
+renderer names the panels; the builder's note says only that each is on its own scales.
+
+**Calibration view** (`--view calibration --bins N`, `diagnostics::calibration`). A discrete
+endpoint (its records carry a PIT interval) is refused in the scatter view: an observation against a
+location is not its view. The calibration view orders one endpoint's observed records by the
+prediction, cuts them into `N` bins of equal count by rank (the first bins take one record more when
+the count does not divide; tied predictions are split by record order, and the notes list each bin's
+count), and draws each bin's mean prediction against its mean observation, with an identity line.
+For a binary endpoint that is the observed frequency against the mean predicted probability; for a
+count or an ordered category, the mean observation against the mean `E[Y]`. `N` is declared, never
+defaulted; fewer records than bins, fewer than two bins and more than one endpoint are refused by
+name. No interval or smoother is drawn.
+
+The same change fixed `plot residuals --against prediction`, which drew a record without a PRED
+against its IPRED under the axis "Population prediction": such a record is now counted, never
+drawn. The figures as drawn are recorded on demand in `validation/goodness_of_fit/README.md` (`just
+on-demand goodness-of-fit-figures`). Colour and facets by a named variable are #441.
 
 ### Random effects
 

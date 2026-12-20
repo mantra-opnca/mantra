@@ -1,30 +1,33 @@
 # Goodness-of-fit figures (issue #439)
 
-`mantra plot goodness-of-fit SOURCE --against pred|ipred|cpred` draws each observed record's value
-against one prediction from a diagnostics report or a run bundle. It adds an identity line, prints
-the prediction kind's definition with the figure, and gives one panel per endpoint, each on its own
-scales. Records that are not observed are counted by state and not drawn. The builder is in
-`crates/mantra-plot/src/diagnostics.rs`, and the figure is documented in `docs/plotting.md`
-("Goodness of fit").
+`mantra plot goodness-of-fit SOURCE --against pred|ipred|cpred|epred` draws each observed record's
+value against one prediction from a diagnostics report or a run bundle. It adds an identity line,
+prints the prediction kind's definition with the figure, and gives one panel per endpoint, each on
+its own scales. A censored record is drawn at its declared limit with its own marker; other records
+that are not observed are counted by state. A discrete endpoint takes `--view calibration --bins N`:
+records binned by the rank of the prediction, each bin's mean observation against its mean
+prediction. The builders are in `crates/mantra-plot/src/diagnostics.rs`, and the figures are
+documented in `docs/plotting.md` ("Goodness of fit").
 
 - **PRED** is `E[Y]` of the endpoint's law at `eta = 0`.
 - **IPRED** is `E[Y]` at the conditional mode.
 - **CPRED** is the first-order linearization of IPRED about the conditional mode, read at
   `eta = 0`: `IPRED - J eta_hat`, the quantity CWRES is centred on. It is not NONMEM's CPRED.
+- **EPRED** is the mean of a record's simulated observations over a simulation's replicates (here
+  1000 replicates of the golden bundle's fitted model, seed 439), a Monte Carlo estimate of the
+  marginal `E[Y]`.
 
-This page records what the builder draws. It is not a test of the fits. Each figure's correctness is
+This page records what the builders draw. It is not a test of the fits. Each figure's correctness is
 held by tests that run on every commit:
 
-- `cargo test -p mantra-plot --lib goodness_of_fit` checks that each point is its record's own pair,
-  that a report written before CPRED existed is refused by name, that censored records are counted,
-  and that discrete endpoints and unknown endpoints are refused.
+- `cargo test -p mantra-plot --lib diagnostics` checks that each point is its record's own pair,
+  that a censored record is drawn at its limit and counted when it has none, that a report written
+  before CPRED existed is refused by name, the calibration bins' counts and means, EPRED's
+  every-replicate rule, and the refusals.
+- `crates/mantra-cli/tests/goodness_of_fit_epred.rs` holds EPRED to the closed-form marginal mean
+  of the oral one-compartment fixture within its Monte Carlo bound.
 - `crates/mantra-engine/tests/diagnostics_cpred.rs` checks CPRED against a central-difference
   Jacobian of the individual prediction in eta.
-
-**Not drawn yet** (issue #439 stays open, with these listed in its comments):
-- censored records, which are only counted (the issue asks for them at their limit, with their own marker);
-- a calibration view for discrete families;
-- EPRED and EIPRED.
 
 Colouring and faceting by arm, study or covariate is #441.
 

@@ -724,15 +724,28 @@ pub enum PlotCommand {
     },
     /// Observations against a prediction (issue #439): `pred` (E[Y] at eta = 0), `ipred` (at
     /// the conditional mode) or `cpred` (the first-order linearization about the mode, read at
-    /// eta = 0; never NONMEM's CPRED), with an identity line and each kind's definition. Observed
-    /// records only; censored, missing and excluded records are counted. One panel per endpoint
-    /// on its own scales. A discrete endpoint is refused by name.
+    /// eta = 0; never NONMEM's CPRED) or `epred` (the mean of a simulation's replicates), with
+    /// an identity line and each kind's definition. A censored record is drawn at its declared
+    /// limit with its own marker; missing and excluded records are counted. One panel per
+    /// endpoint on its own scales. A discrete endpoint takes `--view calibration`.
     GoodnessOfFit {
         /// A diagnostics report, or a run bundle holding one.
         source: PathBuf,
-        /// pred, ipred or cpred.
+        /// pred, ipred, cpred, or epred (read from --simulation).
         #[arg(long, default_value = "pred")]
         against: String,
+        /// `scatter` (each observed record against the prediction) or `calibration` (records
+        /// binned by the prediction's rank, mean observation against mean prediction; the view a
+        /// discrete endpoint takes).
+        #[arg(long, default_value = "scatter")]
+        view: String,
+        /// The calibration view's number of equal-count bins (declared, never defaulted).
+        #[arg(long)]
+        bins: Option<usize>,
+        /// A simulation of the fitted model (`simulate --fit`, random effects and residual error
+        /// drawn) whose replicates' mean is each record's EPRED.
+        #[arg(long)]
+        simulation: Option<PathBuf>,
         /// Keep one endpoint of a multi-endpoint report.
         #[arg(long)]
         endpoint: Option<String>,
@@ -2331,6 +2344,9 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
         PlotCommand::GoodnessOfFit {
             source,
             against,
+            view,
+            bins,
+            simulation,
             endpoint,
             log,
             output,
@@ -2346,9 +2362,47 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 )
             })?;
             let (report, read) = diagnostics_of(&source)?;
-            let mut figure =
-                plot::diagnostics::goodness_of_fit(&report, kind, endpoint.as_deref(), log)
-                    .map_err(anyhow::Error::msg)?;
+            let means = match (&simulation, kind) {
+                (Some(path), PredictionKind::Epred) => {
+                    let (simulated, _) = simulation_of(path)?;
+                    Some(
+                        plot::diagnostics::SimulationMeans::from_simulation(
+                            &simulated,
+                            &report.model_hash,
+                        )
+                        .map_err(anyhow::Error::msg)?,
+                    )
+                }
+                (Some(_), _) => bail!("--simulation is read only for --against epred"),
+                (None, _) => None,
+            };
+            let mut figure = match (view.as_str(), bins) {
+                ("scatter", None) => plot::diagnostics::goodness_of_fit(
+                    &report,
+                    kind,
+                    endpoint.as_deref(),
+                    log,
+                    means.as_ref(),
+                ),
+                ("scatter", Some(_)) => bail!("--bins belongs to --view calibration"),
+                ("calibration", Some(bins)) => {
+                    if log {
+                        bail!("--log belongs to --view scatter");
+                    }
+                    plot::diagnostics::calibration(
+                        &report,
+                        kind,
+                        endpoint.as_deref(),
+                        bins,
+                        means.as_ref(),
+                    )
+                }
+                ("calibration", None) => {
+                    bail!("--view calibration needs a declared --bins")
+                }
+                (other, _) => bail!("unknown view `{other}`: scatter or calibration"),
+            }
+            .map_err(anyhow::Error::msg)?;
             figure.provenance.model_id = Some(report.model_id.clone());
             figure.provenance.model_semantic_hash = Some(report.model_hash.clone());
             stamp_source(&mut figure, &read);

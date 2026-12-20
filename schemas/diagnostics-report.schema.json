@@ -1813,6 +1813,14 @@
             "null"
           ]
         },
+        "lloq": {
+          "description": "A censored record's limits (issue #439): `lloq` alone below, `uloq` alone above, both for\nan interval, as the record declares them. Absent on every other state, so a report with\nno censored record is unchanged.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "npde": {
           "format": "double",
           "type": [
@@ -1892,6 +1900,13 @@
         "time": {
           "format": "double",
           "type": "number"
+        },
+        "uloq": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "wres": {
           "format": "double",

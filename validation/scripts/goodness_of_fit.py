@@ -16,12 +16,16 @@ is plotted here. The inputs:
   (`validation/global_start/fixtures/tcl_viral_censored`) at its own parameters, also the generating
   values, not a fit. 93 of its 360 records are below the limit. It is drawn against IPRED on log10
   axes.
+- `binary_exposure_response`: `mantra diagnostics` of the example library's binary logistic
+  exposure-response package at its own parameters, not a fit: a discrete endpoint, drawn in the
+  calibration view against PRED.
 
 Stated before the first run: every figure is drawn; each figure's notes name its prediction kind's
 definition and count every record that is not drawn by its state; a second render of each figure
 spec is byte-identical to the first. The report records each figure's spec and PNG digests, its
-notes and its counts. The figures are what the builder draws at the recorded commit, with the gaps
-issue #439 still lists (censored records counted, not drawn).
+notes and its counts. A censored record is drawn at its declared limit with its own marker; the
+binary example is drawn in the calibration view over 10 bins; EPRED is the mean of a 1000-replicate
+simulation of the golden bundle's fitted model (seed 439).
 
     goodness_of_fit.py [ROOT]            draw the figures and write the report and README block
     goodness_of_fit.py [ROOT] --check    check the README against the report only
@@ -54,6 +58,11 @@ INPUTS = {
         "events": "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json",
         "kind": "diagnostics at the package's own (generating) parameters, not a fit",
     },
+    "binary_exposure_response": {
+        "model": "examples/models/binary-logistic-exposure-response/model.json",
+        "events": "examples/models/binary-logistic-exposure-response/events.json",
+        "kind": "diagnostics at the package's own (generating) parameters, not a fit",
+    },
     "viral_censored": {
         "model": "validation/global_start/fixtures/tcl_viral_censored.model.json",
         "events": "validation/global_start/fixtures/tcl_viral_censored.events.json",
@@ -61,15 +70,21 @@ INPUTS = {
     },
 }
 
-# (input, against, log axes, themes)
+# EPRED's simulation of the golden bundle's fitted model: replicates and seed, declared here.
+EPRED_REPLICATES = 1000
+EPRED_SEED = 439
+
+# (input, against, log axes, themes, calibration bins or None)
 FIGURES = [
-    ("golden", "pred", False, ["light", "print"]),
-    ("golden", "ipred", False, ["light", "print"]),
-    ("golden", "cpred", False, ["light", "print"]),
-    ("golden", "ipred", True, ["light"]),
-    ("parent_metabolite", "ipred", False, ["light"]),
-    ("parent_metabolite", "cpred", False, ["light"]),
-    ("viral_censored", "ipred", True, ["light"]),
+    ("golden", "pred", False, ["light", "print"], None),
+    ("golden", "ipred", False, ["light", "print"], None),
+    ("golden", "cpred", False, ["light", "print"], None),
+    ("golden", "epred", False, ["light", "print"], None),
+    ("golden", "ipred", True, ["light"], None),
+    ("parent_metabolite", "ipred", False, ["light"], None),
+    ("parent_metabolite", "cpred", False, ["light"], None),
+    ("viral_censored", "ipred", True, ["light"], None),
+    ("binary_exposure_response", "pred", False, ["light", "print"], 10),
 ]
 
 
@@ -111,11 +126,19 @@ def run(root):
                 "record_states": dict(sorted(Counter(r["record_state"] for r in records).items())),
                 "endpoints": sorted({r["endpoint"] for r in records if r.get("endpoint")}),
             }
-        for name, against, log, themes in FIGURES:
-            stem = f"{name}_{against}" + ("_log" if log else "")
+        golden = INPUTS["golden"]["source"]
+        simulation = scratch / "golden.simulation.json"
+        mantra(root, "simulate", f"{golden}/model/package.json", f"{golden}/events.json",
+               "--fit", golden, "--replicates", str(EPRED_REPLICATES), "--seed", str(EPRED_SEED),
+               "--output", str(simulation))
+        for name, against, log, themes, bins in FIGURES:
+            stem = f"{name}_{against}" + ("_log" if log else "") + ("_calibration" if bins else "")
             spec_path = scratch / f"{stem}.json"
+            extra = ["--simulation", str(simulation)] if against == "epred" else []
+            if bins:
+                extra += ["--view", "calibration", "--bins", str(bins)]
             mantra(root, "plot", "goodness-of-fit", sources[name], "--against", against,
-                   *(["--log"] if log else []), "--output", str(spec_path))
+                   *(["--log"] if log else []), *extra, "--output", str(spec_path))
             figure = json.loads(spec_path.read_text())
             pngs = {}
             for theme in themes:
@@ -129,6 +152,7 @@ def run(root):
                                "second_render_identical": sha256(root / png) == sha256(again)}
             figures.append({
                 "input": name, "against": against, "log_axes": log,
+                "view": "calibration" if bins else "scatter", "bins": bins,
                 "spec_sha256": sha256(spec_path),
                 "notes": figure["notes"],
                 "renders": pngs,
@@ -136,6 +160,7 @@ def run(root):
     report = {
         "schema": "mantra.validation.goodness-of-fit/v1",
         "issue": 439,
+        "epred_simulation": {"replicates": EPRED_REPLICATES, "seed": EPRED_SEED},
         "inputs": inputs,
         "figures": figures,
         "all_second_renders_identical": all(r["second_render_identical"]
@@ -147,7 +172,11 @@ def run(root):
         raise SystemExit("a second render differs from the first")
 
 
-KIND = {"pred": "PRED", "ipred": "IPRED", "cpred": "CPRED"}
+KIND = {"pred": "PRED", "ipred": "IPRED", "cpred": "CPRED", "epred": "EPRED"}
+
+
+def view(f):
+    return f"calibration, {f['bins']} bins" if f.get("view") == "calibration" else "scatter"
 
 
 def block(report):
@@ -168,18 +197,20 @@ def block(report):
         ),
         "",
         table(
-            ["figure", "against", "axes", "themes", "records drawn and counted (the figure's notes)"],
-            ["---", "---", "---", "---", "---"],
+            ["figure", "view", "against", "axes", "themes", "records drawn and counted (the figure's notes)"],
+            ["---", "---", "---", "---", "---", "---"],
             [
-                [f"`{f['input']}`", KIND[f["against"]], "log10" if f["log_axes"] else "linear",
-                 ", ".join(f["renders"]), "; ".join(n for n in f["notes"] if "records" in n)]
+                [f"`{f['input']}`", view(f), KIND[f["against"]], "log10" if f["log_axes"] else "linear",
+                 ", ".join(f["renders"]),
+                 "; ".join(n for n in f["notes"] if "record" in n or n.startswith("EPRED over"))]
                 for f in report["figures"]
             ],
         ),
         "",
     ]
     for f in report["figures"]:
-        title = f"`{f['input']}` against {KIND[f['against']]}" + (" (log10 axes)" if f["log_axes"] else "")
+        title = (f"`{f['input']}` against {KIND[f['against']]}" + (" (log10 axes)" if f["log_axes"] else "")
+                 + (f" ({view(f)})" if f.get("view") == "calibration" else ""))
         cells = " ".join(f"![{title}, {theme} theme](assets/{Path(r['file']).name})"
                          for theme, r in f["renders"].items())
         lines += [f"**{title}**", "", cells, ""]
