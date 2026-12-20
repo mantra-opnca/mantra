@@ -1936,6 +1936,7 @@ dependencies = [
  "mantra-effect-discovery",
  "mantra-engine",
  "mantra-evidence",
+ "mantra-exchange",
  "mantra-exec",
  "mantra-explore",
  "mantra-fit",
@@ -2149,6 +2150,21 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "mantra-exchange"
+version = "0.1.0"
+dependencies = [
+ "mantra-data",
+ "mantra-engine",
+ "mantra-interop",
+ "mantra-model",
+ "mantra-types",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

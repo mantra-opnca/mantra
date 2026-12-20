@@ -8,6 +8,7 @@ pub use mantra_discrimination as discrimination;
 pub use mantra_effect_discovery as effect_discovery;
 pub use mantra_engine as engine;
 pub use mantra_evidence as evidence;
+pub use mantra_exchange as exchange;
 pub use mantra_exec as exec;
 pub use mantra_explore as explore;
 pub use mantra_fit as fit;

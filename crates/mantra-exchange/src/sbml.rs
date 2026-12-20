@@ -1,0 +1,1052 @@
+//! SBML import (issue #329, slice 3): an SBML Level 3 Version 1 or 2 Core document, or a Level 2
+//! Version 4 one by its declared version, read into one `generic_ode` component with its reactions
+//! declared (`docs/exchange.md`).
+//!
+//! **What maps.** A species not fixed by a rule is a state held in **amount**; where SBML math reads
+//! it as a concentration (`hasOnlySubstanceUnits="false"`) it reads `amount / size` of its constant
+//! compartment. A reaction's kinetic law is its rate in amount per time, so each SBML reaction is a
+//! declared reaction (`basis` amount, `rate` its expression) over its non-boundary species, and the
+//! derivatives are written as `N v` from them (the compiler proves them). A rate rule on a species
+//! or parameter is a one-state reaction of stoichiometry one whose rate is the rule (times the
+//! compartment size for a concentration). Constant parameters and compartment sizes are fixed
+//! parameters; a kinetic law's local parameters are fixed parameters named `<reaction>_<id>`; an
+//! initial assignment of a constant is an individual parameter; assignment rules are inlined where
+//! they are read (an algebraic loop is refused); function definitions are inlined; initial
+//! amounts and concentrations and initial assignments give the initial state.
+//!
+//! **What is refused by name.** Events, algebraic rules, delays, `rateOf`, a compartment whose size
+//! changes, a fast reaction, a variable stoichiometry, a species conversion factor, a piecewise
+//! whose condition reads a state, a required package, and every element the subset does not name.
+//!
+//! **What is lossy.** Annotations and notes, a package not marked required, constraints, and units
+//! UCUM cannot express (declared `1`): each is an entry the caller accepts with `--allow-lossy`.
+//!
+//! **What the import declares.** SBML has no observation model and no dosing, so every observed
+//! symbol named in the request becomes an output and an endpoint with an additive normal error
+//! whose SD (`SD_<id>`, 1) the caller sets, and doses enter the requested (or first) state. These
+//! are listed in [`SbmlImport::declared`], never in the certificate as a translation.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use mantra_interop::{TranslationCertificate, TranslationClass, TranslationEntry};
+use roxmltree::{Document, Node};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+
+use crate::mathml::{Lambda, Resolve, Translator};
+
+/// The adapter name a certificate carries.
+pub const SBML_ADAPTER: &str = "mantra.sbml-import";
+
+/// What the caller declares that SBML does not hold.
+#[derive(Debug, Clone, Default)]
+pub struct SbmlImportRequest {
+    /// The symbols (species, parameters, compartments or assignment-rule variables) observed, each
+    /// read as SBML math reads it; at least one.
+    pub observe: Vec<String>,
+    /// The time unit (UCUM) of SBML's time where the model's own `timeUnits` does not map.
+    pub time_unit: Option<String>,
+    /// The state doses enter; the first state where absent.
+    pub dose_compartment: Option<String>,
+    /// Whether lossy entries are accepted.
+    pub allow_lossy: bool,
+}
+
+/// An import: the package, its certificate and what the import declared.
+#[derive(Debug, Clone)]
+pub struct SbmlImport {
+    pub package: Value,
+    pub certificate: TranslationCertificate,
+    /// `(level, version)` of the document read.
+    pub level_version: (u32, u32),
+    /// What the import added that SBML does not hold (endpoints, residual SDs, dosing).
+    pub declared: Vec<String>,
+}
+
+const CORE_NAMESPACES: [&str; 3] = [
+    "http://www.sbml.org/sbml/level3/version1/core",
+    "http://www.sbml.org/sbml/level3/version2/core",
+    "http://www.sbml.org/sbml/level2/version4",
+];
+
+fn elements<'a, 'input>(node: Node<'a, 'input>) -> impl Iterator<Item = Node<'a, 'input>> {
+    node.children().filter(|n| n.is_element())
+}
+
+fn child<'a, 'input>(node: Node<'a, 'input>, wanted: &str) -> Option<Node<'a, 'input>> {
+    elements(node).find(|n| n.tag_name().name() == wanted)
+}
+
+fn list<'a, 'input>(node: Node<'a, 'input>, list: &str, item: &str) -> Vec<Node<'a, 'input>> {
+    child(node, list)
+        .map(|l| {
+            elements(l)
+                .filter(|n| n.tag_name().name() == item)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn boolean(node: Node<'_, '_>, attribute: &str, default: Option<bool>) -> Result<bool, String> {
+    match node.attribute(attribute) {
+        Some("true") | Some("1") => Ok(true),
+        Some("false") | Some("0") => Ok(false),
+        Some(other) => Err(format!(
+            "{} `{}`: attribute {attribute}=\"{other}\" is not a boolean",
+            node.tag_name().name(),
+            node.attribute("id").unwrap_or("")
+        )),
+        None => default.ok_or_else(|| {
+            format!(
+                "{} `{}` does not declare `{attribute}`, which this level requires",
+                node.tag_name().name(),
+                node.attribute("id").unwrap_or("")
+            )
+        }),
+    }
+}
+
+fn number(node: Node<'_, '_>, attribute: &str) -> Result<Option<f64>, String> {
+    match node.attribute(attribute) {
+        None => Ok(None),
+        Some(text) => {
+            let value: f64 = text.trim().parse().map_err(|_| {
+                format!(
+                    "{} `{}`: {attribute}=\"{text}\" is not a number",
+                    node.tag_name().name(),
+                    node.attribute("id").unwrap_or("")
+                )
+            })?;
+            if value.is_finite() {
+                Ok(Some(value))
+            } else {
+                Err(format!(
+                    "{} `{}`: {attribute} is not finite",
+                    node.tag_name().name(),
+                    node.attribute("id").unwrap_or("")
+                ))
+            }
+        }
+    }
+}
+
+fn id_of(node: Node<'_, '_>) -> Result<String, String> {
+    node.attribute("id")
+        .map(str::to_string)
+        .ok_or_else(|| format!("a <{}> without an id", node.tag_name().name()))
+}
+
+/// A UCUM symbol for an SBML unit kind with its exponent, scale and multiplier, where one exists.
+fn ucum_unit(kind: &str, exponent: f64, scale: i64, multiplier: f64) -> Option<String> {
+    let (base, prefixable) = match kind {
+        "second" => ("s", true),
+        "litre" | "liter" => ("L", true),
+        "mole" => ("mol", true),
+        "gram" => ("g", true),
+        "metre" | "meter" => ("m", true),
+        "kilogram" => ("kg", false),
+        "dimensionless" | "item" => return (exponent != 0.0).then(|| "1".to_string()),
+        _ => return None,
+    };
+    let base = if kind == "second" && scale == 0 {
+        let named = [(1.0, "s"), (60.0, "min"), (3600.0, "h"), (86400.0, "d")];
+        named
+            .iter()
+            .find(|(factor, _)| *factor == multiplier)
+            .map(|(_, symbol)| symbol.to_string())?
+    } else {
+        if multiplier != 1.0 {
+            return None;
+        }
+        let prefix = match scale {
+            0 => "",
+            3 => "k",
+            -1 => "d",
+            -2 => "c",
+            -3 => "m",
+            -6 => "u",
+            -9 => "n",
+            -12 => "p",
+            -15 => "f",
+            _ => return None,
+        };
+        if !prefixable && !prefix.is_empty() {
+            return None;
+        }
+        format!("{prefix}{base}")
+    };
+    if exponent.fract() != 0.0 {
+        return None;
+    }
+    let e = exponent as i64;
+    Some(if e == 1 { base } else { format!("{base}{e}") })
+}
+
+fn checked_unit(symbol: String) -> Option<String> {
+    mantra_types::Unit::new(symbol.clone()).ok().map(|_| symbol)
+}
+
+/// How a symbol of the model is read.
+#[derive(Debug, Clone)]
+enum Symbol {
+    /// A fixed parameter holding the value read.
+    Fixed(String),
+    /// An individual parameter holding the value read (an initial assignment of a constant).
+    Individual(String),
+    /// A state in amount; read as `amount / size` where `per_size` names the compartment.
+    State {
+        state: String,
+        per_size: Option<String>,
+    },
+    /// An assignment rule's variable: its rule, inlined.
+    Assigned,
+}
+
+struct Species {
+    compartment: String,
+    initial_amount: Option<f64>,
+    initial_concentration: Option<f64>,
+    /// The fixed parameter holding the initial concentration, in substance per size.
+    concentration_parameter: Option<String>,
+    /// The UCUM unit of the species' substance (`1` where it has none).
+    substance_unit: String,
+    only_substance: bool,
+    boundary: bool,
+    constant: bool,
+}
+
+/// The document's symbols and how each is read.
+struct Model<'a, 'input> {
+    symbols: BTreeMap<String, Symbol>,
+    assignment_rules: BTreeMap<String, Node<'a, 'input>>,
+    initial_assignments: BTreeMap<String, Node<'a, 'input>>,
+    species: BTreeMap<String, Species>,
+    /// The initial value of each fixed-or-state parameter, by id.
+    parameter_values: BTreeMap<String, Option<f64>>,
+    /// The unit of each parameter, by id.
+    parameter_units: BTreeMap<String, String>,
+    time_unit: Option<String>,
+}
+
+/// The resolution of names in one context: dynamics, or the initial instant (where a state reads
+/// its initial value).
+struct Context<'m, 'f, 'a, 'input> {
+    model: &'m Model<'a, 'input>,
+    translator: &'m Translator<'f, 'a, 'input>,
+    initial: bool,
+    locals: Option<&'m BTreeMap<String, Value>>,
+    /// Assignment rules being inlined: a repeat is an algebraic loop.
+    stack: std::cell::RefCell<Vec<String>>,
+}
+
+impl Resolve for Context<'_, '_, '_, '_> {
+    fn symbol(&self, id: &str) -> Result<Value, String> {
+        if let Some(local) = self.locals.and_then(|l| l.get(id)) {
+            return Ok(local.clone());
+        }
+        let symbol = self
+            .model
+            .symbols
+            .get(id)
+            .ok_or_else(|| format!("math reads `{id}`, which the model does not declare"))?;
+        match symbol {
+            Symbol::Fixed(p) => Ok(json!({"op": "fixed", "id": p})),
+            Symbol::Individual(p) => Ok(json!({"op": "individual", "id": p})),
+            Symbol::State { state, per_size } => {
+                let amount = if self.initial {
+                    self.model.initial_amount(state, self)?
+                } else {
+                    json!({"op": "state", "id": state})
+                };
+                Ok(match per_size {
+                    None => amount,
+                    Some(c) => json!({"op": "divide", "numerator": amount,
+                                      "denominator": self.symbol(c)?}),
+                })
+            }
+            Symbol::Assigned => {
+                if self.stack.borrow().iter().any(|s| s == id) {
+                    return Err(format!(
+                        "the assignment rules through `{id}` form an algebraic loop ({} -> {id})",
+                        self.stack.borrow().join(" -> ")
+                    ));
+                }
+                self.stack.borrow_mut().push(id.to_string());
+                let rule = self.model.assignment_rules[id];
+                let inner = Context {
+                    model: self.model,
+                    translator: self.translator,
+                    initial: self.initial,
+                    locals: None,
+                    stack: std::cell::RefCell::new(self.stack.borrow().clone()),
+                };
+                let value = self.translator.math(rule, &inner);
+                self.stack.borrow_mut().pop();
+                value
+            }
+        }
+    }
+
+    fn time(&self) -> Result<Value, String> {
+        match &self.model.time_unit {
+            Some(unit) => Ok(json!({"op": "time", "unit": {"symbol": unit}})),
+            None => Err(
+                "the model reads time and declares no time unit UCUM can express: pass \
+                 --time-unit"
+                    .into(),
+            ),
+        }
+    }
+}
+
+impl<'a, 'input> Model<'a, 'input> {
+    /// A state's initial amount as an expression of the initial instant.
+    fn initial_amount(
+        &self,
+        state: &str,
+        context: &Context<'_, '_, 'a, 'input>,
+    ) -> Result<Value, String> {
+        let initial = Context {
+            model: self,
+            translator: context.translator,
+            initial: true,
+            locals: None,
+            stack: std::cell::RefCell::new(context.stack.borrow().clone()),
+        };
+        if let Some(species) = self.species.get(state) {
+            let size = initial.symbol(&species.compartment)?;
+            if let Some(math) = self.initial_assignments.get(state) {
+                if initial.stack.borrow().iter().any(|s| s == state) {
+                    return Err(format!("the initial assignment of `{state}` reads itself"));
+                }
+                initial.stack.borrow_mut().push(state.to_string());
+                let value = context.translator.math(*math, &initial)?;
+                return Ok(if species.only_substance {
+                    value
+                } else {
+                    json!({"op": "multiply", "args": [value, size]})
+                });
+            }
+            return match (species.initial_amount, species.initial_concentration) {
+                (Some(a), _) => Ok(json!({"op": "constant", "value": a})),
+                (None, Some(c)) => Ok(match &species.concentration_parameter {
+                    Some(p) => json!({"op": "multiply", "args": [{"op": "fixed", "id": p}, size]}),
+                    None => {
+                        json!({"op": "multiply", "args": [{"op": "constant", "value": c}, size]})
+                    }
+                }),
+                (None, None) => Err(format!("species `{state}` has no initial value")),
+            };
+        }
+        if let Some(math) = self.initial_assignments.get(state) {
+            return context.translator.math(*math, &initial);
+        }
+        match self.parameter_values.get(state).copied().flatten() {
+            Some(v) => Ok(json!({"op": "constant", "value": v})),
+            None => Err(format!("`{state}` has no initial value")),
+        }
+    }
+}
+
+struct Certificate {
+    entries: Vec<TranslationEntry>,
+}
+
+impl Certificate {
+    fn add(
+        &mut self,
+        construct: impl Into<String>,
+        class: TranslationClass,
+        why: impl Into<String>,
+    ) {
+        self.entries.push(TranslationEntry {
+            construct: construct.into(),
+            class,
+            explanation: why.into(),
+        });
+    }
+}
+
+/// A fresh id not in `taken`, from `base`.
+fn fresh(base: String, taken: &mut BTreeSet<String>) -> String {
+    let mut id = base;
+    while taken.contains(&id) {
+        id.push('_');
+    }
+    taken.insert(id.clone());
+    id
+}
+
+/// Reads `text`, an SBML document, into a model package (see the module documentation).
+pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport, String> {
+    let document =
+        Document::parse(text).map_err(|e| format!("the SBML document does not parse: {e}"))?;
+    let root = document.root_element();
+    if root.tag_name().name() != "sbml" {
+        return Err(format!(
+            "the root element is <{}>, not <sbml>",
+            root.tag_name().name()
+        ));
+    }
+    let level: u32 = root
+        .attribute("level")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    let version: u32 = root
+        .attribute("version")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    if !matches!((level, version), (3, 1) | (3, 2) | (2, 4)) {
+        return Err(format!(
+            "SBML Level {level} Version {version} is not read: Level 3 Version 1 or 2 Core, or \
+             Level 2 Version 4"
+        ));
+    }
+    let core = root.tag_name().namespace().unwrap_or("");
+    if !CORE_NAMESPACES.contains(&core) {
+        return Err(format!(
+            "the document's namespace `{core}` is not an SBML core namespace"
+        ));
+    }
+    let level3 = level == 3;
+    let mut certificate = Certificate {
+        entries: Vec::new(),
+    };
+    certificate.add(
+        format!("SBML Level {level} Version {version} Core"),
+        TranslationClass::Exact,
+        "the document's declared level and version",
+    );
+    // Packages: a required one is refused, any other is lost.
+    for attribute in root.attributes() {
+        if attribute.name() == "required" && attribute.namespace().is_some_and(|ns| ns != core) {
+            let ns = attribute.namespace().unwrap_or("");
+            if attribute.value() == "true" {
+                return Err(format!(
+                    "the document requires the SBML package `{ns}`, which is not read"
+                ));
+            }
+            certificate.add(
+                format!("package {ns}"),
+                TranslationClass::Lossy,
+                "a package the document marks not required; its elements are not read",
+            );
+        }
+    }
+    let model = child(root, "model").ok_or_else(|| "the document has no <model>".to_string())?;
+    let model_id = model.attribute("id").unwrap_or("sbml_model").to_string();
+
+    // Elements the subset refuses or loses.
+    for element in elements(model) {
+        match element.tag_name().name() {
+            "listOfFunctionDefinitions"
+            | "listOfUnitDefinitions"
+            | "listOfCompartments"
+            | "listOfSpecies"
+            | "listOfParameters"
+            | "listOfInitialAssignments"
+            | "listOfRules"
+            | "listOfReactions" => {}
+            "listOfEvents" if elements(element).next().is_some() => {
+                return Err(
+                    "SBML events are not read (a model event rule is MANTRA's own \
+                            grammar; translate them by hand)"
+                        .into(),
+                )
+            }
+            "listOfEvents" => {}
+            "listOfConstraints" if elements(element).next().is_some() => certificate.add(
+                "constraints",
+                TranslationClass::Lossy,
+                "the document's constraints are checks on a simulation; they are not carried",
+            ),
+            "listOfConstraints" | "listOfCompartmentTypes" | "listOfSpeciesTypes" => {}
+            "notes" | "annotation" => {}
+            other => {
+                return Err(format!(
+                    "the model element <{other}> is not in the subset read"
+                ))
+            }
+        }
+    }
+    let annotated = document
+        .descendants()
+        .filter(|n| matches!(n.tag_name().name(), "annotation" | "notes"))
+        .count();
+    if annotated > 0 {
+        certificate.add(
+            "annotations and notes",
+            TranslationClass::Lossy,
+            format!(
+                "{annotated} annotation or notes elements are metadata the package does not carry"
+            ),
+        );
+    }
+
+    // Units.
+    let mut unit_definitions: BTreeMap<String, Option<String>> = BTreeMap::new();
+    for definition in list(model, "listOfUnitDefinitions", "unitDefinition") {
+        let id = id_of(definition)?;
+        let mut parts = Vec::new();
+        let mut expressible = true;
+        for unit in list(definition, "listOfUnits", "unit") {
+            let kind = unit.attribute("kind").unwrap_or("");
+            let exponent = number(unit, "exponent")?.unwrap_or(1.0);
+            let scale = number(unit, "scale")?.unwrap_or(0.0);
+            let multiplier = number(unit, "multiplier")?.unwrap_or(1.0);
+            if scale.fract() != 0.0 {
+                expressible = false;
+                break;
+            }
+            match ucum_unit(kind, exponent, scale as i64, multiplier) {
+                Some(part) if part == "1" => {}
+                Some(part) => parts.push(part),
+                None => {
+                    expressible = false;
+                    break;
+                }
+            }
+        }
+        let symbol = if !expressible {
+            None
+        } else if parts.is_empty() {
+            Some("1".to_string())
+        } else {
+            checked_unit(parts.join("."))
+        };
+        unit_definitions.insert(id, symbol);
+    }
+    let unit_of = |reference: Option<&str>| -> Option<String> {
+        let reference = reference?;
+        if let Some(defined) = unit_definitions.get(reference) {
+            return defined.clone();
+        }
+        ucum_unit(reference, 1.0, 0, 1.0).and_then(checked_unit)
+    };
+    let mut unmapped_units = 0usize;
+    let mut unit_or_one = |reference: Option<&str>| -> String {
+        match unit_of(reference) {
+            Some(u) => u,
+            None => {
+                unmapped_units += 1;
+                "1".to_string()
+            }
+        }
+    };
+    let time_unit = match &request.time_unit {
+        Some(u) => {
+            Some(checked_unit(u.clone()).ok_or_else(|| format!("--time-unit `{u}` is not UCUM"))?)
+        }
+        None => unit_of(model.attribute("timeUnits")),
+    };
+
+    // Function definitions.
+    let mut functions: BTreeMap<String, Lambda> = BTreeMap::new();
+    for definition in list(model, "listOfFunctionDefinitions", "functionDefinition") {
+        let id = id_of(definition)?;
+        let math = child(definition, "math")
+            .ok_or_else(|| format!("function definition `{id}` has no math"))?;
+        let lambda = elements(math)
+            .find(|n| n.tag_name().name() == "lambda")
+            .ok_or_else(|| format!("function definition `{id}` is not a lambda"))?;
+        let mut parameters = Vec::new();
+        let mut body = None;
+        for part in elements(lambda) {
+            if part.tag_name().name() == "bvar" {
+                let ci = child(part, "ci")
+                    .ok_or_else(|| format!("function `{id}`: a <bvar> without <ci>"))?;
+                parameters.push(ci.text().unwrap_or("").trim().to_string());
+            } else {
+                body = Some(part);
+            }
+        }
+        let body = body.ok_or_else(|| format!("function definition `{id}` has no body"))?;
+        functions.insert(id, Lambda { parameters, body });
+    }
+
+    // Rules and initial assignments.
+    let mut assignment_rules = BTreeMap::new();
+    let mut rate_rules = BTreeMap::new();
+    for rule in child(model, "listOfRules")
+        .map(|l| elements(l).collect::<Vec<_>>())
+        .unwrap_or_default()
+    {
+        let kind = rule.tag_name().name();
+        let variable = rule.attribute("variable").map(str::to_string);
+        let math = child(rule, "math");
+        match (kind, variable, math) {
+            ("assignmentRule", Some(v), Some(m)) => {
+                assignment_rules.insert(v, m);
+            }
+            ("rateRule", Some(v), Some(m)) => {
+                rate_rules.insert(v, m);
+            }
+            ("algebraicRule", _, _) => {
+                return Err(
+                    "an algebraic rule (a differential-algebraic system) is not read".into(),
+                )
+            }
+            (other, _, _) => return Err(format!("the rule <{other}> is not read")),
+        }
+    }
+    let mut initial_assignments = BTreeMap::new();
+    for assignment in list(model, "listOfInitialAssignments", "initialAssignment") {
+        let symbol = assignment
+            .attribute("symbol")
+            .ok_or_else(|| "an initial assignment without a symbol".to_string())?;
+        let math = child(assignment, "math")
+            .ok_or_else(|| format!("the initial assignment of `{symbol}` has no math"))?;
+        initial_assignments.insert(symbol.to_string(), math);
+    }
+
+    // Compartments, parameters, species.
+    // Every id the document declares, so a generated id never takes one.
+    let mut taken: BTreeSet<String> = document
+        .descendants()
+        .filter_map(|n| n.attribute("id").map(str::to_string))
+        .collect();
+    let mut symbols: BTreeMap<String, Symbol> = BTreeMap::new();
+    let mut parameters: Vec<Value> = Vec::new();
+    let mut individual_parameters: Vec<(String, String, Node)> = Vec::new();
+    let mut parameter_values: BTreeMap<String, Option<f64>> = BTreeMap::new();
+    let mut compartments = BTreeSet::new();
+    let mut compartment_units: BTreeMap<String, String> = BTreeMap::new();
+    let mut parameter_units: BTreeMap<String, String> = BTreeMap::new();
+    for compartment in list(model, "listOfCompartments", "compartment") {
+        let id = id_of(compartment)?;
+        taken.insert(id.clone());
+        compartments.insert(id.clone());
+        let constant = boolean(compartment, "constant", (!level3).then_some(true))?;
+        if !constant || rate_rules.contains_key(&id) || assignment_rules.contains_key(&id) {
+            return Err(format!(
+                "compartment `{id}` changes size: a varying compartment is not read"
+            ));
+        }
+        let unit = unit_or_one(
+            compartment
+                .attribute("units")
+                .or(model.attribute("volumeUnits")),
+        );
+        compartment_units.insert(id.clone(), unit.clone());
+        if initial_assignments.contains_key(&id) {
+            symbols.insert(id.clone(), Symbol::Individual(id.clone()));
+            individual_parameters.push((id.clone(), unit, initial_assignments[&id]));
+            continue;
+        }
+        let size = number(compartment, "size")?
+            .or(if level3 {
+                None
+            } else {
+                number(compartment, "volume")?
+            })
+            .or(if level3 { None } else { Some(1.0) })
+            .ok_or_else(|| format!("compartment `{id}` has no size"))?;
+        parameters.push(json!({"id": id, "value": size, "unit": {"symbol": unit},
+                               "domain": "positive", "role": "structural"}));
+        symbols.insert(id.clone(), Symbol::Fixed(id));
+    }
+    for parameter in list(model, "listOfParameters", "parameter") {
+        let id = id_of(parameter)?;
+        taken.insert(id.clone());
+        let value = number(parameter, "value")?;
+        parameter_values.insert(id.clone(), value);
+        let unit = unit_or_one(parameter.attribute("units"));
+        parameter_units.insert(id.clone(), unit.clone());
+        if assignment_rules.contains_key(&id) {
+            symbols.insert(id.clone(), Symbol::Assigned);
+        } else if rate_rules.contains_key(&id) {
+            symbols.insert(
+                id.clone(),
+                Symbol::State {
+                    state: id.clone(),
+                    per_size: None,
+                },
+            );
+        } else if initial_assignments.contains_key(&id) {
+            symbols.insert(id.clone(), Symbol::Individual(id.clone()));
+            individual_parameters.push((id.clone(), unit, initial_assignments[&id]));
+        } else {
+            let value = value.ok_or_else(|| format!("parameter `{id}` has no value"))?;
+            parameters.push(json!({"id": id, "value": value, "unit": {"symbol": unit},
+                                   "domain": "real", "role": "structural"}));
+            symbols.insert(id.clone(), Symbol::Fixed(id));
+        }
+    }
+    let mut species_map: BTreeMap<String, Species> = BTreeMap::new();
+    let mut states: Vec<String> = Vec::new();
+    for species in list(model, "listOfSpecies", "species") {
+        let id = id_of(species)?;
+        taken.insert(id.clone());
+        if species.attribute("conversionFactor").is_some() {
+            return Err(format!(
+                "species `{id}` declares a conversion factor, which is not read"
+            ));
+        }
+        let compartment = species
+            .attribute("compartment")
+            .ok_or_else(|| format!("species `{id}` names no compartment"))?
+            .to_string();
+        if !compartments.contains(&compartment) {
+            return Err(format!(
+                "species `{id}` is in `{compartment}`, which is not declared"
+            ));
+        }
+        let substance_unit = unit_or_one(
+            species
+                .attribute("substanceUnits")
+                .or(model.attribute("substanceUnits")),
+        );
+        let initial_concentration = number(species, "initialConcentration")?;
+        let concentration_parameter = match initial_concentration {
+            Some(c) if !initial_assignments.contains_key(&id) => {
+                let size_unit = &compartment_units[&compartment];
+                let unit = match (substance_unit.as_str(), size_unit.as_str()) {
+                    (s, "1") => s.to_string(),
+                    ("1", z) => format!("/({z})"),
+                    (s, z) => format!("({s})/({z})"),
+                };
+                let unit = checked_unit(unit).unwrap_or_else(|| "1".to_string());
+                let parameter = fresh(format!("{id}_initial_concentration"), &mut taken);
+                parameters.push(
+                    json!({"id": parameter, "value": c, "unit": {"symbol": unit},
+                                       "domain": "real", "role": "structural"}),
+                );
+                Some(parameter)
+            }
+            _ => None,
+        };
+        let entry = Species {
+            compartment: compartment.clone(),
+            initial_amount: number(species, "initialAmount")?,
+            initial_concentration,
+            concentration_parameter,
+            substance_unit,
+            only_substance: boolean(species, "hasOnlySubstanceUnits", (!level3).then_some(false))?,
+            boundary: boolean(species, "boundaryCondition", (!level3).then_some(false))?,
+            constant: boolean(species, "constant", (!level3).then_some(false))?,
+        };
+        let per_size = (!entry.only_substance).then(|| compartment.clone());
+        let symbol = if assignment_rules.contains_key(&id) {
+            Symbol::Assigned
+        } else if rate_rules.contains_key(&id) || !(entry.constant || entry.boundary) {
+            states.push(id.clone());
+            Symbol::State {
+                state: id.clone(),
+                per_size,
+            }
+        } else {
+            // A constant or boundary species no rule changes: a state no reaction changes, read
+            // as SBML reads it. Held as a state of zero derivative so its initial value (an amount,
+            // a concentration or an initial assignment) is read exactly as any other state's.
+            states.push(id.clone());
+            Symbol::State {
+                state: id.clone(),
+                per_size,
+            }
+        };
+        symbols.insert(id.clone(), symbol);
+        species_map.insert(id, entry);
+    }
+    for parameter in rate_rules.keys() {
+        if !species_map.contains_key(parameter) && parameter_values.contains_key(parameter) {
+            states.push(parameter.clone());
+        } else if !species_map.contains_key(parameter) {
+            return Err(format!(
+                "a rate rule names `{parameter}`, which is neither a species nor a parameter"
+            ));
+        }
+    }
+    if states.is_empty() {
+        return Err("the model has no species or rate-rule variable to hold as a state".into());
+    }
+    let model_view = Model {
+        symbols,
+        assignment_rules,
+        initial_assignments,
+        species: species_map,
+        parameter_values,
+        parameter_units,
+        time_unit,
+    };
+    let translator = Translator {
+        functions: &functions,
+    };
+    macro_rules! dynamics {
+        ($locals:expr, $initial:expr) => {
+            Context {
+                model: &model_view,
+                translator: &translator,
+                initial: $initial,
+                locals: $locals,
+                stack: std::cell::RefCell::new(Vec::new()),
+            }
+        };
+    }
+
+    // Reactions.
+    let mut reactions: Vec<Value> = Vec::new();
+    let mut reaction_ids: BTreeSet<String> = BTreeSet::new();
+    for reaction in list(model, "listOfReactions", "reaction") {
+        let id = id_of(reaction)?;
+        if boolean(reaction, "fast", Some(false))? {
+            return Err(format!(
+                "reaction `{id}` is fast (an algebraic equilibrium), which is not read"
+            ));
+        }
+        let mut stoichiometry: BTreeMap<String, f64> = BTreeMap::new();
+        for (side, sign) in [("listOfReactants", -1.0), ("listOfProducts", 1.0)] {
+            for reference in list(reaction, side, "speciesReference") {
+                let species = reference.attribute("species").ok_or_else(|| {
+                    format!("reaction `{id}`: a species reference without a species")
+                })?;
+                if child(reference, "stoichiometryMath").is_some()
+                    || reference.attribute("id").is_some_and(|r| {
+                        model_view.initial_assignments.contains_key(r)
+                            || model_view.assignment_rules.contains_key(r)
+                            || rate_rules.contains_key(r)
+                    })
+                    || (level3 && !boolean(reference, "constant", Some(true))?)
+                {
+                    return Err(format!(
+                        "reaction `{id}`: a variable stoichiometry of `{species}` is not read"
+                    ));
+                }
+                let n = number(reference, "stoichiometry")?
+                    .or((!level3).then_some(1.0))
+                    .ok_or_else(|| {
+                        format!("reaction `{id}`: the stoichiometry of `{species}` is not declared")
+                    })?;
+                let entry = model_view.species.get(species).ok_or_else(|| {
+                    format!("reaction `{id}` names `{species}`, which is not a species")
+                })?;
+                if entry.boundary {
+                    continue;
+                }
+                if entry.constant {
+                    return Err(format!(
+                        "reaction `{id}` changes `{species}`, a constant species that is not a \
+                         boundary condition"
+                    ));
+                }
+                *stoichiometry.entry(species.to_string()).or_insert(0.0) += sign * n;
+            }
+        }
+        stoichiometry.retain(|_, n| *n != 0.0);
+        let law = child(reaction, "kineticLaw")
+            .ok_or_else(|| format!("reaction `{id}` has no kinetic law"))?;
+        let math = child(law, "math")
+            .ok_or_else(|| format!("reaction `{id}`'s kinetic law has no math"))?;
+        let mut locals: BTreeMap<String, Value> = BTreeMap::new();
+        let local_nodes = list(law, "listOfLocalParameters", "localParameter")
+            .into_iter()
+            .chain(list(law, "listOfParameters", "parameter"));
+        for local in local_nodes {
+            let local_id = id_of(local)?;
+            let value = number(local, "value")?.ok_or_else(|| {
+                format!("reaction `{id}`: local parameter `{local_id}` has no value")
+            })?;
+            let unit = unit_or_one(local.attribute("units"));
+            let global = fresh(format!("{id}_{local_id}"), &mut taken);
+            parameters.push(
+                json!({"id": global, "value": value, "unit": {"symbol": unit},
+                                   "domain": "real", "role": "structural"}),
+            );
+            locals.insert(local_id, json!({"op": "fixed", "id": global}));
+        }
+        let rate = translator
+            .math(math, &dynamics!(Some(&locals), false))
+            .map_err(|e| format!("reaction `{id}`: {e}"))?;
+        if stoichiometry.is_empty() {
+            certificate.add(
+                format!("reaction {id}"),
+                TranslationClass::EquivalentRewrite,
+                "changes no state (only boundary species): not declared",
+            );
+            continue;
+        }
+        reaction_ids.insert(id.clone());
+        reactions.push(json!({"id": id, "stoichiometry": stoichiometry,
+                              "rate": {"kind": "expression", "expression": rate}}));
+    }
+    // Rate rules as one-state reactions.
+    for (variable, math) in &rate_rules {
+        let mut rate = translator
+            .math(*math, &dynamics!(None, false))
+            .map_err(|e| format!("the rate rule of `{variable}`: {e}"))?;
+        if let Some(species) = model_view.species.get(variable) {
+            if !species.only_substance {
+                rate = json!({"op": "multiply", "args": [rate, {"op": "fixed", "id": species.compartment}]});
+                if !matches!(
+                    model_view.symbols.get(&species.compartment),
+                    Some(Symbol::Fixed(_))
+                ) {
+                    rate = json!({"op": "multiply", "args": [rate["args"][0].clone(),
+                        dynamics!(None, false).symbol(&species.compartment)?]});
+                }
+            }
+        }
+        let id = fresh(format!("rate_rule_{variable}"), &mut reaction_ids);
+        reactions.push(json!({"id": id, "stoichiometry": {variable.clone(): 1.0},
+                              "rate": {"kind": "expression", "expression": rate}}));
+        certificate.add(
+            format!("rate rule {variable}"),
+            TranslationClass::EquivalentRewrite,
+            "a rate rule is declared as a one-state reaction of stoichiometry one whose rate is \
+             the rule (in amount per time)",
+        );
+    }
+    // Derivatives as N v, through the grammar's own writer, so the compiler's proof holds.
+    let typed: Vec<mantra_model::reactions::Reaction> = reactions
+        .iter()
+        .map(|r| {
+            serde_json::from_value(r.clone())
+                .map_err(|e| format!("a reaction does not read back: {e}"))
+        })
+        .collect::<Result<_, _>>()?;
+    let derivatives: Vec<Value> = states
+        .iter()
+        .map(|s| {
+            serde_json::to_value(mantra_model::reactions::derivative_from_reactions(
+                &mantra_types::SemanticId(s.clone()),
+                &typed,
+            ))
+            .map_err(|e| e.to_string())
+        })
+        .collect::<Result<_, _>>()?;
+
+    // Initial state.
+    let mut individuals: Vec<Value> = Vec::new();
+    for (id, unit, math) in &individual_parameters {
+        let expression = translator
+            .math(*math, &dynamics!(None, true))
+            .map_err(|e| format!("the initial assignment of `{id}`: {e}"))?;
+        individuals.push(json!({"id": id, "unit": {"symbol": unit}, "expression": expression}));
+    }
+    let mut initial_state = serde_json::Map::new();
+    let probe = dynamics!(None, true);
+    for state in &states {
+        let amount = model_view.initial_amount(state, &probe)?;
+        let source = match amount.get("op").and_then(Value::as_str) {
+            Some("constant") => json!({"source": "literal", "value": amount["value"].clone()}),
+            _ => {
+                let id = fresh(format!("{state}_initial_amount"), &mut taken);
+                let unit = match model_view.species.get(state) {
+                    Some(species) => species.substance_unit.clone(),
+                    None => model_view
+                        .parameter_units
+                        .get(state)
+                        .cloned()
+                        .unwrap_or_else(|| "1".to_string()),
+                };
+                individuals.push(json!({"id": id, "unit": {"symbol": unit}, "expression": amount}));
+                json!({"source": "individual", "id": id})
+            }
+        };
+        initial_state.insert(state.clone(), source);
+    }
+
+    // Observations and dosing: declared by the import.
+    if request.observe.is_empty() {
+        return Err(
+            "SBML has no observation model: name at least one observed symbol (--observe ID)"
+                .into(),
+        );
+    }
+    let mut declared = Vec::new();
+    let mut outputs = Vec::new();
+    let mut endpoints = Vec::new();
+    for observed in &request.observe {
+        let expression = dynamics!(None, false)
+            .symbol(observed)
+            .map_err(|e| format!("--observe {observed}: {e}"))?;
+        let sd = fresh(format!("SD_{observed}"), &mut taken);
+        outputs.push(json!({"id": observed, "expression": expression}));
+        endpoints.push(json!({"id": observed, "component": model_id,
+                              "prediction": {"output": {"id": observed}},
+                              "likelihood": {"kind": "additive_normal", "sigma_add": sd}}));
+        parameters.push(json!({"id": sd, "value": 1.0, "unit": {"symbol": "1"},
+                               "domain": "positive", "role": "residual"}));
+        declared.push(format!(
+            "endpoint {observed}: an additive normal error with SD {sd} = 1, to be set by the caller"
+        ));
+    }
+    let dose = match &request.dose_compartment {
+        Some(d) if states.contains(d) => d.clone(),
+        Some(d) => {
+            return Err(format!(
+                "--dose-compartment `{d}` is not a state of the import"
+            ))
+        }
+        None => states[0].clone(),
+    };
+    declared.push(format!("dosing: doses enter state {dose} as amounts"));
+    if unmapped_units > 0 {
+        certificate.add(
+            "units",
+            TranslationClass::Lossy,
+            format!(
+                "{unmapped_units} declarations carry no SBML unit or one UCUM cannot express; \
+                 they are declared dimensionless (\"1\") and their units are not checked"
+            ),
+        );
+    }
+    let mut component = json!({
+        "kind": "generic_ode", "id": model_id, "compartments": states,
+        "derivatives": derivatives,
+        "dosing": {"mode": "direct", "dose_compartment": dose},
+    });
+    if !initial_state.is_empty() {
+        component["initial_state"] = Value::Object(initial_state);
+    }
+    if !reactions.is_empty() {
+        component["reactions"] = Value::Array(reactions);
+    }
+    let package = json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": model_id,
+            "parameters": parameters,
+            "random_effects": [],
+            "individual_parameters": individuals,
+            "components": [component],
+            "interface": {"outputs": outputs},
+            "endpoints": endpoints,
+        },
+        "data_bindings": [],
+        "capability_requirements": ["pk.generic_ode"],
+        "extensions": {},
+    });
+    let lossy: Vec<&TranslationEntry> = certificate
+        .entries
+        .iter()
+        .filter(|e| e.class == TranslationClass::Lossy)
+        .collect();
+    if !lossy.is_empty() && !request.allow_lossy {
+        return Err(format!(
+            "the translation is lossy ({}); pass --allow-lossy to accept it",
+            lossy
+                .iter()
+                .map(|e| format!("{}: {}", e.construct, e.explanation))
+                .collect::<Vec<_>>()
+                .join("; ")
+        ));
+    }
+    let source_hash = format!("sha256:{:x}", Sha256::digest(text.as_bytes()));
+    let destination_hash = format!(
+        "sha256:{:x}",
+        Sha256::digest(serde_json::to_vec(&package).map_err(|e| e.to_string())?)
+    );
+    Ok(SbmlImport {
+        package,
+        certificate: TranslationCertificate {
+            adapter: SBML_ADAPTER.into(),
+            adapter_version: env!("CARGO_PKG_VERSION").into(),
+            source_hash,
+            destination_hash: Some(destination_hash),
+            entries: certificate.entries,
+            lossy_approved: request.allow_lossy,
+        },
+        level_version: (level, version),
+        declared,
+    })
+}

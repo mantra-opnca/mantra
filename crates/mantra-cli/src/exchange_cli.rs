@@ -1,0 +1,98 @@
+//! `mantra exchange` (issue #329, slice 3, `docs/exchange.md`): model exchange with the systems
+//! biology formats. `sbml-import` reads the SBML Core subset into a model package and writes the
+//! translation certificate beside it.
+
+use super::{write_json_file, Ctx};
+use anyhow::{anyhow, Context, Result};
+use clap::Subcommand;
+use mantra_api::exchange::{import_sbml, SbmlImportRequest};
+use std::path::PathBuf;
+
+#[derive(Debug, Subcommand)]
+pub enum ExchangeCommand {
+    /// Read an SBML Level 3 Version 1 or 2 Core document (or a Level 2 Version 4 one) into a
+    /// `mantra.model-package/v1alpha5` package with one `generic_ode` component, its reactions
+    /// declared and its derivatives written as `N v`, and a translation certificate. Every
+    /// construct outside the subset is refused by name; anything lost (annotations, units UCUM
+    /// cannot express) needs `--allow-lossy`. SBML has no observation model or dosing: each
+    /// `--observe` symbol becomes an endpoint with an additive normal error whose SD the caller
+    /// sets, and doses enter `--dose-compartment` (the first state by default).
+    SbmlImport {
+        /// The SBML document.
+        model: PathBuf,
+        /// Where the package is written.
+        #[arg(long)]
+        output: PathBuf,
+        /// Where the translation certificate is written.
+        #[arg(long)]
+        certificate: PathBuf,
+        /// A symbol observed, read as SBML math reads it (repeatable; at least one).
+        #[arg(long = "observe", required = true)]
+        observe: Vec<String>,
+        /// The UCUM time unit of SBML's time, where the model's `timeUnits` does not give one.
+        #[arg(long)]
+        time_unit: Option<String>,
+        /// The state doses enter.
+        #[arg(long)]
+        dose_compartment: Option<String>,
+        /// Accept a lossy translation.
+        #[arg(long)]
+        allow_lossy: bool,
+    },
+}
+
+impl ExchangeCommand {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::SbmlImport { .. } => "exchange-sbml-import",
+        }
+    }
+}
+
+pub(crate) fn run(ctx: &Ctx<'_>, command: ExchangeCommand) -> Result<()> {
+    match command {
+        ExchangeCommand::SbmlImport {
+            model,
+            output,
+            certificate,
+            observe,
+            time_unit,
+            dose_compartment,
+            allow_lossy,
+        } => {
+            let text = std::fs::read_to_string(&model)
+                .with_context(|| format!("reading {}", model.display()))?;
+            let imported = import_sbml(
+                &text,
+                &SbmlImportRequest {
+                    observe,
+                    time_unit,
+                    dose_compartment,
+                    allow_lossy,
+                },
+            )
+            .map_err(|e| anyhow!("{}: {e}", model.display()))?;
+            // The package must load and compile before it is written.
+            let package =
+                mantra_api::model::load_model_package(&serde_json::to_vec(&imported.package)?)
+                    .map_err(|e| anyhow!("the imported package does not load: {e}"))?
+                    .package;
+            package
+                .compile()
+                .map_err(|e| anyhow!("the imported package does not compile: {e}"))?;
+            write_json_file(&imported.package, &output)?;
+            ctx.progress.artifact(&output);
+            let mut report = serde_json::to_value(&imported.certificate)?;
+            report["sbml_level_version"] =
+                serde_json::json!([imported.level_version.0, imported.level_version.1]);
+            report["declared_by_import"] = serde_json::to_value(&imported.declared)?;
+            write_json_file(&report, &certificate)?;
+            ctx.progress.artifact(&certificate);
+            for line in &imported.declared {
+                ctx.frontend
+                    .warning(&format!("declared by the import: {line}"));
+            }
+            Ok(())
+        }
+    }
+}
