@@ -23,7 +23,7 @@ format:
     toc: false
     include-in-header:
       text: |
-        <meta name="claude:search" content="A slide deck introducing MANTRA, a Rust population PK/NLME modeling runtime, to pharmacometricians. It maps familiar NONMEM concepts (analytical kernels, ODE solvers, objective functions, optimizers, model authoring) to MANTRA, then covers its distinctive tools such as PostRe covariate selection and its development roadmap. A reveal.js presentation with tables, code samples and validation figures.">
+        <meta name="claude:search" content="A slide deck introducing MANTRA, a Rust population PK/NLME modeling runtime, to pharmacometricians. It maps familiar NONMEM concepts (analytical kernels, ODE solvers, objective functions, optimizers, model authoring) to MANTRA, then covers the methods new in MANTRA (one-pass geometric uncertainty, SHASH random effects, PostRe covariate selection), its wider toolkit and its development roadmap. A reveal.js presentation with tables, code samples and validation figures.">
 execute:
   echo: false
 ---
@@ -35,28 +35,27 @@ execute:
 **1. The core idea**
 
 - one portable model package, many analyses
-- quantities that always say what they are
 - geometry: the parameter space as a manifold
 
 **2. What you already use in NONMEM, and where it lives here**
 
-- analytical kernels, ODE solvers, events
-- objectives and estimation methods: FO, Laplace, ITS, IMP/IMPMAP, SAEM, BAYES/NUTS, NPAG
-- optimizers, uncertainty, authoring, data binding, diagnostics
+- kernels, ODE solvers, events, optimizers, uncertainty
+- estimation methods: FO, Laplace, ITS, IMP/IMPMAP, SAEM, BAYES/NUTS, NPAG
+
+**3. New in MANTRA**
+
+- one-pass uncertainty, SHASH random effects, PostRe
 :::
 
 ::: {.column width="50%"}
-**3. What only MANTRA does**
+**4. The wider toolkit**
 
-- exact derivatives, named information, honest failures
-- **PostRe**: covariate selection without refitting
-- design, decisions, extended inference, evidence
-- contracts written to be read by people and AI assistants alike
+- information, failures, design, projects
+- contracts read by people and AI assistants alike
 
-**4. Where it is going**
+**5. Where it is going**
 
-- the G0 → G3 / X roadmap and open issues
-- known gaps for a NONMEM user
+- the roadmap, open issues and known gaps
 
 ::: {.note}
 MANTRA is research software. It is not validated for clinical or regulatory decisions, and it
@@ -543,9 +542,7 @@ profiles.
 :::
 :::
 
-# What only MANTRA does {.section-title background-color="#0b0d10"}
-
-## Checking the derivatives against FeRx {.smaller}
+## Checked against FeRx at the same point {.smaller}
 
 ::: {.columns}
 ::: {.column width="58%"}
@@ -569,57 +566,81 @@ are reported as separate, labeled arms.
 :::
 :::
 
-## Named information and identifiability {.smaller}
+# New in MANTRA {.section-title background-color="#0b0d10"}
+
+## Methods that start here {.smaller}
+
+<span class="kicker">MANTRA's own methods; `mantra references` lists the published work each one builds on</span>
+
+| Method | What is new | Evidence (`validation/`) |
+|---|---|---|
+| **Uncertainty from the fit's metric** | draws from the declared metric in the fit's chart, checked by their dOFV; no scoring of candidates, no resampling | `geometric_uncertainty`, `mie_bioequivalence` |
+| **SHASH random effects** | a score test of each random effect's shape, with the sinh-arcsinh fit only when it rejects; a `shash` transform fitted with the model | `bounded_variability`, `random_effect_transforms` |
+| **PostRe** | the likelihood banked once around a base fit; every covariate method reads the bank instead of refitting | `postre`, `pmx_coveval` |
+| **Segmented IOV** | occasion boundaries inferred and summed out of the objective | `segmented_iov` |
+| **Derivative jets through the ODE solve** | Rodas4, Tsitouras 5(4) and Verner 7(6) stepped over derivative jets, so exact Laplace derivatives come through the solver | `rodas4_jet_comparison` |
+| **Calibrated model discrimination** <span class="tag exp">experimental</span> | two prespecified models compared by their MAP objective difference, calibrated by simulation | `model_discrimination` |
+
+## Parameter uncertainty in one pass {.smaller}
+
+<span class="kicker">Geometric draws where you would otherwise run SIR</span>
 
 ::: {.columns}
 ::: {.column width="50%"}
-**Four named information matrices**
+- SIR proposes candidates, computes each one's dOFV, weights and resamples them, and repeats.
+- MANTRA draws straight from the fit's metric (the observed Hessian by default) in its chart, then
+  checks each draw's dOFV against $\chi^2_D$. Nothing is weighted or resampled, and in
+  `validation/geometric_uncertainty` the draws pass in one pass.
 
-- expected Fisher information (by record, closed form or enumerated)
-- observed (Laplace Hessian)
-- Monte Carlo score outer product
-- Louis complete-data information over MCMC, with a Monte Carlo error
+![](../../validation/mie_bioequivalence/assets/gmr-draws.png){width="100%"}
 
-Each is reported with its chart, expectation and random-effect treatment.
-
-**Commands**: `information`, `geometry` (eigenspectrum, effective rank, weak directions,
-curvature), `identifiability` (pre- or post-fit, with each direction labeled null, weak or
-informed).
+<span class="figcap">One MIE study's draws of the test/reference ratio, geometric and SIR, with each arm's 90%
+interval. SIR's resample repeats candidates, hence the spikes.</span>
 :::
 ::: {.column width="50%"}
-![](../../validation/surfaces/assets/lift_real_grid.png){width="92%"}
-<span class="figcap">`mantra explore` + `plot surface`: the Laplace objective over log CL × log V with its exact
-gradient, every evaluation's state recorded.</span>
+**MIE bioequivalence**, 2×2 crossover, 500 simulated studies per cell, 8 cells:
+
+- one study's 90% interval for the Cmax ratio: geometric [0.835, 0.888], SIR [0.841, 0.895]
+- the whole calibration: **2.9 h** geometric, **86.7 h** SIR
+- power at a true ratio of 0.90, high variability: 0.79–0.96 geometric, 0.53–0.78 SIR, mostly
+  because SIR's uncertainty failed to qualify more often (528 of 1,500 studies against 3 in one
+  cell). Failed studies stay in the denominator.
+- type-I error is at most 0.06 in every cell for both arms
 :::
 :::
 
-## Failures are reported {.smaller}
+## The shape of a random effect: SHASH {.smaller}
 
 ::: {.columns}
 ::: {.column width="50%"}
-- **Conditional-Hessian audit** on every fit: an individual whose Laplace block is nearly
-  singular against its prior is named in the result and on stderr.
-- **No Laplace term from a shifted factor**: a block with no Cholesky factor at its mode fails
-  by name.
-- **Zero-variance records** refused by name, with a declared way out
-  (`--exclude-zero-variance-records`, recorded in the output).
+**Checking it** (`mantra diagnostics`, on by default from 10 individuals)
+
+- A score test of the Gaussian null on each random effect's EBEs. When it passes, nothing is
+  fitted.
+- When it rejects, the sinh-arcsinh density is fitted with exact derivatives, and skew ($\epsilon$)
+  and tail weight ($\delta$) are reported with a likelihood-ratio test.
+- Over 200 simulated replicates of 250 individuals, the 95% intervals covered $\epsilon$ 95.5% and
+  $\delta$ 95.0% of the time.
 :::
 ::: {.column width="50%"}
-- **Saddle audit and escape** (opt-in): since a gradient test cannot tell a saddle from a minimum,
-  the audit reads the exact observed Hessian at every converged exit.
-- **Objective decomposition** on every evaluation: per-endpoint data terms, priors by level and the
-  Laplace correction, reconciled to the total.
+**Modeling it** (`random_effect_transforms`)
+
+- A `shash` transform declared on a random effect is fitted with the rest of the model. It is
+  written in existing grammar operators, so its derivatives come with the grammar.
+- On 150 simulated individuals with skewed, heavy-tailed variability, the check rejects a Gaussian
+  random effect (p = 1.0e-5) and does not reject the fitted `shash` one (p = 0.63).
+- Box-Cox and Tukey g-and-h transforms are declared the same way.
 :::
 :::
 
-![](../../validation/saddle_reset/assets/saddle-reset.png){height="270px" fig-align="center"}
+![](../../validation/bounded_variability/assets/shash-manifold-diagnostics.png){height="250px" fig-align="center"}
 
-<span class="figcap">`validation/saddle_reset`: every optimizer converges at the saddle S3 without the audit
-(left two panels); with escape, resets reach the minimum within one iteration budget.</span>
+<span class="figcap">`validation/bounded_variability`: Gaussian, skewed and heavy-tailed cohorts; the fitted
+$(\epsilon, \delta)$ of each; the test statistic against $\chi^2_2$.</span>
 
 ## PostRe covariate selection {.smaller}
 
-<span class="kicker">Only in MANTRA today (translatable in principle)</span>
+<span class="kicker">New in MANTRA; the idea would carry to other tools</span>
 
 ::: {.columns}
 ::: {.column width="55%"}
@@ -677,6 +698,56 @@ exact refits.
 ![](figures/pmx_coveval_selection.png){height="350px" fig-align="center"}
 
 <span class="figcap">PMX-CovEval: each method's selected covariate pairs against the truth, by scenario (`validation/pmx_coveval`).</span>
+
+# The wider toolkit {.section-title background-color="#0b0d10"}
+
+## Named information and identifiability {.smaller}
+
+::: {.columns}
+::: {.column width="50%"}
+**Four named information matrices**
+
+- expected Fisher information (by record, closed form or enumerated)
+- observed (Laplace Hessian)
+- Monte Carlo score outer product
+- Louis complete-data information over MCMC, with a Monte Carlo error
+
+Each is reported with its chart, expectation and random-effect treatment.
+
+**Commands**: `information`, `geometry` (eigenspectrum, effective rank, weak directions,
+curvature), `identifiability` (pre- or post-fit, with each direction labeled null, weak or
+informed).
+:::
+::: {.column width="50%"}
+![](../../validation/surfaces/assets/lift_real_grid.png){width="92%"}
+<span class="figcap">`mantra explore` + `plot surface`: the Laplace objective over log CL × log V with its exact
+gradient, every evaluation's state recorded.</span>
+:::
+:::
+
+## Failures are reported {.smaller}
+
+::: {.columns}
+::: {.column width="50%"}
+- **Conditional-Hessian audit** on every fit: an individual whose Laplace block is nearly
+  singular against its prior is named in the result and on stderr.
+- **No Laplace term from a shifted factor**: a block with no Cholesky factor at its mode fails
+  by name.
+- **Zero-variance records** refused by name, with a declared way out
+  (`--exclude-zero-variance-records`, recorded in the output).
+:::
+::: {.column width="50%"}
+- **Saddle audit and escape** (opt-in): since a gradient test cannot tell a saddle from a minimum,
+  the audit reads the exact observed Hessian at every converged exit.
+- **Objective decomposition** on every evaluation: per-endpoint data terms, priors by level and the
+  Laplace correction, reconciled to the total.
+:::
+:::
+
+![](../../validation/saddle_reset/assets/saddle-reset.png){height="270px" fig-align="center"}
+
+<span class="figcap">`validation/saddle_reset`: every optimizer converges at the saddle S3 without the audit
+(left two panels); with escape, resets reach the minimum within one iteration budget.</span>
 
 ## More covariate tooling {.smaller}
 

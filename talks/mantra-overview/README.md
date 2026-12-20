@@ -9,7 +9,7 @@ quarto render index.qmd          # writes index.html, one self-contained file
 quarto preview index.qmd         # live preview while editing
 ```
 
-`mantra-overview.pdf` is the same deck printed for passing around (37 pages, 16:9). Regenerate it
+`mantra-overview.pdf` is the same deck printed for passing around (41 pages, 16:9). Regenerate it
 after `quarto render` with the walkthrough's printer (Node 22 or later and Google Chrome), which waits
 for reveal.js to lay out every page:
 
