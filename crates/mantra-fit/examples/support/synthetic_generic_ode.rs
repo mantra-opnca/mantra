@@ -373,6 +373,7 @@ pub fn synthetic_chain_model_with_residual(
         random_effects,
         individual_parameters,
         components: vec![StructuralComponent::GenericOde {
+            reactions: Default::default(),
             state_units: Default::default(),
             initial_state: Default::default(),
             id: sid("PK"),

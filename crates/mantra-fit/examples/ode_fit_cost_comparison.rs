@@ -163,6 +163,7 @@ fn analytical_model(cl: f64, omega: f64, sigma_add: f64) -> ExecutableModelPlan 
 fn generic_ode_model(cl: f64, omega: f64, sigma_add: f64) -> ExecutableModelPlan {
     let mut model = base_model(cl, omega, sigma_add);
     model.components = vec![StructuralComponent::GenericOde {
+        reactions: Default::default(),
         state_units: Default::default(),
         initial_state: Default::default(),
         id: SemanticId("PK".into()),

@@ -171,6 +171,7 @@ fn wide_carrier_fixture() -> (ExecutableModelPlan, SubjectEvents) {
             },
         }],
         components: vec![StructuralComponent::GenericOde {
+            reactions: Default::default(),
             state_units: Default::default(),
             initial_state: Default::default(),
             id: SemanticId("PK".into()),
