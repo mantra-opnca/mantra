@@ -136,6 +136,9 @@ fn epred_is_the_simulation_mean_of_the_marginal_law_within_its_monte_carlo_error
             discriminated += 1;
         }
     }
-    assert!(discriminated >= 3, "PRED was within the bound at too many records");
+    assert!(
+        discriminated >= 3,
+        "PRED was within the bound at too many records"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

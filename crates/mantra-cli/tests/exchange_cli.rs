@@ -209,5 +209,9 @@ fn goodness_of_fit_draws_a_bundle_s_records_and_refuses_an_unknown_kind() {
         "--output",
         dir.join("calibration.json").to_str().unwrap(),
     ]);
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 }
