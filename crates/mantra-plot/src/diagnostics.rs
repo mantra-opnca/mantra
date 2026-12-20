@@ -675,8 +675,14 @@ mod tests {
             (first.ipred.unwrap(), first.observation.unwrap())
         );
         // A report from before CPRED holds none: refused by name, never drawn as another kind.
-        let error = goodness_of_fit(&report, PredictionKind::Cpred, None, false).unwrap_err();
+        let mut before = report.clone();
+        before.residuals.iter_mut().for_each(|r| r.cpred = None);
+        let error = goodness_of_fit(&before, PredictionKind::Cpred, None, false).unwrap_err();
         assert!(error.contains("no cpred"), "{error}");
+        // The fixture's report holds it: each point is the record's own CPRED.
+        let cpred =
+            crate::flat(&goodness_of_fit(&report, PredictionKind::Cpred, None, false).unwrap());
+        assert_eq!(cpred.series[0].points[0].x, first.cpred.unwrap());
         // A censored record is counted, never drawn as an observed value.
         let index = report
             .residuals
