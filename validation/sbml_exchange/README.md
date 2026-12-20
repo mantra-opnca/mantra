@@ -23,6 +23,123 @@ model, as SBML has no observation model.
 ## Result
 
 <!-- generated:sbml-test-suite:begin -->
+Recorded at `176267bf3d` on SBML Test Suite release 3.5.0 (`523bed258b38`, fetched and checked, never committed): 1823 semantic cases, 1789 of them time courses.
+
+| outcome | cases |
+|---|---:|
+| passed (every value within the case's own tolerance) | 583 |
+| refused by name at import | 1206 |
+| imported and failed | 0 |
+| not a time course (flux balance, stochastic) | 34 |
+| no level the importer reads | 0 |
+
+No case that imported failed: every construct outside the subset was refused by name. The largest error of a passing case is 0.408 of its bound. The passing cases were read at L3V2 (569), L3V1 (10), L2V4 (4); 582 of them imported with a lossy entry (units the document does not give).
+
+**Round trip.** Each passing case's package was exported (`mantra exchange sbml-export`), imported again observing the same outputs, simulated and held to the same criterion:
+
+| round trip | cases |
+|---|---:|
+| passed | 583 |
+
+The largest error of a passing round trip is 0.408 of its bound.
+
+Refusals, by the construct the sentence names:
+
+| construct refused | cases |
+|---|---:|
+| events | 449 |
+| a required package | 125 |
+| variable stoichiometry | 106 |
+| algebraic rule | 97 |
+| no state (only rules or constants) | 93 |
+| varying compartment | 82 |
+| conversion factor | 71 |
+| compartment without a size | 30 |
+| MathML outside the subset | 28 |
+| fast reaction | 28 |
+| rateOf | 25 |
+| piecewise reading a state | 19 |
+| delay | 17 |
+| rate rule on another kind of symbol | 16 |
+| reaction rate read as a symbol | 6 |
+| the unit check | 5 |
+| a declaration without math | 4 |
+| no structural parameter | 3 |
+| a value that is not finite | 1 |
+| a negative initial state | 1 |
+
+By the suite's component tags (time courses only; a case counts under each of its tags):
+
+| component tag | cases | passed | refused | failed |
+|---|---:|---:|---:|---:|
+| `Compartment` | 1457 | 563 | 894 | 0 |
+| `Species` | 1420 | 563 | 857 | 0 |
+| `Reaction` | 1342 | 552 | 790 | 0 |
+| `Parameter` | 1597 | 534 | 1063 | 0 |
+| `RateRule` | 411 | 118 | 293 | 0 |
+| `AssignmentRule` | 390 | 114 | 276 | 0 |
+| `FunctionDefinition` | 206 | 94 | 112 | 0 |
+| `InitialAssignment` | 316 | 89 | 227 | 0 |
+| `CSymbolTime` | 254 | 30 | 224 | 0 |
+| `CSymbolAvogadro` | 23 | 2 | 21 | 0 |
+| `AlgebraicRule` | 125 | 0 | 125 | 0 |
+| `CSymbolDelay` | 54 | 0 | 54 | 0 |
+| `CSymbolRateOf` | 62 | 0 | 62 | 0 |
+| `EventNoDelay` | 277 | 0 | 277 | 0 |
+| `EventPriority` | 61 | 0 | 61 | 0 |
+| `EventWithDelay` | 230 | 0 | 230 | 0 |
+| `StoichiometryMath` | 70 | 0 | 70 | 0 |
+| `comp:Deletion` | 14 | 0 | 14 | 0 |
+| `comp:ExternalModelDefinition` | 10 | 0 | 10 | 0 |
+| `comp:ModelDefinition` | 115 | 0 | 115 | 0 |
+| `comp:Port` | 16 | 0 | 16 | 0 |
+| `comp:ReplacedBy` | 16 | 0 | 16 | 0 |
+| `comp:ReplacedElement` | 99 | 0 | 99 | 0 |
+| `comp:SBaseRef` | 18 | 0 | 18 | 0 |
+| `comp:Submodel` | 123 | 0 | 123 | 0 |
+
+By the suite's test tags:
+
+| test tag | cases | passed | refused | failed |
+|---|---:|---:|---:|---:|
+| `Amount` | 1308 | 492 | 816 | 0 |
+| `InitialValueReassigned` | 666 | 154 | 512 | 0 |
+| `NonUnityCompartment` | 298 | 123 | 175 | 0 |
+| `BoundaryCondition` | 213 | 104 | 109 | 0 |
+| `Concentration` | 110 | 71 | 39 | 0 |
+| `NonUnityStoichiometry` | 308 | 71 | 237 | 0 |
+| `HasOnlySubstanceUnits` | 114 | 53 | 61 | 0 |
+| `LocalParameters` | 94 | 50 | 44 | 0 |
+| `ReversibleReaction` | 63 | 38 | 25 | 0 |
+| `NonConstantParameter` | 431 | 37 | 394 | 0 |
+| `ConstantSpecies` | 56 | 34 | 22 | 0 |
+| `MultiCompartment` | 39 | 18 | 21 | 0 |
+| `SpeciesReferenceInMath` | 45 | 11 | 34 | 0 |
+| `DefaultValue` | 85 | 4 | 81 | 0 |
+| `0D-Compartment` | 39 | 1 | 38 | 0 |
+| `AssignedConstantStoichiometry` | 127 | 0 | 127 | 0 |
+| `AssignedVariableStoichiometry` | 73 | 0 | 73 | 0 |
+| `BoolNumericSwap` | 11 | 0 | 11 | 0 |
+| `ConversionFactors` | 81 | 0 | 81 | 0 |
+| `DelayInEventAssignment` | 4 | 0 | 4 | 0 |
+| `DelayInTrigger` | 4 | 0 | 4 | 0 |
+| `EventIsNotPersistent` | 37 | 0 | 37 | 0 |
+| `EventIsPersistent` | 46 | 0 | 46 | 0 |
+| `EventT0Firing` | 40 | 0 | 40 | 0 |
+| `EventUsesAssignmentTimeValues` | 30 | 0 | 30 | 0 |
+| `EventUsesTriggerTimeValues` | 37 | 0 | 37 | 0 |
+| `FastReaction` | 35 | 0 | 35 | 0 |
+| `L3v2MathML` | 13 | 0 | 13 | 0 |
+| `MultipleFastReactions` | 2 | 0 | 2 | 0 |
+| `NoMathML` | 27 | 0 | 27 | 0 |
+| `NonConstantCompartment` | 78 | 0 | 78 | 0 |
+| `RandomEventExecution` | 15 | 0 | 15 | 0 |
+| `UncommonMathML` | 57 | 0 | 57 | 0 |
+| `VolumeConcentrationRates` | 19 | 0 | 19 | 0 |
+| `comp:ConversionFactor` | 12 | 0 | 12 | 0 |
+| `comp:ExtentConversionFactor` | 13 | 0 | 13 | 0 |
+| `comp:SubmodelOutput` | 83 | 0 | 83 | 0 |
+| `comp:TimeConversionFactor` | 21 | 0 | 21 | 0 |
 <!-- generated:sbml-test-suite:end -->
 
 ## What the refusals mean

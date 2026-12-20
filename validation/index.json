@@ -1134,6 +1134,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-fit --test saem`, `--test importance_sampling`, `--test stochastic_parallel_invariance`, `-p mantra-engine --test conditional_sampler`); `just saem` (about 40 s, run by `just validation`); `just on-demand saem-schedules` (about an hour); `just on-demand saem-nlmixr2` (needs R with nlmixr2)"
   },
   {
+    "dir": "sbml_exchange",
+    "evidence": "Issue #329 (slice 3): `mantra exchange sbml-import` and `sbml-export` against the SBML Test Suite's semantic cases (release 3.5.0, fetched at its pinned sha256 and never committed): every time-course case imported at the first level the importer reads, simulated at the expected times and compared under the case's own absolute and relative tolerances, each refusal grouped by the construct its sentence names, and every passing case exported, imported again and held to the same tolerances. Stated before the run: no case that imports fails.",
+    "tier": "on demand",
+    "runs": "`just on-demand sbml-test-suite` (needs network access to github.com)"
+  },
+  {
     "dir": "segmented_iov",
     "evidence": "Segmented IOV with inferred subject-specific breakpoints (issue #293): the SegmentedIovMixtureLaplace objective against an independent NumPy/SciPy oracle (its own candidates, prior over segmentations, closed-form IV and exact Michaelis-Menten kinetics, Laplace terms and log-sum-exp) on every subject's mixture term, posterior over the count, cut inclusion probabilities and per-segmentation Laplace terms; simulation and estimation in three scenarios (base, strong change, no change), the segmented fit with the count law fixed and fitted against true cuts, no IOV and the profile/MAP comparator: bias, Wald coverage where qualified, detection by Bayes factor and inclusion calibration. On demand: the full grid with Kmax and candidate-support sensitivity.",
     "tier": "every commit",
