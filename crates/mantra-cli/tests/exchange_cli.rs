@@ -137,6 +137,38 @@ fn an_sbml_document_is_imported_with_its_certificate_and_simulates() {
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("events are not read"));
     assert!(!refused_package.exists());
+    // The package exported back to SBML: refused as lossy until accepted, then written.
+    let exported = dir.join("exported.xml");
+    let export = |lossy: bool| {
+        let mut arguments = vec![
+            "exchange".to_string(),
+            "sbml-export".to_string(),
+            package.to_str().unwrap().to_string(),
+            "--output".to_string(),
+            exported.to_str().unwrap().to_string(),
+            "--certificate".to_string(),
+            dir.join("exported.certificate.json")
+                .to_str()
+                .unwrap()
+                .to_string(),
+        ];
+        if lossy {
+            arguments.push("--allow-lossy".to_string());
+        }
+        mantra(&arguments.iter().map(String::as_str).collect::<Vec<_>>())
+    };
+    let out = export(false);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("pass --allow-lossy"));
+    assert!(!exported.exists());
+    let out = export(true);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let document = std::fs::read_to_string(&exported).unwrap();
+    assert!(document.contains(r#"<reaction id="loss""#), "{document}");
 }
 
 #[test]

@@ -1,4 +1,4 @@
-# Model exchange: SBML import (issue #329, slice 3)
+# Model exchange: SBML import and export (issue #329, slice 3)
 
 `mantra exchange sbml-import` reads an SBML document into a `mantra.model-package/v1alpha5`
 package with one `generic_ode` component, and writes a translation certificate beside it
@@ -68,6 +68,31 @@ warnings; they are additions, never presented as translations. SBML's time reads
 `timeUnits` where it maps to UCUM, else `--time-unit`; a model that reads time with neither is
 refused by name.
 
+## Export
+
+`mantra exchange sbml-export model.json --output model.xml --certificate certificate.json
+[--allow-lossy]` writes a package's one `generic_ode` component as SBML Level 3 Version 2 Core
+(`sbml_export.rs`, adapter `mantra.sbml-export`).
+
+| Package | SBML |
+|---|---|
+| state | a species held in amount (`hasOnlySubstanceUnits="true"`) in one compartment of size one, `mantra_compartment`; its initial amount the literal, or an initial assignment reading the individual parameter |
+| declared reactions | reactions whose kinetic law is each reaction's flux in amount per time (`reaction_flux`), the stoichiometry split into reactants and products; the derivatives, proved equal to `N v`, are not written apart |
+| derivatives with no reactions | a rate rule per species |
+| fixed parameter | a constant parameter with its value |
+| individual parameter | a constant parameter set by an initial assignment |
+| output | a parameter set by an assignment rule; where an output shares a state's id (SBML has one namespace), the species is written `<id>_state`, an equivalent rewrite |
+| unit | a unit definition where the UCUM symbol is a product of `s`, `min`, `h`, `d`, `L`, `mol`, `g`, `m` with integer exponents and a decimal prefix (one parenthesized group per `/`) |
+| model id | its `SId`, other characters written `_`, the id kept as the model's name |
+
+Refused by name: any component kind but `generic_ode`, or several; a covariate, a clock other
+than event time, a data leaf, a special function, a network or linear-algebra node, a smoothed
+switch; an id that is not an SBML `SId`; input ports; any other model section (model events,
+FREM, hidden chains, processed values, unit definitions). Lossy, accepted with `--allow-lossy`:
+endpoints with their likelihoods and residual parameters (SBML has no observation model),
+dosing, random effects (read at zero, their mean), parameter domains, and units with no
+definition here.
+
 ## Evidence
 
 `crates/mantra-exchange/tests/sbml_import.rs` imports documents written there and simulates the
@@ -75,17 +100,22 @@ packages with the engine against closed forms: a reversible reaction read in con
 (`A <-> B` in a compartment of size 2, with `A + B` found as the conserved moiety); a function
 definition, a local parameter, a rate rule on a parameter, an assignment rule and a piecewise
 input over time. It holds every refusal above by name, the lossy refusal and its acceptance, and
-byte determinism.
+byte determinism. `crates/mantra-exchange/tests/sbml_export.rs` exports the ligand-receptor reaction
+fixture (its covariates replaced by parameters) and the reversible one written as rate rules,
+imports each document back and compares every output's prediction with the package's, and
+holds the export's refusals and lossy entries by name.
 
 The external check is the SBML Test Suite's semantic cases (`validation/sbml_exchange/`,
 `just on-demand sbml-test-suite`): every time-course case imported, simulated and compared with
 its expected results under the case's own tolerances, each refusal grouped by the construct it
-names. Its first development runs found a model-level conversion factor imported silently wrong
+names, and every passing case exported, imported again and held to the same tolerances. Its first development runs found a model-level conversion factor imported silently wrong
 (now refused), and an observed parameter's endpoint colliding with the parameter's id, a missing
 unit refusing consistent models, and reaction and species-reference ids read as undeclared (each
 fixed above).
 
 ## Not built
 
-SBML export, PEtab 2.0 import, and SED-ML and COMBINE/OMEX export are later work of issue #329.
-Nothing here claims them.
+PEtab 2.0 import and SED-ML and COMBINE/OMEX export are later work of issue #329. PEtab 2.0
+assigns a condition's target values to states at each period's start, pre-equilibrates by a
+period at `-inf` and measures at steady state (`inf`), which need protocol features the QSP
+protocol does not have (`docs/qsp.md`). Nothing here claims them.

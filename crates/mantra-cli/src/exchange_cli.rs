@@ -1,11 +1,12 @@
 //! `mantra exchange` (issue #329, slice 3, `docs/exchange.md`): model exchange with the systems
 //! biology formats. `sbml-import` reads the SBML Core subset into a model package and writes the
-//! translation certificate beside it.
+//! translation certificate beside it; `sbml-export` writes a package's `generic_ode` component as
+//! SBML Level 3 Version 2 Core, with its certificate.
 
 use super::{write_json_file, Ctx};
 use anyhow::{anyhow, Context, Result};
 use clap::Subcommand;
-use mantra_api::exchange::{import_sbml, SbmlImportRequest};
+use mantra_api::exchange::{export_sbml, import_sbml, SbmlExportRequest, SbmlImportRequest};
 use std::path::PathBuf;
 
 #[derive(Debug, Subcommand)]
@@ -40,12 +41,33 @@ pub enum ExchangeCommand {
         #[arg(long)]
         allow_lossy: bool,
     },
+    /// Write a model package's one `generic_ode` component as an SBML Level 3 Version 2 Core
+    /// document, with a translation certificate: states are species in amount, declared reactions
+    /// are SBML reactions (their flux the kinetic law), otherwise each derivative is a rate rule;
+    /// individual parameters are initial assignments and outputs assignment rules. Any other
+    /// component kind or an expression with no MathML form here is refused by name; endpoints,
+    /// dosing, random effects (read at zero), parameter domains and units with no definition are
+    /// lost and need `--allow-lossy`.
+    SbmlExport {
+        /// The model package.
+        model: PathBuf,
+        /// Where the SBML document is written.
+        #[arg(long)]
+        output: PathBuf,
+        /// Where the translation certificate is written.
+        #[arg(long)]
+        certificate: PathBuf,
+        /// Accept a lossy translation.
+        #[arg(long)]
+        allow_lossy: bool,
+    },
 }
 
 impl ExchangeCommand {
     pub fn name(&self) -> &'static str {
         match self {
             Self::SbmlImport { .. } => "exchange-sbml-import",
+            Self::SbmlExport { .. } => "exchange-sbml-export",
         }
     }
 }
@@ -93,6 +115,29 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: ExchangeCommand) -> Result<()> {
                 ctx.frontend
                     .warning(&format!("declared by the import: {line}"));
             }
+            Ok(())
+        }
+        ExchangeCommand::SbmlExport {
+            model,
+            output,
+            certificate,
+            allow_lossy,
+        } => {
+            let bytes =
+                std::fs::read(&model).with_context(|| format!("reading {}", model.display()))?;
+            let package = mantra_api::model::load_model_package(&bytes)
+                .map_err(|e| anyhow!("{}: {e}", model.display()))?
+                .package;
+            let exported = export_sbml(
+                &serde_json::to_value(&package)?,
+                &SbmlExportRequest { allow_lossy },
+            )
+            .map_err(|e| anyhow!("{}: {e}", model.display()))?;
+            std::fs::write(&output, exported.document.as_bytes())
+                .with_context(|| format!("writing {}", output.display()))?;
+            ctx.progress.artifact(&output);
+            write_json_file(&exported.certificate, &certificate)?;
+            ctx.progress.artifact(&certificate);
             Ok(())
         }
     }

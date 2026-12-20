@@ -15,9 +15,9 @@ conditional on the named protocol and the declared observation law.
 
 This document is the contract for slices 1 and 2 of issue #329 (the audit, the artifacts, the
 compile path, the two named objectives, the result, and the refusals) and for the parts of slice 3
-built so far: reaction declarations and equilibrated initial states. SBML/PEtab/SED-ML exchange,
-virtual patients and populations, Morris screening and adjoint sensitivities are later work of the
-same issue. Nothing here claims them.
+built so far: reaction declarations and equilibrated initial states, with SBML import and export
+in `docs/exchange.md`. PEtab and SED-ML/OMEX exchange, virtual patients and populations, Morris
+screening and adjoint sensitivities are later work of the same issue. Nothing here claims them.
 
 ## What is separate
 

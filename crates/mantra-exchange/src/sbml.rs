@@ -375,7 +375,6 @@ impl Certificate {
     }
 }
 
-/// A fresh id not in `taken`, from `base`.
 /// How an `--observe` entry reads its symbol: `ID` as SBML math reads it, `amount(ID)` a
 /// species' amount, `concentration(ID)` its amount over its compartment's size.
 #[derive(Clone, Copy)]
@@ -411,6 +410,7 @@ impl<'r> ObservedReading<'r> {
     }
 }
 
+/// A fresh id not in `taken`, from `base`.
 fn fresh(base: String, taken: &mut BTreeSet<String>) -> String {
     let mut id = base;
     while taken.contains(&id) {

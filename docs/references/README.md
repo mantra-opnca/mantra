@@ -504,6 +504,7 @@ Commands, and values of method-selecting flags, that run no published method of 
 | `propose-effect refit` |  | refits a lowered proposal; the fit's own credits apply |
 | `aggregate check` |  | checks an aggregate description against plan and events |
 | `aggregate simulate` |  | simulates aggregate summaries from an individual model |
+| `exchange sbml-export` |  | writes a model package's generic_ode component as SBML with a certificate; a format translation, not a method |
 | `exchange sbml-import` |  | translates the SBML Core subset into a model package with a certificate; a format translation, not a method |
 | `model add-reaction` |  | typed model-editing operations on a package |
 | `model remove-reaction` |  | typed model-editing operations on a package |

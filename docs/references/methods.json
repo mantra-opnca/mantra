@@ -5518,6 +5518,10 @@
       "reason": "simulates aggregate summaries from an individual model"
     },
     {
+      "command": "exchange sbml-export",
+      "reason": "writes a model package's generic_ode component as SBML with a certificate; a format translation, not a method"
+    },
+    {
       "command": "exchange sbml-import",
       "reason": "translates the SBML Core subset into a model package with a certificate; a format translation, not a method"
     },

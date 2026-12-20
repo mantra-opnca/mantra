@@ -187,15 +187,33 @@ def run_case(mantra, case):
                             "amount": "mol", "concentration": "mol/L"},
                   "records": records}
         (scratch / "events.json").write_bytes(json.dumps(events).encode())
-        simulated = subprocess.run(
-            [mantra, "simulate", str(scratch / "model.json"), str(scratch / "events.json")],
-            capture_output=True, text=True,
-        )
-        if simulated.returncode != 0:
-            return {**result, "outcome": "simulation_failed", "reason": last_line(simulated.stderr)}
-        predictions = json.loads(simulated.stdout)
-    absolute = float(case_settings.get("absolute", "0"))
-    relative = float(case_settings.get("relative", "0"))
+        simulated = simulate(mantra, scratch / "model.json", scratch / "events.json")
+        if isinstance(simulated, str):
+            return {**result, "outcome": "simulation_failed", "reason": simulated}
+        absolute = float(case_settings.get("absolute", "0"))
+        relative = float(case_settings.get("relative", "0"))
+        score = compare(simulated, values, columns, variables, absolute, relative)
+        lossy = sum(1 for entry in certificate.get("entries", []) if entry.get("class") == "lossy")
+        result = {**result, "outcome": "passed" if score["missed_points"] == 0 else "failed",
+                  **score, "lossy_entries": lossy, "absolute": absolute, "relative": relative}
+        if result["outcome"] == "passed":
+            result["round_trip"] = round_trip(mantra, scratch, endpoints, time_unit, values, columns,
+                                              variables, absolute, relative)
+        return result
+
+
+def simulate(mantra, package, events):
+    """The predictions, in record order, or the refusal's sentence."""
+    simulated = subprocess.run([mantra, "simulate", str(package), str(events)],
+                               capture_output=True, text=True)
+    if simulated.returncode != 0:
+        return last_line(simulated.stderr)
+    return json.loads(simulated.stdout)
+
+
+def compare(predictions, values, columns, variables, absolute, relative):
+    """The suite's criterion over every value: points, missed points and the largest error over
+    its bound."""
     worst, missed, points = 0.0, 0, 0
     index = {name: i for i, name in enumerate(columns)}
     for r, row in enumerate(values):
@@ -210,10 +228,35 @@ def run_case(mantra, case):
             error = abs(simulated_value - expected)
             worst = max(worst, error / bound if bound > 0 else (0.0 if error == 0 else float("inf")))
             missed += error > bound
-    lossy = sum(1 for entry in certificate.get("entries", []) if entry.get("class") == "lossy")
-    return {**result, "outcome": "passed" if missed == 0 else "failed", "points": points,
-            "missed_points": missed, "worst_error_over_bound": worst, "lossy_entries": lossy,
-            "absolute": absolute, "relative": relative}
+    return {"points": points, "missed_points": missed, "worst_error_over_bound": worst}
+
+
+def round_trip(mantra, scratch, endpoints, time_unit, values, columns, variables, absolute, relative):
+    """The imported package exported as SBML, imported again observing the same outputs, simulated
+    and held to the same criterion."""
+    exported = subprocess.run(
+        [mantra, "exchange", "sbml-export", str(scratch / "model.json"),
+         "--output", str(scratch / "exported.xml"),
+         "--certificate", str(scratch / "exported.certificate.json"), "--allow-lossy"],
+        capture_output=True, text=True,
+    )
+    if exported.returncode != 0:
+        return {"outcome": "export_refused", "reason": last_line(exported.stderr)}
+    arguments = [mantra, "exchange", "sbml-import", str(scratch / "exported.xml"),
+                 "--output", str(scratch / "again.json"),
+                 "--certificate", str(scratch / "again.certificate.json"), "--allow-lossy"]
+    if 'timeUnits="' not in (scratch / "exported.xml").read_text():
+        arguments += ["--time-unit", time_unit.group(1) if time_unit else "s"]
+    for endpoint in endpoints:
+        arguments += ["--observe", endpoint]
+    imported = subprocess.run(arguments, capture_output=True, text=True)
+    if imported.returncode != 0:
+        return {"outcome": "import_refused", "reason": last_line(imported.stderr)}
+    simulated = simulate(mantra, scratch / "again.json", scratch / "events.json")
+    if isinstance(simulated, str):
+        return {"outcome": "simulation_failed", "reason": simulated}
+    score = compare(simulated, values, columns, variables, absolute, relative)
+    return {"outcome": "passed" if score["missed_points"] == 0 else "failed", **score}
 
 
 def run(root):
@@ -267,6 +310,11 @@ def block(report):
     levels = Counter(c["level"] for c in passed)
     lossy = sum(1 for c in passed if c["lossy_entries"])
     constructs = Counter(c["construct"] for c in cases if c["outcome"] == "refused")
+    trips = Counter(c["round_trip"]["outcome"] for c in passed)
+    trip_worst = max((c["round_trip"]["worst_error_over_bound"] for c in passed
+                      if c["round_trip"]["outcome"] == "passed"), default=0.0)
+    trip_reasons = Counter(c["round_trip"].get("reason", "") for c in passed
+                           if c["round_trip"]["outcome"] != "passed")
     verdict = (
         "No case that imported failed: every construct outside the subset was refused by name."
         if failed == 0
@@ -292,6 +340,19 @@ def block(report):
         f"{verdict} The largest error of a passing case is {worst:.3g} of its bound. The passing cases "
         f"were read at " + ", ".join(f"{level.upper()} ({n})" for level, n in sorted(levels.items(), reverse=True))
         + f"; {lossy} of them imported with a lossy entry (units the document does not give).",
+        "",
+        "**Round trip.** Each passing case's package was exported (`mantra exchange sbml-export`), "
+        "imported again observing the same outputs, simulated and held to the same criterion:",
+        "",
+        table(
+            ["round trip", "cases"],
+            ["---", "---:"],
+            [[outcome.replace("_", " "), str(n)] for outcome, n in sorted(trips.items())],
+        ),
+        "",
+        f"The largest error of a passing round trip is {trip_worst:.3g} of its bound."
+        + ("" if not trip_reasons else " Round trips that did not pass: "
+           + "; ".join(f"{n} x {reason}" for reason, n in trip_reasons.most_common()) + "."),
         "",
         "Refusals, by the construct the sentence names:",
         "",

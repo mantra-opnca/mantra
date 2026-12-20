@@ -549,9 +549,16 @@ dependence, optimizer and search.
   - **SBML import** (`docs/exchange.md`, `mantra-exchange`, `mantra exchange sbml-import`): the
     Level 3 Core subset (and Level 2 Version 4) into one `generic_ode` component with its reactions
     declared, a translation certificate, every construct outside the subset refused by name and
-    every loss accepted only by `--allow-lossy`.
-- **Open in #329:** the SBML Test Suite study, SBML export, PEtab 2.0, SED-ML/OMEX, virtual
-  populations, Morris screening and adjoints.
+    every loss accepted only by `--allow-lossy`; `--observe` declares each endpoint (a symbol as
+    SBML reads it, `amount(ID)` or `concentration(ID)`).
+  - **SBML export** (`mantra exchange sbml-export`): one `generic_ode` component as SBML L3V2,
+    declared reactions as reactions (their flux the kinetic law), otherwise rate rules; endpoints,
+    dosing, random effects and domains lossy by name. The SBML Test Suite study
+    (`validation/sbml_exchange/`, on demand) imports every time-course case, compares the suite's
+    expected results under each case's tolerances, and round-trips every passing case.
+- **Open in #329:** PEtab 2.0 (its periods assign condition values to states and pre-equilibrate,
+  which the protocol does not yet hold), SED-ML/OMEX, virtual populations, Morris screening and
+  adjoints.
 
 **The conventional trust region, a declared step for `rtr`** (issue #413,
 `docs/conventional-trust-region.md`): `FitConfig::trust_region_step` (`mantra fit
