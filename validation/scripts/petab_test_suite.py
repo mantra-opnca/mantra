@@ -24,6 +24,14 @@ evaluation refuses a construct by name (an equilibrium whose conserved total no 
 evaluates and misses either criterion. The expected result is that
 no case fails: a construct the importer does not hold is refused by name, never imported wrong.
 
+Beside the suite, Fujita_SciSignal2010 (the benchmark `just on-demand qsp-fujita` reads, fetched
+by that study's own pinned digests) goes through the importer. The collection writes it in PEtab
+v1, so this script converts the subset it uses (wide conditions, one period per experiment,
+`lin`/`normal` observables, numbered placeholders, 0/1 `estimate`) to v2 itself, refusing anything
+else. The imported problem's log-likelihood at the nominal values, under the Fujita study's
+declared solver tolerances, is held to AMICI's recorded value within 1e-3 and to the hand
+translation's recorded value within 1e-5 nats (that study's own tolerances against the same two).
+
     petab_test_suite.py [ROOT]            run the study (needs network access to github.com)
     petab_test_suite.py [ROOT] --check    check the README against the report only
 """
@@ -45,6 +53,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evidence_provenance import describe, stamp  # noqa: E402
 from render_parallel_readmes import replace_block, table  # noqa: E402
+import qsp_fujita  # noqa: E402
 
 LAYER = Path("validation/petab_exchange")
 REPORT = LAYER / "reports" / "test_suite.json"
@@ -199,12 +208,108 @@ def evaluation_failure(result, reason):
     return {**result, "outcome": "evaluation_failed", "reason": reason}
 
 
+FUJITA_REPORT = Path("validation/qsp_calibration/reports/fujita_petab.json")
+FUJITA_TOLERANCES = {"llh_vs_amici": 1e-3, "llh_vs_hand_translation": 1e-5}
+
+
+def write_tsv(path, header, rows):
+    with path.open("w", newline="") as handle:
+        writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
+        writer.writerow(header)
+        writer.writerows(rows)
+
+
+def v1_to_v2(source, target):
+    """The subset of PEtab v1 Fujita uses, written as v2; anything else is refused."""
+    target.mkdir(parents=True)
+    conditions = tsv(source / "conditions.tsv")
+    write_tsv(target / "conditions.tsv", ["conditionId", "targetId", "targetValue"],
+              [[c["conditionId"], k, v] for c in conditions for k, v in c.items()
+               if k not in ("conditionId", "conditionName")])
+    measurements = tsv(source / "measurements.tsv")
+    for m in measurements:
+        if m.get("preequilibrationConditionId"):
+            raise SystemExit("the v1 conversion reads no pre-equilibration")
+    experiments = sorted({m["simulationConditionId"] for m in measurements})
+    write_tsv(target / "experiments.tsv", ["experimentId", "time", "conditionId"],
+              [[e, "0", e] for e in experiments])
+    write_tsv(target / "measurements.tsv",
+              ["observableId", "experimentId", "time", "measurement", "observableParameters", "noiseParameters"],
+              [[m["observableId"], m["simulationConditionId"], m["time"], m["measurement"],
+                m["observableParameters"], m["noiseParameters"]] for m in measurements])
+    rows = []
+    for o in tsv(source / "observables.tsv"):
+        if (o["observableTransformation"], o["noiseDistribution"]) != ("lin", "normal"):
+            raise SystemExit(f"the v1 conversion reads lin/normal observables only, not {o['observableId']}")
+        placeholders = lambda kind, text: ";".join(  # noqa: E731
+            sorted(set(re.findall(rf"{kind}\d+_{o['observableId']}", text))))
+        rows.append([o["observableId"], o["observableFormula"], o["noiseFormula"], "normal",
+                     placeholders("observableParameter", o["observableFormula"]),
+                     placeholders("noiseParameter", o["noiseFormula"])])
+    write_tsv(target / "observables.tsv",
+              ["observableId", "observableFormula", "noiseFormula", "noiseDistribution",
+               "observablePlaceholders", "noisePlaceholders"], rows)
+    write_tsv(target / "parameters.tsv",
+              ["parameterId", "lowerBound", "upperBound", "nominalValue", "estimate"],
+              [[p["parameterId"], p["lowerBound"], p["upperBound"], p["nominalValue"],
+                {"1": "true", "0": "false"}[p["estimate"]]] for p in tsv(source / "parameters.tsv")])
+    (target / "model.xml").write_bytes((source / "model.xml").read_bytes())
+    (target / "problem.yaml").write_text(
+        "format_version: 2.0.0\nparameter_files: [parameters.tsv]\nmodel_files:\n  fujita:\n"
+        "    location: model.xml\n    language: sbml\nobservable_files: [observables.tsv]\n"
+        "measurement_files: [measurements.tsv]\ncondition_files: [conditions.tsv]\n"
+        "experiment_files: [experiments.tsv]\n")
+    return target / "problem.yaml"
+
+
+def fujita(root, mantra):
+    """Fujita through the importer, evaluated at its nominal values."""
+    hand = json.loads((root / FUJITA_REPORT).read_text())
+    with tempfile.TemporaryDirectory() as directory:
+        directory = Path(directory)
+        (directory / "v1").mkdir()
+        sources = qsp_fujita.fetch(directory / "v1")
+        problem = v1_to_v2(directory / "v1", directory / "v2")
+        out = directory / "imported"
+        imported = subprocess.run([mantra, "exchange", "petab-import", str(problem), "--output-dir",
+                                   str(out), "--allow-lossy", "--time-unit", "s"],
+                                  capture_output=True, text=True)
+        if imported.returncode != 0:
+            raise SystemExit(f"Fujita's import failed:\n{imported.stderr}")
+        request = json.loads((out / "request.json").read_text())
+        request["max_iterations"] = 0
+        request.pop("trust_region_step", None)
+        (out / "evaluate.json").write_text(json.dumps(request))
+        fitted = subprocess.run([mantra, "qsp", "fit", *(str(out / n) for n in (
+            "model.json", "protocol.json", "measurements.json", "evaluate.json")),
+            *qsp_fujita.TIGHT, "--output", str(directory / "fit.json")], capture_output=True, text=True)
+        if fitted.returncode != 0:
+            raise SystemExit(f"Fujita's evaluation failed:\n{fitted.stderr}")
+        llh = -json.loads((directory / "fit.json").read_text())["total"]
+        lossy = sorted(e["construct"] for e in json.loads((out / "certificate.json").read_text())["entries"]
+                       if e["class"] == "lossy")
+    hand_llh = hand["objective"]["declared"]["llh"]
+    return {
+        "sources": sources,
+        "solver_flags": qsp_fujita.TIGHT,
+        "tolerances": FUJITA_TOLERANCES,
+        "llh": llh,
+        "amici_llh": qsp_fujita.AMICI_LLH,
+        "hand_translation_llh": hand_llh,
+        "hand_translation_head": hand["head"],
+        "lossy_entries": lossy,
+        "holds_amici": abs(llh - qsp_fujita.AMICI_LLH) <= FUJITA_TOLERANCES["llh_vs_amici"],
+        "holds_hand_translation": abs(llh - hand_llh) <= FUJITA_TOLERANCES["llh_vs_hand_translation"],
+    }
+
+
 def run(root):
     mantra = str(root / "target" / "release" / "mantra")
     with tempfile.TemporaryDirectory() as directory:
         source, cases = fetch(Path(directory))
         titles = readme_titles(cases[0].parent)
         results = [run_case(mantra, case, titles) for case in cases]
+    fujita_check = fujita(root, mantra)
     report = {
         "schema": "mantra.validation.petab-test-suite/v1",
         "issue": 329,
@@ -215,6 +320,7 @@ def run(root):
                      "rows' predictions from the suite's simulations < tol_simulations (each case's solution)",
         "counts": dict(sorted(Counter(r["outcome"] for r in results).items())),
         "cases": results,
+        "fujita": fujita_check,
     }
     stamp(report, root)
     (root / REPORT).parent.mkdir(parents=True, exist_ok=True)
@@ -222,10 +328,13 @@ def run(root):
     failed = [r["case"] for r in results if r["outcome"] in ("failed", "evaluation_failed")]
     if failed:
         print(f"cases that imported and failed: {failed}", file=sys.stderr)
+    if not (fujita_check["holds_amici"] and fujita_check["holds_hand_translation"]):
+        print(f"Fujita through PEtab does not hold: {fujita_check}", file=sys.stderr)
 
 
 def block(report):
     cases = report["cases"]
+    f = report["fujita"]
     counts = Counter(c["outcome"] for c in cases)
     failed = counts["failed"] + counts["evaluation_failed"]
     passed = [c for c in cases if c["outcome"] == "passed"]
@@ -260,6 +369,19 @@ def block(report):
         "",
         table(["case", "what it tests (the suite's words)", "outcome", "detail"],
               ["---", "---", "---", "---"], rows),
+        "",
+        "**Fujita through PEtab.** Fujita_SciSignal2010, converted from the collection's PEtab v1 by "
+        "this script, imported and evaluated at its nominal values under "
+        f"`{' '.join(f['solver_flags'])}`:",
+        "",
+        table(["log L", "value", "tolerance", "holds"], ["---", "---:", "---:", "---"], [
+            ["imported through PEtab", f"{f['llh']:.6f}", "", ""],
+            ["AMICI's recorded value", f"{f['amici_llh']:.6f}", f"{f['tolerances']['llh_vs_amici']:.0e}",
+             "yes" if f["holds_amici"] else "no"],
+            [f"the hand translation (`qsp-fujita` at `{f['hand_translation_head'][:10]}`)",
+             f"{f['hand_translation_llh']:.6f}", f"{f['tolerances']['llh_vs_hand_translation']:.0e}",
+             "yes" if f["holds_hand_translation"] else "no"],
+        ]),
     ])
 
 

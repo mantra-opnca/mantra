@@ -2185,6 +2185,12 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
             dose_compartment: None,
             // Its lossy entries join the certificate and are refused below with the rest.
             allow_lossy: true,
+            // A parameter a condition sets is data, read as a covariate where SBML reads it.
+            covariates: covariate_targets
+                .iter()
+                .filter(|id| !facts.compartments.contains(*id))
+                .cloned()
+                .collect(),
         },
     )
     .map_err(|e| format!("the SBML model {}: {e}", model_file.location))?;
@@ -2240,7 +2246,7 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
     let parameter_list = model["parameters"]
         .as_array_mut()
         .ok_or("the imported package has no parameters")?;
-    let mut covariate_units = BTreeMap::new();
+    let mut covariate_units = sbml.covariate_units.clone();
     parameter_list.retain(|p| {
         let id = p["id"].as_str().unwrap_or("");
         if covariate_targets.contains(id) {

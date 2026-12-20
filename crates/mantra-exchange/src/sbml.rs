@@ -51,6 +51,10 @@ pub struct SbmlImportRequest {
     pub dose_compartment: Option<String>,
     /// Whether lossy entries are accepted.
     pub allow_lossy: bool,
+    /// Constant parameters read as covariates the caller's data sets (a PEtab condition's
+    /// targets): each read through `covariate`, never a parameter of the package, and legal in a
+    /// piecewise condition beside time, since its value is data.
+    pub covariates: BTreeSet<String>,
 }
 
 /// An import: the package, its certificate and what the import declared.
@@ -64,6 +68,8 @@ pub struct SbmlImport {
     pub declared: Vec<String>,
     /// The UCUM unit SBML's time is read in, where the model or the request gives one.
     pub time_unit: Option<String>,
+    /// The unit each parameter read as a covariate declares (`1` where it declares none).
+    pub covariate_units: BTreeMap<String, String>,
 }
 
 const CORE_NAMESPACES: [&str; 3] = [
@@ -194,6 +200,8 @@ fn checked_unit(symbol: String) -> Option<String> {
 enum Symbol {
     /// A fixed parameter holding the value read.
     Fixed(String),
+    /// A parameter the request reads as a covariate.
+    Covariate(String),
     /// An individual parameter holding the value read (an initial assignment of a constant).
     Individual(String),
     /// A state in amount; read as `amount / size` where `per_size` names the compartment.
@@ -259,6 +267,7 @@ impl Resolve for Context<'_, '_, '_, '_> {
             .ok_or_else(|| format!("math reads `{id}`, which the model does not declare"))?;
         match symbol {
             Symbol::Fixed(p) => Ok(json!({"op": "fixed", "id": p})),
+            Symbol::Covariate(p) => Ok(json!({"op": "covariate", "id": p})),
             Symbol::Individual(p) => Ok(json!({"op": "individual", "id": p})),
             Symbol::Stoichiometry(n) => Ok(json!({"op": "constant", "value": n})),
             Symbol::Unread(what) => Err(format!("math reads {what}, which is not read")),
@@ -660,6 +669,7 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
     let mut compartments = BTreeSet::new();
     let mut compartment_units: BTreeMap<String, String> = BTreeMap::new();
     let mut parameter_units: BTreeMap<String, String> = BTreeMap::new();
+    let mut covariate_units: BTreeMap<String, String> = BTreeMap::new();
     for compartment in list(model, "listOfCompartments", "compartment") {
         let id = id_of(compartment)?;
         taken.insert(id.clone());
@@ -713,12 +723,25 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
         } else if initial_assignments.contains_key(&id) {
             symbols.insert(id.clone(), Symbol::Individual(id.clone()));
             individual_parameters.push((id.clone(), unit, initial_assignments[&id]));
+        } else if request.covariates.contains(&id) {
+            covariate_units.insert(id.clone(), unit);
+            symbols.insert(id.clone(), Symbol::Covariate(id));
         } else {
             let value = value.ok_or_else(|| format!("parameter `{id}` has no value"))?;
             parameters.push(json!({"id": id, "value": value, "unit": {"symbol": unit},
                                    "domain": "real", "role": "structural"}));
             symbols.insert(id.clone(), Symbol::Fixed(id));
         }
+    }
+    if let Some(missing) = request
+        .covariates
+        .iter()
+        .find(|id| !covariate_units.contains_key(*id))
+    {
+        return Err(format!(
+            "`{missing}` is to be read as a covariate, but it is not a constant parameter of the \
+             model"
+        ));
     }
     let mut species_map: BTreeMap<String, Species> = BTreeMap::new();
     let mut states: Vec<String> = Vec::new();
@@ -1177,5 +1200,6 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
         level_version: (level, version),
         declared,
         time_unit: model_view.time_unit.clone(),
+        covariate_units,
     })
 }

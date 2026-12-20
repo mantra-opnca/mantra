@@ -130,6 +130,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: ExchangeCommand) -> Result<()> {
                     time_unit,
                     dose_compartment,
                     allow_lossy,
+                    covariates: Default::default(),
                 },
             )
             .map_err(|e| anyhow!("{}: {e}", sbml.display()))?;

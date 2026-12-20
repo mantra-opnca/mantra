@@ -132,7 +132,7 @@ written.
 | noise distribution `normal`, `log-normal`, `laplace`, `log-laplace` | a `custom` likelihood: the distribution's full negative log density as PEtab writes it, its Fisher weight where the noise reads neither the prediction nor a shared parameter |
 | noise formula | the likelihood's scale; the observable's own id reads the prediction; a noise parameter one endpoint reads is a residual parameter, one several endpoints read a structural parameter read through `fixed`; numeric noise-placeholder values are per-record values (`record_value`), parameter-valued ones split the endpoint |
 | parameter-table entry the model does not declare | a constant SBML parameter (observable formulas and target values) or a noise parameter |
-| condition target: constant parameter or compartment | a covariate the protocol's conditions set; the model reads it where it read the parameter |
+| condition target: constant parameter or compartment | a covariate the protocol's conditions set; the SBML import reads it through `covariate` where it read the parameter, so a piecewise may compare it with time (its value is data, not a parameter) |
 | condition target: constant parameter whose value under some condition reads an estimated parameter | an assignment rule `T = sum_k petab_select_<T>__<k> e_k` over its distinct values (`e_0` its model value, a value of 0 with no term), each selector a covariate the conditions set to 1 or 0 (an equivalent rewrite: a condition stays one set of numbers and the derivatives in the estimated parameters come through the rule) |
 | condition target: species, or a parameter a rate rule makes a state | a declared state assignment `<condition>` (value `petab_<condition>__<species>`, an SBML initial assignment, times the compartment's size for a species read in concentration), applied by a reset at the period's start |
 | experiment period at `-inf` | an equilibrated start, `auto`, at the declared tolerances; its condition is the `pre_condition` where its covariate values differ from the next period's, and its species targets the equilibration's `assignment`, applied to the declared state before the root is found |
@@ -174,7 +174,9 @@ and holds every prediction to the closed form and the objective to PEtab's densi
 refusal by name; losses refused until accepted; byte determinism. The external check is the PEtab
 test suite's v2 SBML cases (`validation/petab_exchange/`, `just on-demand petab-test-suite`):
 each case imported, evaluated at its nominal values and held to the suite's log-likelihood and
-simulations under the case's own tolerances. Its development runs found a covariate read only by
+simulations under the case's own tolerances; and Fujita_SciSignal2010, converted from the
+collection's PEtab v1 by the study, imported and held at its nominal values to AMICI's recorded
+log-likelihood and to the hand translation's (`validation/qsp_calibration`). Its development runs found a covariate read only by
 an output port left unbound by the model (`ExecutableModelPlan::covariate_ids` now reads output
 ports, issue #34's contract), an ordered state start colliding with a reset's order at time 0,
 and the constructs this section now reads (selected values, rate-rule states, a pre-equilibration

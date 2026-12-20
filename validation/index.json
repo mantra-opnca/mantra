@@ -979,7 +979,7 @@
   },
   {
     "dir": "petab_exchange",
-    "evidence": "Issue #329 (slice 3): `mantra exchange petab-import` against the PEtab test suite's v2 SBML cases (a pinned commit, fetched at its sha256 and never committed): every case imported, evaluated at its nominal values by the QSP calibration and compared with the suite's log-likelihood and per-row simulations under the case's own tolerances, each refusal grouped by the construct its sentence names. Stated before the run: no case that imports fails.",
+    "evidence": "Issue #329 (slice 3): `mantra exchange petab-import` against the PEtab test suite's v2 SBML cases (a pinned commit, fetched at its sha256 and never committed): every case imported, evaluated at its nominal values by the QSP calibration and compared with the suite's log-likelihood and per-row simulations under the case's own tolerances, each refusal grouped by the construct its sentence names; and Fujita_SciSignal2010 converted from PEtab v1 by the study, imported and held at its nominal values to AMICI's recorded log-likelihood and the hand translation's. Stated before the run: no case that imports fails.",
     "tier": "on demand",
     "runs": "Tests every commit (`cargo test -p mantra-exchange --test petab_import`); `just on-demand petab-test-suite` (needs network access to github.com)"
   },
