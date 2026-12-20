@@ -197,6 +197,8 @@ pub fn run_experimental_design(
     request: &ExperimentalDesignRequest,
     policy: &RuntimePolicy,
 ) -> Result<ExperimentalDesignReport> {
+    // Every replicate's fit would refuse an invalid policy: refuse it once, first (issue #444).
+    policy.validate()?;
     mantra_exec::scope(policy.num_threads.map(|n| n.max(1)), || {
         // Every dose's template is checked before any design runs.
         let doses = request

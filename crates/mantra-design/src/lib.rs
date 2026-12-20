@@ -116,6 +116,7 @@ pub fn run_decision_with(
     model_hash: &str,
     inputs: &UncertaintyInputs,
 ) -> Result<DecisionReport> {
+    policy.validate()?;
     let ctx = Context::build_with(plan, template, request, policy, model_hash, false, inputs)?;
     let template_fingerprint = scenario_fingerprint(&compile_event_document(template)?)?;
 

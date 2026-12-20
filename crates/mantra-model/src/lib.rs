@@ -31250,6 +31250,16 @@ pub struct RuntimePolicy {
     pub retain_conditional_covariance: bool,
 }
 
+impl RuntimePolicy {
+    /// Refuses, by name, a policy every solve under it would refuse: its `generic_ode` solver
+    /// settings. A run that fans out (a design, a decision) checks it once before any replicate,
+    /// so it never spends its budget on fits that each refuse it (issue #444). A policy setting
+    /// that only some passes read (a lane count) stays the check of the pass that reads it.
+    pub fn validate(&self) -> Result<()> {
+        self.generic_ode_solver.tolerances.validate()
+    }
+}
+
 impl Default for RuntimePolicy {
     fn default() -> Self {
         Self {

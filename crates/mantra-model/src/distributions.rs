@@ -1690,15 +1690,25 @@ fn ordered_logistic(p: &Params) -> Formulas {
     // #443): an end category's `ln expit(u) = -softplus(-u)`, and an interior one's
     // `ln(expit(u) - expit(l)) = ln(-expm1(l - u)) - softplus(-u) - softplus(l)` (`u > l`), where
     // the difference of two `expit`s both rounding to 0 or 1 gave `ln 0`.
-    categories.push(-(cutpoints[0].clone() - eta.clone()).expit().ln_probability());
+    categories.push(
+        -(cutpoints[0].clone() - eta.clone())
+            .expit()
+            .ln_probability(),
+    );
     for m in 1..k - 1 {
         let upper = cutpoints[m].clone() - eta.clone();
         let lower = cutpoints[m - 1].clone() - eta.clone();
         categories.push(
-            -((-(lower.clone() - upper.clone()).expm1()).ln() - (-upper).softplus() - lower.softplus()),
+            -((-(lower.clone() - upper.clone()).expm1()).ln()
+                - (-upper).softplus()
+                - lower.softplus()),
         );
     }
-    categories.push(-(eta.clone() - cutpoints[k - 2].clone()).expit().ln_probability());
+    categories.push(
+        -(eta.clone() - cutpoints[k - 2].clone())
+            .expit()
+            .ln_probability(),
+    );
     let mut nll = categories.pop().unwrap();
     for (index, category) in categories.into_iter().enumerate().rev() {
         nll = E(Expression::Select {

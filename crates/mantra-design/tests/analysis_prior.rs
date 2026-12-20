@@ -855,8 +855,8 @@ fn a_searched_design_reports_the_prior_at_the_baseline_and_the_selected_design()
 
 /// A replicate whose fit fails keeps its place: it is a `fit_error` with the fitter's message in
 /// every denominator, with no estimate and no covariance, and its decision is `no_posterior`
-/// with the same reason. (The runtime policy's solver step budget of zero is refused by every
-/// fit, which the analytical model's design information never reads.)
+/// with the same reason. (A lane count of three is refused by every fit's lane passes, which the
+/// analytical model's design information never takes.)
 #[test]
 fn a_replicate_whose_fit_fails_is_a_fit_error_in_every_denominator() {
     let mut r = with_simulation(
@@ -868,7 +868,7 @@ fn a_replicate_whose_fit_fails_is_a_fit_error_in_every_denominator() {
     let (package, template) = load();
     let req: ExperimentalDesignRequest = serde_json::from_value(r).unwrap();
     let mut policy = RuntimePolicy::default();
-    policy.generic_ode_solver.tolerances.step_budget = 0;
+    policy.lanes = Some(3);
     let report = run_experimental_design(&package, &template, &req, &policy).unwrap();
     let design = &report.simulation_estimation.as_ref().unwrap().designs[0];
     assert_eq!(
@@ -879,7 +879,7 @@ fn a_replicate_whose_fit_fails_is_a_fit_error_in_every_denominator() {
         (2, 2)
     );
     assert_eq!(design.denominators.converged, 0);
-    let reason = "generic_ode step_budget must be at least 1 step, got 0";
+    let reason = "runtime policy lanes must be 1, 2, 4 or 8, got 3";
     for outcome in &design.replicates {
         assert_eq!(outcome.status, ReplicateStatus::FitError);
         assert!(outcome.message.as_deref().unwrap().contains(reason));
@@ -902,5 +902,27 @@ fn a_replicate_whose_fit_fails_is_a_fit_error_in_every_denominator() {
     assert_eq!(
         (summary.rates[0].successes, summary.rates[0].trials),
         (0, 2)
+    );
+}
+
+/// Issue #444: a runtime policy every replicate's fit would refuse is refused once, before any
+/// replicate runs, by name.
+#[test]
+fn a_policy_every_fit_would_refuse_is_refused_before_the_design_runs() {
+    let mut r = with_simulation(
+        request(first_order(), Some(proper_everywhere(chart_prior()))),
+        None,
+    );
+    r["simulation_estimation"]["replicates"] = json!(2);
+    let (package, template) = load();
+    let req: ExperimentalDesignRequest = serde_json::from_value(r).unwrap();
+    let mut policy = RuntimePolicy::default();
+    policy.generic_ode_solver.tolerances.step_budget = 0;
+    let error = run_experimental_design(&package, &template, &req, &policy)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("generic_ode step_budget must be at least 1 step, got 0"),
+        "{error}"
     );
 }

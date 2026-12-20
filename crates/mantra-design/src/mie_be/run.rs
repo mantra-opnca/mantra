@@ -144,6 +144,7 @@ fn screen(
 pub fn evaluate_design(run: &DesignRun<'_>) -> Result<MieBeDesignReport> {
     let request = run.request;
     request.validate()?;
+    run.policy.validate()?;
     let analysis_model_hash = run.analysis.semantic_hash()?;
     if let Some(declared) = &request.analysis.model_hash {
         if &analysis_model_hash != declared {

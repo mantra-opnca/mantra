@@ -1022,3 +1022,25 @@ fn every_world_not_evaluable_inside_stays_a_named_failure_of_the_aggregate() {
     assert!(worlds[..12].iter().all(|w| *w == "draw_0"));
     assert!(worlds[12..].iter().all(|w| *w == "draw_1"));
 }
+
+#[test]
+fn a_runtime_policy_every_evaluation_would_refuse_is_refused_before_any_candidate() {
+    // Issue #444: checked once at the start, by name, never per candidate.
+    let (plan, hash) = plan();
+    let mut policy = RuntimePolicy::default();
+    policy.generic_ode_solver.tolerances.rtol = 0.5;
+    let error = run_decision_with(
+        &plan,
+        &document(),
+        &parse(base()),
+        &policy,
+        &hash,
+        &UncertaintyInputs::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("generic_ode rtol must be finite and in (0, 0.01]"),
+        "{error}"
+    );
+}
