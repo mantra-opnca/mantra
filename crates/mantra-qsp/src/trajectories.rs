@@ -328,6 +328,50 @@ fn trajectories_of(
     })
 }
 
+/// Each state's declared unit, and each reaction's flux unit: its states' one declared unit per
+/// time unit (the event document's, which the model/data boundary holds equal to the model's). A
+/// state with no declared unit has none, and so does a reaction whose states declare none or
+/// several, or any reaction of a document with no units; nothing is assumed.
+fn trace_units(
+    plan: &mantra_model::ExecutableModelPlan,
+    time: Option<&str>,
+) -> (BTreeMap<String, String>, BTreeMap<String, String>) {
+    let Some((declared, reactions)) = plan.model.components.iter().find_map(|c| match c {
+        mantra_model::StructuralComponent::GenericOde {
+            state_units,
+            reactions,
+            ..
+        } => Some((state_units, reactions)),
+        _ => None,
+    }) else {
+        return Default::default();
+    };
+    let states: BTreeMap<String, String> = declared
+        .iter()
+        .map(|(state, unit)| (state.0.clone(), unit.symbol.clone()))
+        .collect();
+    let fluxes = reactions
+        .iter()
+        .filter_map(|reaction| {
+            let mut units = reaction
+                .stoichiometry
+                .keys()
+                .map(|state| states.get(&state.0));
+            let (time, first) = (time?, units.next()??);
+            if !units.all(|unit| unit == Some(first)) {
+                return None;
+            }
+            let amount = if first.contains(['/', '.']) {
+                format!("({first})")
+            } else {
+                first.clone()
+            };
+            Some((reaction.id.0.clone(), format!("{amount}/{time}")))
+        })
+        .collect();
+    (states, fluxes)
+}
+
 /// Reads the states and fluxes `traces` asks for at every output record, through the engine's
 /// output trace (`state` and `reaction` row sources), on the side before the record in the event
 /// order: the place the endpoints' values are read, so an output at an intervention's time reads
@@ -367,6 +411,10 @@ fn add_traces(
     } else {
         Vec::new()
     };
+    let (state_units, flux_units) = trace_units(
+        plan,
+        compiled.events.units.as_ref().map(|u| u.time.as_str()),
+    );
     let mut row_quantities = Vec::new();
     for state in &states {
         row_quantities.push(RowQuantity {
@@ -435,17 +483,17 @@ fn add_traces(
             continue;
         }
         let entry = read.entry(experiment.id.clone()).or_insert_with(|| {
-            let make = |ids: &[String]| {
+            let make = |ids: &[String], units: &BTreeMap<String, String>| {
                 ids.iter()
                     .map(|id| QuantityTrajectory {
                         id: id.clone(),
-                        unit: None,
+                        unit: units.get(id).cloned(),
                         times: Vec::new(),
                         values: Vec::new(),
                     })
                     .collect::<Vec<_>>()
             };
-            (make(&states), make(&reactions))
+            (make(&states, &state_units), make(&reactions, &flux_units))
         });
         let mut push = |set: &mut Vec<QuantityTrajectory>, prefix: &str| {
             for quantity in set.iter_mut() {

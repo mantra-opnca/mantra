@@ -297,9 +297,15 @@ or reaction). They are read through the output trace's `state` and `reaction` so
 output records' own places in the event order, so a value at an intervention's time is read before
 it, as the endpoints' are. A model with no `reactions` declaration refuses `--fluxes` by name:
 a flux is never inferred from the derivatives. Where a value cannot be read, the experiment
-names it (`trace_failure`) and carries no series. `crates/mantra-qsp/tests/traces.rs` holds each
-flux to its reaction's rate law at the traced states, and the binding fixture's conserved totals
-flat, moved by a dose by exactly its amount.
+names it (`trace_failure`) and carries no series. A state's series carries its declared
+`state_units` entry; a flux's, its states' one declared unit per the event document's time unit.
+A state with no declared unit, and a reaction whose states declare none or several, carry none:
+no unit is assumed. `crates/mantra-qsp/tests/traces.rs` holds each flux to its reaction's rate law
+at the traced states, and the binding fixture's conserved totals flat, moved by a dose by exactly
+its amount. `validation/qsp_dynamics/` (`just on-demand qsp-dynamics`) holds predictions, states,
+fluxes, first-order sensitivities, roots and their implicit derivatives to an independent scipy
+reference over the acceptance list: conservation, an open network's fluxes, a positive and a
+conserved equilibrium, a wash and repeated doses.
 
 **Solver tolerances.** Every QSP command solves under the runtime policy's `generic_ode` tolerances
 (`--generic-ode-rtol`, default `1e-8`; `--generic-ode-atol`, default `1e-10`), as every other

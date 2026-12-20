@@ -185,7 +185,7 @@ def run(root):
         cases.append(compare(mantra, root, python, directory, "ligand-receptor example",
                              example / "model.json", example / "protocol.json"))
         binding = directory / "binding.protocol.json"
-        binding.write_text(json.dumps(BINDING_PROTOCOL))
+        binding.write_bytes(json.dumps(BINDING_PROTOCOL).encode())
         cases.append(compare(mantra, root, python, directory, "binding fixture",
                              root / "fixtures/reactions/binding.model.json", binding))
         (directory / "fujita-v1").mkdir()

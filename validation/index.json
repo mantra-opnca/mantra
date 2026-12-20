@@ -990,6 +990,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-exchange --test omex_export`); `just on-demand omex-exchange` (needs network access)"
   },
   {
+    "dir": "qsp_dynamics",
+    "evidence": "Issue #329 (slice 3): `mantra qsp simulate --states --fluxes` and `mantra explore-sensitivity` against a reference written in the study (NumPy right-hand sides solved by scipy's DOP853 at rtol 1e-13, complex-step derivatives through the whole solve, scipy's root finder with Newton polish and implicit-function sensitivities): mass-action conservation, every flux of an open receptor network, a nonsingular positive equilibrium, a conserved equilibrium against its closed form, a declared state assignment (a wash) and repeated doses; every prediction, state, flux and first-order sensitivity, each root and its derivatives, within tolerances stated before the run; with the figures of the conserved totals, the fluxes, and the approach to a root by integrate runs against Newton's certificate.",
+    "tier": "on demand",
+    "runs": "`just on-demand qsp-dynamics` (a minute, no network)"
+  },
+  {
     "dir": "plotsets",
     "evidence": "Plotsets and figures in a project (issue #87, slice 4): a plotset of `mantra plot` builders over the project's runs (pinned, by ref, the latest attempt), rendered into figures whose specification, resolved theme and exports are objects; a second rendering unchanged; the same figure from simulations at 1 and 4 threads; lifecycle forward only with its watermark and footer state; footer aliases and overrides; detached copies traced by bytes or embedded id; tampering found by name; the project moved and archived; every export drawn again to its own bytes.",
     "tier": "every commit",

@@ -2865,6 +2865,13 @@ omex-exchange:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/omex_exchange.py .
 
+# `mantra qsp simulate --states --fluxes` and `mantra explore-sensitivity` against an independent
+# scipy reference over #329's acceptance list (validation/qsp_dynamics/README.md): conservation,
+# fluxes, positive and conserved equilibria, a wash and repeated doses; about a minute, on demand.
+qsp-dynamics:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/qsp_dynamics.py .
+
 # `mantra plot goodness-of-fit` against PRED, IPRED and CPRED on the golden run bundle and two
 # fixtures' diagnostics (issue #439, validation/goodness_of_fit/README.md): the figures recorded,
 # each second render checked byte-identical; about a minute, on demand.

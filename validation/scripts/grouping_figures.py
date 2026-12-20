@@ -176,7 +176,7 @@ def render(root, check):
         if rendered != text:
             raise SystemExit(f"{readme} is stale; run `python3 validation/scripts/grouping_figures.py .`")
         return
-    readme.write_text(rendered)
+    readme.write_bytes(rendered.encode())
 
 
 def main():

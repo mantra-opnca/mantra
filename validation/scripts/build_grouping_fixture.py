@@ -65,7 +65,7 @@ def main():
     document = design()
     with tempfile.TemporaryDirectory() as scratch:
         events = Path(scratch) / "design.events.json"
-        events.write_text(json.dumps(document, indent=1) + "\n")
+        events.write_bytes((json.dumps(document, indent=1) + "\n").encode())
         done = subprocess.run([str(binary), "simulate", MODEL, str(events), "--seed", "441",
                                "--replicates", "1"], cwd=root, capture_output=True, text=True, check=True)
         simulated = {(r["subject"], r["source_row"]): r["simulated_observation"]
@@ -85,7 +85,7 @@ def main():
         else:
             record["value"] = round(y, 6)
     (root / OUT).mkdir(parents=True, exist_ok=True)
-    (root / OUT / "two_arm.events.json").write_text(json.dumps(document, indent=1) + "\n")
+    (root / OUT / "two_arm.events.json").write_bytes((json.dumps(document, indent=1) + "\n").encode())
     print(f"wrote {OUT / 'two_arm.events.json'}")
 
 

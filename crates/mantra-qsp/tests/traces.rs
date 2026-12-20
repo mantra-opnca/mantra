@@ -2,7 +2,8 @@
 //! each declared reaction's flux held to its own rate law at the traced states, the conserved
 //! totals of `fixtures/reactions/binding.model.json` (`L + R <-> C`) flat and moved by a dose by
 //! exactly its amount, the traced complex equal to the endpoint, an output at a dose's time read
-//! before the dose, and the flux refused for a model that declares no reaction.
+//! before the dose, the flux refused for a model that declares no reaction, and each trace's unit
+//! from the declared state units.
 
 use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
 use mantra_qsp::protocol::QspProtocol;
@@ -96,6 +97,9 @@ fn each_flux_is_its_reaction_s_rate_law_at_the_traced_states_and_the_totals_are_
     // shared), in time order.
     assert_eq!(l.times, [0.0, 0.25, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0]);
     assert_eq!(flux.times, l.times);
+    // A state's declared unit, and a flux's: its states' one unit per the protocol's time unit.
+    assert_eq!(l.unit.as_deref(), Some("nmol"));
+    assert_eq!(flux.unit.as_deref(), Some("nmol/h"));
 
     let (kon, koff, v) = (
         parameter(&package, "KON"),
@@ -201,4 +205,33 @@ fn a_flux_is_refused_for_a_model_that_declares_no_reaction() {
     )
     .unwrap();
     assert_eq!(states.experiments[0].states.len(), 3);
+}
+
+#[test]
+fn a_state_with_no_declared_unit_and_its_reactions_carry_none() {
+    let mut model = fixture();
+    model["scientific_model"]["components"][0]["state_units"]
+        .as_object_mut()
+        .unwrap()
+        .remove("C");
+    let traces = TraceSelection {
+        states: true,
+        fluxes: true,
+    };
+    let trajectories = simulate_with(
+        &package_from(&model),
+        &protocol(),
+        None,
+        traces,
+        &RuntimePolicy::default(),
+    )
+    .unwrap();
+    let experiment = &trajectories.experiments[0];
+    assert_eq!(
+        quantity(&experiment.states, "L").unit.as_deref(),
+        Some("nmol")
+    );
+    assert_eq!(quantity(&experiment.states, "C").unit, None);
+    // `binding` touches C, whose unit is not declared: its flux's unit is not assumed.
+    assert_eq!(quantity(&experiment.fluxes, "binding").unit, None);
 }

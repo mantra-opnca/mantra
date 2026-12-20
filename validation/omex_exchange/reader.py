@@ -163,7 +163,7 @@ def main(archive, output):
                 runs[out.getId()] = how
             except (ValueError, RuntimeError) as error:
                 refusals.append(f"output {out.getId()}: {error}")
-    Path(output).write_text(json.dumps({
+    Path(output).write_bytes(json.dumps({
         "reader": {
             "libroadrunner": roadrunner.__version__,
             "libsedml": libsedml.getLibSEDMLDottedVersion(),
@@ -177,7 +177,7 @@ def main(archive, output):
         "reports": reports,
         "runs": runs,
         "refusals": refusals,
-    }, indent=1))
+    }, indent=1).encode())
 
 
 if __name__ == "__main__":

@@ -1274,6 +1274,9 @@
   "omex-exchange": {
    "class": "record",
    "external": "network access to pypi.org for the reader's pinned environment and to github.com for Fujita's pinned PEtab files (never committed)"
+  },
+  "qsp-dynamics": {
+   "class": "record"
   }
  }
 }

@@ -163,7 +163,7 @@ def run_case(mantra, case, titles):
         request = json.loads((out / "request.json").read_text())
         request["max_iterations"] = 0
         request.pop("trust_region_step", None)
-        (out / "evaluate.json").write_text(json.dumps(request))
+        (out / "evaluate.json").write_bytes(json.dumps(request).encode())
         inputs = [str(out / n) for n in ("model.json", "protocol.json", "measurements.json")]
         fitted = subprocess.run([mantra, "qsp", "fit", *inputs, str(out / "evaluate.json"),
                                  "--output", str(scratch / "fit.json")],
@@ -254,11 +254,11 @@ def v1_to_v2(source, target):
               [[p["parameterId"], p["lowerBound"], p["upperBound"], p["nominalValue"],
                 {"1": "true", "0": "false"}[p["estimate"]]] for p in tsv(source / "parameters.tsv")])
     (target / "model.xml").write_bytes((source / "model.xml").read_bytes())
-    (target / "problem.yaml").write_text(
+    (target / "problem.yaml").write_bytes((
         "format_version: 2.0.0\nparameter_files: [parameters.tsv]\nmodel_files:\n  fujita:\n"
         "    location: model.xml\n    language: sbml\nobservable_files: [observables.tsv]\n"
         "measurement_files: [measurements.tsv]\ncondition_files: [conditions.tsv]\n"
-        "experiment_files: [experiments.tsv]\n")
+        "experiment_files: [experiments.tsv]\n").encode())
     return target / "problem.yaml"
 
 
@@ -279,7 +279,7 @@ def fujita(root, mantra):
         request = json.loads((out / "request.json").read_text())
         request["max_iterations"] = 0
         request.pop("trust_region_step", None)
-        (out / "evaluate.json").write_text(json.dumps(request))
+        (out / "evaluate.json").write_bytes(json.dumps(request).encode())
         fitted = subprocess.run([mantra, "qsp", "fit", *(str(out / n) for n in (
             "model.json", "protocol.json", "measurements.json", "evaluate.json")),
             *qsp_fujita.TIGHT, "--output", str(directory / "fit.json")], capture_output=True, text=True)
