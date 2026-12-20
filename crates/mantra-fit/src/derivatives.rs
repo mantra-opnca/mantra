@@ -313,6 +313,16 @@ pub(crate) fn full_gradient_sharing_jets(
                 )
             }
         }
+    } else if !policy.execution.ode_gradient.is_forward() {
+        // The declared checkpointed adjoint (issue #329, slice 5): a plan with no random effect,
+        // its records differentiated by one backward solve per subject (`dispatch` refused every
+        // other plan and optimizer before the fit began).
+        let adjoint =
+            mantra_information::checkpointed_adjoint::population_checkpointed_adjoint_gradient(
+                &candidate, population, policy,
+            )?;
+        record_failed_closure_subjects(&adjoint.failed_subjects);
+        (adjoint.values, None)
     } else {
         let theta = match policy.laplace_gradient_backend {
             LaplaceGradientBackend::Auto | LaplaceGradientBackend::FullImplicitClosure => {

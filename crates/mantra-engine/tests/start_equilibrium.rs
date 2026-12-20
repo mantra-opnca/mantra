@@ -10,8 +10,7 @@
 
 use mantra_data::{compile_events, EventKind, EventRecord};
 use mantra_engine::{
-    conditional_nll_adjoint_gradient, simulate_subject,
-    simulate_subject_with_joint_higher_order_sensitivities,
+    simulate_subject, simulate_subject_with_joint_higher_order_sensitivities,
     simulate_subject_with_joint_second_order_sensitivities, simulate_subject_with_sensitivities,
 };
 use mantra_model::{
@@ -288,11 +287,8 @@ fn an_undeclared_conserved_total_and_unsupported_paths_are_refused_by_name() {
         "{error}"
     );
 
+    // The checkpointed adjoint carries the start (issue #329, slice 5): `adjoint_qsp_paths.rs`.
     let plan = compile_document(&self::document()).unwrap();
-    let error = conditional_nll_adjoint_gradient(&plan, &population.subjects[0], &[], integrator())
-        .unwrap_err()
-        .to_string();
-    assert!(error.contains("equilibrated state start"), "{error}");
 
     // A pre-condition covariate the model does not read.
     let mut request = newton(RootMethod::Newton);

@@ -519,8 +519,8 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   baseline is evaluated at (`ExecutableModelPlan::initial_state_forward`), so every evaluator that
   reads a baseline reads it; `InitialState::at_reset` and `reset_indices` take it. Refused by name:
   a duplicate id, no value, an unknown state, a negative literal, an event naming compartments
-  beside an assignment, an undeclared assignment, and the closed-form dose-history kernels, a
-  transit-dosed `generic_ode` and the checkpointed adjoint. A package without assignments keeps its
+  beside an assignment, an undeclared assignment, and the closed-form dose-history kernels and a
+  transit-dosed `generic_ode` (the checkpointed adjoint carries it since slice 5). A package without assignments keeps its
   bytes and semantic hash.
 - Equilibrated state starts (#329 slice 3, `docs/qsp.md` "Equilibrated initial states",
   `mantra-model`'s `equilibrium.rs`): an event document's `state_start` may declare `equilibrate`
@@ -533,8 +533,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   steps on the caller's carrier, `CHORD_STEPS`). It travels on the state start's `ClockInstant`
   into `initial_state_forward`; `InitialState` keeps the declared state for resets. Refused by
   name: closed-form kernels, transit dosing, hidden quadratures, time-reading dynamics, a root below
-  `-absolute_floor`, the checkpointed adjoint, occasion and `iov_lumped` schedules, model-triggered
-  events and the factored joint pass.
+  `-absolute_floor`, occasion and `iov_lumped` schedules, model-triggered events and the factored
+  joint pass. The checkpointed adjoint carries a root start (slice 5), seeding the root's
+  forward-mode derivatives into its first chunk.
 - Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
   unsupported cases. Do not add partial shortcuts: implement the full capability and
   derivative contract or preserve the rejection.

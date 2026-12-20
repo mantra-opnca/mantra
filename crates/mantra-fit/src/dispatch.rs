@@ -137,6 +137,51 @@ pub(crate) fn bind_for_fit<'a>(
 }
 
 /// Dispatches to the chosen population optimizer algorithm.
+/// Refuses the declared checkpointed-adjoint ODE gradient (issue #329, slice 5;
+/// `OdeGradientRealization::CheckpointedAdjoint`) wherever it would not be read, before anything
+/// runs: it is the gradient of a plan with no random effect, integrated by `bdf`, under an
+/// optimizer that steps on a gradient alone, or a population search (which takes no gradient)
+/// polished by one. Every other fit, stage and structure would ignore it.
+pub fn refuse_ode_gradient_unless_read(
+    optimizer: OptimizerKind,
+    plan: &ExecutableModelPlan,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<()> {
+    if policy.execution.ode_gradient.is_forward() {
+        return Ok(());
+    }
+    let entry_point = optimizer.spec().entry_point;
+    let reader = match optimizer {
+        OptimizerKind::Gage | OptimizerKind::CmaEs | OptimizerKind::Multistart => config
+            .global_search
+            .as_deref()
+            .and_then(|search| search.polish.as_ref())
+            .map(|polish| polish.optimizer),
+        other => Some(other),
+    };
+    if !matches!(reader, Some(OptimizerKind::Bfgs | OptimizerKind::Lbfgs)) {
+        return Err(mantra_types::MantraError::Validation(format!(
+            "{entry_point}: the checkpointed adjoint (`--ode-gradient checkpointed_adjoint`, issue \
+             #329) gives a gradient and no curvature, so only bfgs and lbfgs, which step on a \
+             gradient alone, read it (a population search reads it in a polish by one); {} \
+             would ignore it",
+            optimizer.name()
+        )));
+    }
+    mantra_information::checkpointed_adjoint::refuse_unless_fixed_effects(plan, entry_point)?;
+    if !matches!(plan.kernel, mantra_model::CompiledComponent::GenericOde(_))
+        || !plan.is_numerically_integrated(policy.generic_ode_solver.backend)
+        || policy.generic_ode_solver.first_order != mantra_model::GenericOdeSolverMethod::Bdf
+    {
+        return Err(mantra_types::MantraError::Validation(format!(
+            "{entry_point}: the checkpointed adjoint (`--ode-gradient checkpointed_adjoint`, issue \
+             #329) differentiates a generic_ode integrated by bdf; this plan is not solved so"
+        )));
+    }
+    Ok(())
+}
+
 pub fn fit_with_optimizer(
     optimizer: OptimizerKind,
     initial: &ExecutableModelPlan,
@@ -145,6 +190,7 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     policy.generic_ode_solver.tolerances.validate()?;
+    refuse_ode_gradient_unless_read(optimizer, initial, policy, config)?;
     if !optimizer.fits_marginal_objective() {
         let objective = if optimizer == OptimizerKind::IterativeTwoStage {
             ("runs the IterativeTwoStageGaussian stage", "#307")

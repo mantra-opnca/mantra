@@ -147,6 +147,40 @@ impl JointPassRealization {
     }
 }
 
+/// How the gradient of a plan's records is taken through a numerically integrated `generic_ode`
+/// (issue #329, slice 5): the same derivative, computed two ways.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OdeGradientRealization {
+    /// Forward sensitivities: the state carries one tangent per coordinate.
+    #[default]
+    Forward,
+    /// One backward solve of the adjoint system per subject, over the checkpoints of a forward
+    /// solve (`mantra_engine::conditional_nll_adjoint_gradient`), whatever the number of
+    /// coordinates. A gradient only, so read only by a fit of a plan with no random effect,
+    /// integrated by `bdf`, under a gradient-only optimizer (`bfgs`, `lbfgs`, or a population
+    /// search polished by one) and refused by name by every other fit; exact, but
+    /// not the forward pass's bits: it agrees with it to the solver's tolerance, and a fit run
+    /// under it says so in its result's `execution` entry.
+    CheckpointedAdjoint,
+}
+
+impl OdeGradientRealization {
+    pub const NAMES: &'static [&'static str] = &["forward", "checkpointed_adjoint"];
+
+    pub fn is_forward(&self) -> bool {
+        *self == Self::Forward
+    }
+
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "forward" => Some(Self::Forward),
+            "checkpointed_adjoint" => Some(Self::CheckpointedAdjoint),
+            _ => None,
+        }
+    }
+}
+
 /// How a result may be computed, as opposed to what is computed (issue #17). The number of
 /// threads is not here on purpose: it never changes a result.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -157,6 +191,10 @@ pub struct ExecutionPolicy {
     /// How a joint conditional derivative of third or fourth order is taken (issue #434).
     #[serde(default, skip_serializing_if = "JointPassRealization::is_direct")]
     pub joint_pass: JointPassRealization,
+    /// How a fixed-effects fit's gradient is taken through an integrated `generic_ode` (issue
+    /// #329, slice 5).
+    #[serde(default, skip_serializing_if = "OdeGradientRealization::is_forward")]
+    pub ode_gradient: OdeGradientRealization,
 }
 
 impl ExecutionPolicy {
@@ -178,6 +216,7 @@ impl ExecutionPolicy {
             numerical_mode: self.numerical_mode,
             reduction: self.reduction(),
             joint_pass: self.joint_pass,
+            ode_gradient: self.ode_gradient,
         }
     }
 }
@@ -192,6 +231,8 @@ pub struct ExecutionProvenance {
     pub reduction: ReductionOrder,
     #[serde(default, skip_serializing_if = "JointPassRealization::is_direct")]
     pub joint_pass: JointPassRealization,
+    #[serde(default, skip_serializing_if = "OdeGradientRealization::is_forward")]
+    pub ode_gradient: OdeGradientRealization,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

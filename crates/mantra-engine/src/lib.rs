@@ -1097,7 +1097,7 @@ pub fn reject_leaf_reads_without_derivative_support(
 /// decision probes solve every segment with the subject's initial `fixed` map, so such a plan would
 /// silently read its first values throughout. An explicit, path-named error instead.
 pub fn reject_time_varying_inputs(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
-    reject_time_varying_inputs_beyond(model, entry_point, false)
+    reject_time_varying_inputs_beyond(model, entry_point, false, false)
 }
 
 /// [`reject_time_varying_inputs`] for an entry point that carries a model-timed infusion as a
@@ -1107,13 +1107,14 @@ pub(crate) fn reject_time_varying_inputs_except_dose_inputs(
     model: &ExecutableModelPlan,
     entry_point: &str,
 ) -> Result<()> {
-    reject_time_varying_inputs_beyond(model, entry_point, true)
+    reject_time_varying_inputs_beyond(model, entry_point, true, false)
 }
 
 fn reject_time_varying_inputs_beyond(
     model: &ExecutableModelPlan,
     entry_point: &str,
     dose_inputs_carried: bool,
+    step_series_carried: bool,
 ) -> Result<()> {
     if !model.model_events.is_empty() {
         return Err(MantraError::Unsupported(format!(
@@ -1135,9 +1136,12 @@ instants are stops of the subject-level generic_ode solves, which this entry poi
         && !(dose_inputs_carried && model.reads_time_through_dose_inputs_only())
     {
         Some("the event time (`time`, issue #303)")
-    } else if !model.series_backed_covariates.is_empty()
-        || !model.series_backed_categorical_covariates.is_empty()
-        || !model.has_covariate_occurred_series.is_empty()
+    } else if step_series_carried && covariates::has_smooth_series_covariate(model) {
+        Some("a smoothly interpolated series-backed covariate")
+    } else if !step_series_carried
+        && (!model.series_backed_covariates.is_empty()
+            || !model.series_backed_categorical_covariates.is_empty()
+            || !model.has_covariate_occurred_series.is_empty())
     {
         Some("a series-backed covariate or marker")
     } else {
@@ -3623,18 +3627,9 @@ pub fn conditional_nll_adjoint_gradient(
     reject_residual_effect_bindings(model, "conditional_nll_adjoint_gradient")?;
     reject_leaf_reads_without_derivative_support(model, "conditional_nll_adjoint_gradient")?;
     reject_iov_lumped(model, "conditional_nll_adjoint_gradient")?;
-    reject_time_varying_inputs_except_dose_inputs(model, "conditional_nll_adjoint_gradient")?;
-    // The checkpointed adjoint splits a subject's solve into chunks at its resets, taking time zero
-    // as where the first chunk begins (issue #303 keeps it there; it is research only).
-    crate::initial_state::refuse_equilibrated_start(subject, "conditional_nll_adjoint_gradient")?;
-    if subject.state_start() != 0.0 {
-        return Err(MantraError::Unsupported(format!(
-            "conditional_nll_adjoint_gradient begins every subject's state at event time 0, and \
-subject {} declares a state_start at {} (issue #303)",
-            subject.subject.0,
-            subject.state_start()
-        )));
-    }
+    // A step-imputed series-backed covariate changes the binding at its breakpoints, each of which
+    // opens an adjoint chunk (issue #329, slice 5); a smooth one varies inside a chunk.
+    reject_time_varying_inputs_beyond(model, "conditional_nll_adjoint_gradient", true, true)?;
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {}
         CompiledComponent::OneCompartmentLinear(_)
@@ -3659,7 +3654,18 @@ subject {} declares a state_start at {} (issue #303)",
         .into_iter()
         .map(|(d1, ..)| d1)
         .collect();
-    let (fixed, random) = ode::plain_fixed_and_random(model, eta);
+    let (mut fixed, random) = ode::plain_fixed_and_random(model, eta);
+    // The subject's time-invariant covariates, as the forward path binds them; series-backed ones
+    // are entered at their breakpoints by the chain.
+    fixed.extend(
+        model
+            .binding
+            .resolved_covariates
+            .iter()
+            .chain(model.binding.resolved_mixture_class.iter())
+            .chain(model.omega_leaf_values.iter())
+            .map(|(id, value)| (id.clone(), *value)),
+    );
     let residual_gradient = std::cell::RefCell::new(vec![0.0; r]);
     // A hidden-Markov chain's cotangent for one record depends on every record, so the seed is
     // computed once, subject-wide, from a forward pass before the backward sweep starts.

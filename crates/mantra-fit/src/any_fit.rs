@@ -594,6 +594,7 @@ pub fn fit_any(
     config: &FitConfig,
     settings: &LatentStructureSettings,
 ) -> Result<AnyFitResult> {
+    crate::dispatch::refuse_ode_gradient_unless_read(optimizer, plan, policy, config)?;
     let resolved = AnyFitConfig::resolve(optimizer, plan, policy, config, settings)?;
     fit_resolved(plan, population, policy, &resolved)
 }

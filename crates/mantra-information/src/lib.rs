@@ -29,6 +29,7 @@ mod third_order_jet_memo;
 mod whitened_eta;
 pub use third_order_jet_memo::ThirdOrderJetMemo;
 
+pub mod checkpointed_adjoint;
 mod population_conditional_nll_closure;
 pub use population_conditional_nll_closure::{
     population_conditional_nll_implicit_function_theorem_closure,

@@ -21,6 +21,7 @@ an analysis request, and changing any of it never changes which model is being f
 | Lanes | how many subjects, quadrature nodes or mixture classes one kernel pass carries | `RuntimePolicy.lanes`, `mantra fit --lanes`; `mantra-engine::lane_passes` | never |
 | Numerical mode | the order a population's contributions are summed in | `RuntimePolicy.execution`, `mantra fit --numerical-mode`; `mantra-exec::reduce` | the last bits, in the relaxed mode only |
 | Joint pass | the coordinate a subject's third- or fourth-order joint derivative is carried in | `RuntimePolicy.execution.joint_pass`, `mantra fit --joint-pass`; `mantra-engine::factored_joint` | to rounding, in the factored pass only (section "The factored joint pass") |
+| ODE gradient | how a fixed-effects fit's gradient of an integrated `generic_ode` is taken: forward sensitivities, or one backward solve per subject | `RuntimePolicy.execution.ode_gradient`, `--ode-gradient`; `mantra-information::checkpointed_adjoint` | to the solver's tolerance, under `checkpointed_adjoint` only (section "The checkpointed adjoint gradient") |
 | Batch boundary | what a backend other than this process is handed, and what it must hand back | `mantra-exec::backend` | by a declared tolerance, for a backend that declares one |
 
 `mantra-exec` is the only crate that depends on rayon (`just check` enforces it), so a parallel
@@ -510,6 +511,55 @@ own for them (`conditional_closure_in`, `AtJointPass::take_joint_derivative`).
   the joint width, on the stack. The pass is straight-line work over fixed shapes, with no decision
   that depends on a value, which is the form a compiled or device program takes.
   `validation/laplace_fit_cost/` measures fits under both.
+
+## The checkpointed adjoint gradient (issue #329, slice 5)
+
+A fit of a plan with no random effect differentiates its records' likelihood. By default the
+records' gradient comes from forward sensitivities: the ODE is integrated together with one
+derivative of every state per coordinate, so the cost grows with the number of coordinates. The
+**checkpointed adjoint** (`RuntimePolicy.execution.ode_gradient = checkpointed_adjoint`,
+`--ode-gradient checkpointed_adjoint`) integrates the states alone, keeping checkpoints, and then
+solves one backward (adjoint) system per subject, whose cost does not grow with the coordinates.
+The engine primitive is `mantra_engine::conditional_nll_adjoint_gradient` (diffsol's BDF adjoint
+per chunk, chained across chunks); the population sum is
+`mantra_information::checkpointed_adjoint::population_checkpointed_adjoint_gradient`, which sums
+subjects through the policy's reducer.
+
+- **What it changes.** It is the same derivative to the solver's tolerance, never the forward
+  gradient's bits, so a fit under it stops at the forward fit's optimum only to that tolerance.
+  Such a fit records `"execution": {"ode_gradient": "checkpointed_adjoint", ...}` in its result
+  and is the same bits at every thread count. A forward fit records nothing, so its result keeps
+  the bytes it had. It is never chosen automatically and is never a fallback.
+- **Who reads it.** `bfgs` and `lbfgs`, which step on a gradient alone, and a population search
+  (`gage`, `cma-es`, `multistart`, which take no gradient) whose polish is one of them, on a plan
+  with no random effect whose single component is a `generic_ode` integrated by `bdf`. A QSP
+  calibration under `DeterministicMechanisticLikelihood` reaches it through the same fit.
+  `mantra-fit` refuses it by name before anything runs (`refuse_ode_gradient_unless_read`, called
+  by `fit_with_optimizer`, `fit_any` and `fit_stage`) under any other optimizer, since those read
+  curvature the adjoint does not give; on a plan with random effects, whose marginal objective
+  also reads the conditional modes' derivatives; and under any other solver. `WeightedResidualCost`
+  refuses it too, since its steps read the residuals' Jacobian. A path that takes no gradient
+  (evaluation, simulation, a search's candidates, a profile scored by value) is unchanged under
+  either value.
+- **What a subject may hold.** A chunk opens at every reset, every bolus after time zero, every
+  infusion boundary and every breakpoint of a step-imputed series covariate, under the binding in
+  force from that breakpoint on. The subject's time-invariant covariates are bound as the forward
+  solve binds them. Across chunks it carries:
+  - an equilibrated state start, where the root's derivatives come from the forward-mode root
+    solve (`initial_state_forward`) and are seeded into the first chunk;
+  - a period-start state assignment (`assign`), seeded into its chunk the same way;
+  - a state start away from zero, by moving the subject to start at zero (refused when the model
+    reads `time`);
+  - an endpoint read through a declared output, by the output's derivative in the states plus its
+    direct derivative in the parameters.
+
+  It refuses by name model-triggered events, clocks, reads of `time`, smoothly interpolated
+  covariates, an assignment under transit absorption, and every kernel but `generic_ode`.
+  `tests/adjoint_qsp_paths.rs` compares each case with the dense forward gradient.
+- **Why.** QSP networks have many parameters and states, and a multistart polish takes many
+  gradients. That is where a gradient whose cost does not grow with the coordinates is expected to
+  pay. Its cost against the forward gradient is measured with the optimizer benchmarks. Until
+  then, no speedup is claimed.
 
 ## A Laplace fit's cost at the same bits (issue #434)
 

@@ -4825,34 +4825,6 @@ pub(crate) fn check_endpoint_readouts(model: &ExecutableModelPlan) -> Result<()>
     Ok(())
 }
 
-/// Observed-compartment index of every endpoint, for a path whose output is linear in the state
-/// (the checkpointed adjoint's output rows): an endpoint that observes a declared output, a
-/// nonlinear function of the state (issue #34), is refused by name with `context`.
-fn linear_endpoint_compartments(model: &ExecutableModelPlan, context: &str) -> Result<Vec<usize>> {
-    (0..model.endpoints.len())
-        .map(|endpoint| linear_endpoint_compartment(model, endpoint, context))
-        .collect()
-}
-
-/// The observed compartment of endpoint `endpoint`, for a path that reads the state linearly.
-fn linear_endpoint_compartment(
-    model: &ExecutableModelPlan,
-    endpoint: usize,
-    context: &str,
-) -> Result<usize> {
-    let compiled = &model.endpoints[endpoint];
-    if compiled.output.is_some() {
-        return Err(MantraError::Unsupported(format!(
-            "{context} reads an endpoint's compartment directly; endpoint {} observes a declared \
-             output, which it does not evaluate (issue #34)",
-            compiled.id.0
-        )));
-    }
-    compiled
-        .compartment_index
-        .ok_or_else(central_concentration_unsupported)
-}
-
 /// What endpoint `endpoint` (an index into `model.endpoints`) observes at the current state, at
 /// the derivative order `T` carries: the compartment's own jet for a `compartment` endpoint, and
 /// the declared output evaluated on the state's jets for an `output` endpoint (issue #34), so its
@@ -8667,6 +8639,10 @@ struct AdjointChunkLink {
     /// each compartment (issue #197): what an infusion rate that depends on the parameters adds to
     /// the gradient, through `n` extra parameters that enter the right-hand side as inflows.
     rate_cotangents: bool,
+    /// The amounts the first chunk starts from and their derivatives in `[fixed_log; eta]`, where
+    /// they are not the declared baseline: an equilibrated state start's root (issue #329, slice
+    /// 5), with its implicit derivatives. A reset still restores the declared baseline.
+    start: Option<(Vec<f64>, Vec<Vec<f64>>)>,
 }
 
 struct AdjointTerminal {
@@ -8717,8 +8693,40 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
     dgdu: impl Fn(&Prediction) -> Result<RecordCotangent>,
     solver: GenericOdeSolverPolicy,
 ) -> Result<(Vec<Prediction>, Vec<f64>)> {
-    crate::initial_state::refuse_equilibrated_start(subject, "the checkpointed adjoint")?;
+    // The chunks begin at time zero: a state start elsewhere (a negative timeline, issue #303 and
+    // #329) is moved there and every prediction moved back. Nothing the adjoint evaluates reads
+    // the event time but a dose input's slope, which is refused with a moved start.
+    let origin = subject.state_start();
+    if origin != 0.0 {
+        if model.reads_time {
+            return Err(MantraError::Unsupported(format!(
+                "subject {}: the checkpointed adjoint starts a subject's state at time zero and \
+moves a state start at {origin} there, which a model reading the event time does not allow \
+(issue #329)",
+                subject.subject.0
+            )));
+        }
+        let mut moved = subject.clone();
+        for record in &mut moved.events {
+            record.time -= origin;
+        }
+        let (mut predictions, gradient) =
+            simulate_subject_ode_forward_adjoint(model, &moved, fixed, random, dgdu, solver)?;
+        for prediction in &mut predictions {
+            prediction.time += origin;
+        }
+        return Ok((predictions, gradient));
+    }
     if crate::dose_events::resolves_doses_at_execution(model) {
+        // The resolution's own baseline is the declared state at time zero.
+        if subject.start_equilibration().is_some() || reads_series_covariates(model) {
+            return Err(MantraError::Unsupported(format!(
+                "subject {}: the checkpointed adjoint of a model that resolves its doses from the \
+state (`dose_values`, issue #197) starts from the declared initial state under one binding: an \
+equilibrated state start or a series-backed covariate is not carried with it (issue #329)",
+                subject.subject.0
+            )));
+        }
         // Model `dose_values` (issue #197): every dose is resolved once, in a value pass, with
         // its derivatives in the parameters and in the state it reads, and the chain below carries
         // what each adds to the gradient across its boundaries.
@@ -8775,6 +8783,45 @@ fn adjoint_chain(
         .transpose()?;
     let ode = generic_ode_kernel(model)?;
     require_bound_covariates(model, fixed)?;
+    // A series-backed covariate (issue #329, slice 5) changes value at its breakpoints: each opens
+    // a chunk, marked by a `StateStart` record placed before every record at its time (a
+    // breakpoint applies before the records of its instant, as in the forward passes), and each
+    // chunk is solved with the values in force at its start entered in its parameters, as the
+    // forward passes enter them.
+    let mut pending = if reads_series_covariates(model) {
+        crate::covariates::generic_ode_breakpoints(model, subject)?
+    } else {
+        Vec::new()
+    };
+    let mut first_fixed = fixed.clone();
+    enter_due_breakpoints(&mut pending, &mut first_fixed, 0.0);
+    let marked;
+    let events: &[mantra_data::EventRecord] = if pending.is_empty() {
+        events
+    } else {
+        let mut times: Vec<f64> = pending
+            .iter()
+            .map(|bp| bp.time)
+            .filter(|&time| time > 0.0)
+            .collect();
+        times.sort_by(f64::total_cmp);
+        times.dedup();
+        let mut with_markers = Vec::with_capacity(events.len() + times.len());
+        let mut next = times.iter().peekable();
+        for record in events {
+            while let Some(&&time) = next.peek() {
+                if time > record.time {
+                    break;
+                }
+                with_markers.push(breakpoint_marker(record, time));
+                next.next();
+            }
+            with_markers.push(record.clone());
+        }
+        // A breakpoint after the last record changes nothing a record reads.
+        marked = with_markers;
+        &marked
+    };
     // Issue #261: a bolus after t = 0 is also a split point. Its state jump is `y+ = y- + amount`
     // (all compartments survive), i.e. a partial reset that keeps everything, so the chunk chain
     // below carries the end state across it exactly as for a reset. Handing the jump to diffsol as
@@ -8793,8 +8840,9 @@ fn adjoint_chain(
         }
         let splits = match record.event {
             EventKind::Reset { .. } => true,
-            // Where a resolved dose read the state (issue #197).
-            EventKind::StateStart { .. } => resolved.is_some(),
+            // Where a resolved dose read the state (issue #197), or a series-backed covariate
+            // changes (issue #329): the subject's own state start is at time zero.
+            EventKind::StateStart { .. } => true,
             EventKind::BolusDose { .. }
             | EventKind::ExtravascularDose { .. }
             | EventKind::InfusionStart { .. }
@@ -8816,16 +8864,43 @@ fn adjoint_chain(
             split_at.push(index);
         }
     }
+    // An equilibrated state start (issue #329, slice 5): the root and its implicit derivatives,
+    // under the covariates and any pre-condition in force at the start.
+    let start = match subject.start_equilibration() {
+        Some(equilibrate) => {
+            let eta: Vec<f64> = model.eta_ids.iter().map(|id| random[id]).collect();
+            let dimension = model.fixed_parameter_ids.len() + model.eta_ids.len();
+            let (seed_fixed, seed_random) = seeded_with_inputs(model, &eta, &first_fixed);
+            let amounts = model.initial_state_forward(
+                &seed_fixed,
+                &seed_random,
+                dimension,
+                mantra_model::clocks::ClockInstant::from(0.0).with_equilibration(Some(equilibrate)),
+            )?;
+            let n = ode.compartments.len();
+            let amount = |i: usize| amounts.get(i).and_then(Option::as_ref);
+            Some((
+                (0..n).map(|i| amount(i).map_or(0.0, |a| a.value)).collect(),
+                (0..n)
+                    .map(|i| {
+                        amount(i).map_or_else(|| vec![0.0; dimension], |a| a.derivatives.clone())
+                    })
+                    .collect(),
+            ))
+        }
+        None => None,
+    };
     if split_at.is_empty() && resolved.is_none() {
         let result = simulate_subject_ode_forward_adjoint_chunk(
             model,
             subject,
-            fixed,
+            &first_fixed,
             random,
             dgdu,
             solver,
             &AdjointChunkLink {
                 lags: lags.clone(),
+                start,
                 ..AdjointChunkLink::default()
             },
         )?;
@@ -8841,12 +8916,11 @@ fn adjoint_chain(
                 compartments,
                 assignment,
             } => {
-                if assignment.is_some() {
-                    return Err(crate::initial_state::assignment_refused(
-                        "the checkpointed adjoint",
-                    ));
-                }
-                let reset = crate::initial_state::reset_indices(model, compartments, None)?;
+                let reset = crate::initial_state::reset_indices(
+                    model,
+                    compartments,
+                    assignment.as_deref(),
+                )?;
                 (0..n).map(|i| !reset.contains(&i)).collect()
             }
             _ => vec![true; n],
@@ -8945,6 +9019,17 @@ fn adjoint_chain(
             events: chunk,
         });
     }
+    // Each chunk's covariate values: every breakpoint at or before the chunk's start.
+    let mut chunk_fixed = Vec::with_capacity(chunk_count);
+    chunk_fixed.push(first_fixed);
+    for &origin in &origins[1..] {
+        let mut next = chunk_fixed
+            .last()
+            .expect("the first chunk's values")
+            .clone();
+        enter_due_breakpoints(&mut pending, &mut next, origin);
+        chunk_fixed.push(next);
+    }
 
     // Forward pass: each partially reset boundary needs the end state of the chunk before it.
     let mut carried: Vec<Option<Vec<f64>>> = vec![None; chunk_count];
@@ -8966,11 +9051,12 @@ fn adjoint_chain(
             lags: lags.clone(),
             transit_history: chunk_transit[k].clone(),
             rate_cotangents: false,
+            start: if k == 0 { start.clone() } else { None },
         };
         let result = simulate_subject_ode_forward_adjoint_chunk(
             model,
             &chunk_subjects[k],
-            fixed,
+            &chunk_fixed[k],
             random,
             dgdu,
             solver,
@@ -8995,11 +9081,12 @@ fn adjoint_chain(
             lags: lags.clone(),
             transit_history: chunk_transit[k].clone(),
             rate_cotangents,
+            start: if k == 0 { start.clone() } else { None },
         };
         let result = simulate_subject_ode_forward_adjoint_chunk(
             model,
             &chunk_subjects[k],
-            fixed,
+            &chunk_fixed[k],
             random,
             dgdu,
             solver,
@@ -9065,6 +9152,102 @@ fn adjoint_chain(
         }
     }
     Ok((per_chunk.into_iter().flatten().collect(), gradient))
+}
+
+/// A declared output's derivatives at `state` (issue #329, slice 5): in each state, with the
+/// coordinates held, and in the `[fixed_log; eta]` coordinates (`seeds`), with the state held.
+fn output_derivatives(
+    model: &ExecutableModelPlan,
+    endpoint: usize,
+    state: &[f64],
+    fixed: &BTreeMap<SemanticId, f64>,
+    random: &BTreeMap<SemanticId, f64>,
+    seeds: (
+        &BTreeMap<SemanticId, ForwardValue>,
+        &BTreeMap<SemanticId, ForwardValue>,
+    ),
+) -> Result<(Vec<f64>, Vec<f64>)> {
+    let n = state.len();
+    let lift = |map: &BTreeMap<SemanticId, f64>| {
+        map.iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, n)))
+            .collect::<BTreeMap<_, _>>()
+    };
+    let amounts: Vec<ForwardValue> = state
+        .iter()
+        .enumerate()
+        .map(|(i, &value)| {
+            let mut derivatives = vec![0.0; n];
+            derivatives[i] = 1.0;
+            ForwardValue { value, derivatives }
+        })
+        .collect();
+    let in_state = endpoint_prediction(model, endpoint, &amounts, &lift(fixed), &lift(random))?;
+    let dimension = model.fixed_parameter_ids.len() + model.eta_ids.len();
+    let held: Vec<ForwardValue> = state
+        .iter()
+        .map(|&value| ForwardValue::constant(value, dimension))
+        .collect();
+    let in_coordinates = endpoint_prediction(model, endpoint, &held, seeds.0, seeds.1)?;
+    Ok((in_state.derivatives, in_coordinates.derivatives))
+}
+
+/// Whether `model` reads a series-backed covariate, categorical covariate or marker: a binding
+/// that changes along a subject's timeline.
+fn reads_series_covariates(model: &ExecutableModelPlan) -> bool {
+    !model.series_backed_covariates.is_empty()
+        || !model.series_backed_categorical_covariates.is_empty()
+        || !model.has_covariate_occurred_series.is_empty()
+}
+
+/// Enters in `fixed` the value of every breakpoint at or before `at`, as the forward passes'
+/// `covariates::apply_due_series_breakpoints` does on their carriers.
+fn enter_due_breakpoints(
+    breakpoints: &mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
+    fixed: &mut BTreeMap<SemanticId, f64>,
+    at: f64,
+) {
+    while breakpoints.first().is_some_and(|bp| bp.time <= at) {
+        let bp = breakpoints.remove(0);
+        if !bp.stop_only {
+            fixed.insert(bp.id, bp.value);
+        }
+    }
+}
+
+/// The `[fixed_log; eta]` seeds of `model` at `eta`, with every input in `fixed` the seeds do not
+/// hold (a series-backed covariate's value in force) entered as a constant.
+fn seeded_with_inputs(
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+    fixed: &BTreeMap<SemanticId, f64>,
+) -> (
+    BTreeMap<SemanticId, ForwardValue>,
+    BTreeMap<SemanticId, ForwardValue>,
+) {
+    let (mut seed_fixed, seed_random) = seed_fixed_and_random(model, eta);
+    let dimension = model.fixed_parameter_ids.len() + model.eta_ids.len();
+    for (id, value) in fixed {
+        seed_fixed
+            .entry(id.clone())
+            .or_insert_with(|| ForwardValue::constant(*value, dimension));
+    }
+    (seed_fixed, seed_random)
+}
+
+/// The record that opens an adjoint chunk at a covariate breakpoint at `time` (issue #329,
+/// slice 5): a state start carrying no action, before the records of its instant.
+fn breakpoint_marker(next: &mantra_data::EventRecord, time: f64) -> mantra_data::EventRecord {
+    mantra_data::EventRecord {
+        record_values: Default::default(),
+        nominal_time: None,
+        endpoint: None,
+        subject: next.subject.clone(),
+        time,
+        order: next.order,
+        source_row: next.source_row,
+        event: EventKind::StateStart { equilibrate: None },
+    }
 }
 
 /// One resolved dose's jump in the adjoint (issue #197): an amount `amount` into compartment
@@ -9639,9 +9822,22 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     let n = ode.compartments.len();
     let dimension = model.fixed_parameter_ids.len() + model.eta_ids.len();
     // One output row per endpoint (issue #46): row `e` reads endpoint `e`'s compartment, so each
-    // record's prediction and its `dL/dy` seed sit in its own endpoint's row.
-    let endpoint_compartments =
-        linear_endpoint_compartments(model, "the checkpointed generic_ode adjoint")?;
+    // record's prediction and its `dL/dy` seed sit in its own endpoint's row. An endpoint that
+    // observes a declared output (issue #34) has no compartment: its row is empty, its record is
+    // evaluated on the state the identity outputs read, and its seed is taken onto that state
+    // through the output's own derivative (issue #329, slice 5).
+    let endpoint_compartments: Vec<Option<usize>> = model
+        .endpoints
+        .iter()
+        .map(
+            |endpoint| match (endpoint.compartment_index, endpoint.output) {
+                (_, Some(_)) => Ok(None),
+                (Some(index), None) => Ok(Some(index)),
+                (None, None) => Err(central_concentration_unsupported()),
+            },
+        )
+        .collect::<Result<_>>()?;
+    let reads_outputs = endpoint_compartments.iter().any(Option::is_none);
     let endpoint_count = endpoint_compartments.len();
     let transit_index = transit_target_index(ode);
     // Issue #93: unlike bolus/infusion, a transit-routed dose never jumps `y0` — it enters
@@ -9666,7 +9862,7 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     // `d(amount)/d(theta_k)`. A parameter-valued baseline makes `dy0/dtheta` nonzero, which the
     // adjoint must account for in `init_sens_adjoint` (and at every reset in `reset_sens_adjoint`).
     let eta_vector: Vec<f64> = model.eta_ids.iter().map(|id| random[id]).collect();
-    let (seed_fixed, seed_random) = seed_fixed_and_random(model, &eta_vector);
+    let (seed_fixed, seed_random) = seeded_with_inputs(model, &eta_vector, fixed);
     let baseline = model.initial_state_forward(&seed_fixed, &seed_random, dimension, 0.0)?;
     let baseline_value: Vec<f64> = (0..n)
         .map(|i| {
@@ -9688,9 +9884,10 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     // baseline; its theta-dependence is accounted for by the previous chunk's terminal cotangent, so
     // its rows carry no sensitivity here. The chunk's opening reset then overwrites the reset rows
     // with the baseline value and sensitivity, exactly as for the first chunk.
-    let (mut y0, mut y0_sens) = match &link.carried_state {
-        Some(state) => (state.clone(), vec![vec![0.0; dimension]; n]),
-        None => (baseline_value.clone(), baseline_sens.clone()),
+    let (mut y0, mut y0_sens) = match (&link.carried_state, &link.start) {
+        (Some(state), _) => (state.clone(), vec![vec![0.0; dimension]; n]),
+        (None, Some((start, start_sens))) => (start.clone(), start_sens.clone()),
+        (None, None) => (baseline_value.clone(), baseline_sens.clone()),
     };
     let mut initial_infusion_rates = vec![0.0; n];
     let mut observation_records: Vec<&mantra_data::EventRecord> = Vec::new();
@@ -9715,10 +9912,28 @@ fn simulate_subject_ode_forward_adjoint_chunk(
                 // wrapper below, so only a t=0 reset (folded into the initial condition like any
                 // other t=0 boundary) reaches this loop.
                 debug_assert!(record.time == 0.0);
-                if assignment.is_some() {
-                    return Err(crate::initial_state::assignment_refused(
-                        "the checkpointed adjoint",
-                    ));
+                if let Some(id) = assignment {
+                    if is_transit {
+                        return Err(crate::initial_state::assignment_refused(
+                            "the checkpointed adjoint of a transit-dosed generic_ode",
+                        ));
+                    }
+                    // A reset to a declared state assignment (issue #329, slice 5): its values
+                    // and their derivatives, under this chunk's binding.
+                    let assigned = model.initial_state_forward(
+                        &seed_fixed,
+                        &seed_random,
+                        dimension,
+                        mantra_model::clocks::ClockInstant::from(0.0)
+                            .with_assignment(Some(id.as_str())),
+                    )?;
+                    for i in crate::initial_state::reset_indices(model, compartments, Some(id))? {
+                        let amount = assigned.get(i).and_then(Option::as_ref);
+                        y0[i] = amount.map_or(0.0, |a| a.value);
+                        y0_sens[i] =
+                            amount.map_or_else(|| vec![0.0; dimension], |a| a.derivatives.clone());
+                    }
+                    continue;
                 }
                 if is_transit {
                     if !compartments.is_empty() {
@@ -9830,7 +10045,7 @@ unsplit (issues #129, #261)"
         .endpoints
         .iter()
         .any(|endpoint| !endpoint.state_reads.is_empty());
-    let extra_outputs = if link.terminal.is_some() || reads_state {
+    let extra_outputs = if link.terminal.is_some() || reads_state || reads_outputs {
         n
     } else {
         0
@@ -10226,7 +10441,7 @@ unsplit (issues #129, #261)"
     let out_compartments = endpoint_compartments.clone();
     let out = move |x: &V, _p: &V, _t: f64, y: &mut V| {
         for (e, &compartment) in out_compartments.iter().enumerate() {
-            y[e] = x[compartment];
+            y[e] = compartment.map_or(0.0, |c| x[c]);
         }
         for i in 0..extra_outputs {
             y[out_compartments.len() + i] = x[i];
@@ -10235,7 +10450,7 @@ unsplit (issues #129, #261)"
     let jac_compartments = endpoint_compartments.clone();
     let out_jac_mul = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         for (e, &compartment) in jac_compartments.iter().enumerate() {
-            y[e] = v[compartment];
+            y[e] = compartment.map_or(0.0, |c| v[c]);
         }
         for i in 0..extra_outputs {
             y[jac_compartments.len() + i] = v[i];
@@ -10248,7 +10463,7 @@ unsplit (issues #129, #261)"
             let endpoint: f64 = adj_compartments
                 .iter()
                 .enumerate()
-                .filter(|(_, &compartment)| compartment == i)
+                .filter(|(_, &compartment)| compartment == Some(i))
                 .map(|(e, _)| v[e])
                 .sum();
             let identity = if extra_outputs > 0 {
@@ -10331,9 +10546,30 @@ unsplit (issues #129, #261)"
     let mut predictions = Vec::with_capacity(observation_records.len());
     let ctx = *problem.context();
     let mut dgdu_mat = ctx.dense_mat_zeros::<V>(output_count, times.len());
+    // `d(objective)/d(coordinate)` that reaches a declared output directly, not through the state.
+    let mut output_gradient = vec![0.0; dimension];
     for (record, &column) in observation_records.iter().copied().zip(&record_columns) {
         let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
-        let pred = forward_soln[column][endpoint];
+        let output_state = endpoint_compartments[endpoint].is_none().then(|| {
+            (0..n)
+                .map(|i| forward_soln[column][endpoint_count + i])
+                .collect::<Vec<f64>>()
+        });
+        let pred = match &output_state {
+            Some(state) => {
+                let lift = |map: &BTreeMap<SemanticId, f64>| {
+                    map.iter()
+                        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+                        .collect::<BTreeMap<_, _>>()
+                };
+                let amounts: Vec<ForwardValue> = state
+                    .iter()
+                    .map(|&value| ForwardValue::constant(value, 0))
+                    .collect();
+                endpoint_prediction(model, endpoint, &amounts, &lift(fixed), &lift(random))?.value
+            }
+            None => forward_soln[column][endpoint],
+        };
         let Some(mut prediction) = value_only_prediction(subject, record, endpoint, pred) else {
             continue;
         };
@@ -10359,8 +10595,32 @@ unsplit (issues #129, #261)"
         }
         // Records of one endpoint that share a time share a cell; their seeds add.
         let contribution = dgdu(&prediction)?;
-        let seeded = dgdu_mat.get_index(endpoint, column);
-        dgdu_mat.set_index(endpoint, column, seeded + contribution.prediction);
+        if let Some(state) = &output_state {
+            // The output's derivative in the state seeds the identity rows; its derivative in the
+            // coordinates, at the state, is added to the gradient directly.
+            let (in_state, in_coordinates) = output_derivatives(
+                model,
+                endpoint,
+                state,
+                fixed,
+                random,
+                (&seed_fixed, &seed_random),
+            )?;
+            for (i, d) in in_state.iter().enumerate() {
+                let seeded = dgdu_mat.get_index(endpoint_count + i, column);
+                dgdu_mat.set_index(
+                    endpoint_count + i,
+                    column,
+                    seeded + contribution.prediction * d,
+                );
+            }
+            for (total, d) in output_gradient.iter_mut().zip(&in_coordinates) {
+                *total += contribution.prediction * d;
+            }
+        } else {
+            let seeded = dgdu_mat.get_index(endpoint, column);
+            dgdu_mat.set_index(endpoint, column, seeded + contribution.prediction);
+        }
         for (&i, seed) in reads.iter().zip(&contribution.state) {
             let seeded = dgdu_mat.get_index(endpoint_count + i, column);
             dgdu_mat.set_index(endpoint_count + i, column, seeded + seed);
@@ -10386,7 +10646,9 @@ unsplit (issues #129, #261)"
         .solve_adjoint_backwards_pass(&times, &[&dgdu_mat])
         .map_err(|e| ode_solver_failure("generic_ode adjoint backward solve failed", e))?;
     let sg = state.into_common().sg;
-    let gradient: Vec<f64> = (0..dimension).map(|k| sg[0][k]).collect();
+    let gradient: Vec<f64> = (0..dimension)
+        .map(|k| sg[0][k] + output_gradient[k])
+        .collect();
     let dy0 = (extra_params > 0).then(|| (0..n).map(|i| sg[0][dimension + i]).collect());
     let rate_cotangent = (rate_params > 0).then(|| {
         (0..n)

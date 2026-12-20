@@ -80,7 +80,10 @@ crates/
                        `marginal_information.rs` (#53) is the exact marginal's value, score and observed
                        information over any stacked latent vector, by quadrature and by importance sampling
   mantra-manifolds     parameter charts, retractions, transports, manifold primitives
-  mantra-information   declared dense/Monte Carlo/matrix-free information operators
+  mantra-information   declared dense/Monte Carlo/matrix-free information operators;
+                       `checkpointed_adjoint.rs` (#329 slice 5): a fixed-effects plan's records'
+                       gradient by one backward solve per subject, summed in the policy's order
+                       (`--ode-gradient checkpointed_adjoint`, docs/execution-contract.md)
   mantra-geometry      spectra, rank, contribution, boundary and curvature reports; `laplace_adequacy.rs`
                        (#252) and its opt-in `laplace_information.rs` (#53)
   mantra-identifiability  pre-/post-fit identifiability (#61): null/weak/informed directions of a

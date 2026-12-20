@@ -665,6 +665,16 @@ pub struct RuntimePolicyArgs {
     /// likelihoods that read the state).
     #[arg(long, default_value = "direct", value_parser = clap::builder::PossibleValuesParser::new(types::JointPassRealization::NAMES))]
     joint_pass: String,
+    /// How a fit's gradient is taken through an integrated `generic_ode` (issue #329, slice 5):
+    /// `forward` sensitivities carry one tangent per coordinate through the solve;
+    /// `checkpointed_adjoint` takes one backward solve per subject over the forward solve's
+    /// checkpoints, whatever the number of coordinates. The same gradient, not the same bits: a
+    /// fit under it agrees with the forward one to the solver's tolerance and says so in its
+    /// result's `execution` entry. Read only by a fit of a plan with no random effect, integrated
+    /// by `bdf`, under `bfgs` or `lbfgs` (or a search polished by one), and refused by name by
+    /// every other fit; a command that takes no gradient is unchanged under either value.
+    #[arg(long, default_value = "forward", value_parser = clap::builder::PossibleValuesParser::new(types::OdeGradientRealization::NAMES))]
+    ode_gradient: String,
     /// Keep a subject whose evaluation fails as a named failure in the result, out of the
     /// objective it could not score, instead of failing the run; every captured failure stays
     /// in the result's denominators.
@@ -695,6 +705,9 @@ impl RuntimePolicyArgs {
                 },
                 joint_pass: types::JointPassRealization::parse(&self.joint_pass)
                     .ok_or_else(|| anyhow::anyhow!("unknown joint pass `{}`", self.joint_pass))?,
+                ode_gradient: types::OdeGradientRealization::parse(&self.ode_gradient).ok_or_else(
+                    || anyhow::anyhow!("unknown ODE gradient `{}`", self.ode_gradient),
+                )?,
             },
             capture_subject_failures: self.capture_failures,
             retry_captured_subjects: self.retry_captured_subjects

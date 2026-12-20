@@ -429,25 +429,29 @@ fn a_closed_form_kernel_applies_a_time_reading_baseline_where_it_is_applied() {
     }
 }
 
-/// The checkpointed adjoint (research only) chains its chunks from time zero; it refuses a subject
-/// whose state starts elsewhere by name rather than integrate from the wrong place.
+/// The checkpointed adjoint chains its chunks from time zero: a subject whose state starts
+/// elsewhere is moved there (issue #329, slice 5), so its gradient is the unmoved subject's.
 #[test]
-fn the_checkpointed_adjoint_refuses_a_state_start_away_from_zero() {
+fn the_checkpointed_adjoint_moves_a_state_start_away_from_zero() {
     let (model, events) = (
         include_bytes!("../../../fixtures/two_compartment_iv_bolus.model.json"),
         include_bytes!("../../../fixtures/two_compartment_iv_bolus.events.json"),
     );
     let plan = compile(model);
-    let subject = shifted(&first_subject(events), SHIFT);
-    let error = conditional_nll_adjoint_gradient(
+    let eta = vec![0.0; plan.eta_dimension()];
+    let subject = first_subject(events);
+    let at_zero =
+        conditional_nll_adjoint_gradient(&plan, &subject, &eta, backend("integrator")).unwrap();
+    let moved = conditional_nll_adjoint_gradient(
         &plan,
-        &subject,
-        &vec![0.0; plan.eta_dimension()],
+        &shifted(&subject, SHIFT),
+        &eta,
         backend("integrator"),
     )
-    .unwrap_err()
-    .to_string();
-    assert!(error.contains("state_start"), "{error}");
+    .unwrap();
+    for (a, b) in moved.iter().zip(&at_zero) {
+        assert!((a - b).abs() <= 1e-8 * (1.0 + b.abs()), "{a} against {b}");
+    }
 }
 
 /// A FREM trajectory starts where the subject's state does: a numeric origin is a check of every

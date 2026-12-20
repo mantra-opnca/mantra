@@ -329,15 +329,31 @@ fn an_undeclared_assignment_and_unsupported_paths_are_refused_by_name() {
             "{error}"
         );
     }
+}
+
+#[test]
+fn the_checkpointed_adjoint_crosses_the_assignment() {
+    // Issue #329, slice 5: the reset to the assignment opens an adjoint chunk whose start carries
+    // the assignment's derivatives; a chunk that restored the declared state, or seeded the
+    // assignment as a constant, misses AS_i's ETA_V dependence.
+    let plan = compile(medium()).unwrap();
     let population = compile_events(&records()).unwrap();
-    let error =
-        conditional_nll_adjoint_gradient(&plan, &population.subjects[0], &[0.0, 0.0], integrator())
-            .unwrap_err()
-            .to_string();
-    assert!(
-        error.contains("checkpointed adjoint") && error.contains("state assignment"),
-        "{error}"
-    );
+    let subject = &population.subjects[0];
+    let bdf = GenericOdeSolverPolicy {
+        first_order: mantra_model::GenericOdeSolverMethod::Bdf,
+        ..integrator()
+    };
+    let eta = [0.15, -0.2];
+    let adjoint = conditional_nll_adjoint_gradient(&plan, subject, &eta, bdf).unwrap();
+    let (_, dense, _) =
+        mantra_engine::conditional_nll_joint_gradient_hessian(&plan, subject, &eta, bdf).unwrap();
+    assert_eq!(adjoint.len(), dense.len());
+    for (a, d) in adjoint.iter().zip(&dense) {
+        assert!(
+            (a - d).abs() <= 1e-5 * (1.0 + d.abs()),
+            "adjoint {a} against dense {d}"
+        );
+    }
 }
 
 #[test]

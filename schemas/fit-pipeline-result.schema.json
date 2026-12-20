@@ -2344,6 +2344,9 @@
         "numerical_mode": {
           "$ref": "#/$defs/NumericalMode"
         },
+        "ode_gradient": {
+          "$ref": "#/$defs/OdeGradientRealization"
+        },
         "reduction": {
           "$ref": "#/$defs/ReductionOrder"
         }
@@ -13476,6 +13479,21 @@
             "kind"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "OdeGradientRealization": {
+      "description": "How the gradient of a plan's records is taken through a numerically integrated `generic_ode`\n(issue #329, slice 5): the same derivative, computed two ways.",
+      "oneOf": [
+        {
+          "const": "forward",
+          "description": "Forward sensitivities: the state carries one tangent per coordinate.",
+          "type": "string"
+        },
+        {
+          "const": "checkpointed_adjoint",
+          "description": "One backward solve of the adjoint system per subject, over the checkpoints of a forward\nsolve (`mantra_engine::conditional_nll_adjoint_gradient`), whatever the number of\ncoordinates. A gradient only, so read only by a fit of a plan with no random effect,\nintegrated by `bdf`, under a gradient-only optimizer (`bfgs`, `lbfgs`, or a population\nsearch polished by one) and refused by name by every other fit; exact, but\nnot the forward pass's bits: it agrees with it to the solver's tolerance, and a fit run\nunder it says so in its result's `execution` entry.",
+          "type": "string"
         }
       ]
     },

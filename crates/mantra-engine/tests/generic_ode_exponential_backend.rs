@@ -920,19 +920,21 @@ fn the_integrator_only_primitives_refuse_the_matrix_exponential_by_name() {
     .unwrap_err()
     .to_string();
     assert!(error.contains("matrix-exponential backend"), "{error}");
-    // Under the override the backend no longer refuses it; this model's output endpoint is what
-    // the adjoint itself refuses (issue #34), on the integrator as before.
-    let error = mantra_engine::conditional_nll_adjoint_gradient(
-        &plan,
-        subject,
-        &eta,
-        GenericOdeSolverPolicy {
-            backend: mantra_model::GenericOdeBackendChoice::Integrator,
-            ..GenericOdeSolverPolicy::default()
-        },
-    )
-    .unwrap_err()
-    .to_string();
-    assert!(!error.contains("matrix-exponential backend"), "{error}");
-    assert!(error.contains("declared output"), "{error}");
+    // Under the override the backend no longer refuses it, and the adjoint evaluates this model's
+    // output endpoint (issue #329, slice 5): the dense gradient on the integrator.
+    let integrator = GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..GenericOdeSolverPolicy::default()
+    };
+    let adjoint =
+        mantra_engine::conditional_nll_adjoint_gradient(&plan, subject, &eta, integrator).unwrap();
+    let (_, dense, _) =
+        mantra_engine::conditional_nll_joint_gradient_hessian(&plan, subject, &eta, integrator)
+            .unwrap();
+    for (a, d) in adjoint.iter().zip(&dense) {
+        assert!(
+            (a - d).abs() <= 1e-5 * (1.0 + d.abs()),
+            "adjoint {a} against dense {d}"
+        );
+    }
 }

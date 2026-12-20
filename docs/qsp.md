@@ -212,8 +212,10 @@ condition is one set of covariate values, so a pre-condition is solved by a root
 `pre_condition` the protocol does not declare; an equilibrated experiment on a model whose dynamics
 read the event time (a non-autonomous system has no equilibrium); a measurement inside an
 `integrate` run. A root equilibration is also refused by name by every path that does not evaluate
-one: closed-form kernels, a transit-dosed `generic_ode`, a hidden quadrature, the checkpointed
-adjoint, occasion and lumped-occasion plans, model-triggered events and the factored joint pass.
+one: closed-form kernels, a transit-dosed `generic_ode`, a hidden quadrature, occasion and
+lumped-occasion plans, model-triggered events and the factored joint pass. The checkpointed adjoint
+gradient carries a root start (slice 5): it seeds the root's forward-mode derivatives into its
+first chunk.
 `crates/mantra-qsp/tests/equilibrium.rs` holds an integrated run to the closed-form equilibrium of
 the binding fixture (`fixtures/reactions/binding.model.json`, `L + R <-> C`), its conserved totals,
 a dose acting on the settled state, a run too short to settle reported failing, both root methods
@@ -410,6 +412,20 @@ from the rows (`crates/mantra-qsp/tests/record_values.rs`).
 
 This is the likelihood's route to per-record precision. A measurement row's `weight` belongs to
 `WeightedResidualCost` alone, and the likelihood never reads it.
+
+#### The gradient by the checkpointed adjoint (slice 5)
+
+Under `qsp fit --ode-gradient checkpointed_adjoint` and a request that names `bfgs` or `lbfgs`
+(or a search polished by one), each experiment's gradient is taken by one backward solve over the checkpoints of its
+forward solve. The forward default instead carries a derivative of every state per estimated
+parameter. The objective, the fitter and the result are the same; the derivative agrees to the
+solver's tolerance, and the result's fit records `"ode_gradient": "checkpointed_adjoint"` in its
+`execution`. It requires `bdf`, and it is refused by name under `rtr` (the request's default,
+which reads curvature) and under `WeightedResidualCost`
+([`execution-contract.md`](execution-contract.md), "The checkpointed adjoint gradient").
+A command that takes no gradient (`qsp simulate`, a profile scored by value, a search's
+candidates) is unchanged under either value. `crates/mantra-qsp/tests/fit.rs` fits the
+demonstrator under both realizations to the same optimum.
 
 ### `WeightedResidualCost`
 

@@ -1129,6 +1129,7 @@ pub fn fit_stage_with(
     config: &FitConfig,
     settings: &LatentStructureSettings,
 ) -> Result<StageResult> {
+    crate::dispatch::refuse_ode_gradient_unless_read(optimizer, initial, policy, config)?;
     let started = std::time::Instant::now();
     // Issue #389: every stage but the marginal fit has a latent vector to linearize, sample,
     // weight or support; a plan with no random effect has none, and one objective.

@@ -947,9 +947,10 @@ value, a state the component does not have, a negative or non-finite literal and
 individual parameter. An event naming both `compartments` and an `assignment` is refused when the
 events load, and a reset to an assignment the model does not declare is refused naming the ones it
 does. The directly dosed `generic_ode` forward passes apply it (value, first order, the joint second
-and higher orders, on the integrator and the matrix-exponential backend alike); the
-closed-form dose-history kernels, a transit-dosed `generic_ode` and the checkpointed adjoint refuse it
-by name. A reset anchor of a clock (#303) counts an assignment as resetting the states it names. A
+and higher orders, on the integrator and the matrix-exponential backend alike), and so does the
+checkpointed adjoint (issue #329, slice 5: the reset opens a chunk whose start carries the
+assignment's forward-mode derivatives); the closed-form dose-history kernels and a transit-dosed
+`generic_ode` refuse it by name. A reset anchor of a clock (#303) counts an assignment as resetting the states it names. A
 composition refuses a child that declares assignments. The field is omitted when empty, so a package
 without one keeps its bytes and semantic hash; a reader that predates it refuses the field and the
 event's `assignment`. `mantra model add-assignment` and `remove-assignment` edit them, and a rename of
@@ -1972,8 +1973,10 @@ ratio and a peripheral amount to the closed forms and an independent `generic_od
 derivative order and under occasion-level effects. The output is evaluated
 on the state's jets at the observation time, at every derivative order the state carries, so its
 derivatives are the chain rule through the state's own sensitivities. An endpoint that declares a
-unit must declare the output's. The checkpointed adjoint and the `generic_ode` output integral read
-a compartment linearly and refuse an output endpoint by name.
+unit must declare the output's. The `generic_ode` output integral reads a compartment linearly and
+refuses an output endpoint by name. The checkpointed adjoint reads an output endpoint (issue #329,
+slice 5): the output's derivative in the states seeds the backward solve, and its direct derivative
+in the parameters is added to the gradient.
 `crates/mantra-engine/tests/output_readout.rs` holds a `generic_ode` observed through
 `Central / V_i` to `one_compartment_linear`'s closed-form `central_concentration` in the
 conditional negative log-likelihood and its joint gradient and Hessian, and through the
@@ -2314,7 +2317,8 @@ again at each reset, and an initial value that reads `time` is evaluated at each
 that varies within a solve). A model that reads no `time` cannot tell where zero is: moving every
 record and the state start together moves its predictions and leaves their values and derivatives
 (`validation/clocks`, "The signed timeline"). The checkpointed adjoint, which chains its chunks
-from zero, refuses a state start elsewhere by name. A state start may declare `equilibrate`
+from zero, moves a subject whose state starts elsewhere to start at zero (issue #329, slice 5), and
+refuses one whose model reads `time` by name. A state start may declare `equilibrate`
 (issue #329, slice 3; `mantra_types::equilibration::StartEquilibration`: `method` `newton` or
 `auto`, `residual_tolerance`, `absolute_floor`, `max_iterations`, optional pre-condition
 `covariates` and an optional declared state `assignment` applied to the declared initial state

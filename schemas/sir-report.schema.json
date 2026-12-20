@@ -410,6 +410,10 @@
         "numerical_mode": {
           "$ref": "#/$defs/NumericalMode",
           "default": "strict"
+        },
+        "ode_gradient": {
+          "$ref": "#/$defs/OdeGradientRealization",
+          "description": "How a fixed-effects fit's gradient is taken through an integrated `generic_ode` (issue\n#329, slice 5)."
         }
       },
       "type": "object"
@@ -2005,6 +2009,21 @@
         "metric"
       ],
       "type": "object"
+    },
+    "OdeGradientRealization": {
+      "description": "How the gradient of a plan's records is taken through a numerically integrated `generic_ode`\n(issue #329, slice 5): the same derivative, computed two ways.",
+      "oneOf": [
+        {
+          "const": "forward",
+          "description": "Forward sensitivities: the state carries one tangent per coordinate.",
+          "type": "string"
+        },
+        {
+          "const": "checkpointed_adjoint",
+          "description": "One backward solve of the adjoint system per subject, over the checkpoints of a forward\nsolve (`mantra_engine::conditional_nll_adjoint_gradient`), whatever the number of\ncoordinates. A gradient only, so read only by a fit of a plan with no random effect,\nintegrated by `bdf`, under a gradient-only optimizer (`bfgs`, `lbfgs`, or a population\nsearch polished by one) and refused by name by every other fit; exact, but\nnot the forward pass's bits: it agrees with it to the solver's tolerance, and a fit run\nunder it says so in its result's `execution` entry.",
+          "type": "string"
+        }
+      ]
     },
     "OdeSolverFailureKind": {
       "description": "Distinguishes the family of ODE-solver-level failure behind a [`MantraError::OdeSolverFailure`]\n(issue #137 phase 3), sourced from the underlying diffsol error's own type rather than by\nsubstring-matching a stringified message. `SingularStageMatrix` and `MinimumStepSizeReached`\nare the two the issue calls out explicitly (diffsol's `LinearSolverError::LuSolveFailed`/\n`LuNotInitialized`/`KluFailedToAnalyze`/`KluFailedToFactorize` and\n`OdeSolverError::StepSizeTooSmall` respectively); `StepBudgetExceeded` is MANTRA's own\ndeterministic step-count safety valve (`GENERIC_ODE_STEP_BUDGET`, not a diffsol error at all);\n`NonlinearSolverDiverged` covers diffsol's own Newton/error-test failure-count exhaustion;\n`Other` is any further diffsol failure that doesn't fit the above but is still known to\noriginate from the ODE solver layer specifically, distinct from every other kind of numerical\nfailure `MantraError::Numerical` still covers.",

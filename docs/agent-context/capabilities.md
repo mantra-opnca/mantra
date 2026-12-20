@@ -590,6 +590,14 @@ dependence, optimizer and search.
     population axis of `mantra decide`. The context-of-use report moved to #328.
   - **Evidence:** `validation/qsp_vpop/` (on demand, a closed form and an independent primal
     solve).
+- **Slice 5, built in part.**
+  - **Objective adjoint** (`docs/execution-contract.md` "The checkpointed adjoint gradient",
+    `--ode-gradient checkpointed_adjoint`, `mantra-information::checkpointed_adjoint`): a declared
+    runtime realization of a fixed-effects fit's gradient, one backward solve per subject, the same
+    derivative to the solver's tolerance. Read by `bfgs` and `lbfgs`, and by a search polished by
+    them; refused by name by every other optimizer, by a plan with random effects, by any solver
+    but `bdf`, and by `WeightedResidualCost`. It carries equilibrated starts, assignments, a moved
+    timeline, declared outputs and step series covariates.
 
 **The conventional trust region, a declared step for `rtr`** (issue #413,
 `docs/conventional-trust-region.md`): `FitConfig::trust_region_step` (`mantra fit

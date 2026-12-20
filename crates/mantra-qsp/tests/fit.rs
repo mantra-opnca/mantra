@@ -370,3 +370,59 @@ fn the_conventional_trust_region_fits_the_likelihood() {
     let (a, b) = (boxed.total.unwrap(), base.total.unwrap());
     assert!((a - b).abs() <= 1e-6 * b.abs().max(1.0), "{a} against {b}");
 }
+
+/// Issue #329, slice 5: the likelihood fit by `lbfgs` on the checkpointed adjoint's gradient
+/// (`--ode-gradient checkpointed_adjoint`) reaches the forward-sensitivity fit's optimum, across
+/// the protocol's experiments and their doses, and the result says how its gradient was taken.
+#[test]
+fn the_checkpointed_adjoint_fits_the_likelihood_with_lbfgs() {
+    let mut document: serde_json::Value = serde_json::from_slice(&read("request.json")).unwrap();
+    document["optimizer"] = "lbfgs".into();
+    document["max_iterations"] = 300.into();
+    let request: QspCalibrationRequest = serde_json::from_value(document).unwrap();
+    let under = |ode_gradient| {
+        let mut policy = threads(1);
+        policy.generic_ode_solver.first_order = mantra_model::GenericOdeSolverMethod::Bdf;
+        policy.execution.ode_gradient = ode_gradient;
+        fit(&package(), &protocol(), &measurements(), &request, &policy)
+    };
+    let forward = under(mantra_types::OdeGradientRealization::Forward).unwrap();
+    let adjoint = under(mantra_types::OdeGradientRealization::CheckpointedAdjoint).unwrap();
+    let (f, a) = (
+        forward.fit.as_deref().unwrap(),
+        adjoint.fit.as_deref().unwrap(),
+    );
+    assert!(f.converged && a.converged);
+    let (tf, ta) = (forward.total.unwrap(), adjoint.total.unwrap());
+    assert!(
+        (tf - ta).abs() <= 1e-6 * tf.abs().max(1.0),
+        "{tf} against {ta}"
+    );
+    for (x, y) in forward.estimates.iter().zip(&adjoint.estimates) {
+        assert_eq!(x.parameter, y.parameter);
+        assert!(
+            (x.value - y.value).abs() <= 1e-3 * x.value.abs().max(1e-6),
+            "{}: {} against {}",
+            x.parameter,
+            x.value,
+            y.value
+        );
+    }
+    assert_eq!(
+        a.execution.as_ref().map(|e| e.ode_gradient),
+        Some(mantra_types::OdeGradientRealization::CheckpointedAdjoint)
+    );
+    // `rtr`, the request's own optimizer, reads curvature the adjoint does not give.
+    let mut policy = threads(1);
+    policy.execution.ode_gradient = mantra_types::OdeGradientRealization::CheckpointedAdjoint;
+    let error = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &self::request(),
+        &policy,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("bfgs and lbfgs"), "{error}");
+}

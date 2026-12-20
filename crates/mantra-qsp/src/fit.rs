@@ -205,6 +205,19 @@ pub fn fit(
     policy: &RuntimePolicy,
 ) -> Result<QspFitResult> {
     refuse_captured_failures(policy)?;
+    if matches!(
+        request.objective,
+        ObjectiveDeclaration::WeightedResidualCost { .. }
+    ) && !policy.execution.ode_gradient.is_forward()
+    {
+        // The cost's steps read the residual Jacobian `J` (its gradient `J'Wr` and its
+        // Gauss-Newton `J'WJ`), which only forward sensitivities give.
+        return Err(MantraError::Validation(format!(
+            "{WEIGHTED_RESIDUAL_COST_NAME} reads its residuals' Jacobian, which the checkpointed \
+             adjoint (`--ode-gradient checkpointed_adjoint`, issue #329) does not form; it \
+             differentiates {DETERMINISTIC_MECHANISTIC_LIKELIHOOD_NAME} under bfgs or lbfgs"
+        )));
+    }
     let compiled = compile(package, protocol, Some(measurements), Some(request))?;
     let calibration = compiled.split(Split::Calibration);
     if calibration.subjects.is_empty() {
