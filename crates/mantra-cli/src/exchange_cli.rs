@@ -1,7 +1,7 @@
 //! `mantra exchange` (issue #329, slice 3, `docs/exchange.md`): model exchange with the systems
 //! biology formats. `sbml-import` reads the SBML Core subset into a model package and writes the
 //! translation certificate beside it; `sbml-export` writes a package's `generic_ode` component as
-//! SBML Level 3 Version 2 Core, with its certificate.
+//! SBML Level 3 Version 2 Core, with its certificate. Each prints its certificate on stdout.
 
 use super::{write_json_file, Ctx};
 use anyhow::{anyhow, Context, Result};
@@ -111,6 +111,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: ExchangeCommand) -> Result<()> {
             report["declared_by_import"] = serde_json::to_value(&imported.declared)?;
             write_json_file(&report, &certificate)?;
             ctx.progress.artifact(&certificate);
+            ctx.write_json(&report, None)?;
             for line in &imported.declared {
                 ctx.frontend
                     .warning(&format!("declared by the import: {line}"));
@@ -138,6 +139,7 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: ExchangeCommand) -> Result<()> {
             ctx.progress.artifact(&output);
             write_json_file(&exported.certificate, &certificate)?;
             ctx.progress.artifact(&certificate);
+            ctx.write_json(&exported.certificate, None)?;
             Ok(())
         }
     }

@@ -948,6 +948,9 @@ pub fn result_kind(command: &str) -> &'static str {
         "document schemas" | "document show" => "text",
         // `references` prints text unless `--format json` (issue #427).
         "references" => "text",
+        // The exchange commands write the package or SBML document `--output` names and print
+        // their certificate (issue #329).
+        "exchange sbml-import" | "exchange sbml-export" => "file",
         name if name.starts_with("model ") => "model",
         _ => "report",
     }

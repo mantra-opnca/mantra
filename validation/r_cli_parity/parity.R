@@ -45,6 +45,8 @@ parity_cases <- function() {
   irt <- "examples/models/irt-adas-cog-reduced"
   nca_events <- "validation/nca_check/fixtures/observed.events.json"
   oral_model <- file.path(fx, "one_compartment_oral.model.json")
+  reaction_model <- file.path(fx, "reactions", "reversible.model.json")
+  sbml_decay <- file.path(fx, "sbml", "decay.sbml.xml")
   # `mantra document` (issue #384): a committed draft copied into a case's own directory, so each
   # side edits its own copy.
   vpc_binless <- "validation/vpc/fixtures/requests/binless_kernel.json"
@@ -419,6 +421,27 @@ parity_cases <- function() {
       function(out) mantra::mantra_model_remove_hidden_chain(chain_model(out), "DISEASE",
         output = file.path(out, "edited.json")),
       function(out) c("model", "remove-hidden-chain", chain_model(out), "DISEASE",
+        "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
+    # Declared reactions (issue #329): edits of the reversible reaction fixture.
+    case("model-add-reaction", "model add-reaction",
+      function(out) mantra::mantra_model_add_reaction(reaction_model,
+        reaction = "{id = degradation, stoichiometry = {B = -1}, rate = mass_action(forward = KR)}",
+        output = file.path(out, "edited.json")),
+      function(out) c("model", "add-reaction", reaction_model,
+        "--reaction", "{id = degradation, stoichiometry = {B = -1}, rate = mass_action(forward = KR)}",
+        "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-remove-reaction", "model remove-reaction",
+      function(out) mantra::mantra_model_remove_reaction(reaction_model, "conversion",
+        output = file.path(out, "edited.json")),
+      function(out) c("model", "remove-reaction", reaction_model, "conversion",
+        "--output", file.path(out, "edited.json")),
+      report = "stdout", files = "edited.json", volatile = model_paths),
+    case("model-derive-derivatives", "model derive-derivatives",
+      function(out) mantra::mantra_model_derive_derivatives(reaction_model,
+        output = file.path(out, "edited.json")),
+      function(out) c("model", "derive-derivatives", reaction_model,
         "--output", file.path(out, "edited.json")),
       report = "stdout", files = "edited.json", volatile = model_paths),
     case("model-add-model-event", "model add-model-event",
@@ -854,6 +877,20 @@ parity_cases <- function() {
         "--measurements", file.path(qsp, "measurements.json"), "--request", file.path(qsp, "request.json"),
         "--out-dir", file.path(out, "compiled")),
       report = "compiled/compilation.json", files = "compiled/events.json"),
+    # SBML exchange (issue #329): each writes its document at `--output` and its certificate, and
+    # prints the certificate.
+    case("exchange-sbml-import", "exchange sbml-import",
+      function(out) mantra::mantra_exchange_sbml_import(sbml_decay, output = file.path(out, "model.json"),
+        certificate = file.path(out, "certificate.json"), observe = "X"),
+      function(out) c("exchange", "sbml-import", sbml_decay, "--output", file.path(out, "model.json"),
+        "--certificate", file.path(out, "certificate.json"), "--observe", "X"),
+      report = "stdout", files = c("model.json", "certificate.json")),
+    case("exchange-sbml-export", "exchange sbml-export",
+      function(out) mantra::mantra_exchange_sbml_export(reaction_model, output = file.path(out, "model.xml"),
+        certificate = file.path(out, "certificate.json"), allow_lossy = TRUE),
+      function(out) c("exchange", "sbml-export", reaction_model, "--output", file.path(out, "model.xml"),
+        "--certificate", file.path(out, "certificate.json"), "--allow-lossy"),
+      report = "stdout", files = c("model.xml", "certificate.json")),
     case("qsp-simulate", "qsp simulate",
       function(out) mantra::mantra_qsp_simulate(file.path(qsp, "model.json"), file.path(qsp, "protocol.json"),
         grid = 5, threads = 1),

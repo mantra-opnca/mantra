@@ -24,26 +24,7 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
-const SBML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
-<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
-  <model id="decay" timeUnits="hour" substanceUnits="mole">
-    <listOfUnitDefinitions>
-      <unitDefinition id="hour"><listOfUnits><unit kind="second" exponent="1" scale="0" multiplier="3600"/></listOfUnits></unitDefinition>
-      <unitDefinition id="per_hour"><listOfUnits><unit kind="second" exponent="-1" scale="0" multiplier="3600"/></listOfUnits></unitDefinition>
-    </listOfUnitDefinitions>
-    <listOfCompartments><compartment id="V" size="4" units="litre" constant="true"/></listOfCompartments>
-    <listOfSpecies>
-      <species id="X" compartment="V" initialAmount="8" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
-    </listOfSpecies>
-    <listOfParameters><parameter id="k" value="0.25" units="per_hour" constant="true"/></listOfParameters>
-    <listOfReactions>
-      <reaction id="loss" reversible="false">
-        <listOfReactants><speciesReference species="X" stoichiometry="1" constant="true"/></listOfReactants>
-        <kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><ci>k</ci><ci>X</ci><ci>V</ci></apply></math></kineticLaw>
-      </reaction>
-    </listOfReactions>
-  </model>
-</sbml>"#;
+const SBML: &str = include_str!("../../../fixtures/sbml/decay.sbml.xml");
 
 #[test]
 fn an_sbml_document_is_imported_with_its_certificate_and_simulates() {
@@ -68,6 +49,9 @@ fn an_sbml_document_is_imported_with_its_certificate_and_simulates() {
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
+    // The certificate is printed as the command's record, and written.
+    let printed: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(printed["adapter"], "mantra.sbml-import");
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("declared by the import"), "{stderr}");
     let written: serde_json::Value =
