@@ -1618,6 +1618,14 @@ pub fn simulate_subject(
     reject_occasion_level_random_effects(model, "simulate_subject")?;
     reject_group_level_random_effects(model, "simulate_subject")?;
     reject_residual_effect_bindings(model, "simulate_subject")?;
+    // A latent vector of another length is an error, never an index out of bounds.
+    if eta.len() != model.eta_dimension() {
+        return Err(MantraError::Validation(format!(
+            "eta dimension {} does not match model dimension {}",
+            eta.len(),
+            model.eta_dimension()
+        )));
+    }
     simulate_subject_predictions(model, subject, eta, generic_ode_solver)
 }
 
