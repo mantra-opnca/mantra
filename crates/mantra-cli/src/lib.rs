@@ -23,6 +23,7 @@ pub mod document_catalog;
 pub mod document_cli;
 pub mod effect_discovery_cli;
 pub mod evaluate_point_cli;
+pub mod exchange_cli;
 pub mod figure_cli;
 mod fitted;
 pub mod frem_cli;
@@ -252,6 +253,7 @@ impl Command {
             Command::ProposeEffect { action } => (action.name(), true),
             Command::Aggregate { action } => (action.name(), true),
             Command::Qsp { action } => (action.name(), true),
+            Command::Exchange { action } => (action.name(), true),
             Command::Discriminate { action } => (action.name(), true),
             Command::Prior { action } => (action.name(), true),
             Command::Document { action } => (action.name(), action.result_on_stdout()),
@@ -2181,6 +2183,10 @@ enum Command {
         /// The importance-sampling EM stage's declared rules, a JSON `ImportanceEmPolicy` (seed,
         /// starting draws, proposal and its policy, iterations, the ascent rule, the final
         /// evaluation's rules); omitted, the defaults (issue #304).
+        /// `docs/requests/importance-em-mode-refreshed-normal.json` is the mode-refreshed preset
+        /// (IMPMAP-style proposal refresh, a search term only): normal proposals at unit scale,
+        /// re-centred on every subject's mode and observed conditional Hessian at every iterate
+        /// (issue #438, `docs/importance-em.md`).
         #[arg(long)]
         importance_em_request: Option<PathBuf>,
         /// A posterior sampler's declared rules (`nuts`, `metropolis-gibbs`), a JSON
@@ -2561,6 +2567,13 @@ enum Command {
     Qsp {
         #[command(subcommand)]
         action: qsp_cli::QspCommand,
+    },
+    /// Model exchange with the systems biology formats (issue #329, slice 3,
+    /// `docs/exchange.md`): `sbml-import` reads the SBML Core subset into a model package with a
+    /// translation certificate; every construct outside the subset is refused by name.
+    Exchange {
+        #[command(subcommand)]
+        action: exchange_cli::ExchangeCommand,
     },
     /// Calibrated discrimination of one prespecified pair of rival models (issue #238,
     /// `docs/model-discrimination.md`; research): a declared statistic of the two models' fits, a
@@ -4756,6 +4769,12 @@ impl Ctx<'_> {
             {
                 if let Some(summary) = split.summary(&ode.compartments) {
                     component["affine_split"] = json!(summary);
+                }
+            }
+            // A verified reaction declaration and its conserved moieties (issue #329).
+            if let model::CompiledComponent::GenericOde(ode) = &plan.kernel {
+                if let Some(reactions) = &ode.reactions {
+                    component["reactions"] = reactions.summary(&ode.compartments);
                 }
             }
             // What this invocation runs, after `--generic-ode-backend` (issue #139).
@@ -7761,6 +7780,10 @@ fn run(
         }
         Command::Qsp { action } => {
             return qsp_cli::run(ctx, action, generic_ode_solver);
+        }
+        Command::Exchange { action } => {
+            exchange_cli::run(ctx, action)?;
+            return Ok(Exit::Success);
         }
         Command::Discriminate { action } => {
             return discriminate_cli::run(ctx, action, generic_ode_solver);
