@@ -6,8 +6,11 @@
 //! (annotations, units UCUM cannot express) is a lossy entry the caller must accept.
 
 pub mod mathml;
+pub mod petab;
+pub mod petab_math;
 pub mod sbml;
 pub mod sbml_export;
 
+pub use petab::{import_petab, PetabImport, PetabImportRequest};
 pub use sbml::{import_sbml, SbmlImport, SbmlImportRequest};
 pub use sbml_export::{export_sbml, SbmlExport, SbmlExportRequest};

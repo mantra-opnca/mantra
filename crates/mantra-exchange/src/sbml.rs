@@ -62,6 +62,8 @@ pub struct SbmlImport {
     pub level_version: (u32, u32),
     /// What the import added that SBML does not hold (endpoints, residual SDs, dosing).
     pub declared: Vec<String>,
+    /// The UCUM unit SBML's time is read in, where the model or the request gives one.
+    pub time_unit: Option<String>,
 }
 
 const CORE_NAMESPACES: [&str; 3] = [
@@ -1174,5 +1176,6 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
         },
         level_version: (level, version),
         declared,
+        time_unit: model_view.time_unit.clone(),
     })
 }

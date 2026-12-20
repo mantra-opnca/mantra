@@ -1,12 +1,16 @@
 //! `mantra exchange` (issue #329, slice 3, `docs/exchange.md`): model exchange with the systems
 //! biology formats. `sbml-import` reads the SBML Core subset into a model package and writes the
 //! translation certificate beside it; `sbml-export` writes a package's `generic_ode` component as
-//! SBML Level 3 Version 2 Core, with its certificate. Each prints its certificate on stdout.
+//! SBML Level 3 Version 2 Core, with its certificate; `petab-import` reads a PEtab v2 problem into
+//! a QSP calibration's four inputs. Each prints its certificate on stdout.
 
 use super::{write_json_file, Ctx};
 use anyhow::{anyhow, Context, Result};
 use clap::Subcommand;
-use mantra_api::exchange::{export_sbml, import_sbml, SbmlExportRequest, SbmlImportRequest};
+use mantra_api::exchange::{
+    export_sbml, import_petab, import_sbml, PetabImportRequest, SbmlExportRequest,
+    SbmlImportRequest,
+};
 use std::path::PathBuf;
 
 #[derive(Debug, Subcommand)]
@@ -61,6 +65,39 @@ pub enum ExchangeCommand {
         #[arg(long)]
         allow_lossy: bool,
     },
+    /// Read a PEtab v2 problem (its YAML file) into the four inputs of a QSP calibration
+    /// (`mantra qsp fit`): `model.json`, `protocol.json`, `measurements.json` and `request.json`,
+    /// with `certificate.json`, in `--output-dir`. Its one SBML model goes through `sbml-import`
+    /// with the observables written in as assignment rules; a condition's parameter targets become
+    /// covariates of the protocol's conditions, its species targets declared state assignments; a
+    /// period at `-inf` an equilibrated start (`auto`) with its condition the pre-condition; each
+    /// noise distribution its full density; the parameter table the held set, the estimated
+    /// parameters' charts and the conventional trust region's box. PEtab v1, a required
+    /// extension, a later parameter change and every other construct outside the subset are
+    /// refused by name; priors, labels and units (PEtab's tables carry none) need
+    /// `--allow-lossy`.
+    PetabImport {
+        /// The PEtab v2 problem file (YAML).
+        problem: PathBuf,
+        /// The directory the five files are written to (created if absent).
+        #[arg(long)]
+        output_dir: PathBuf,
+        /// The UCUM time unit of the model's time, where its `timeUnits` does not give one.
+        #[arg(long)]
+        time_unit: Option<String>,
+        /// The scaled residual a `-inf` period's equilibrium must meet, per time unit.
+        #[arg(long, default_value_t = mantra_api::exchange::petab::DEFAULT_RESIDUAL_TOLERANCE)]
+        residual_tolerance: f64,
+        /// The amount below which a state is read as zero in that residual.
+        #[arg(long, default_value_t = mantra_api::exchange::petab::DEFAULT_ABSOLUTE_FLOOR)]
+        absolute_floor: f64,
+        /// The most Newton and continuation steps of an equilibration.
+        #[arg(long, default_value_t = mantra_api::exchange::petab::DEFAULT_MAX_ITERATIONS)]
+        max_iterations: usize,
+        /// Accept a lossy translation.
+        #[arg(long)]
+        allow_lossy: bool,
+    },
 }
 
 impl ExchangeCommand {
@@ -68,6 +105,7 @@ impl ExchangeCommand {
         match self {
             Self::SbmlImport { .. } => "exchange-sbml-import",
             Self::SbmlExport { .. } => "exchange-sbml-export",
+            Self::PetabImport { .. } => "exchange-petab-import",
         }
     }
 }
@@ -140,6 +178,64 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: ExchangeCommand) -> Result<()> {
             write_json_file(&exported.certificate, &certificate)?;
             ctx.progress.artifact(&certificate);
             ctx.write_json(&exported.certificate, None)?;
+            Ok(())
+        }
+        ExchangeCommand::PetabImport {
+            problem,
+            output_dir,
+            time_unit,
+            residual_tolerance,
+            absolute_floor,
+            max_iterations,
+            allow_lossy,
+        } => {
+            let imported = import_petab(
+                &problem,
+                &PetabImportRequest {
+                    time_unit,
+                    allow_lossy,
+                    residual_tolerance,
+                    absolute_floor,
+                    max_iterations,
+                },
+            )
+            .map_err(|e| anyhow!("{}: {e}", problem.display()))?;
+            // The four inputs must compile together before any is written.
+            let package =
+                mantra_api::model::load_model_package(&serde_json::to_vec(&imported.package)?)
+                    .map_err(|e| anyhow!("the imported package does not load: {e}"))?
+                    .package;
+            mantra_api::qsp::compile(
+                &package,
+                &imported.protocol,
+                Some(&imported.measurements),
+                Some(&imported.request),
+            )
+            .map_err(|e| anyhow!("the imported problem does not compile: {e}"))?;
+            std::fs::create_dir_all(&output_dir)
+                .with_context(|| format!("creating {}", output_dir.display()))?;
+            let mut report = serde_json::to_value(&imported.certificate)?;
+            report["petab_format_version"] = serde_json::json!(imported.format_version);
+            report["declared_by_import"] = serde_json::to_value(&imported.declared)?;
+            for (name, value) in [
+                ("model.json", imported.package.clone()),
+                ("protocol.json", serde_json::to_value(&imported.protocol)?),
+                (
+                    "measurements.json",
+                    serde_json::to_value(&imported.measurements)?,
+                ),
+                ("request.json", serde_json::to_value(&imported.request)?),
+                ("certificate.json", report.clone()),
+            ] {
+                let path = output_dir.join(name);
+                write_json_file(&value, &path)?;
+                ctx.progress.artifact(&path);
+            }
+            ctx.write_json(&report, None)?;
+            for line in &imported.declared {
+                ctx.frontend
+                    .warning(&format!("declared by the import: {line}"));
+            }
             Ok(())
         }
     }

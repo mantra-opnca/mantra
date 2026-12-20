@@ -116,9 +116,53 @@ names, and every passing case exported, imported again and held to the same tole
 unit refusing consistent models, and reaction and species-reference ids read as undeclared (each
 fixed above).
 
+## PEtab v2 import
+
+`mantra exchange petab-import problem.yaml --output-dir DIR [--time-unit U] [--allow-lossy]
+[--residual-tolerance 1e-8] [--absolute-floor 1e-8] [--max-iterations 100]` reads a PEtab v2
+problem (`petab.rs`, `petab_math.rs`, adapter `mantra.petab-import`) into the four inputs of a QSP
+calibration (`docs/qsp.md`): `model.json`, `protocol.json`, `measurements.json`, `request.json`,
+and `certificate.json`. The four must compile together (`mantra qsp` compile) before any is
+written.
+
+| PEtab v2 | QSP calibration |
+|---|---|
+| the one SBML model | `sbml-import`, after the problem's model-side declarations are written into the document (below), so every symbol is read as SBML reads it |
+| observable | an endpoint whose output is an assignment rule `petab_obs_<id>` written into the SBML; one endpoint `<id>__<k>` per distinct set of observable-placeholder values (an equivalent rewrite, the values written into the formula) |
+| noise distribution `normal`, `log-normal`, `laplace`, `log-laplace` | a `custom` likelihood: the distribution's full negative log density as PEtab writes it, its Fisher weight where the noise reads neither the prediction nor a shared parameter |
+| noise formula | the likelihood's scale; the observable's own id reads the prediction; a noise parameter one endpoint reads is a residual parameter, one several endpoints read a structural parameter read through `fixed`; numeric noise-placeholder values are per-record values (`record_value`), parameter-valued ones split the endpoint |
+| parameter-table entry the model does not declare | a constant SBML parameter (observable formulas and target values) or a noise parameter |
+| condition target: constant parameter or compartment | a covariate the protocol's conditions set; the model reads it where it read the parameter |
+| condition target: species | a declared state assignment `<condition>` (value `petab_<condition>__<species>`, an SBML initial assignment, times the compartment's size for a species read in concentration), applied by a reset at the period's start |
+| experiment period at `-inf` | an equilibrated start, `auto`, at the declared tolerances; its condition is the `pre_condition` where its covariate values differ from the next period's |
+| a later period | its species targets as resets; a parameter it changes is refused |
+| measurement at `time` `inf` | the experiment's start, where its only period is at `-inf` (the state is at its steady state from then on) |
+| a measurement at a period's start | ordered after the period's reset, as PEtab reads it |
+| measurement with no experiment | the experiment `petab_model`: the model as it is, from 0 |
+| parameter table | `estimate` false: held at `nominalValue`; true: its start (`nominalValue`, else the model's value, else the middle of its bounds on its chart, declared), its domain from its bounds (`lowerBound > 0`: `positive`, boxed on `log_<id>` where `upperBound` is finite; finite both otherwise: `real`, boxed on the identity chart with unit 1; one side infinite: `greater_than`/`less_than`), the box the conventional trust region's (`rtr`, `docs/conventional-trust-region.md`) |
+| objective | `DeterministicMechanisticLikelihood`, PEtab's `L_ML` with every constant |
+
+Refused by name: PEtab v1 and any other major version; a required extension; several models, or
+one in a language other than SBML; a file named by URL; a mapping-table alias; a target listed in
+the parameter table, set by a rule, or neither a species nor a constant; a target value reading a
+species or `time`; a species target in a `-inf` period; a later period changing a parameter; a
+steady-state measurement where the last period is not at `-inf`; a noise formula reading a model
+symbol; a symbol neither the model nor a table declares; a placeholder count that does not match;
+an `estimate` other than `true`/`false`; an estimated start on its bound. Lossy, accepted with
+`--allow-lossy`: priors (the objective is the likelihood, never the posterior), label and
+undefined columns, mapping annotations, an optional extension, an observable no measurement gives
+placeholder values, and the SBML import's own losses, among them units: PEtab's tables carry none,
+so a model reading a parameter the problem adds cannot have its units checked. Declared by the
+import (`declared_by_import`): the context of use, the equilibration tolerances, a start the
+problem does not give, and the unit of an identity-chart coordinate.
+
+Evidence: `crates/mantra-exchange/tests/petab_import.rs` imports a problem written there around
+`A <-> B` in concentration (a species target at the start, a pre-equilibration under another
+rate, a reset mid-experiment, placeholder splits, per-record log-normal noise) and holds every
+prediction to the closed form and the objective to PEtab's density formulas; every refusal by
+name; losses refused until accepted; byte determinism. `petab_math.rs`'s tests hold the grammar's
+precedence and refusals.
+
 ## Not built
 
-PEtab 2.0 import and SED-ML and COMBINE/OMEX export are later work of issue #329. PEtab 2.0
-assigns a condition's target values to states at each period's start, pre-equilibrates by a
-period at `-inf` and measures at steady state (`inf`), which need protocol features the QSP
-protocol does not have (`docs/qsp.md`). Nothing here claims them.
+SED-ML and COMBINE/OMEX export are later work of issue #329.

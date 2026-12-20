@@ -1,0 +1,2265 @@
+//! PEtab v2 import (issue #329, slice 3, `docs/exchange.md`): a PEtab v2 problem read into the
+//! four artifacts of a QSP calibration (`docs/qsp.md`): a model package, a protocol, a measurement
+//! set and a calibration request, with one translation certificate.
+//!
+//! **How it is read.** The problem's one SBML model goes through the SBML import ([`crate::sbml`])
+//! after the problem's own model-side declarations are written into the document: each observable
+//! (one per distinct set of observable-placeholder overrides) an assignment rule of a new parameter
+//! `petab_obs_<endpoint>`, each condition's state target value an initial assignment of a new
+//! constant `petab_<condition>__<state>`, and each parameter-table entry the model does not declare
+//! a constant parameter. So every symbol is read as the SBML import reads it. Then:
+//!
+//! - a constant parameter or compartment a condition targets becomes a covariate the protocol's
+//!   conditions set (its model reads `covariate` where they read `fixed`);
+//! - a species a condition targets becomes a declared state assignment of the component, applied by
+//!   a reset at its period's start;
+//! - a period at `-inf` becomes an equilibrated start found by `auto` (Newton, then
+//!   pseudo-transient continuation), under the period's condition as the `pre_condition` where its
+//!   covariate values differ from the next period's;
+//! - each endpoint's likelihood is the PEtab noise distribution's full density as a `custom`
+//!   likelihood, its noise formula reading residual parameters and per-record values (numeric
+//!   noise-placeholder overrides);
+//! - the parameter table gives the held set, each estimated parameter's domain and start, and the
+//!   conventional trust region's box over the bounded ones (`rtr`); the objective is
+//!   `DeterministicMechanisticLikelihood`, PEtab's `L_ML`.
+//!
+//! **Refused by name.** PEtab v1 and any other major version; a required extension; several
+//! models, or one in a language but SBML; a file given by URL; a mapping-table alias; a later
+//! period changing a covariate's value; a state target in a pre-equilibration period; a target
+//! value reading a species or `time`; a steady-state measurement (`inf`) where the last period is
+//! not at `-inf`; a noise formula reading a model symbol; a symbol no table or the model declares.
+//!
+//! **Lossy, accepted with `allow_lossy`.** Priors (the objective is the likelihood, never the
+//! posterior), name and annotation columns, columns PEtab does not define, an optional extension,
+//! and an observable with placeholders that no measurement overrides.
+//!
+//! **Declared by the import.** The protocol's context of use, the equilibration's tolerances, a
+//! start for an estimated parameter without a nominal value, and the scale of an unbounded
+//! real-valued estimated coordinate.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
+use std::path::{Path, PathBuf};
+
+use mantra_data::RecordValue;
+use mantra_interop::{TranslationCertificate, TranslationClass, TranslationEntry};
+use mantra_qsp::{QspCalibrationRequest, QspMeasurements, QspProtocol};
+use roxmltree::{Document, Node};
+use serde::Deserialize;
+use serde_json::{json, Map, Value};
+use sha2::{Digest, Sha256};
+
+use crate::petab_math::{self, Ast};
+use crate::sbml::{import_sbml, SbmlImportRequest};
+
+/// The adapter name a certificate carries.
+pub const PETAB_ADAPTER: &str = "mantra.petab-import";
+
+/// The equilibration settings the import declares where the caller gives none: the scaled
+/// residual `max |dx/dt| / (|x| + floor)` at most `1e-8` per time unit with a floor of `1e-8`
+/// (AMICI's steady-state test, `|dx/dt| <= 1e-16 + 1e-8 |x|`), and at most 100 steps.
+pub const DEFAULT_RESIDUAL_TOLERANCE: f64 = 1e-8;
+pub const DEFAULT_ABSOLUTE_FLOOR: f64 = 1e-8;
+pub const DEFAULT_MAX_ITERATIONS: usize = 100;
+
+const MATHML_NS: &str = "http://www.w3.org/1998/Math/MathML";
+const LN_2PI: f64 = 1.837_877_066_409_345_5;
+const LN_2: f64 = std::f64::consts::LN_2;
+
+/// What the caller declares that a PEtab problem does not hold.
+#[derive(Debug, Clone)]
+pub struct PetabImportRequest {
+    /// The UCUM unit of the model's time, where the SBML model's own `timeUnits` does not map.
+    pub time_unit: Option<String>,
+    /// Whether lossy entries are accepted.
+    pub allow_lossy: bool,
+    /// The equilibration of a `-inf` period: see [`DEFAULT_RESIDUAL_TOLERANCE`].
+    pub residual_tolerance: f64,
+    pub absolute_floor: f64,
+    pub max_iterations: usize,
+}
+
+impl Default for PetabImportRequest {
+    fn default() -> Self {
+        Self {
+            time_unit: None,
+            allow_lossy: false,
+            residual_tolerance: DEFAULT_RESIDUAL_TOLERANCE,
+            absolute_floor: DEFAULT_ABSOLUTE_FLOOR,
+            max_iterations: DEFAULT_MAX_ITERATIONS,
+        }
+    }
+}
+
+/// An import: the four artifacts, the certificate and what the import declared.
+#[derive(Debug, Clone)]
+pub struct PetabImport {
+    pub package: Value,
+    pub protocol: QspProtocol,
+    pub measurements: QspMeasurements,
+    pub request: QspCalibrationRequest,
+    pub certificate: TranslationCertificate,
+    /// What the import added that the problem does not hold.
+    pub declared: Vec<String>,
+    /// The problem's `format_version`, as written.
+    pub format_version: String,
+}
+
+#[derive(Default)]
+struct Ledger {
+    entries: Vec<TranslationEntry>,
+}
+
+impl Ledger {
+    fn add(
+        &mut self,
+        construct: impl Into<String>,
+        class: TranslationClass,
+        why: impl Into<String>,
+    ) {
+        self.entries.push(TranslationEntry {
+            construct: construct.into(),
+            class,
+            explanation: why.into(),
+        });
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The problem file and its tables.
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProblemFile {
+    #[allow(dead_code)]
+    format_version: serde_norway::Value,
+    #[serde(default)]
+    id: Option<String>,
+    parameter_files: Vec<String>,
+    model_files: BTreeMap<String, ModelFile>,
+    measurement_files: Vec<String>,
+    observable_files: Vec<String>,
+    #[serde(default)]
+    condition_files: Vec<String>,
+    #[serde(default)]
+    experiment_files: Vec<String>,
+    #[serde(default)]
+    mapping_files: Vec<String>,
+    #[serde(default)]
+    extensions: BTreeMap<String, Extension>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ModelFile {
+    location: String,
+    language: String,
+}
+
+#[derive(Deserialize)]
+struct Extension {
+    required: bool,
+}
+
+/// The problem's `format_version` and its major version.
+fn format_version(text: &str) -> Result<String, String> {
+    let value: serde_norway::Value =
+        serde_norway::from_str(text).map_err(|e| format!("the problem file is not YAML: {e}"))?;
+    let version = match value.get("format_version") {
+        Some(serde_norway::Value::String(s)) => s.clone(),
+        Some(serde_norway::Value::Number(n)) => n.to_string(),
+        Some(_) => {
+            return Err("the problem's format_version is neither a string nor a number".into())
+        }
+        None => return Err("the problem file has no format_version".into()),
+    };
+    let release = version
+        .split_once('!')
+        .map_or(version.as_str(), |(_, rest)| rest);
+    let major = release.split('.').next().unwrap_or("").trim();
+    match major {
+        "2" => Ok(version),
+        "1" => Err(format!(
+            "PEtab format_version {version} is version 1, which is not read: only PEtab v2 \
+             problems are imported (petab's `petab_upgrade` converts a v1 problem)"
+        )),
+        _ => Err(format!(
+            "PEtab format_version {version} is not read: only version 2"
+        )),
+    }
+}
+
+struct Table {
+    name: &'static str,
+    rows: Vec<BTreeMap<String, String>>,
+}
+
+impl Table {
+    fn cell<'a>(row: &'a BTreeMap<String, String>, column: &str) -> &'a str {
+        row.get(column).map(String::as_str).unwrap_or("")
+    }
+}
+
+struct Sources {
+    directory: PathBuf,
+    files: Vec<(String, Vec<u8>)>,
+}
+
+impl Sources {
+    fn read(&mut self, name: &str) -> Result<Vec<u8>, String> {
+        if name.contains("://") {
+            return Err(format!(
+                "the file `{name}` is given by URL, which is not fetched: download it and name \
+                 the local file"
+            ));
+        }
+        let path = self.directory.join(name);
+        let bytes = std::fs::read(&path).map_err(|e| format!("reading {}: {e}", path.display()))?;
+        self.files.push((name.to_string(), bytes.clone()));
+        Ok(bytes)
+    }
+
+    fn hash(&self) -> String {
+        let mut hasher = Sha256::new();
+        for (name, bytes) in &self.files {
+            hasher.update(name.as_bytes());
+            hasher.update([0u8]);
+            hasher.update((bytes.len() as u64).to_le_bytes());
+            hasher.update(bytes);
+        }
+        format!("sha256:{:x}", hasher.finalize())
+    }
+}
+
+/// Columns PEtab defines that carry only a label.
+const LABEL_COLUMNS: [&str; 3] = ["observableName", "parameterName", "name"];
+
+#[allow(clippy::too_many_arguments)]
+fn read_table(
+    sources: &mut Sources,
+    files: &[String],
+    name: &'static str,
+    required: &[&str],
+    optional: &[&str],
+    ledger: &mut Ledger,
+) -> Result<Table, String> {
+    let mut rows = Vec::new();
+    let mut reported = BTreeSet::new();
+    for file in files {
+        let bytes = sources.read(file)?;
+        let mut reader = csv::ReaderBuilder::new()
+            .delimiter(b'\t')
+            .has_headers(true)
+            .flexible(false)
+            .from_reader(bytes.as_slice());
+        let headers: Vec<String> = reader
+            .headers()
+            .map_err(|e| format!("the {name} table {file}: {e}"))?
+            .iter()
+            .map(|h| h.trim().to_string())
+            .collect();
+        for column in required {
+            if !headers.iter().any(|h| h == column) {
+                return Err(format!(
+                    "the {name} table {file} has no `{column}` column, which PEtab v2 requires"
+                ));
+            }
+        }
+        for header in &headers {
+            if required.contains(&header.as_str()) || reported.contains(header) {
+                continue;
+            }
+            if LABEL_COLUMNS.contains(&header.as_str()) {
+                reported.insert(header.clone());
+                ledger.add(
+                    format!("{name} table column `{header}`"),
+                    TranslationClass::Lossy,
+                    "a label only; it is not carried",
+                );
+            } else if !optional.contains(&header.as_str()) {
+                reported.insert(header.clone());
+                ledger.add(
+                    format!("{name} table column `{header}`"),
+                    TranslationClass::Lossy,
+                    "a column PEtab v2 does not define; it is not read",
+                );
+            }
+        }
+        for record in reader.records() {
+            let record = record.map_err(|e| format!("the {name} table {file}: {e}"))?;
+            let row: BTreeMap<String, String> = headers
+                .iter()
+                .cloned()
+                .zip(record.iter().map(|c| c.trim().to_string()))
+                .collect();
+            if row.values().all(String::is_empty) {
+                continue;
+            }
+            rows.push(row);
+        }
+    }
+    Ok(Table { name, rows })
+}
+
+/// A PEtab number: decimal, or `inf`/`-inf` where `infinite` allows it.
+fn number(text: &str, what: &str, infinite: bool) -> Result<f64, String> {
+    let value = match text {
+        "inf" => f64::INFINITY,
+        "-inf" => f64::NEG_INFINITY,
+        _ => text
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite())
+            .ok_or_else(|| format!("{what}: `{text}` is not a finite number"))?,
+    };
+    if value.is_infinite() && !infinite {
+        return Err(format!("{what}: `{text}` must be finite"));
+    }
+    Ok(value)
+}
+
+fn petab_id(text: &str, what: &str) -> Result<String, String> {
+    let mut chars = text.chars();
+    let valid = chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_');
+    if valid {
+        Ok(text.to_string())
+    } else {
+        Err(format!("{what}: `{text}` is not a PEtab identifier"))
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The parameter table.
+
+#[derive(Debug, Clone)]
+struct Parameter {
+    lower: f64,
+    upper: f64,
+    nominal: Option<f64>,
+    estimate: bool,
+}
+
+fn parameters(table: &Table, ledger: &mut Ledger) -> Result<BTreeMap<String, Parameter>, String> {
+    let mut out = BTreeMap::new();
+    let mut priors = Vec::new();
+    for row in &table.rows {
+        let id = petab_id(Table::cell(row, "parameterId"), "parameter table")?;
+        let what = format!("parameter {id}");
+        let estimate = match Table::cell(row, "estimate") {
+            "true" => true,
+            "false" => false,
+            other => {
+                return Err(format!(
+                    "{what}: estimate `{other}` is neither `true` nor `false`"
+                ))
+            }
+        };
+        let bound = |column: &str, default: f64| -> Result<f64, String> {
+            match Table::cell(row, column) {
+                "" if !estimate => Ok(default),
+                "" => Err(format!("{what} is estimated and has no {column}")),
+                text => number(text, &format!("{what}'s {column}"), true),
+            }
+        };
+        let lower = bound("lowerBound", f64::NEG_INFINITY)?;
+        let upper = bound("upperBound", f64::INFINITY)?;
+        if lower >= upper {
+            return Err(format!(
+                "{what}: lowerBound {lower} is not below upperBound {upper}"
+            ));
+        }
+        let nominal = match Table::cell(row, "nominalValue") {
+            "" if estimate => None,
+            "" => return Err(format!("{what} is not estimated and has no nominalValue")),
+            text => Some(number(text, &format!("{what}'s nominalValue"), false)?),
+        };
+        if let Some(value) = nominal {
+            if estimate && !(lower..=upper).contains(&value) {
+                return Err(format!(
+                    "{what}: nominalValue {value} lies outside [{lower}, {upper}]"
+                ));
+            }
+        }
+        let prior = Table::cell(row, "priorDistribution");
+        if !prior.is_empty() && estimate {
+            priors.push(format!("{id} ({prior})"));
+        }
+        if out
+            .insert(
+                id.clone(),
+                Parameter {
+                    lower,
+                    upper,
+                    nominal,
+                    estimate,
+                },
+            )
+            .is_some()
+        {
+            return Err(format!("{what} is listed twice in the parameter table"));
+        }
+    }
+    if !priors.is_empty() {
+        ledger.add(
+            "parameter table priors",
+            TranslationClass::Lossy,
+            format!(
+                "priors on {}: the objective is PEtab's L_ML, the likelihood; no prior enters it",
+                priors.join(", ")
+            ),
+        );
+    }
+    Ok(out)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Observables and measurements.
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Distribution {
+    Normal,
+    LogNormal,
+    Laplace,
+    LogLaplace,
+}
+
+impl Distribution {
+    fn parse(text: &str, what: &str) -> Result<Self, String> {
+        Ok(match text {
+            "" | "normal" => Self::Normal,
+            "log-normal" => Self::LogNormal,
+            "laplace" => Self::Laplace,
+            "log-laplace" => Self::LogLaplace,
+            other => {
+                return Err(format!(
+                    "{what}: noiseDistribution `{other}` is not one of PEtab v2's normal, \
+                     log-normal, laplace, log-laplace"
+                ))
+            }
+        })
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Normal => "normal",
+            Self::LogNormal => "log-normal",
+            Self::Laplace => "laplace",
+            Self::LogLaplace => "log-laplace",
+        }
+    }
+
+    fn on_log_scale(self) -> bool {
+        matches!(self, Self::LogNormal | Self::LogLaplace)
+    }
+}
+
+struct Observable {
+    id: String,
+    formula: Ast,
+    noise: Ast,
+    distribution: Distribution,
+    observable_placeholders: Vec<String>,
+    noise_placeholders: Vec<String>,
+}
+
+fn id_list(text: &str, what: &str) -> Result<Vec<String>, String> {
+    if text.is_empty() {
+        return Ok(Vec::new());
+    }
+    text.split(';')
+        .map(|part| petab_id(part.trim(), what))
+        .collect()
+}
+
+fn observables(table: &Table) -> Result<Vec<Observable>, String> {
+    let mut out: Vec<Observable> = Vec::new();
+    for row in &table.rows {
+        let id = petab_id(Table::cell(row, "observableId"), "observable table")?;
+        let what = format!("observable {id}");
+        if out.iter().any(|o| o.id == id) {
+            return Err(format!("{what} is listed twice"));
+        }
+        let formula = petab_math::parse(Table::cell(row, "observableFormula"))
+            .map_err(|e| format!("{what}'s observableFormula: {e}"))?;
+        let noise = petab_math::parse(Table::cell(row, "noiseFormula"))
+            .map_err(|e| format!("{what}'s noiseFormula: {e}"))?;
+        out.push(Observable {
+            distribution: Distribution::parse(Table::cell(row, "noiseDistribution"), &what)?,
+            observable_placeholders: id_list(
+                Table::cell(row, "observablePlaceholders"),
+                &format!("{what}'s observablePlaceholders"),
+            )?,
+            noise_placeholders: id_list(
+                Table::cell(row, "noisePlaceholders"),
+                &format!("{what}'s noisePlaceholders"),
+            )?,
+            id,
+            formula,
+            noise,
+        });
+    }
+    let ids: BTreeSet<&str> = out.iter().map(|o| o.id.as_str()).collect();
+    for observable in &out {
+        for symbol in observable.formula.symbol_set() {
+            if ids.contains(symbol.as_str()) {
+                return Err(format!(
+                    "observable {}'s formula reads the observable {symbol}, which PEtab v2 \
+                     forbids",
+                    observable.id
+                ));
+            }
+        }
+        for symbol in observable.noise.symbol_set() {
+            if ids.contains(symbol.as_str()) && symbol != observable.id {
+                return Err(format!(
+                    "observable {}'s noise formula reads another observable, {symbol}",
+                    observable.id
+                ));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// A measurement-specific placeholder value.
+#[derive(Debug, Clone, PartialEq)]
+enum Override {
+    Number(f64),
+    Parameter(String),
+}
+
+impl Override {
+    fn key(&self) -> String {
+        match self {
+            Self::Number(v) => format!("n:{v:?}"),
+            Self::Parameter(p) => format!("p:{p}"),
+        }
+    }
+
+    fn ast(&self) -> Ast {
+        match self {
+            Self::Number(v) => Ast::Number(*v),
+            Self::Parameter(p) => Ast::Symbol(p.clone()),
+        }
+    }
+}
+
+struct Measurement {
+    observable: usize,
+    experiment: Option<String>,
+    value: f64,
+    time: f64,
+    observable_overrides: Vec<Override>,
+    noise_overrides: Vec<Override>,
+}
+
+fn overrides(
+    text: &str,
+    expected: usize,
+    what: &str,
+    parameters: &BTreeMap<String, Parameter>,
+) -> Result<Vec<Override>, String> {
+    let parts: Vec<&str> = if text.is_empty() {
+        Vec::new()
+    } else {
+        text.split(';').map(str::trim).collect()
+    };
+    if parts.len() != expected {
+        return Err(format!(
+            "{what}: {} value(s) for {expected} placeholder(s)",
+            parts.len()
+        ));
+    }
+    parts
+        .into_iter()
+        .map(|part| match number(part, what, true) {
+            Ok(v) => Ok(Override::Number(v)),
+            Err(_) if parameters.contains_key(part) => Ok(Override::Parameter(part.to_string())),
+            Err(_) => Err(format!(
+                "{what}: `{part}` is neither a number nor a parameter of the parameter table"
+            )),
+        })
+        .collect()
+}
+
+fn measurements(
+    table: &Table,
+    observables: &[Observable],
+    parameters: &BTreeMap<String, Parameter>,
+    model_id: &str,
+) -> Result<Vec<Measurement>, String> {
+    let mut out = Vec::new();
+    for (index, row) in table.rows.iter().enumerate() {
+        let what = format!("measurement row {}", index + 1);
+        let observable_id = Table::cell(row, "observableId");
+        let observable = observables
+            .iter()
+            .position(|o| o.id == observable_id)
+            .ok_or_else(|| format!("{what}: the observable `{observable_id}` is not declared"))?;
+        let o = &observables[observable];
+        match Table::cell(row, "modelId") {
+            "" => {}
+            id if id == model_id => {}
+            other => {
+                return Err(format!(
+                    "{what}: modelId `{other}` is not the problem's model"
+                ))
+            }
+        }
+        let experiment = match Table::cell(row, "experimentId") {
+            "" => None,
+            id => Some(petab_id(id, &what)?),
+        };
+        let time = match Table::cell(row, "time") {
+            "inf" => f64::INFINITY,
+            text => number(text, &format!("{what}'s time"), false)?,
+        };
+        let value = number(
+            Table::cell(row, "measurement"),
+            &format!("{what}'s measurement"),
+            false,
+        )?;
+        if o.distribution.on_log_scale() && value <= 0.0 {
+            return Err(format!(
+                "{what}: the measurement {value} of {observable_id} is not positive, which its \
+                 {} noise requires",
+                o.distribution.name()
+            ));
+        }
+        out.push(Measurement {
+            observable,
+            experiment,
+            value,
+            time,
+            observable_overrides: overrides(
+                Table::cell(row, "observableParameters"),
+                o.observable_placeholders.len(),
+                &format!("{what}'s observableParameters"),
+                parameters,
+            )?,
+            noise_overrides: overrides(
+                Table::cell(row, "noiseParameters"),
+                o.noise_placeholders.len(),
+                &format!("{what}'s noiseParameters"),
+                parameters,
+            )?,
+        });
+    }
+    Ok(out)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Conditions and experiments.
+
+/// A condition's changes, by target, in file order.
+type Changes = Vec<(String, Ast)>;
+
+fn conditions(table: Option<&Table>) -> Result<BTreeMap<String, Changes>, String> {
+    let mut out: BTreeMap<String, Changes> = BTreeMap::new();
+    let Some(table) = table else {
+        return Ok(out);
+    };
+    for row in &table.rows {
+        let id = petab_id(Table::cell(row, "conditionId"), "condition table")?;
+        let target = petab_id(
+            Table::cell(row, "targetId"),
+            &format!("condition {id}'s targetId"),
+        )?;
+        let value = petab_math::parse(Table::cell(row, "targetValue"))
+            .map_err(|e| format!("condition {id}'s value for {target}: {e}"))?;
+        let changes = out.entry(id.clone()).or_default();
+        if changes.iter().any(|(t, _)| *t == target) {
+            return Err(format!("condition {id} sets {target} twice"));
+        }
+        changes.push((target, value));
+    }
+    Ok(out)
+}
+
+/// One period of an experiment: its start and the conditions applied there.
+#[derive(Debug, Clone)]
+struct Period {
+    start: f64,
+    conditions: Vec<String>,
+}
+
+fn experiments(
+    table: Option<&Table>,
+    conditions: &BTreeMap<String, Changes>,
+) -> Result<BTreeMap<String, Vec<Period>>, String> {
+    let mut out: BTreeMap<String, Vec<Period>> = BTreeMap::new();
+    let Some(table) = table else {
+        return Ok(out);
+    };
+    for row in &table.rows {
+        let id = petab_id(Table::cell(row, "experimentId"), "experiment table")?;
+        let what = format!("experiment {id}");
+        let start = number(Table::cell(row, "time"), &format!("{what}'s time"), true)?;
+        if start == f64::INFINITY {
+            return Err(format!("{what}: a period cannot start at inf"));
+        }
+        let condition = Table::cell(row, "conditionId");
+        if !condition.is_empty() && !conditions.contains_key(condition) {
+            return Err(format!(
+                "{what}: the condition `{condition}` is not declared"
+            ));
+        }
+        let periods = out.entry(id).or_default();
+        match periods.iter_mut().find(|p| p.start == start) {
+            Some(period) => {
+                if !condition.is_empty() {
+                    period.conditions.push(condition.to_string());
+                }
+            }
+            None => periods.push(Period {
+                start,
+                conditions: if condition.is_empty() {
+                    Vec::new()
+                } else {
+                    vec![condition.to_string()]
+                },
+            }),
+        }
+    }
+    for (id, periods) in out.iter_mut() {
+        periods.sort_by(|a, b| a.start.total_cmp(&b.start));
+        for period in periods.iter_mut() {
+            period.conditions.sort();
+            period.conditions.dedup();
+            let mut targets = BTreeSet::new();
+            for condition in &period.conditions {
+                for (target, _) in &conditions[condition] {
+                    if !targets.insert(target.clone()) {
+                        return Err(format!(
+                            "experiment {id}: two conditions applied at {} both set {target}, \
+                             which PEtab v2 forbids",
+                            period.start
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The id of a period's combined conditions.
+fn combined_id(conditions: &[String]) -> String {
+    if conditions.is_empty() {
+        "petab_model_values".into()
+    } else {
+        conditions.join("__")
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The SBML document: what it declares and where the import writes into it.
+
+struct Species {
+    compartment: String,
+    concentration: bool,
+}
+
+struct SbmlFacts {
+    species: BTreeMap<String, Species>,
+    /// Constant parameters and compartments, with their declared value or size.
+    constants: BTreeMap<String, Option<f64>>,
+    /// Parameters, species and compartments a rule sets: algebraic entities.
+    rule_targets: BTreeSet<String>,
+    /// Every id the document declares.
+    ids: BTreeSet<String>,
+    initial_assignments: BTreeMap<String, Range<usize>>,
+    lists: BTreeMap<&'static str, Range<usize>>,
+    first_model_child: usize,
+}
+
+fn sbml_facts(text: &str) -> Result<SbmlFacts, String> {
+    let document =
+        Document::parse(text).map_err(|e| format!("the SBML model does not parse: {e}"))?;
+    let model = document
+        .root_element()
+        .children()
+        .find(|n| n.is_element() && n.tag_name().name() == "model")
+        .ok_or_else(|| "the SBML document has no <model>".to_string())?;
+    if text[model.range()].starts_with("<sbml:") || text[model.range()].contains("</sbml:") {
+        return Err("a namespace-prefixed SBML document is not edited by the PEtab import".into());
+    }
+    let elements = |node: Node<'_, '_>, list: &str, item: &str| -> Vec<(String, Range<usize>)> {
+        node.children()
+            .filter(|n| n.is_element() && n.tag_name().name() == list)
+            .flat_map(|l| {
+                l.children()
+                    .filter(|n| n.is_element() && n.tag_name().name() == item)
+                    .map(|n| {
+                        (
+                            n.attribute("id")
+                                .or(n.attribute("variable"))
+                                .or(n.attribute("symbol"))
+                                .unwrap_or("")
+                                .to_string(),
+                            n.range(),
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    };
+    let item = |list: &str, name: &str| -> Vec<Node<'_, '_>> {
+        model
+            .children()
+            .filter(|n| n.is_element() && n.tag_name().name() == list)
+            .flat_map(|l| {
+                l.children()
+                    .filter(|n| n.is_element() && n.tag_name().name() == name)
+            })
+            .collect()
+    };
+    let value = |node: Node<'_, '_>, attribute: &str| -> Option<f64> {
+        node.attribute(attribute)
+            .and_then(|v| v.trim().parse().ok())
+    };
+    let mut species = BTreeMap::new();
+    for node in item("listOfSpecies", "species") {
+        let id = node.attribute("id").unwrap_or("").to_string();
+        species.insert(
+            id,
+            Species {
+                compartment: node.attribute("compartment").unwrap_or("").to_string(),
+                concentration: !matches!(
+                    node.attribute("hasOnlySubstanceUnits"),
+                    Some("true" | "1")
+                ),
+            },
+        );
+    }
+    let mut constants = BTreeMap::new();
+    for node in item("listOfParameters", "parameter") {
+        if node.attribute("constant") != Some("false") {
+            constants.insert(
+                node.attribute("id").unwrap_or("").to_string(),
+                value(node, "value"),
+            );
+        }
+    }
+    for node in item("listOfCompartments", "compartment") {
+        if node.attribute("constant") != Some("false") {
+            constants.insert(
+                node.attribute("id").unwrap_or("").to_string(),
+                value(node, "size"),
+            );
+        }
+    }
+    let mut rule_targets = BTreeSet::new();
+    for kind in ["assignmentRule", "rateRule", "algebraicRule"] {
+        for (target, _) in elements(model, "listOfRules", kind) {
+            rule_targets.insert(target);
+        }
+    }
+    let ids: BTreeSet<String> = document
+        .descendants()
+        .filter_map(|n| n.attribute("id").map(str::to_string))
+        .collect();
+    let initial_assignments = elements(model, "listOfInitialAssignments", "initialAssignment")
+        .into_iter()
+        .collect();
+    let mut lists = BTreeMap::new();
+    for list in [
+        "listOfParameters",
+        "listOfRules",
+        "listOfInitialAssignments",
+    ] {
+        if let Some(node) = model
+            .children()
+            .find(|n| n.is_element() && n.tag_name().name() == list)
+        {
+            lists.insert(list, node.range());
+        }
+    }
+    let first_model_child = model
+        .children()
+        .find(|n| n.is_element())
+        .map(|n| n.range().start)
+        .ok_or_else(|| "the SBML model is empty".to_string())?;
+    Ok(SbmlFacts {
+        species,
+        constants,
+        rule_targets,
+        ids,
+        initial_assignments,
+        lists,
+        first_model_child,
+    })
+}
+
+/// Writes the problem's declarations into the document: new elements at the end of each list (a
+/// list the document lacks is added before the model's first element), removed initial
+/// assignments taken out.
+fn edited_sbml(
+    text: &str,
+    facts: &SbmlFacts,
+    additions: &BTreeMap<&'static str, String>,
+    removed: &[Range<usize>],
+) -> String {
+    let mut edits: Vec<(Range<usize>, String)> =
+        removed.iter().map(|r| (r.clone(), String::new())).collect();
+    let mut prepend = String::new();
+    for (list, xml) in additions {
+        if xml.is_empty() {
+            continue;
+        }
+        match facts.lists.get(list) {
+            Some(range) if text[range.clone()].trim_end().ends_with("/>") => {
+                edits.push((range.clone(), format!("<{list}>{xml}</{list}>")));
+            }
+            Some(range) => {
+                let close = text[range.clone()]
+                    .rfind("</")
+                    .map(|i| range.start + i)
+                    .unwrap_or(range.end);
+                edits.push((close..close, xml.clone()));
+            }
+            None => prepend.push_str(&format!("<{list}>{xml}</{list}>")),
+        }
+    }
+    if !prepend.is_empty() {
+        edits.push((facts.first_model_child..facts.first_model_child, prepend));
+    }
+    edits.sort_by_key(|e| std::cmp::Reverse(e.0.start));
+    let mut out = text.to_string();
+    for (range, replacement) in edits {
+        out.replace_range(range, &replacement);
+    }
+    out
+}
+
+fn math_element(content: &str) -> String {
+    format!("<math xmlns=\"{MATHML_NS}\">{content}</math>")
+}
+
+// ---------------------------------------------------------------------------------------------
+// The package after the SBML import.
+
+fn walk_mut(value: &mut Value, visit: &mut dyn FnMut(&mut Map<String, Value>)) {
+    match value {
+        Value::Object(map) => {
+            visit(map);
+            for child in map.values_mut() {
+                walk_mut(child, visit);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                walk_mut(item, visit);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn reads_prediction(value: &Value) -> bool {
+    match value {
+        Value::Object(map) => {
+            map.get("op").and_then(Value::as_str) == Some("prediction")
+                || map.values().any(reads_prediction)
+        }
+        Value::Array(items) => items.iter().any(reads_prediction),
+        _ => false,
+    }
+}
+
+fn constant(value: f64) -> Value {
+    json!({"op": "constant", "value": value})
+}
+
+/// The PEtab noise distribution's negative log density of the record, `sigma` the noise formula.
+/// The Fisher weight is written where it is the prediction's information: `sigma` reads neither
+/// the prediction nor a structural parameter (`structural`), which a weight may not read.
+fn likelihood(
+    distribution: Distribution,
+    sigma: Value,
+    residuals: &[String],
+    structural: bool,
+) -> Value {
+    let y = json!({"op": "observation"});
+    let m = json!({"op": "prediction"});
+    let (y_scale, m_scale) = if distribution.on_log_scale() {
+        (
+            json!({"op": "log", "arg": y}),
+            json!({"op": "log", "arg": m}),
+        )
+    } else {
+        (y.clone(), m.clone())
+    };
+    let residual = json!({"op": "divide",
+        "numerator": {"op": "subtract", "left": y_scale, "right": m_scale},
+        "denominator": sigma.clone()});
+    let (normaliser, kernel) = match distribution {
+        Distribution::Normal | Distribution::LogNormal => (
+            0.5 * LN_2PI,
+            json!({"op": "multiply", "args": [constant(0.5), residual.clone(), residual]}),
+        ),
+        Distribution::Laplace | Distribution::LogLaplace => {
+            (LN_2, json!({"op": "abs", "arg": residual}))
+        }
+    };
+    let mut terms = vec![
+        constant(normaliser),
+        json!({"op": "log", "arg": sigma}),
+        kernel,
+    ];
+    if distribution.on_log_scale() {
+        terms.push(json!({"op": "log", "arg": y}));
+    }
+    let mut out = json!({
+        "kind": "custom",
+        "parameters": residuals,
+        "observed_nll": {"op": "add", "args": terms},
+        "support": "continuous"
+    });
+    if !reads_prediction(&sigma) && !structural {
+        // The Fisher information of the prediction: 1/sigma^2 on the linear scale, divided by
+        // the prediction squared on the log scale (normal and Laplace alike).
+        let variance = json!({"op": "pow", "base": sigma, "exponent": constant(2.0)});
+        let denominator = if distribution.on_log_scale() {
+            json!({"op": "multiply", "args": [variance, {"op": "pow", "base": m, "exponent": constant(2.0)}]})
+        } else {
+            variance
+        };
+        out["fisher_weight"] =
+            json!({"op": "divide", "numerator": constant(1.0), "denominator": denominator});
+    }
+    out
+}
+
+/// An estimated parameter's domain, its box on its chart (label, `[low, high]`) and the unit of
+/// an unbounded real coordinate.
+struct Estimation {
+    domain: Value,
+    bound: Option<(String, [f64; 2])>,
+    scale: Option<(String, f64)>,
+}
+
+fn estimation(id: &str, p: &Parameter, start: f64) -> Result<Estimation, String> {
+    let (lower, upper) = (p.lower, p.upper);
+    let interior = |what: &str| {
+        if start > lower && start < upper {
+            Ok(())
+        } else {
+            Err(format!(
+                "parameter {id}'s start {start} is not strictly inside its bounds [{lower}, \
+                 {upper}]: the {what} chart cannot hold a point on a bound"
+            ))
+        }
+    };
+    Ok(if lower > 0.0 {
+        interior("log")?;
+        if upper.is_finite() {
+            Estimation {
+                domain: json!("positive"),
+                bound: Some((
+                    format!("log_{id}"),
+                    [mantra_types::math::ln(lower), mantra_types::math::ln(upper)],
+                )),
+                scale: None,
+            }
+        } else {
+            Estimation {
+                domain: json!({"greater_than": {"lower": lower}}),
+                bound: None,
+                scale: None,
+            }
+        }
+    } else if lower == 0.0 && upper.is_infinite() {
+        interior("log")?;
+        Estimation {
+            domain: json!("positive"),
+            bound: None,
+            scale: None,
+        }
+    } else if lower.is_finite() && upper.is_finite() {
+        interior("identity")?;
+        Estimation {
+            domain: json!("real"),
+            bound: Some((id.to_string(), [lower, upper])),
+            scale: Some((id.to_string(), 1.0)),
+        }
+    } else if lower.is_finite() {
+        interior("shifted log")?;
+        Estimation {
+            domain: json!({"greater_than": {"lower": lower}}),
+            bound: None,
+            scale: None,
+        }
+    } else if upper.is_finite() {
+        interior("reflected log")?;
+        Estimation {
+            domain: json!({"less_than": {"upper": upper}}),
+            bound: None,
+            scale: None,
+        }
+    } else {
+        Estimation {
+            domain: json!("real"),
+            bound: None,
+            scale: Some((id.to_string(), 1.0)),
+        }
+    })
+}
+
+/// The start of an estimated parameter: its nominal value, its model value, or one the import
+/// declares inside its bounds.
+fn start_of(
+    id: &str,
+    p: &Parameter,
+    model: Option<f64>,
+    declared: &mut Vec<String>,
+) -> Result<f64, String> {
+    if let Some(v) = p.nominal.or(model) {
+        return Ok(v);
+    }
+    let start = if p.lower > 0.0 && p.upper.is_finite() {
+        (p.lower * p.upper).sqrt()
+    } else if p.lower.is_finite() && p.upper.is_finite() {
+        0.5 * (p.lower + p.upper)
+    } else {
+        return Err(format!(
+            "parameter {id} is estimated and has neither a nominalValue nor a model value to \
+             start from"
+        ));
+    };
+    declared.push(format!(
+        "start of {id}: {start} (the middle of its bounds on its chart; the problem gives none)"
+    ));
+    Ok(start)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The import.
+
+/// Reads the PEtab v2 problem `problem` (its YAML file).
+pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<PetabImport, String> {
+    let directory = problem
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let mut sources = Sources {
+        directory,
+        files: Vec::new(),
+    };
+    let yaml_bytes =
+        std::fs::read(problem).map_err(|e| format!("reading {}: {e}", problem.display()))?;
+    let yaml = String::from_utf8(yaml_bytes.clone())
+        .map_err(|_| "the problem file is not UTF-8".to_string())?;
+    sources.files.push((
+        problem
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        yaml_bytes,
+    ));
+    let version = format_version(&yaml)?;
+    let file: ProblemFile =
+        serde_norway::from_str(&yaml).map_err(|e| format!("the PEtab v2 problem file: {e}"))?;
+    let mut ledger = Ledger::default();
+    let mut declared = Vec::new();
+    ledger.add(
+        format!("PEtab format_version {version}"),
+        TranslationClass::Exact,
+        "the problem's declared format version",
+    );
+    for (name, extension) in &file.extensions {
+        if extension.required {
+            return Err(format!(
+                "the problem requires the PEtab extension `{name}`, which is not read"
+            ));
+        }
+        ledger.add(
+            format!("extension {name}"),
+            TranslationClass::Lossy,
+            "an extension the problem marks not required; it is not read",
+        );
+    }
+    if file.model_files.len() != 1 {
+        return Err(format!(
+            "the problem declares {} models; the import reads exactly one",
+            file.model_files.len()
+        ));
+    }
+    let (model_id, model_file) = file.model_files.iter().next().expect("one model");
+    if model_file.language != "sbml" {
+        return Err(format!(
+            "the model {model_id} is in `{}`; only `sbml` is read",
+            model_file.language
+        ));
+    }
+    let sbml_text = String::from_utf8(sources.read(&model_file.location)?)
+        .map_err(|_| format!("the model {} is not UTF-8", model_file.location))?;
+
+    // Tables.
+    let parameter_table = read_table(
+        &mut sources,
+        &file.parameter_files,
+        "parameter",
+        &["parameterId", "estimate"],
+        &[
+            "lowerBound",
+            "upperBound",
+            "nominalValue",
+            "priorDistribution",
+            "priorParameters",
+        ],
+        &mut ledger,
+    )?;
+    let observable_table = read_table(
+        &mut sources,
+        &file.observable_files,
+        "observable",
+        &["observableId", "observableFormula", "noiseFormula"],
+        &[
+            "noiseDistribution",
+            "observablePlaceholders",
+            "noisePlaceholders",
+        ],
+        &mut ledger,
+    )?;
+    let measurement_table = read_table(
+        &mut sources,
+        &file.measurement_files,
+        "measurement",
+        &["observableId", "experimentId", "measurement", "time"],
+        &["observableParameters", "noiseParameters", "modelId"],
+        &mut ledger,
+    )?;
+    let condition_table = if file.condition_files.is_empty() {
+        None
+    } else {
+        Some(read_table(
+            &mut sources,
+            &file.condition_files,
+            "condition",
+            &["conditionId", "targetId", "targetValue"],
+            &[],
+            &mut ledger,
+        )?)
+    };
+    let experiment_table = if file.experiment_files.is_empty() {
+        None
+    } else {
+        Some(read_table(
+            &mut sources,
+            &file.experiment_files,
+            "experiment",
+            &["experimentId", "time", "conditionId"],
+            &[],
+            &mut ledger,
+        )?)
+    };
+    if !file.mapping_files.is_empty() {
+        let mapping = read_table(
+            &mut sources,
+            &file.mapping_files,
+            "mapping",
+            &["petabEntityId", "modelEntityId"],
+            &[],
+            &mut ledger,
+        )?;
+        for row in &mapping.rows {
+            let petab = Table::cell(row, "petabEntityId");
+            let model = Table::cell(row, "modelEntityId");
+            if !model.is_empty() && model != petab {
+                return Err(format!(
+                    "the mapping table aliases `{model}` as `{petab}`; aliases (a model entity \
+                     with no PEtab identifier, such as an SBML local parameter) are not read"
+                ));
+            }
+        }
+        if !mapping.rows.is_empty() {
+            ledger.add(
+                format!("{} table", mapping.name),
+                TranslationClass::Lossy,
+                "annotation rows only; they are not carried",
+            );
+        }
+    }
+
+    let parameters = parameters(&parameter_table, &mut ledger)?;
+    let observables = observables(&observable_table)?;
+    let measured = measurements(&measurement_table, &observables, &parameters, model_id)?;
+    let conditions = conditions(condition_table.as_ref())?;
+    let mut experiments = experiments(experiment_table.as_ref(), &conditions)?;
+    for m in &measured {
+        if let Some(e) = &m.experiment {
+            if !experiments.contains_key(e) {
+                return Err(format!(
+                    "a measurement names the experiment `{e}`, which is not declared"
+                ));
+            }
+        }
+    }
+    const MODEL_AS_IS: &str = "petab_model";
+    if measured.iter().any(|m| m.experiment.is_none()) {
+        if experiments.contains_key(MODEL_AS_IS) {
+            return Err(format!(
+                "the experiment id `{MODEL_AS_IS}` is the import's name for measurements with no \
+                 experiment; rename it"
+            ));
+        }
+        experiments.insert(
+            MODEL_AS_IS.into(),
+            vec![Period {
+                start: 0.0,
+                conditions: Vec::new(),
+            }],
+        );
+    }
+
+    // The model's symbols and each target's kind.
+    let facts = sbml_facts(&sbml_text)?;
+    let is_model_symbol = |s: &str| facts.ids.contains(s);
+    let mut covariate_targets: BTreeSet<String> = BTreeSet::new();
+    let mut state_targets: BTreeSet<String> = BTreeSet::new();
+    for (condition, changes) in &conditions {
+        for (target, value) in changes {
+            let what = format!("condition {condition}'s target {target}");
+            if parameters.contains_key(target) {
+                return Err(format!(
+                    "{what} is listed in the parameter table, which PEtab v2 forbids"
+                ));
+            }
+            if facts.rule_targets.contains(target) {
+                return Err(format!(
+                    "{what} is set by a rule of the model: an algebraic entity cannot be changed"
+                ));
+            }
+            if value.symbol_set().contains("time") {
+                return Err(format!(
+                    "{what}'s value reads `time`, which is not read in a target value"
+                ));
+            }
+            if facts.species.contains_key(target) {
+                state_targets.insert(target.clone());
+            } else if facts.constants.contains_key(target) {
+                if facts.initial_assignments.contains_key(target) {
+                    return Err(format!(
+                        "{what} has an initial assignment in the model, which is not read as a \
+                         condition's covariate"
+                    ));
+                }
+                covariate_targets.insert(target.clone());
+            } else {
+                return Err(format!(
+                    "{what} is neither a species nor a constant parameter or compartment of the \
+                     model"
+                ));
+            }
+        }
+    }
+
+    // The value of a covariate target under a set of conditions.
+    let default_of = |target: &str| -> Result<f64, String> {
+        facts.constants[target].ok_or_else(|| {
+            format!(
+                "the model gives {target} no value, so a condition that does not set it has none"
+            )
+        })
+    };
+    let fold = |value: &Ast, what: &str| -> Result<f64, String> {
+        petab_math::evaluate(value, &|symbol| match parameters.get(symbol) {
+            Some(p) if !p.estimate => Ok(p.nominal.expect("a held parameter has a nominal value")),
+            Some(_) => Err(format!(
+                "{what} reads the estimated parameter {symbol}; a covariate's value is a number"
+            )),
+            None => facts
+                .constants
+                .get(symbol)
+                .copied()
+                .flatten()
+                .filter(|_| !covariate_targets.contains(symbol))
+                .ok_or_else(|| format!("{what} reads {symbol}, which has no constant value")),
+        })
+    };
+    let covariates_under = |period: &[String]| -> Result<BTreeMap<String, f64>, String> {
+        let mut values = BTreeMap::new();
+        for target in &covariate_targets {
+            values.insert(target.clone(), default_of(target)?);
+        }
+        for condition in period {
+            for (target, value) in &conditions[condition] {
+                if covariate_targets.contains(target) {
+                    let v = fold(
+                        value,
+                        &format!("condition {condition}'s value for {target}"),
+                    )?;
+                    values.insert(target.clone(), v);
+                }
+            }
+        }
+        Ok(values)
+    };
+
+    // Endpoints: one per observable and distinct set of placeholder overrides.
+    struct Endpoint {
+        id: String,
+        observable: usize,
+        formula: Ast,
+        noise: Ast,
+        /// Noise placeholders carried as record values: `(placeholder, record value id)`.
+        record_values: Vec<(String, String)>,
+    }
+    let mut endpoints: Vec<Endpoint> = Vec::new();
+    let mut endpoint_of_row: Vec<usize> = vec![usize::MAX; measured.len()];
+    for (index, observable) in observables.iter().enumerate() {
+        let rows: Vec<usize> = (0..measured.len())
+            .filter(|&r| measured[r].observable == index)
+            .collect();
+        let numeric_noise = !observable.noise_placeholders.is_empty()
+            && rows.iter().all(|&r| {
+                measured[r]
+                    .noise_overrides
+                    .iter()
+                    .all(|o| matches!(o, Override::Number(_)))
+            });
+        let record_values: Vec<(String, String)> = if numeric_noise {
+            observable
+                .noise_placeholders
+                .iter()
+                .map(|p| (p.clone(), format!("petab_noise_{p}")))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let mut variants: Vec<(Vec<String>, Vec<Override>, Vec<Override>)> = Vec::new();
+        let mut variant_of_row = BTreeMap::new();
+        for &r in &rows {
+            let m = &measured[r];
+            let mut key: Vec<String> = m.observable_overrides.iter().map(Override::key).collect();
+            key.push("|".into());
+            if !numeric_noise {
+                key.extend(m.noise_overrides.iter().map(Override::key));
+            }
+            let at = match variants.iter().position(|(k, ..)| *k == key) {
+                Some(at) => at,
+                None => {
+                    variants.push((
+                        key,
+                        m.observable_overrides.clone(),
+                        if numeric_noise {
+                            Vec::new()
+                        } else {
+                            m.noise_overrides.clone()
+                        },
+                    ));
+                    variants.len() - 1
+                }
+            };
+            variant_of_row.insert(r, at);
+        }
+        if rows.is_empty() {
+            if observable.observable_placeholders.is_empty()
+                && observable.noise_placeholders.is_empty()
+            {
+                variants.push((Vec::new(), Vec::new(), Vec::new()));
+            } else {
+                ledger.add(
+                    format!("observable {}", observable.id),
+                    TranslationClass::Lossy,
+                    "no measurement gives its placeholders values; it is not imported",
+                );
+                continue;
+            }
+        }
+        let split = variants.len() > 1;
+        if split {
+            ledger.add(
+                format!("observable {}", observable.id),
+                TranslationClass::EquivalentRewrite,
+                format!(
+                    "its measurements give {} distinct sets of placeholder values; each is an \
+                     endpoint `{}__<k>` with the values written into its formulas",
+                    variants.len(),
+                    observable.id
+                ),
+            );
+        }
+        for (k, (_, observable_values, noise_values)) in variants.iter().enumerate() {
+            let id = if split {
+                format!("{}__{}", observable.id, k + 1)
+            } else {
+                observable.id.clone()
+            };
+            let substitute_observable = |s: &str| {
+                observable
+                    .observable_placeholders
+                    .iter()
+                    .position(|p| p == s)
+                    .map(|i| observable_values[i].ast())
+            };
+            let substitute_noise = |s: &str| {
+                observable
+                    .noise_placeholders
+                    .iter()
+                    .position(|p| p == s)
+                    .and_then(|i| noise_values.get(i).map(Override::ast))
+            };
+            endpoints.push(Endpoint {
+                id,
+                observable: index,
+                formula: observable.formula.substitute(&substitute_observable),
+                noise: observable.noise.substitute(&substitute_noise),
+                record_values: record_values.clone(),
+            });
+            let endpoint = endpoints.len() - 1;
+            for (&r, &v) in &variant_of_row {
+                if v == k {
+                    endpoint_of_row[r] = endpoint;
+                }
+            }
+        }
+    }
+    let endpoint_ids: BTreeSet<&str> = endpoints.iter().map(|e| e.id.as_str()).collect();
+    if endpoint_ids.len() != endpoints.len() {
+        return Err("two endpoints share an id: rename the observables".into());
+    }
+
+    // Which parameter-table entries the model side reads and which the noise reads.
+    let mut model_side: BTreeSet<String> = BTreeSet::new();
+    for endpoint in &endpoints {
+        for symbol in endpoint.formula.symbol_set() {
+            if symbol == "time" || is_model_symbol(&symbol) {
+                continue;
+            }
+            if parameters.contains_key(&symbol) {
+                model_side.insert(symbol);
+            } else {
+                return Err(format!(
+                    "observable {}'s formula reads `{symbol}`, which neither the model nor the \
+                     parameter table declares",
+                    observables[endpoint.observable].id
+                ));
+            }
+        }
+    }
+    for changes in conditions.values() {
+        for (target, value) in changes {
+            if !state_targets.contains(target) {
+                continue;
+            }
+            for symbol in value.symbol_set() {
+                if facts.species.contains_key(&symbol) {
+                    return Err(format!(
+                        "the target value of {target} reads the species {symbol}: a value that \
+                         reads the state is not read"
+                    ));
+                }
+                if !is_model_symbol(&symbol) {
+                    if parameters.contains_key(&symbol) {
+                        model_side.insert(symbol);
+                    } else {
+                        return Err(format!(
+                            "the target value of {target} reads `{symbol}`, which neither the \
+                             model nor the parameter table declares"
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    let mut residuals: BTreeSet<String> = BTreeSet::new();
+    let mut noise_expressions: Vec<Value> = Vec::new();
+    for endpoint in &endpoints {
+        let observable = &observables[endpoint.observable];
+        let resolve = |symbol: &str| -> Result<Value, String> {
+            if symbol == observable.id {
+                return Ok(json!({"op": "prediction"}));
+            }
+            if let Some((_, rv)) = endpoint.record_values.iter().find(|(p, _)| p == symbol) {
+                return Ok(json!({"op": "record_value", "id": rv}));
+            }
+            if model_side.contains(symbol) || is_model_symbol(symbol) {
+                return Err(format!(
+                    "`{symbol}` is a model symbol; a noise formula reads only the observable, \
+                     noise parameters and numbers"
+                ));
+            }
+            if parameters.contains_key(symbol) {
+                return Ok(json!({"op": "fixed", "id": symbol}));
+            }
+            Err(format!("`{symbol}` is declared by no table"))
+        };
+        let expression = petab_math::expression(&endpoint.noise, &resolve)
+            .map_err(|e| format!("observable {}'s noise formula: {e}", observable.id))?;
+        for symbol in endpoint.noise.symbol_set() {
+            if parameters.contains_key(&symbol) && !model_side.contains(&symbol) {
+                residuals.insert(symbol);
+            }
+        }
+        noise_expressions.push(expression);
+    }
+    // A noise parameter several endpoints read is a structural parameter their likelihoods read
+    // through `fixed` (a residual parameter belongs to one endpoint).
+    let shared: BTreeSet<String> = residuals
+        .iter()
+        .filter(|id| {
+            endpoints
+                .iter()
+                .filter(|e| e.noise.symbol_set().contains(*id))
+                .count()
+                > 1
+        })
+        .cloned()
+        .collect();
+    if !shared.is_empty() {
+        ledger.add(
+            "shared noise parameters",
+            TranslationClass::EquivalentRewrite,
+            format!(
+                "{} read by several endpoints' noise: structural parameters the likelihoods read                  through `fixed`, since a residual parameter belongs to one endpoint",
+                shared.iter().cloned().collect::<Vec<_>>().join(", ")
+            ),
+        );
+    }
+    for id in parameters.keys() {
+        if !is_model_symbol(id) && !model_side.contains(id) && !residuals.contains(id) {
+            return Err(format!(
+                "parameter {id} is neither a model parameter nor read by the problem's tables"
+            ));
+        }
+        if facts.species.contains_key(id) || facts.rule_targets.contains(id) {
+            return Err(format!(
+                "parameter {id} is a species or set by a rule, not a constant parameter"
+            ));
+        }
+    }
+
+    // Experiments: periods to protocol experiments.
+    let mut protocol_conditions: BTreeMap<String, BTreeMap<String, f64>> = BTreeMap::new();
+    let mut assignments: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+    let mut state_values: BTreeMap<String, (String, String)> = BTreeMap::new();
+    let mut protocol_experiments = Vec::new();
+    let mut row_times: Vec<f64> = vec![f64::NAN; measured.len()];
+    let mut row_orders: Vec<Option<i32>> = vec![None; measured.len()];
+    let used_experiments: BTreeSet<&str> = measured
+        .iter()
+        .map(|m| m.experiment.as_deref().unwrap_or(MODEL_AS_IS))
+        .collect();
+    let state_assignment = |period: &Period,
+                            assignments: &mut BTreeMap<String, BTreeMap<String, String>>,
+                            state_values: &mut BTreeMap<String, (String, String)>|
+     -> Option<String> {
+        let mut values = BTreeMap::new();
+        for condition in &period.conditions {
+            for (target, _) in &conditions[condition] {
+                if state_targets.contains(target) {
+                    let parameter = format!("petab_{condition}__{target}");
+                    state_values.insert(parameter.clone(), (condition.clone(), target.clone()));
+                    values.insert(target.clone(), parameter);
+                }
+            }
+        }
+        if values.is_empty() {
+            return None;
+        }
+        let id = combined_id(&period.conditions);
+        assignments.insert(id.clone(), values);
+        Some(id)
+    };
+    for (id, periods) in &experiments {
+        if !used_experiments.contains(id.as_str()) {
+            ledger.add(
+                format!("experiment {id}"),
+                TranslationClass::Exact,
+                "no measurement names it; it is not imported",
+            );
+            continue;
+        }
+        let what = format!("experiment {id}");
+        if periods.iter().skip(1).any(|p| p.start == f64::NEG_INFINITY) {
+            return Err(format!("{what} has two periods at -inf"));
+        }
+        let pre = periods.first().filter(|p| p.start == f64::NEG_INFINITY);
+        let rest: Vec<&Period> = periods
+            .iter()
+            .filter(|p| p.start > f64::NEG_INFINITY)
+            .collect();
+        let (main, start) = match (pre, rest.first()) {
+            (_, Some(first)) => (*first, first.start),
+            (Some(pre), None) => (pre, 0.0),
+            (None, None) => return Err(format!("{what} has no period")),
+        };
+        let main_id = combined_id(&main.conditions);
+        let main_values = covariates_under(&main.conditions)?;
+        protocol_conditions.insert(main_id.clone(), main_values.clone());
+        let mut initial = json!({"policy": "declared"});
+        let mut interventions: Vec<Value> = Vec::new();
+        let mut action_order: BTreeMap<u64, i32> = BTreeMap::new();
+        if let Some(pre) = pre {
+            if pre
+                .conditions
+                .iter()
+                .any(|c| conditions[c].iter().any(|(t, _)| state_targets.contains(t)))
+            {
+                return Err(format!(
+                    "{what}'s pre-equilibration period sets a species: a state target before the \
+                     equilibration is not read (the equilibrium starts from the model's declared \
+                     state)"
+                ));
+            }
+            initial = json!({
+                "policy": "equilibrated", "method": "auto",
+                "residual_tolerance": request.residual_tolerance,
+                "absolute_floor": request.absolute_floor,
+                "max_iterations": request.max_iterations,
+            });
+            if !rest.is_empty() {
+                let pre_values = covariates_under(&pre.conditions)?;
+                if pre_values != main_values {
+                    let pre_id = combined_id(&pre.conditions);
+                    protocol_conditions.insert(pre_id.clone(), pre_values);
+                    initial["pre_condition"] = json!(pre_id);
+                }
+            }
+        }
+        let assignment_at_start = if rest.is_empty() {
+            None
+        } else {
+            state_assignment(main, &mut assignments, &mut state_values)
+        };
+        if start != 0.0 || assignment_at_start.is_some() {
+            interventions
+                .push(json!({"time": start, "order": 0, "action": {"kind": "state_start"}}));
+            action_order.insert(start.to_bits(), 0);
+        }
+        if let Some(assignment) = assignment_at_start {
+            interventions.push(json!({"time": start, "order": 1,
+                "action": {"kind": "reset", "assignment": assignment}}));
+            action_order.insert(start.to_bits(), 1);
+        }
+        for period in rest.iter().skip(1) {
+            let values = covariates_under(&period.conditions)?;
+            for (target, value) in &values {
+                let changed = period
+                    .conditions
+                    .iter()
+                    .any(|c| conditions[c].iter().any(|(t, _)| t == target));
+                if changed && *value != main_values[target] {
+                    return Err(format!(
+                        "{what}'s period at {} changes {target} from {} to {value}: a QSP \
+                         condition is one set of covariate values, so a later change of a \
+                         parameter is not read",
+                        period.start, main_values[target]
+                    ));
+                }
+            }
+            if let Some(assignment) = state_assignment(period, &mut assignments, &mut state_values)
+            {
+                interventions.push(json!({"time": period.start, "order": 0,
+                    "action": {"kind": "reset", "assignment": assignment}}));
+                action_order.insert(period.start.to_bits(), 0);
+            }
+        }
+        // Rows and outputs.
+        let mut outputs: BTreeMap<String, BTreeSet<u64>> = BTreeMap::new();
+        for (r, m) in measured.iter().enumerate() {
+            if m.experiment.as_deref().unwrap_or(MODEL_AS_IS) != id {
+                continue;
+            }
+            let time = if m.time.is_infinite() {
+                if pre.is_some() && rest.is_empty() {
+                    start
+                } else {
+                    return Err(format!(
+                        "{what}: a steady-state measurement (time inf) needs the experiment's \
+                         last period at -inf; a steady state after later periods is not read"
+                    ));
+                }
+            } else {
+                m.time
+            };
+            if time < start {
+                return Err(format!(
+                    "{what}: a measurement at {time} precedes the experiment's start at {start}"
+                ));
+            }
+            row_times[r] = time;
+            // A record at an action's time follows it, each record with an order of its own.
+            if let Some(last) = action_order.get_mut(&time.to_bits()) {
+                *last += 1;
+                row_orders[r] = Some(*last);
+            }
+            outputs
+                .entry(endpoints[endpoint_of_row[r]].id.clone())
+                .or_default()
+                .insert(time.to_bits());
+        }
+        let outputs: Vec<Value> = outputs
+            .into_iter()
+            .map(|(endpoint, times)| {
+                let mut times: Vec<f64> = times.into_iter().map(f64::from_bits).collect();
+                times.sort_by(f64::total_cmp);
+                json!({"endpoint": endpoint, "times": times})
+            })
+            .collect();
+        let mut experiment = json!({
+            "id": id, "condition": main_id, "split": "calibration",
+            "initial_state": initial, "outputs": outputs,
+        });
+        if !interventions.is_empty() {
+            experiment["interventions"] = Value::Array(interventions);
+        }
+        protocol_experiments.push(experiment);
+    }
+    if !conditions.is_empty() {
+        ledger.add(
+            "condition and experiment tables",
+            TranslationClass::EquivalentRewrite,
+            format!(
+                "{} parameter target(s) as covariates set by the protocol's conditions; {} \
+                 species target(s) as declared state assignments applied by a reset at their \
+                 period's start; a period at -inf as an equilibrated start (`auto`), its own \
+                 condition the pre-condition where its values differ",
+                covariate_targets.len(),
+                state_targets.len()
+            ),
+        );
+    }
+
+    // Write the problem's model-side declarations into the SBML document.
+    let mut additions: BTreeMap<&'static str, String> = BTreeMap::new();
+    let mut new_ids: BTreeSet<String> = BTreeSet::new();
+    let mut claim = |id: &str| -> Result<(), String> {
+        if facts.ids.contains(id) || !new_ids.insert(id.to_string()) {
+            return Err(format!(
+                "the import's id `{id}` is already used in the model; rename the model's"
+            ));
+        }
+        Ok(())
+    };
+    let mut parameters_xml = String::new();
+    let mut rules_xml = String::new();
+    let mut initial_xml = String::new();
+    let mut starts: BTreeMap<String, f64> = BTreeMap::new();
+    for (id, p) in &parameters {
+        let model_value = facts.constants.get(id).copied().flatten();
+        let value = if p.estimate {
+            start_of(id, p, model_value, &mut declared)?
+        } else {
+            p.nominal.expect("held parameters have a nominal value")
+        };
+        starts.insert(id.clone(), value);
+    }
+    for id in &model_side {
+        claim(id)?;
+        parameters_xml.push_str(&format!(
+            "<parameter id=\"{id}\" value=\"{:?}\" constant=\"true\"/>",
+            starts[id]
+        ));
+    }
+    for endpoint in &endpoints {
+        let id = format!("petab_obs_{}", endpoint.id);
+        claim(&id)?;
+        parameters_xml.push_str(&format!("<parameter id=\"{id}\" constant=\"false\"/>"));
+        let math = petab_math::mathml(&endpoint.formula).map_err(|e| {
+            format!(
+                "observable {}'s formula: {e}",
+                observables[endpoint.observable].id
+            )
+        })?;
+        rules_xml.push_str(&format!(
+            "<assignmentRule variable=\"{id}\">{}</assignmentRule>",
+            math_element(&math)
+        ));
+    }
+    for (parameter, (condition, target)) in &state_values {
+        claim(parameter)?;
+        let value = &conditions[condition]
+            .iter()
+            .find(|(t, _)| t == target)
+            .expect("a recorded target")
+            .1;
+        let mut math = petab_math::mathml(value)
+            .map_err(|e| format!("condition {condition}'s value for {target}: {e}"))?;
+        let species = &facts.species[target];
+        if species.concentration {
+            math = format!(
+                "<apply><times/>{math}<ci>{}</ci></apply>",
+                species.compartment
+            );
+        }
+        parameters_xml.push_str(&format!(
+            "<parameter id=\"{parameter}\" constant=\"true\"/>"
+        ));
+        initial_xml.push_str(&format!(
+            "<initialAssignment symbol=\"{parameter}\">{}</initialAssignment>",
+            math_element(&math)
+        ));
+    }
+    additions.insert("listOfParameters", parameters_xml);
+    additions.insert("listOfRules", rules_xml);
+    additions.insert("listOfInitialAssignments", initial_xml);
+    let mut removed = Vec::new();
+    for id in parameters.keys().chain(covariate_targets.iter()) {
+        if let Some(range) = facts.initial_assignments.get(id) {
+            if facts.constants.get(id).copied().flatten().is_none() {
+                return Err(format!(
+                    "{id} is set by an initial assignment the problem replaces and has no value \
+                     of its own in the model"
+                ));
+            }
+            removed.push(range.clone());
+            ledger.add(
+                format!("initial assignment of {id}"),
+                TranslationClass::Exact,
+                "replaced by the problem's value, as PEtab's pre-initialization does",
+            );
+        }
+    }
+    let edited = edited_sbml(&sbml_text, &facts, &additions, &removed);
+    let sbml = import_sbml(
+        &edited,
+        &SbmlImportRequest {
+            observe: endpoints
+                .iter()
+                .map(|e| format!("petab_obs_{}", e.id))
+                .collect(),
+            time_unit: request.time_unit.clone(),
+            dose_compartment: None,
+            // Its lossy entries join the certificate and are refused below with the rest.
+            allow_lossy: true,
+        },
+    )
+    .map_err(|e| format!("the SBML model {}: {e}", model_file.location))?;
+    for entry in &sbml.certificate.entries {
+        ledger.entries.push(TranslationEntry {
+            construct: format!("SBML: {}", entry.construct),
+            class: entry.class,
+            explanation: entry.explanation.clone(),
+        });
+    }
+    let time_unit = sbml.time_unit.clone().ok_or_else(|| {
+        "the model's time has no unit: give the time unit (the problem's times are in it)"
+            .to_string()
+    })?;
+    for line in &sbml.declared {
+        if !line.starts_with("endpoint ") {
+            declared.push(line.clone());
+        }
+    }
+
+    // The package: endpoints, residuals, covariates, assignments, values and domains.
+    let mut package = sbml.package;
+    let model = &mut package["scientific_model"];
+    let mut sd_parameters = BTreeSet::new();
+    let mut new_endpoints = Vec::new();
+    for (endpoint, noise) in endpoints.iter().zip(&noise_expressions) {
+        let source = format!("petab_obs_{}", endpoint.id);
+        let mut imported = model["endpoints"]
+            .as_array()
+            .and_then(|all| all.iter().find(|e| e["id"] == source.as_str()))
+            .cloned()
+            .ok_or_else(|| format!("the SBML import wrote no endpoint {source}"))?;
+        if let Some(sd) = imported["likelihood"]["sigma_add"].as_str() {
+            sd_parameters.insert(sd.to_string());
+        }
+        let symbols = endpoint.noise.symbol_set();
+        let reads: Vec<String> = symbols
+            .iter()
+            .filter(|s| residuals.contains(*s) && !shared.contains(*s))
+            .cloned()
+            .collect();
+        let reads_shared = symbols.iter().any(|s| shared.contains(s));
+        imported["id"] = json!(endpoint.id);
+        imported["likelihood"] = likelihood(
+            observables[endpoint.observable].distribution,
+            noise.clone(),
+            &reads,
+            reads_shared,
+        );
+        new_endpoints.push(imported);
+    }
+    model["endpoints"] = Value::Array(new_endpoints);
+    let parameter_list = model["parameters"]
+        .as_array_mut()
+        .ok_or("the imported package has no parameters")?;
+    let mut covariate_units = BTreeMap::new();
+    parameter_list.retain(|p| {
+        let id = p["id"].as_str().unwrap_or("");
+        if covariate_targets.contains(id) {
+            covariate_units.insert(
+                id.to_string(),
+                p["unit"]["symbol"].as_str().unwrap_or("1").to_string(),
+            );
+            return false;
+        }
+        !sd_parameters.contains(id)
+    });
+    for id in &residuals {
+        let role = if shared.contains(id) {
+            "structural"
+        } else {
+            "residual"
+        };
+        parameter_list.push(
+            json!({"id": id, "value": starts[id], "unit": {"symbol": "1"},
+                                   "domain": "positive", "role": role}),
+        );
+    }
+    let mut bounds = Vec::new();
+    let mut scales = Vec::new();
+    let mut estimated = BTreeSet::new();
+    for entry in parameter_list.iter_mut() {
+        let id = entry["id"].as_str().unwrap_or("").to_string();
+        let Some(p) = parameters.get(&id) else {
+            continue;
+        };
+        entry["value"] = json!(starts[&id]);
+        if p.estimate {
+            let e = estimation(&id, p, starts[&id])?;
+            entry["domain"] = e.domain;
+            if let Some((label, scale)) = &e.scale {
+                declared.push(format!(
+                    "the unit of the real coordinate {label}: {scale}, the parameter's own scale \
+                     (the conventional trust region steps a coordinate with no unit of its own \
+                     in a declared one)"
+                ));
+            }
+            match (e.bound, e.scale) {
+                (Some((label, range)), scale) => {
+                    let mut entry = json!({"label": label, "range": {"absolute": range}});
+                    if let Some((_, scale)) = scale {
+                        entry["scale"] = json!(scale);
+                    }
+                    bounds.push(entry);
+                }
+                (None, Some((label, scale))) => {
+                    scales.push(json!({"label": label, "scale": scale}));
+                }
+                (None, None) => {}
+            }
+            estimated.insert(id);
+        } else if entry["role"] == "residual" {
+            entry["domain"] = json!("positive");
+        }
+    }
+    let held: Vec<Value> = parameter_list
+        .iter()
+        .filter_map(|p| p["id"].as_str())
+        .filter(|id| !estimated.contains(*id))
+        .map(|id| json!({"kind": "parameter", "id": id}))
+        .collect();
+    walk_mut(model, &mut |node| {
+        if node.get("op").and_then(Value::as_str) == Some("fixed")
+            && node
+                .get("id")
+                .and_then(Value::as_str)
+                .is_some_and(|id| covariate_targets.contains(id))
+        {
+            node.insert("op".into(), json!("covariate"));
+        }
+    });
+    if !assignments.is_empty() {
+        let list: Vec<Value> = assignments
+            .iter()
+            .map(|(id, values)| {
+                let values: Map<String, Value> = values
+                    .iter()
+                    .map(|(state, parameter)| {
+                        (
+                            state.clone(),
+                            json!({"source": "individual", "id": parameter}),
+                        )
+                    })
+                    .collect();
+                json!({"id": id, "values": values})
+            })
+            .collect();
+        let component = model["components"]
+            .get_mut(0)
+            .ok_or("the imported package has no component")?;
+        component["assignments"] = Value::Array(list);
+    }
+
+    // The protocol, measurements and request.
+    let protocol_id = file.id.clone().unwrap_or_else(|| {
+        problem
+            .file_stem()
+            .map(|s| {
+                s.to_string_lossy().replace(
+                    |c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '-',
+                    "_",
+                )
+            })
+            .unwrap_or_else(|| "petab".into())
+    });
+    declared.push(format!(
+        "context of use: \"Reproduce the PEtab problem {protocol_id}\", the observables as its \
+         intended outputs (provenance, never a claim of credibility)"
+    ));
+    if protocol_experiments
+        .iter()
+        .any(|e| e["initial_state"]["policy"] == "equilibrated")
+    {
+        declared.push(format!(
+            "equilibration of each -inf period: auto, residual tolerance {:e}, absolute floor \
+             {:e}, at most {} steps (PEtab prescribes no criterion)",
+            request.residual_tolerance, request.absolute_floor, request.max_iterations
+        ));
+    }
+    let covariates: Vec<Value> = covariate_targets
+        .iter()
+        .map(|id| {
+            json!({"id": id, "value": {"type": "numeric", "unit": covariate_units.get(id).cloned().unwrap_or_else(|| "1".into())},
+                   "missingness": {"policy": "forbidden"}})
+        })
+        .collect();
+    let condition_list: Vec<Value> = protocol_conditions
+        .iter()
+        .map(|(id, values)| json!({"id": id, "values": values}))
+        .collect();
+    let protocol_value = json!({
+        "schema_version": mantra_qsp::PROTOCOL_SCHEMA,
+        "id": protocol_id,
+        "context_of_use": {
+            "question": format!("Reproduce the PEtab problem {protocol_id}"),
+            "intended_outputs": observables.iter().map(|o| o.id.clone()).collect::<Vec<_>>(),
+        },
+        "units": {"time": time_unit, "amount": "1", "concentration": "1"},
+        "covariates": covariates,
+        "conditions": condition_list,
+        "experiments": protocol_experiments,
+    });
+    let mut record_value_declarations = Vec::new();
+    for endpoint in &endpoints {
+        for (_, rv) in &endpoint.record_values {
+            match record_value_declarations
+                .iter_mut()
+                .find(|d: &&mut Value| d["id"] == rv.as_str())
+            {
+                Some(d) => d["endpoints"]
+                    .as_array_mut()
+                    .expect("array")
+                    .push(json!(endpoint.id)),
+                None => record_value_declarations.push(json!({
+                    "id": rv, "value": {"type": "numeric", "unit": "1"},
+                    "missingness": {"policy": "forbidden"}, "endpoints": [endpoint.id]})),
+            }
+        }
+    }
+    let mut rows = Vec::new();
+    for (r, m) in measured.iter().enumerate() {
+        let endpoint = &endpoints[endpoint_of_row[r]];
+        let mut row = json!({
+            "experiment": m.experiment.as_deref().unwrap_or(MODEL_AS_IS),
+            "endpoint": endpoint.id,
+            "time": row_times[r],
+            "record": {"kind": "observation", "value": m.value},
+        });
+        if let Some(order) = row_orders[r] {
+            row["order"] = json!(order);
+        }
+        if !endpoint.record_values.is_empty() {
+            let observable = &observables[endpoint.observable];
+            let mut values = Map::new();
+            for (placeholder, rv) in &endpoint.record_values {
+                let i = observable
+                    .noise_placeholders
+                    .iter()
+                    .position(|p| p == placeholder)
+                    .expect("a placeholder");
+                let Override::Number(v) = m.noise_overrides[i] else {
+                    unreachable!("record values are numeric overrides")
+                };
+                values.insert(
+                    rv.clone(),
+                    serde_json::to_value(RecordValue::Number(v)).map_err(|e| e.to_string())?,
+                );
+            }
+            row["record_values"] = Value::Object(values);
+        }
+        rows.push(row);
+    }
+    let mut measurements_value = json!({
+        "schema_version": mantra_qsp::MEASUREMENTS_SCHEMA,
+        "protocol": protocol_id,
+        "rows": rows,
+    });
+    if !record_value_declarations.is_empty() {
+        measurements_value["record_values"] = Value::Array(record_value_declarations);
+    }
+    let mut request_value = json!({
+        "schema_version": mantra_qsp::CALIBRATION_REQUEST_SCHEMA,
+        "objective": {"kind": "deterministic_mechanistic_likelihood"},
+        "dependence": "independent_records",
+        "failure_policy": "refuse_trial",
+        "optimizer": "rtr",
+    });
+    if !held.is_empty() {
+        request_value["held"] = json!({
+            "schema_version": mantra_model::held::HELD_PARAMETER_REQUEST_SCHEMA,
+            "held": held,
+        });
+    }
+    if !bounds.is_empty() {
+        let mut step = json!({"kind": "conventional", "bounds": bounds});
+        if !scales.is_empty() {
+            step["scales"] = Value::Array(scales);
+        }
+        request_value["trust_region_step"] = step;
+    }
+    ledger.add(
+        "parameter table",
+        TranslationClass::EquivalentRewrite,
+        format!(
+            "{} estimated parameter(s) on their bounds' charts, the bounded ones boxed by the \
+             conventional trust region (`rtr`); every other parameter held at its value",
+            estimated.len()
+        ),
+    );
+    ledger.add(
+        "observable table",
+        TranslationClass::Exact,
+        "each noise distribution's full negative log density (PEtab's L_ML terms), its noise \
+         formula as written",
+    );
+
+    let protocol: QspProtocol = serde_json::from_value(protocol_value)
+        .map_err(|e| format!("the imported protocol does not read: {e}"))?;
+    let measurements: QspMeasurements = serde_json::from_value(measurements_value)
+        .map_err(|e| format!("the imported measurements do not read: {e}"))?;
+    let calibration: QspCalibrationRequest = serde_json::from_value(request_value)
+        .map_err(|e| format!("the imported request does not read: {e}"))?;
+    let lossy: Vec<&str> = ledger
+        .entries
+        .iter()
+        .filter(|e| matches!(e.class, TranslationClass::Lossy))
+        .map(|e| e.construct.as_str())
+        .collect();
+    if !lossy.is_empty() && !request.allow_lossy {
+        return Err(format!(
+            "the import is lossy ({}); accept it with allow_lossy",
+            lossy.join("; ")
+        ));
+    }
+    let destination_hash = format!(
+        "sha256:{:x}",
+        Sha256::digest(serde_json::to_vec(&package).map_err(|e| e.to_string())?)
+    );
+    Ok(PetabImport {
+        package,
+        protocol,
+        measurements,
+        request: calibration,
+        certificate: TranslationCertificate {
+            adapter: PETAB_ADAPTER.into(),
+            adapter_version: env!("CARGO_PKG_VERSION").into(),
+            source_hash: sources.hash(),
+            destination_hash: Some(destination_hash),
+            entries: ledger.entries,
+            lossy_approved: request.allow_lossy,
+        },
+        declared,
+        format_version: version,
+    })
+}

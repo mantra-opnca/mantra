@@ -350,6 +350,8 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("project add-data", "source", "csv"),
     // An SBML document (issue #329), read by the importer and never a registered contract.
     ("exchange sbml-import", "sbml", "sbml"),
+    // A PEtab v2 problem file (issue #329): YAML naming its tables and model.
+    ("exchange petab-import", "problem", "petab_problem"),
     // A batch of `mantra model` operations: that command's own file, never a contract here.
     ("*", "to_batch", "model_operations"),
     // The document service's own subjects: any registered contract.
