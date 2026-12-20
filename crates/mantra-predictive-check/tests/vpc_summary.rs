@@ -342,9 +342,10 @@ fn a_record_censored_above_sits_above_every_value_on_both_sides() {
     assert_eq!(sim.defined_replicates, 4);
     // The 95th percentile reaches the value above the limit in replicate 0 alone.
     assert_eq!(bin.simulated[1].defined_replicates, 3);
-    // Only values below a limit count as censored: replicate 1's one of four.
+    // Only values below a limit count as censored, on both sides (issue #442): the observed
+    // record above its limit does not, and in the replicates only replicate 1's one of four does.
     let fraction = bin.censored_fraction.as_ref().unwrap();
-    assert_eq!(fraction.observed, 0.25);
+    assert_eq!(fraction.observed, 0.0);
     assert_eq!(
         fraction.simulated_upper,
         type7(&[0.0, 0.25, 0.0, 0.0], 0.75)
@@ -355,6 +356,26 @@ fn a_record_censored_above_sits_above_every_value_on_both_sides() {
         &"1 simulated values come after their subject's follow-up ended (a terminal event) and are not compared"
             .to_string()
     ));
+}
+
+#[test]
+fn a_bin_counts_only_its_observed_records_below_a_limit_in_the_censored_fraction() {
+    // Issue #442: one record censored below, one above, two observed. The fraction is 1/4 on
+    // the observed side, as the simulated side counts it; both stay in `observed_censored`.
+    let mut case = Case::new(&[1.0, 1.0, 1.0, 1.0], &[1.0, 2.0, 3.0, 4.0], 2);
+    case.records[0] = below("s0", 0, E, 1.0, 0.5);
+    case.records[3] = above("s3", 3, E, 1.0, 10.0);
+    case.set(0, 0, SimulatedValue::Censored);
+    case.set(3, 0, SimulatedValue::CensoredAbove);
+    let mut r = request(Binning::DistinctX { maximum: 5 });
+    r.simulated_lloq = Some(0.5);
+    let s = case.run(&r).unwrap();
+    let bin = &s.strata[0].bins[0];
+    assert_eq!(bin.observed_censored, 2);
+    let fraction = bin.censored_fraction.as_ref().unwrap();
+    assert_eq!(fraction.observed, 0.25);
+    // Replicate 0: one below of four; replicate 1: none.
+    assert_eq!(fraction.simulated_upper, type7(&[0.25, 0.0], 0.75));
 }
 
 #[test]

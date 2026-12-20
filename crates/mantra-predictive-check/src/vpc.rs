@@ -684,6 +684,8 @@ pub struct VpcBin {
     /// At a kernel-quantile grid point: Kish's effective number of records, `(sum w)^2 / sum w^2`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effective_records: Option<f64>,
+    /// Observed records censored on either side (below a limit or above one); the censored
+    /// fraction counts only those below.
     pub observed_censored: usize,
     pub observed: Vec<ObservedQuantile>,
     pub simulated: Vec<SimulatedQuantile>,
@@ -1205,6 +1207,10 @@ pub fn summarize(
             // Observed.
             let mut observed_values = Vec::new();
             let mut censored = 0usize;
+            // Only a record censored below its limit counts toward the censored fraction, as on
+            // the simulated side (issue #442); one censored above sits at +inf and is counted in
+            // `observed_censored` only.
+            let mut below_limit = 0usize;
             for r in &kept {
                 let pred_ref = inputs.reference_pred.and_then(|m| m.get(&r.key()).copied());
                 match (r.state, r.value) {
@@ -1235,6 +1241,7 @@ pub fn summarize(
                         observed_values.push(if r.lloq.is_none() && r.uloq.is_some() {
                             f64::INFINITY
                         } else {
+                            below_limit += 1;
                             f64::NEG_INFINITY
                         });
                     }
@@ -1343,7 +1350,7 @@ pub fn summarize(
             let censored_fraction = (any_censoring && !kept.is_empty()).then(|| {
                 let f = sorted(fractions.clone());
                 CensoredFraction {
-                    observed: censored as f64 / kept.len() as f64,
+                    observed: below_limit as f64 / kept.len() as f64,
                     simulated_median: quantile_of(&f, 0.5, kind).unwrap_or(f64::NAN),
                     simulated_lower: quantile_of(&f, lower_p, kind).unwrap_or(f64::NAN),
                     simulated_upper: quantile_of(&f, upper_p, kind).unwrap_or(f64::NAN),
