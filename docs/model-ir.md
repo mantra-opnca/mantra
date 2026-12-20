@@ -926,6 +926,37 @@ named partial reset explicitly. A reset sharing a timestamp with any other state
 explicit `order` on every such record — reset-then-dose and dose-then-reset are different states —
 and CSV binding still rejects a `RESET` column (`docs/data-binding.md`).
 
+**State assignments (issue #329, slice 3).** A `generic_ode` component may declare named
+`assignments`, each a map from states to values in the `initial_state` shape (a `literal` or an
+`individual` parameter):
+
+```json
+"assignments": [{"id": "wash", "values": {"L": {"source": "literal", "value": 0.0}}}]
+```
+
+A reset event that names one, `{"kind": "reset", "assignment": "wash"}`, sets the states the
+assignment names to its values, evaluated at the reset's time with the same seeding as an initial
+value, so a value that reads parameters, random effects, covariates or the event time carries its
+derivatives at every order; every state it does not name keeps its amount. It is otherwise a reset:
+an infusion in force continues, and a reset sharing a time with another state action needs an
+explicit `order`. This is how a protocol writes a period-start state assignment (PEtab v2's
+condition table, a medium change, a washout to a set level): the values are part of the model, and
+the event document says only when they apply. Compilation resolves each against the component's
+states as it resolves the initial state, and refuses by name a duplicate id, an assignment with no
+value, a state the component does not have, a negative or non-finite literal and an unresolved
+individual parameter. An event naming both `compartments` and an `assignment` is refused when the
+events load, and a reset to an assignment the model does not declare is refused naming the ones it
+does. The directly dosed `generic_ode` forward passes apply it (value, first order, the joint second
+and higher orders, on the integrator and the matrix-exponential backend alike); the
+closed-form dose-history kernels, a transit-dosed `generic_ode` and the checkpointed adjoint refuse it
+by name. A reset anchor of a clock (#303) counts an assignment as resetting the states it names. A
+composition refuses a child that declares assignments. The field is omitted when empty, so a package
+without one keeps its bytes and semantic hash; a reader that predates it refuses the field and the
+event's `assignment`. `mantra model add-assignment` and `remove-assignment` edit them, and a rename of
+a state or an individual parameter reaches them. `crates/mantra-engine/tests/state_assignment.rs`
+holds values and derivatives to the closed form on both backends; `crates/mantra-qsp/tests/
+assignment.rs` holds a wash of a binding network to its conservation laws.
+
 Execution status: every kernel above seeds and resets its baseline at every derivative order,
 validated against independent algorithms (closed forms, the matrix-exponential kernel against
 `mammillary_linear`, the diffsol `generic_ode` against the Lambert-W Michaelis-Menten form; see

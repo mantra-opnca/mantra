@@ -1027,6 +1027,65 @@ pub(crate) fn remove_reaction(document: &mut Value, id: &str, declare_only: bool
     })
 }
 
+/// The model's single `generic_ode` component's states and assignments, or a refusal.
+fn generic_ode_assignments(
+    package: &mut ModelPackage,
+) -> Step<(&Vec<SemanticId>, &mut Vec<mantra_model::StateAssignment>)> {
+    match package.scientific_model.components.as_mut_slice() {
+        [mantra_model::StructuralComponent::GenericOde {
+            compartments,
+            assignments,
+            ..
+        }] => Ok((compartments, assignments)),
+        _ => Err(
+            "state assignments are declared on a model whose one component is a generic_ode \
+             (issue #329)"
+                .into(),
+        ),
+    }
+}
+
+/// Declares a state assignment (issue #329, slice 3).
+pub(crate) fn add_assignment(
+    document: &mut Value,
+    assignment: &mantra_model::StateAssignment,
+) -> Step<()> {
+    with_package(document, |package| {
+        let (compartments, assignments) = generic_ode_assignments(package)?;
+        if assignments.iter().any(|a| a.id == assignment.id) {
+            return Err(format!(
+                "the component already declares a state assignment `{}`",
+                assignment.id.0
+            ));
+        }
+        if let Some(unknown) = assignment
+            .values
+            .keys()
+            .find(|state| !compartments.contains(state))
+        {
+            return Err(format!(
+                "state assignment `{}` names `{}`, which is not a state of the component",
+                assignment.id.0, unknown.0
+            ));
+        }
+        assignments.push(assignment.clone());
+        Ok(())
+    })
+}
+
+/// Removes a declared state assignment (issue #329, slice 3).
+pub(crate) fn remove_assignment(document: &mut Value, id: &str) -> Step<()> {
+    with_package(document, |package| {
+        let (_, assignments) = generic_ode_assignments(package)?;
+        let before = assignments.len();
+        assignments.retain(|a| a.id.0 != id);
+        if assignments.len() == before {
+            return Err(format!("the component declares no state assignment `{id}`"));
+        }
+        Ok(())
+    })
+}
+
 /// Rewrites every derivative of the component as `N v` of its declared reactions (issue #329).
 pub(crate) fn derive_derivatives(document: &mut Value) -> Step<()> {
     with_package(document, |package| {

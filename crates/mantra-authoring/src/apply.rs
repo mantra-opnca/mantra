@@ -382,6 +382,10 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
             reaction,
             declare_only,
         } => typed::add_reaction(document, reaction, *declare_only),
+        TransformOperation::AddAssignment { assignment } => {
+            typed::add_assignment(document, assignment)
+        }
+        TransformOperation::RemoveAssignment { id } => typed::remove_assignment(document, id),
         TransformOperation::RemoveReaction { id, declare_only } => {
             typed::remove_reaction(document, id, *declare_only)
         }

@@ -94,9 +94,16 @@ pub enum EventKind {
     /// (absorption models) drop the history before the reset because that history is their state.
     /// A reset that shares a timestamp with any other state action needs explicit `order` on every
     /// such record, because reset-then-dose and dose-then-reset are different states.
+    ///
+    /// With `assignment` (issue #329, slice 3) the reset instead sets the states a `generic_ode`
+    /// component's declared state assignment of that id names to the assignment's values,
+    /// evaluated at the reset time, and leaves every other state as it is; `compartments` is then
+    /// empty. Every other rule of a reset holds (order, infusions in force).
     Reset {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         compartments: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        assignment: Option<String>,
     },
     /// Where the subject's state begins (issue #303): the declared `initial_state` is applied
     /// here, and parameters, covariates and clocks are evaluated at this signed event time. At
@@ -366,7 +373,23 @@ impl EventKind {
                 }
                 Ok(())
             }
-            Self::Reset { compartments } => {
+            Self::Reset {
+                compartments,
+                assignment,
+            } => {
+                if let Some(assignment) = assignment {
+                    if assignment.trim().is_empty() {
+                        return Err(MantraError::Validation(
+                            "a reset's assignment id cannot be empty".into(),
+                        ));
+                    }
+                    if !compartments.is_empty() {
+                        return Err(MantraError::Validation(format!(
+                            "a reset to assignment '{assignment}' sets the states the assignment \
+                             names and may not name compartments too"
+                        )));
+                    }
+                }
                 let mut seen = BTreeSet::new();
                 for name in compartments {
                     if name.trim().is_empty() {
@@ -710,7 +733,7 @@ impl<'de> Deserialize<'de> for EventRecord {
                     && matches!(key.as_str(), "series" | "value" | "missing"))
                 || (matches!(kind, "covariate_value" | "covariate_measurement")
                     && matches!(key.as_str(), "covariate" | "value" | "missing"))
-                || (kind == "reset" && key.as_str() == "compartments")
+                || (kind == "reset" && matches!(key.as_str(), "compartments" | "assignment"))
                 || (kind == "calendar_origin" && matches!(key.as_str(), "instant" | "time_zone"))
                 || (kind == "excluded_observation" && matches!(key.as_str(), "value" | "reason"))
                 || (kind == "censored_observation"
@@ -6220,6 +6243,7 @@ s1,3,0,,,0,1,0.5,1,1\n";
         let mut dose = plain.clone();
         dose.event = EventKind::Reset {
             compartments: Vec::new(),
+            assignment: None,
         };
         dose.endpoint = Some(SemanticId("PARENT".into()));
         assert!(dose.validate().is_err());
@@ -7123,6 +7147,7 @@ s1,1,0,,,0,1,,,1,R\n";
         );
         let reset = |names: &[&str]| EventKind::Reset {
             compartments: names.iter().map(|s| s.to_string()).collect(),
+            assignment: None,
         };
         assert!(
             rejection(reset(&["central", ""])).contains("reset compartment names cannot be empty")
@@ -7454,6 +7479,7 @@ s1,1,0,,,0,1,,,1,R\n";
             7,
             EventKind::Reset {
                 compartments: Vec::new(),
+                assignment: None,
             },
         );
         record.validate().unwrap();
@@ -7653,6 +7679,7 @@ s1,1,0,,,0,1,,,1,R\n";
             },
             EventKind::Reset {
                 compartments: vec![],
+                assignment: None,
             },
             EventKind::OccasionSwitch { group: 0 },
             EventKind::AnalysisProbe {
@@ -8049,6 +8076,7 @@ s1,1,0,,,0,1,,,1,R\n";
             },
             EventKind::Reset {
                 compartments: Vec::new(),
+                assignment: None,
             },
         ] {
             assert_eq!(priorities.for_event(&event), None, "{event:?}");

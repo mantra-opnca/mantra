@@ -157,6 +157,7 @@ fn base_model() -> ScientificModel {
             dosing: GenericOdeDosing::Direct {
                 dose_compartment: SemanticId("Central".into()),
             },
+            assignments: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,

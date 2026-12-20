@@ -2237,6 +2237,28 @@ pub enum InitialValueSource {
     Individual { id: SemanticId },
 }
 
+/// A named set of state values a `generic_ode` component declares (issue #329, slice 3): a
+/// `reset` event that names it (`{"kind": "reset", "assignment": id}`) sets each named state to its
+/// value at the event's time and leaves every other state as it is. A value is a literal or an
+/// individual parameter, evaluated at the reset with the same seeding as an initial value, so its
+/// derivatives reach every order. This is how a protocol's period-start state assignment (PEtab
+/// v2's condition table, a medium change, a washout to a set level) is written; the assignment is
+/// part of the model, and the event document says only when it applies.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StateAssignment {
+    pub id: SemanticId,
+    /// The value each named state takes, keyed by compartment. At least one.
+    pub values: BTreeMap<SemanticId, InitialValueSource>,
+}
+
+/// A compiled [`StateAssignment`]: its values resolved to compartment indices, in index order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledAssignment {
+    pub id: SemanticId,
+    pub values: Vec<CompiledInitialValue>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ParallelAbsorptionPathway {
@@ -2309,6 +2331,13 @@ pub enum StructuralComponent {
         /// semantic hash are unchanged.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         reactions: Vec<reactions::Reaction>,
+        /// Declared state assignments (issue #329, slice 3): named sets of state values that a
+        /// `reset` event naming one applies at its time, each value a literal or an individual
+        /// parameter evaluated there. A state the assignment does not name keeps its value.
+        /// Omitted by every package without one, whose canonical form and semantic hash are
+        /// unchanged.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        assignments: Vec<StateAssignment>,
     },
     /// A central compartment plus `peripherals.len()` distributional peripheral compartments
     /// (connected only to central — no peripheral-peripheral coupling, reversible exchange) and
@@ -6417,6 +6446,9 @@ pub struct PlanBody {
     /// without an `initial_state` declaration — a provable no-op for every consumer, since an
     /// undeclared compartment starts at exactly zero. A reset event re-evaluates these values.
     pub initial_state: Vec<CompiledInitialValue>,
+    /// Declared state assignments (issue #329, slice 3), each applied by a `reset` event that
+    /// names it. Empty for every model without one.
+    pub assignments: Vec<CompiledAssignment>,
     /// Compiled endpoints in declared order (issue #46). Every observation record names one of
     /// these; the likelihood factorizes as a sum over records of that record's own endpoint
     /// error model, so endpoints are conditionally independent given the random effects.
@@ -13127,10 +13159,44 @@ feed-forward affine block"
     /// Whether a declared initial value reads the event time (issue #303), so that the baseline
     /// a reset restores differs from the one the state started at.
     pub fn initial_state_reads_time(&self) -> bool {
-        self.initial_state.iter().any(|entry| {
+        self.values_read_time(&self.initial_state)
+    }
+
+    fn values_read_time(&self, values: &[CompiledInitialValue]) -> bool {
+        values.iter().any(|entry| {
             matches!(&entry.source, InitialValueSource::Individual { id }
                 if self.time_scoped_parameters.contains(id))
         })
+    }
+
+    /// Whether the model declares any state values at all: an initial state or a state
+    /// assignment (issue #329). Without either every compartment starts at zero and a reset
+    /// returns it there, which is every kernel's fast path.
+    pub fn declares_state_values(&self) -> bool {
+        !self.initial_state.is_empty() || !self.assignments.is_empty()
+    }
+
+    /// The declared state assignment `id` (issue #329, slice 3), or an error naming the ones
+    /// the model declares.
+    pub fn assignment(&self, id: &str) -> Result<&CompiledAssignment> {
+        self.assignments
+            .iter()
+            .find(|assignment| assignment.id.0 == id)
+            .ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "a reset names state assignment {id:?}, which the model does not declare \
+(declared: {})",
+                    if self.assignments.is_empty() {
+                        "none".to_string()
+                    } else {
+                        self.assignments
+                            .iter()
+                            .map(|assignment| assignment.id.0.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    }
+                ))
+            })
     }
 
     pub fn initial_state_forward<T: DualNumber>(
@@ -13140,11 +13206,16 @@ feed-forward affine block"
         dimension: usize,
         at: impl Into<clocks::ClockInstant>,
     ) -> Result<Vec<Option<T>>> {
-        if self.initial_state.is_empty() {
-            return Ok(Vec::new());
-        }
         let at = at.into();
-        let reads_time = self.initial_state_reads_time();
+        // A reset to a declared assignment (issue #329) evaluates the assignment's values in
+        // place of the initial state; a state it does not name is left `None` here and kept by
+        // the reset, which addresses only the assignment's states.
+        let entries = match &at.assignment {
+            Some(id) => &self.assignment(&id.0)?.values,
+            None if self.initial_state.is_empty() => return Ok(Vec::new()),
+            None => &self.initial_state,
+        };
+        let reads_time = self.values_read_time(entries);
         let timed;
         let fixed = if reads_time {
             let mut map = fixed.clone();
@@ -13162,7 +13233,7 @@ feed-forward affine block"
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
-        for entry in &self.initial_state {
+        for entry in entries {
             let value = match &entry.source {
                 InitialValueSource::Literal { value } => T::constant(*value, dimension),
                 InitialValueSource::Individual { id } => evaluate_individual_forward(
@@ -21096,6 +21167,7 @@ declare exactly one"
                 initial_state: _,
                 state_units: _,
                 reactions,
+                assignments: _,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
                 if compartments.is_empty() {
@@ -22145,6 +22217,11 @@ greater_than with lower >= 0 or bounded with lower >= 0",
             &kernel,
             &individual_parameter_definitions,
         )?;
+        let assignments = compile_assignments(
+            self.components[0].assignments(),
+            &kernel,
+            &individual_parameter_definitions,
+        )?;
         let mut continuous_reads = self.components[0].continuous_individual_reads();
         let time_scoped_parameters = time_scoped_parameter_ids(&individual_parameter_definitions);
         reject_time_in_closed_form_kernel(
@@ -22269,6 +22346,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             residual_effect_bindings: compiled_residual_effect_bindings,
             population_mixture: self.population_mixture.clone(),
             initial_state,
+            assignments,
             endpoints: compiled_endpoints,
             outputs,
             fixed_parameter_ids,
@@ -26296,6 +26374,15 @@ impl StructuralComponent {
         }
     }
 
+    /// The component's declared state assignments (issue #329, slice 3); only a `generic_ode`
+    /// declares any.
+    pub fn assignments(&self) -> &[StateAssignment] {
+        match self {
+            Self::GenericOde { assignments, .. } => assignments,
+            _ => &[],
+        }
+    }
+
     /// The amounts an event-scoped parameter may read, computed from the declaration alone
     /// (issue #99): [`Self::declared_compartment_names`] plus, for the absorption-history kernels,
     /// their absorption stages and `unabsorbed`. Must equal
@@ -26474,6 +26561,13 @@ impl StructuralComponent {
                 push("an initial_state amount", id);
             }
         }
+        for assignment in self.assignments() {
+            for source in assignment.values.values() {
+                if let InitialValueSource::Individual { id } = source {
+                    push("a state assignment value", id);
+                }
+            }
+        }
         reads
     }
 }
@@ -26487,6 +26581,52 @@ fn compile_initial_state(
     kernel: &CompiledComponent,
     definitions: &BTreeMap<SemanticId, Expression>,
 ) -> Result<Vec<CompiledInitialValue>> {
+    compile_state_values("initial_state", declared, kernel, definitions)
+}
+
+/// Resolves a component's declared state assignments (issue #329, slice 3) as
+/// [`compile_initial_state`] resolves its initial state: ids unique, at least one value each, every
+/// key an addressable compartment.
+fn compile_assignments(
+    declared: &[StateAssignment],
+    kernel: &CompiledComponent,
+    definitions: &BTreeMap<SemanticId, Expression>,
+) -> Result<Vec<CompiledAssignment>> {
+    let mut seen = BTreeSet::new();
+    declared
+        .iter()
+        .map(|assignment| {
+            if !seen.insert(&assignment.id) {
+                return Err(MantraError::Validation(format!(
+                    "state assignment {} is declared more than once",
+                    assignment.id.0
+                )));
+            }
+            if assignment.values.is_empty() {
+                return Err(MantraError::Validation(format!(
+                    "state assignment {} assigns no state",
+                    assignment.id.0
+                )));
+            }
+            Ok(CompiledAssignment {
+                id: assignment.id.clone(),
+                values: compile_state_values(
+                    &format!("state assignment {}", assignment.id.0),
+                    &assignment.values,
+                    kernel,
+                    definitions,
+                )?,
+            })
+        })
+        .collect()
+}
+
+fn compile_state_values(
+    what: &str,
+    declared: &BTreeMap<SemanticId, InitialValueSource>,
+    kernel: &CompiledComponent,
+    definitions: &BTreeMap<SemanticId, Expression>,
+) -> Result<Vec<CompiledInitialValue>> {
     if declared.is_empty() {
         return Ok(Vec::new());
     }
@@ -26495,7 +26635,7 @@ fn compile_initial_state(
     for (name, source) in declared {
         let Some(index) = names.iter().position(|candidate| *candidate == name.0) else {
             return Err(MantraError::Validation(format!(
-                "initial_state names {:?}, which is not an addressable compartment of the {} \
+                "{what} names {:?}, which is not an addressable compartment of the {} \
 component (addressable: {}); absorption-model stages are dose-history state, not compartments",
                 name.0,
                 kernel_kind_name(kernel),
@@ -26506,7 +26646,7 @@ component (addressable: {}); absorption-model stages are dose-history state, not
             InitialValueSource::Literal { value } => {
                 if !value.is_finite() || *value < 0.0 {
                     return Err(MantraError::Validation(format!(
-                        "initial_state literal for compartment {} must be finite and \
+                        "{what} literal for compartment {} must be finite and \
 non-negative; got {value}",
                         name.0
                     )));
@@ -26515,7 +26655,7 @@ non-negative; got {value}",
             InitialValueSource::Individual { id } => {
                 if !definitions.contains_key(id) {
                     return Err(MantraError::Validation(format!(
-                        "initial_state for compartment {} references unresolved individual \
+                        "{what} for compartment {} references unresolved individual \
 parameter {}",
                         name.0, id.0
                     )));
@@ -34588,6 +34728,7 @@ got {a1}"
                 dosing: GenericOdeDosing::Direct {
                     dose_compartment: SemanticId("Depot".into()),
                 },
+                assignments: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -34713,6 +34854,7 @@ got {a1}"
                 dosing: GenericOdeDosing::Direct {
                     dose_compartment: SemanticId("Central".into()),
                 },
+                assignments: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -35627,6 +35769,7 @@ got {a1}"
                 dosing: GenericOdeDosing::Direct {
                     dose_compartment: SemanticId("Central".into()),
                 },
+                assignments: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -35863,6 +36006,7 @@ got {a1}"
                 dosing: GenericOdeDosing::Direct {
                     dose_compartment: SemanticId("Central".into()),
                 },
+                assignments: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -43519,6 +43663,7 @@ but the order-{} entry is {}",
                 dosing: GenericOdeDosing::Direct {
                     dose_compartment: SemanticId("Central".into()),
                 },
+                assignments: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,

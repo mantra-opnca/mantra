@@ -176,6 +176,7 @@ fn the_timeline_places_every_record_kind_in_its_own_role_and_reads_each_plotted_
             7.0,
             EventKind::Reset {
                 compartments: vec![],
+                assignment: None,
             },
         ),
         record(

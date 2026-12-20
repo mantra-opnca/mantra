@@ -500,6 +500,7 @@ fn lower_component(
             initial_state: initial_state.clone(),
             state_units: Default::default(),
             reactions: Vec::new(),
+            assignments: Vec::new(),
         },
         volume,
     ))

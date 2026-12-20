@@ -382,6 +382,7 @@ pub fn synthetic_chain_model_with_residual(
             dosing: GenericOdeDosing::Direct {
                 dose_compartment: compartment_ids[0].clone(),
             },
+            assignments: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,

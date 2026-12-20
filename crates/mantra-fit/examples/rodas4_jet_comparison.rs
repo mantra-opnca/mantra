@@ -272,6 +272,7 @@ fn linear_twin_fixture() -> Fixture {
             dosing: GenericOdeDosing::Direct {
                 dose_compartment: SemanticId("Central".into()),
             },
+            assignments: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -402,6 +403,7 @@ fn mm_stiff_fixture() -> Fixture {
             dosing: GenericOdeDosing::Direct {
                 dose_compartment: SemanticId("Central".into()),
             },
+            assignments: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -526,6 +528,7 @@ fn wide_carrier_fixture() -> Fixture {
             dosing: GenericOdeDosing::Direct {
                 dose_compartment: SemanticId("Central".into()),
             },
+            assignments: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -650,6 +653,7 @@ fn wide_carrier_15_fixture() -> Fixture {
             dosing: GenericOdeDosing::Direct {
                 dose_compartment: SemanticId("Central".into()),
             },
+            assignments: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -884,6 +888,7 @@ fn stiff_linear_fixture() -> Fixture {
             dosing: GenericOdeDosing::Direct {
                 dose_compartment: SemanticId("A".into()),
             },
+            assignments: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,

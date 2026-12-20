@@ -413,6 +413,8 @@ fn map_key_position(keys: &[&str]) -> Option<Position> {
         | ["scientific_model", "frem", "cells", "logits", "levels"] => {
             return Some(Position::Id(IdClass::Covariate))
         }
+        // A state assignment's values (issue #329) are keyed by the states it sets.
+        [.., "components", "assignments", "values"] => return Some(Position::Id(IdClass::State)),
         _ => {}
     }
     match keys.last().copied() {

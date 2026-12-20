@@ -272,6 +272,7 @@ mod tests {
         let bolus = |amount| EventKind::BolusDose { amount };
         let reset = || EventKind::Reset {
             compartments: Vec::new(),
+            assignment: None,
         };
 
         // Four compartments, an intravenous route into central and a depot.

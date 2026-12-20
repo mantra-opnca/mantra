@@ -236,6 +236,7 @@ mod tests {
         let bolus = |amount| EventKind::BolusDose { amount };
         let reset = |compartments: &[&str]| EventKind::Reset {
             compartments: compartments.iter().map(|name| name.to_string()).collect(),
+            assignment: None,
         };
 
         // A depot, a central and a peripheral compartment, with an intravenous route into

@@ -30,6 +30,9 @@ pub(crate) type InitialAmounts<T> = Vec<Option<T>>;
 pub(crate) struct InitialState<T> {
     start: InitialAmounts<T>,
     resets: Vec<(f64, InitialAmounts<T>)>,
+    /// The values of each reset to a declared state assignment (issue #329, slice 3), by time and
+    /// assignment id: always evaluated at the reset's own time.
+    assigned: Vec<(f64, String, InitialAmounts<T>)>,
 }
 
 impl<T> InitialState<T> {
@@ -45,16 +48,34 @@ impl<T> InitialState<T> {
         let clocks = crate::clocks::SubjectClocks::for_initial_state(model, subject)?;
         let start = evaluate(clocks.instant(subject.state_start()))?;
         let mut resets = Vec::new();
-        if model.initial_state_reads_time() {
-            for record in &subject.events {
-                if matches!(record.event, EventKind::Reset { .. })
-                    && !resets.iter().any(|(time, _)| *time == record.time)
+        let mut assigned: Vec<(f64, String, InitialAmounts<T>)> = Vec::new();
+        for record in &subject.events {
+            let EventKind::Reset { assignment, .. } = &record.event else {
+                continue;
+            };
+            match assignment {
+                Some(id) => {
+                    if !assigned
+                        .iter()
+                        .any(|(time, at, _)| *time == record.time && at == id)
+                    {
+                        let instant = clocks.instant(record.time).with_assignment(Some(id));
+                        assigned.push((record.time, id.clone(), evaluate(instant)?));
+                    }
+                }
+                None if model.initial_state_reads_time()
+                    && !resets.iter().any(|(time, _)| *time == record.time) =>
                 {
                     resets.push((record.time, evaluate(clocks.instant(record.time))?));
                 }
+                None => {}
             }
         }
-        Ok(Self { start, resets })
+        Ok(Self {
+            start,
+            resets,
+            assigned,
+        })
     }
 
     /// Amounts that are the same at every time: a baseline that does not read the event time,
@@ -63,6 +84,7 @@ impl<T> InitialState<T> {
         Self {
             start,
             resets: Vec::new(),
+            assigned: Vec::new(),
         }
     }
 
@@ -79,6 +101,11 @@ impl<T> InitialState<T> {
                 .into_iter()
                 .map(|(time, amounts)| (time, convert(amounts)))
                 .collect(),
+            assigned: self
+                .assigned
+                .into_iter()
+                .map(|(time, id, amounts)| (time, id, convert(amounts)))
+                .collect(),
         }
     }
 
@@ -87,8 +114,17 @@ impl<T> InitialState<T> {
         &self.start
     }
 
-    /// The amounts a reset at `time` restores.
-    pub(crate) fn at_reset(&self, time: f64) -> &[Option<T>] {
+    /// The amounts a reset at `time` restores, or, for a reset to a declared state assignment
+    /// (issue #329), the assignment's values there (`None` at every state it does not name).
+    pub(crate) fn at_reset(&self, time: f64, assignment: Option<&str>) -> &[Option<T>] {
+        if let Some(id) = assignment {
+            return self
+                .assigned
+                .iter()
+                .find(|(at, assigned, _)| *at == time && assigned == id)
+                .map(|(_, _, amounts)| amounts.as_slice())
+                .expect("every reset to an assignment is evaluated for the subject it runs");
+        }
         if self.resets.is_empty() {
             return &self.start;
         }
@@ -113,9 +149,31 @@ pub(crate) fn amount_or_zero<T: DualNumber>(
         .unwrap_or_else(|| T::constant(0.0, dimension))
 }
 
+/// The refusal of a reset to a declared state assignment (issue #329, slice 3) by a path that
+/// cannot apply one: a closed-form dose-history kernel, a transit input, the checkpointed adjoint.
+pub(crate) fn assignment_refused(path: &str) -> MantraError {
+    MantraError::Unsupported(format!(
+        "{path} does not apply a reset to a declared state assignment (issue #329): only a \
+directly dosed generic_ode's forward passes do"
+    ))
+}
+
 /// The compartment indices a reset event addresses: every compartment when `named` is empty,
-/// otherwise the named ones. An unknown name is an explicit error, never a silent no-op.
-pub(crate) fn reset_indices(model: &ExecutableModelPlan, named: &[String]) -> Result<Vec<usize>> {
+/// otherwise the named ones; for a reset to a declared state assignment (issue #329), the states
+/// the assignment names. An unknown name is an explicit error, never a silent no-op.
+pub(crate) fn reset_indices(
+    model: &ExecutableModelPlan,
+    named: &[String],
+    assignment: Option<&str>,
+) -> Result<Vec<usize>> {
+    if let Some(id) = assignment {
+        return Ok(model
+            .assignment(id)?
+            .values
+            .iter()
+            .map(|value| value.index)
+            .collect());
+    }
     let names = model.kernel.compartment_names();
     if named.is_empty() {
         return Ok((0..names.len()).collect());
@@ -143,7 +201,7 @@ pub(crate) fn value_style(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<InitialState<ForwardValue>> {
-    if model.initial_state.is_empty() {
+    if !model.declares_state_values() {
         return Ok(InitialState::constant(Vec::new()));
     }
     let dimension = model
@@ -181,7 +239,7 @@ pub(crate) fn first_order(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<InitialState<ForwardValue>> {
-    if model.initial_state.is_empty() {
+    if !model.declares_state_values() {
         return Ok(InitialState::constant(Vec::new()));
     }
     let (fixed, random) = ode::seed_fixed_and_random(model, eta);
@@ -201,7 +259,7 @@ pub(crate) fn second_order(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<InitialState<SecondOrderDual>> {
-    if model.initial_state.is_empty() {
+    if !model.declares_state_values() {
         return Ok(InitialState::constant(Vec::new()));
     }
     let (fixed, random) = ode::seed_eta_second_order(model, eta);
@@ -216,7 +274,7 @@ pub(crate) fn joint_second_order(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<InitialState<SecondOrderDual>> {
-    if model.initial_state.is_empty() {
+    if !model.declares_state_values() {
         return Ok(InitialState::constant(Vec::new()));
     }
     let (fixed, random) = ode::seed_joint_second_order(model, eta);
@@ -238,7 +296,7 @@ pub(crate) fn joint_second_order_with_group(
     eta: &[f64],
     group: &[f64],
 ) -> Result<InitialState<SecondOrderDual>> {
-    if model.initial_state.is_empty() {
+    if !model.declares_state_values() {
         return Ok(InitialState::constant(Vec::new()));
     }
     let (fixed, random) = ode::seed_joint_second_order_with_group(model, eta, group);
@@ -261,7 +319,7 @@ pub(crate) fn joint_higher_order(
     policy: GradingPolicy,
     fixed_direction: Option<&[f64]>,
 ) -> Result<InitialState<HigherOrderDual>> {
-    if model.initial_state.is_empty() {
+    if !model.declares_state_values() {
         return Ok(InitialState::constant(Vec::new()));
     }
     let (fixed, random) = ode::seed_joint_higher_order_through_directed(

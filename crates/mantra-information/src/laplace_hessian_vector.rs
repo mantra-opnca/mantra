@@ -1343,6 +1343,7 @@ mod tests {
                 dosing: GenericOdeDosing::Direct {
                     dose_compartment: sid("S1"),
                 },
+                assignments: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,

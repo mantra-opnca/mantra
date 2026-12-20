@@ -137,6 +137,7 @@ fn reset(row: usize, time: f64) -> EventRecord {
         time,
         EventKind::Reset {
             compartments: Vec::new(),
+            assignment: None,
         },
     )
 }

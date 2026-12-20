@@ -292,10 +292,15 @@ one_compartment_michaelis_menten component"
                     });
                 }
             }
-            EventKind::Reset { ref compartments } => {
-                for _ in crate::initial_state::reset_indices(model, compartments)? {
+            EventKind::Reset {
+                ref compartments,
+                ref assignment,
+            } => {
+                for _ in
+                    crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
+                {
                     central = crate::initial_state::amount_or_zero(
-                        initial.at_reset(record.time),
+                        initial.at_reset(record.time, assignment.as_deref()),
                         0,
                         dimension,
                     );

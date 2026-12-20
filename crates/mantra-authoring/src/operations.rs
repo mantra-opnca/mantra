@@ -369,6 +369,14 @@ pub enum TransformOperation {
     /// Rewrites every derivative of the `generic_ode` component as `N v` of its declared
     /// reactions (issue #329): a state no reaction changes gets a zero derivative.
     DeriveDerivatives,
+    /// Declares a state assignment of the model's `generic_ode` component (issue #329, slice 3):
+    /// the values a `reset` event naming it sets its states to. An id an assignment already has
+    /// is refused.
+    AddAssignment {
+        assignment: mantra_model::StateAssignment,
+    },
+    /// Removes a declared state assignment.
+    RemoveAssignment { id: String },
     /// Renames an id of one class everywhere the package reads it; see `rename.rs`.
     Rename {
         class: IdClass,
@@ -553,6 +561,8 @@ impl TransformOperation {
             Self::AddReaction { .. } => "add_reaction",
             Self::RemoveReaction { .. } => "remove_reaction",
             Self::DeriveDerivatives => "derive_derivatives",
+            Self::AddAssignment { .. } => "add_assignment",
+            Self::RemoveAssignment { .. } => "remove_assignment",
         }
     }
 }

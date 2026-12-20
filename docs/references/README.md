@@ -508,6 +508,8 @@ Commands, and values of method-selecting flags, that run no published method of 
 | `exchange sbml-import` |  | translates the SBML Core subset into a model package with a certificate; a format translation, not a method |
 | `model add-reaction` |  | typed model-editing operations on a package |
 | `model remove-reaction` |  | typed model-editing operations on a package |
+| `model add-assignment` |  | typed model-editing operations on a package |
+| `model remove-assignment` |  | typed model-editing operations on a package |
 | `model derive-derivatives` |  | typed model-editing operations on a package |
 | `qsp compile` |  | compiles a QSP protocol to an event document; no estimation |
 | `qsp simulate` |  | simulates a protocol's experiments; no estimation |

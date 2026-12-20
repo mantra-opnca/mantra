@@ -953,6 +953,7 @@ fn a_full_reset_discards_the_history_and_the_next_dose_reads_the_baseline() {
                     source_row: 1000,
                     event: EventKind::Reset {
                         compartments: Vec::new(),
+                        assignment: None,
                     },
                     ..record_.clone()
                 });
@@ -1095,6 +1096,7 @@ fn a_stage_name_is_readable_but_not_resettable_or_declarable_as_an_initial_amoun
             1.0,
             EventKind::Reset {
                 compartments: vec!["absorption_zero".into()],
+                assignment: None,
             },
         ),
         record(2, 2.0, EventKind::Observation { value: 1.0 }),
@@ -1679,6 +1681,7 @@ fn transit_full_reset_discards_the_history_and_a_partial_reset_stays_rejected() 
                 source_row: 1000,
                 event: EventKind::Reset {
                     compartments: Vec::new(),
+                    assignment: None,
                 },
                 ..record_.clone()
             });
@@ -1707,7 +1710,7 @@ fn transit_full_reset_discards_the_history_and_a_partial_reset_stays_rejected() 
     // A reset naming a compartment is rejected, as before.
     let mut partial = records.clone();
     for record_ in &mut partial {
-        if let EventKind::Reset { compartments } = &mut record_.event {
+        if let EventKind::Reset { compartments, .. } = &mut record_.event {
             *compartments = vec!["central".into()];
         }
     }

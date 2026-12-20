@@ -976,6 +976,7 @@ fn reference_plan(
         initial_state,
         state_units,
         reactions,
+        assignments,
     } = &model.components[0]
     else {
         unreachable!("processed values compile on a generic_ode only");
@@ -1044,6 +1045,15 @@ fn reference_plan(
                 kept.stoichiometry
                     .retain(|state, _| upstream.contains(state));
                 (!kept.stoichiometry.is_empty()).then_some(kept)
+            })
+            .collect(),
+        // Each assignment restricted to the subsystem's states, as the initial state is.
+        assignments: assignments
+            .iter()
+            .filter_map(|assignment| {
+                let mut kept = assignment.clone();
+                kept.values.retain(|state, _| upstream.contains(state));
+                (!kept.values.is_empty()).then_some(kept)
             })
             .collect(),
     }];

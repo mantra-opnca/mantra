@@ -314,6 +314,7 @@ fn scenario_events(kernel: Kernel) -> Vec<EventRecord> {
         5.0,
         EventKind::Reset {
             compartments: vec![],
+            assignment: None,
         },
     );
     events.push(observe(0.5));
@@ -336,6 +337,7 @@ fn scenario_events(kernel: Kernel) -> Vec<EventRecord> {
             10.0,
             EventKind::Reset {
                 compartments: vec![kernel.names().1.to_string()],
+                assignment: None,
             },
         ));
     }
@@ -508,7 +510,7 @@ impl Oracle<'_> {
                     amount: Some(amount),
                     ..
                 } => state[0] = state[0].add_constant(*amount),
-                EventKind::Reset { compartments } => {
+                EventKind::Reset { compartments, .. } => {
                     let baseline = self.baseline();
                     for i in self.reset_indices(compartments) {
                         state[i] = baseline[i].clone();
@@ -798,6 +800,7 @@ fn reset(row: usize, time: f64, compartments: &[&str]) -> EventRecord {
         time,
         EventKind::Reset {
             compartments: compartments.iter().map(|name| name.to_string()).collect(),
+            assignment: None,
         },
     )
 }
@@ -1005,7 +1008,7 @@ fn dense_trajectory_and_sensitivity_data_for_plots() {
             .iter()
             .filter_map(|event| match &event.event {
                 EventKind::Dose { .. } => Some(json!({"time": event.time, "kind": "dose"})),
-                EventKind::Reset { compartments } => Some(json!({
+                EventKind::Reset { compartments, .. } => Some(json!({
                     "time": event.time,
                     "kind": if compartments.is_empty() { "full_reset" } else { "partial_reset" },
                 })),

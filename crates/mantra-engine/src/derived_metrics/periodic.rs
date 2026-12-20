@@ -161,6 +161,7 @@ fn lower(
                     *order,
                     EventKind::Reset {
                         compartments: compartments.clone(),
+                        assignment: None,
                     },
                 ),
             };

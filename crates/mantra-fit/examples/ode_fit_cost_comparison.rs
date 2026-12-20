@@ -183,6 +183,7 @@ fn generic_ode_model(cl: f64, omega: f64, sigma_add: f64) -> ExecutableModelPlan
         dosing: GenericOdeDosing::Direct {
             dose_compartment: SemanticId("Central".into()),
         },
+        assignments: Vec::new(),
     }];
     model.compile().expect("generic_ode twin compiles")
 }

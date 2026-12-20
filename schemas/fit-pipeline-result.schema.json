@@ -19856,6 +19856,27 @@
       ],
       "type": "object"
     },
+    "StateAssignment": {
+      "additionalProperties": false,
+      "description": "A named set of state values a `generic_ode` component declares (issue #329, slice 3): a\n`reset` event that names it (`{\"kind\": \"reset\", \"assignment\": id}`) sets each named state to its\nvalue at the event's time and leaves every other state as it is. A value is a literal or an\nindividual parameter, evaluated at the reset with the same seeding as an initial value, so its\nderivatives reach every order. This is how a protocol's period-start state assignment (PEtab\nv2's condition table, a medium change, a washout to a set level) is written; the assignment is\npart of the model, and the event document says only when it applies.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "values": {
+          "additionalProperties": {
+            "$ref": "#/$defs/InitialValueSource"
+          },
+          "description": "The value each named state takes, keyed by compartment. At least one.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "values"
+      ],
+      "type": "object"
+    },
     "StateRead": {
       "description": "Which state a generated event's value reads where it reads the compartment amounts (issue\n#326): the state as the event's trigger leaves it, or the state just before the event is\napplied (at its own, possibly moving, instant).",
       "enum": [
@@ -19955,6 +19976,13 @@
           "additionalProperties": false,
           "description": "A general (possibly nonlinear) ODE component: `derivatives[i]` is the right-hand side\nexpression for `d(compartments[i])/dt`, evaluated with `Expression::State` references\nbound to the current state vector. `dosing` selects exactly one of two mutually exclusive\ndose-routing modes — see `GenericOdeDosing`: `Direct` (today's only historical behavior: a\nbolus adds instantaneously to `dose_compartment`'s state, an infusion adds a constant\ninflow term to its derivative for the infusion window — both handled by the engine's event\nmachinery, never as a builtin route; a modeler wanting first-order absorption declares a\ndepot compartment with its own transfer-rate expression instead, which is strictly more\ngeneral) or `Transit` (issue #93: builtin fitted-N Savic/fixed-N Erlang transit absorption\nfeeding one compartment's derivative as a closed-form forcing term — see `GenericOdeDosing`\nand `docs/model-ir.md`). See also issue #29.",
           "properties": {
+            "assignments": {
+              "description": "Declared state assignments (issue #329, slice 3): named sets of state values that a\n`reset` event naming one applies at its time, each value a literal or an individual\nparameter evaluated there. A state the assignment does not name keeps its value.\nOmitted by every package without one, whose canonical form and semantic hash are\nunchanged.",
+              "items": {
+                "$ref": "#/$defs/StateAssignment"
+              },
+              "type": "array"
+            },
             "compartments": {
               "items": {
                 "type": "string"

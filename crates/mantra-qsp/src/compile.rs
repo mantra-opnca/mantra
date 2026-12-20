@@ -249,6 +249,7 @@ pub fn compile(
         plan = plan.with_held_parameters(&resolved)?;
     }
     check_covariates(&plan, protocol)?;
+    check_assignments(&plan, protocol)?;
     let endpoints: BTreeSet<&str> = plan
         .model
         .endpoints
@@ -404,6 +405,34 @@ fn check_covariates(plan: &ExecutableModelPlan, protocol: &QspProtocol) -> Resul
              condition value would change nothing",
             protocol.id
         )));
+    }
+    Ok(())
+}
+
+/// Every state assignment an intervention names is one the model declares (issue #329, slice 3):
+/// a static mismatch between the protocol and the model, refused before anything runs.
+fn check_assignments(plan: &ExecutableModelPlan, protocol: &QspProtocol) -> Result<()> {
+    for experiment in &protocol.experiments {
+        for intervention in &experiment.interventions {
+            if let Action::Reset {
+                assignment: Some(id),
+                ..
+            } = &intervention.action
+            {
+                if plan.assignment(id).is_err() {
+                    return Err(MantraError::Validation(format!(
+                        "experiment {} resets to state assignment {id:?}, which the model does \
+                         not declare (declared: {})",
+                        experiment.id,
+                        plan.assignments
+                            .iter()
+                            .map(|assignment| assignment.id.0.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )));
+                }
+            }
+        }
     }
     Ok(())
 }

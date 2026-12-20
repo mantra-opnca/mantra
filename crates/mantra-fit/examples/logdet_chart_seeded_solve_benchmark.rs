@@ -247,6 +247,7 @@ fn wide_carrier_fixture() -> (ExecutableModelPlan, SubjectEvents) {
             dosing: GenericOdeDosing::Direct {
                 dose_compartment: SemanticId("Central".into()),
             },
+            assignments: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -376,6 +377,7 @@ fn mm_stiff_fixture() -> (ExecutableModelPlan, SubjectEvents) {
             dosing: GenericOdeDosing::Direct {
                 dose_compartment: SemanticId("Central".into()),
             },
+            assignments: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,

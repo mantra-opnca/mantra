@@ -703,7 +703,7 @@ pub(crate) fn clock_roots(model: &serde_json::Value) -> Vec<(ClockContext, Expre
             for (key, value) in map {
                 let context = match key.as_str() {
                     "derivatives" => ClockContext::Dynamics,
-                    "initial_state" => ClockContext::InitialState,
+                    "initial_state" | "assignments" => ClockContext::InitialState,
                     "dosing" | "dose_values" | "routes" => ClockContext::Dose,
                     _ => ClockContext::Dynamics,
                 };
@@ -1077,6 +1077,9 @@ pub struct ClockPiece {
 pub struct ClockInstant {
     pub time: f64,
     pub slots: BTreeMap<SemanticId, f64>,
+    /// The declared state assignment a reset at this instant applies (issue #329, slice 3), or
+    /// `None` for the initial state.
+    pub assignment: Option<SemanticId>,
 }
 
 impl From<f64> for ClockInstant {
@@ -1084,7 +1087,17 @@ impl From<f64> for ClockInstant {
         Self {
             time,
             slots: BTreeMap::new(),
+            assignment: None,
         }
+    }
+}
+
+impl ClockInstant {
+    /// The same instant, evaluating the declared state assignment `assignment` in place of the
+    /// initial state.
+    pub fn with_assignment(mut self, assignment: Option<&str>) -> Self {
+        self.assignment = assignment.map(|id| SemanticId(id.to_string()));
+        self
     }
 }
 

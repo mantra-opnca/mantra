@@ -58,8 +58,14 @@
         },
         {
           "additionalProperties": false,
-          "description": "Named compartments (empty: every one) back to their declared initial amounts.",
+          "description": "Named compartments (empty: every one) back to their declared initial amounts; or, with\n`assignment`, the states a declared state assignment of the model names to its values\n(issue #329, slice 3: a period-start state assignment, such as a medium change).",
           "properties": {
+            "assignment": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "compartments": {
               "items": {
                 "type": "string"

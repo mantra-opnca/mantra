@@ -89,7 +89,7 @@ pub fn refusal(model: &ExecutableModelPlan, solver: GenericOdeSolverPolicy) -> O
         || !model.has_covariate_occurred_series.is_empty()
     {
         "a series-backed covariate changes the individual values within a subject"
-    } else if !model.initial_state.is_empty() {
+    } else if model.declares_state_values() {
         "the initial amounts read the parameters"
     } else if dose_events::resolves_doses_at_execution(model) {
         "a dose reads the parameters"

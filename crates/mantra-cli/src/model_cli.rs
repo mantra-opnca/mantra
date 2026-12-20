@@ -689,6 +689,22 @@ pub enum ModelCommand {
         #[command(flatten)]
         target: Target,
     },
+    /// Declares a state assignment of the model's `generic_ode` component (issue #329), written
+    /// in the grammar's shape: `{id = wash, values = {L = literal(value = 0)}}`. A `reset` event
+    /// naming it (`{"kind": "reset", "assignment": "wash"}`) sets those states to its values.
+    AddAssignment {
+        #[command(flatten)]
+        target: Target,
+        /// The assignment as text, or `@FILE`.
+        #[arg(long)]
+        assignment: String,
+    },
+    /// Removes a declared state assignment.
+    RemoveAssignment {
+        #[command(flatten)]
+        target: Target,
+        id: String,
+    },
     /// Declares a model-event rule (issues #194, #396) after those declared, written in the
     /// grammar's shape: `{id = rescue, trigger = threshold(expression = A / V_i, direction =
     /// falling, threshold = 10), events = [{action = dose(administration = iv, amount = 500),
@@ -917,6 +933,8 @@ impl ModelCommand {
             Self::AddReaction { .. } => "model-add-reaction",
             Self::RemoveReaction { .. } => "model-remove-reaction",
             Self::DeriveDerivatives { .. } => "model-derive-derivatives",
+            Self::AddAssignment { .. } => "model-add-assignment",
+            Self::RemoveAssignment { .. } => "model-remove-assignment",
             Self::AddModelEvent { .. } => "model-add-model-event",
             Self::RemoveModelEvent { .. } => "model-remove-model-event",
             Self::AddModelEventRegister { .. } => "model-add-model-event-register",
@@ -2828,6 +2846,22 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
         ModelCommand::DeriveDerivatives { target } => {
             edit(ctx, &target, vec![TransformOperation::DeriveDerivatives])
         }
+        ModelCommand::AddAssignment { target, assignment } => {
+            let d = declarations(&target.source()?)?;
+            let assignment =
+                grammar_text::parse("StateAssignment", &text_or_file(&assignment)?, &d)
+                    .map_err(|e| anyhow!("--assignment: {e}"))?;
+            edit(
+                ctx,
+                &target,
+                vec![TransformOperation::AddAssignment { assignment }],
+            )
+        }
+        ModelCommand::RemoveAssignment { target, id } => edit(
+            ctx,
+            &target,
+            vec![TransformOperation::RemoveAssignment { id }],
+        ),
         ModelCommand::AddModelEvent { target, rule } => {
             let d = declarations(&target.source()?)?;
             let rule = grammar_text::parse("ModelEventRule", &text_or_file(&rule)?, &d)

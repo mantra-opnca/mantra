@@ -346,12 +346,20 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                     });
                 }
             }
-            EventKind::Reset { ref compartments } => {
+            EventKind::Reset {
+                ref compartments,
+                ref assignment,
+            } => {
                 // The kernel is a dose-history superposition with no persistent state, so only a
                 // reset of *everything* is exact: it discards the history (unabsorbed transit stages
                 // included) and restarts the baseline decay from the reset time. A reset naming
                 // specific compartments would have to fold still-absorbing doses into a state
                 // vector, which this closed form cannot do.
+                if assignment.is_some() {
+                    return Err(crate::initial_state::assignment_refused(
+                        "transit_absorption_linear",
+                    ));
+                }
                 if !compartments.is_empty() {
                     return Err(MantraError::Unsupported(
                         "transit_absorption_linear supports only a reset of every compartment (no \
@@ -362,7 +370,9 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 historical_doses.clear();
                 iv_inputs.clear();
                 baseline = Baseline {
-                    amounts: declared_baseline(initial.at_reset(record.time)),
+                    amounts: declared_baseline(
+                        initial.at_reset(record.time, assignment.as_deref()),
+                    ),
                     time: record.time,
                 };
             }
@@ -1506,9 +1516,17 @@ rate with a data amount): its stop time is a data time (issue #259)"
         let (record_state, observation, lloq, uloq, exclusion_reason) = match &record.event {
             // A state start (issue #303) carries no action: the state already begins at its time.
             EventKind::StateStart => continue,
-            EventKind::Reset { compartments } => {
+            EventKind::Reset {
+                compartments,
+                assignment,
+            } => {
                 // A dose-history superposition has no persistent state, so only a reset of
                 // *everything* is exact (issue #105).
+                if assignment.is_some() {
+                    return Err(crate::initial_state::assignment_refused(
+                        "transit_absorption_linear",
+                    ));
+                }
                 if !compartments.is_empty() {
                     return Err(MantraError::Unsupported(
                         "transit_absorption_linear supports only a reset of every compartment (no \
@@ -1519,7 +1537,9 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 histories.clear();
                 iv_inputs.clear();
                 baseline = Baseline {
-                    amounts: declared_baseline(initial.at_reset(record.time)),
+                    amounts: declared_baseline(
+                        initial.at_reset(record.time, assignment.as_deref()),
+                    ),
                     time: record.time,
                 };
                 continue;

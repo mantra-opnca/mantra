@@ -4712,10 +4712,15 @@ fn simulate_subject_forward<T: DualNumber>(
                     });
                 }
             }
-            EventKind::Reset { ref compartments } => {
-                for index in initial_state::reset_indices(model, compartments)? {
+            EventKind::Reset {
+                ref compartments,
+                ref assignment,
+            } => {
+                for index in
+                    initial_state::reset_indices(model, compartments, assignment.as_deref())?
+                {
                     let amount = initial_state::amount_or_zero(
-                        initial.at_reset(record.time),
+                        initial.at_reset(record.time, assignment.as_deref()),
                         index,
                         dimension,
                     );
@@ -14815,6 +14820,7 @@ mod tests {
                         None,
                         EventKind::Reset {
                             compartments: Vec::new(),
+                            assignment: None,
                         },
                     ),
                     (3.0, None, oral(40.0)),

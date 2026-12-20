@@ -81,6 +81,7 @@ fn a_record_is_refused_for_a_nominal_time_or_endpoint_it_cannot_carry() {
         1.0,
         EventKind::Reset {
             compartments: Vec::new(),
+            assignment: None,
         },
     );
     reset.nominal_time = Some(1.0);
@@ -374,6 +375,7 @@ fn every_event_kind_has_its_own_state_word() {
         (
             EventKind::Reset {
                 compartments: Vec::new(),
+                assignment: None,
             },
             "reset",
         ),

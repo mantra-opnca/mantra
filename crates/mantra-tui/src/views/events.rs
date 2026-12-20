@@ -110,7 +110,14 @@ fn value_text(record: &EventRecord) -> String {
         }
         EventKind::StateStart => String::new(),
         EventKind::CalendarOrigin { instant, time_zone } => format!("{instant} ({time_zone})"),
-        EventKind::Reset { compartments } => {
+        EventKind::Reset {
+            assignment: Some(assignment),
+            ..
+        } => format!("assignment {assignment}"),
+        EventKind::Reset {
+            compartments,
+            assignment: None,
+        } => {
             if compartments.is_empty() {
                 "all compartments".into()
             } else {

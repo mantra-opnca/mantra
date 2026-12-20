@@ -3491,7 +3491,10 @@ differentiate in the instant",
                 };
                 return Err(crate::dose_route::rejection(&table, shape));
             }
-            EventKind::Reset { ref compartments } => {
+            EventKind::Reset {
+                ref compartments,
+                ref assignment,
+            } => {
                 // A release window is an input in flight (issue #171): a reset during it has no
                 // declared meaning (does it stop the window, or empty the depot it feeds?).
                 if let Some(edge) = releases.first() {
@@ -3502,9 +3505,11 @@ no declared reset semantics (issue #171)",
                         edge.depot + 1
                     )));
                 }
-                for index in crate::initial_state::reset_indices(model, compartments)? {
+                for index in
+                    crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
+                {
                     let amount = crate::initial_state::amount_or_zero(
-                        initial.at_reset(record.time),
+                        initial.at_reset(record.time, assignment.as_deref()),
                         index,
                         dimension,
                     );

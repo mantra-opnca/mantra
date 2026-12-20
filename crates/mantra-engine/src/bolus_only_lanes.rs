@@ -362,6 +362,7 @@ mod tests {
                         None,
                         EventKind::Reset {
                             compartments: Vec::new(),
+                            assignment: None,
                         },
                     ),
                     (3.0, None, bolus(40.0)),

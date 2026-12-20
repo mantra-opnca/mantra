@@ -295,7 +295,7 @@ impl SubjectClocks {
         plan: &ExecutableModelPlan,
         subject: &SubjectEvents,
     ) -> Result<Self> {
-        if plan.clocks.is_empty() || plan.initial_state.is_empty() {
+        if plan.clocks.is_empty() || !plan.declares_state_values() {
             Ok(Self::default())
         } else {
             Self::resolve(plan, subject)
@@ -442,6 +442,7 @@ impl SubjectClocks {
         ClockInstant {
             time,
             slots: self.at_instant(time),
+            assignment: None,
         }
     }
 
@@ -817,12 +818,28 @@ declare (issue #303)",
             for record in &subject.events {
                 let EventKind::Reset {
                     compartments: reset,
+                    assignment,
                 } = &record.event
                 else {
                     continue;
                 };
-                let full =
-                    reset.is_empty() || names.iter().all(|name| reset.iter().any(|r| r == name));
+                // A reset to a declared state assignment (issue #329) resets the states the
+                // assignment names, so it is a full reset only where it names every state.
+                let assigned: Vec<String>;
+                let reset = match assignment {
+                    Some(id) => {
+                        assigned = plan
+                            .assignment(id)?
+                            .values
+                            .iter()
+                            .map(|value| value.compartment.clone())
+                            .collect();
+                        &assigned
+                    }
+                    None => reset,
+                };
+                let full = (reset.is_empty() && assignment.is_none())
+                    || names.iter().all(|name| reset.iter().any(|r| r == name));
                 let matches = match compartments {
                     ResetCompartments::Every(_) => full,
                     ResetCompartments::Named(named) => {

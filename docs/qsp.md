@@ -59,7 +59,10 @@ What MANTRA had when #329 started, and what each finding decides:
   equilibration is slice 3.
 - **Interventions.** Doses (route on the event, #259), resets of named compartments and a
   `state_start` cover bolus, infusion, repeated dosing, washout by reset, and a challenge at a
-  later time. Two state actions at one time need an explicit `order`, and ambiguous simultaneous
+  later time. A `reset` with an `assignment` (`{"kind": "reset", "assignment": "wash"}`) sets the
+  states the model's declared state assignment names to its values and leaves the others
+  (`docs/model-ir.md`, "State assignments"): a medium change, or a period-start assignment of a
+  PEtab v2 condition. Compilation refuses an assignment the model does not declare. Two state actions at one time need an explicit `order`, and ambiguous simultaneous
   events are refused by the event compiler (`mantra-data`), unchanged.
 - **Failures.** With `capture_subject_failures` off (the default), one failed subject fails a
   population evaluation by name, choosing the first failure in subject order so the message does not

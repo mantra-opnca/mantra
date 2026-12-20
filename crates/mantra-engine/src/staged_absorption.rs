@@ -363,7 +363,15 @@ pub(crate) fn simulate_subject_staged_forward<T: DualNumber>(
                     });
                 }
             }
-            EventKind::Reset { compartments } => {
+            EventKind::Reset {
+                compartments,
+                assignment,
+            } => {
+                if assignment.is_some() {
+                    return Err(crate::initial_state::assignment_refused(
+                        "transit_absorption_linear",
+                    ));
+                }
                 if !compartments.is_empty() {
                     return Err(MantraError::Unsupported(
                         "transit_absorption_linear supports only a reset of every compartment (no \
@@ -371,7 +379,7 @@ compartment names): absorption-stage state cannot be partially reset (issue #105
                             .into(),
                     ));
                 }
-                amounts = baseline(initial.at_reset(record.time));
+                amounts = baseline(initial.at_reset(record.time, assignment.as_deref()));
             }
             EventKind::BolusDose { amount }
                 if table.origin == mantra_model::RouteOrigin::Declared =>

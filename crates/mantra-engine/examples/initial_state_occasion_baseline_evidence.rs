@@ -139,6 +139,7 @@ fn main() {
             time,
             EventKind::Reset {
                 compartments: Vec::new(),
+                assignment: None,
             },
         ));
     }

@@ -92,6 +92,7 @@ fn word_of_definition(name: &str) -> &'static str {
         "HiddenMarkovChain" => "hidden chain",
         "ModelEventRule" => "model-event rule",
         "ModelEventRegister" => "model-event register",
+        "StateAssignment" => "state assignment",
         _ => "declaration",
     }
 }

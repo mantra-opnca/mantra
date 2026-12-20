@@ -283,7 +283,7 @@ impl LatentSeeder<HigherOrderDual> for HigherOrderSeeder<'_> {
         _period: usize,
         time: mantra_model::clocks::ClockInstant,
     ) -> Result<Vec<Option<HigherOrderDual>>> {
-        if self.model.initial_state.is_empty() {
+        if !self.model.declares_state_values() {
             return Ok(Vec::new());
         }
         let (fixed, random) = self.local_seeds(group)?;

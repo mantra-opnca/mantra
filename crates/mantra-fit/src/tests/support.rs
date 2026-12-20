@@ -378,6 +378,7 @@ pub(super) fn generic_ode_iv_model(
             dosing: GenericOdeDosing::Direct {
                 dose_compartment: SemanticId("Central".into()),
             },
+            assignments: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -515,6 +516,7 @@ pub(super) fn generic_ode_iv_model_real_cl(
             dosing: GenericOdeDosing::Direct {
                 dose_compartment: SemanticId("Central".into()),
             },
+            assignments: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,

@@ -115,6 +115,7 @@ fn reset(row: usize, time: f64, order: Option<i32>, compartments: &[&str]) -> Ev
         order,
         EventKind::Reset {
             compartments: compartments.iter().map(|name| name.to_string()).collect(),
+            assignment: None,
         },
     )
 }

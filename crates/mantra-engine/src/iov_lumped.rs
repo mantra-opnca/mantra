@@ -249,9 +249,14 @@ crate::simulate_subject_forward for a model without one"
                     });
                 }
             }
-            mantra_data::EventKind::Reset { compartments } => {
+            mantra_data::EventKind::Reset {
+                compartments,
+                assignment,
+            } => {
                 let reset_baseline = baseline(active_group, initial_clocks.instant(record.time))?;
-                for index in initial_state::reset_indices(model, compartments)? {
+                for index in
+                    initial_state::reset_indices(model, compartments, assignment.as_deref())?
+                {
                     let amount = initial_state::amount_or_zero(&reset_baseline, index, dimension);
                     match index {
                         0 => state.central = amount,
@@ -2259,6 +2264,7 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
             source_row,
             event: mantra_data::EventKind::Reset {
                 compartments: Vec::new(),
+                assignment: None,
             },
         }
     }

@@ -41,6 +41,7 @@ use nalgebra::DMatrix;
 
 use mantra_data::DoseAdministration;
 use mantra_data::{EventKind, SubjectEvents};
+use mantra_model::clocks::ClockInstant;
 use mantra_model::{DoseShape, DualNumber, ExecutableModelPlan, SemanticId};
 use mantra_types::{MantraError, Result};
 
@@ -955,16 +956,27 @@ pub(crate) fn simulate_linear_system<T: DualNumber + 'static, S: LinearSystem>(
                     });
                 }
             }
-            EventKind::Reset { compartments } => {
-                // A baseline that reads the event time is the one in force at the reset (#303).
+            EventKind::Reset {
+                compartments,
+                assignment,
+            } => {
+                // A baseline that reads the event time is the one in force at the reset (#303);
+                // a declared state assignment's values are evaluated there (#329).
                 let at_reset;
-                let baseline = if model.initial_state_reads_time() {
-                    at_reset = model.initial_state_forward(&fixed, &random, dim, record.time)?;
+                let baseline = if model.initial_state_reads_time() || assignment.is_some() {
+                    at_reset = model.initial_state_forward(
+                        &fixed,
+                        &random,
+                        dim,
+                        ClockInstant::from(record.time).with_assignment(assignment.as_deref()),
+                    )?;
                     &at_reset
                 } else {
                     &initial
                 };
-                for index in crate::initial_state::reset_indices(model, compartments)? {
+                for index in
+                    crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
+                {
                     amounts[index] = crate::initial_state::amount_or_zero(baseline, index, dim);
                 }
             }

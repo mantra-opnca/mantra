@@ -397,6 +397,7 @@ fn prepare_child(
         initial_state,
         state_units,
         reactions,
+        assignments,
         ..
     } = &model.components[0]
     else {
@@ -409,6 +410,12 @@ fn prepare_child(
             "child {namespace} declares reactions; a composition does not carry a reaction \
              declaration, whose proof against the derivatives a link's input terms would break \
              (issue #329): compose the child's model without its reactions"
+        )));
+    }
+    if !assignments.is_empty() {
+        return Err(error(format!(
+            "child {namespace} declares state assignments; a composition does not carry them \
+             (issue #329): declare the assignment on the composed model"
         )));
     }
     let shared: BTreeMap<SemanticId, SemanticId> = composition
@@ -1485,6 +1492,7 @@ pub fn flatten(
             initial_state,
             state_units,
             reactions: Vec::new(),
+            assignments: Vec::new(),
         }],
         endpoints: children.iter().flat_map(|c| c.endpoints.clone()).collect(),
         covariates: covariates.into_values().collect(),

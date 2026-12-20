@@ -337,6 +337,7 @@ fn timed_baseline_subject() -> SubjectEvents {
                 3,
                 EventKind::Reset {
                     compartments: Vec::new(),
+                    assignment: None,
                 },
             ),
             observe(4.0, 4),

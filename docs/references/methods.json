@@ -5534,6 +5534,14 @@
       "reason": "typed model-editing operations on a package"
     },
     {
+      "command": "model add-assignment",
+      "reason": "typed model-editing operations on a package"
+    },
+    {
+      "command": "model remove-assignment",
+      "reason": "typed model-editing operations on a package"
+    },
+    {
       "command": "model derive-derivatives",
       "reason": "typed model-editing operations on a package"
     },

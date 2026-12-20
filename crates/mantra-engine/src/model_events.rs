@@ -1341,7 +1341,7 @@ fn effect_of<T: DualNumber>(
                     names.iter().map(|id| id.0.clone()).collect()
                 }
             };
-            let indices = crate::initial_state::reset_indices(plan, &named)?
+            let indices = crate::initial_state::reset_indices(plan, &named, None)?
                 .into_iter()
                 .filter(|index| *index < ode.compartments.len() - ode.quadratures)
                 .collect();

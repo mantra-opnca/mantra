@@ -470,7 +470,10 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
                             });
                         }
                     }
-                    EventKind::Reset { compartments } => {
+                    EventKind::Reset {
+                        compartments,
+                        assignment,
+                    } => {
                         let baseline = model.initial_state_with_kappa_and_period_and_group_value(
                             eta,
                             group_kappa(active_group),
@@ -478,7 +481,11 @@ pub(crate) fn simulate_subject_occasion_aware_probing(
                             group_vector,
                             record.time,
                         )?;
-                        for index in initial_state::reset_indices(model, compartments)? {
+                        for index in initial_state::reset_indices(
+                            model,
+                            compartments,
+                            assignment.as_deref(),
+                        )? {
                             let amount = initial_state::amount_or_zero(&baseline, index, 0);
                             match index {
                                 0 => state.central = amount,
@@ -1737,9 +1744,14 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                         });
                     }
                 }
-                EventKind::Reset { compartments } => {
+                EventKind::Reset {
+                    compartments,
+                    assignment,
+                } => {
                     let reset_baseline = baseline(active_group, active_period_group, record.time)?;
-                    for index in initial_state::reset_indices(model, compartments)? {
+                    for index in
+                        initial_state::reset_indices(model, compartments, assignment.as_deref())?
+                    {
                         let amount = initial_state::amount_or_zero(&reset_baseline, index, width);
                         match index {
                             0 => state.central = amount,
@@ -3112,9 +3124,16 @@ pub(crate) fn occasion_aware_directed_third_order_pass(
                             "analysis probes are not yet lowered into occasion-aware execution"
                         )
                     }
-                    EventKind::Reset { compartments } => {
+                    EventKind::Reset {
+                        compartments,
+                        assignment,
+                    } => {
                         let reset_baseline = baseline(active_group, record.time)?;
-                        for index in initial_state::reset_indices(model, compartments)? {
+                        for index in initial_state::reset_indices(
+                            model,
+                            compartments,
+                            assignment.as_deref(),
+                        )? {
                             let amount = amount_at(&reset_baseline, index);
                             match index {
                                 0 => state.central = amount,
@@ -7126,6 +7145,7 @@ mod tests {
                 time,
                 EventKind::Reset {
                     compartments: Vec::new(),
+                    assignment: None,
                 },
             )
         };
@@ -7262,6 +7282,7 @@ mod tests {
                 time,
                 EventKind::Reset {
                     compartments: Vec::new(),
+                    assignment: None,
                 },
             )
         };
@@ -8361,6 +8382,7 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
                     3.0,
                     EventKind::Reset {
                         compartments: Vec::new(),
+                        assignment: None,
                     },
                 ),
                 dose(3, 8.0),

@@ -270,6 +270,7 @@ fn subject(supplied: Supplied) -> SubjectEvents {
             20.0,
             EventKind::Reset {
                 compartments: Vec::new(),
+                assignment: None,
             },
         ),
         observe(11, 21.0),

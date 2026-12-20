@@ -182,10 +182,14 @@ pub enum Action {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         bioavailability: Option<f64>,
     },
-    /// Named compartments (empty: every one) back to their declared initial amounts.
+    /// Named compartments (empty: every one) back to their declared initial amounts; or, with
+    /// `assignment`, the states a declared state assignment of the model names to its values
+    /// (issue #329, slice 3: a period-start state assignment, such as a medium change).
     Reset {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         compartments: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        assignment: Option<String>,
     },
     /// Where the experiment's state begins. At most one, at or before every other record.
     StateStart,

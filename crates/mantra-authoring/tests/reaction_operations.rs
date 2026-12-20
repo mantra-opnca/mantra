@@ -173,3 +173,71 @@ fn the_model_map_draws_declared_reactions_as_flows() {
         .iter()
         .all(|o| o.code != "generic_ode_flows_not_inferred"));
 }
+
+fn wash() -> Value {
+    json!({"id": "wash", "values": {"L": {"source": "literal", "value": 0.0},
+                                    "C": {"source": "individual", "id": "R0_i"}}})
+}
+
+#[test]
+fn state_assignments_are_added_renamed_and_removed_by_name() {
+    let source = fixture("reactions/binding.model.json");
+    let added = applied(
+        &source,
+        json!([{"kind": "add_assignment", "assignment": wash()}]),
+    );
+    compiles(&added).unwrap();
+    assert_eq!(
+        added["scientific_model"]["components"][0]["assignments"],
+        json!([wash()])
+    );
+    // A rename of a state or an individual parameter reaches the assignment's keys and values.
+    let renamed = applied(
+        &added,
+        json!([{"kind": "rename", "class": "state", "from": "L", "to": "LIGAND"},
+               {"kind": "rename", "class": "individual", "from": "R0_i", "to": "R_START"}]),
+    );
+    let values = &renamed["scientific_model"]["components"][0]["assignments"][0]["values"];
+    assert_eq!(values["LIGAND"], json!({"source": "literal", "value": 0.0}));
+    assert_eq!(values["C"], json!({"source": "individual", "id": "R_START"}));
+    assert!(values.get("L").is_none());
+    compiles(&renamed).unwrap();
+    let removed = applied(
+        &added,
+        json!([{"kind": "remove_assignment", "id": "wash"}]),
+    );
+    assert!(removed["scientific_model"]["components"][0]
+        .get("assignments")
+        .is_none());
+    let mut expected = added.clone();
+    expected["scientific_model"]["components"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("assignments");
+    assert_eq!(removed, expected);
+    for (list, needle) in [
+        (
+            json!([{"kind": "add_assignment", "assignment": wash()},
+                   {"kind": "add_assignment", "assignment": wash()}]),
+            "already declares a state assignment `wash`",
+        ),
+        (
+            json!([{"kind": "add_assignment", "assignment":
+                {"id": "x", "values": {"Q": {"source": "literal", "value": 1.0}}}}]),
+            "names `Q`, which is not a state",
+        ),
+        (
+            json!([{"kind": "remove_assignment", "id": "wash"}]),
+            "declares no state assignment `wash`",
+        ),
+    ] {
+        let error = refused(&source, list);
+        assert!(error.contains(needle), "{needle}: {error}");
+    }
+    let closed = fixture("one_compartment_oral.model.json");
+    let error = refused(
+        &closed,
+        json!([{"kind": "add_assignment", "assignment": wash()}]),
+    );
+    assert!(error.contains("generic_ode"), "{error}");
+}

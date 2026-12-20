@@ -6836,8 +6836,14 @@ supplied to simulate_subject_ode_occasion_aware_forward"
         )?;
         if !matches!(record.event, EventKind::OccasionSwitch { .. }) {
             let baseline = crate::initial_state::InitialState::constant(
-                if matches!(record.event, EventKind::Reset { .. }) {
-                    model.initial_state_forward(&fixed, &random, 0, record.time)?
+                if let EventKind::Reset { assignment, .. } = &record.event {
+                    model.initial_state_forward(
+                        &fixed,
+                        &random,
+                        0,
+                        mantra_model::clocks::ClockInstant::from(record.time)
+                            .with_assignment(assignment.as_deref()),
+                    )?
                 } else {
                     Vec::new()
                 },
@@ -7202,11 +7208,19 @@ fn apply_ode_boundary_effect<'a>(
                 "unified doses, series events, and occasion switches are lowered before execution"
             )
         }
-        EventKind::Reset { ref compartments } => {
+        EventKind::Reset {
+            ref compartments,
+            ref assignment,
+        } => {
             // A component with a transit input keeps a dose history that is pure superposition
             // with no persistent state, exactly like `transit_absorption_linear`'s own reset
             // rule: only the empty-list (full) reset is exact, and it discards the whole history.
             if has_transit(ode) {
+                if assignment.is_some() {
+                    return Err(crate::initial_state::assignment_refused(
+                        "a transit-dosed generic_ode",
+                    ));
+                }
                 if !compartments.is_empty() {
                     return Err(MantraError::Unsupported(
                         "a transit-dosed generic_ode supports only a reset of every compartment \
@@ -7217,9 +7231,11 @@ transit_absorption_linear's own rule)"
                 }
                 state.transit_history.clear();
             }
-            for index in crate::initial_state::reset_indices(model, compartments)? {
+            for index in
+                crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
+            {
                 state.compartments[index] = crate::initial_state::amount_or_zero(
-                    initial.at_reset(record.time),
+                    initial.at_reset(record.time, assignment.as_deref()),
                     index,
                     dimension,
                 );
@@ -8470,7 +8486,10 @@ or jumps (n = 1) at the dose start, which no smooth tangent equation represents"
                 }
             },
             crate::dose_events::Slot::Record(record) => match &record.event {
-                EventKind::Reset { compartments } => {
+                EventKind::Reset {
+                    compartments,
+                    assignment,
+                } => {
                     if is_transit {
                         // As for value execution: a transit history is pure superposition, so
                         // only a reset of every compartment is exact, and it discards the history.
@@ -8485,9 +8504,13 @@ compartment (no compartment names): absorption-history state cannot be partially
                         state.transit_history.clear();
                         history_tangents.clear();
                     }
-                    for index in crate::initial_state::reset_indices(model, compartments)? {
+                    for index in crate::initial_state::reset_indices(
+                        model,
+                        compartments,
+                        assignment.as_deref(),
+                    )? {
                         state.compartments[index] = crate::initial_state::amount_or_zero(
-                            initial.at_reset(record.time),
+                            initial.at_reset(record.time, assignment.as_deref()),
                             index,
                             dimension,
                         );
@@ -8813,8 +8836,16 @@ fn adjoint_chain(
     let mut survivors: Vec<Vec<bool>> = Vec::with_capacity(split_at.len());
     for &index in &split_at {
         let mask = match &events[index].event {
-            EventKind::Reset { compartments } => {
-                let reset = crate::initial_state::reset_indices(model, compartments)?;
+            EventKind::Reset {
+                compartments,
+                assignment,
+            } => {
+                if assignment.is_some() {
+                    return Err(crate::initial_state::assignment_refused(
+                        "the checkpointed adjoint",
+                    ));
+                }
+                let reset = crate::initial_state::reset_indices(model, compartments, None)?;
                 (0..n).map(|i| !reset.contains(&i)).collect()
             }
             _ => vec![true; n],
@@ -9208,9 +9239,23 @@ time between events (issue #303); the forward passes do"
         };
         let action = match slot {
             crate::dose_events::Slot::Record(record) => {
-                if let EventKind::Reset { compartments } = &record.event {
-                    let values = model.initial_state_forward(&fixed0, &random0, 0, record.time)?;
-                    for index in crate::initial_state::reset_indices(model, compartments)? {
+                if let EventKind::Reset {
+                    compartments,
+                    assignment,
+                } = &record.event
+                {
+                    let values = model.initial_state_forward(
+                        &fixed0,
+                        &random0,
+                        0,
+                        mantra_model::clocks::ClockInstant::from(record.time)
+                            .with_assignment(assignment.as_deref()),
+                    )?;
+                    for index in crate::initial_state::reset_indices(
+                        model,
+                        compartments,
+                        assignment.as_deref(),
+                    )? {
                         state.compartments[index] =
                             crate::initial_state::amount_or_zero(&values, index, 0);
                     }
@@ -9661,11 +9706,19 @@ fn simulate_subject_ode_forward_adjoint_chunk(
         match &record.event {
             // A state start (issue #303) carries no action: the state already begins at its time.
             EventKind::StateStart => {}
-            EventKind::Reset { compartments } => {
+            EventKind::Reset {
+                compartments,
+                assignment,
+            } => {
                 // A reset after t=0 was split into its own independent adjoint problem by the
                 // wrapper below, so only a t=0 reset (folded into the initial condition like any
                 // other t=0 boundary) reaches this loop.
                 debug_assert!(record.time == 0.0);
+                if assignment.is_some() {
+                    return Err(crate::initial_state::assignment_refused(
+                        "the checkpointed adjoint",
+                    ));
+                }
                 if is_transit {
                     if !compartments.is_empty() {
                         return Err(MantraError::Unsupported(
@@ -9677,7 +9730,9 @@ compartment (no compartment names): absorption-history state cannot be partially
                     }
                     transit_history.clear();
                 }
-                for i in crate::initial_state::reset_indices(model, compartments)? {
+                for i in
+                    crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
+                {
                     y0[i] = baseline_value[i];
                     y0_sens[i] = baseline_sens[i].clone();
                 }
@@ -12206,7 +12261,10 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
                     "analysis probes are not evaluated through higher-order derivative paths"
                 )
             }
-            EventKind::Reset { ref compartments } => {
+            EventKind::Reset {
+                ref compartments,
+                ref assignment,
+            } => {
                 if is_transit {
                     if !compartments.is_empty() {
                         return Err(MantraError::Unsupported(
@@ -12218,9 +12276,11 @@ compartment (no compartment names): absorption-history state cannot be partially
                     }
                     state.transit_history.clear();
                 }
-                for index in crate::initial_state::reset_indices(model, compartments)? {
+                for index in
+                    crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
+                {
                     state.compartments[index] = crate::initial_state::amount_or_zero(
-                        initial.at_reset(record.time),
+                        initial.at_reset(record.time, assignment.as_deref()),
                         index,
                         dimension,
                     );
@@ -12670,10 +12730,17 @@ pub(crate) fn simulate_subject_ode_forward_second_order_lanes(
                             &mut lane.breakpoints,
                         )?;
                     }
-                    EventKind::Reset { ref compartments } => {
-                        for index in crate::initial_state::reset_indices(model, compartments)? {
+                    EventKind::Reset {
+                        ref compartments,
+                        ref assignment,
+                    } => {
+                        for index in crate::initial_state::reset_indices(
+                            model,
+                            compartments,
+                            assignment.as_deref(),
+                        )? {
                             lane.state.compartments[index] = crate::initial_state::amount_or_zero(
-                                lane.initial.at_reset(record.time),
+                                lane.initial.at_reset(record.time, assignment.as_deref()),
                                 index,
                                 lane.dimension,
                             );
@@ -13713,9 +13780,20 @@ the full derivative scope (issue #197)"
                     "unified doses, series events, and occasion switches are lowered before execution"
                 )
             }
-            EventKind::Reset { compartments } => {
-                let baseline = model.initial_state_forward(&fixed, &random, width, record.time)?;
-                for index in crate::initial_state::reset_indices(model, compartments)? {
+            EventKind::Reset {
+                compartments,
+                assignment,
+            } => {
+                let baseline = model.initial_state_forward(
+                    &fixed,
+                    &random,
+                    width,
+                    mantra_model::clocks::ClockInstant::from(record.time)
+                        .with_assignment(assignment.as_deref()),
+                )?;
+                for index in
+                    crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
+                {
                     state.compartments[index] =
                         crate::initial_state::amount_or_zero(&baseline, index, width);
                 }
@@ -15813,7 +15891,10 @@ pub(crate) fn simulate_subject_ode_forward_higher_order_driven(
                     "analysis probes are not evaluated through higher-order derivative paths"
                 )
             }
-            EventKind::Reset { ref compartments } => {
+            EventKind::Reset {
+                ref compartments,
+                ref assignment,
+            } => {
                 if is_transit {
                     if !compartments.is_empty() {
                         return Err(MantraError::Unsupported(
@@ -15830,11 +15911,13 @@ compartment (no compartment names): absorption-history state cannot be partially
                     Some(drive) => Some((drive.baseline)(active_group, record.time)?),
                     None => None,
                 };
-                for index in crate::initial_state::reset_indices(model, compartments)? {
+                for index in
+                    crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
+                {
                     let amount = match &group_baseline {
                         Some(baseline) => baseline.get(index).and_then(Option::as_ref),
                         None => initial
-                            .at_reset(record.time)
+                            .at_reset(record.time, assignment.as_deref())
                             .get(index)
                             .and_then(Option::as_ref),
                     };
@@ -16316,6 +16399,7 @@ mod tests {
                 dosing: GenericOdeDosing::Direct {
                     dose_compartment: SemanticId("Central".into()),
                 },
+                assignments: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -17786,6 +17870,7 @@ mod tests {
                     n: TransitShape::Parameter(SemanticId("N_i".into())),
                     bioavailability: None,
                 },
+                assignments: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -18552,6 +18637,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 dosing: GenericOdeDosing::Direct {
                     dose_compartment: SemanticId("Central".into()),
                 },
+                assignments: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -18868,6 +18954,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 dosing: GenericOdeDosing::Direct {
                     dose_compartment: SemanticId("Central".into()),
                 },
+                assignments: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -19099,6 +19186,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 dosing: GenericOdeDosing::Direct {
                     dose_compartment: SemanticId("Central".into()),
                 },
+                assignments: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -19990,6 +20078,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 dosing: GenericOdeDosing::Direct {
                     dose_compartment: SemanticId("A".into()),
                 },
+                assignments: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -20115,6 +20204,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 dosing: GenericOdeDosing::Direct {
                     dose_compartment: SemanticId("Central".into()),
                 },
+                assignments: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -20775,6 +20865,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 dosing: GenericOdeDosing::Direct {
                     dose_compartment: SemanticId("Central".into()),
                 },
+                assignments: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -21013,6 +21104,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 dosing: GenericOdeDosing::Direct {
                     dose_compartment: SemanticId("Central".into()),
                 },
+                assignments: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,

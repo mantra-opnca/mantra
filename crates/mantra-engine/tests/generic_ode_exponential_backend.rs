@@ -473,6 +473,7 @@ fn pkpd_scenarios() -> Vec<(&'static str, SubjectEvents)> {
         None,
         EventKind::Reset {
             compartments: vec!["Effect".into()],
+            assignment: None,
         },
     ));
     resets.extend(observe(&[6.0, 9.0]));
@@ -481,6 +482,7 @@ fn pkpd_scenarios() -> Vec<(&'static str, SubjectEvents)> {
         None,
         EventKind::Reset {
             compartments: Vec::new(),
+            assignment: None,
         },
     ));
     resets.push((10.0, None, dose(Extravascular, 150.0, None)));
