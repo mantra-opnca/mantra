@@ -78,8 +78,213 @@ impl ResidualKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResidualAxis {
     Time,
-    /// The population prediction (`pred`), or the individual one where that is absent.
+    /// The population prediction (`pred`). A record without one is counted, never drawn against
+    /// another prediction (issue #439).
     Prediction,
+}
+
+/// Which prediction of a record a goodness-of-fit figure draws the observation against (issue
+/// #439). Each is `E[Y]` of the endpoint's law at its point, as the report states it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PredictionKind {
+    Pred,
+    Ipred,
+    Cpred,
+}
+
+impl PredictionKind {
+    pub const ALL: [PredictionKind; 3] = [Self::Pred, Self::Ipred, Self::Cpred];
+
+    pub fn parse(text: &str) -> Option<Self> {
+        Some(match text.to_ascii_lowercase().as_str() {
+            "pred" => Self::Pred,
+            "ipred" => Self::Ipred,
+            "cpred" => Self::Cpred,
+            _ => return None,
+        })
+    }
+
+    /// The report's own name for the prediction.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Pred => "pred",
+            Self::Ipred => "ipred",
+            Self::Cpred => "cpred",
+        }
+    }
+
+    /// The definition printed with a figure.
+    pub fn definition(self) -> &'static str {
+        match self {
+            Self::Pred => "PRED: E[Y] of the endpoint's law at eta = 0",
+            Self::Ipred => "IPRED: E[Y] of the endpoint's law at the conditional mode of eta",
+            Self::Cpred => {
+                "CPRED: the first-order linearization of IPRED about the conditional mode, read \
+                 at eta = 0 (IPRED - J eta_hat, J = dE[Y]/d eta at the mode), the quantity CWRES \
+                 is centred on; not NONMEM's CPRED"
+            }
+        }
+    }
+
+    pub fn of(self, record: &ResidualRecord) -> Option<f64> {
+        match self {
+            Self::Pred => record.pred,
+            Self::Ipred => record.ipred,
+            Self::Cpred => record.cpred,
+        }
+    }
+}
+
+/// The observations of a report against `kind`, one panel per endpoint on its own scales, with
+/// an identity line (issue #439). Only observed records are drawn; censored, missing, excluded
+/// and aggregate records are counted by state, never drawn as observed values. `endpoint`
+/// keeps one endpoint; `log` draws both axes on log10, counting records with a non-positive
+/// coordinate. A discrete endpoint (one whose records carry a PIT interval) is refused by name:
+/// an observation against a location is not its goodness-of-fit view, and its calibration view is
+/// not built. A kind the report does not hold is refused by name.
+pub fn goodness_of_fit(
+    report: &PopulationDiagnostics,
+    kind: PredictionKind,
+    endpoint: Option<&str>,
+    log: bool,
+) -> Result<Figure, String> {
+    let endpoint_of = |r: &ResidualRecord| r.endpoint.as_ref().map(|e| e.0.clone());
+    let chosen: Vec<&ResidualRecord> = report
+        .residuals
+        .iter()
+        .filter(|r| endpoint.is_none_or(|e| endpoint_of(r).as_deref() == Some(e)))
+        .collect();
+    if let Some(e) = endpoint {
+        if chosen.is_empty() {
+            let known: std::collections::BTreeSet<String> =
+                report.residuals.iter().filter_map(endpoint_of).collect();
+            return Err(format!(
+                "the report has no record of endpoint `{e}` (endpoints: {}); a single-endpoint \
+                 report names no endpoint",
+                known.into_iter().collect::<Vec<_>>().join(", ")
+            ));
+        }
+    }
+    if let Some(discrete) = chosen.iter().find(|r| r.pit_lower.is_some()) {
+        return Err(format!(
+            "endpoint {} is discrete: an observation against a location is not its \
+             goodness-of-fit view, and the calibration view (observed against expected \
+             frequency) is not built (issue #439); filter to a continuous endpoint with \
+             --endpoint",
+            endpoint_of(discrete).unwrap_or_else(|| "of the report".into())
+        ));
+    }
+    let observed: Vec<&&ResidualRecord> = chosen
+        .iter()
+        .filter(|r| r.record_state == PredictionRecordState::Observed)
+        .collect();
+    if !observed.is_empty() && observed.iter().all(|r| kind.of(r).is_none()) {
+        return Err(format!(
+            "the report holds no {} for any observed record{}",
+            kind.name(),
+            match kind {
+                PredictionKind::Cpred => {
+                    " (it is written where CWRES is formed: a single-level diagnostics report \
+                     from this version or later)"
+                }
+                PredictionKind::Pred | PredictionKind::Ipred => "",
+            }
+        ));
+    }
+    let transform = if log {
+        mantra_plot_spec::Transform::Log10
+    } else {
+        mantra_plot_spec::Transform::Linear
+    };
+    let label = kind.name().to_uppercase();
+    let mut figure = Figure::new(
+        format!("Observations vs {label}"),
+        Scale::continuous(label.clone()).with_transform(transform),
+        Scale::continuous("Observation").with_transform(transform),
+    );
+    builder::stamp(&mut figure, "goodness_of_fit");
+    let mut series = SeriesData::new("observed", SeriesRole::Observed, Geom::Point);
+    let (mut without, mut nonpositive) = (0usize, 0usize);
+    for record in &observed {
+        let (Some(x), Some(y)) = (kind.of(record), record.observation) else {
+            without += 1;
+            continue;
+        };
+        if log && (x <= 0.0 || y <= 0.0) {
+            nonpositive += 1;
+            continue;
+        }
+        series.push_record(
+            x,
+            y,
+            format!("{} row {}", record.subject.0, record.source_row),
+            RecordIdentity {
+                subject: Some(record.subject.0.clone()),
+                source_row: Some(record.source_row as u64),
+                replicate: None,
+                endpoint: endpoint_of(record),
+            },
+        );
+    }
+    let drawn = series.len();
+    let endpoints: Vec<String> = {
+        let mut seen = Vec::new();
+        for record in &observed {
+            if let Some(e) = endpoint_of(record) {
+                if !seen.contains(&e) {
+                    seen.push(e);
+                }
+            }
+        }
+        seen
+    };
+    if !series.is_empty() {
+        figure.push_series(series);
+        figure.push_reference("identity", ReferenceLine::Identity);
+    }
+    if endpoints.len() > 1 {
+        figure.facet = Some(mantra_plot_spec::Facet::Wrap {
+            variables: vec![mantra_plot_spec::FacetVariable {
+                column: "endpoint".into(),
+                label: "endpoint".into(),
+                levels: endpoints.clone(),
+            }],
+            columns: endpoints.len().min(3) as u32,
+            scales: mantra_plot_spec::FacetScales::Free,
+            empty: mantra_plot_spec::EmptyPanels::Show,
+        });
+        figure
+            .notes
+            .push("one panel per endpoint, each on its own scales and in its own unit".to_string());
+    }
+    figure.notes.push(kind.definition().to_string());
+    figure.notes.push(format!("{drawn} observed records drawn"));
+    for (state, word) in [
+        (PredictionRecordState::Censored, "censored"),
+        (PredictionRecordState::Missing, "missing"),
+        (PredictionRecordState::Excluded, "excluded"),
+        (PredictionRecordState::Aggregate, "aggregate"),
+    ] {
+        let count = chosen.iter().filter(|r| r.record_state == state).count();
+        if count > 0 {
+            figure
+                .notes
+                .push(format!("{count} {word} records counted, not drawn"));
+        }
+    }
+    if without > 0 {
+        figure.notes.push(format!(
+            "{without} observed records have no {} and are not drawn",
+            kind.name()
+        ));
+    }
+    if nonpositive > 0 {
+        figure.notes.push(format!(
+            "{nonpositive} observed records with a non-positive coordinate are not drawn on log \
+             axes"
+        ));
+    }
+    Ok(figure)
 }
 
 /// The subjects of a report, in order.
@@ -141,7 +346,7 @@ pub fn residuals(
         for record in chosen.clone().filter(|r| role_of(r.record_state) == role) {
             let x = match against {
                 ResidualAxis::Time => Some(record.time),
-                ResidualAxis::Prediction => record.pred.or(record.ipred),
+                ResidualAxis::Prediction => record.pred,
             };
             match (x, kind.of(record)) {
                 (Some(x), Some(y)) => {
@@ -435,6 +640,64 @@ mod tests {
         assert_eq!(ResidualKind::parse("CWRES"), Some(ResidualKind::Cwres));
         assert_eq!(ResidualKind::parse("deviance"), Some(ResidualKind::DevRes));
         assert_eq!(ResidualKind::parse("nothing"), None);
+    }
+
+    #[test]
+    fn goodness_of_fit_draws_observed_records_against_the_kind_with_an_identity_line() {
+        let mut report = report();
+        let observed = report
+            .residuals
+            .iter()
+            .filter(|r| r.record_state == PredictionRecordState::Observed)
+            .count();
+        let figure = goodness_of_fit(&report, PredictionKind::Ipred, None, false).unwrap();
+        let flat = crate::flat(&figure);
+        assert_eq!(
+            flat.point_count(),
+            observed + 2,
+            "points and the identity line"
+        );
+        assert_eq!(flat.series.last().unwrap().name, "identity");
+        assert_eq!(flat.x.label, "IPRED");
+        assert!(flat.notes.iter().any(|n| n.starts_with("IPRED: E[Y]")));
+        // Each point is the record's own pair.
+        let first = report
+            .residuals
+            .iter()
+            .find(|r| r.record_state == PredictionRecordState::Observed)
+            .unwrap();
+        let points = &flat.series[0].points;
+        assert_eq!(
+            (points[0].x, points[0].y),
+            (first.ipred.unwrap(), first.observation.unwrap())
+        );
+        // A report from before CPRED holds none: refused by name, never drawn as another kind.
+        let error = goodness_of_fit(&report, PredictionKind::Cpred, None, false).unwrap_err();
+        assert!(error.contains("no cpred"), "{error}");
+        // A censored record is counted, never drawn as an observed value.
+        let index = report
+            .residuals
+            .iter()
+            .position(|r| r.record_state == PredictionRecordState::Observed)
+            .unwrap();
+        report.residuals[index].record_state = PredictionRecordState::Censored;
+        let censored =
+            crate::flat(&goodness_of_fit(&report, PredictionKind::Pred, None, true).unwrap());
+        assert_eq!(censored.point_count(), observed - 1 + 2);
+        assert!(censored
+            .notes
+            .iter()
+            .any(|n| n == "1 censored records counted, not drawn"));
+        // A discrete endpoint's records carry a PIT interval: refused by name.
+        report.residuals[index + 1].pit_lower = Some(0.1);
+        let error = goodness_of_fit(&report, PredictionKind::Pred, None, false).unwrap_err();
+        assert!(error.contains("is discrete"), "{error}");
+        // An endpoint the report lacks is refused by name.
+        let error =
+            goodness_of_fit(&report, PredictionKind::Pred, Some("NONE"), false).unwrap_err();
+        assert!(error.contains("no record of endpoint `NONE`"), "{error}");
+        assert_eq!(PredictionKind::parse("CPRED"), Some(PredictionKind::Cpred));
+        assert_eq!(PredictionKind::parse("epred"), None);
     }
 
     #[test]

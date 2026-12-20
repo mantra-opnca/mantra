@@ -12,7 +12,7 @@ use mantra_api::engine::output_trace::OutputTraceReport;
 use mantra_api::engine::SimulationReport;
 use mantra_api::fit::uncertainty::ParameterUncertaintyReport as UncertaintyReport;
 use mantra_api::interop::bundle::{self, RunBundleManifest};
-use mantra_api::plot::diagnostics::{ResidualAxis, ResidualKind};
+use mantra_api::plot::diagnostics::{PredictionKind, ResidualAxis, ResidualKind};
 use mantra_api::plot::theme::{resolve, Theme};
 use mantra_api::plot::{self, BuilderId, Figure, RenderFormat, RenderRecord, Scale, SourceRef};
 use mantra_api::plot_render::{self, RenderSettings};
@@ -722,6 +722,26 @@ pub enum PlotCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Observations against a prediction (issue #439): `pred` (E[Y] at eta = 0), `ipred` (at
+    /// the conditional mode) or `cpred` (the first-order linearization about the mode, read at
+    /// eta = 0; never NONMEM's CPRED), with an identity line and each kind's definition. Observed
+    /// records only; censored, missing and excluded records are counted. One panel per endpoint
+    /// on its own scales. A discrete endpoint is refused by name.
+    GoodnessOfFit {
+        /// A diagnostics report, or a run bundle holding one.
+        source: PathBuf,
+        /// pred, ipred or cpred.
+        #[arg(long, default_value = "pred")]
+        against: String,
+        /// Keep one endpoint of a multi-endpoint report.
+        #[arg(long)]
+        endpoint: Option<String>,
+        /// Both axes on log10; records with a non-positive coordinate are counted.
+        #[arg(long)]
+        log: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// The random effects' empirical Bayes estimates against their prior: each effect's
     /// distribution with N(0, omega), the QQ of the standardized estimates, or the estimates
     /// against a declared baseline covariate; each panel states its effect's shrinkage.
@@ -1233,6 +1253,7 @@ impl PlotCommand {
             Self::Timeline { .. } => "plot-timeline",
             Self::Observations { .. } => "plot-observations",
             Self::Residuals { .. } => "plot-residuals",
+            Self::GoodnessOfFit { .. } => "plot-goodness-of-fit",
             Self::RandomEffects { .. } => "plot-random-effects",
             Self::Shrinkage { .. } => "plot-shrinkage",
             Self::Simulation { .. } => "plot-simulation",
@@ -2302,6 +2323,32 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             let mut figure =
                 plot::diagnostics::residuals(&report, kind, against, subject.as_deref());
             plot::split_by_endpoint(&mut figure, layout.into()).map_err(anyhow::Error::msg)?;
+            figure.provenance.model_id = Some(report.model_id.clone());
+            figure.provenance.model_semantic_hash = Some(report.model_hash.clone());
+            stamp_source(&mut figure, &read);
+            write_figure(ctx, &figure, output.as_deref())?;
+        }
+        PlotCommand::GoodnessOfFit {
+            source,
+            against,
+            endpoint,
+            log,
+            output,
+        } => {
+            let kind = PredictionKind::parse(&against).ok_or_else(|| {
+                anyhow!(
+                    "unknown prediction `{against}`: one of {}",
+                    PredictionKind::ALL
+                        .iter()
+                        .map(|k| k.name())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            })?;
+            let (report, read) = diagnostics_of(&source)?;
+            let mut figure =
+                plot::diagnostics::goodness_of_fit(&report, kind, endpoint.as_deref(), log)
+                    .map_err(anyhow::Error::msg)?;
             figure.provenance.model_id = Some(report.model_id.clone());
             figure.provenance.model_semantic_hash = Some(report.model_hash.clone());
             stamp_source(&mut figure, &read);

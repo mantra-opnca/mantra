@@ -130,6 +130,13 @@ pub struct ResidualRecord {
     pub wres: Option<f64>,
     pub iwres: Option<f64>,
     pub cwres: Option<f64>,
+    /// The conditional population prediction (issue #439): the first-order linearization of the
+    /// individual prediction about the conditional mode, read at `eta = 0`, `IPRED - J eta_hat`
+    /// with `J = dE[Y]/d eta` at the mode, on the scale of `pred`/`ipred` (`E[Y]` of the
+    /// endpoint's law). The quantity CWRES is centred on; never NONMEM's CPRED. Observed records
+    /// only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cpred: Option<f64>,
     pub pde: Option<f64>,
     pub npde: Option<f64>,
     pub geometric_leverage: Option<f64>,
@@ -1191,6 +1198,14 @@ pub fn compute_population_diagnostics(
             }
         }
 
+        // CPRED for observed rows (issue #439): `IPRED - J eta_hat`, the linearization CWRES is
+        // centred on.
+        let cpred_obs: Vec<f64> = ipred_obs
+            .iter()
+            .zip(&j_obs)
+            .map(|(ipred, j)| ipred - j.iter().zip(eta_hat).map(|(a, b)| a * b).sum::<f64>())
+            .collect();
+
         // Compute CWRES for observed rows. A V that cannot be factored leaves this subject's
         // records without a CWRES, counted and named in `unavailable_residuals`.
         let (cwres_obs, cwres_unavailable) =
@@ -1318,6 +1333,9 @@ pub fn compute_population_diagnostics(
             let state = ip_row.prediction.record_state;
             let obs = ip_row.prediction.observation;
 
+            let cpred = (state == PredictionRecordState::Observed && obs.is_some())
+                .then(|| cpred_obs.get(obs_counter).copied())
+                .flatten();
             let (res, ires, wres, iwres, cwres, pde, npde, leverage, geodesic, general) =
                 if state == PredictionRecordState::Observed && obs.is_some() {
                     let y = match obs {
@@ -1430,6 +1448,7 @@ pub fn compute_population_diagnostics(
                 wres,
                 iwres,
                 cwres,
+                cpred,
                 pde,
                 npde,
                 geometric_leverage: leverage,

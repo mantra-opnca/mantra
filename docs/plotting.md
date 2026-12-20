@@ -121,6 +121,7 @@ note, every record state keeps its own layer, failures stay in the denominator.
 | `timeline::observations_vs_time`, `fit::overlay_predictions` | an event document; a diagnostics report's predictions | `observations EVENTS [--diagnostics D]` |
 | `profiles::observation_profiles` | an event document, output-trace reports, optionally a diagnostics report | `observations EVENTS --curve-source trace --trace T... --subject ID...` |
 | `diagnostics::residuals` | a diagnostics report | `residuals D [--kind K] [--against time\|prediction]` |
+| `diagnostics::goodness_of_fit` | a diagnostics report (issue #439) | `goodness-of-fit D [--against pred\|ipred\|cpred] [--endpoint E] [--log]` |
 | `diagnostics::eta_shrinkage` | a diagnostics report | `shrinkage D` |
 | `random_effects::*` | a diagnostics report (and its events) | `random-effects D [--view distribution\|qq\|covariate] [--level subject\|occasion]` |
 | `simulation::simulated_observations` | a simulation report | `simulation S [--subject] [--replicate]` |
@@ -561,6 +562,30 @@ Decisions taken for the first version: no streamlines, no differentiation of plo
 metric chosen for the caller, no transport between rows, no arrows inferred from optimizer steps;
 value-coloured arrows share the figure's one fill scale, so they are not drawn over a colour field.
 `validation/vectors/README.md` is the evidence.
+
+### Goodness of fit (issue #439)
+
+`plot goodness-of-fit D --against pred|ipred|cpred` draws each observed record's value against one
+prediction of the report, with an identity line and the kind's definition in the notes
+(`diagnostics::PredictionKind`, one enum shared by the figure and its parser; no wildcard arm):
+
+- **PRED**: `E[Y]` of the endpoint's law at `eta = 0`.
+- **IPRED**: `E[Y]` at the subject's conditional mode.
+- **CPRED**: the first-order linearization of IPRED about the conditional mode, read at `eta = 0`,
+  `IPRED - J eta_hat` with `J = dE[Y]/d eta` at the mode: the quantity CWRES is centred on. It is a
+  new optional field of a diagnostics report's records (observed records only), written where CWRES
+  is formed, and never called NONMEM's CPRED. A report from before it holds none and the figure is
+  refused by name.
+
+Only observed records are drawn. Censored, missing, excluded and aggregate records are counted by
+state in the notes and never drawn as observed values. `--log` puts both axes on log10, and records
+with a non-positive coordinate are counted. A multi-endpoint report is drawn as one panel per endpoint,
+each on its own scales (`free`), never pooled; `--endpoint` keeps one. A discrete endpoint (its
+records carry a PIT interval) is refused by name: an observation against a location is not its view,
+and the calibration view (observed against expected frequency, binned) is not built. Neither are a
+smoother or the simulation means EPRED/EIPRED. The same change fixed `plot residuals --against
+prediction`, which drew a record without a PRED against its IPRED under the axis "Population
+prediction": such a record is now counted, never drawn.
 
 ### Random effects
 
