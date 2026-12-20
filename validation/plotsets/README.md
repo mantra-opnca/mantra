@@ -31,7 +31,7 @@ by `just schemas-check`) have their ids, times and sizes masked for the same rea
 | Exports drawn again to the same bytes | 17 / 17 (9 figures) |
 | Tamperings found | 4 / 4 |
 | Requests refused by name | 9 / 9 |
-| MANTRA revision | a working tree based at `70614f5f7e` with uncommitted changes to the code |
+| MANTRA revision | `54014a915e` |
 <!-- summary:end -->
 
 ## The plotset and its figures

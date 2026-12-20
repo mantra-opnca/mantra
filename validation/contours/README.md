@@ -73,7 +73,7 @@ python3 validation/scripts/verify_contours.py .   # what this page states, again
 | No aspect declared: a unit of x to a unit of y on the page (for contrast) | 0.76 to 1.66 |
 | Renders the same bytes twice (SVG and PNG) | 58 / 58 |
 | Refusals named | 4 / 4 |
-| MANTRA revision | `7bde63fb4d` |
+| MANTRA revision | `54014a915e` |
 <!-- summary:end -->
 
 ## Fixtures

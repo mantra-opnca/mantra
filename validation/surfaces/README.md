@@ -71,7 +71,7 @@ depth oracle of its own, and a probe that a wrong column or triangle order fails
 | Hole cells recorded as the oracle finds them | 43 / 43 |
 | Renders the same bytes twice (SVG and PNG) | 48 / 48 |
 | Refusals named | 6 / 6 |
-| MANTRA revision | a working tree based at `ccd312ecc8` with uncommitted changes to the code |
+| MANTRA revision | `54014a915e` |
 <!-- summary:end -->
 
 ## Fixtures

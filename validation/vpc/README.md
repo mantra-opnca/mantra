@@ -50,9 +50,9 @@ the two are at most, relative to the check's value. The study takes a few second
 | Fit | `validation/basic/fixtures/simple_initial.model.json`: CL 4.115, V 19.54, Ka 1.171 (objective -124.3752, converged) |
 | Simulations | 200 replicates (seed 87; reference seed 88), 0 failed |
 | Repeated-dose population (selection checks) | 36 subjects in studies S1, S2, S3, 100 mg at 0, 24, 48 h, 7 samples after each dose; 714 observations, 42 censored; fit CL 3.806, V 19, Ka 1.346 (converged); simulated with seed 89, 0 failed |
-| Statistics compared with the oracle | 7,370 across 14 checks |
+| Statistics compared with the oracle | 7,847 across 15 checks |
 | Disagreements beyond a relative 1e-9 | 0 |
-| MANTRA revision | `0e92378b4d` |
+| MANTRA revision | `54014a915e` |
 <!-- summary:end -->
 
 ## Each check against the oracle
@@ -69,6 +69,7 @@ the two are at most, relative to the check's value. The study takes a few second
 | `selected_last_dose` | `vpc` | all | 5 | 144 | 0 | 0 | 109 | 0 | 12.3% |
 | `selected_first_dose_pcvpc` | `pcvpc` | all | 5 | 210 | 10 | 1 | 109 | 0 | 8.5% |
 | `occasion_uncorrected` | `vpc` | all | 21 | 756 | 42 | 3 | 477 | 0 | 31.0% |
+| `occasion_pcvpc` | `pcvpc` | all | 21 | 756 | 42 | 3 | 477 | 0 | 31.0% |
 <!-- checks:end -->
 
 ## Binless checks against the oracle
@@ -154,7 +155,7 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 | Values compared with the oracle | 7,950 across 15 checks |
 | Disagreements beyond a relative 1e-12 (1e-07 for a logit fit) | 0 |
 | Requests refused by name | 12 of 12 |
-| MANTRA revision | `0e92378b4d` |
+| MANTRA revision | `54014a915e` |
 <!-- discrete_summary:end -->
 
 <!-- discrete_checks:start -->
@@ -315,7 +316,7 @@ independent. Two responder checks report the share of grades at or above each le
 | Values compared with the oracle | 5,117 across 8 checks |
 | Disagreements beyond a relative 1e-12 | 0 |
 | Requests refused by name | 12 of 12 |
-| MANTRA revision | `0e92378b4d` |
+| MANTRA revision | `54014a915e` |
 <!-- derived_summary:end -->
 
 <!-- derived_checks:start -->
@@ -491,9 +492,10 @@ doses of their own, and a reference that leaves those doses out, are refused by 
 <!-- structures:start -->
 | Request | Refused by name | Message |
 |---|---|---|
-| a prediction-corrected check of the occasion plan | yes | Error: a prediction- or reference-corrected check reads the population prediction (PRED), every random effect at zero, which is defined here for single-level plans; this plan has occasion-level random effects, where PRED would need a declared definition this check does not make. An uncorrected check (`correction: none`) reads no PRED and is accepted |
+| a prediction-corrected check of the occasion plan | yes | Error: a prediction- or reference-corrected check reads the population prediction (PRED), every random effect at zero, which is the default only on single-level plans; this plan has occasion-level random effects, so its reference is declared: `reference_prediction` `all_effects_zero` (every random effect, of every level, at zero). An uncorrected check (`correction: none`) reads no PRED and is accepted |
 | time after dose on a plan with `model_events` rules | yes | Error: `x: time_after_dose` reads the dose times of the observed design, and this model's `model_events` rules generate doses that are not in it and fall at another time in each replicate; check it against `x: time`, selecting records by time or by covariates |
 | a dose-number selection on a plan with `model_events` rules | yes | Error: a selection by dose number (`select.doses`) reads the dose times of the observed design, and this model's `model_events` rules generate doses that are not in it and fall at another time in each replicate; check it against `x: time`, selecting records by time or by covariates |
+| a corrected check of a plan with `model_events` rules declaring `all_effects_zero` | yes | Error: reference_prediction `all_effects_zero`: the model's rules generate doses that differ with the trajectory; declare `typical_with_model_events` to read the doses they generate on the typical one |
 <!-- structures:end -->
 
 ## Hidden-Markov states, chain and mixture references (issue #405)
@@ -534,7 +536,7 @@ The study takes about a minute and runs in `just validation` (`just vpc-evidence
 | Values compared with the oracle | 2,098 across 8 checks |
 | Disagreements beyond a relative 1e-09 | 0 |
 | Requests refused by name | 8 of 8 |
-| MANTRA revision | a working tree based at `8a5a22a25a` with uncommitted changes to the code |
+| MANTRA revision | `54014a915e` |
 <!-- latent_summary:end -->
 
 <!-- latent_checks:start -->

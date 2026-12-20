@@ -41,7 +41,7 @@ their messages kept. The study takes a few seconds and runs in `just validation`
 | Values compared with the oracle | 39,796 across 4 checks |
 | Disagreements beyond a relative 1e-9 | 0 |
 | Requests refused by name | 5 of 5 |
-| MANTRA revision | `46faebb52d` |
+| MANTRA revision | `54014a915e` |
 <!-- summary:end -->
 
 ## Each recipe against the oracle
