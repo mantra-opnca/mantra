@@ -2856,6 +2856,13 @@ goodness-of-fit-figures:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/goodness_of_fit.py .
 
+# `mantra plot ... --color-by / --facet-by` on the two-arm fixture (issue #441,
+# validation/grouping/README.md): one grouped figure per record-level builder, three in the light,
+# dark and print themes, each second render checked byte-identical; about a minute, on demand.
+grouping-figures:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/grouping_figures.py .
+
 # Model-event rules against mrgsolve's dynamic-dosing platelet example (issue #326,
 # validation/model_events/README.md): the same subjects and random effects in both simulators, with
 # and without the published residual error, compared hour by hour. Fetches the GPL-2.0 model files

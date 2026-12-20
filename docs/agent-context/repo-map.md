@@ -220,7 +220,11 @@ crates/
                        `vpc::vpc_pair_figure` (two summaries of one check as a stratum by model grid, refused
                        unless request, events, endpoint and strata agree), a log y axis on a VPC (#395,
                        `VpcFigure::y_transform`); `mantra plot covariate-effects|
-                       frem-variability|covariate-search|covariate-correlation`, `plot vpc --against`
+                       frem-variability|covariate-search|covariate-correlation`, `plot vpc --against`;
+                       colour and panels by named variables (#441, `grouping.rs`: a figure column,
+                       else the record identity joined to the events' covariates, dose groups and
+                       the model's occasions; `regroup` forms a statistic per group; the CLI's
+                       `GroupingArgs` on every record-level `mantra plot`, `validation/grouping`)
   mantra-predictive-check  predictive checks (#87, docs/vpc.md): `mantra vpc` reads a fit, the observed events and
                        a simulation of the fitted model (`simulate --fit`, model hash checked, grid records left
                        out) and summarizes each replicate first, then across replicates: binned (edges, equal count,

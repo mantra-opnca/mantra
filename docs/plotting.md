@@ -613,7 +613,57 @@ name. No interval or smoother is drawn.
 The same change fixed `plot residuals --against prediction`, which drew a record without a PRED
 against its IPRED under the axis "Population prediction": such a record is now counted, never
 drawn. The figures as drawn are recorded on demand in `validation/goodness_of_fit/README.md` (`just
-on-demand goodness-of-fit-figures`). Colour and facets by a named variable are #441.
+on-demand goodness-of-fit-figures`). Colour and panels by a named variable: "Grouping" below.
+
+### Grouping (issue #441)
+
+Every record-level figure takes one set of flags (`GroupingArgs` in `mantra-cli`, `plot::grouping`):
+`--color-by VAR` and `--facet-by VAR[,VAR]` (one variable wraps; two are rows by columns; a figure
+already in panels, by endpoint or by subject, takes one more and no more than two in all). A
+variable is:
+
+- `subject`, `endpoint`, `record_state` (the drawing layer's record role), `replicate`;
+- `occasion`: each record's occasion under the model's own occasion rule (`--grouping-model`, or a
+  run bundle's model); a model with inferred occasions (#293) or none is refused by name;
+- `dose_group`: each subject's distinct dose amounts in record order, with the amount unit;
+- a declared covariate of the event document (`--grouping-events`, or the source's own: a run
+  bundle's events, the event document `plot observations` reads): a time-invariant one as declared,
+  a series as its value in force at the record (its last value at or before the record's time; a
+  record before its first value has none). A covariate measured with error has no value at a record
+  and is refused;
+- a column the figure already holds, or the label of a panel variable it already has (a forest's
+  `row` and `item`; the QSP view's `experiment`, its `subject` column).
+
+Resolution order: a figure column, then the record identity (`Figure::push_series`'s subject, source
+row, replicate and endpoint columns) joined to the event document. A variable neither reaches is
+refused by name, listing what the events declare or the figure's columns; nothing is dropped.
+
+Levels: a categorical covariate in its declared order (the levels met), a text column in the order
+met, a numeric variable by its distinct values in numeric order. A numeric variable is binned only at
+declared cut points (`--cuts VAR=A,B,...`; a value at a cut point is in the bin above it) or drawn on a
+continuous colour bar (`--continuous-color`, colour only); never binned implicitly. A variable with
+more levels than a colour scale (8) or a panel grid (12) shows is refused unless `--max-levels N`
+declares a cap: the first `N - 1` levels are kept and the rest drawn as one `other (k levels)` level,
+named in the notes. A record with no value is drawn as `(no value)` and counted. A variable both
+coloured and panelled, or one the figure is already in panels by, is refused: one encoding says it.
+
+Counts: each colour level (in the notes) and each panel (in its strip) states its drawn records by
+state; where the source names its records (a diagnostics report), the records the figure does not
+draw are counted in their group too, where their subject's group is one level.
+
+Statistics: a figure whose marks are a statistic of its records is built once per group from that
+group's records only, then its parts are joined (`grouping::regroup`): `residual-histogram`
+(panels only; bars overlaid in colour would hide each other), `residual-qq`, `envelope`, the
+random effects' `distribution` and `qq` views (shrinkage and the SHASH diagnostic are the report's,
+over every subject, and no group's panel states them), and the calibration view of
+`goodness-of-fit`. Each group states how many of the source's items it holds. A VPC's groups are its
+request's strata, which form each stratum's simulated intervals, and shrinkage is one statistic over
+the subjects: both refuse the flags and name where the grouping belongs.
+
+With nothing requested, a figure is the builder's own, byte for byte. A colour is refused on a figure
+whose colours already show a variable (an endpoint overlay); it is never substituted. Evidence:
+`tests/plot_grouping_cli.rs` on the two-arm fixture (`validation/plotting/fixtures/grouping`), and
+the recorded figures in `validation/grouping/README.md` (`just on-demand grouping-figures`).
 
 ### Random effects
 

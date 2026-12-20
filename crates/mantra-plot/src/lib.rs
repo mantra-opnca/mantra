@@ -15,6 +15,7 @@ pub mod diagnostics;
 pub mod distribution;
 pub mod fit;
 pub mod forest;
+pub mod grouping;
 pub mod model_map;
 pub mod nca;
 pub mod profiles;

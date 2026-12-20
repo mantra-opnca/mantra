@@ -29,7 +29,7 @@ held by tests that run on every commit:
 - `crates/mantra-engine/tests/diagnostics_cpred.rs` checks CPRED against a central-difference
   Jacobian of the individual prediction in eta.
 
-Colouring and faceting by arm, study or covariate is #441.
+Colouring and faceting by arm, study or covariate is `validation/grouping/` (#441).
 
 ## How to run
 

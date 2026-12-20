@@ -701,6 +701,8 @@ pub enum PlotCommand {
         /// The most subjects a trace profile draws.
         #[arg(long, default_value_t = plot::profiles::DEFAULT_MAX_SUBJECTS)]
         max_subjects: usize,
+        #[command(flatten)]
+        grouping: GroupingArgs,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -719,6 +721,8 @@ pub enum PlotCommand {
         /// Several endpoints in a panel each, or overlaid in their own colours.
         #[arg(long, value_enum, default_value_t = LayoutArg::Panels)]
         layout: LayoutArg,
+        #[command(flatten)]
+        grouping: GroupingArgs,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -752,6 +756,8 @@ pub enum PlotCommand {
         /// Both axes on log10; records with a non-positive coordinate are counted.
         #[arg(long)]
         log: bool,
+        #[command(flatten)]
+        grouping: GroupingArgs,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -780,6 +786,8 @@ pub enum PlotCommand {
         /// At most this many effects, in the report's order; the rest are counted.
         #[arg(long, default_value_t = 12)]
         max_panels: usize,
+        #[command(flatten)]
+        grouping: GroupingArgs,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -787,6 +795,8 @@ pub enum PlotCommand {
     Shrinkage {
         /// A diagnostics report, or a run bundle holding one.
         source: PathBuf,
+        #[command(flatten)]
+        grouping: GroupingArgs,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -801,6 +811,8 @@ pub enum PlotCommand {
         /// Several endpoints in a panel each, or overlaid in their own colours.
         #[arg(long, value_enum, default_value_t = LayoutArg::Panels)]
         layout: LayoutArg,
+        #[command(flatten)]
+        grouping: GroupingArgs,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -820,6 +832,8 @@ pub enum PlotCommand {
         kind: String,
         #[arg(long)]
         subject: Option<String>,
+        #[command(flatten)]
+        grouping: GroupingArgs,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -832,6 +846,8 @@ pub enum PlotCommand {
         kind: String,
         #[arg(long)]
         subject: Option<String>,
+        #[command(flatten)]
+        grouping: GroupingArgs,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -857,6 +873,8 @@ pub enum PlotCommand {
         /// With `--relative-to`: the runs side by side in each row (`overlay`), or a panel each.
         #[arg(long, value_enum, default_value_t = LayoutArg::Overlay)]
         layout: LayoutArg,
+        #[command(flatten)]
+        grouping: GroupingArgs,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -889,6 +907,8 @@ pub enum PlotCommand {
         /// The metrics side by side in each row (`overlay`), or a panel each.
         #[arg(long, value_enum, default_value_t = LayoutArg::Overlay)]
         layout: LayoutArg,
+        #[command(flatten)]
+        grouping: GroupingArgs,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1055,6 +1075,8 @@ pub enum PlotCommand {
     QspFit {
         /// The `mantra.qsp-trajectories/v1alpha1` written with `--fit`.
         source: PathBuf,
+        #[command(flatten)]
+        grouping: GroupingArgs,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1069,6 +1091,8 @@ pub enum PlotCommand {
         /// Several endpoints in a panel each, or overlaid in their own colours.
         #[arg(long, value_enum, default_value_t = LayoutArg::Panels)]
         layout: LayoutArg,
+        #[command(flatten)]
+        grouping: GroupingArgs,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1087,6 +1111,8 @@ pub enum PlotCommand {
         /// Several endpoints in a panel each, or overlaid in their own colours.
         #[arg(long, value_enum, default_value_t = LayoutArg::Panels)]
         layout: LayoutArg,
+        #[command(flatten)]
+        grouping: GroupingArgs,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1172,6 +1198,8 @@ pub enum PlotCommand {
         /// The two models' names, `SOURCE's,AGAINST's` (`base,refit`).
         #[arg(long, requires = "against")]
         labels: Option<String>,
+        #[command(flatten)]
+        grouping: GroupingArgs,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -1300,6 +1328,185 @@ impl PlotCommand {
             Self::Theme { .. } => "plot-theme",
         }
     }
+}
+
+/// Colour and panels by named variables (issue #441), one set of flags for every record-level
+/// figure (`plot::grouping`, `docs/plotting.md` "Grouping").
+#[derive(Debug, Clone, Default, clap::Args)]
+pub struct GroupingArgs {
+    /// Colour the records by a variable: `subject`, `endpoint`, `record_state`, `replicate`,
+    /// `occasion`, `dose_group`, a column of the figure, or a declared covariate or series of the
+    /// event document (read at each record's time).
+    #[arg(long, help_heading = "Grouping")]
+    color_by: Option<String>,
+    /// Panels by one variable, or two as `ROWS,COLUMNS`; a figure already in panels (by endpoint)
+    /// takes one more.
+    #[arg(long, value_delimiter = ',', help_heading = "Grouping")]
+    facet_by: Vec<String>,
+    /// Cap a variable at N levels: the first N - 1 kept, the rest drawn as one level, named in the
+    /// notes. Without it, a variable with more levels than a colour scale (8) or a panel grid (12)
+    /// shows is refused.
+    #[arg(long, help_heading = "Grouping")]
+    max_levels: Option<usize>,
+    /// `VAR=A,B,...`: bin a numeric variable at these increasing cut points (repeatable); never
+    /// binned otherwise.
+    #[arg(long, help_heading = "Grouping")]
+    cuts: Vec<String>,
+    /// Colour by a numeric `--color-by` on a continuous colour bar.
+    #[arg(long, help_heading = "Grouping")]
+    continuous_color: bool,
+    /// The event document covariates and dose groups are read from (default: the source's own,
+    /// where it is a run bundle or an event document).
+    #[arg(long, help_heading = "Grouping")]
+    grouping_events: Option<PathBuf>,
+    /// The model package whose occasion rule `occasion` is read through (default: a run
+    /// bundle's model).
+    #[arg(long, help_heading = "Grouping")]
+    grouping_model: Option<PathBuf>,
+}
+
+impl GroupingArgs {
+    fn request(&self) -> Result<plot::grouping::GroupingRequest> {
+        use plot::grouping::{GroupingRequest, Variable};
+        let parse = |t: &str| Variable::parse(t).map_err(anyhow::Error::msg);
+        let mut cuts = std::collections::BTreeMap::new();
+        for text in &self.cuts {
+            let (name, points) = text
+                .split_once('=')
+                .ok_or_else(|| anyhow!("--cuts `{text}` is not VAR=A,B,..."))?;
+            let points: Vec<f64> = points
+                .split(',')
+                .map(|p| {
+                    p.trim()
+                        .parse::<f64>()
+                        .map_err(|_| anyhow!("--cuts {name}: `{p}` is not a number"))
+                })
+                .collect::<Result<_>>()?;
+            if cuts.insert(name.trim().to_string(), points).is_some() {
+                bail!("--cuts names `{name}` twice");
+            }
+        }
+        let request = GroupingRequest {
+            color: self.color_by.as_deref().map(parse).transpose()?,
+            facet: self
+                .facet_by
+                .iter()
+                .map(|t| parse(t))
+                .collect::<Result<_>>()?,
+            max_levels: self.max_levels,
+            cuts,
+            continuous: self.continuous_color,
+        };
+        if request.is_empty()
+            && (self.grouping_events.is_some()
+                || self.grouping_model.is_some()
+                || self.max_levels.is_some()
+                || !self.cuts.is_empty()
+                || self.continuous_color)
+        {
+            bail!("the grouping flags are read with --color-by or --facet-by");
+        }
+        request.validate().map_err(anyhow::Error::msg)?;
+        Ok(request)
+    }
+
+    /// The records' context: `--grouping-events` or the source's own events (a bundle's, or the
+    /// event document a figure was drawn from); `--grouping-model` or a bundle's model.
+    fn context(
+        &self,
+        request: &plot::grouping::GroupingRequest,
+        source: Option<&Path>,
+        document: Option<&CanonicalEventDocument>,
+    ) -> Result<plot::grouping::RecordContext> {
+        use plot::grouping::RecordContext;
+        if request.is_empty() {
+            return Ok(RecordContext::without_events());
+        }
+        let bundle = source.filter(|p| p.is_dir());
+        let owned = match (&self.grouping_events, bundle, document) {
+            (Some(path), _, _) => Some(events_of(&read_source(
+                path,
+                &["events"],
+                "event document",
+            )?)?),
+            (None, Some(dir), None) => Some(events_of(&read_source(
+                dir,
+                &["events"],
+                "event document",
+            )?)?),
+            _ => None,
+        };
+        let plan = match self.grouping_model.as_deref().or(bundle) {
+            Some(path) => Some(grouping_plan(path)?),
+            None => None,
+        };
+        match owned.as_ref().or(document) {
+            Some(document) => {
+                RecordContext::from_events(document, plan.as_ref()).map_err(anyhow::Error::msg)
+            }
+            None => Ok(RecordContext::without_events()),
+        }
+    }
+}
+
+/// A model package (a file, or a run bundle's model) compiled for its occasion rule.
+fn grouping_plan(path: &Path) -> Result<mantra_api::model::ExecutableModelPlan> {
+    let bytes = if path.is_dir() {
+        let manifest = verified_manifest(path)?;
+        fs::read(path.join(&manifest.model.path))
+            .with_context(|| format!("read {}", manifest.model.path))?
+    } else {
+        fs::read(path).with_context(|| format!("read {}", path.display()))?
+    };
+    let package = mantra_api::model::load_model_package(&bytes)
+        .map_err(anyhow::Error::msg)?
+        .package;
+    package.compile().map_err(|e| anyhow!("{e}"))
+}
+
+/// Each residual record of a diagnostics report, for the counts of records a figure does not draw.
+fn diagnostics_universe(report: &PopulationDiagnostics) -> Vec<plot::grouping::CountedRecord> {
+    report
+        .residuals
+        .iter()
+        .map(|r| plot::grouping::CountedRecord {
+            identity: plot::RecordIdentity {
+                subject: Some(r.subject.0.clone()),
+                source_row: Some(r.source_row as u64),
+                replicate: None,
+                endpoint: r.endpoint.as_ref().map(|e| e.0.clone()),
+            },
+            state: state_name(r.record_state),
+        })
+        .collect()
+}
+
+fn state_name(state: mantra_api::engine::PredictionRecordState) -> String {
+    serde_json::to_value(state)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
+fn residual_identity(
+    r: &mantra_api::engine::diagnostics::ResidualRecord,
+) -> plot::grouping::RowIdentity {
+    plot::grouping::RowIdentity {
+        subject: Some(r.subject.0.clone()),
+        source_row: Some(r.source_row as u64),
+        replicate: None,
+        endpoint: r.endpoint.as_ref().map(|e| e.0.clone()),
+        state: Some(state_name(r.record_state)),
+        time: Some(r.time),
+    }
+}
+
+fn group(
+    figure: &mut Figure,
+    request: &plot::grouping::GroupingRequest,
+    context: &plot::grouping::RecordContext,
+) -> Result<()> {
+    plot::grouping::apply(figure, request, context).map_err(anyhow::Error::msg)
 }
 
 /// An artifact read for a figure: its bytes, where they came from, and the verified bundle
@@ -2215,6 +2422,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             mark_sampled_maximum,
             annotate_covariate,
             max_subjects,
+            grouping,
             output,
         } => {
             let curves: Vec<plot::profiles::Curve> = if curve.is_empty() {
@@ -2240,7 +2448,15 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 annotate: annotate_covariate,
                 max_subjects,
             };
-            let figure = observation_profiles(&events, diagnostics.as_deref(), &trace, &request)?;
+            let mut figure =
+                observation_profiles(&events, diagnostics.as_deref(), &trace, &request)?;
+            let grouping_request = grouping.request()?;
+            if !grouping_request.is_empty() {
+                let document = events_of(&read_source(&events, &["events"], "event document")?)?;
+                let context =
+                    grouping.context(&grouping_request, Some(&events), Some(&document))?;
+                group(&mut figure, &grouping_request, &context)?;
+            }
             write_figure(ctx, &figure, output.as_deref())?;
         }
         PlotCommand::Observations {
@@ -2259,6 +2475,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             mark_sampled_maximum,
             annotate_covariate,
             max_subjects,
+            grouping,
             output,
         } => {
             // The trace profile's options mean nothing to the record overlay: refused by name.
@@ -2308,6 +2525,9 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 stamp_source(&mut figure, &diagnostics_source);
             }
             plot::split_by_endpoint(&mut figure, layout.into()).map_err(anyhow::Error::msg)?;
+            let grouping_request = grouping.request()?;
+            let context = grouping.context(&grouping_request, Some(&events), Some(&document))?;
+            group(&mut figure, &grouping_request, &context)?;
             write_figure(ctx, &figure, output.as_deref())?;
         }
         PlotCommand::Residuals {
@@ -2316,6 +2536,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             against,
             subject,
             layout,
+            grouping,
             output,
         } => {
             let kind = ResidualKind::parse(&kind).ok_or_else(|| {
@@ -2336,6 +2557,11 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             let mut figure =
                 plot::diagnostics::residuals(&report, kind, against, subject.as_deref());
             plot::split_by_endpoint(&mut figure, layout.into()).map_err(anyhow::Error::msg)?;
+            let grouping_request = grouping.request()?;
+            let context = grouping
+                .context(&grouping_request, Some(&source), None)?
+                .with_universe(diagnostics_universe(&report));
+            group(&mut figure, &grouping_request, &context)?;
             figure.provenance.model_id = Some(report.model_id.clone());
             figure.provenance.model_semantic_hash = Some(report.model_hash.clone());
             stamp_source(&mut figure, &read);
@@ -2349,6 +2575,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             simulation,
             endpoint,
             log,
+            grouping,
             output,
         } => {
             let kind = PredictionKind::parse(&against).ok_or_else(|| {
@@ -2376,6 +2603,10 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 (Some(_), _) => bail!("--simulation is read only for --against epred"),
                 (None, _) => None,
             };
+            let grouping_request = grouping.request()?;
+            let context = grouping
+                .context(&grouping_request, Some(&source), None)?
+                .with_universe(diagnostics_universe(&report));
             let mut figure = match (view.as_str(), bins) {
                 ("scatter", None) => plot::diagnostics::goodness_of_fit(
                     &report,
@@ -2383,18 +2614,35 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                     endpoint.as_deref(),
                     log,
                     means.as_ref(),
-                ),
+                )
+                .and_then(|mut figure| {
+                    plot::grouping::apply(&mut figure, &grouping_request, &context)?;
+                    Ok(figure)
+                }),
                 ("scatter", Some(_)) => bail!("--bins belongs to --view calibration"),
                 ("calibration", Some(bins)) => {
                     if log {
                         bail!("--log belongs to --view scatter");
                     }
-                    plot::diagnostics::calibration(
-                        &report,
-                        kind,
-                        endpoint.as_deref(),
-                        bins,
-                        means.as_ref(),
+                    // Each group's bins are formed from its own records (issue #441).
+                    plot::grouping::regroup(
+                        &report.residuals,
+                        residual_identity,
+                        &grouping_request,
+                        &context,
+                        true,
+                        "record",
+                        |subset| {
+                            let mut part = report.clone();
+                            part.residuals = subset.to_vec();
+                            plot::diagnostics::calibration(
+                                &part,
+                                kind,
+                                endpoint.as_deref(),
+                                bins,
+                                means.as_ref(),
+                            )
+                        },
                     )
                 }
                 ("calibration", None) => {
@@ -2417,6 +2665,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             standardized,
             layout,
             max_panels,
+            grouping,
             output,
         } => {
             use plot::random_effects as effects;
@@ -2448,7 +2697,60 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 standardized,
             };
             let mut event_source = None;
+            let grouping_request = grouping.request()?;
+            let context = grouping.context(&grouping_request, Some(&source), None)?;
             let mut figure = match view {
+                EffectView::Distribution | EffectView::Qq if !grouping_request.is_empty() => {
+                    // Each group's distribution is formed from its own estimates (issue #441);
+                    // shrinkage and the SHASH diagnostic are the report's, over every subject,
+                    // so a group's panel states neither.
+                    let flat: Vec<(usize, usize)> = samples
+                        .iter()
+                        .enumerate()
+                        .flat_map(|(k, s)| (0..s.values.len()).map(move |i| (k, i)))
+                        .collect();
+                    plot::grouping::regroup(
+                        &flat,
+                        |&(k, i)| plot::grouping::RowIdentity::of(&samples[k].identity[i], None),
+                        &grouping_request,
+                        &context,
+                        view == EffectView::Qq,
+                        "estimate",
+                        |subset| {
+                            let mut parts: Vec<effects::EffectSample> = samples
+                                .iter()
+                                .map(|s| effects::EffectSample {
+                                    values: Vec::new(),
+                                    identity: Vec::new(),
+                                    labels: Vec::new(),
+                                    shrinkage_percent: None,
+                                    shash: None,
+                                    shash_note: None,
+                                    shash_classification: None,
+                                    ..s.clone()
+                                })
+                                .collect();
+                            for &(k, i) in subset {
+                                parts[k].values.push(samples[k].values[i]);
+                                parts[k].identity.push(samples[k].identity[i].clone());
+                                parts[k].labels.push(samples[k].labels[i].clone());
+                            }
+                            parts.retain(|p| !p.values.is_empty());
+                            match view {
+                                EffectView::Qq => effects::qq_figure(&parts, &views),
+                                _ => effects::distribution_figure(&parts, &views),
+                            }
+                        },
+                    )
+                    .map(|mut figure| {
+                        figure.notes.push(
+                            "shrinkage and the SHASH diagnostic are the report's, over every \
+                             subject: no group's panel states them"
+                                .into(),
+                        );
+                        figure
+                    })
+                }
                 EffectView::Distribution => effects::distribution_figure(&samples, &views),
                 EffectView::Qq => effects::qq_figure(&samples, &views),
                 EffectView::Covariate => {
@@ -2463,7 +2765,11 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                         covariate.as_deref().unwrap_or_default(),
                     )
                     .map_err(anyhow::Error::msg)?;
-                    let figure = effects::covariate_figure(&samples, &views, &declared);
+                    let figure = effects::covariate_figure(&samples, &views, &declared)
+                        .and_then(|mut figure| {
+                            plot::grouping::apply(&mut figure, &grouping_request, &context)?;
+                            Ok(figure)
+                        });
                     event_source = Some((events_read, events_fingerprint(&document)?));
                     figure
                 }
@@ -2480,7 +2786,18 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             }
             write_figure(ctx, &figure, output.as_deref())?;
         }
-        PlotCommand::Shrinkage { source, output } => {
+        PlotCommand::Shrinkage {
+            source,
+            grouping,
+            output,
+        } => {
+            plot::grouping::refuse(
+                &grouping.request()?,
+                "shrinkage",
+                "it is one statistic over every subject, computed by the diagnostics; a shrinkage \
+                 per group is an analysis of its own, not a grouping of the figure",
+            )
+            .map_err(anyhow::Error::msg)?;
             let (report, read) = diagnostics_of(&source)?;
             let mut figure = plot::diagnostics::eta_shrinkage(&report);
             figure.provenance.model_id = Some(report.model_id.clone());
@@ -2493,6 +2810,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             subject,
             replicate,
             layout,
+            grouping,
             output,
         } => {
             let read = read_source(&source, &["simulation_report"], "simulation report")?;
@@ -2505,6 +2823,9 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 layout.into(),
             )
             .map_err(anyhow::Error::msg)?;
+            let grouping_request = grouping.request()?;
+            let context = grouping.context(&grouping_request, Some(&source), None)?;
+            group(&mut figure, &grouping_request, &context)?;
             stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;
         }
@@ -2536,13 +2857,29 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             source,
             kind,
             subject,
+            grouping,
             output,
         } => {
             let kind = residual_kind(&kind)?;
             let (report, read) = diagnostics_of(&source)?;
-            let mut figure =
-                plot::diagnostics::residual_histogram(&report, kind, subject.as_deref())
-                    .map_err(|e| anyhow!("{e}"))?;
+            let grouping_request = grouping.request()?;
+            let context = grouping.context(&grouping_request, Some(&source), None)?;
+            // Each group's bins are formed from its own records (issue #441).
+            let mut figure = plot::grouping::regroup(
+                &report.residuals,
+                residual_identity,
+                &grouping_request,
+                &context,
+                false,
+                "record",
+                |subset| {
+                    let mut part = report.clone();
+                    part.residuals = subset.to_vec();
+                    plot::diagnostics::residual_histogram(&part, kind, subject.as_deref())
+                        .map_err(|e| e.to_string())
+                },
+            )
+            .map_err(|e| anyhow!("{e}"))?;
             figure.provenance.model_id = Some(report.model_id.clone());
             stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;
@@ -2551,12 +2888,29 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             source,
             kind,
             subject,
+            grouping,
             output,
         } => {
             let kind = residual_kind(&kind)?;
             let (report, read) = diagnostics_of(&source)?;
-            let mut figure = plot::diagnostics::residual_qq(&report, kind, subject.as_deref())
-                .map_err(|e| anyhow!("{e}"))?;
+            let grouping_request = grouping.request()?;
+            let context = grouping.context(&grouping_request, Some(&source), None)?;
+            // Each group's quantiles are formed from its own records (issue #441).
+            let mut figure = plot::grouping::regroup(
+                &report.residuals,
+                residual_identity,
+                &grouping_request,
+                &context,
+                true,
+                "record",
+                |subset| {
+                    let mut part = report.clone();
+                    part.residuals = subset.to_vec();
+                    plot::diagnostics::residual_qq(&part, kind, subject.as_deref())
+                        .map_err(|e| e.to_string())
+                },
+            )
+            .map_err(|e| anyhow!("{e}"))?;
             figure.provenance.model_id = Some(report.model_id.clone());
             stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;
@@ -2568,6 +2922,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             relative_to,
             half_eye,
             layout,
+            grouping,
             output,
         } => {
             if sources.is_empty() {
@@ -2604,6 +2959,9 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 },
             )
             .map_err(|e| anyhow!("{e}"))?;
+            let grouping_request = grouping.request()?;
+            let context = grouping.context(&grouping_request, None, None)?;
+            group(&mut figure, &grouping_request, &context)?;
             if let [(_, _, source)] = read.as_slice() {
                 stamp_source(&mut figure, source);
                 figure.provenance.sources.dedup();
@@ -2620,6 +2978,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             paired,
             half_eye,
             layout,
+            grouping,
             output,
         } => {
             let mut read = Vec::new();
@@ -2675,6 +3034,9 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             }
             let mut figure = plot::forest::forest("Exposure by scenario", &rows, &request)
                 .map_err(|e| anyhow!("{e}"))?;
+            let grouping_request = grouping.request()?;
+            let context = grouping.context(&grouping_request, None, None)?;
+            group(&mut figure, &grouping_request, &context)?;
             figure.notes.extend(notes);
             for (_, _, source) in &read {
                 stamp_source(&mut figure, source);
@@ -2972,12 +3334,19 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;
         }
-        PlotCommand::QspFit { source, output } => {
+        PlotCommand::QspFit {
+            source,
+            grouping,
+            output,
+        } => {
             let bytes =
                 std::fs::read(&source).with_context(|| format!("read {}", source.display()))?;
             let view: mantra_api::qsp::trajectories::Trajectories = serde_json::from_slice(&bytes)
                 .with_context(|| format!("parse {} as QSP trajectories", source.display()))?;
-            let figure = plot::qsp::fitted(&view).map_err(anyhow::Error::msg)?;
+            let mut figure = plot::qsp::fitted(&view).map_err(anyhow::Error::msg)?;
+            let grouping_request = grouping.request()?;
+            let context = grouping.context(&grouping_request, None, None)?;
+            group(&mut figure, &grouping_request, &context)?;
             write_figure(ctx, &figure, output.as_deref())?;
         }
         PlotCommand::Trajectories {
@@ -2985,12 +3354,16 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             subject,
             limit,
             layout,
+            grouping,
             output,
         } => {
             let (report, read) = simulation_of(&source)?;
             let mut figure =
                 plot::simulation::trajectories(&report, subject.as_deref(), limit, layout.into())
                     .map_err(anyhow::Error::msg)?;
+            let grouping_request = grouping.request()?;
+            let context = grouping.context(&grouping_request, Some(&source), None)?;
+            group(&mut figure, &grouping_request, &context)?;
             stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;
         }
@@ -3000,6 +3373,7 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             upper,
             minimum,
             layout,
+            grouping,
             output,
         } => {
             if !(0.0..1.0).contains(&lower) || !(lower < upper && upper <= 1.0) {
@@ -3008,9 +3382,30 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
                 );
             }
             let (report, read) = simulation_of(&source)?;
-            let mut figure =
-                plot::simulation::envelope(&report, lower, upper, minimum, layout.into())
-                    .map_err(anyhow::Error::msg)?;
+            let grouping_request = grouping.request()?;
+            let context = grouping.context(&grouping_request, Some(&source), None)?;
+            // Each group's envelope is formed from its own subjects (issue #441).
+            let mut figure = plot::grouping::regroup(
+                &report.records,
+                |r| plot::grouping::RowIdentity {
+                    subject: Some(r.subject.0.clone()),
+                    source_row: Some(r.source_row as u64),
+                    replicate: Some(r.replicate as u64),
+                    endpoint: r.endpoint.as_ref().map(|e| e.0.clone()),
+                    state: Some(state_name(r.record_state)),
+                    time: Some(r.time),
+                },
+                &grouping_request,
+                &context,
+                true,
+                "record",
+                |subset| {
+                    let mut part = report.clone();
+                    part.records = subset.to_vec();
+                    plot::simulation::envelope(&part, lower, upper, minimum, layout.into())
+                },
+            )
+            .map_err(anyhow::Error::msg)?;
             stamp_source(&mut figure, &read);
             write_figure(ctx, &figure, output.as_deref())?;
         }
@@ -3119,8 +3514,16 @@ pub(crate) fn run(ctx: &Ctx, action: PlotCommand) -> Result<Exit> {
             view,
             against,
             labels,
+            grouping,
             output,
         } => {
+            plot::grouping::refuse(
+                &grouping.request()?,
+                "a VPC",
+                "its groups are the request's strata (`mantra vpc`, the request's `strata`), \
+                 which form each stratum's simulated intervals; the figure draws them",
+            )
+            .map_err(anyhow::Error::msg)?;
             let read = read_source(&source, &["vpc_summary"], "VPC summary")?;
             let schema = serde_json::from_slice::<serde_json::Value>(&read.bytes)
                 .ok()

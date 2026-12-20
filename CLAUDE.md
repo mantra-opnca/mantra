@@ -233,7 +233,7 @@ crates/
   mantra-sites             remote execution profiles and lifecycle (docs/remote-execution.md)
   mantra-project           modeling projects: store, comparisons, decisions, figures, gc (#274)
   mantra-plot-spec         mantra.plot-spec/v1alpha2 and themes (#87); no model or renderer dependency
-  mantra-plot              figure builders from typed artifacts (#87, #361, #363, #380)
+  mantra-plot              figure builders from typed artifacts (#87, #361, #363, #380), grouping (#441)
   mantra-predictive-check  VPC and NCA checks (docs/vpc.md, docs/nca-check.md)
   mantra-plot-render       SVG, PNG and HTML rendering, 3-D scenes
   mantra-tuning            tuning sweeps (#176)
