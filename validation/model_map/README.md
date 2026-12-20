@@ -19,7 +19,8 @@ rendering with parsers of its own, written here in Python and sharing no code wi
   and, for two fixtures, its v1alpha1 tables, printed by the binary before v1alpha2), which it
   migrates on reading: each document's figure must hold the same cells, and those the v1alpha2
   JSON's. The Rust tests hold the migrated maps equal to the v1alpha2 projection field for field
-  (`crates/mantra-authoring/src/model_map/tests.rs`).
+  (`crates/mantra-authoring/src/model_map/tests.rs`). A fixture whose model postdates v1alpha2 (the
+  receptor network, whose declared reactions #329 added) has no such document.
 
 Each reading must be the JSON's cells, exactly. The dependency profile's matrix is read back from
 the text at full and at 60 columns against the JSON's reads. Every figure is rendered twice as SVG
@@ -34,13 +35,13 @@ just model-map-evidence    # a few seconds; part of `just validation`
 <!-- summary:start -->
 |  |  |
 |---|---|
-| Committed fixtures mapped | 13 |
+| Committed fixtures mapped | 14 |
 | Component kinds reached | 7 of 7 |
-| Readings of the cells (JSON tables, ASCII, Unicode, narrow, list, figure, SVG, migrated v1alpha1) | 104 / 104 equal to the JSON's |
-| Dependency matrices read back from the text (full and narrow width) | 26 / 26 equal to the JSON's reads |
-| Renders the same bytes twice (SVG and PNG) | 30 / 30 |
-| Package unchanged, map names its semantic hash | 13 / 13 |
-| MANTRA revision | `9368a109e2` |
+| Readings of the cells (JSON tables, ASCII, Unicode, narrow, list, figure, SVG, migrated v1alpha1) | 111 / 111 equal to the JSON's |
+| Dependency matrices read back from the text (full and narrow width) | 28 / 28 equal to the JSON's reads |
+| Renders the same bytes twice (SVG and PNG) | 32 / 32 |
+| Package unchanged, map names its semantic hash | 14 / 14 |
+| MANTRA revision | a working tree based at `b2127a95ac` with uncommitted changes to the code |
 <!-- summary:end -->
 
 ## Every rendering, read back
@@ -61,6 +62,7 @@ just model-map-evidence    # a few seconds; part of `just validation`
 | `event_rescue` | 13 | equal (1 figure(s)) | equal (list) | equal (matrix) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) | equal (2 documents) |
 | `clock_readout` | 9 | equal (1 figure(s)) | equal (list) | equal (2 tiles) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) | equal (2 documents) |
 | `platelet` | 28 | equal (3 figure(s)) | equal (list) | equal (2 tiles) | equal (matrix) | equal (3 figure(s)) | equal (rows) | equal (matrix) | equal (3 documents) |
+| `receptor_network` | 26 | equal (1 figure(s)) | equal (list) | equal (2 tiles) | equal (matrix) | equal (1 figure(s)) | equal (rows) | equal (matrix) | none (the model postdates v1alpha2) |
 <!-- readings:end -->
 
 ## What each map holds
@@ -89,6 +91,7 @@ structure stays a "not drawn" code; the dependency profile states each random ef
 | `event_rescue` | `validation/model_events/fixtures/reached.model.json` | `generic_ode` | 9 | 13 | 5 / 10 | 6 x 2, 6 reads | `model_event_dose`, `reads_clock` | `generic_ode_flows_not_inferred`, `structural_profile`, `clocks`, `model_events` |
 | `clock_readout` | `validation/clocks/fixtures/one_value.model.json` | `generic_ode` | 11 | 9 | 5 / 5 | 6 x 4, 6 reads | `reads_clock` | `generic_ode_flows_not_inferred`, `structural_profile`, `clocks` |
 | `platelet` | `validation/model_events/fixtures/platelet.model.json` | `generic_ode` | 19 | 28 | 5 / 10 | 31 x 15, 71 reads | none | `generic_ode_flows_not_inferred`, `structural_profile`, `clocks`, `model_events` |
+| `receptor_network` | `fixtures/reactions/ligand_receptor_signal.model.json` | `generic_ode` | 16 | 28 | 5 / 10 | 13 x 12, 30 reads | none | `structural_profile` |
 <!-- fixtures:end -->
 
 ## Figures
@@ -119,6 +122,7 @@ PNGs are committed; every SVG is.
 | `platelet_tile_1` | 7 x 7 | 24 | 790 x 710 | 27,270 / 154,444 | yes / yes | yes |
 | `platelet_tile_2` | 11 x 7 | 30 | 790 x 910 | 39,097 / 238,260 | yes / yes | SVG only |
 | `platelet_tile_3` | 9 x 5 | 22 | 760 x 810 | 28,267 / 192,495 | yes / yes | SVG only |
+| `receptor_network` | 16 x 16 | 46 | 1420 x 1160 | 76,681 / 253,411 | yes / yes | yes |
 <!-- figures:end -->
 
 <!-- gallery:start -->
@@ -137,6 +141,10 @@ PNGs are committed; every SVG is.
 **`platelet_tile_1`**
 
 ![model map platelet_tile_1](assets/platelet_tile_1.png)
+
+**`receptor_network`**
+
+![model map receptor_network](assets/receptor_network.png)
 <!-- gallery:end -->
 
 ## What this does not show

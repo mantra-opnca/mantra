@@ -12,11 +12,12 @@ use mantra_plot::theme::{resolve, Theme};
 use mantra_plot::{ColumnValues, Figure};
 use mantra_plot_render::{render_png, render_svg, RenderError, RenderSettings};
 
-const FIXTURES: [&str; 4] = [
+const FIXTURES: [&str; 5] = [
     "fixtures/one_compartment_oral.model.json",
     "fixtures/parent_metabolite_enterohepatic.model.json",
     "validation/global_start/fixtures/full_tmdd.model.json",
     "validation/model_events/fixtures/platelet.model.json",
+    "fixtures/reactions/ligand_receptor_signal.model.json",
 ];
 
 fn map_of(path: &str) -> ModelMap {
@@ -334,6 +335,41 @@ fn a_kind_has_one_colour_slot_in_every_map_and_the_legend_names_each() {
         .iter()
         .filter(|(id, _)| id.starts_with("modify:"))
         .all(|(_, level)| level == "modify"));
+    // A generic_ode map with declared reactions (#329) pairs the families' slots: a transfer
+    // where a closed-form map puts it, beside the state dependencies, and a removal with modify.
+    let map = map_of("fixtures/reactions/ligand_receptor_signal.model.json");
+    let fig = figure(&map, None).unwrap();
+    let levels = cell_levels(&fig);
+    let level_of = |prefix: &str| {
+        let found: Vec<&String> = levels
+            .iter()
+            .filter(|(id, _)| id.starts_with(prefix))
+            .map(|(_, level)| level)
+            .collect();
+        assert!(!found.is_empty(), "{prefix}");
+        found
+    };
+    assert!(level_of("transfer:")
+        .iter()
+        .all(|l| *l == "transfer or state_dependency"));
+    assert!(level_of("removal:")
+        .iter()
+        .all(|l| *l == "removal or modify"));
+    let reaction_slots = mantra_plot::model_map::map_colour_slots(&map);
+    for kind in RelationKind::ALL {
+        let slot = |slots: &[(Vec<RelationKind>, String)]| {
+            slots.iter().position(|(kinds, _)| kinds.contains(&kind))
+        };
+        let here = slot(&reaction_slots).unwrap_or_else(|| panic!("{} has no colour", kind.name()));
+        for family in [&closed, &generic] {
+            if let Some(there) = slot(family) {
+                assert_eq!(here, there, "{}", kind.name());
+            }
+        }
+    }
+    // A generic_ode map with no reaction keeps its family's slots.
+    let map = map_of("validation/model_events/fixtures/platelet.model.json");
+    assert_eq!(mantra_plot::model_map::map_colour_slots(&map), generic);
     // A dose modifier's equation is its note.
     let map = map_of("validation/model_composition/fixtures/pk_oral_lagged.model.json");
     let fig = figure(&map, None).unwrap();

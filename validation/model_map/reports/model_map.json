@@ -1281,11 +1281,98 @@
         }
       },
       "relations": 28
+    },
+    {
+      "annotations": [],
+      "cells": 26,
+      "component_kind": "generic_ode",
+      "dependency": {
+        "consumers": 12,
+        "inputs": 13,
+        "reads": 30,
+        "text_agrees": {
+          "1000": true,
+          "60": true
+        }
+      },
+      "dose_modifiers": 5,
+      "figures": [
+        {
+          "columns": 16,
+          "figure_digest": "sha256:999dcd21c5010e888b84c3251f417f753ddcac62524aae3d654fdab6b427a0ea",
+          "metadata_semantic_hash": "bafca1bf5beb31b5c017a31d59e72913e0b7b4384698241ea7564cfedb15f09d",
+          "name": "receptor_network",
+          "notes": 46,
+          "renders": {
+            "png": {
+              "bytes": 253411,
+              "digest": "sha256:ba6b2bae18736b073a1b48cc45a840a604963b1b017f1e41016dfd4b4846cb1a",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                1420,
+                1160
+              ]
+            },
+            "svg": {
+              "bytes": 76681,
+              "digest": "sha256:beca0527c3ce953429eda48ebb420ec87e00968fbc49081097a204158c49173a",
+              "identical_on_rerun": true,
+              "record_digest_matches": true,
+              "size": [
+                1420,
+                1160
+              ]
+            }
+          },
+          "rows": 16
+        }
+      ],
+      "fixture": "fixtures/reactions/ligand_receptor_signal.model.json",
+      "map_names_package_hash": true,
+      "modify_relations": 10,
+      "name": "receptor_network",
+      "nodes": 16,
+      "omissions": [
+        "structural_profile"
+      ],
+      "package_unchanged": true,
+      "readings": {
+        "SVG": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "ascii at 20 width": {
+          "agrees": true,
+          "layout": "list"
+        },
+        "ascii at 60 width": {
+          "agrees": true,
+          "layout": "2 tiles"
+        },
+        "ascii at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        },
+        "figure table": {
+          "agrees": true,
+          "layout": "1 figure(s)"
+        },
+        "tables": {
+          "agrees": true,
+          "layout": "rows"
+        },
+        "unicode at full width": {
+          "agrees": true,
+          "layout": "matrix"
+        }
+      },
+      "relations": 28
     }
   ],
-  "head": "9368a109e2107b0a5458830824b1387f1b38b37c",
+  "head": "b2127a95ac28d1f451356688fec78cde7c20b5e6",
   "list_width": 20,
   "narrow_width": 60,
   "schema": "mantra.model-map-evidence/v1alpha1",
-  "working_tree_dirty": false
+  "working_tree_dirty": true
 }

@@ -53,9 +53,9 @@ fn cell_text(
 /// The fill levels of a component family's map: every kind the family can have, present or not,
 /// in fixed slots that give a kind one colour in every map and every tile, each slot with the
 /// legend level that names its kinds. The palette has five colours after the ink, so two pairs of
-/// kinds share a slot. A `generic_ode` has state dependencies and never a transfer or a removal, a
-/// closed-form kernel the reverse: a transfer and a state dependency share the second slot and
-/// never meet in one figure. A `modify` relation takes the fifth in every family; in a closed-form
+/// kinds share a slot. A `generic_ode` has state dependencies and, unless it declares reactions
+/// ([`map_colour_slots`]), never a transfer or a removal, a closed-form kernel the reverse: a
+/// transfer and a state dependency share the second slot. A `modify` relation takes the fifth in every family; in a closed-form
 /// map it shares it with `removal`, which a reader tells apart by place and letter (a `modify` cell
 /// is in a dose modifier's row, `[M]` on its diagonal, a removal in the sink's column), and the
 /// legend names both.
@@ -85,6 +85,32 @@ pub fn colour_slots(component_kind: &str) -> Vec<(Vec<RelationKind>, String)> {
             ),
         ]
     }
+}
+
+/// The fill levels of one map. A `generic_ode` map with declared reactions (issue #329) has
+/// transfers and removals as well as state dependencies, so its slots pair the families' slots:
+/// `transfer or state_dependency` second, where each family puts its own, and `removal or modify`
+/// fifth, as in a closed-form map. A kind keeps its slot in every map; the cell's text (its
+/// relations' display ids) tells the pair apart. Every other map's slots are its family's.
+pub fn map_colour_slots(map: &ModelMap) -> Vec<(Vec<RelationKind>, String)> {
+    let reactions = map.component_kind == "generic_ode"
+        && map
+            .relations
+            .iter()
+            .any(|r| matches!(r.kind, RelationKind::Transfer | RelationKind::Removal));
+    if !reactions {
+        return colour_slots(&map.component_kind);
+    }
+    let one = |kind: RelationKind| (vec![kind], kind.name().to_string());
+    let pair =
+        |a: RelationKind, b: RelationKind| (vec![a, b], format!("{} or {}", a.name(), b.name()));
+    vec![
+        one(RelationKind::Input),
+        pair(RelationKind::Transfer, RelationKind::StateDependency),
+        one(RelationKind::Derive),
+        one(RelationKind::Observe),
+        pair(RelationKind::Removal, RelationKind::Modify),
+    ]
 }
 
 /// The four corners of a cell as offsets in band widths.
@@ -198,7 +224,7 @@ pub fn figure(map: &ModelMap, columns: Option<(usize, &[Range<usize>])>) -> Resu
     let label = |i: usize| format!("{} {}", i + 1, map.nodes[i].label);
     let row_levels: Vec<String> = keep.iter().map(|&r| label(r)).collect();
     let column_levels: Vec<String> = band.clone().map(label).collect();
-    let slots = colour_slots(&map.component_kind);
+    let slots = map_colour_slots(map);
     if let Some(relation) = map
         .relations
         .iter()

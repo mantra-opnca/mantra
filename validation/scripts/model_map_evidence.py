@@ -6,7 +6,7 @@ map`) and reads it back from every rendering, here, with parsers of its own: the
 tables, the 7-bit ASCII and Unicode matrices, the tiled and the coordinate-list forms at narrow
 widths, the figure (`mantra plot model-map`) and the SVG the plot renderer draws from it (each
 cell's text placed against the axis labels by its coordinates). Every reading must be the JSON's
-cells. The committed v1alpha1 documents of each fixture (`validation/model_map/fixtures/v1alpha1/`,
+cells. The committed v1alpha1 documents of each fixture that predates v1alpha2 (`validation/model_map/fixtures/v1alpha1/`,
 printed before `mantra.model-map/v1alpha2`) are drawn by the same command, which migrates them on
 reading, and their figures' cells must be the JSON's too. It also reads the dependency profile's
 matrix back from the text against the JSON's reads,
@@ -49,9 +49,11 @@ FIXTURES = [
     ("event_rescue", "validation/model_events/fixtures/reached.model.json", None),
     ("clock_readout", "validation/clocks/fixtures/one_value.model.json", None),
     ("platelet", "validation/model_events/fixtures/platelet.model.json", 7),
+    # Declared reactions (#329): each species' flows to the species its reactions produce.
+    ("receptor_network", "fixtures/reactions/ligand_receptor_signal.model.json", None),
 ]
 # The figures the README shows.
-GALLERY = ["oral_one_compartment", "enterohepatic", "tmdd", "platelet_tile_1"]
+GALLERY = ["oral_one_compartment", "enterohepatic", "tmdd", "platelet_tile_1", "receptor_network"]
 NARROW = 60
 # PNG resolution: 1.5 pixels per CSS pixel, so the ledger's small type stays sharp.
 DPI = "144"
@@ -327,9 +329,9 @@ def main():
             readings["figure table"] = (figure_union, f"{len(figures)} figure(s)")
             readings["SVG"] = (svg_union, f"{len(figures)} figure(s)")
             # The v1alpha1 documents, migrated on reading: every figure drawn from each must hold the
-            # v1alpha2 map's cells.
-            old = V1ALPHA1[name]
-            documents = [old[key] for key in ("map", "dependency", "tables") if key in old]
+            # v1alpha2 map's cells. A fixture whose model postdates v1alpha2 has none.
+            old = V1ALPHA1.get(name)
+            documents = [old[key] for key in ("map", "dependency", "tables") if key in old] if old else []
             migrated = {}
             for document in documents:
                 union = {}
@@ -338,9 +340,10 @@ def main():
                     run(binary, "plot", "model-map", str(V1ALPHA1_DIR / document), *extra, "--output", str(spec))
                     union.update(figure_cells(json.loads(spec.read_text())))
                 migrated[document] = union
-            first = migrated[documents[0]]
-            same = all(cells == first for cells in migrated.values())
-            readings["v1alpha1 documents, migrated"] = (first if same else {}, f"{len(documents)} documents")
+            if documents:
+                first = migrated[documents[0]]
+                same = all(cells == first for cells in migrated.values())
+                readings["v1alpha1 documents, migrated"] = (first if same else {}, f"{len(documents)} documents")
 
             agree = {k: v[0] == expected for k, v in readings.items()}
             entry = {

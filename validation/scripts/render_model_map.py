@@ -16,7 +16,7 @@ from evidence_tier import check_readme_blocks, splice_readme_blocks  # noqa: E40
 from render_parallel_readmes import table  # noqa: E402
 
 TITLE = "Model map renderers and profiles (issue #334)"
-GALLERY = ["oral_one_compartment", "enterohepatic", "tmdd", "platelet_tile_1"]
+GALLERY = ["oral_one_compartment", "enterohepatic", "tmdd", "platelet_tile_1", "receptor_network"]
 
 
 def yes(value):
@@ -45,11 +45,12 @@ def summary_block(report):
 
 
 def readings_block(report):
-    names = list(report["fixtures"][0]["readings"])
+    names = list(dict.fromkeys(n for f in report["fixtures"] for n in f["readings"]))
     rows = []
     for f in report["fixtures"]:
         rows.append([f"`{f['name']}`", str(f["cells"])] + [
             ("equal" if f["readings"][n]["agrees"] else "DIFFERS") + f" ({f['readings'][n]['layout']})"
+            if n in f["readings"] else "none (the model postdates v1alpha2)"
             for n in names
         ])
     return table(["Fixture", "Cells"] + names, ["---", "---:"] + ["---"] * len(names), rows)

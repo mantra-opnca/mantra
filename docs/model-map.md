@@ -383,16 +383,18 @@ A kind has one colour in every map: the fill levels are the kinds the component'
 in fixed slots within the five qualitative colours a theme has after its ink
 (`model_map::colour_slots`):
 
-| Slot | Closed-form kernel | `generic_ode` |
-|---|---|---|
-| 1 | `input` | `input` |
-| 2 | `transfer` | `state_dependency` |
-| 3 | `derive` | `derive` |
-| 4 | `observe` | `observe` |
-| 5 | `removal or modify` | `modify` |
+| Slot | Closed-form kernel | `generic_ode` | `generic_ode` with declared reactions |
+|---|---|---|---|
+| 1 | `input` | `input` | `input` |
+| 2 | `transfer` | `state_dependency` | `transfer or state_dependency` |
+| 3 | `derive` | `derive` | `derive` |
+| 4 | `observe` | `observe` | `observe` |
+| 5 | `removal or modify` | `modify` | `removal or modify` |
 
-A transfer and a state dependency share a slot because no map has both, and the legend names the
-one it has. Seven kinds and five colours leave one more pair: `modify` takes the fifth slot in every
+A transfer and a state dependency share a slot, and the legend names the one a map has. Only a
+`generic_ode` with declared reactions (issue #329) has both, its reactions' transfers and removals
+beside its derivatives' state dependencies; its legend names both pairs, and a cell's text (its
+relations' display ids) tells them apart. Seven kinds and five colours leave one more pair: `modify` takes the fifth slot in every
 family, which a closed-form map shares with `removal`. The two meet in one map, so the legend names
 both, and a reader tells them apart by place and letter: a `modify` cell is in a dose modifier's row
 (`[M]` on its diagonal) and an input's column, a removal in the sink's column (`[X]`). No colour
