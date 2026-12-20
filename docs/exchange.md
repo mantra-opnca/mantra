@@ -41,9 +41,10 @@ refused by name.
 Events; algebraic rules; the `delay` and `rateOf` symbols; a compartment whose size changes; a
 fast reaction; a variable stoichiometry (a species reference that is assigned, `stoichiometryMath`,
 or `constant="false"`), and math reading one; math reading a reaction's id (its rate); a species
-or model conversion factor; a piecewise whose condition reads a state (a
-switch the solver would have to locate); a piecewise with no `otherwise`; a required package; a
-MathML element or function outside the list above; a model element the subset does not name.
+or model conversion factor; a piecewise whose condition reads a state (a switch the solver would
+have to locate) or a parameter (a `select` compares time and constants); a piecewise with no
+`otherwise`; a required package; a MathML element or function outside the list above; a model
+element the subset does not name.
 
 ## What is lossy
 
@@ -51,8 +52,11 @@ Annotations and notes, a package the document does not mark required, constraint
 declaration that carries no SBML unit or one UCUM cannot express. Units checked on some
 declarations and not on others would refuse a consistent model at the first expression mixing
 the two, so where any declaration's unit is missing, every parameter is declared dimensionless
-(`1`) and no unit is checked; time keeps its unit. Each is an entry of class `lossy`; the import refuses until `--allow-lossy` accepts them,
-and the certificate records `lossy_approved`.
+(`1`) and no unit is checked. An assigned parameter is inlined and its unit follows from its math,
+so its missing unit loses nothing and does not count. Time keeps its unit (a `time` read must carry
+one), so math that multiplies time by a parameter with no unit fails the model's unit check by name.
+Each is an entry of class `lossy`; the import refuses until `--allow-lossy` accepts them, and the
+certificate records `lossy_approved`.
 
 ## What the import declares
 
@@ -76,7 +80,7 @@ refused by name.
 
 | Package | SBML |
 |---|---|
-| state | a species held in amount (`hasOnlySubstanceUnits="true"`) in one compartment of size one, `mantra_compartment`; its initial amount the literal, or an initial assignment reading the individual parameter |
+| state | a species held in amount (`hasOnlySubstanceUnits="true"`) in one dimensionless compartment of size one, `mantra_compartment`; its initial amount the literal, or an initial assignment reading the individual parameter |
 | declared reactions | reactions whose kinetic law is each reaction's flux in amount per time (`reaction_flux`), the stoichiometry split into reactants and products; the derivatives, proved equal to `N v`, are not written apart |
 | derivatives with no reactions | a rate rule per species |
 | fixed parameter | a constant parameter with its value |

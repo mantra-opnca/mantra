@@ -44,6 +44,25 @@ fn constant(value: f64) -> Value {
     json!({"op": "constant", "value": value})
 }
 
+/// The first parameter an expression reads (a fixed or individual parameter, or a random
+/// effect): a condition on one is refused, since the grammar's `select` compares time, data and
+/// constants only and its branch never moves with a parameter.
+fn read_parameter(value: &Value) -> Option<String> {
+    match value {
+        Value::Object(map) => {
+            if matches!(
+                map.get("op").and_then(Value::as_str),
+                Some("fixed" | "individual" | "random_effect")
+            ) {
+                return map.get("id").and_then(Value::as_str).map(str::to_string);
+            }
+            map.values().find_map(read_parameter)
+        }
+        Value::Array(items) => items.iter().find_map(read_parameter),
+        _ => None,
+    }
+}
+
 /// Whether an expression reads a state: a condition on one is refused.
 pub fn reads_state(value: &Value) -> bool {
     match value {
@@ -358,6 +377,13 @@ impl<'f, 'a, 'input> Translator<'f, 'a, 'input> {
                          solver would have to locate) is not held"
                             .into(),
                     );
+                }
+                if let Some(id) = read_parameter(&a).or_else(|| read_parameter(&b)) {
+                    return Err(format!(
+                        "a piecewise condition that reads the parameter `{id}` is not held (a \
+                         select compares time and constants, so its branch would not move with \
+                         the parameter)"
+                    ));
                 }
                 let select = |cmp: &str, lhs: Value, rhs: Value, then: Value, otherwise: Value| {
                     json!({"op": "select", "cmp": cmp, "lhs": lhs, "rhs": rhs,

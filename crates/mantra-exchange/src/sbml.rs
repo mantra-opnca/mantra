@@ -696,7 +696,13 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
         taken.insert(id.clone());
         let value = number(parameter, "value")?;
         parameter_values.insert(id.clone(), value);
-        let unit = unit_or_one(parameter.attribute("units"));
+        // An assigned parameter is inlined wherever it is read and its unit follows from its math:
+        // a missing unit on it loses nothing, so it does not set every unit to `1`.
+        let unit = if assignment_rules.contains_key(&id) {
+            unit_of(parameter.attribute("units")).unwrap_or_else(|| "1".to_string())
+        } else {
+            unit_or_one(parameter.attribute("units"))
+        };
         parameter_units.insert(id.clone(), unit.clone());
         if assignment_rules.contains_key(&id) {
             symbols.insert(id.clone(), Symbol::Assigned);

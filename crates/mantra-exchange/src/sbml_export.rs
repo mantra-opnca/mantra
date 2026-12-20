@@ -860,7 +860,7 @@ pub fn export_sbml(package: &Value, request: &SbmlExportRequest) -> Result<SbmlE
     let _ = writeln!(
         document,
         "<listOfCompartments><compartment id=\"{EXPORT_COMPARTMENT}\" spatialDimensions=\"3\" \
-         size=\"1\" constant=\"true\"/></listOfCompartments>"
+         size=\"1\" units=\"dimensionless\" constant=\"true\"/></listOfCompartments>"
     );
     for (list, body) in [
         ("listOfSpecies", species),
