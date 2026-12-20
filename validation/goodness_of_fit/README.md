@@ -43,4 +43,49 @@ page to the report.
 ## Result
 
 <!-- generated:goodness-of-fit:begin -->
+Recorded at `c731e40bda`. Every second render was byte-identical to the first.
+
+| input | what it is | record states | endpoints |
+|---|---|---|---|
+| `golden` | run bundle (a LaplaceContinuous fit) | observed 64 | one |
+| `parent_metabolite` | diagnostics at the package's own (generating) parameters, not a fit | censored 1, excluded 1, missing 1, observed 213 | `DV_Metabolite`, `DV_Parent` |
+| `viral_censored` | diagnostics at the package's own (generating) parameters, not a fit | censored 93, observed 267 | one |
+
+| figure | against | axes | themes | records drawn and counted (the figure's notes) |
+|---|---|---|---|---|
+| `golden` | PRED | linear | light, print | 64 observed records drawn |
+| `golden` | IPRED | linear | light, print | 64 observed records drawn |
+| `golden` | CPRED | linear | light, print | 64 observed records drawn |
+| `golden` | IPRED | log10 | light | 64 observed records drawn |
+| `parent_metabolite` | IPRED | linear | light | 213 observed records drawn; 1 censored records counted, not drawn; 1 missing records counted, not drawn; 1 excluded records counted, not drawn |
+| `parent_metabolite` | CPRED | linear | light | 213 observed records drawn; 1 censored records counted, not drawn; 1 missing records counted, not drawn; 1 excluded records counted, not drawn |
+| `viral_censored` | IPRED | log10 | light | 267 observed records drawn; 93 censored records counted, not drawn |
+
+**`golden` against PRED**
+
+![`golden` against PRED, light theme](assets/golden_pred-light.png) ![`golden` against PRED, print theme](assets/golden_pred-print.png)
+
+**`golden` against IPRED**
+
+![`golden` against IPRED, light theme](assets/golden_ipred-light.png) ![`golden` against IPRED, print theme](assets/golden_ipred-print.png)
+
+**`golden` against CPRED**
+
+![`golden` against CPRED, light theme](assets/golden_cpred-light.png) ![`golden` against CPRED, print theme](assets/golden_cpred-print.png)
+
+**`golden` against IPRED (log10 axes)**
+
+![`golden` against IPRED (log10 axes), light theme](assets/golden_ipred_log-light.png)
+
+**`parent_metabolite` against IPRED**
+
+![`parent_metabolite` against IPRED, light theme](assets/parent_metabolite_ipred-light.png)
+
+**`parent_metabolite` against CPRED**
+
+![`parent_metabolite` against CPRED, light theme](assets/parent_metabolite_cpred-light.png)
+
+**`viral_censored` against IPRED (log10 axes)**
+
+![`viral_censored` against IPRED (log10 axes), light theme](assets/viral_censored_ipred_log-light.png)
 <!-- generated:goodness-of-fit:end -->

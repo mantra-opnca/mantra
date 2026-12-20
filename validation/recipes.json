@@ -1042,6 +1042,13 @@
    ],
    "seconds": 34771.3
   },
+  "goodness-of-fit-figures": {
+   "head": "c731e40bda1fab156fad3fcf3510bdb30c2a1574",
+   "reports": [
+    "validation/goodness_of_fit/reports/goodness_of_fit.json"
+   ],
+   "seconds": 22.9
+  },
   "group-hub-mbma-recovery-full": {
    "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
    "reports": [
