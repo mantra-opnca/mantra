@@ -547,7 +547,7 @@
         {
           "id": "auc_light",
           "role": "objective",
-          "value": 0.557139913824536,
+          "value": 0.5571399138245359,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -631,7 +631,7 @@
         {
           "id": "auc_light",
           "role": "objective",
-          "value": 0.557139913824536,
+          "value": 0.5571399138245359,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -654,7 +654,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.7584297717610957,
+      "cost": 0.7584297717610956,
       "relative_violation": 0.0
     },
     {
@@ -715,7 +715,7 @@
         {
           "id": "auc_light",
           "role": "objective",
-          "value": 0.557139913824536,
+          "value": 0.5571399138245359,
           "denominators": {
             "requested": 6,
             "evaluated": 6,
@@ -799,7 +799,7 @@
         {
           "id": "auc_light",
           "role": "objective",
-          "value": 0.557139913824536,
+          "value": 0.5571399138245359,
           "denominators": {
             "requested": 6,
             "evaluated": 6,

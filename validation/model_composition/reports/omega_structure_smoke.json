@@ -67,7 +67,7 @@
       }
     ],
     "optimizer": "Rtr",
-    "seconds": 0.658058208,
+    "seconds": 0.822055083,
     "separate_objective": 1065.0515758503482
   },
   "description": "Disconnected PK and biomarker subsystems fitted as one model with a block-diagonal Omega, and separately",
@@ -144,7 +144,7 @@
           "SIGMA_BIO_ADD": 0.19254934118986916,
           "SIGMA_PK_PROP": 0.1031445851063272
         },
-        "seconds": 0.667858583
+        "seconds": 0.924279
       },
       "max_abs_cross_covariance": 0.0,
       "max_omega_correlation_gap": 2.585827291415459e-7,
@@ -195,7 +195,7 @@
           "SIGMA_BIO_ADD": 0.19254934130228743,
           "SIGMA_PK_PROP": 0.10314458509373547
         },
-        "seconds": 0.142070458
+        "seconds": 0.37135624899999997
       }
     },
     {
@@ -263,7 +263,7 @@
           "SIGMA_BIO_ADD": 0.1925570345815179,
           "SIGMA_PK_PROP": 0.10332907225332272
         },
-        "seconds": 0.441504
+        "seconds": 0.674798583
       },
       "max_abs_cross_covariance": 0.0,
       "max_omega_correlation_gap": 2.1528694894289772e-6,
@@ -314,7 +314,7 @@
           "SIGMA_BIO_ADD": 0.192557053537183,
           "SIGMA_PK_PROP": 0.10332909398974777
         },
-        "seconds": 0.081191084
+        "seconds": 0.16327487499999999
       }
     },
     {
@@ -382,7 +382,7 @@
           "SIGMA_BIO_ADD": 0.19255704767398377,
           "SIGMA_PK_PROP": 0.10332907226617075
         },
-        "seconds": 0.834164291
+        "seconds": 1.12499625
       },
       "max_abs_cross_covariance": 0.0,
       "max_omega_correlation_gap": 0.000011301832651056972,
@@ -433,7 +433,7 @@
           "SIGMA_BIO_ADD": 0.19255704890097808,
           "SIGMA_PK_PROP": 0.10332909114788207
         },
-        "seconds": 0.135945126
+        "seconds": 0.329029667
       }
     }
   ],

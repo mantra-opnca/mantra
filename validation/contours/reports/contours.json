@@ -2909,7 +2909,7 @@
     "saddle.filled",
     "diverging.tiles"
   ],
-  "head": "7bde63fb4d61917590c685f47a19243a5a9b478d",
+  "head": "54014a915e0175339630fae3c9d2517932e27d97",
   "refusals": [
     {
       "expected": "--contour-missing mask",

@@ -1,5 +1,5 @@
 {
- "head": "8dadc154e3e188fc9eb94dc475d647004ddd8757",
+ "head": "54014a915e0175339630fae3c9d2517932e27d97",
  "mode": "smoke",
  "replicates": 2,
  "replicates_overridden": false,
@@ -1168,5 +1168,5 @@
   "relation_convergence_min": 0.95,
   "relative_bias_max": 0.1
  },
- "working_tree_dirty": true
+ "working_tree_dirty": false
 }

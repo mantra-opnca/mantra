@@ -171,7 +171,7 @@
       "stop": "converged",
       "iterations": 27,
       "objective_minus_rtr": -1.6099193089758046e-09,
-      "wall_seconds": 17.040153583016945
+      "wall_seconds": 17.962071666959673
     }
   ]
 }

@@ -2168,7 +2168,7 @@
     "frames.per_frame",
     "real.objective_frames"
   ],
-  "head": "ccd312ecc8ec77f37668df899a1765d49546af84",
+  "head": "54014a915e0175339630fae3c9d2517932e27d97",
   "pages": [
     {
       "box_coordinate_difference": 5.551115123125783e-17,
@@ -3009,5 +3009,5 @@
     }
   ],
   "schema": "mantra.surfaces-evidence/v1alpha1",
-  "working_tree_dirty": true
+  "working_tree_dirty": false
 }

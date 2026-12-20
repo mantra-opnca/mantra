@@ -418,8 +418,8 @@
           "argument": "request"
         }
       ],
-      "fields": 107,
-      "described_fields": 61
+      "fields": 280,
+      "described_fields": 153
     },
     {
       "key": "causal-er-request",
@@ -721,15 +721,16 @@
     },
     {
       "key": "derived-metric-request",
-      "schema_id": "mantra.derived-metric-request/v1alpha2",
-      "title": "MANTRA derived-metric analysis request (issues #64 and #255)",
+      "schema_id": "mantra.derived-metric-request/v1alpha3",
+      "title": "MANTRA derived-metric analysis request (issues #64, #255 and #422)",
       "role": "input",
       "authoring": {
         "kind": "generic"
       },
       "owner_type": "mantra_engine::derived_metrics::request::DerivedMetricRequest",
       "legacy_versions": [
-        "mantra.derived-metric-request/v1alpha1"
+        "mantra.derived-metric-request/v1alpha1",
+        "mantra.derived-metric-request/v1alpha2"
       ],
       "layers": {
         "typed": true,
@@ -744,8 +745,8 @@
           "argument": "request"
         }
       ],
-      "fields": 277,
-      "described_fields": 243
+      "fields": 333,
+      "described_fields": 298
     },
     {
       "key": "simulation-draws",
@@ -823,8 +824,8 @@
           "argument": "request"
         }
       ],
-      "fields": 458,
-      "described_fields": 374
+      "fields": 514,
+      "described_fields": 428
     },
     {
       "key": "surface-exploration-request",
@@ -852,8 +853,8 @@
           "argument": "exploration"
         }
       ],
-      "fields": 377,
-      "described_fields": 296
+      "fields": 433,
+      "described_fields": 350
     },
     {
       "key": "unit-definitions",
@@ -879,6 +880,31 @@
       ],
       "fields": 16,
       "described_fields": 13
+    },
+    {
+      "key": "prior-policy",
+      "schema_id": "mantra.prior-policy/v1alpha1",
+      "title": "MANTRA prior policy: ordered steps that derive a declared population prior from a base prior, each recorded in the result (issue #383)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_fit::population_prior::policy::PriorPolicyRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "prior policy",
+          "argument": "request"
+        }
+      ],
+      "fields": 138,
+      "described_fields": 73
     },
     {
       "key": "global-search-request",
@@ -927,8 +953,8 @@
           "argument": "request"
         }
       ],
-      "fields": 408,
-      "described_fields": 308
+      "fields": 464,
+      "described_fields": 362
     },
     {
       "key": "experimental-design-request",
@@ -952,8 +978,8 @@
           "argument": "request"
         }
       ],
-      "fields": 484,
-      "described_fields": 371
+      "fields": 782,
+      "described_fields": 568
     },
     {
       "key": "parameter-uncertainty-request",
@@ -1501,8 +1527,8 @@
           "argument": "vpc_request"
         }
       ],
-      "fields": 64,
-      "described_fields": 64
+      "fields": 74,
+      "described_fields": 74
     },
     {
       "key": "categorical-vpc-request",
@@ -1542,6 +1568,45 @@
       ],
       "fields": 62,
       "described_fields": 62
+    },
+    {
+      "key": "state-occupancy-vpc-request",
+      "schema_id": "mantra.state-occupancy-vpc-request/v1alpha1",
+      "title": "MANTRA hidden-Markov state-occupancy visual predictive check request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_predictive_check::state_occupancy::StateOccupancyVpcRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": true,
+        "context": true,
+        "migrate": false
+      },
+      "context": [
+        {
+          "name": "model",
+          "description": "the model the check is of (the fitted model's package)"
+        },
+        {
+          "name": "events",
+          "description": "the observed events the check compares"
+        }
+      ],
+      "consumers": [
+        {
+          "command": "vpc",
+          "argument": "request"
+        },
+        {
+          "command": "project starter-plotset",
+          "argument": "vpc_request"
+        }
+      ],
+      "fields": 39,
+      "described_fields": 39
     },
     {
       "key": "survival-vpc-request",
@@ -1584,13 +1649,16 @@
     },
     {
       "key": "derived-metric-vpc-request",
-      "schema_id": "mantra.derived-metric-vpc-request/v1alpha1",
+      "schema_id": "mantra.derived-metric-vpc-request/v1alpha2",
       "title": "MANTRA derived-metric visual predictive check request",
       "role": "input",
       "authoring": {
         "kind": "generic"
       },
       "owner_type": "mantra_predictive_check::derived::DerivedMetricVpcRequest",
+      "legacy_versions": [
+        "mantra.derived-metric-vpc-request/v1alpha1"
+      ],
       "layers": {
         "typed": true,
         "owner_reader": false,
@@ -1618,8 +1686,33 @@
           "argument": "vpc_request"
         }
       ],
-      "fields": 292,
-      "described_fields": 292
+      "fields": 344,
+      "described_fields": 344
+    },
+    {
+      "key": "score-definition",
+      "schema_id": "mantra.score-definition/v1alpha1",
+      "title": "MANTRA composite item score definition (issue #422)",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_model::score_definition::ScoreDefinition",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "score",
+          "argument": "definition"
+        }
+      ],
+      "fields": 51,
+      "described_fields": 51
     },
     {
       "key": "nca-check-request",
@@ -1764,74 +1857,74 @@
     {
       "keyword": "$defs",
       "supported": true,
-      "nodes": 60,
-      "entries": 60
+      "nodes": 63,
+      "entries": 63
     },
     {
       "keyword": "$id",
       "supported": true,
-      "nodes": 62,
-      "entries": 62
+      "nodes": 65,
+      "entries": 65
     },
     {
       "keyword": "$ref",
       "supported": true,
-      "nodes": 2838,
-      "entries": 60
+      "nodes": 3046,
+      "entries": 63
     },
     {
       "keyword": "$schema",
       "supported": true,
-      "nodes": 62,
-      "entries": 62
+      "nodes": 65,
+      "entries": 65
     },
     {
       "keyword": "additionalProperties",
       "supported": true,
-      "nodes": 2292,
-      "entries": 62
+      "nodes": 2618,
+      "entries": 65
     },
     {
       "keyword": "anyOf",
       "supported": true,
-      "nodes": 699,
-      "entries": 44
+      "nodes": 729,
+      "entries": 46
     },
     {
       "keyword": "const",
       "supported": true,
-      "nodes": 2638,
-      "entries": 60
+      "nodes": 2871,
+      "entries": 63
     },
     {
       "keyword": "default",
       "supported": true,
-      "nodes": 573,
-      "entries": 41
+      "nodes": 632,
+      "entries": 42
     },
     {
       "keyword": "description",
       "supported": true,
-      "nodes": 6086,
-      "entries": 62
+      "nodes": 6890,
+      "entries": 65
     },
     {
       "keyword": "enum",
       "supported": true,
-      "nodes": 278,
-      "entries": 46
+      "nodes": 293,
+      "entries": 49
     },
     {
       "keyword": "format",
       "supported": true,
-      "nodes": 1906,
-      "entries": 56
+      "nodes": 2241,
+      "entries": 59
     },
     {
       "keyword": "format:double",
       "supported": true,
-      "nodes": 1318,
-      "entries": 54
+      "nodes": 1611,
+      "entries": 57
     },
     {
       "keyword": "format:int32",
@@ -1842,8 +1935,8 @@
     {
       "keyword": "format:uint",
       "supported": true,
-      "nodes": 438,
-      "entries": 43
+      "nodes": 469,
+      "entries": 46
     },
     {
       "keyword": "format:uint32",
@@ -1854,7 +1947,7 @@
     {
       "keyword": "format:uint64",
       "supported": true,
-      "nodes": 99,
+      "nodes": 110,
       "entries": 31
     },
     {
@@ -1866,8 +1959,8 @@
     {
       "keyword": "items",
       "supported": true,
-      "nodes": 709,
-      "entries": 57
+      "nodes": 848,
+      "entries": 60
     },
     {
       "keyword": "maxItems",
@@ -1890,38 +1983,38 @@
     {
       "keyword": "minimum",
       "supported": true,
-      "nodes": 569,
-      "entries": 45
+      "nodes": 611,
+      "entries": 48
     },
     {
       "keyword": "oneOf",
       "supported": true,
-      "nodes": 694,
-      "entries": 55
+      "nodes": 775,
+      "entries": 58
     },
     {
       "keyword": "properties",
       "supported": true,
-      "nodes": 2614,
-      "entries": 62
+      "nodes": 2929,
+      "entries": 65
     },
     {
       "keyword": "required",
       "supported": true,
-      "nodes": 2505,
-      "entries": 62
+      "nodes": 2816,
+      "entries": 65
     },
     {
       "keyword": "title",
       "supported": true,
-      "nodes": 63,
-      "entries": 62
+      "nodes": 72,
+      "entries": 65
     },
     {
       "keyword": "type",
       "supported": true,
-      "nodes": 10220,
-      "entries": 62
+      "nodes": 11504,
+      "entries": 65
     },
     {
       "keyword": "uniqueItems",

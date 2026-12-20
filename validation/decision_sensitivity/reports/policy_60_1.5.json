@@ -25,10 +25,10 @@
   "criteria": [
     {
       "id": "auc_loss",
-      "value": 0.17823654193635524,
+      "value": 0.17823654193635521,
       "status": "differentiable",
       "gradient": [
-        -0.029747904444053137,
+        -0.02974790444405313,
         1.1673800626699933
       ],
       "denominators": {

@@ -21,19 +21,19 @@ A posterior arm selects a relationship where its central 95% interval excludes z
 
 | arm | ran | bias | MSE | Type 1 | Type 2 | Type S | Type M | held-out gain (nats) | seconds |
 |---|---|---|---|---|---|---|---|---|---|
-| horseshoe, direct (Gibbs) | 1 of 1 | 0.012 | 0.0053 | 0.00 | 0.25 | 0.00 | 1.00 | 49.5 | 2.0 |
-| group LASSO prior, direct (Gibbs) | 1 of 1 | 0.011 | 0.0082 | 0.25 | 0.25 | 0.00 | 1.01 | 44.7 | 1.9 |
-| horseshoe, direct (NUTS) | 1 of 1 | 0.026 | 0.0047 | 0.00 | 0.00 | 0.00 | 1.45 | 50.5 | 99.3 |
-| group LASSO prior, direct (NUTS) | 1 of 1 | 0.011 | 0.0075 | 0.00 | 0.25 | 0.00 | 0.95 | 44.6 | 71.9 |
-| horseshoe, draw bank | 1 of 1 | 0.006 | 0.0070 | 0.00 | 0.25 | 0.00 | 1.02 | n/a | 39.8 |
-| group LASSO prior, draw bank | 1 of 1 | 0.010 | 0.0061 | 0.00 | 0.25 | 0.00 | 1.03 | n/a | 37.8 |
-| horseshoe, direct, held as the bank | 1 of 1 | 0.008 | 0.0046 | 0.00 | 0.25 | 0.00 | 1.00 | n/a | 2.2 |
+| horseshoe, direct (Gibbs) | 1 of 1 | 0.012 | 0.0053 | 0.00 | 0.25 | 0.00 | 1.00 | 49.5 | 2.5 |
+| group LASSO prior, direct (Gibbs) | 1 of 1 | 0.011 | 0.0082 | 0.25 | 0.25 | 0.00 | 1.01 | 44.7 | 2.1 |
+| horseshoe, direct (NUTS) | 1 of 1 | 0.026 | 0.0047 | 0.00 | 0.00 | 0.00 | 1.45 | 50.5 | 148.0 |
+| group LASSO prior, direct (NUTS) | 1 of 1 | 0.011 | 0.0075 | 0.00 | 0.25 | 0.00 | 0.95 | 44.6 | 133.3 |
+| horseshoe, draw bank | 1 of 1 | 0.006 | 0.0070 | 0.00 | 0.25 | 0.00 | 1.02 | n/a | 86.2 |
+| group LASSO prior, draw bank | 1 of 1 | 0.010 | 0.0061 | 0.00 | 0.25 | 0.00 | 1.03 | n/a | 71.5 |
+| horseshoe, direct, held as the bank | 1 of 1 | 0.008 | 0.0046 | 0.00 | 0.25 | 0.00 | 1.00 | n/a | 2.0 |
 | full model (FFEM) | 1 of 1 | 0.011 | 0.0126 | 0.25 | 0.25 | 0.00 | 1.16 | 52.4 | n/a |
 | full model, draw bank | 1 of 1 | 0.012 | 0.0136 | 0.25 | 0.25 | 0.00 | 1.17 | n/a | 0.1 |
-| SCM+, draw bank | 1 of 1 | -0.010 | 0.0018 | 0.00 | 0.25 | 0.00 | 1.16 | 53.1 | 0.7 |
-| SCM+, exact refits | 1 of 1 | -0.010 | 0.0018 | 0.00 | 0.25 | 0.00 | 1.16 | 53.1 | 8.7 |
-| COSSAC | 1 of 1 | 0.003 | 0.0089 | 0.25 | 0.25 | 0.00 | 1.07 | 50.4 | 2.2 |
-| group LASSO, then refit | 1 of 1 | 0.003 | 0.0089 | 0.25 | 0.25 | 0.00 | 1.07 | 50.4 | 21.1 |
+| SCM+, draw bank | 1 of 1 | -0.010 | 0.0018 | 0.00 | 0.25 | 0.00 | 1.16 | 53.1 | 1.0 |
+| SCM+, exact refits | 1 of 1 | -0.010 | 0.0018 | 0.00 | 0.25 | 0.00 | 1.16 | 53.1 | 6.4 |
+| COSSAC | 1 of 1 | 0.003 | 0.0089 | 0.25 | 0.25 | 0.00 | 1.07 | 50.4 | 2.1 |
+| group LASSO, then refit | 1 of 1 | 0.003 | 0.0089 | 0.25 | 0.25 | 0.00 | 1.07 | 50.4 | 15.1 |
 <!-- metrics:end -->
 
 <!-- coverage:start -->

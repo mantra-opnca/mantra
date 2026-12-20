@@ -94,7 +94,7 @@
           "prediction",
           "reference"
         ],
-        "description": "`none`, prediction correction or reference correction. A correction reads population\npredictions, so it is refused on occasion, group, mixture and model-events plans.",
+        "description": "`none`, prediction correction or reference correction. A correction reads population\npredictions (PRED): the prediction with every subject-level random effect at zero, unless\n`reference_prediction` declares another.",
         "repair": "mantra document choose $SCRATCH/sample.draft.json '/correction' none"
       },
       {

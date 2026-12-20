@@ -249,10 +249,10 @@
           {
             "iteration": 3,
             "value": 0.3634906073122846,
-            "gradient_norm": 0.00002834630384735682,
+            "gradient_norm": 0.00002834630384733225,
             "radius": 1.0,
-            "step_norm": 0.000028345704316667082,
-            "rho": 1.0000218179674767,
+            "step_norm": 0.000028345704316642508,
+            "rho": 1.0000218179692104,
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",

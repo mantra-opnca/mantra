@@ -2403,6 +2403,28 @@
       "curve_definition_differences": null,
       "smoothing": null,
       "request_digest": "sha256:04bb08e981133d1f446506279f6f10821d4498687f809df0f6bc5dc1886d6f10"
+    },
+    {
+      "name": "occasion_pcvpc",
+      "design": "occasion",
+      "selection": null,
+      "kind": "pcvpc",
+      "strata": [
+        "all"
+      ],
+      "bins": 21,
+      "records": 756,
+      "censored": 42,
+      "undefined_observed": 3,
+      "excluded": 0,
+      "compared": 477,
+      "mismatches": [],
+      "pooled_control_largest_gap": 0.3100616825434577,
+      "tolerance": 1e-09,
+      "largest_curve_gap": null,
+      "curve_definition_differences": null,
+      "smoothing": null,
+      "request_digest": "sha256:93c6e8ba2ff138164eceb0a35a3d2500f7e082180d4c2788b904bf04dba7ccf1"
     }
   ],
   "refusals": [
@@ -2411,7 +2433,7 @@
       "plan": "occasion",
       "refused": true,
       "names": true,
-      "message": "Error: a prediction- or reference-corrected check reads the population prediction (PRED), every random effect at zero, which is defined here for single-level plans; this plan has occasion-level random effects, where PRED would need a declared definition this check does not make. An uncorrected check (`correction: none`) reads no PRED and is accepted"
+      "message": "Error: a prediction- or reference-corrected check reads the population prediction (PRED), every random effect at zero, which is the default only on single-level plans; this plan has occasion-level random effects, so its reference is declared: `reference_prediction` `all_effects_zero` (every random effect, of every level, at zero). An uncorrected check (`correction: none`) reads no PRED and is accepted"
     },
     {
       "request": "time after dose on a plan with `model_events` rules",
@@ -2426,6 +2448,13 @@
       "refused": true,
       "names": true,
       "message": "Error: a selection by dose number (`select.doses`) reads the dose times of the observed design, and this model's `model_events` rules generate doses that are not in it and fall at another time in each replicate; check it against `x: time`, selecting records by time or by covariates"
+    },
+    {
+      "request": "a corrected check of a plan with `model_events` rules declaring `all_effects_zero`",
+      "plan": "rescue",
+      "refused": true,
+      "names": true,
+      "message": "Error: reference_prediction `all_effects_zero`: the model's rules generate doses that differ with the trajectory; declare `typical_with_model_events` to read the doses they generate on the typical one"
     }
   ],
   "figures": [
@@ -2564,6 +2593,6 @@
       "notes": 6
     }
   ],
-  "head": "0e92378b4d9bdc721146a9627e49c5de75cbea32",
+  "head": "54014a915e0175339630fae3c9d2517932e27d97",
   "working_tree_dirty": false
 }

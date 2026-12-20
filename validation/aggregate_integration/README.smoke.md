@@ -35,12 +35,12 @@ Relative error of each arm's integrated mean and individual variance against the
 
 | cell | method | individuals evaluated | mean error | variance error | audited mean error | variance ratio | seconds | failure |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| base | `plug_in` | 1 | 3.24e-02 | 7.42e-01 |  |  | 0.01 |  |
-| base | `taylor_first` | 1 | 3.24e-02 | 8.55e-02 |  |  | 0.01 |  |
-| base | `taylor_second` | 1 | 8.88e-04 | 5.34e-02 |  |  | 0.01 |  |
-| base | `gauss_hermite_5` | 125 | 4.69e-08 | 1.78e-06 | 4.69e-08 |  | 0.07 |  |
-| base | `rqmc_256` | 256 | 3.65e-04 | 1.21e-02 | 1.10e-03 |  | 0.09 |  |
-| base | `control_variate_256` | 257 | 3.14e-04 | 3.05e-03 | 4.10e-04 | 201 | 0.09 |  |
+| base | `plug_in` | 1 | 3.24e-02 | 7.42e-01 |  |  | 0.02 |  |
+| base | `taylor_first` | 1 | 3.24e-02 | 8.55e-02 |  |  | 0.02 |  |
+| base | `taylor_second` | 1 | 8.88e-04 | 5.34e-02 |  |  | 0.02 |  |
+| base | `gauss_hermite_5` | 125 | 4.69e-08 | 1.78e-06 | 4.69e-08 |  | 0.17 |  |
+| base | `rqmc_256` | 256 | 3.65e-04 | 1.21e-02 | 1.10e-03 |  | 0.16 |  |
+| base | `control_variate_256` | 257 | 3.14e-04 | 3.05e-03 | 4.10e-04 | 201 | 0.17 |  |
 <!-- accuracy:end -->
 
 <!-- hierarchy:start -->
@@ -72,22 +72,22 @@ Errors are on each parameter's chart (the logarithm for `E0`, `EMAX` and `ED50`,
 
 | scenario | data | method | parameter | runs | failed | not converged | bias | RMSE | coverage | median seconds |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| base | aggregate | `gauss_hermite` | E0 | 1 | 0 | 0 | +0.166 | 0.166 | 1.00 | 39.5 |
-| base | aggregate | `gauss_hermite` | ED50 | 1 | 0 | 0 | +0.302 | 0.302 | 1.00 | 39.5 |
-| base | aggregate | `gauss_hermite` | EMAX | 1 | 0 | 0 | +0.014 | 0.014 | 1.00 | 39.5 |
-| base | aggregate | `gauss_hermite` | THETA_WT | 1 | 0 | 0 | -0.052 | 0.052 | 1.00 | 39.5 |
-| base | aggregate | `plug_in` | E0 | 1 | 0 | 0 | +0.172 | 0.172 | 1.00 | 3.4 |
-| base | aggregate | `plug_in` | ED50 | 1 | 0 | 0 | +0.139 | 0.139 | 1.00 | 3.4 |
-| base | aggregate | `plug_in` | EMAX | 1 | 0 | 0 | -0.005 | 0.005 | 1.00 | 3.4 |
-| base | aggregate | `plug_in` | THETA_WT | 1 | 0 | 0 | -0.443 | 0.443 | 1.00 | 3.4 |
-| base | individual | `mantra_fit` | E0 | 1 | 0 | 1 | +0.156 | 0.156 | 1.00 | 1.2 |
-| base | individual | `mantra_fit` | ED50 | 1 | 0 | 1 | +0.356 | 0.356 | 1.00 | 1.2 |
-| base | individual | `mantra_fit` | EMAX | 1 | 0 | 1 | +0.033 | 0.033 | 1.00 | 1.2 |
-| base | individual | `mantra_fit` | THETA_WT | 1 | 0 | 1 | +0.162 | 0.162 | 1.00 | 1.2 |
-| base | mixed | `gauss_hermite` | E0 | 1 | 0 | 0 | +0.150 | 0.150 | 1.00 | 35.8 |
-| base | mixed | `gauss_hermite` | ED50 | 1 | 0 | 0 | +0.408 | 0.408 | 1.00 | 35.8 |
-| base | mixed | `gauss_hermite` | EMAX | 1 | 0 | 0 | +0.056 | 0.056 | 1.00 | 35.8 |
-| base | mixed | `gauss_hermite` | THETA_WT | 1 | 0 | 0 | +0.715 | 0.715 | 1.00 | 35.8 |
+| base | aggregate | `gauss_hermite` | E0 | 1 | 0 | 0 | +0.166 | 0.166 | 1.00 | 44.0 |
+| base | aggregate | `gauss_hermite` | ED50 | 1 | 0 | 0 | +0.302 | 0.302 | 1.00 | 44.0 |
+| base | aggregate | `gauss_hermite` | EMAX | 1 | 0 | 0 | +0.014 | 0.014 | 1.00 | 44.0 |
+| base | aggregate | `gauss_hermite` | THETA_WT | 1 | 0 | 0 | -0.052 | 0.052 | 1.00 | 44.0 |
+| base | aggregate | `plug_in` | E0 | 1 | 0 | 0 | +0.172 | 0.172 | 1.00 | 5.4 |
+| base | aggregate | `plug_in` | ED50 | 1 | 0 | 0 | +0.139 | 0.139 | 1.00 | 5.4 |
+| base | aggregate | `plug_in` | EMAX | 1 | 0 | 0 | -0.005 | 0.005 | 1.00 | 5.4 |
+| base | aggregate | `plug_in` | THETA_WT | 1 | 0 | 0 | -0.443 | 0.443 | 1.00 | 5.4 |
+| base | individual | `mantra_fit` | E0 | 1 | 0 | 1 | +0.156 | 0.156 | 1.00 | 1.9 |
+| base | individual | `mantra_fit` | ED50 | 1 | 0 | 1 | +0.356 | 0.356 | 1.00 | 1.9 |
+| base | individual | `mantra_fit` | EMAX | 1 | 0 | 1 | +0.033 | 0.033 | 1.00 | 1.9 |
+| base | individual | `mantra_fit` | THETA_WT | 1 | 0 | 1 | +0.162 | 0.162 | 1.00 | 1.9 |
+| base | mixed | `gauss_hermite` | E0 | 1 | 0 | 0 | +0.150 | 0.150 | 1.00 | 45.3 |
+| base | mixed | `gauss_hermite` | ED50 | 1 | 0 | 0 | +0.408 | 0.408 | 1.00 | 45.3 |
+| base | mixed | `gauss_hermite` | EMAX | 1 | 0 | 0 | +0.056 | 0.056 | 1.00 | 45.3 |
+| base | mixed | `gauss_hermite` | THETA_WT | 1 | 0 | 0 | +0.715 | 0.715 | 1.00 | 45.3 |
 <!-- estimation:end -->
 
 <!-- figures:start -->

@@ -3,7 +3,7 @@
 > **Smoke slice.** This page is the reduced run of this study at the current tree, rewritten by `just validation`. The full study is [`README.md`](README.md), regenerated on demand by `just global-start-full`; a smoke run never writes it.
 
 <!-- provenance:start -->
-The study was computed at `0e92378b4d` (`smoke` tier).
+The study was computed at `54014a915e` (`smoke` tier).
 <!-- provenance:end -->
 
 <!-- figure:start -->
@@ -11,7 +11,7 @@ The study was computed at `0e92378b4d` (`smoke` tier).
 <!-- figure:end -->
 
 <!-- oracle:start -->
-The NumPy oracle re-derived every recorded update of 9 searches (3870 candidates): 15225 checks, 0 failed. Computed at `0e92378b4d`.
+The NumPy oracle re-derived every recorded update of 9 searches (3870 candidates): 15225 checks, 0 failed. Computed at `54014a915e`.
 
 | Check | Count |
 |---|---:|

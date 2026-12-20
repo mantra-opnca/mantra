@@ -388,7 +388,7 @@
         {
           "id": "auc_target",
           "role": "objective",
-          "value": 1.3234026264921708,
+          "value": 1.3234026264921706,
           "denominators": {
             "requested": 12,
             "evaluated": 12,
@@ -399,7 +399,7 @@
         }
       ],
       "feasible": true,
-      "cost": 1.3234026264921708,
+      "cost": 1.3234026264921706,
       "relative_violation": 0.0
     },
     {

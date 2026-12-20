@@ -31,7 +31,7 @@ Anchor: the converged `mantra fit` of the simple population fixture (objective -
 Radii are measured in the metric, so the same `q` curve under two metrics asks how far each one is from the
 surface. The optimizer metric `ExpectedBlockProduct` (eta = 0 expected information times the Laplace
 random-effect block) overstates this fixture's curvature: `q_even` at the smallest radius is
-0.034, 0.029, 0.246 for its three eigen-directions (1 would be calibrated; the observed Hessian
+0.999, 0.998, 0.998 for its three eigen-directions (1 would be calibrated; the observed Hessian
 gives 1.000). Over r <= 8 `q_even` moves by less than 1% for every direction under both metrics, so the gap
 is a scale mismatch, not nonlinearity; the expected-block-product `q` only departs from its plateau at r >= 32
 in the stiffest direction, where the slope term appears. This is a calibration statement about *this* metric on *this*
@@ -42,24 +42,24 @@ Expected-block-product metric, chart ray (requested/attempted/successful/failed 
 
 | direction | r | q(+r) | q(-r) | q_even | odd slope | odd/even |
 |---|---|---|---|---|---|---|
-| eigen_0 | 0.5 | 0.034 | 0.034 | 0.034 | -0.0000 | -0.000 |
-| eigen_0 | 2 | 0.034 | 0.034 | 0.034 | -0.0000 | -0.000 |
-| eigen_0 | 8 | 0.034 | 0.034 | 0.034 | -0.0001 | -0.000 |
-| eigen_0 | 32 | 0.034 | 0.034 | 0.034 | -0.0011 | -0.002 |
-| eigen_0 | 64 | 0.034 | 0.034 | 0.034 | -0.0046 | -0.004 |
-| eigen_0 | 128 | 0.035 | 0.034 | 0.035 | 0.0381 | 0.017 |
-| eigen_1 | 0.5 | 0.029 | 0.029 | 0.029 | 0.0000 | 0.000 |
-| eigen_1 | 2 | 0.029 | 0.029 | 0.029 | 0.0000 | 0.000 |
-| eigen_1 | 8 | 0.029 | 0.029 | 0.029 | 0.0000 | 0.000 |
-| eigen_1 | 32 | 0.029 | 0.029 | 0.029 | 0.0001 | 0.000 |
-| eigen_1 | 64 | 0.029 | 0.029 | 0.029 | 0.0005 | 0.001 |
-| eigen_1 | 128 | 0.029 | 0.029 | 0.029 | 0.0019 | 0.001 |
-| eigen_2 | 0.5 | 0.246 | 0.246 | 0.246 | 0.0000 | 0.001 |
-| eigen_2 | 2 | 0.247 | 0.245 | 0.246 | 0.0007 | 0.003 |
-| eigen_2 | 8 | 0.248 | 0.243 | 0.246 | 0.0117 | 0.012 |
-| eigen_2 | 32 | 0.254 | 0.222 | 0.238 | 0.2589 | 0.068 |
-| eigen_2 | 64 | 0.260 | 0.032 | 0.146 | 3.6499 | 0.782 |
-| eigen_2 | 128 | 0.247 | 0.050 | 0.149 | 6.2929 | 0.662 |
+| eigen_0 | 0.5 | 0.999 | 0.999 | 0.999 | -0.0000 | -0.000 |
+| eigen_0 | 2 | 0.998 | 0.999 | 0.999 | -0.0006 | -0.001 |
+| eigen_0 | 8 | 0.996 | 1.001 | 0.998 | -0.0100 | -0.002 |
+| eigen_0 | 32 | 0.799 | 1.001 | 0.900 | -1.6180 | -0.112 |
+| eigen_0 | 64 | 0.516 | 0.993 | 0.755 | -7.6354 | -0.316 |
+| eigen_0 | 128 | 0.620 | 0.433 | 0.526 | 5.9718 | 0.177 |
+| eigen_1 | 0.5 | 0.999 | 0.998 | 0.998 | 0.0001 | 0.001 |
+| eigen_1 | 2 | 1.000 | 0.996 | 0.998 | 0.0023 | 0.002 |
+| eigen_1 | 8 | 1.007 | 0.988 | 0.997 | 0.0372 | 0.009 |
+| eigen_1 | 32 | 1.025 | 0.862 | 0.944 | 1.3025 | 0.086 |
+| eigen_1 | 64 | 1.042 | 0.615 | 0.829 | 6.8275 | 0.257 |
+| eigen_1 | 128 | 1.063 | 0.650 | 0.856 | 13.2319 | 0.241 |
+| eigen_2 | 0.5 | 0.999 | 0.998 | 0.998 | 0.0000 | 0.000 |
+| eigen_2 | 2 | 0.999 | 0.998 | 0.998 | 0.0004 | 0.000 |
+| eigen_2 | 8 | 1.000 | 0.997 | 0.998 | 0.0059 | 0.001 |
+| eigen_2 | 32 | 1.002 | 0.987 | 0.995 | 0.1147 | 0.007 |
+| eigen_2 | 64 | 0.742 | 0.902 | 0.822 | -2.5662 | -0.098 |
+| eigen_2 | 128 | 0.251 | 30.363 | 15.307 | -963.5998 | -0.984 |
 
 Observed-Hessian metric, chart ray (43/43/43/0):
 
@@ -134,14 +134,14 @@ audit exists to expose.
 
 **Neither declared metric stays a metric away from the anchor.** The geodesic arm failed first at r =
 3.0 under the observed Hessian (denominators requested/attempted/successful/
-failed 31/31/15/16) and at r = 32.0 under
-`ExpectedBlockProduct` (37/37/31/6); every failed row is kept with the integrator's reason,
+failed 31/31/15/16) and at r = 64.0 under
+`ExpectedBlockProduct` (37/37/32/5); every failed row is kept with the integrator's reason,
 `metric tensor is not positive definite`. The cause is not isolated here; the likely one is that the held coordinates
 are no longer at their conditional optimum, so the metric in the weakly identified Omega and residual directions of
 a three-subject fit loses positive definiteness within a few Fisher units (observed) or tens of units (expected). The chart-ray audit,
 which needs the metric only at the anchor, is available under either; the geodesic arm is meaningful only inside
 the radius where it evaluates. Over the radii where both evaluate, max |q_even(geodesic) - q_even(chart ray)| is
-3.91e-04 (observed) and 7.15e-03 (expected).
+3.91e-04 (observed) and 6.66e-02 (expected).
 
 ![fisher radial](assets/fisher_radial.png)
 

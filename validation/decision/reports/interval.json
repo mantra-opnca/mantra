@@ -203,7 +203,7 @@
         {
           "id": "cmax_target",
           "role": "objective",
-          "value": 1.3708991693909374,
+          "value": 1.3708991693909371,
           "denominators": {
             "requested": 12,
             "evaluated": 12,
@@ -214,7 +214,7 @@
         }
       ],
       "feasible": true,
-      "cost": 1.3708991693909374,
+      "cost": 1.3708991693909371,
       "relative_violation": 0.0
     },
     {

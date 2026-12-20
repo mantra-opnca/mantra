@@ -40,12 +40,12 @@
       "status": "completed",
       "failure": null,
       "seconds": {
-       "null_fit": 0.122,
-       "bank": 0.092,
-       "search_one_se": 3.05,
-       "search_bic": 1.175,
-       "refit": 0.946,
-       "bank_arm": 5.496
+       "null_fit": 0.21,
+       "bank": 0.148,
+       "search_one_se": 10.092,
+       "search_bic": 5.726,
+       "refit": 0.796,
+       "bank_arm": 17.115
       },
       "search_failures": {},
       "rules": {
@@ -233,10 +233,10 @@
        "null_objective": 357.94253272742657,
        "best_conventional_held_out_score": 3.3998680503880108,
        "seconds": {
-        "teacher_fits": 0.999,
-        "sample": 0.076,
-        "propose": 1.276,
-        "refit": 1.756
+        "teacher_fits": 1.124,
+        "sample": 0.059,
+        "propose": 2.226,
+        "refit": 2.008
        },
        "fits": {
         "planned": 27,
@@ -287,12 +287,12 @@
       "status": "completed",
       "failure": null,
       "seconds": {
-       "null_fit": 0.143,
-       "bank": 0.084,
-       "search_one_se": 3.859,
-       "search_bic": 1.603,
-       "refit": 0.782,
-       "bank_arm": 6.58
+       "null_fit": 0.208,
+       "bank": 0.181,
+       "search_one_se": 10.511,
+       "search_bic": 8.636,
+       "refit": 0.707,
+       "bank_arm": 20.397
       },
       "search_failures": {},
       "rules": {
@@ -456,10 +456,10 @@
        "null_objective": 321.2669483765266,
        "best_conventional_held_out_score": 3.3304226037028792,
        "seconds": {
-        "teacher_fits": 1.027,
-        "sample": 0.051,
-        "propose": 2.955,
-        "refit": 1.441
+        "teacher_fits": 1.07,
+        "sample": 0.067,
+        "propose": 4.025,
+        "refit": 1.249
        },
        "fits": {
         "planned": 24,
@@ -506,10 +506,10 @@
     "status": "completed",
     "failure": null,
     "seconds": {
-     "null_fit": 0.084,
-     "bank": 0.057,
-     "search_one_se": 1.345,
-     "search_bic": 0.57
+     "null_fit": 0.158,
+     "bank": 0.067,
+     "search_one_se": 3.29,
+     "search_bic": 1.828
     },
     "search_failures": {},
     "rules": {
@@ -567,6 +567,6 @@
   ],
   "recorded_selections": null
  },
- "head": "d1e347c79a14470977b45fc46142e07115229ae7",
- "working_tree_dirty": true
+ "head": "54014a915e0175339630fae3c9d2517932e27d97",
+ "working_tree_dirty": false
 }

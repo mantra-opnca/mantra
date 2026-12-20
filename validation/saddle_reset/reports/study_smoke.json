@@ -1641,7 +1641,7 @@
       }
     }
   ],
-  "head": "d1fdd716ef77d3e91120a48008f7dacdbbda44b1",
+  "head": "54014a915e0175339630fae3c9d2517932e27d97",
   "max_iterations": 200,
   "mode": "smoke",
   "s3": {
@@ -3773,5 +3773,5 @@
     }
   },
   "schema": "mantra.validation.saddle-reset/v1",
-  "working_tree_dirty": true
+  "working_tree_dirty": false
 }

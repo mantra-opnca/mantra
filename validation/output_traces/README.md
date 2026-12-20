@@ -15,7 +15,7 @@ shares no code with the engine.
 
 | case | quantity | max relative error |
 | --- | --- | --- |
-| oral 1-cmt, 48 between-event times | `gut` vs Bateman | 2.30e-16 |
+| oral 1-cmt, 48 between-event times | `gut` vs Bateman | 3.45e-16 |
 | oral 1-cmt, 48 between-event times | `central` vs Bateman | 8.12e-16 |
 | oral 1-cmt, 48 between-event times | `conc` vs Bateman | 4.44e-16 |
 | 3-stage transit, 10 doses | stages + `unabsorbed` vs Erlang | 2.19e-16 |
@@ -28,7 +28,7 @@ shares no code with the engine.
 
 | t (h) | stage 1 | stage 2 | stage 3 | unabsorbed | closed form | rel. error |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0.7 | 34.9938 | 36.7435 | 19.2903 | 91.0276 | 91.0276 | 1.8e-16 |
+| 0.7 | 34.9938 | 36.7435 | 19.2903 | 91.0276 | 91.0276 | 2.0e-16 |
 | 2 | 4.97871 | 14.9361 | 22.4042 | 42.319 | 42.319 | 1.7e-16 |
 | 5 | 0.0553084 | 0.414813 | 1.55555 | 2.02567 | 2.02567 | 2.2e-16 |
 | 11.9 | 1.76947e-06 | 3.15851e-05 | 0.000281897 | 0.000315251 | 0.000315251 | 6.8e-21 |
@@ -70,8 +70,8 @@ two-compartment kernels, an exact piecewise closed form for zero-order eliminati
 
 | kernel | rows | max relative error of the state amount |
 | --- | --- | --- |
-| `michaelis_menten` | 46 | 1.59e-14 |
-| `mammillary` | 46 | 7.59e-15 |
+| `michaelis_menten` | 46 | 1.65e-14 |
+| `mammillary` | 46 | 8.77e-15 |
 | `matrix_exponential` | 46 | 5.56e-14 |
 | `zero_order` | 46 | 1.03e-15 |
 
@@ -100,7 +100,7 @@ and compared with a closed form that shares no code with the engine:
 | quantity | closed form | max relative error |
 | --- | --- | --- |
 | `component_flow` elimination | `(CL/V) * A_central` | 7.62e-16 |
-| `component_flow` transfer depot to central | `Ka * D * exp(-Ka t)` | 6.43e-16 |
+| `component_flow` transfer depot to central | `Ka * D * exp(-Ka t)` | 7.20e-16 |
 | `component_flow` net internal rate of central | absorption minus elimination | 7.62e-16 |
 | `cumulative_integral` of `DV` from the first dose | Bateman AUC | 3.53e-09 |
 | `residual_scale` SD | `sqrt(sigma_add^2 + (sigma_prop * pred)^2)` | 7.56e-16 |
@@ -114,7 +114,7 @@ and compared with a closed form that shares no code with the engine:
 `mantra fit MODEL EVENTS --bundle DIR --output-trace-request REQUEST` evaluates the request on
 the fitted model, with the fit's own conditional modes as the `conditional_modes` context, and
 writes the request and the report into the hash-verified bundle. On
-`validation/basic/fixtures` (30 iterations): `verify-bundle` passes; the bundle holds `output-trace-request.json`, `output-traces.json`; `CL` starts at 4.2, is fitted to 4.02671, and the trace reads 4.02671 (the fitted value, not the starting one). The objective read from the trace (-32.984325) and each subject's `laplace_nll` equal the fit's own evaluation exactly (difference 0). The report records request hash `308afd58fc2d0b8d...` and the fitted package's model hash `e57af8637cbfd53f...`.
+`validation/basic/fixtures` (30 iterations): `verify-bundle` passes; the bundle holds `output-trace-request.json`, `output-traces.json`; `CL` starts at 4.2, is fitted to 4.02671, and the trace reads 4.02671 (the fitted value, not the starting one). The objective read from the trace (-32.984325) and each subject's `laplace_nll` equal the fit's own evaluation exactly (difference 0). The report records request hash `308afd58fc2d0b8d...` and the fitted package's model hash `9d59519220c15581...`.
 
 | subject | `CL` in the trace | trace `eta_cl` | fit's conditional mode | `DV` at t = 2 |
 | --- | --- | --- | --- | --- |

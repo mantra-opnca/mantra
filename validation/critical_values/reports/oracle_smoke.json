@@ -199,7 +199,7 @@
     "refused": "numerical failure: the weights span a ratio of 1.000e9, which needs more than 5000000 terms of Ruben's series to resolve the distribution to 1e-13"
    }
   ],
-  "rust_seconds": 0.04997945809736848
+  "rust_seconds": 0.06854195892810822
  },
  "exact_linear_gaussian": [
   {
@@ -948,7 +948,7 @@
    }
   ]
  },
- "seconds": 19.34912116616033,
- "head": "0f39b51251c91bc5f289c9d4dfcb57b04ad04aac",
- "working_tree_dirty": true
+ "seconds": 24.48459304193966,
+ "head": "54014a915e0175339630fae3c9d2517932e27d97",
+ "working_tree_dirty": false
 }

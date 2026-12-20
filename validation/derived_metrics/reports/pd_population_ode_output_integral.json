@@ -88,7 +88,7 @@
       "parameter_draw_keying": "not applicable: a single parameter point (replicate 0)"
     },
     "quantile_method": "linear_interpolation_type_7",
-    "threads": 14
+    "threads": 2
   },
   "results": [
     {

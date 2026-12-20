@@ -39,7 +39,7 @@ One row per family, Stan names and parametrisation (`weibull_ph`, `gompertz` and
 | `geometric` | p | integer y >= 0 | all three | yes | p | inverse CDF |
 | `shifted_binomial` | n, theta | integer 1 <= y <= n + 1 | all three | yes | theta | 1 + Knuth beta splitting |
 | `discrete_uniform` | lower, upper | integer lower <= y <= upper | all three | yes | none | uniform inversion |
-| `ordered_logistic` | eta, c1, d2, d3 | integer 1 <= y <= K | all three | none | none | latent logistic + cutpoints |
+| `ordered_logistic` | eta, c1, d2, d3 | integer 1 <= y <= K | all three | yes | none | latent logistic + cutpoints |
 
 ### Accuracy against scipy, the independent oracle and quadrature
 
@@ -77,7 +77,7 @@ Largest error over each family's scipy cases (44 cases in all). *nll* is the neg
 | `geometric` | 4.0e-16 | 2.0e-16 | 1.7e-16 | 2.0e-16 | 9.0e-16 | 0 | 2.9e-10 | 2.2e-11 | 4.9e-09 | 7.6e-07 | 0 | 1.3e-08 | 0.35 |
 | `shifted_binomial` | 2.3e-15 | 2.1e-15 | 2.1e-15 | 2.6e-15 | 2.8e-15 | 0 | 1.8e-10 | 8.3e-11 | 3.4e-09 | 4.0e-07 | 2.0e-15 | 3.2e-08 | 0.14 |
 | `discrete_uniform` | 0 | 0 | 0 | 1.4e-16 | 0 | 0 | n/a | n/a | n/a | n/a | 0 | n/a | 0.16 |
-| `ordered_logistic` | 2.1e-16 | 0 | 5.6e-17 | 2.1e-16 | 1.1e-16 | n/a | 3.9e-11 | 1.4e-11 | 3.7e-11 | 1.0e-07 | 0 | n/a | 0.00 |
+| `ordered_logistic` | 2.1e-16 | 0 | 5.6e-17 | 2.1e-16 | 1.1e-16 | 3.3e-16 | 3.9e-11 | 1.4e-11 | 3.7e-11 | 1.0e-07 | 0 | n/a | 0.00 |
 
 ### Parameter recovery through the production optimizers
 

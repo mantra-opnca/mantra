@@ -4,7 +4,7 @@
     "selected": 20.0,
     "continuous_optimum": 24.8,
     "continuous_loss": 0.6178191851336688,
-    "grid_loss": 0.6544740720938192,
+    "grid_loss": 0.6544740720938191,
     "ok": true
   },
   "multi_target": {

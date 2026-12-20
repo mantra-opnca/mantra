@@ -12780,9 +12780,9 @@
         ]
       },
       "has_censoring": true,
-      "has_mean": false,
+      "has_mean": true,
       "interval_vs_scipy": 1.1102230246251565e-16,
-      "mean_vs_scipy": null,
+      "mean_vs_scipy": 3.252245127027837e-16,
       "nll_vs_reference": 0.0,
       "nll_vs_scipy": 2.1402138195536772e-16,
       "normalisation": 0.0,

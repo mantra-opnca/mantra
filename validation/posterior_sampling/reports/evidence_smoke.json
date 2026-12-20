@@ -1614,7 +1614,7 @@
       ]
     },
     "marginal_random_walk": {
-      "wall_seconds": 4.534529458
+      "wall_seconds": 4.700472375
     },
     "metropolis_gibbs": {
       "chains": [
@@ -1784,7 +1784,7 @@
         "kind": "value",
         "subject_passes": 1800000
       },
-      "wall_seconds": 4.955250125
+      "wall_seconds": 5.692099333
     },
     "nuts": {
       "chains": [
@@ -1869,7 +1869,7 @@
         "kind": "gradient",
         "subject_passes": 5844960
       },
-      "wall_seconds": 27.307504083
+      "wall_seconds": 108.957717708
     },
     "nuts_settings": {
       "base_window": 25,

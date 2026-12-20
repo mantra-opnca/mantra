@@ -9,7 +9,7 @@
 
 Does a declared parameter relation (`same`, `factor`, `lt`/`le`/`gt`/`ge`; `docs/model-ir.md` "Parameter relations") fit what it declares, and report its dependents honestly? Each scenario fits the same simulated replicates under the relation and under the untied model that is its naive control, every fit `mantra fit` with the default `Rtr` and its default uncertainty. The data are simulated by NumPy from the closed-form one-compartment oral model (`validation/scripts/parameter_relations_evidence.py`); no MANTRA code computes a datum. The exactness of the lowering and the folds (objective, gradient and Hessian against the model written by hand or against differences of the objective) is held by `crates/mantra-information/tests/parameter_relations.rs`; this page is what the relations do to a fit.
 
-Replicates per arm: **2**. Revision: `8dadc154e3e188fc9eb94dc475d647004ddd8757` (working tree dirty).
+Replicates per arm: **2**. Revision: `54014a915e0175339630fae3c9d2517932e27d97`.
 
 ![Ka estimates, likelihood ratios and coverage](assets/parameter_relations-smoke.png)
 

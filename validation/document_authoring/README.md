@@ -43,7 +43,7 @@ the binless VPC request in plain words, and its export must match the typed buil
 | vpc-binless | `vpc-request` | `validation/vpc/fixtures/requests/binless_kernel.json` | 15 | 0 | yes | `vpc` |
 | vpc-categorical | `categorical-vpc-request` | `validation/vpc/fixtures/requests/categorical_counts_stratified.json` | 16 | 3 | yes | `vpc` |
 | vpc-survival | `survival-vpc-request` | `validation/vpc/fixtures/requests/survival.json` | 22 | 0 | yes | `vpc` |
-| vpc-derived | `derived-metric-vpc-request` | `validation/vpc/fixtures/requests/derived.json` | 198 | 0 | yes | `vpc` |
+| vpc-derived | `derived-metric-vpc-request` | `validation/vpc/fixtures/requests/derived.json` | 199 | 0 | yes | `vpc` |
 | figure | `plot-spec` | `validation/plotting/figures/shrinkage.figure.json` | 55 | 0 | yes | `plot render` |
 | theme | `plot-theme` | `validation/plotting/fixtures/theme_light.json` | 196 | 0 | yes | `plot render` |
 | plotset | `plotset` | `validation/plotsets/fixtures/plotset.json` | 125 | 0 | yes | `project validate-plotset` |
@@ -174,7 +174,7 @@ the error in it, and nothing is bound or written.
 
   ```text
   mantra document set '$SCRATCH/refusals.draft.json' /intervals --number 0.9
-  Error: not_allowed at /intervals: "intervals" is not a field here; the fields are: schema_version, x, binning, quantiles, quantile_type, interval, correction, minimum_records, design_assumptions, failure_policy, endpoint, select, simulated_lloq, stratify
+  Error: not_allowed at /intervals: "intervals" is not a field here; the fields are: schema_version, x, binning, quantiles, quantile_type, interval, correction, minimum_records, design_assumptions, failure_policy, endpoint, reference_prediction, select, simulated_lloq, stratify
   ```
 
 - a value outside the listed ones:
@@ -316,7 +316,7 @@ d <- mantra_document_fill(d, list(times = mantra_array(0.0, 0.5, 1.0, 1.5, 2.0, 
 invisible(mantra_document_export(d, file.path(scratch, "vpc-survival.r.json")))
 # vpc-derived: derived-metric-vpc-request
 d <- mantra_document_new("derived-metric-vpc-request", file.path(scratch, "vpc-derived.r.draft.json"))
-d <- mantra_document_fill(d, list(derived = mantra_array(list(endpoint = "BIO", interpolation = "linear_trapezoid", series = mantra_array(list(id = "cfb", transform = mantra_choice("absolute_change_from_reference", direction = "increase", reference = mantra_choice("observed_schedule_value", time = 0.0))), list(id = "pct", transform = mantra_choice("percent_change_from_reference", direction = "increase", reference = mantra_choice("observed_schedule_value", time = 0.0)))), metrics = mantra_array(mantra_choice("first_sustained_attainment", id = "fall_25", sustained_for = 4.0, detection = "visit_time", condition = list(series = "pct", comparison = "less_than_or_equal", threshold = -25.0)), mantra_choice("condition_at_time", id = "responder_8h", time = 8.0, condition = list(series = "cfb", comparison = "less_than_or_equal", threshold = -30.0)))), list(endpoint = "CP", interpolation = "linear_trapezoid", simulated_lloq = 0.2, metrics = mantra_array(mantra_choice("episodes", id = "cp_episode", detection = "visit_time", prevalent = "count_as_incident", condition = list(comparison = "greater_than_or_equal", threshold = 3.0), events = mantra_choice("EventDefinition", exit_threshold = 2.4, minimum_dwell = 3.0)), mantra_choice("maximum", id = "cmax"), mantra_choice("duration_above", id = "time_above_2", threshold = 2.0, boundary = "strict"))), list(endpoint = "GRADE", interpolation = "linear_trapezoid", metrics = mantra_array(mantra_choice("first_attainment", id = "grade_3", detection = "visit_time", prevalent = "count_as_incident", condition = list(comparison = "greater_than_or_equal", threshold = 3.0)), mantra_choice("episode_count", id = "grade_episodes", detection = "visit_time", prevalent = "count_as_incident", condition = list(comparison = "greater_than_or_equal", threshold = 3.0))))), views = mantra_array(mantra_choice("series", name = "cfb", endpoint = "BIO", series = "cfb", x = mantra_choice("time"), binning = mantra_choice("distinct_x", maximum = 10L), quantiles = mantra_array(0.05, 0.5, 0.95), minimum_records = 5L), mantra_choice("incidence", name = "fall_25", event = list(name = "25% fall held 4 h", source = mantra_choice("metric", metric = "fall_25")), competing = mantra_array(list(name = "dropout", source = mantra_choice("endpoint_event_time", endpoint = "DROP"))), times = mantra_array(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0), administrative_censoring = 24.0), mantra_choice("incidence", name = "grade_3_or_dropout", event = list(name = "grade 3 or dropout", source = mantra_choice("first_of", sources = mantra_array(mantra_choice("metric", metric = "grade_3"), mantra_choice("endpoint_event_time", endpoint = "DROP")))), times = mantra_array(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0), administrative_censoring = 24.0), mantra_choice("incidence", name = "cp_episode", event = list(name = "CP >= 3 episode", source = mantra_choice("metric", metric = "cp_episode")), times = mantra_array(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0), administrative_censoring = 24.0), mantra_choice("proportion", name = "responder_8h", metric = "responder_8h"), mantra_choice("distribution", name = "cmax", metric = "cmax", quantiles = mantra_array(0.1, 0.5, 0.9)), mantra_choice("distribution", name = "time_above_2", metric = "time_above_2", quantiles = mantra_array(0.1, 0.5, 0.9)), mantra_choice("distribution", name = "grade_episodes", metric = "grade_episodes", quantiles = mantra_array(0.5, 0.9))), follow_up_ends_at = mantra_array("DROP"), quantile_type = "type7", interval = 0.9, design_assumptions = "visits as recorded to each subject's dropout; dropout drawn by the model", failure_policy = "keep_in_denominator"))
+d <- mantra_document_fill(d, list(schema_version = "mantra.derived-metric-vpc-request/v1alpha1", derived = mantra_array(list(endpoint = "BIO", interpolation = "linear_trapezoid", series = mantra_array(list(id = "cfb", transform = mantra_choice("absolute_change_from_reference", direction = "increase", reference = mantra_choice("observed_schedule_value", time = 0.0))), list(id = "pct", transform = mantra_choice("percent_change_from_reference", direction = "increase", reference = mantra_choice("observed_schedule_value", time = 0.0)))), metrics = mantra_array(mantra_choice("first_sustained_attainment", id = "fall_25", sustained_for = 4.0, detection = "visit_time", condition = list(series = "pct", comparison = "less_than_or_equal", threshold = -25.0)), mantra_choice("condition_at_time", id = "responder_8h", time = 8.0, condition = list(series = "cfb", comparison = "less_than_or_equal", threshold = -30.0)))), list(endpoint = "CP", interpolation = "linear_trapezoid", simulated_lloq = 0.2, metrics = mantra_array(mantra_choice("episodes", id = "cp_episode", detection = "visit_time", prevalent = "count_as_incident", condition = list(comparison = "greater_than_or_equal", threshold = 3.0), events = mantra_choice("EventDefinition", exit_threshold = 2.4, minimum_dwell = 3.0)), mantra_choice("maximum", id = "cmax"), mantra_choice("duration_above", id = "time_above_2", threshold = 2.0, boundary = "strict"))), list(endpoint = "GRADE", interpolation = "linear_trapezoid", metrics = mantra_array(mantra_choice("first_attainment", id = "grade_3", detection = "visit_time", prevalent = "count_as_incident", condition = list(comparison = "greater_than_or_equal", threshold = 3.0)), mantra_choice("episode_count", id = "grade_episodes", detection = "visit_time", prevalent = "count_as_incident", condition = list(comparison = "greater_than_or_equal", threshold = 3.0))))), views = mantra_array(mantra_choice("series", name = "cfb", endpoint = "BIO", series = "cfb", x = mantra_choice("time"), binning = mantra_choice("distinct_x", maximum = 10L), quantiles = mantra_array(0.05, 0.5, 0.95), minimum_records = 5L), mantra_choice("incidence", name = "fall_25", event = list(name = "25% fall held 4 h", source = mantra_choice("metric", metric = "fall_25")), competing = mantra_array(list(name = "dropout", source = mantra_choice("endpoint_event_time", endpoint = "DROP"))), times = mantra_array(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0), administrative_censoring = 24.0), mantra_choice("incidence", name = "grade_3_or_dropout", event = list(name = "grade 3 or dropout", source = mantra_choice("first_of", sources = mantra_array(mantra_choice("metric", metric = "grade_3"), mantra_choice("endpoint_event_time", endpoint = "DROP")))), times = mantra_array(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0), administrative_censoring = 24.0), mantra_choice("incidence", name = "cp_episode", event = list(name = "CP >= 3 episode", source = mantra_choice("metric", metric = "cp_episode")), times = mantra_array(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0), administrative_censoring = 24.0), mantra_choice("proportion", name = "responder_8h", metric = "responder_8h"), mantra_choice("distribution", name = "cmax", metric = "cmax", quantiles = mantra_array(0.1, 0.5, 0.9)), mantra_choice("distribution", name = "time_above_2", metric = "time_above_2", quantiles = mantra_array(0.1, 0.5, 0.9)), mantra_choice("distribution", name = "grade_episodes", metric = "grade_episodes", quantiles = mantra_array(0.5, 0.9))), follow_up_ends_at = mantra_array("DROP"), quantile_type = "type7", interval = 0.9, design_assumptions = "visits as recorded to each subject's dropout; dropout drawn by the model", failure_policy = "keep_in_denominator"))
 invisible(mantra_document_export(d, file.path(scratch, "vpc-derived.r.json")))
 # figure: plot-spec
 d <- mantra_document_new("plot-spec", file.path(scratch, "figure.r.draft.json"))
@@ -355,17 +355,17 @@ The matrix comes from `mantra document schemas --format json`.
 | Role | Built here | Built by another command | Read only | Refused | Entries |
 |---|---:|---:|---:|---:|---:|
 | both | 5 | 1 | 1 | 0 | 7 |
-| input | 62 | 0 | 0 | 0 | 62 |
+| input | 65 | 0 | 0 | 0 | 65 |
 | legacy | 0 | 0 | 3 | 0 | 3 |
-| output | 0 | 0 | 117 | 0 | 117 |
+| output | 0 | 0 | 119 | 0 | 119 |
 | record | 0 | 0 | 26 | 0 | 26 |
 | stream_header | 0 | 0 | 2 | 0 | 2 |
 | stream_row | 0 | 0 | 3 | 0 | 3 |
-| all | 67 | 1 | 152 | 0 | 220 |
+| all | 70 | 1 | 154 | 0 | 225 |
 <!-- coverage-summary:end -->
 
 <!-- descriptions:start -->
-Of the 67 contracts built here, 15 describe every field. Over all 220 contracts, 21683 of 39711 fields carry a description.
+Of the 70 contracts built here, 17 describe every field. Over all 225 contracts, 23302 of 41949 fields carry a description.
 <!-- descriptions:end -->
 
 The contracts that are inputs. "Owner layers" lists the checks the contract's owner adds after
@@ -396,7 +396,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `qsp-protocol` | input | generic | typed | none | `qsp compile --protocol`; `qsp simulate --protocol`; `qsp fit --protocol`; `qsp profile --protocol` | 35 of 53 |
 | `qsp-measurements` | input | generic | typed | none | `qsp compile --measurements`; `qsp simulate --measurements`; `qsp fit --measurements`; `qsp profile --measurements` | 27 of 37 |
 | `qsp-calibration-request` | input | generic | typed | none | `qsp compile --request`; `qsp simulate --request`; `qsp fit --request`; `qsp profile --request` | 99 of 160 |
-| `model-discrimination-request` | input | generic | typed | none | `discriminate check --request`; `discriminate apply --request`; `discriminate study --request`; `discriminate mapped --request`; `discriminate parametric --request`; `discriminate geometry --request` | 61 of 107 |
+| `model-discrimination-request` | input | generic | typed | none | `discriminate check --request`; `discriminate apply --request`; `discriminate study --request`; `discriminate mapped --request`; `discriminate parametric --request`; `discriminate geometry --request` | 153 of 280 |
 | `causal-er-request` | input | generic | typed | none | `causal-er --request` | 173 of 374 |
 | `postre-request` | input | generic | typed | none | `postre bank --request`; `postre surface --request`; `postre select --request`; `postre stepwise --request`; `postre lasso --request`; `postre full-model --request`; `postre frem --request`; `postre search --request`; `postre projpred --request`; `postre library --request`; `postre refit --request`; `postre export --request`; `postre decide --request` | 264 of 424 |
 | `held-out-density-request` | input | generic | typed | none | `held-out-density --request` | 8 of 10 |
@@ -407,16 +407,17 @@ The `execution` layer is never run here; only the consumer runs.
 | `mie-bioequivalence-design-request` | input | generic | typed | none | `design-mie-be --request` | 306 of 354 |
 | `fit-benchmark-request` | input | generic | typed | none | `benchmark-fit --request` | 28 of 37 |
 | `geometry-request` | input | generic | typed | none | `geometry --request` | 21 of 43 |
-| `derived-metric-request` | input | generic | typed | none | `metrics --request` | 243 of 277 |
+| `derived-metric-request` | input | generic | typed | none | `metrics --request` | 298 of 333 |
 | `simulation-draws` | input | generic | typed | none | `simulate --supplied-draws` | 1 of 9 |
 | `output-trace-request` | input | generic | typed | none | `outputs --request`; `fit --output-trace-request` | 57 of 114 |
-| `decision-request` | input | generic | typed | none | `design --request` | 374 of 458 |
-| `surface-exploration-request` | input | generic | typed | none | `explore --request`; `qsp profile --exploration` | 296 of 377 |
+| `decision-request` | input | generic | typed | none | `design --request` | 428 of 514 |
+| `surface-exploration-request` | input | generic | typed | none | `explore --request`; `qsp profile --exploration` | 350 of 433 |
 | `unit-definitions` | input | generic | typed | none | `* --unit-definitions` | 13 of 16 |
-| `population-prior` | both | generic | typed, context | model | `fit --population-prior`; `prior check --request`; `prior predictive --request` | 74 of 149 |
+| `population-prior` | both | generic | typed, context | model | `fit --population-prior`; `prior check --request`; `prior predictive --request`; `prior policy --base` | 90 of 171 |
+| `prior-policy` | input | generic | typed | none | `prior policy --request` | 73 of 138 |
 | `global-search-request` | input | generic | typed | none | `fit --search-request` | 72 of 116 |
-| `local-sensitivity-request` | input | generic | typed | none | `explore-sensitivity --request` | 308 of 408 |
-| `experimental-design-request` | input | generic | typed | none | `design-sampling --request` | 371 of 484 |
+| `local-sensitivity-request` | input | generic | typed | none | `explore-sensitivity --request` | 362 of 464 |
+| `experimental-design-request` | input | generic | typed | none | `design-sampling --request` | 568 of 782 |
 | `parameter-uncertainty-request` | input | generic | typed | none | `uncertainty --request`; `fit --uncertainty-request` | 4 of 24 |
 | `sir-request` | input | generic | typed | none | `sir --request` | 19 of 43 |
 | `held-parameter-request` | input | generic | typed | none | `* --held-request` | 5 of 13 |
@@ -440,10 +441,12 @@ The `execution` layer is never run here; only the consumer runs.
 | `plot-spec` | both | generic | typed, owner_reader, standalone, migrate | none | `plot render --spec`; `plot validate --spec`; `plot migrate --spec`; `plot frames --spec` | 258 of 258 |
 | `plot-theme` | both | generic | typed, standalone | none | `project add-theme --theme` | 70 of 70 |
 | `plotset` | both | generic | typed, standalone, context | project | `project validate-plotset --plotset`; `project add-plotset --plotset` | 56 of 56 |
-| `vpc-request` | input | generic | typed, standalone, context | model, events | `vpc --request`; `project starter-plotset --vpc-request` | 64 of 64 |
+| `vpc-request` | input | generic | typed, standalone, context | model, events | `vpc --request`; `project starter-plotset --vpc-request` | 74 of 74 |
 | `categorical-vpc-request` | input | generic | typed, standalone, context | model, events | `vpc --request`; `project starter-plotset --vpc-request` | 62 of 62 |
+| `state-occupancy-vpc-request` | input | generic | typed, standalone, context | model, events | `vpc --request`; `project starter-plotset --vpc-request` | 39 of 39 |
 | `survival-vpc-request` | input | generic | typed, standalone, context | model, events | `vpc --request`; `project starter-plotset --vpc-request` | 33 of 33 |
-| `derived-metric-vpc-request` | input | generic | typed, standalone, context | model, events | `vpc --request`; `project starter-plotset --vpc-request` | 292 of 292 |
+| `derived-metric-vpc-request` | input | generic | typed, standalone, context | model, events | `vpc --request`; `project starter-plotset --vpc-request` | 344 of 344 |
+| `score-definition` | input | generic | typed | none | `score --definition` | 51 of 51 |
 | `nca-check-request` | input | generic | typed | none | `nca-check --request` | 31 of 37 |
 | `fit-pipeline-request` | input | generic | typed | none | `fit-pipeline --request` | 18 of 23 |
 | `fit-stage-request` | input | generic | typed | none | `fit --stage-request` | 7 of 11 |
@@ -453,7 +456,7 @@ The `execution` layer is never run here; only the consumer runs.
 <!-- coverage-authorable:end -->
 
 <!-- coverage-rest:start -->
-<details><summary>The 152 read-only contracts</summary>
+<details><summary>The 154 read-only contracts</summary>
 
 | Contract | Role | Why it is not built here | Owner layers | Described fields |
 |---|---|---|---|---:|
@@ -469,7 +472,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `qsp-trajectories` | output | a command writes it | typed | 28 of 44 |
 | `qsp-fit-result` | output | a command writes it | typed | 101 of 172 |
 | `qsp-profile-result` | output | a command writes it | typed | 24 of 54 |
-| `model-discrimination-report` | output | a command writes it | typed | 94 of 239 |
+| `model-discrimination-report` | output | a command writes it | typed | 98 of 243 |
 | `model-discrimination-mapped-report` | output | a command writes it | typed | 48 of 96 |
 | `model-discrimination-parametric-report` | output | a command writes it | typed | 23 of 67 |
 | `model-discrimination-geometry-report` | output | a command writes it | typed | 16 of 48 |
@@ -501,10 +504,10 @@ The `execution` layer is never run here; only the consumer runs.
 | `fit-benchmark-report` | output | a command writes it | typed | 85 of 189 |
 | `geometry-report` | output | a command writes it | typed | 98 of 388 |
 | `laplace-adequacy-report` | output | a command writes it | typed | 31 of 94 |
-| `derived-metric-report` | output | a command writes it | typed | 368 of 510 |
+| `derived-metric-report` | output | a command writes it | typed | 422 of 566 |
 | `model-event-trace` | output | a command writes it | typed | 29 of 70 |
 | `output-trace-report` | output | a command writes it | typed | 81 of 184 |
-| `decision-report` | output | a command writes it | typed | 458 of 683 |
+| `decision-report` | output | a command writes it | typed | 512 of 739 |
 | `decision-sensitivity-report` | output | a command writes it | typed | 12 of 28 |
 | `surface-exploration-report` | output | a command writes it | typed | 68 of 200 |
 | `surface-exploration-point` | stream_row | a line of a stream a command writes | typed | 15 of 33 |
@@ -516,15 +519,15 @@ The `execution` layer is never run here; only the consumer runs.
 | `global-search-stream` | stream_header | a line of a stream a command writes | typed | 2 of 6 |
 | `local-sensitivity-report` | output | a command writes it | typed | 18 of 54 |
 | `output-trace-sensitivity-report` | output | a command writes it | typed | 66 of 151 |
-| `experimental-design-report` | output | a command writes it | typed | 220 of 571 |
+| `experimental-design-report` | output | a command writes it | typed | 691 of 1231 |
 | `design-comparison-certificate` | output | a command writes it | typed | 21 of 50 |
 | `simulation-report` | output | a command writes it | typed | 39 of 93 |
-| `parameter-uncertainty-report` | output | a command writes it | typed | 111 of 328 |
-| `sir-report` | output | a command writes it | typed | 254 of 824 |
-| `occasion-parameter-uncertainty-report` | output | a command writes it | typed | 101 of 292 |
+| `parameter-uncertainty-report` | output | a command writes it | typed | 125 of 345 |
+| `sir-report` | output | a command writes it | typed | 270 of 842 |
+| `occasion-parameter-uncertainty-report` | output | a command writes it | typed | 115 of 309 |
 | `simulation-report-with-parameter-uncertainty` | output | a command writes it | typed | 39 of 114 |
-| `group-parameter-uncertainty-report` | output | a command writes it | typed | 102 of 286 |
-| `group-occasion-parameter-uncertainty-report` | output | a command writes it | typed | 102 of 286 |
+| `group-parameter-uncertainty-report` | output | a command writes it | typed | 116 of 303 |
+| `group-occasion-parameter-uncertainty-report` | output | a command writes it | typed | 116 of 303 |
 | `occasion-schedule-report` | output | a command writes it | typed | 24 of 54 |
 | `segmentation-report` | output | a command writes it | typed | 26 of 59 |
 | `ordered-time-report` | output | a command writes it | typed | 16 of 33 |
@@ -580,16 +583,18 @@ The `execution` layer is never run here; only the consumer runs.
 | `plotset-render` | output | a command writes it | schema only | 18 of 40 |
 | `figure-verification` | output | a command writes it | schema only | 2 of 11 |
 | `figure-resolution` | output | a command writes it | schema only | 4 of 13 |
-| `vpc-summary` | output | a command writes it | typed | 95 of 137 |
-| `categorical-vpc-summary` | output | a command writes it | typed | 88 of 136 |
-| `survival-vpc-summary` | output | a command writes it | typed | 44 of 75 |
-| `derived-metric-vpc-summary` | output | a command writes it | typed | 393 of 501 |
+| `vpc-summary` | output | a command writes it | typed | 110 of 177 |
+| `categorical-vpc-summary` | output | a command writes it | typed | 91 of 160 |
+| `state-occupancy-vpc-summary` | output | a command writes it | typed | 53 of 75 |
+| `survival-vpc-summary` | output | a command writes it | typed | 47 of 99 |
+| `composite-score-report` | output | a command writes it | typed | 14 of 29 |
+| `derived-metric-vpc-summary` | output | a command writes it | typed | 462 of 598 |
 | `nca-check-summary` | output | a command writes it | typed | 56 of 102 |
-| `fit-pipeline-result` | output | a command writes it | typed | 1621 of 2971 |
+| `fit-pipeline-result` | output | a command writes it | typed | 1651 of 3011 |
 | `tuning-plan` | output | a command writes it | typed | 28 of 58 |
 | `tuning-inventory` | output | a command writes it | typed | 33 of 63 |
 | `tuning-report` | output | a command writes it | typed | 33 of 56 |
-| `stage-result` | output | a command writes it | typed | 1594 of 2920 |
+| `stage-result` | output | a command writes it | typed | 1624 of 2960 |
 | `first-order-evaluation` | output | a command writes it | typed | 25 of 87 |
 | `objective-decomposition-report` | output | a command writes it | typed | 89 of 191 |
 | `model-map` | output | a command writes it | typed | 30 of 46 |
@@ -619,38 +624,38 @@ keyword would make its contract `refused`, with the keyword and its pointer name
 <!-- vocabulary:start -->
 | Keyword | Supported | Schema nodes | Contracts |
 |---|---|---:|---:|
-| `$defs` | yes | 215 | 215 |
-| `$id` | yes | 220 | 220 |
-| `$ref` | yes | 10818 | 215 |
-| `$schema` | yes | 220 | 220 |
-| `additionalProperties` | yes | 8664 | 214 |
-| `anyOf` | yes | 2302 | 149 |
-| `const` | yes | 8698 | 217 |
-| `default` | yes | 1252 | 98 |
-| `description` | yes | 22507 | 220 |
-| `enum` | yes | 916 | 148 |
-| `format` | yes | 9153 | 196 |
-| `format:double` | yes | 5864 | 164 |
-| `format:int32` | yes | 50 | 35 |
+| `$defs` | yes | 220 | 220 |
+| `$id` | yes | 225 | 225 |
+| `$ref` | yes | 11317 | 220 |
+| `$schema` | yes | 225 | 225 |
+| `additionalProperties` | yes | 9286 | 219 |
+| `anyOf` | yes | 2411 | 153 |
+| `const` | yes | 9167 | 222 |
+| `default` | yes | 1363 | 100 |
+| `description` | yes | 24266 | 225 |
+| `enum` | yes | 952 | 153 |
+| `format` | yes | 9923 | 201 |
+| `format:double` | yes | 6479 | 169 |
+| `format:int32` | yes | 52 | 35 |
 | `format:int64` | yes | 2 | 2 |
 | `format:int8` | yes | 7 | 4 |
-| `format:uint` | yes | 2573 | 152 |
+| `format:uint` | yes | 2704 | 157 |
 | `format:uint16` | yes | 4 | 2 |
 | `format:uint32` | yes | 150 | 43 |
-| `format:uint64` | yes | 492 | 106 |
+| `format:uint64` | yes | 514 | 106 |
 | `format:uint8` | yes | 11 | 8 |
-| `items` | yes | 4261 | 205 |
-| `maxItems` | yes | 123 | 46 |
+| `items` | yes | 4573 | 210 |
+| `maxItems` | yes | 124 | 46 |
 | `maximum` | yes | 22 | 12 |
-| `minItems` | yes | 123 | 46 |
-| `minimum` | yes | 3237 | 181 |
-| `oneOf` | yes | 2200 | 187 |
+| `minItems` | yes | 124 | 46 |
+| `minimum` | yes | 3390 | 186 |
+| `oneOf` | yes | 2350 | 192 |
 | `patternProperties` | yes | 9 | 5 |
 | `prefixItems` | yes | 49 | 19 |
-| `properties` | yes | 9361 | 220 |
-| `required` | yes | 9069 | 220 |
-| `title` | yes | 238 | 220 |
-| `type` | yes | 43743 | 220 |
+| `properties` | yes | 10007 | 225 |
+| `required` | yes | 9704 | 225 |
+| `title` | yes | 254 | 225 |
+| `type` | yes | 46586 | 225 |
 | `unevaluatedProperties` | yes | 2 | 2 |
 | `uniqueItems` | yes | 1 | 1 |
 <!-- vocabulary:end -->
@@ -812,10 +817,11 @@ mantra vpc validation/tte/fixtures/weibull_ph_right_censored.model.json validati
 
 </details>
 
-<details><summary>vpc-derived: <code>derived-metric-vpc-request</code>, 202 commands</summary>
+<details><summary>vpc-derived: <code>derived-metric-vpc-request</code>, 203 commands</summary>
 
 ```text
 mantra document new --schema derived-metric-vpc-request --draft '$SCRATCH/vpc-derived.draft.json'
+mantra document set '$SCRATCH/vpc-derived.draft.json' /schema_version --string mantra.derived-metric-vpc-request/v1alpha1
 mantra document insert '$SCRATCH/vpc-derived.draft.json' /derived/- --object
 mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/endpoint --string BIO
 mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/interpolation --string linear_trapezoid

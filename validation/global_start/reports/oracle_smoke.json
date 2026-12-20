@@ -112,6 +112,6 @@
     "the keyed ChaCha streams (the oracle reads the recorded draws)",
     "the scrambled Sobol' points (checked to lie in the box)"
   ],
-  "head": "0e92378b4d9bdc721146a9627e49c5de75cbea32",
+  "head": "54014a915e0175339630fae3c9d2517932e27d97",
   "working_tree_dirty": false
 }

@@ -68,8 +68,8 @@ Fits per scenario and arm, a failed fit counted where it went: at its own estima
 <!-- runtime:start -->
 | scenario | joint (s) | frozen plug-in (s) | interpolation (s) |
 |---|---:|---:|---:|
-| 3 weights | 10.4 | 5.5 | 2.1 |
-| 3 weights, population curve | 4.1 | — | — |
+| 3 weights | 36.9 | 15.9 | 4.9 |
+| 3 weights, population curve | 12.7 | — | — |
 <!-- runtime:end -->
 
 <!-- failures:start -->

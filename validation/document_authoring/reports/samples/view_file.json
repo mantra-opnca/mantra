@@ -444,6 +444,44 @@
         "presence": "absent"
       },
       {
+        "pointer": "/reference_prediction",
+        "name": "reference_prediction",
+        "schema_pointer": "/properties/reference_prediction",
+        "type": "choice",
+        "required": false,
+        "presence": "absent",
+        "alternatives": {
+          "combinator": "anyOf",
+          "unresolved": "no alternative chosen yet",
+          "options": [
+            {
+              "label": "typical"
+            },
+            {
+              "label": "all_effects_zero"
+            },
+            {
+              "label": "typical_with_model_events"
+            },
+            {
+              "label": "mixture_class"
+            },
+            {
+              "label": "mixture_expected"
+            },
+            {
+              "label": "hidden_state"
+            },
+            {
+              "label": "chain_marginal"
+            },
+            {
+              "label": "null"
+            }
+          ]
+        }
+      },
+      {
         "pointer": "/select",
         "name": "select",
         "schema_pointer": "/properties/select",

@@ -5781,7 +5781,7 @@
         "eta": -0.016826791737878703,
         "event": true,
         "subject": "s1740",
-        "time": 47.63041600949256,
+        "time": 47.630416009492556,
         "uniform": 0.09940368159030055
       },
       {
@@ -14021,7 +14021,7 @@
     "fits": [
       {
         "control_converged": true,
-        "control_objective": 5714.368199946057,
+        "control_objective": 5714.368199945561,
         "converged": true,
         "estimates": {
           "B": 0.003886319620109433,
@@ -14041,13 +14041,13 @@
         "converged": true,
         "estimates": {
           "B": 0.0042305442646611265,
-          "H0": 0.020779731719041766,
-          "K": 0.2980499816814424,
+          "H0": 0.020779731719041756,
+          "K": 0.29804998168144214,
           "PROP": 0.10181151767575809
         },
         "events": 272,
         "metric_is_monte_carlo_score": true,
-        "objective": 5535.396872565892,
+        "objective": 5535.396872565894,
         "objective_at_truth": 5536.230152151114,
         "seed": 2
       },
@@ -14073,19 +14073,19 @@
         "converged": true,
         "estimates": {
           "B": 0.003890100435768179,
-          "H0": 0.020108818894555208,
-          "K": 0.2984468984617597,
+          "H0": 0.020108818894555198,
+          "K": 0.2984468984617614,
           "PROP": 0.10098800255019652
         },
         "events": 268,
         "metric_is_monte_carlo_score": true,
-        "objective": 5551.075394299858,
+        "objective": 5551.075394299857,
         "objective_at_truth": 5551.343953141537,
         "seed": 4
       },
       {
         "control_converged": true,
-        "control_objective": 5642.696922864777,
+        "control_objective": 5642.696922864778,
         "converged": true,
         "estimates": {
           "B": 0.004171777028273197,

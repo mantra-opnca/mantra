@@ -86,7 +86,7 @@
       "parameter_draw_keying": "not applicable: a single parameter point (replicate 0)"
     },
     "quantile_method": "linear_interpolation_type_7",
-    "threads": 14
+    "threads": 2
   },
   "results": [
     {
@@ -12996,7 +12996,7 @@
           "certificate": {
             "evaluations": 85,
             "refinements": 3,
-            "estimated_error": 0.00014870113296794327,
+            "estimated_error": 0.00014870113296841696,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [
@@ -13015,7 +13015,7 @@
           "certificate": {
             "evaluations": 85,
             "refinements": 3,
-            "estimated_error": 3.0979402701654846e-6,
+            "estimated_error": 3.0979402701753534e-6,
             "tolerance": 1e-8,
             "termination_reason": "converged",
             "discontinuities_considered": [

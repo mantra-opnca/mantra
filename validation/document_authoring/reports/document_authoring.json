@@ -271,6 +271,7 @@
       "target": "validation/vpc/fixtures/requests/derived.json",
       "commands": [
         "mantra document new --schema derived-metric-vpc-request --draft '$SCRATCH/vpc-derived.draft.json'",
+        "mantra document set '$SCRATCH/vpc-derived.draft.json' /schema_version --string mantra.derived-metric-vpc-request/v1alpha1",
         "mantra document insert '$SCRATCH/vpc-derived.draft.json' /derived/- --object",
         "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/endpoint --string BIO",
         "mantra document set '$SCRATCH/vpc-derived.draft.json' /derived/0/interpolation --string linear_trapezoid",
@@ -491,7 +492,7 @@
         }
       ],
       "widened": [],
-      "edits": 198,
+      "edits": 199,
       "sha256": "57734fc5979eafa30a588064627239be8840e9841ffa5fcd4d374f1fef7ba702",
       "consumer": "mantra vpc validation/vpc/fixtures/derived_endpoints.model.json validation/vpc/fixtures/derived_endpoints.events.json --simulation '$SCRATCH/derived.simulation.json' --request '$SCRATCH/vpc-derived.json' --output '$SCRATCH/vpc-derived.summary.json'"
     },
@@ -1285,7 +1286,7 @@
     {
       "refusal": "a field the contract does not have",
       "command": "mantra document set '$SCRATCH/refusals.draft.json' /intervals --number 0.9",
-      "message": "Error: not_allowed at /intervals: \"intervals\" is not a field here; the fields are: schema_version, x, binning, quantiles, quantile_type, interval, correction, minimum_records, design_assumptions, failure_policy, endpoint, select, simulated_lloq, stratify",
+      "message": "Error: not_allowed at /intervals: \"intervals\" is not a field here; the fields are: schema_version, x, binning, quantiles, quantile_type, interval, correction, minimum_records, design_assumptions, failure_policy, endpoint, reference_prediction, select, simulated_lloq, stratify",
       "names": [
         "/intervals",
         "interval"
@@ -1437,7 +1438,7 @@
       "invisible(mantra_document_export(d, file.path(scratch, \"vpc-survival.r.json\")))",
       "# vpc-derived: derived-metric-vpc-request",
       "d <- mantra_document_new(\"derived-metric-vpc-request\", file.path(scratch, \"vpc-derived.r.draft.json\"))",
-      "d <- mantra_document_fill(d, list(derived = mantra_array(list(endpoint = \"BIO\", interpolation = \"linear_trapezoid\", series = mantra_array(list(id = \"cfb\", transform = mantra_choice(\"absolute_change_from_reference\", direction = \"increase\", reference = mantra_choice(\"observed_schedule_value\", time = 0.0))), list(id = \"pct\", transform = mantra_choice(\"percent_change_from_reference\", direction = \"increase\", reference = mantra_choice(\"observed_schedule_value\", time = 0.0)))), metrics = mantra_array(mantra_choice(\"first_sustained_attainment\", id = \"fall_25\", sustained_for = 4.0, detection = \"visit_time\", condition = list(series = \"pct\", comparison = \"less_than_or_equal\", threshold = -25.0)), mantra_choice(\"condition_at_time\", id = \"responder_8h\", time = 8.0, condition = list(series = \"cfb\", comparison = \"less_than_or_equal\", threshold = -30.0)))), list(endpoint = \"CP\", interpolation = \"linear_trapezoid\", simulated_lloq = 0.2, metrics = mantra_array(mantra_choice(\"episodes\", id = \"cp_episode\", detection = \"visit_time\", prevalent = \"count_as_incident\", condition = list(comparison = \"greater_than_or_equal\", threshold = 3.0), events = mantra_choice(\"EventDefinition\", exit_threshold = 2.4, minimum_dwell = 3.0)), mantra_choice(\"maximum\", id = \"cmax\"), mantra_choice(\"duration_above\", id = \"time_above_2\", threshold = 2.0, boundary = \"strict\"))), list(endpoint = \"GRADE\", interpolation = \"linear_trapezoid\", metrics = mantra_array(mantra_choice(\"first_attainment\", id = \"grade_3\", detection = \"visit_time\", prevalent = \"count_as_incident\", condition = list(comparison = \"greater_than_or_equal\", threshold = 3.0)), mantra_choice(\"episode_count\", id = \"grade_episodes\", detection = \"visit_time\", prevalent = \"count_as_incident\", condition = list(comparison = \"greater_than_or_equal\", threshold = 3.0))))), views = mantra_array(mantra_choice(\"series\", name = \"cfb\", endpoint = \"BIO\", series = \"cfb\", x = mantra_choice(\"time\"), binning = mantra_choice(\"distinct_x\", maximum = 10L), quantiles = mantra_array(0.05, 0.5, 0.95), minimum_records = 5L), mantra_choice(\"incidence\", name = \"fall_25\", event = list(name = \"25% fall held 4 h\", source = mantra_choice(\"metric\", metric = \"fall_25\")), competing = mantra_array(list(name = \"dropout\", source = mantra_choice(\"endpoint_event_time\", endpoint = \"DROP\"))), times = mantra_array(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0), administrative_censoring = 24.0), mantra_choice(\"incidence\", name = \"grade_3_or_dropout\", event = list(name = \"grade 3 or dropout\", source = mantra_choice(\"first_of\", sources = mantra_array(mantra_choice(\"metric\", metric = \"grade_3\"), mantra_choice(\"endpoint_event_time\", endpoint = \"DROP\")))), times = mantra_array(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0), administrative_censoring = 24.0), mantra_choice(\"incidence\", name = \"cp_episode\", event = list(name = \"CP >= 3 episode\", source = mantra_choice(\"metric\", metric = \"cp_episode\")), times = mantra_array(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0), administrative_censoring = 24.0), mantra_choice(\"proportion\", name = \"responder_8h\", metric = \"responder_8h\"), mantra_choice(\"distribution\", name = \"cmax\", metric = \"cmax\", quantiles = mantra_array(0.1, 0.5, 0.9)), mantra_choice(\"distribution\", name = \"time_above_2\", metric = \"time_above_2\", quantiles = mantra_array(0.1, 0.5, 0.9)), mantra_choice(\"distribution\", name = \"grade_episodes\", metric = \"grade_episodes\", quantiles = mantra_array(0.5, 0.9))), follow_up_ends_at = mantra_array(\"DROP\"), quantile_type = \"type7\", interval = 0.9, design_assumptions = \"visits as recorded to each subject's dropout; dropout drawn by the model\", failure_policy = \"keep_in_denominator\"))",
+      "d <- mantra_document_fill(d, list(schema_version = \"mantra.derived-metric-vpc-request/v1alpha1\", derived = mantra_array(list(endpoint = \"BIO\", interpolation = \"linear_trapezoid\", series = mantra_array(list(id = \"cfb\", transform = mantra_choice(\"absolute_change_from_reference\", direction = \"increase\", reference = mantra_choice(\"observed_schedule_value\", time = 0.0))), list(id = \"pct\", transform = mantra_choice(\"percent_change_from_reference\", direction = \"increase\", reference = mantra_choice(\"observed_schedule_value\", time = 0.0)))), metrics = mantra_array(mantra_choice(\"first_sustained_attainment\", id = \"fall_25\", sustained_for = 4.0, detection = \"visit_time\", condition = list(series = \"pct\", comparison = \"less_than_or_equal\", threshold = -25.0)), mantra_choice(\"condition_at_time\", id = \"responder_8h\", time = 8.0, condition = list(series = \"cfb\", comparison = \"less_than_or_equal\", threshold = -30.0)))), list(endpoint = \"CP\", interpolation = \"linear_trapezoid\", simulated_lloq = 0.2, metrics = mantra_array(mantra_choice(\"episodes\", id = \"cp_episode\", detection = \"visit_time\", prevalent = \"count_as_incident\", condition = list(comparison = \"greater_than_or_equal\", threshold = 3.0), events = mantra_choice(\"EventDefinition\", exit_threshold = 2.4, minimum_dwell = 3.0)), mantra_choice(\"maximum\", id = \"cmax\"), mantra_choice(\"duration_above\", id = \"time_above_2\", threshold = 2.0, boundary = \"strict\"))), list(endpoint = \"GRADE\", interpolation = \"linear_trapezoid\", metrics = mantra_array(mantra_choice(\"first_attainment\", id = \"grade_3\", detection = \"visit_time\", prevalent = \"count_as_incident\", condition = list(comparison = \"greater_than_or_equal\", threshold = 3.0)), mantra_choice(\"episode_count\", id = \"grade_episodes\", detection = \"visit_time\", prevalent = \"count_as_incident\", condition = list(comparison = \"greater_than_or_equal\", threshold = 3.0))))), views = mantra_array(mantra_choice(\"series\", name = \"cfb\", endpoint = \"BIO\", series = \"cfb\", x = mantra_choice(\"time\"), binning = mantra_choice(\"distinct_x\", maximum = 10L), quantiles = mantra_array(0.05, 0.5, 0.95), minimum_records = 5L), mantra_choice(\"incidence\", name = \"fall_25\", event = list(name = \"25% fall held 4 h\", source = mantra_choice(\"metric\", metric = \"fall_25\")), competing = mantra_array(list(name = \"dropout\", source = mantra_choice(\"endpoint_event_time\", endpoint = \"DROP\"))), times = mantra_array(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0), administrative_censoring = 24.0), mantra_choice(\"incidence\", name = \"grade_3_or_dropout\", event = list(name = \"grade 3 or dropout\", source = mantra_choice(\"first_of\", sources = mantra_array(mantra_choice(\"metric\", metric = \"grade_3\"), mantra_choice(\"endpoint_event_time\", endpoint = \"DROP\")))), times = mantra_array(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0), administrative_censoring = 24.0), mantra_choice(\"incidence\", name = \"cp_episode\", event = list(name = \"CP >= 3 episode\", source = mantra_choice(\"metric\", metric = \"cp_episode\")), times = mantra_array(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0), administrative_censoring = 24.0), mantra_choice(\"proportion\", name = \"responder_8h\", metric = \"responder_8h\"), mantra_choice(\"distribution\", name = \"cmax\", metric = \"cmax\", quantiles = mantra_array(0.1, 0.5, 0.9)), mantra_choice(\"distribution\", name = \"time_above_2\", metric = \"time_above_2\", quantiles = mantra_array(0.1, 0.5, 0.9)), mantra_choice(\"distribution\", name = \"grade_episodes\", metric = \"grade_episodes\", quantiles = mantra_array(0.5, 0.9))), follow_up_ends_at = mantra_array(\"DROP\"), quantile_type = \"type7\", interval = 0.9, design_assumptions = \"visits as recorded to each subject's dropout; dropout drawn by the model\", failure_policy = \"keep_in_denominator\"))",
       "invisible(mantra_document_export(d, file.path(scratch, \"vpc-derived.r.json\")))",
       "# figure: plot-spec",
       "d <- mantra_document_new(\"plot-spec\", file.path(scratch, \"figure.r.draft.json\"))",
@@ -1923,8 +1924,8 @@
           "discriminate parametric --request",
           "discriminate geometry --request"
         ],
-        "fields": 107,
-        "described_fields": 61
+        "fields": 280,
+        "described_fields": 153
       },
       {
         "key": "model-discrimination-report",
@@ -1936,8 +1937,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 239,
-        "described_fields": 94
+        "fields": 243,
+        "described_fields": 98
       },
       {
         "key": "model-discrimination-mapped-report",
@@ -2513,8 +2514,8 @@
         "consumers": [
           "metrics --request"
         ],
-        "fields": 277,
-        "described_fields": 243
+        "fields": 333,
+        "described_fields": 298
       },
       {
         "key": "derived-metric-report",
@@ -2526,8 +2527,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 510,
-        "described_fields": 368
+        "fields": 566,
+        "described_fields": 422
       },
       {
         "key": "model-event-trace",
@@ -2598,8 +2599,8 @@
         "consumers": [
           "design --request"
         ],
-        "fields": 458,
-        "described_fields": 374
+        "fields": 514,
+        "described_fields": 428
       },
       {
         "key": "decision-report",
@@ -2611,8 +2612,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 683,
-        "described_fields": 458
+        "fields": 739,
+        "described_fields": 512
       },
       {
         "key": "decision-sensitivity-report",
@@ -2640,8 +2641,8 @@
           "explore --request",
           "qsp profile --exploration"
         ],
-        "fields": 377,
-        "described_fields": 296
+        "fields": 433,
+        "described_fields": 350
       },
       {
         "key": "surface-exploration-report",
@@ -2712,10 +2713,26 @@
         "consumers": [
           "fit --population-prior",
           "prior check --request",
-          "prior predictive --request"
+          "prior predictive --request",
+          "prior policy --base"
         ],
-        "fields": 149,
-        "described_fields": 74
+        "fields": 171,
+        "described_fields": 90
+      },
+      {
+        "key": "prior-policy",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "prior policy --request"
+        ],
+        "fields": 138,
+        "described_fields": 73
       },
       {
         "key": "population-prior-check",
@@ -2809,8 +2826,8 @@
         "consumers": [
           "explore-sensitivity --request"
         ],
-        "fields": 408,
-        "described_fields": 308
+        "fields": 464,
+        "described_fields": 362
       },
       {
         "key": "local-sensitivity-report",
@@ -2850,8 +2867,8 @@
         "consumers": [
           "design-sampling --request"
         ],
-        "fields": 484,
-        "described_fields": 371
+        "fields": 782,
+        "described_fields": 568
       },
       {
         "key": "experimental-design-report",
@@ -2863,8 +2880,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 571,
-        "described_fields": 220
+        "fields": 1231,
+        "described_fields": 691
       },
       {
         "key": "design-comparison-certificate",
@@ -2920,8 +2937,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 328,
-        "described_fields": 111
+        "fields": 345,
+        "described_fields": 125
       },
       {
         "key": "sir-request",
@@ -2948,8 +2965,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 824,
-        "described_fields": 254
+        "fields": 842,
+        "described_fields": 270
       },
       {
         "key": "held-parameter-request",
@@ -3037,8 +3054,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 292,
-        "described_fields": 101
+        "fields": 309,
+        "described_fields": 115
       },
       {
         "key": "simulation-report-with-parameter-uncertainty",
@@ -3079,8 +3096,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 286,
-        "described_fields": 102
+        "fields": 303,
+        "described_fields": 116
       },
       {
         "key": "group-occasion-parameter-uncertainty-request",
@@ -3108,8 +3125,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 286,
-        "described_fields": 102
+        "fields": 303,
+        "described_fields": 116
       },
       {
         "key": "occasion-schedule-report",
@@ -4056,8 +4073,8 @@
           "vpc --request",
           "project starter-plotset --vpc-request"
         ],
-        "fields": 64,
-        "described_fields": 64
+        "fields": 74,
+        "described_fields": 74
       },
       {
         "key": "vpc-summary",
@@ -4072,8 +4089,8 @@
           "plot vpc --source",
           "plot vpc --against"
         ],
-        "fields": 137,
-        "described_fields": 95
+        "fields": 177,
+        "described_fields": 110
       },
       {
         "key": "categorical-vpc-request",
@@ -4106,8 +4123,42 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 136,
-        "described_fields": 88
+        "fields": 160,
+        "described_fields": 91
+      },
+      {
+        "key": "state-occupancy-vpc-request",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed",
+          "standalone",
+          "context"
+        ],
+        "context": [
+          "model",
+          "events"
+        ],
+        "consumers": [
+          "vpc --request",
+          "project starter-plotset --vpc-request"
+        ],
+        "fields": 39,
+        "described_fields": 39
+      },
+      {
+        "key": "state-occupancy-vpc-summary",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 75,
+        "described_fields": 53
       },
       {
         "key": "survival-vpc-request",
@@ -4140,8 +4191,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 75,
-        "described_fields": 44
+        "fields": 99,
+        "described_fields": 47
       },
       {
         "key": "derived-metric-vpc-request",
@@ -4161,8 +4212,36 @@
           "vpc --request",
           "project starter-plotset --vpc-request"
         ],
-        "fields": 292,
-        "described_fields": 292
+        "fields": 344,
+        "described_fields": 344
+      },
+      {
+        "key": "score-definition",
+        "role": "input",
+        "authoring": "generic",
+        "reason": null,
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [
+          "score --definition"
+        ],
+        "fields": 51,
+        "described_fields": 51
+      },
+      {
+        "key": "composite-score-report",
+        "role": "output",
+        "authoring": "read_only",
+        "reason": "a command writes it",
+        "layers": [
+          "typed"
+        ],
+        "context": [],
+        "consumers": [],
+        "fields": 29,
+        "described_fields": 14
       },
       {
         "key": "derived-metric-vpc-summary",
@@ -4174,8 +4253,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 501,
-        "described_fields": 393
+        "fields": 598,
+        "described_fields": 462
       },
       {
         "key": "nca-check-request",
@@ -4232,8 +4311,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 2971,
-        "described_fields": 1621
+        "fields": 3011,
+        "described_fields": 1651
       },
       {
         "key": "fit-stage-request",
@@ -4314,8 +4393,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 2920,
-        "described_fields": 1594
+        "fields": 2960,
+        "described_fields": 1624
       },
       {
         "key": "first-order-evaluation",
@@ -4616,79 +4695,79 @@
       {
         "keyword": "$defs",
         "supported": true,
-        "nodes": 215,
-        "entries": 215
+        "nodes": 220,
+        "entries": 220
       },
       {
         "keyword": "$id",
         "supported": true,
-        "nodes": 220,
-        "entries": 220
+        "nodes": 225,
+        "entries": 225
       },
       {
         "keyword": "$ref",
         "supported": true,
-        "nodes": 10818,
-        "entries": 215
+        "nodes": 11317,
+        "entries": 220
       },
       {
         "keyword": "$schema",
         "supported": true,
-        "nodes": 220,
-        "entries": 220
+        "nodes": 225,
+        "entries": 225
       },
       {
         "keyword": "additionalProperties",
         "supported": true,
-        "nodes": 8664,
-        "entries": 214
+        "nodes": 9286,
+        "entries": 219
       },
       {
         "keyword": "anyOf",
         "supported": true,
-        "nodes": 2302,
-        "entries": 149
+        "nodes": 2411,
+        "entries": 153
       },
       {
         "keyword": "const",
         "supported": true,
-        "nodes": 8698,
-        "entries": 217
+        "nodes": 9167,
+        "entries": 222
       },
       {
         "keyword": "default",
         "supported": true,
-        "nodes": 1252,
-        "entries": 98
+        "nodes": 1363,
+        "entries": 100
       },
       {
         "keyword": "description",
         "supported": true,
-        "nodes": 22507,
-        "entries": 220
+        "nodes": 24266,
+        "entries": 225
       },
       {
         "keyword": "enum",
         "supported": true,
-        "nodes": 916,
-        "entries": 148
+        "nodes": 952,
+        "entries": 153
       },
       {
         "keyword": "format",
         "supported": true,
-        "nodes": 9153,
-        "entries": 196
+        "nodes": 9923,
+        "entries": 201
       },
       {
         "keyword": "format:double",
         "supported": true,
-        "nodes": 5864,
-        "entries": 164
+        "nodes": 6479,
+        "entries": 169
       },
       {
         "keyword": "format:int32",
         "supported": true,
-        "nodes": 50,
+        "nodes": 52,
         "entries": 35
       },
       {
@@ -4706,8 +4785,8 @@
       {
         "keyword": "format:uint",
         "supported": true,
-        "nodes": 2573,
-        "entries": 152
+        "nodes": 2704,
+        "entries": 157
       },
       {
         "keyword": "format:uint16",
@@ -4724,7 +4803,7 @@
       {
         "keyword": "format:uint64",
         "supported": true,
-        "nodes": 492,
+        "nodes": 514,
         "entries": 106
       },
       {
@@ -4736,13 +4815,13 @@
       {
         "keyword": "items",
         "supported": true,
-        "nodes": 4261,
-        "entries": 205
+        "nodes": 4573,
+        "entries": 210
       },
       {
         "keyword": "maxItems",
         "supported": true,
-        "nodes": 123,
+        "nodes": 124,
         "entries": 46
       },
       {
@@ -4754,20 +4833,20 @@
       {
         "keyword": "minItems",
         "supported": true,
-        "nodes": 123,
+        "nodes": 124,
         "entries": 46
       },
       {
         "keyword": "minimum",
         "supported": true,
-        "nodes": 3237,
-        "entries": 181
+        "nodes": 3390,
+        "entries": 186
       },
       {
         "keyword": "oneOf",
         "supported": true,
-        "nodes": 2200,
-        "entries": 187
+        "nodes": 2350,
+        "entries": 192
       },
       {
         "keyword": "patternProperties",
@@ -4784,26 +4863,26 @@
       {
         "keyword": "properties",
         "supported": true,
-        "nodes": 9361,
-        "entries": 220
+        "nodes": 10007,
+        "entries": 225
       },
       {
         "keyword": "required",
         "supported": true,
-        "nodes": 9069,
-        "entries": 220
+        "nodes": 9704,
+        "entries": 225
       },
       {
         "keyword": "title",
         "supported": true,
-        "nodes": 238,
-        "entries": 220
+        "nodes": 254,
+        "entries": 225
       },
       {
         "keyword": "type",
         "supported": true,
-        "nodes": 43743,
-        "entries": 220
+        "nodes": 46586,
+        "entries": 225
       },
       {
         "keyword": "unevaluatedProperties",

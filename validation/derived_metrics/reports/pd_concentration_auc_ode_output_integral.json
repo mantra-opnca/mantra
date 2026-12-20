@@ -67,7 +67,7 @@
       "maximum_refinements": 20,
       "integration_method": "ode_output_integral"
     },
-    "threads": 14
+    "threads": 2
   },
   "results": [
     {

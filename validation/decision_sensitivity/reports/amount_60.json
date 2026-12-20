@@ -22,7 +22,7 @@
       "value": 0.7259155375794459,
       "status": "differentiable",
       "gradient": [
-        0.009282652061266994
+        0.009282652061266992
       ],
       "denominators": {
         "requested": 12,

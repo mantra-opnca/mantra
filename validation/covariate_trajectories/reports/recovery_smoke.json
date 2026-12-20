@@ -105,7 +105,7 @@
     0.34904719653309063
    ],
    "null_combinations": [],
-   "seconds": 0.9992684579920024,
+   "seconds": 5.9121584999375045,
    "weakest": [
     {
      "eigenvalue": 0.34904719653309063,
@@ -171,7 +171,7 @@
     0.022173902288067295
    ],
    "null_combinations": [],
-   "seconds": 0.657117165857926,
+   "seconds": 3.4058277499862015,
    "weakest": [
     {
      "eigenvalue": 0.022173902288067295,
@@ -717,9 +717,9 @@
     }
    },
    "median_seconds": {
-    "joint": 10.448262374964543,
-    "plug_in": 5.50015024933964,
-    "interpolation": 2.109581228927709
+    "joint": 36.858545249910094,
+    "plug_in": 15.945735001005232,
+    "interpolation": 4.9348794794641435
    },
    "failures": [],
    "replicates": [
@@ -1109,7 +1109,7 @@
     }
    },
    "median_seconds": {
-    "joint": 4.06679449940566
+    "joint": 12.723939916468225
    },
    "failures": [],
    "replicates": [
