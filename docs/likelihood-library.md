@@ -97,6 +97,12 @@ Every parameter of the family (Stan's names and parametrisation, below) is bound
 | `{"residual": {"id": P}}` | a fitted population parameter `P` declared `role: residual`; its declared domain must lie inside the family parameter's admissible set |
 | `{"constant": {"value": c}}` | a fixed model constant; required for the parameters that shape the support (`n`, `y_min`, `lower`, `upper`) |
 
+A probability reached through the `logit` link enters the `bernoulli`, `binomial`, `shifted_binomial`
+and `geometric` mass functions as `ln theta = -softplus(-eta)` and `ln(1 - theta) = -softplus(eta)`,
+and an `ordered_logistic` interior category as `ln(-expm1(l - u)) - softplus(-u) - softplus(l)`, so
+every law stays finite and saturates to exactly 0 and 1 at any finite linear predictor (issue #443),
+where `ln(expit(eta))` gave `ln 0` and `0 * ln 0` NaN at about `|eta| > 745`.
+
 Because residual parameters are charted by their declared domain (`bounded` → scaled logit, `real` →
 identity, `greater_than` → shifted log, `positive` → log), a probability, a shift or a shape parameter
 is a legal residual parameter. At least one parameter must be bound to the prediction. The compiler

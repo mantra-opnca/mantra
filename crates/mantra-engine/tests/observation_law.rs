@@ -808,3 +808,63 @@ fn a_pit_needs_an_integer_and_a_quantile_a_level_inside_the_unit_interval() {
     assert_eq!(law.quantile(0.5), Ok(2.0));
     assert_eq!(law.quantile(0.3), Ok(1.0));
 }
+
+#[test]
+fn a_logit_linked_discrete_law_is_saturated_not_refused_at_an_extreme_linear_predictor() {
+    // Issue #443: at a linear predictor of +-800, `expit` rounds to 1 or 0, so `ln theta` and
+    // `ln(1 - theta)` gave `-inf` and `0 * ln 0` NaN at both support points, and the integer scan
+    // refused with "no mass on the integers". Each law is now finite and saturated.
+    let bernoulli = law_for(F::Bernoulli, "theta", ParameterLink::Logit, &[], &[]);
+    for (eta, mass_at) in [(800.0, 1), (-800.0, 0)] {
+        let table = ObservationLaw::new(&bernoulli, eta, None).pmf_table().unwrap();
+        assert_eq!(table.lo, mass_at, "bernoulli at {eta}");
+        assert_eq!(table.probs, vec![1.0], "bernoulli at {eta}");
+    }
+    let binomial = law_for(F::Binomial, "theta", ParameterLink::Logit, &[("n", 4.0)], &[]);
+    for (eta, mass_at) in [(800.0, 4), (-800.0, 0)] {
+        let table = ObservationLaw::new(&binomial, eta, None).pmf_table().unwrap();
+        assert_eq!((table.lo, table.probs.len()), (mass_at, 1), "binomial at {eta}");
+        // `ln C(n, n)` is zero to the rounding of `lgamma`.
+        assert_close(table.probs[0], 1.0, 1e-14, "binomial");
+    }
+    let shifted = law_for(F::ShiftedBinomial, "theta", ParameterLink::Logit, &[("n", 3.0)], &[]);
+    for (eta, mass_at) in [(800.0, 4), (-800.0, 1)] {
+        let table = ObservationLaw::new(&shifted, eta, None).pmf_table().unwrap();
+        assert_eq!((table.lo, table.probs.len()), (mass_at, 1), "shifted at {eta}");
+        // `ln C(n, n)` is zero to the rounding of `lgamma`.
+        assert_close(table.probs[0], 1.0, 1e-14, "shifted");
+    }
+    // A geometric's success probability near one: all mass on zero failures.
+    let geometric = law_for(F::Geometric, "p", ParameterLink::Logit, &[], &[]);
+    let table = ObservationLaw::new(&geometric, 800.0, None).pmf_table().unwrap();
+    assert_eq!((table.lo, table.probs.clone()), (0, vec![1.0]), "geometric");
+    // Away from the extremes the stable form is the same law: within rounding of the closed form.
+    let law = ObservationLaw::new(&bernoulli, 0.7, None).pmf_table().unwrap();
+    let p = 1.0 / (1.0 + math::exp(-0.7));
+    assert_close(law.probs[0], 1.0 - p, 1e-15, "bernoulli at 0.7");
+    assert_close(law.probs[1], p, 1e-15, "bernoulli at 0.7");
+}
+
+#[test]
+fn an_ordered_logistic_law_keeps_every_category_finite_far_from_its_cutpoints() {
+    // Issue #443: an interior category's `ln(expit(u) - expit(l))` was `ln 0` once both `expit`s
+    // rounded to the same value; the difference is now formed in log space.
+    let residual = law_for(
+        F::OrderedLogistic,
+        "eta",
+        ParameterLink::Identity,
+        &[("c1", -1.0), ("d2", 2.0)],
+        &[],
+    );
+    for (eta, mass_at) in [(800.0, 3), (-800.0, 1)] {
+        let table = ObservationLaw::new(&residual, eta, None).pmf_table().unwrap();
+        let mode = table.lo + table.probs.iter().position(|p| *p == 1.0).unwrap() as i64;
+        assert_eq!(mode, mass_at, "ordered logistic at {eta}");
+        assert_eq!(table.probs.iter().sum::<f64>(), 1.0);
+    }
+    // Interior category probability at a moderate eta, against the closed form.
+    let table = ObservationLaw::new(&residual, 0.3, None).pmf_table().unwrap();
+    let expit = |x: f64| 1.0 / (1.0 + math::exp(-x));
+    let middle = expit(1.0 - 0.3) - expit(-1.0 - 0.3);
+    assert_close(table.probs[(2 - table.lo) as usize], middle, 1e-14, "middle category");
+}

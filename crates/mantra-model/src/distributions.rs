@@ -626,6 +626,23 @@ impl E {
     fn expit(self) -> E {
         E(Expression::Expit { arg: boxed(self) })
     }
+    /// `ln(self)` for a probability. Reached through a logit link (`expit(eta)`), it is
+    /// `-softplus(-eta)`, finite at every finite `eta`, where `ln(expit(eta))` is `-inf` once
+    /// `expit` rounds to 0 and `0 * ln 0` is NaN (issue #443).
+    fn ln_probability(self) -> E {
+        match self.0 {
+            Expression::Expit { arg } => -(-E(*arg)).softplus(),
+            other => E(other).ln(),
+        }
+    }
+    /// `ln(1 - self)` for a probability: `-softplus(eta)` through a logit link; see
+    /// `ln_probability`.
+    fn ln_complement(self) -> E {
+        match self.0 {
+            Expression::Expit { arg } => -E(*arg).softplus(),
+            other => (c(1.0) - E(other)).ln(),
+        }
+    }
     fn log_ndtr(self) -> E {
         E(Expression::LogNdtr { arg: boxed(self) })
     }
@@ -1511,8 +1528,8 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
         F::Binomial => {
             let (n, theta) = (p.p("n"), p.p("theta"));
             let log_pmf = lchoose(n.clone(), y())
-                + y() * theta.clone().ln()
-                + (n.clone() - y()) * (c(1.0) - theta.clone()).ln();
+                + y() * theta.clone().ln_probability()
+                + (n.clone() - y()) * theta.clone().ln_complement();
             // P(Y <= k) = I_{1-theta}(n-k, k+1) (the standard binomial/incomplete-beta identity), so
             // P(Y < x) = I_{1-theta}(n-x+1, x) and P(Y > x) = I_theta(x+1, n-x), both exact only at
             // an integer `x`.
@@ -1534,7 +1551,8 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
         }
         F::Bernoulli => {
             let theta = p.p("theta");
-            let log_pmf = y() * theta.clone().ln() + (c(1.0) - y()) * (c(1.0) - theta.clone()).ln();
+            let log_pmf = y() * theta.clone().ln_probability()
+                + (c(1.0) - y()) * theta.clone().ln_complement();
             let (theta_for_cdf, theta_for_sf) = (theta.clone(), theta.clone());
             let cdf = Cdf::new(
                 move |x| bernoulli_log_cdf(theta_for_cdf.clone(), x),
@@ -1557,7 +1575,7 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
         }
         F::Geometric => {
             let prob = p.p("p");
-            let log_pmf = prob.clone().ln() + y() * (c(1.0) - prob.clone()).ln();
+            let log_pmf = prob.clone().ln_probability() + y() * prob.clone().ln_complement();
             let prob_for_cdf = prob.clone();
             let prob_for_sf = prob.clone();
             let cdf = Cdf::new(
@@ -1573,8 +1591,8 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
                 move || {
                     let k = y() - c(1.0);
                     lchoose(n.clone(), k.clone())
-                        + k.clone() * theta.clone().ln()
-                        + (n.clone() - k) * (c(1.0) - theta.clone()).ln()
+                        + k.clone() * theta.clone().ln_probability()
+                        + (n.clone() - k) * theta.clone().ln_complement()
                 }
             };
             let cdf = finite_support_cdf(1, p.k("n") as i64 + 1, pmf.clone());
@@ -1668,13 +1686,19 @@ fn ordered_logistic(p: &Params) -> Formulas {
                                  // nll by category, chosen on the data by a chain of data-only selects (only the taken branch
                                  // is evaluated, so an unattainable neighbouring category never contributes).
     let mut categories: Vec<E> = Vec::with_capacity(k);
-    categories.push(-(cutpoints[0].clone() - eta.clone()).expit().ln());
+    // Each category's log probability in a form finite at every finite linear predictor (issue
+    // #443): an end category's `ln expit(u) = -softplus(-u)`, and an interior one's
+    // `ln(expit(u) - expit(l)) = ln(-expm1(l - u)) - softplus(-u) - softplus(l)` (`u > l`), where
+    // the difference of two `expit`s both rounding to 0 or 1 gave `ln 0`.
+    categories.push(-(cutpoints[0].clone() - eta.clone()).expit().ln_probability());
     for m in 1..k - 1 {
-        let upper = (cutpoints[m].clone() - eta.clone()).expit();
-        let lower = (cutpoints[m - 1].clone() - eta.clone()).expit();
-        categories.push(-(upper - lower).ln());
+        let upper = cutpoints[m].clone() - eta.clone();
+        let lower = cutpoints[m - 1].clone() - eta.clone();
+        categories.push(
+            -((-(lower.clone() - upper.clone()).expm1()).ln() - (-upper).softplus() - lower.softplus()),
+        );
     }
-    categories.push(-(eta.clone() - cutpoints[k - 2].clone()).expit().ln());
+    categories.push(-(eta.clone() - cutpoints[k - 2].clone()).expit().ln_probability());
     let mut nll = categories.pop().unwrap();
     for (index, category) in categories.into_iter().enumerate().rev() {
         nll = E(Expression::Select {
