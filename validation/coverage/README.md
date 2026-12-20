@@ -45,48 +45,49 @@ paths are skipped there (the instrumented build compiles them to a result one ul
 ## Coverage by crate
 
 <!-- crates:start -->
-Measured at `c65a38b113`.
+Measured at `5f1e22d856`.
 
 | Crate | Lines covered | Lines | Regions | Functions | Floor (lines) |
 |---|---:|---:|---:|---:|---:|
 | `mantra-aggregation` | 3,144 / 3,272 | 96.09% | 96.34% | 97.81% | 96.12% |
-| `mantra-authoring` | 18,753 / 19,121 | 98.08% | 97.41% | 94.80% | 98.08% |
+| `mantra-authoring` | 18,951 / 19,328 | 98.05% | 97.39% | 94.86% | 98.08% |
 | `mantra-benchmark` | 1,434 / 1,524 | 94.09% | 91.72% | 86.36% | 94.09% |
 | `mantra-causal-er` | 2,029 / 2,225 | 91.19% | 93.15% | 94.37% | 91.22% |
-| `mantra-cli` | 24,969 / 26,846 | 93.01% | 88.93% | 81.88% | 93.09% |
+| `mantra-cli` | 25,318 / 27,245 | 92.93% | 88.80% | 81.25% | 93.09% |
 | `mantra-data` | 7,535 / 7,592 | 99.25% | 98.32% | 96.88% | 99.33% |
-| `mantra-design` | 12,120 / 12,740 | 95.13% | 95.41% | 94.51% | 95.20% |
-| `mantra-discrimination` | 3,149 / 3,419 | 92.10% | 92.00% | 88.36% | 92.10% |
+| `mantra-design` | 13,047 / 13,847 | 94.22% | 94.56% | 93.47% | 95.20% |
+| `mantra-discrimination` | 3,284 / 3,553 | 92.43% | 92.32% | 88.54% | 92.10% |
 | `mantra-document` | 7,156 / 7,254 | 98.65% | 98.27% | 95.42% | 98.65% |
 | `mantra-effect-discovery` | 3,186 / 3,511 | 90.74% | 91.94% | 85.06% | 90.74% |
-| `mantra-engine` | 113,101 / 123,288 | 91.74% | 92.36% | 93.20% | 91.86% |
-| `mantra-evidence` | 1,059 / 1,159 | 91.37% | 91.83% | 89.25% | 91.37% |
-| `mantra-exec` | 1,961 / 1,987 | 98.69% | 98.76% | 98.21% | 98.74% |
+| `mantra-engine` | 114,196 / 124,495 | 91.73% | 92.39% | 93.17% | 91.86% |
+| `mantra-evidence` | 1,060 / 1,160 | 91.38% | 91.84% | 89.25% | 91.37% |
+| `mantra-exchange` | 1,931 / 2,015 | 95.83% | 93.09% | 85.56% | 95.70% |
+| `mantra-exec` | 1,962 / 1,987 | 98.74% | 98.76% | 98.21% | 98.74% |
 | `mantra-explore` | 3,845 / 3,969 | 96.88% | 95.76% | 92.09% | 96.88% |
-| `mantra-fit` | 66,141 / 72,901 | 90.73% | 91.47% | 92.37% | 90.73% |
+| `mantra-fit` | 66,823 / 73,644 | 90.74% | 91.46% | 92.41% | 90.73% |
 | `mantra-frem` | 3,949 / 4,077 | 96.86% | 96.88% | 96.08% | 96.86% |
 | `mantra-geometry` | 4,221 / 4,500 | 93.80% | 94.72% | 96.21% | 93.80% |
 | `mantra-identifiability` | 3,481 / 3,654 | 95.27% | 96.11% | 95.91% | 95.29% |
-| `mantra-information` | 37,947 / 39,398 | 96.32% | 96.62% | 96.88% | 96.42% |
+| `mantra-information` | 37,948 / 39,399 | 96.32% | 96.62% | 96.88% | 96.42% |
 | `mantra-interop` | 1,364 / 1,389 | 98.20% | 97.32% | 88.81% | 98.20% |
-| `mantra-jobs` | 1,035 / 1,056 | 98.01% | 97.23% | 95.71% | 98.22% |
+| `mantra-jobs` | 1,048 / 1,062 | 98.68% | 97.61% | 96.48% | 98.22% |
 | `mantra-kernel-jit` | 234 / 248 | 94.35% | 94.04% | 58.82% | 94.35% |
 | `mantra-manifolds` | 3,183 / 3,248 | 98.00% | 97.38% | 99.34% | 98.00% |
-| `mantra-model` | 64,234 / 69,849 | 91.96% | 92.91% | 92.27% | 91.98% |
-| `mantra-plot` | 18,308 / 18,806 | 97.35% | 97.48% | 96.62% | 97.35% |
+| `mantra-model` | 65,468 / 71,282 | 91.84% | 92.77% | 92.18% | 91.98% |
+| `mantra-plot` | 18,505 / 19,147 | 96.65% | 96.94% | 96.25% | 97.35% |
 | `mantra-plot-render` | 6,232 / 6,320 | 98.61% | 97.99% | 96.55% | 98.61% |
-| `mantra-plot-spec` | 3,531 / 3,582 | 98.58% | 98.17% | 98.90% | 98.55% |
-| `mantra-postre` | 12,076 / 12,491 | 96.68% | 95.88% | 94.91% | 96.70% |
-| `mantra-predictive-check` | 7,133 / 7,285 | 97.91% | 97.69% | 96.22% | 97.91% |
-| `mantra-project` | 8,178 / 8,910 | 91.78% | 88.34% | 75.08% | 91.52% |
-| `mantra-qsp` | 2,361 / 2,589 | 91.19% | 92.99% | 93.72% | 91.19% |
-| `mantra-reference` | 13,118 / 13,279 | 98.79% | 98.46% | 99.74% | 98.79% |
+| `mantra-plot-spec` | 3,531 / 3,582 | 98.58% | 98.19% | 98.90% | 98.55% |
+| `mantra-postre` | 12,077 / 12,492 | 96.68% | 95.88% | 94.91% | 96.70% |
+| `mantra-predictive-check` | 8,326 / 8,866 | 93.91% | 94.80% | 91.53% | 97.91% |
+| `mantra-project` | 8,180 / 8,910 | 91.81% | 88.35% | 75.08% | 91.52% |
+| `mantra-qsp` | 2,637 / 2,910 | 90.62% | 92.17% | 93.09% | 91.19% |
+| `mantra-reference` | 13,418 / 13,589 | 98.74% | 98.46% | 99.68% | 98.79% |
 | `mantra-screening` | 10,432 / 10,662 | 97.84% | 97.22% | 95.61% | 97.84% |
 | `mantra-sites` | 1,491 / 1,609 | 92.67% | 90.89% | 76.67% | 92.67% |
-| `mantra-tui` | 11,384 / 11,606 | 98.09% | 97.10% | 89.65% | 98.18% |
+| `mantra-tui` | 11,266 / 11,486 | 98.08% | 97.14% | 89.62% | 98.18% |
 | `mantra-tuning` | 2,439 / 2,609 | 93.48% | 91.64% | 71.90% | 93.48% |
 | `mantra-types` | 1,556 / 1,643 | 94.70% | 94.18% | 79.03% | 94.70% |
-| **workspace** | 487,469 / 519,618 | **93.81%** | 93.91% | 92.75% |  |
+| **workspace** | 495,887 / 529,305 | **93.69%** | 93.80% | 92.57% |  |
 <!-- crates:end -->
 
 ## The files with the most uncovered lines
@@ -94,26 +95,26 @@ Measured at `c65a38b113`.
 <!-- files:start -->
 | File | Uncovered lines | Lines covered |
 |---|---:|---:|
-| `crates/mantra-model/src/lib.rs` | 2,792 | 90.88% |
-| `crates/mantra-engine/src/ode.rs` | 1,812 | 89.87% |
-| `crates/mantra-engine/src/lib.rs` | 842 | 93.72% |
+| `crates/mantra-model/src/lib.rs` | 2,789 | 90.89% |
+| `crates/mantra-engine/src/ode.rs` | 1,811 | 89.88% |
+| `crates/mantra-engine/src/lib.rs` | 847 | 93.68% |
 | `crates/mantra-fit/src/joint_simultaneous.rs` | 788 | 81.77% |
 | `crates/mantra-model/src/parameter_relations.rs` | 465 | 78.66% |
 | `crates/mantra-engine/src/occasion_execution.rs` | 430 | 93.44% |
-| `crates/mantra-engine/src/output_trace/compute.rs` | 419 | 82.03% |
+| `crates/mantra-engine/src/output_trace/compute.rs` | 422 | 82.06% |
 | `crates/mantra-engine/src/mammillary.rs` | 372 | 89.90% |
-| `crates/mantra-cli/src/lib.rs` | 368 | 94.72% |
-| `crates/mantra-engine/src/derived_metrics/extended.rs` | 361 | 71.39% |
+| `crates/mantra-cli/src/lib.rs` | 370 | 94.73% |
+| `crates/mantra-engine/src/derived_metrics/extended.rs` | 362 | 71.67% |
 | `crates/mantra-engine/src/processed.rs` | 328 | 84.08% |
-| `crates/mantra-engine/src/derived_metrics/compute.rs` | 302 | 79.76% |
+| `crates/mantra-engine/src/derived_metrics/compute.rs` | 308 | 80.28% |
 | `crates/mantra-engine/src/derived_metrics/sensitivity.rs` | 290 | 77.31% |
 | `crates/mantra-engine/src/derived_metrics/series.rs` | 246 | 71.82% |
-| `crates/mantra-model/src/processed_values.rs` | 232 | 78.42% |
+| `crates/mantra-model/src/processed_values.rs` | 239 | 78.01% |
 | `crates/mantra-cli/src/tuning_cli.rs` | 226 | 74.49% |
 | `crates/mantra-engine/src/transit_absorption.rs` | 211 | 87.37% |
 | `crates/mantra-fit/src/rtr.rs` | 210 | 89.78% |
 | `crates/mantra-model/src/held.rs` | 202 | 91.84% |
-| `crates/mantra-engine/src/simulate.rs` | 194 | 93.71% |
+| `crates/mantra-predictive-check/src/lib.rs` | 200 | 87.27% |
 <!-- files:end -->
 
 ## The slowest test binaries
@@ -124,25 +125,25 @@ about four hours. What is measured is unchanged: the same binaries, the same fil
 and profiles whose counts are sums, so the order and the overlap change no count.
 
 <!-- binaries:start -->
-784 test binaries, 7 at a time: 31 minutes of wall time for 200 minutes of binary time.
+807 test binaries, 7 at a time: 30 minutes of wall time for 196 minutes of binary time.
 
 | Test binary | Seconds | Status |
 |---|---:|---|
-| `mantra-postre::library_search` | 1,772 | passed |
-| `mantra-engine::kernel_program` | 889 | passed |
-| `mantra-postre::projpred` | 661 | passed |
-| `mantra-information::network_forward_gradient` | 599 | passed |
-| `mantra-kernel-jit::passes` | 526 | passed |
-| `mantra-engine::mammillary_matrix_exponential_backend` | 425 | passed |
-| `mantra-postre::search` | 393 | passed |
-| `mantra-screening::invariance` | 392 | passed |
-| `mantra-engine::tape_program` | 294 | passed |
-| `mantra-engine::tsit45_jet` | 293 | passed |
-| `mantra-engine::lib` | 286 | passed |
-| `mantra-screening::screen` | 246 | passed |
-| `mantra-fit::likelihood_library_recovery` | 242 | passed |
-| `mantra-qsp::fit` | 215 | passed |
-| `mantra-information::network_reverse_gradient` | 208 | passed |
+| `mantra-postre::library_search` | 1,746 | passed |
+| `mantra-engine::kernel_program` | 786 | passed |
+| `mantra-postre::projpred` | 691 | passed |
+| `mantra-information::network_forward_gradient` | 553 | passed |
+| `mantra-kernel-jit::passes` | 515 | passed |
+| `mantra-screening::invariance` | 400 | passed |
+| `mantra-postre::search` | 392 | passed |
+| `mantra-engine::mammillary_matrix_exponential_backend` | 319 | passed |
+| `mantra-qsp::fit` | 264 | passed |
+| `mantra-engine::lib` | 259 | passed |
+| `mantra-screening::screen` | 239 | passed |
+| `mantra-engine::tsit45_jet` | 232 | passed |
+| `mantra-fit::likelihood_library_recovery` | 217 | passed |
+| `mantra-information::closure_in_lanes` | 197 | passed |
+| `mantra-cli::postre_cli` | 190 | passed |
 <!-- binaries:end -->
 
 ## Regenerate
