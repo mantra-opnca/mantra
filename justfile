@@ -2841,6 +2841,14 @@ qsp-fujita:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/qsp_fujita.py .
 
+# `mantra exchange sbml-import` against the SBML Test Suite's semantic cases (issue #329, slice 3,
+# validation/sbml_exchange/README.md): every time-course case imported, simulated and compared with
+# its expected results under the case's own tolerances; refusals grouped by construct. Fetches the
+# release archive and checks its sha256 (never committed); on demand.
+sbml-test-suite:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/sbml_test_suite.py .
+
 # Model-event rules against mrgsolve's dynamic-dosing platelet example (issue #326,
 # validation/model_events/README.md): the same subjects and random effects in both simulators, with
 # and without the published residual error, compared hour by hour. Fetches the GPL-2.0 model files

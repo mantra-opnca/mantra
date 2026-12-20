@@ -1489,5 +1489,13 @@
   "needs": [
    "validation/bayesian_design/reports/bayesian_design.json"
   ]
+ },
+ {
+  "script": "sbml_test_suite.py",
+  "args": [],
+  "write": false,
+  "needs": [
+   "validation/sbml_exchange/reports/test_suite.json"
+  ]
  }
 ]
