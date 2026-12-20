@@ -1747,6 +1747,14 @@
       "additionalProperties": false,
       "description": "A residual record for a single observation or non-observation event row.",
       "properties": {
+        "cpred": {
+          "description": "The conditional population prediction (issue #439): the first-order linearization of the\nindividual prediction about the conditional mode, read at `eta = 0`, `IPRED - J eta_hat`\nwith `J = dE[Y]/d eta` at the mode, on the scale of `pred`/`ipred` (`E[Y]` of the\nendpoint's law). The quantity CWRES is centred on; never NONMEM's CPRED. Observed records\nonly.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "cwres": {
           "format": "double",
           "type": [

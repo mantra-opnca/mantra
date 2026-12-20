@@ -126,7 +126,8 @@ Analysis requests and research capabilities:
 - **QSP calibration** (#329 slices 1-2, `docs/qsp.md`, `mantra qsp`): a protocol's experiments as
   one compiled event document; `DeterministicMechanisticLikelihood` (the `FixedEffectsLikelihood`
   fit, unchanged; known SDs as record values) or `WeightedResidualCost`, each named and refused by
-  every marginal-fit reader.
+  every marginal-fit reader. Slice 3 (part): declared reactions proved `N v`, `integrate`
+  equilibration with a certificate, SBML import (`docs/exchange.md`, `mantra exchange`).
 
 ## Scientific constraints
 
@@ -244,6 +245,7 @@ crates/
   mantra-aggregation       aggregate contributions from an individual model (#207, research)
   mantra-discrimination    calibrated discrimination of a model pair (#238, research)
   mantra-qsp               QSP calibration across a protocol's experiments: contracts and compile path (#329)
+  mantra-exchange          SBML import into a model package with a translation certificate (#329 slice 3)
   mantra-benchmark         mantra benchmark-fit, a strong-scaling probe (#86)
   mantra-document          the document catalog, layered checks, drafts and guided entry (#384)
   mantra-api               assembles the supported library surface

@@ -8798,6 +8798,123 @@
       ],
       "type": "object"
     },
+    "Reaction": {
+      "additionalProperties": false,
+      "description": "One declared reaction of a `generic_ode` component.",
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/ReactionBasis",
+          "description": "What the rate is written in. `amount` (the default, omitted from the canonical form): the\nrate is in state amount per time. `concentration`: the rate is in concentration per time\nin one declared volume, and the flux is `volume * rate`."
+        },
+        "id": {
+          "type": "string"
+        },
+        "rate": {
+          "$ref": "#/$defs/ReactionRate"
+        },
+        "stoichiometry": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "Signed stoichiometric coefficients by state: negative for a species the reaction consumes,\npositive for one it produces. A zero coefficient is refused (a modifier is read by the\nrate, not listed here).",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "stoichiometry",
+        "rate"
+      ],
+      "type": "object"
+    },
+    "ReactionBasis": {
+      "description": "The unit basis of a reaction's rate.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "amount",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The rate is in concentration per time in `volume`, and a mass-action term reads each\nspecies as `x / volume`. The volume may read constants, parameters, individual parameters\nand covariates; one that reads a state or time is a time-varying volume and is refused.",
+          "properties": {
+            "kind": {
+              "const": "concentration",
+              "type": "string"
+            },
+            "volume": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "volume"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ReactionRate": {
+      "description": "A reaction's rate law.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Mass action: `forward * prod_r x_r^|n_r|` over the consumed species, minus `reverse *\nprod_p x_p^n_p` over the produced species where a reverse constant is declared. A\nreversible reaction is written so, or as two reactions; it is never inferred.",
+          "properties": {
+            "forward": {
+              "$ref": "#/$defs/Expression"
+            },
+            "kind": {
+              "const": "mass_action",
+              "type": "string"
+            },
+            "reverse": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Expression"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "forward"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An ordinary expression over states, parameters, covariates and time.",
+          "properties": {
+            "expression": {
+              "$ref": "#/$defs/Expression"
+            },
+            "kind": {
+              "const": "expression",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "expression"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "RecordSelect": {
       "anyOf": [
         {
@@ -9664,6 +9781,13 @@
             "kind": {
               "const": "generic_ode",
               "type": "string"
+            },
+            "reactions": {
+              "description": "Declared reactions over the compartments (issue #329, slice 3; `reactions.rs`): each\none's signed stoichiometry and rate. The compiler proves the `derivatives` equal\n`N v` structurally and refuses a mismatch by name; the derivatives stay what every\nevaluator reads. Omitted by every package without one, whose canonical form and\nsemantic hash are unchanged.",
+              "items": {
+                "$ref": "#/$defs/Reaction"
+              },
+              "type": "array"
             },
             "state_units": {
               "additionalProperties": {

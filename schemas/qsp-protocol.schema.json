@@ -274,6 +274,16 @@
       ],
       "type": "string"
     },
+    "EquilibrationMethod": {
+      "description": "How the equilibrated state is found.",
+      "oneOf": [
+        {
+          "const": "integrate",
+          "description": "The model integrated for the declared duration: the experiment's state start is the end\nof that run, carrying the run's exact sensitivities, and the residual test is checked\nthere (`equilibria` in the simulation and fit reports).",
+          "type": "string"
+        }
+      ]
+    },
     "Experiment": {
       "additionalProperties": false,
       "description": "One experiment.",
@@ -337,15 +347,38 @@
           "type": "object"
         },
         {
-          "description": "A solved steady state before the experiment starts. Not provided yet (issue #329, slice\n3): refused by name.",
+          "additionalProperties": false,
+          "description": "The state the system reaches under the experiment's condition with no intervention, before\nthe experiment starts (issue #329, slice 3): see [`Equilibration`].",
           "properties": {
+            "absolute_floor": {
+              "description": "The amount below which a state is read as zero in the scaled residual, in each state's\nown unit.",
+              "format": "double",
+              "type": "number"
+            },
+            "duration": {
+              "description": "How long the system runs, in the protocol's time unit, from the model's declared initial\nstate under the experiment's condition before the experiment's state start.",
+              "format": "double",
+              "type": "number"
+            },
+            "method": {
+              "$ref": "#/$defs/EquilibrationMethod"
+            },
             "policy": {
               "const": "equilibrated",
               "type": "string"
+            },
+            "residual_tolerance": {
+              "description": "The scaled residual test at the end of the run: `max_i |dx_i/dt| / (|x_i| +\nabsolute_floor)`, in the inverse of the protocol's time unit, must not exceed it.",
+              "format": "double",
+              "type": "number"
             }
           },
           "required": [
-            "policy"
+            "policy",
+            "method",
+            "duration",
+            "residual_tolerance",
+            "absolute_floor"
           ],
           "type": "object"
         }

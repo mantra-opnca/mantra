@@ -121,6 +121,110 @@
       ],
       "type": "object"
     },
+    "EquilibrationMethod": {
+      "description": "How the equilibrated state is found.",
+      "oneOf": [
+        {
+          "const": "integrate",
+          "description": "The model integrated for the declared duration: the experiment's state start is the end\nof that run, carrying the run's exact sensitivities, and the residual test is checked\nthere (`equilibria` in the simulation and fit reports).",
+          "type": "string"
+        }
+      ]
+    },
+    "EquilibriumCertificate": {
+      "additionalProperties": false,
+      "description": "The residual test of one equilibrated experiment's run.",
+      "properties": {
+        "absolute_floor": {
+          "format": "double",
+          "type": "number"
+        },
+        "duration": {
+          "format": "double",
+          "type": "number"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "failure": {
+          "description": "Why the test could not be read (a failed run), when it could not.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "method": {
+          "$ref": "#/$defs/EquilibrationMethod"
+        },
+        "passed": {
+          "description": "Whether the residual is within the tolerance.",
+          "type": "boolean"
+        },
+        "residual": {
+          "description": "The largest scaled rate; absent where the test could not be read.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "residual_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/EquilibriumState"
+          },
+          "type": "array"
+        },
+        "time": {
+          "description": "The experiment's state start, where the run ends and the test is read.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "experiment",
+        "method",
+        "duration",
+        "time",
+        "residual_tolerance",
+        "absolute_floor",
+        "passed"
+      ],
+      "type": "object"
+    },
+    "EquilibriumState": {
+      "additionalProperties": false,
+      "description": "One state at an equilibrated experiment's state start.",
+      "properties": {
+        "amount": {
+          "format": "double",
+          "type": "number"
+        },
+        "rate": {
+          "description": "`dx/dt` from the dynamics alone, in the state's unit per protocol time unit.",
+          "format": "double",
+          "type": "number"
+        },
+        "scaled_rate": {
+          "description": "`|rate| / (|amount| + absolute_floor)`.",
+          "format": "double",
+          "type": "number"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "amount",
+        "rate",
+        "scaled_rate"
+      ],
+      "type": "object"
+    },
     "ExperimentTrajectory": {
       "additionalProperties": false,
       "properties": {
@@ -338,6 +442,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "equilibria": {
+      "description": "Each equilibrated experiment's residual test under the simulated values (issue #329,\nslice 3).",
+      "items": {
+        "$ref": "#/$defs/EquilibriumCertificate"
+      },
+      "type": "array"
+    },
     "experiments": {
       "items": {
         "$ref": "#/$defs/ExperimentTrajectory"

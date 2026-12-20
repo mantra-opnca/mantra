@@ -57,6 +57,23 @@
             "compartment"
           ],
           "type": "object"
+        },
+        {
+          "description": "The flux of one declared reaction of a `generic_ode` component (issue #329), in state\namount per time: its rate with its basis applied, the `v_j` whose `N v` the compiler proved\nequal to the derivatives. A component without the reaction refuses it by name.",
+          "properties": {
+            "flow": {
+              "const": "reaction",
+              "type": "string"
+            },
+            "reaction": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "flow",
+            "reaction"
+          ],
+          "type": "object"
         }
       ]
     },

@@ -209,6 +209,110 @@
         }
       ]
     },
+    "EquilibrationMethod": {
+      "description": "How the equilibrated state is found.",
+      "oneOf": [
+        {
+          "const": "integrate",
+          "description": "The model integrated for the declared duration: the experiment's state start is the end\nof that run, carrying the run's exact sensitivities, and the residual test is checked\nthere (`equilibria` in the simulation and fit reports).",
+          "type": "string"
+        }
+      ]
+    },
+    "EquilibriumCertificate": {
+      "additionalProperties": false,
+      "description": "The residual test of one equilibrated experiment's run.",
+      "properties": {
+        "absolute_floor": {
+          "format": "double",
+          "type": "number"
+        },
+        "duration": {
+          "format": "double",
+          "type": "number"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "failure": {
+          "description": "Why the test could not be read (a failed run), when it could not.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "method": {
+          "$ref": "#/$defs/EquilibrationMethod"
+        },
+        "passed": {
+          "description": "Whether the residual is within the tolerance.",
+          "type": "boolean"
+        },
+        "residual": {
+          "description": "The largest scaled rate; absent where the test could not be read.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "residual_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/EquilibriumState"
+          },
+          "type": "array"
+        },
+        "time": {
+          "description": "The experiment's state start, where the run ends and the test is read.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "experiment",
+        "method",
+        "duration",
+        "time",
+        "residual_tolerance",
+        "absolute_floor",
+        "passed"
+      ],
+      "type": "object"
+    },
+    "EquilibriumState": {
+      "additionalProperties": false,
+      "description": "One state at an equilibrated experiment's state start.",
+      "properties": {
+        "amount": {
+          "format": "double",
+          "type": "number"
+        },
+        "rate": {
+          "description": "`dx/dt` from the dynamics alone, in the state's unit per protocol time unit.",
+          "format": "double",
+          "type": "number"
+        },
+        "scaled_rate": {
+          "description": "`|rate| / (|amount| + absolute_floor)`.",
+          "format": "double",
+          "type": "number"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "amount",
+        "rate",
+        "scaled_rate"
+      ],
+      "type": "object"
+    },
     "Estimate": {
       "additionalProperties": false,
       "properties": {
@@ -691,6 +795,20 @@
           "required": [
             "kind",
             "index"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The state start of an equilibrated experiment's run, `duration` before the experiment's\nown state start (issue #329, slice 3).",
+          "properties": {
+            "kind": {
+              "const": "equilibration_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
           ],
           "type": "object"
         }
@@ -1473,6 +1591,13 @@
     "compilation": {
       "$ref": "#/$defs/CompilationReport",
       "description": "The compiled inputs: digests, conditions, every subject and every record's origin."
+    },
+    "equilibria": {
+      "description": "Each equilibrated experiment's residual test at the point reported (issue #329, slice 3);\none that fails is reported here and on stderr, never dropped.",
+      "items": {
+        "$ref": "#/$defs/EquilibriumCertificate"
+      },
+      "type": "array"
     },
     "estimates": {
       "description": "Every population parameter at the point reported, the held ones named.",

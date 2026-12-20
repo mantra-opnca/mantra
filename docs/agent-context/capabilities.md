@@ -492,7 +492,7 @@ value of each method-selecting flag (`--optimizer`, `--population-objective`, `-
 `mantra commands` (issue #430, `mantra.command-spec/v1alpha1`) prints `command_spec()`, the
 parser's own listing that the R package generates its functions from.
 
-**QSP calibration across a protocol's experiments** (issue #329, slices 1 and 2 of five,
+**QSP calibration across a protocol's experiments** (issue #329, slices 1 and 2 of five and part of 3,
 `docs/qsp.md`, `mantra-qsp`, `mantra qsp compile|simulate|fit|profile`). Three analysis documents
 sit beside a package with no random effect. A protocol (`mantra.qsp-protocol/v1alpha1`) declares
 conditions, experiments with a calibration or validation split, interventions and outputs. A
@@ -535,8 +535,23 @@ dependence, optimizer and search.
   - `just on-demand qsp-fujita`: the PEtab Fujita_SciSignal2010 benchmark, fetched at a pinned
     commit, never committed. Its objective matches AMICI's recorded log likelihood, and its
     multistart's reach is recorded as it came out.
-- **Open in #329:** reactions in the grammar, equilibration, the SBML/PEtab/SED-ML adapters,
-  virtual populations, Morris screening and adjoints.
+- **Slice 3, built (2026-12-19).**
+  - **Reactions** in the grammar (`docs/model-ir.md` "Reactions", `mantra-model`'s
+    `reactions.rs`): a `generic_ode` component's declared reactions, the derivatives proved equal
+    to `N v` by a structural normal form (never a sample), conserved moieties by exact rational
+    elimination, reaction fluxes in the output trace, flows in the model map, and the authoring
+    operations `add-reaction`, `remove-reaction` and `derive-derivatives`. The derivatives stay
+    mandatory; the compiler never writes them.
+  - **Equilibrated initial states** (`docs/qsp.md`): the `integrate` method only, a declared
+    pre-run whose end is the experiment's initial state, with a certificate of the scaled residual
+    read through the output trace; a failed certificate is reported, never refused or dropped.
+    Newton with implicit derivatives and pre-equilibration under another condition are not built.
+  - **SBML import** (`docs/exchange.md`, `mantra-exchange`, `mantra exchange sbml-import`): the
+    Level 3 Core subset (and Level 2 Version 4) into one `generic_ode` component with its reactions
+    declared, a translation certificate, every construct outside the subset refused by name and
+    every loss accepted only by `--allow-lossy`.
+- **Open in #329:** the SBML Test Suite study, SBML export, PEtab 2.0, SED-ML/OMEX, virtual
+  populations, Morris screening and adjoints.
 
 **The conventional trust region, a declared step for `rtr`** (issue #413,
 `docs/conventional-trust-region.md`): `FitConfig::trust_region_step` (`mantra fit

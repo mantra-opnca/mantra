@@ -209,6 +209,20 @@
             "index"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The state start of an equilibrated experiment's run, `duration` before the experiment's\nown state start (issue #329, slice 3).",
+          "properties": {
+            "kind": {
+              "const": "equilibration_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },

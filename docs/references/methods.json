@@ -634,7 +634,7 @@
         }
       ],
       "doc": "docs/importance-em.md",
-      "variant": "Monte Carlo EM whose E-step is a keyed importance sample of each subject's conditional distribution (proposals from the conditional mode and curvature, from the previous iterate's weighted moments, or a hybrid) and whose M-step is the shared iterative two-stage M-step unchanged. Each step is accepted only when the estimated change in Q minus z_alpha times its asymptotic standard error is positive, otherwise draws are appended on the same stream; the next start size and the upper-bound stop rule follow Caffo, Jank and Jones (2005) as MANTRA's docs read them. NONMEM's IMP/IMPMAP name the proposal policies only; no compatibility is claimed.",
+      "variant": "Monte Carlo EM whose E-step is a keyed importance sample of each subject's conditional distribution (proposals from the conditional mode and curvature, from the previous iterate's weighted moments, or a hybrid) and whose M-step is the shared iterative two-stage M-step unchanged. Each step is accepted only when the estimated change in Q minus z_alpha times its asymptotic standard error is positive, otherwise draws are appended on the same stream; the next start size and the upper-bound stop rule follow Caffo, Jank and Jones (2005) as MANTRA's docs read them. NONMEM's IMP/IMPMAP name the proposal policies only; no compatibility is claimed. The checked-in mode-refreshed preset (docs/requests/importance-em-mode-refreshed-normal.json, issue #438) draws normal proposals at unit scale, re-centred every iterate with the exact observed conditional Hessian, where NONMEM's documentation describes a first-order (expected) variance.",
       "credits": [
         {
           "key": "wei1990",
@@ -3316,6 +3316,11 @@
           "command": "diagnostics"
         },
         {
+          "command": "plot goodness-of-fit",
+          "flag": "--against",
+          "value": "cpred"
+        },
+        {
           "command": "plot residuals",
           "flag": "--kind",
           "value": "cwres"
@@ -3332,7 +3337,7 @@
         }
       ],
       "doc": "crates/mantra-engine/src/diagnostics.rs",
-      "variant": "CWRES = L^-1 r with r = y - IPRED + J eta_hat and V = J Omega J^T + Sigma = L L^T, linearised by the first-order Jacobian at each subject's empirical Bayes mode (FOCE/Laplace style). Nothing is added to V: a subject whose V does not factor has no CWRES and is named in unavailable_residuals.",
+      "variant": "CWRES = L^-1 r with r = y - IPRED + J eta_hat and V = J Omega J^T + Sigma = L L^T, linearised by the first-order Jacobian at each subject's empirical Bayes mode (FOCE/Laplace style). Nothing is added to V: a subject whose V does not factor has no CWRES and is named in unavailable_residuals. `plot goodness-of-fit --against cpred` draws the observation against IPRED - J eta_hat, the centre of that linearization read at eta = 0 (issue #439); it is not NONMEM's CPRED.",
       "credits": [
         {
           "key": "hooker2007",
@@ -5511,6 +5516,22 @@
     {
       "command": "aggregate simulate",
       "reason": "simulates aggregate summaries from an individual model"
+    },
+    {
+      "command": "exchange sbml-import",
+      "reason": "translates the SBML Core subset into a model package with a certificate; a format translation, not a method"
+    },
+    {
+      "command": "model add-reaction",
+      "reason": "typed model-editing operations on a package"
+    },
+    {
+      "command": "model remove-reaction",
+      "reason": "typed model-editing operations on a package"
+    },
+    {
+      "command": "model derive-derivatives",
+      "reason": "typed model-editing operations on a package"
     },
     {
       "command": "qsp compile",
