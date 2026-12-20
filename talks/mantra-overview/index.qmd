@@ -542,30 +542,6 @@ profiles.
 :::
 :::
 
-## Checked against FeRx at the same point {.smaller}
-
-::: {.columns}
-::: {.column width="58%"}
-![](../../validation/ferx/assets/ferx_fixed_point_agreement.png){width="100%"}
-:::
-::: {.column width="42%"}
-**FeRx cross-validation** (29 cases, Tiers 0–6 gated: warfarin anchors, linear ladder, nonlinear,
-lag, events, IOV, censoring, two endpoints).
-
-- At the same parameters and η, both tools report the conditional objective, mode, score, Hessian,
-  Laplace term, population gradient and observed Hessian.
-- MANTRA's derivatives are exact. FeRx uses finite differences, which reach a noise floor
-  (top right).
-- The gaps that remain are documented findings (FeRx's proposal jitter, ODE tolerances, a
-  variance floor MANTRA refuses).
-
-::: {.note}
-The comparison is like-for-like on the exact one-node Laplace objective only. FeRx's FOCEI and AGQ
-are reported as separate, labeled arms.
-:::
-:::
-:::
-
 # New in MANTRA {.section-title background-color="#0b0d10"}
 
 ## Methods that start here {.smaller}
@@ -924,7 +900,7 @@ item scores, compiled kernels at the same bits, and method credits.
   a lossy translation is refused.
 - **Steady-state dosing (`SS`) is not bound** from data yet; ADDL/II is.
 - **Objective values are not NONMEM's.** `LaplaceContinuous` uses the exact Hessian; compare fits within
-  MANTRA, or like-for-like as in the FeRx study.
+  MANTRA.
 - **Stricter than you may be used to.** Ambiguous simultaneous events, undeclared routes, zero
   residual variances and lossy translations stop the run with an error.
 - **One structural component per package.** Larger systems are composed (`mantra compose`) into one
