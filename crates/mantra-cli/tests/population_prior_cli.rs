@@ -365,3 +365,211 @@ fn prior_policy_derives_a_recorded_prior_and_writes_a_hold_as_a_held_request() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// `prior from-fit`'s declared readings are recorded as declared (the mode centre, the natural
+/// transport, each data-overlap statement), a project attempt is read as its bundle is, and a
+/// malformed unit, a missing or doubled source and a fit with no uncertainty are refused by name.
+#[test]
+fn a_prior_from_a_fit_records_its_declared_readings_and_reads_a_project_attempt() {
+    let dir = std::env::temp_dir().join(format!("mantra-prior-readings-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let golden = "validation/run-bundle/golden_bundle";
+    let unit = "ETA_CL,ETA_V,ETA_KA=ETA_CL,ETA_V,ETA_KA";
+    let from_fit = |source: &[&str], extra: &[&str]| -> Output {
+        let mut args = vec!["prior", "from-fit"];
+        args.extend_from_slice(source);
+        args.extend_from_slice(&["--model", MODEL, "--map", "CL=CL", "--omega-df", "30"]);
+        args.extend_from_slice(extra);
+        mantra(&args)
+    };
+    let refused = |output: Output| -> String {
+        assert!(!output.status.success());
+        String::from_utf8_lossy(&output.stderr).into_owned()
+    };
+
+    let error = refused(from_fit(
+        &[golden],
+        &[
+            "--omega",
+            "ETA_CL,ETA_V,ETA_KA",
+            "--transport",
+            "chart",
+            "--data-overlap",
+            "none",
+        ],
+    ));
+    assert!(
+        error.contains("--omega ETA_CL,ETA_V,ETA_KA: expected SOURCE_EFFECTS=TARGET_EFFECTS"),
+        "{error}"
+    );
+
+    let document = stdout_json(&from_fit(
+        &[golden],
+        &[
+            "--omega",
+            unit,
+            "--omega-center",
+            "mode",
+            "--transport",
+            "natural",
+            "--data-overlap",
+            "disjoint-subjects",
+        ],
+    ));
+    let provenance = &document["provenance"];
+    assert_eq!(provenance["transport"], "natural");
+    assert_eq!(provenance["data_overlap"], "disjoint_subjects");
+    assert_eq!(provenance["covariance_units"][0]["center_as"], "mode");
+    assert!(provenance["source_manifest_sha256"].is_string());
+    assert!(provenance.get("source_attempt").is_none());
+
+    // The same bundle recorded as a project attempt: read by its id, its estimates and
+    // uncertainty the same objects, and no manifest digest (a project holds no bundle manifest).
+    let project = dir.join("project");
+    let project = project.to_str().unwrap();
+    stdout_json(&mantra(&["project", "init", project, "--name", "priors"]));
+    let attempt = stdout_json(&mantra(&[
+        "project",
+        "record-attempt",
+        "--project",
+        project,
+        "--bundle",
+        golden,
+    ]))["attempt_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let recorded = stdout_json(&from_fit(
+        &["--project", project, "--attempt", &attempt],
+        &[
+            "--omega",
+            unit,
+            "--transport",
+            "chart",
+            "--data-overlap",
+            "unknown",
+        ],
+    ));
+    let from_project = &recorded["provenance"];
+    assert_eq!(from_project["source_attempt"], attempt.as_str());
+    assert_eq!(from_project["data_overlap"], "unknown");
+    assert_eq!(from_project["covariance_units"][0]["center_as"], "nwpri");
+    assert!(from_project.get("source_manifest_sha256").is_none());
+    for key in [
+        "estimates_sha256",
+        "uncertainty_sha256",
+        "source_events_sha256",
+    ] {
+        assert_eq!(from_project[key], provenance[key], "{key}");
+    }
+
+    let chart = [
+        "--omega",
+        unit,
+        "--transport",
+        "chart",
+        "--data-overlap",
+        "none",
+    ];
+    for source in [
+        &[][..],
+        &[golden, "--project", project, "--attempt", &attempt][..],
+    ] {
+        let error = refused(from_fit(source, &chart));
+        assert!(
+            error.contains("give a bundle directory, or --project and --attempt, not both"),
+            "{error}"
+        );
+    }
+    // A fit with no uncertainty is a point estimate, never a prior.
+    let bundle = dir.join("no-uncertainty");
+    let fit = mantra(&[
+        "fit",
+        &format!("{golden}/model/package.json"),
+        &format!("{golden}/events.json"),
+        "--max-iterations",
+        "1",
+        "--no-uncertainty",
+        "--bundle",
+        bundle.to_str().unwrap(),
+    ]);
+    assert!(
+        fit.status.success(),
+        "{}",
+        String::from_utf8_lossy(&fit.stderr)
+    );
+    let error = refused(from_fit(&[bundle.to_str().unwrap()], &chart));
+    assert!(
+        error.contains(
+            "the bundle has no `parameter_uncertainty_report` artifact (a point estimate alone \
+             is not a prior)"
+        ),
+        "{error}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `prior policy` writes a held request only for a `hold` step, and checks the derived prior
+/// against the analysis's own held set: a factor on a parameter that set holds is refused.
+#[test]
+fn prior_policy_reads_the_analysis_held_set_and_refuses_a_held_output_without_a_hold() {
+    let dir = std::env::temp_dir().join(format!("mantra-prior-held-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let release = dir.join("release.json");
+    std::fs::write(
+        &release,
+        serde_json::to_vec(&serde_json::json!({
+            "schema_version": "mantra.prior-policy/v1alpha1", "label": "release Ka",
+            "steps": [{"kind": "release", "parameters": ["Ka"]}]}))
+        .unwrap(),
+    )
+    .unwrap();
+    let held = dir.join("held.json");
+    std::fs::write(
+        &held,
+        serde_json::to_vec(&serde_json::json!({
+            "schema_version": "mantra.held-parameter-request/v1alpha1",
+            "held": [{"kind": "parameter", "id": "CL"}]}))
+        .unwrap(),
+    )
+    .unwrap();
+    let policy = |extra: &[&str]| -> Output {
+        let mut args = vec![
+            "prior",
+            "policy",
+            PRIOR,
+            "--request",
+            release.to_str().unwrap(),
+            "--model",
+            MODEL,
+        ];
+        args.extend_from_slice(extra);
+        mantra(&args)
+    };
+    let unused = dir.join("unused.json");
+    let output = policy(&["--held-output", unused.to_str().unwrap()]);
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("--held-output is written only by a policy with a `hold` step"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(!unused.exists());
+    // Released alone, the prior keeps CL's factor: checked against the analysis that holds CL,
+    // it is refused by name.
+    let output = policy(&["--held-request", held.to_str().unwrap()]);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr
+            .contains("population prior: `CL` is held: it has no coordinate for a prior to act on"),
+        "{stderr}"
+    );
+    // Without that held set the same policy is accepted.
+    let document = stdout_json(&policy(&[]));
+    assert_eq!(document["factors"][0]["parameter"], "CL");
+    let _ = std::fs::remove_dir_all(&dir);
+}

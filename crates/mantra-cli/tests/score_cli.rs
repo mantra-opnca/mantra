@@ -265,3 +265,128 @@ fn a_missing_item_is_counted_and_wrong_inputs_are_refused_by_name() {
         "{error}"
     );
 }
+
+/// A simulation whose replicates' parameters are not the model's (a FREM simulation, one with
+/// parameter uncertainty, a posterior predictive one) is scored from its drawn items, and its
+/// expected totals are withheld with the reason named; a positive enumeration limit is read.
+#[test]
+fn a_simulation_not_at_the_models_parameters_withholds_its_expected_totals_by_name() {
+    let dir = scratch("withheld");
+    let simulation = dir.join("simulation.json");
+    let output = mantra(&[
+        "simulate",
+        &path("model.json"),
+        &path("events.json"),
+        "--replicates",
+        "2",
+        "--seed",
+        "4225",
+        "--output",
+        simulation.to_str().unwrap(),
+    ]);
+    assert!(output.status.success());
+    let score = |simulation: &str, extra: &[&str]| -> Value {
+        let mut args = vec![
+            "score",
+            DIR_MODEL,
+            DIR_EVENTS,
+            "--definition",
+            DIR_DEFINITION,
+            "--simulation",
+            simulation,
+        ];
+        args.extend_from_slice(extra);
+        ok(&args)
+    };
+    let fixed = score(simulation.to_str().unwrap(), &[]);
+    assert!(fixed.get("expected_unavailable").is_none());
+    let values = |report: &Value| -> Vec<f64> {
+        report["assessments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a["value"].as_f64().unwrap())
+            .collect()
+    };
+    // A positive limit is read: the score's total is affine, so its expectation is not
+    // enumerated and every expected total is the default budget's.
+    let limited = score(simulation.to_str().unwrap(), &["--enumeration-limit", "1"]);
+    assert_eq!(limited["assessments"], fixed["assessments"]);
+
+    let report = read(&simulation);
+    let frem = json!({
+        "schema_version": "mantra.frem-simulation-report/v1alpha1",
+        "experiment": "joint",
+        "experiment_description": "joint",
+        "simulation": report,
+    });
+    let uncertainty = json!({
+        "schema_version": "mantra.simulation-report-with-parameter-uncertainty/v1alpha2",
+        "source": {
+            "report_schema_version": "mantra.parameter-uncertainty-report/v1alpha1",
+            "provider": "geometry",
+            "metric_operator": "full_observed_laplace_hessian",
+            "draw_construction": "affine",
+            "qualified": true,
+            "accepted_unqualified": false,
+            "source_model_hash": report["model_hash"],
+            "fitted_model_hash": report["model_hash"],
+        },
+        "consumed_draws": [],
+        "simulation": report,
+    });
+    let posterior = json!({
+        "schema_version": "mantra.posterior-predictive/v1alpha1",
+        "source": {
+            "objective": "BayesianJointContinuous",
+            "optimizer": "nuts",
+            "qualified": true,
+            "population_prior_digest": "0",
+            "draws_sha256": "0",
+            "draws_rows": 2,
+            "request": {"subjects": "new", "thin": 1},
+        },
+        "natural_parameters": [],
+        "replicate_draws": [],
+        "simulation": report,
+    });
+    for (name, wrapped, reason) in [
+        (
+            "frem",
+            frem,
+            "a FREM simulation: its replicates' effects are drawn with the modelled covariates, \
+             which the record laws here do not condition on",
+        ),
+        (
+            "uncertainty",
+            uncertainty,
+            "a simulation with parameter uncertainty: each replicate's parameters are its own \
+             draw, not the model's",
+        ),
+        (
+            "posterior",
+            posterior,
+            "a posterior predictive simulation: each replicate's parameters are a posterior \
+             draw, not the model's",
+        ),
+    ] {
+        let file = dir.join(format!("{name}.json"));
+        fs::write(&file, serde_json::to_vec(&wrapped).unwrap()).unwrap();
+        let withheld = score(file.to_str().unwrap(), &[]);
+        assert_eq!(withheld["expected_unavailable"], reason, "{name}");
+        assert_eq!(values(&withheld), values(&fixed), "{name}");
+        assert!(
+            withheld["assessments"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|a| a.get("expected").is_none()),
+            "{name}"
+        );
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+const DIR_MODEL: &str = "examples/models/irt-adas-cog-reduced/model.json";
+const DIR_EVENTS: &str = "examples/models/irt-adas-cog-reduced/events.json";
+const DIR_DEFINITION: &str = "examples/models/irt-adas-cog-reduced/score-definition.json";

@@ -367,3 +367,183 @@ fn a_fitted_view_is_written_and_drawn() {
         "{stderr}"
     );
 }
+
+/// `mantra qsp compile` writes one event document and its compilation report, every record
+/// counted; a request's declared digests are checked against the files given, a mismatch refused
+/// naming the file and both digests, and the digests the report records pass the check.
+#[test]
+fn compile_writes_the_events_and_report_and_checks_the_requests_digests() {
+    let dir = scratch("compile");
+    let file = |name: &str| format!("{DEMONSTRATOR}/{name}");
+    let compile = |out: &std::path::Path, request: Option<&str>| -> Output {
+        let (model, protocol, measurements) = (
+            file("model.json"),
+            file("protocol.json"),
+            file("measurements.json"),
+        );
+        let mut args = vec![
+            "qsp",
+            "compile",
+            &model,
+            &protocol,
+            "--measurements",
+            &measurements,
+            "--out-dir",
+            out.to_str().unwrap(),
+        ];
+        if let Some(request) = request {
+            args.extend(["--request", request]);
+        }
+        mantra(&args)
+    };
+    let read = |path: std::path::PathBuf| -> serde_json::Value {
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+    };
+    let out = dir.join("plain");
+    let output = compile(&out, None);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report = read(out.join("compilation.json"));
+    let events = read(out.join("events.json"));
+    assert_eq!(report["schema_version"], "mantra.qsp-compilation/v1alpha1");
+    assert_eq!(report["protocol"], "ligand-inhibitor-panel");
+    assert_eq!(events["schema_version"], "mantra.events/v1alpha5");
+    // Every record of the event document has its origin in the report.
+    assert_eq!(
+        report["source_rows"].as_array().unwrap().len(),
+        events["records"].as_array().unwrap().len()
+    );
+    assert_eq!(report["experiments"].as_array().unwrap().len(), 5);
+    assert!(report["digests"].get("request").is_none());
+
+    // A request declaring digests the files do not have is refused naming the first file whose
+    // digest differs, in the order model, protocol, measurement set; each refusal names the file's
+    // own digest, and once all three are the files' own the request is read.
+    let mut request: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(root().join(file("request.json"))).unwrap()).unwrap();
+    request["digests"] = serde_json::json!({"model": "00", "protocol": "00", "measurements": "00"});
+    let declared = dir.join("request.json");
+    for (key, what, path) in [
+        ("model", "model", file("model.json")),
+        ("protocol", "protocol", file("protocol.json")),
+        ("measurements", "measurement set", file("measurements.json")),
+    ] {
+        std::fs::write(&declared, serde_json::to_vec(&request).unwrap()).unwrap();
+        let output = compile(&dir.join("refused"), Some(declared.to_str().unwrap()));
+        assert!(!output.status.success(), "{key}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let prefix =
+            format!("the request was written for a {what} with SHA-256 00, but {path} has ");
+        let actual = stderr
+            .lines()
+            .find_map(|l| l.split(&prefix).nth(1))
+            .unwrap_or_else(|| panic!("{key}: {stderr}"))
+            .trim()
+            .to_string();
+        assert_eq!(actual.len(), 64, "{stderr}");
+        assert!(!dir.join("refused").exists());
+        request["digests"][key] = actual.into();
+    }
+    std::fs::write(&declared, serde_json::to_vec(&request).unwrap()).unwrap();
+    let checked = dir.join("checked");
+    let output = compile(&checked, Some(declared.to_str().unwrap()));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let with_request = read(checked.join("compilation.json"));
+    assert_eq!(
+        with_request["digests"]["request"].as_str().unwrap().len(),
+        64
+    );
+    assert_eq!(with_request["held"].as_array().unwrap().len(), 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An equilibrated experiment whose run does not pass its residual test is simulated, certified
+/// failing in the result, and said on stderr with its residual; a run the solver cannot finish is
+/// said with the solver's reason.
+#[test]
+fn an_equilibration_that_does_not_settle_is_said_on_stderr_with_its_reason() {
+    let dir = scratch("equilibria");
+    let protocol = |duration: f64| {
+        serde_json::json!({
+            "schema_version": "mantra.qsp-protocol/v1alpha1",
+            "id": "binding-equilibrium",
+            "context_of_use": {
+                "question": "Where does the closed binding system settle?",
+                "intended_outputs": ["complex concentration"]
+            },
+            "units": {"time": "h", "amount": "nmol", "concentration": "nmol/L"},
+            "conditions": [{"id": "baseline", "values": {}}],
+            "experiments": [{
+                "id": "settled",
+                "condition": "baseline",
+                "split": "calibration",
+                "initial_state": {
+                    "policy": "equilibrated",
+                    "method": "integrate",
+                    "duration": duration,
+                    "residual_tolerance": 1e-8,
+                    "absolute_floor": 1e-9
+                },
+                "interventions": [],
+                "outputs": [{"endpoint": "COMPLEX", "times": [0.0, 2.0]}]
+            }]
+        })
+    };
+    let simulate = |duration: f64, extra: &[&str]| -> (String, serde_json::Value) {
+        let path = dir.join(format!("protocol-{duration}.json"));
+        std::fs::write(&path, serde_json::to_vec(&protocol(duration)).unwrap()).unwrap();
+        let out = dir.join(format!("trajectories-{duration}.json"));
+        let mut args = vec![
+            "qsp",
+            "simulate",
+            "fixtures/reactions/binding.model.json",
+            path.to_str().unwrap(),
+            "--output",
+            out.to_str().unwrap(),
+        ];
+        args.extend_from_slice(extra);
+        let output = mantra(&args);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        (
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+            serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap(),
+        )
+    };
+    let (stderr, result) = simulate(0.05, &[]);
+    let certificate = &result["equilibria"][0];
+    assert_eq!(certificate["passed"], false);
+    let residual = certificate["residual"].as_f64().unwrap();
+    assert!(residual > 1e-8, "{certificate}");
+    assert!(
+        stderr.contains(&format!(
+            "experiment settled's equilibration run did not pass its residual test: residual \
+             {residual:e} (tolerance 0.00000001); its initial state is the end of a 0.05-long run"
+        )),
+        "{stderr}"
+    );
+    let (stderr, result) = simulate(200.0, &["--generic-ode-step-budget", "1"]);
+    let certificate = &result["equilibria"][0];
+    assert_eq!(certificate["passed"], false);
+    assert!(certificate.get("residual").is_none_or(|r| r.is_null()));
+    let failure = certificate["failure"].as_str().unwrap();
+    assert!(failure.contains("StepBudgetExceeded"), "{failure}");
+    assert!(
+        stderr.contains(&format!(
+            "experiment settled's equilibration run did not pass its residual test: {failure} \
+             (tolerance 0.00000001); its initial state is the end of a 200-long run"
+        )),
+        "{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

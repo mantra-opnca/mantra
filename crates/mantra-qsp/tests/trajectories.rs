@@ -190,3 +190,40 @@ fn a_failed_experiment_keeps_its_place_with_its_failure() {
     let plain = simulate(&package(), &protocol(), None, &threads(1)).unwrap();
     assert_eq!(trajectories.experiments[..4], plain.experiments[..4]);
 }
+
+/// Two interventions at one time, both ordered: an output there reads the state before the first
+/// of them, and the second still acts. One of them unordered makes the output's order undecidable
+/// and it is refused by name.
+#[test]
+fn an_output_at_two_ordered_interventions_reads_the_state_before_both() {
+    let second_dose = |order: Option<i32>| {
+        let mut doubled = protocol();
+        let rechallenge = doubled
+            .experiments
+            .iter_mut()
+            .find(|e| e.id == "rechallenge")
+            .unwrap();
+        let mut dose = rechallenge.interventions[0].clone();
+        dose.order = order;
+        rechallenge.interventions.push(dose);
+        doubled
+    };
+    let plain = simulate(&package(), &protocol(), None, &threads(1)).unwrap();
+    let doubled = simulate(&package(), &second_dose(Some(20)), None, &threads(1)).unwrap();
+    assert_eq!(
+        value(&doubled, "rechallenge", "COMPLEX", 24.0),
+        value(&plain, "rechallenge", "COMPLEX", 24.0)
+    );
+    assert!(
+        value(&doubled, "rechallenge", "COMPLEX", 36.0)
+            > value(&plain, "rechallenge", "COMPLEX", 36.0)
+    );
+    let error = simulate(&package(), &second_dose(None), None, &threads(1))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("experiment rechallenge reports endpoint COMPLEX at 24")
+            && error.contains("give the intervention an order"),
+        "{error}"
+    );
+}

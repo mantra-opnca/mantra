@@ -1101,3 +1101,28 @@ fn a_dose_axis_needs_the_templates_own_amounts_and_keeps_a_failed_dose_as_a_slic
         DoseSliceState::Failed { reason } if reason.contains("kept no grid")
     ));
 }
+
+/// Issue #429: a dose axis keeps the grid comparator's grid at each dose, and an evaluation-only
+/// run has no search and so no comparator: the axis is refused by name rather than read as an
+/// empty grid.
+#[test]
+fn a_dose_axis_on_an_evaluation_only_run_is_refused_by_name() {
+    let (package, template) = load("oral");
+    let mut req = oral_request();
+    req.search.mode = SearchMode::EvaluateOnly {
+        designs: Vec::new(),
+    };
+    req.search.comparators.grid_points = 4;
+    req.search.comparators.retain_grid = true;
+    req.search.comparators.dose_axis = Some(DoseAxisSpec {
+        amounts: vec![50.0, 100.0],
+        unit: "mg".into(),
+    });
+    let error = run_experimental_design(&package, &template, &req, &RuntimePolicy::default())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("this design ran no grid comparator"),
+        "{error}"
+    );
+}

@@ -725,3 +725,86 @@ fn a_discrete_law_whose_support_starts_away_from_zero_is_enumerated() {
         assert!((table.mean() - (lower + upper) / 2.0).abs() < 1e-9);
     }
 }
+
+fn example_plan(name: &str) -> mantra_model::ExecutableModelPlan {
+    let path = format!(
+        "{}/../../examples/models/{name}/model.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    mantra_model::load_model_package(&std::fs::read(path).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+#[test]
+fn a_record_with_no_law_of_its_own_value_is_refused_by_name() {
+    // A Gaussian kind is closed form: no numeric law is built for it.
+    let gaussian = ResidualError::Additive { sigma_add: 0.5 };
+    assert_eq!(
+        ObservationLaw::new(&gaussian, 1.0, None).support(),
+        Err("a Gaussian error kind is closed form".to_string())
+    );
+    // A hidden-Markov record's law is the chain's, decoded over the path.
+    let hmm = example_plan("hmm-fev1");
+    assert_eq!(
+        ObservationLaw::new(hmm.endpoint_residual(0), 1.0, None).support(),
+        Err("a hidden-Markov likelihood has no per-record law (use `mantra decode`)".to_string())
+    );
+    // A time-to-event record is placed at its event time.
+    let tte = example_plan("joint-pk-tte-alectinib");
+    let index = (0..tte.endpoints.len())
+        .find(|&i| {
+            matches!(tte.endpoint_residual(i), ResidualError::Custom(c)
+                if c.family == LikelihoodFamily::TimeToEvent)
+        })
+        .expect("the joint model has a time-to-event endpoint");
+    assert_eq!(
+        ObservationLaw::new(tte.endpoint_residual(index), 1.0, None)
+            .with_time(Some(3.0))
+            .variance(),
+        Err(
+            "a time_to_event record is placed at its event time, so it has no law of a value at \
+             the record's time"
+                .to_string()
+        )
+    );
+}
+
+#[test]
+fn a_pit_needs_an_integer_and_a_quantile_a_level_inside_the_unit_interval() {
+    let mut document: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../fixtures/one_compartment_oral.model.json"
+    ))
+    .unwrap();
+    let science = &mut document["scientific_model"];
+    science["endpoints"][0]["likelihood"] = serde_json::json!({
+        "kind": "distribution", "family": "poisson",
+        "parameters": {"lambda": {"prediction": {"link": "identity"}}}
+    });
+    science["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|p| p["role"] != "residual");
+    let plan = mantra_model::load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let residual = plan.endpoint_residual(0).clone();
+    let law = ObservationLaw::new(&residual, 2.0, None);
+    assert_eq!(
+        law.pit_interval(1.5),
+        Err("observation 1.5 is not an integer".to_string())
+    );
+    for u in [0.0, 1.0, -0.2, f64::NAN] {
+        assert_eq!(
+            law.quantile(u),
+            Err(format!("quantile level {u} is outside (0, 1)"))
+        );
+    }
+    // P[Y <= 1] = e^-2 (1 + 2) for a Poisson(2): the median is 2, the 0.3 quantile is 1.
+    assert_eq!(law.quantile(0.5), Ok(2.0));
+    assert_eq!(law.quantile(0.3), Ok(1.0));
+}

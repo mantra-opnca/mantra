@@ -710,6 +710,98 @@ mod tests {
     }
 
     #[test]
+    fn goodness_of_fit_panels_endpoints_and_counts_what_it_cannot_draw() {
+        let mut report = report();
+        let total = report.residuals.len();
+        let half = total / 2;
+        for (i, record) in report.residuals.iter_mut().enumerate() {
+            let id = if i < half { "CP" } else { "PD" };
+            record.endpoint = Some(mantra_types::SemanticId(id.into()));
+        }
+        // One endpoint kept: only its records are drawn, and no facet is made.
+        let cp = goodness_of_fit(&report, PredictionKind::Pred, Some("CP"), false).unwrap();
+        assert_eq!(crate::flat(&cp).point_count(), half + 2);
+        assert!(cp.facet.is_none());
+        assert!(cp
+            .notes
+            .iter()
+            .any(|n| n == &format!("{half} observed records drawn")));
+        // Both endpoints: a free-scaled panel per endpoint, in the order the records meet them.
+        let both = goodness_of_fit(&report, PredictionKind::Pred, None, false).unwrap();
+        match both.facet.as_ref().unwrap() {
+            mantra_plot_spec::Facet::Wrap {
+                variables,
+                columns,
+                scales,
+                ..
+            } => {
+                assert_eq!(variables[0].column, "endpoint");
+                assert_eq!(variables[0].levels, ["CP", "PD"]);
+                assert_eq!(*columns, 2);
+                assert_eq!(*scales, mantra_plot_spec::FacetScales::Free);
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(both
+            .notes
+            .iter()
+            .any(|n| n == "one panel per endpoint, each on its own scales and in its own unit"));
+        // No IPRED anywhere: refused by name, with no CPRED explanation appended.
+        let mut no_ipred = report.clone();
+        no_ipred.residuals.iter_mut().for_each(|r| r.ipred = None);
+        assert_eq!(
+            goodness_of_fit(&no_ipred, PredictionKind::Ipred, None, false).unwrap_err(),
+            "the report holds no ipred for any observed record"
+        );
+        // A record with no observation and one with a negative prediction on log axes are
+        // counted, each by its own reason, never drawn.
+        report.residuals[0].observation = None;
+        report.residuals[1].pred = Some(-1.0);
+        let linear = goodness_of_fit(&report, PredictionKind::Pred, None, false).unwrap();
+        assert_eq!(crate::flat(&linear).point_count(), total - 1 + 2);
+        assert!(linear
+            .notes
+            .iter()
+            .any(|n| n == "1 observed records have no pred and are not drawn"));
+        assert!(!linear.notes.iter().any(|n| n.contains("non-positive")));
+        let log = goodness_of_fit(&report, PredictionKind::Pred, None, true).unwrap();
+        assert_eq!(crate::flat(&log).point_count(), total - 2 + 2);
+        assert!(log
+            .notes
+            .iter()
+            .any(|n| n
+                == "1 observed records with a non-positive coordinate are not drawn on log axes"));
+        assert!(log
+            .notes
+            .iter()
+            .any(|n| n == &format!("{} observed records drawn", total - 2)));
+    }
+
+    #[test]
+    fn residual_distributions_count_records_without_the_kind_and_refuse_an_empty_one() {
+        let mut report = report();
+        let error = residual_histogram(&report, ResidualKind::Npde, None).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "a histogram of no finite values has no range to bin"
+        );
+        report.residuals[0].cwres = None;
+        report.residuals[1].cwres = Some(f64::NAN);
+        let histogram = residual_histogram(&report, ResidualKind::Cwres, None).unwrap();
+        assert!(histogram
+            .notes
+            .iter()
+            .any(|n| n == "2 observed records have no cwres"));
+        assert_eq!(histogram.title, "CWRES distribution");
+        let qq = residual_qq(&report, ResidualKind::Cwres, None).unwrap();
+        assert!(qq
+            .notes
+            .iter()
+            .any(|n| n == "2 observed records have no cwres"));
+        assert_eq!(qq.notes.last().unwrap(), "observed records only");
+    }
+
+    #[test]
     fn a_report_s_observations_carry_both_predictions_for_one_subject() {
         let mut report = report();
         let subject = report.subjects[0].subject.0.clone();

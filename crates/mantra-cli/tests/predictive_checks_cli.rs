@@ -105,6 +105,23 @@ fn simulate(model: &str, events: &str, out: &Path, bundle: bool, extra: &[&str])
     target
 }
 
+/// The summary of the same check read from the same simulation written as a run bundle: equal to
+/// `summary` but for the bundle's id, which its sources name.
+fn same_check_from_a_bundle(summary: &Value, bundle: &str, args: &[&str]) {
+    let manifest = read(&Path::new(bundle).join("manifest.json"));
+    let from_bundle = ok(args);
+    assert_eq!(
+        from_bundle["sources"]["simulation_bundle"],
+        manifest["bundle_id"]
+    );
+    let mut without = from_bundle.clone();
+    without["sources"]
+        .as_object_mut()
+        .unwrap()
+        .remove("simulation_bundle");
+    assert_eq!(&without, summary);
+}
+
 fn notes(figure: &Value) -> Vec<String> {
     figure["notes"]
         .as_array()
@@ -352,6 +369,20 @@ fn an_event_time_check_draws_the_kaplan_meier_curve_of_the_records() {
         assert!(close(point["survival"].as_f64().unwrap(), survival));
         at_risk -= 1.0;
     }
+    let bundle = simulate(EVENT_MODEL, &events, &dir.join("sim.bundle"), true, &[]);
+    same_check_from_a_bundle(
+        &summary,
+        &bundle,
+        &[
+            "vpc",
+            EVENT_MODEL,
+            &events,
+            "--simulation",
+            &bundle,
+            "--request",
+            &request,
+        ],
+    );
     let out = dir.join("summary.json");
     write(&out, &summary);
     let figure = ok(&["plot", "vpc", &s(&out)]);
@@ -447,6 +478,27 @@ fn a_derived_metric_check_summarizes_each_subjects_metric_on_both_sides() {
         above["proportion"]["observed"].as_f64().unwrap(),
         held as f64 / observed.len() as f64
     ));
+
+    let bundle = simulate(
+        BASIC_MODEL,
+        BASIC_EVENTS,
+        &dir.join("sim.bundle"),
+        true,
+        &[],
+    );
+    same_check_from_a_bundle(
+        &summary,
+        &bundle,
+        &[
+            "vpc",
+            BASIC_MODEL,
+            BASIC_EVENTS,
+            "--simulation",
+            &bundle,
+            "--request",
+            &request,
+        ],
+    );
 
     let figure = ok(&["plot", "vpc", &s(&out), "--view", "above_2"]);
     let first = ok(&["plot", "vpc", &s(&out)]);
@@ -1628,4 +1680,264 @@ fn a_shared_chain_s_visit_is_counted_once() {
         .sum();
     assert!(records > visits.len());
     assert_eq!(counted as usize, visits.len());
+}
+
+const HMM: &str = "examples/models/hmm-fev1";
+
+/// A state-occupancy check of a simulation bundle names the bundle, is drawn as shares of visits
+/// with the decoded state as its panels, refuses a reference dataset and a continuous VPC's flags
+/// by name, and is no continuous summary to pair with.
+#[test]
+fn a_state_occupancy_check_of_a_bundle_is_written_drawn_and_refused_where_it_does_not_apply() {
+    let dir = scratch("occupancy-bundle");
+    let (model, events) = (format!("{HMM}/model.json"), format!("{HMM}/events.json"));
+    let request = format!("{HMM}/occupancy-request.json");
+    let output = mantra(&[
+        "simulate",
+        &model,
+        &events,
+        "--replicates",
+        "3",
+        "--seed",
+        "405",
+        "--bundle",
+        &s(&dir.join("sim.bundle")),
+    ]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let bundle = s(&dir.join("sim.bundle"));
+    let manifest = read(&dir.join("sim.bundle/manifest.json"));
+    let out = dir.join("occupancy.json");
+    ok(&[
+        "vpc",
+        &model,
+        &events,
+        "--simulation",
+        &bundle,
+        "--request",
+        &request,
+        "--output",
+        &s(&out),
+    ]);
+    let summary = read(&out);
+    assert_eq!(
+        summary["schema_version"],
+        "mantra.state-occupancy-vpc-summary/v1alpha1"
+    );
+    assert_eq!(
+        summary["sources"]["simulation_bundle"],
+        manifest["bundle_id"]
+    );
+    assert_eq!(summary["replicates"], 3);
+    let error = refused(&[
+        "vpc",
+        &model,
+        &events,
+        "--simulation",
+        &bundle,
+        "--request",
+        &request,
+        "--reference-events",
+        &events,
+    ]);
+    assert!(
+        error.contains("a reference dataset corrects a continuous VPC only"),
+        "{error}"
+    );
+
+    // Drawn: each decoded share is a row's observed value, the panels the chain's states.
+    let figure = ok(&["plot", "vpc", &s(&out), "--layout", "overlay"]);
+    assert_eq!(figure["analysis"], "state_occupancy_vpc");
+    assert_eq!(
+        figure["title"],
+        format!(
+            "State-occupancy VPC · {}",
+            summary["chain"].as_str().unwrap()
+        )
+    );
+    assert_eq!(figure["provenance"]["sources"][0]["kind"], "vpc_summary");
+    let mut shares = Vec::new();
+    for bin in summary["strata"][0]["bins"].as_array().unwrap() {
+        for share in bin["shares"].as_array().unwrap() {
+            shares.push(share["decoded"].clone());
+        }
+    }
+    let table = figure["tables"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["id"] == "proportions")
+        .unwrap();
+    let observed = table["columns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "observed")
+        .unwrap();
+    assert_eq!(observed["values"]["data"], Value::Array(shares));
+    let layer_names: Vec<&str> = figure["layers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| l["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(layer_names[0], "decoded, each replicate");
+    assert_eq!(layer_names[2], "decoded from the data");
+    for flag in [
+        &["--points"][..],
+        &["--censored-fraction"],
+        &["--unit", "L"],
+    ] {
+        let mut args = vec!["plot", "vpc", out.to_str().unwrap()];
+        args.extend_from_slice(flag);
+        let error = refused(&args);
+        assert!(
+            error.contains(
+                "--points, --censored-fraction and --unit draw a continuous VPC; this summary is \
+                 mantra.state-occupancy-vpc-summary/v1alpha1"
+            ),
+            "{flag:?}: {error}"
+        );
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// A check of a simulation whose replicates draw their parameters says so in its notes: from a
+/// qualified or an unqualified uncertainty report, or a posterior sample (thinned, of the sampled
+/// subjects); and a continuous summary is paired only with another continuous summary.
+#[test]
+fn a_check_names_where_its_replicates_take_their_parameters() {
+    let dir = scratch("parameters");
+    let (model, events) = (
+        format!("{FIT}/model/package.json"),
+        format!("{FIT}/events.json"),
+    );
+    let fitted = simulate(
+        &model,
+        &events,
+        &dir.join("fitted.json"),
+        false,
+        &["--fit", FIT],
+    );
+    let report = read(Path::new(&fitted));
+    let request = write(
+        &dir.join("request.json"),
+        &continuous_request("time", json!({"kind": "none"})),
+    );
+    let check = |simulation: &str| -> Value {
+        ok(&[
+            "vpc",
+            &model,
+            &events,
+            "--fit",
+            FIT,
+            "--simulation",
+            simulation,
+            "--request",
+            &request,
+        ])
+    };
+    let label = |summary: &Value| summary["notes"].as_array().unwrap().last().unwrap().clone();
+    // The fitted model's replicates wrapped as a simulation with parameter uncertainty, from a
+    // qualified report and from an unqualified one.
+    let wrapped = |qualified: bool| -> String {
+        write(
+            &dir.join(format!("uncertain-{qualified}.json")),
+            &json!({
+                "schema_version": "mantra.simulation-report-with-parameter-uncertainty/v1alpha2",
+                "source": {
+                    "report_schema_version": "mantra.parameter-uncertainty-report/v1alpha1",
+                    "provider": "geometry",
+                    "metric_operator": "full_observed_laplace_hessian",
+                    "draw_construction": "affine",
+                    "qualified": qualified,
+                    "accepted_unqualified": !qualified,
+                    "source_model_hash": report["model_hash"],
+                    "fitted_model_hash": report["model_hash"],
+                },
+                "consumed_draws": [],
+                "simulation": report,
+            }),
+        )
+    };
+    let fixed = check(&fitted);
+    assert_eq!(
+        label(&fixed),
+        "fixed-estimate check: every replicate simulates the fitted estimates"
+    );
+    let summary = check(&wrapped(true));
+    assert_eq!(
+        label(&summary),
+        "with parameter uncertainty: each replicate draws the parameters from a qualified uncertainty report"
+    );
+    let other = check(&wrapped(false));
+    assert_eq!(
+        label(&other),
+        "with parameter uncertainty from an unqualified uncertainty report, accepted by the simulation"
+    );
+    // The label is the only difference: the replicates are the same.
+    assert_eq!(summary["strata"], fixed["strata"]);
+    assert_eq!(other["strata"], fixed["strata"]);
+
+    let posterior = write(
+        &dir.join("posterior.json"),
+        &json!({
+            "schema_version": "mantra.posterior-predictive/v1alpha1",
+            "source": {
+                "objective": "BayesianJointContinuous",
+                "optimizer": "nuts",
+                "qualified": true,
+                "population_prior_digest": "0",
+                "draws_sha256": "0",
+                "draws_rows": 30,
+                "request": {"subjects": "sampled", "thin": 3},
+            },
+            "natural_parameters": [],
+            "replicate_draws": [],
+            "simulation": report,
+        }),
+    );
+    assert_eq!(
+        label(&check(&posterior)),
+        "posterior predictive check: each replicate simulates one draw of a qualified nuts sample \
+         (one in 3 retained draws of each chain), of the sampled subjects at their drawn effects"
+    );
+
+    // A pair is two continuous summaries, and takes no censored fraction.
+    let continuous = dir.join("continuous.json");
+    write(&continuous, &summary);
+    let occupancy = "validation/vpc/reports/summaries/occupancy_decoded_viterbi.json";
+    let error = refused(&[
+        "plot",
+        "vpc",
+        &s(&continuous),
+        "--against",
+        occupancy,
+        "--labels",
+        "a,b",
+    ]);
+    assert!(
+        error.contains(&format!(
+            "{occupancy} is not a continuous VPC summary (a matched pair is drawn for a continuous check)"
+        )),
+        "{error}"
+    );
+    let error = refused(&[
+        "plot",
+        "vpc",
+        &s(&continuous),
+        "--against",
+        &s(&continuous),
+        "--labels",
+        "a,b",
+        "--censored-fraction",
+    ]);
+    assert!(
+        error.contains("--against draws the check's percentiles; it takes no --censored-fraction"),
+        "{error}"
+    );
+    let _ = fs::remove_dir_all(&dir);
 }

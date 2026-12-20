@@ -515,3 +515,165 @@ fn issue_255_metrics_are_bitwise_invariant_across_thread_counts() {
     };
     assert_eq!(at(1), at(4));
 }
+
+/// The oral fixture with its endpoint's likelihood replaced and its residual parameters `residuals`.
+fn oral_with(likelihood: Value, residuals: Value) -> ExecutableModelPlan {
+    let mut document: Value = serde_json::from_slice(include_bytes!(
+        "../../../fixtures/one_compartment_oral.model.json"
+    ))
+    .unwrap();
+    let science = &mut document["scientific_model"];
+    science["endpoints"][0]["likelihood"] = likelihood;
+    let parameters = science["parameters"].as_array_mut().unwrap();
+    parameters.retain(|p| p["role"] != "residual");
+    parameters.extend(residuals.as_array().unwrap().iter().cloned());
+    load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+fn residual_parameter(id: &str, value: f64) -> Value {
+    json!({"id": id, "value": value, "unit": {"symbol": "1"}, "domain": "nonnegative",
+           "role": "residual"})
+}
+
+/// The standard normal CDF by the error function (not the engine's log-CDF).
+fn normal_cdf(z: f64) -> f64 {
+    0.5 * (1.0 + mantra_model::special::erf(z / std::f64::consts::SQRT_2))
+}
+
+fn probability_request(metrics: Value) -> DerivedMetricRequest {
+    request(json!({
+        "trajectory": {"kind": "sampled_prediction", "times": [1.0, 6.0, 12.0],
+                       "interpolation": "linear_trapezoid"},
+        "metrics": metrics
+    }))
+}
+
+#[test]
+fn log_normal_and_continuous_library_tails_are_their_closed_forms_and_a_law_without_one_is_refused()
+{
+    let (_, population, _) = oral();
+    let time = 6.0;
+    let prediction = conc(time);
+    // Log-normal: P[Y >= 2] = 1 - Phi((ln 2 - ln pred) / sigma_log); no mass at or below zero.
+    let log_normal = oral_with(
+        json!({"kind": "log_normal", "sigma_log": "SIGMA_LOG"}),
+        json!([residual_parameter("SIGMA_LOG", 0.3)]),
+    );
+    let report = run(
+        &log_normal,
+        &population,
+        &probability_request(json!([
+            {"id": "ge2", "kind": "probability_of_condition", "time": time,
+             "condition": {"comparison": "greater_than_or_equal", "threshold": 2.0}},
+            {"id": "negative", "kind": "probability_of_condition", "time": time,
+             "condition": {"comparison": "less_than", "threshold": -1.0}}
+        ])),
+    );
+    let ge2 = metric(&report, 0, "ge2").value.unwrap();
+    let expected = 1.0 - normal_cdf((math::ln(2.0) - math::ln(prediction)) / 0.3);
+    assert!((ge2 - expected).abs() < 1e-12, "{ge2} against {expected}");
+    assert!(ge2 > 0.05 && ge2 < 0.95, "{ge2}");
+    assert_eq!(metric(&report, 0, "negative").value, Some(0.0));
+
+    // A library normal's tail is its own left-censored CDF.
+    let normal = oral_with(
+        json!({"kind": "distribution", "family": "normal",
+               "parameters": {"mu": {"prediction": {"link": "identity"}},
+                              "sigma": {"residual": {"id": "SIGMA"}}}}),
+        json!([residual_parameter("SIGMA", 0.5)]),
+    );
+    let report = run(
+        &normal,
+        &population,
+        &probability_request(json!([
+            {"id": "lt2", "kind": "probability_of_condition", "time": time,
+             "condition": {"comparison": "less_than", "threshold": 2.0}},
+            {"id": "gt2", "kind": "probability_of_condition", "time": time,
+             "condition": {"comparison": "greater_than", "threshold": 2.0}}
+        ])),
+    );
+    let lt2 = metric(&report, 0, "lt2").value.unwrap();
+    let expected = normal_cdf((2.0 - prediction) / 0.5);
+    assert!((lt2 - expected).abs() < 1e-10, "{lt2} against {expected}");
+    assert!(lt2 > 0.05 && lt2 < 0.95, "{lt2}");
+    assert!((metric(&report, 0, "gt2").value.unwrap() - (1.0 - expected)).abs() < 1e-10);
+
+    let refused = |plan: &ExecutableModelPlan| {
+        compute_derived_metrics(
+            plan,
+            &population,
+            &probability_request(json!([
+                {"id": "p", "kind": "probability_of_condition", "time": time,
+                 "condition": {"comparison": "less_than", "threshold": 2.0}}
+            ])),
+            &RuntimePolicy::default(),
+            "hash",
+        )
+        .unwrap_err()
+        .to_string()
+    };
+    // A user-written Gaussian density with no left-censored contribution has no CDF to read.
+    let residual = json!({"op": "subtract", "left": {"op": "observation"},
+                          "right": {"op": "prediction"}});
+    let custom = oral_with(
+        json!({"kind": "custom", "parameters": ["SIGMA"],
+               "observed_nll": {"op": "add", "args": [
+                   {"op": "log", "arg": {"op": "fixed", "id": "SIGMA"}},
+                   {"op": "multiply", "args": [{"op": "constant", "value": 0.5},
+                       {"op": "divide",
+                        "numerator": {"op": "multiply", "args": [residual.clone(), residual]},
+                        "denominator": {"op": "multiply", "args": [
+                            {"op": "fixed", "id": "SIGMA"}, {"op": "fixed", "id": "SIGMA"}]}}]}]},
+               "fisher_weight": {"op": "divide", "numerator": {"op": "constant", "value": 1.0},
+                   "denominator": {"op": "multiply", "args": [
+                       {"op": "fixed", "id": "SIGMA"}, {"op": "fixed", "id": "SIGMA"}]}}}),
+        json!([residual_parameter("SIGMA", 0.5)]),
+    );
+    let error = refused(&custom);
+    assert!(
+        error.contains(
+            "probability_of_condition: this continuous likelihood declares no cumulative \
+             distribution function (no left-censored contribution)"
+        ),
+        "{error}"
+    );
+    // At the dose time the oral prediction is zero: a proportional error has no variance there,
+    // and a log-normal law no scale.
+    let at_dose = |plan: &ExecutableModelPlan| {
+        compute_derived_metrics(
+            plan,
+            &population,
+            &request(json!({
+                "trajectory": {"kind": "sampled_prediction", "times": [0.0, 6.0, 12.0],
+                               "interpolation": "linear_trapezoid", "event_side": "after"},
+                "metrics": [{"id": "p", "kind": "probability_of_condition", "time": 0.0,
+                             "condition": {"comparison": "less_than", "threshold": 2.0}}]
+            })),
+            &RuntimePolicy::default(),
+            "hash",
+        )
+        .unwrap_err()
+        .to_string()
+    };
+    let proportional = oral_with(
+        json!({"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}),
+        json!([residual_parameter("SIGMA_PROP", 0.1)]),
+    );
+    let error = at_dose(&proportional);
+    assert!(
+        error.contains(
+            "probability_of_condition: the residual variance is zero at this prediction, so the \
+             law has no density"
+        ),
+        "{error}"
+    );
+    let error = at_dose(&log_normal);
+    assert!(
+        error.contains("probability_of_condition: a log-normal law needs a positive prediction"),
+        "{error}"
+    );
+}

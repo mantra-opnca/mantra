@@ -259,3 +259,22 @@ fn an_attainment_condition_unit_is_checked_against_its_metric() {
         "{error}"
     );
 }
+
+/// With no event units an integral, a burden and a slope have no time unit to be computed in, so
+/// a declared target unit is not compared with one: the same unit the event units refuse passes.
+#[test]
+fn without_event_units_a_time_weighted_metric_has_no_unit_to_compare() {
+    for kind in [
+        json!({"kind": "integral"}),
+        json!({"kind": "excess_integral", "threshold": 1.0}),
+        json!({"kind": "slope_at_time", "time": 10.0, "side": "after"}),
+    ] {
+        let error = attempt_with(request(kind.clone(), "h"), true).unwrap_err();
+        assert!(
+            error.contains("declared `h` but the metric is computed in a unit"),
+            "{kind}: {error}"
+        );
+        attempt_with(request(kind.clone(), "h"), false)
+            .unwrap_or_else(|e| panic!("{kind}: no event units, yet refused: {e}"));
+    }
+}

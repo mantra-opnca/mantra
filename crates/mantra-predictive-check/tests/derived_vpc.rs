@@ -1527,3 +1527,97 @@ fn a_visit_above_its_limit_settles_a_condition_beyond_it() {
     assert!(strata[0].observed.indeterminate.is_empty());
     assert_eq!(strata[0].points[0].at_risk, 1);
 }
+
+/// A time-to-condition metric with interval detection cannot be an incidence event, and a
+/// composite score's id is declared once.
+#[test]
+fn an_interval_detected_condition_and_a_twice_declared_score_are_problems() {
+    let score = json!({
+        "schema_version": "mantra.score-definition/v1alpha1",
+        "id": "MINI", "unit": "{points}", "orientation": "higher_is_worse",
+        "items": [{"id": "ori", "endpoint": "ORI", "map": {"kind": "identity", "values": [0, 1]}}],
+        "nodes": [{"id": "t", "op": {"kind": "sum", "terms": [{"of": "ori"}]}}],
+        "output": "t",
+        "support": {"kind": "lattice", "lower": 0, "upper": 1, "step": 1}
+    });
+    let r = with(
+        request(
+            json!([{"endpoint": "CP", "interpolation": "linear_trapezoid", "metrics": [
+                {"id": "ttc", "kind": "time_to_condition", "origin": 0.0, "horizon": 24.0,
+                 "detection": "interval",
+                 "condition": {"comparison": "greater_than_or_equal", "threshold": 3.0}}]}]),
+            json!([{"kind": "incidence", "name": "i", "times": [1.0, 2.0],
+                    "event": {"name": "CP >= 3",
+                              "source": {"kind": "metric", "metric": "ttc"}}}]),
+        ),
+        |v| {
+            v["schema_version"] = json!("mantra.derived-metric-vpc-request/v1alpha2");
+            v["scores"] = json!([score.clone(), score]);
+        },
+    );
+    let problems = r.problems();
+    assert!(
+        problems.iter().any(|p| p.starts_with(
+            "views[0].event.source: `ttc` declares interval detection, which makes every event \
+             time interval-censored"
+        )),
+        "{problems:#?}"
+    );
+    assert!(
+        problems.contains(&"scores[1].id: `MINI` is declared twice".to_string()),
+        "{problems:#?}"
+    );
+}
+
+/// A series view of an endpoint's own values keeps a visit censored above its limit censored on
+/// both sides: counted in its bin, in the censored fraction, never as unknown.
+#[test]
+fn a_series_view_keeps_a_value_above_its_limit_censored_on_both_sides() {
+    let records = vec![
+        observed("U", 1, "CP", 1.0, 1.0),
+        censored("U", 2, "CP", 2.0, None, Some(6.0)),
+        observed("V", 3, "CP", 1.0, 1.0),
+        observed("V", 4, "CP", 2.0, 2.0),
+    ];
+    let request = request(
+        json!([{"endpoint": "CP", "interpolation": "linear_trapezoid", "metrics": [
+            {"id": "cmax", "kind": "maximum"}]}]),
+        json!([{"kind": "series", "name": "cp", "endpoint": "CP", "x": {"kind": "time"},
+                "binning": {"kind": "distinct_x", "maximum": 10}, "quantiles": [0.25],
+                "minimum_records": 1}]),
+    );
+    let summary = run(
+        &request,
+        &records,
+        &population(&["U", "V"]),
+        &BTreeMap::new(),
+        &replay(&records),
+    )
+    .unwrap();
+    let ViewSummary::Series {
+        summary: series, ..
+    } = view(&summary, "cp")
+    else {
+        panic!("not a series view");
+    };
+    let bins = &series.strata[0].bins;
+    assert_eq!(bins.len(), 2);
+    // x = 2: V's 2 and U's value above 6, on both sides.
+    let at_two = &bins[1];
+    assert_eq!(
+        (at_two.x, at_two.records, at_two.observed_censored),
+        (2.0, 2, 1)
+    );
+    assert_eq!(at_two.simulated_undefined, 0);
+    // Only a value below a limit counts in the simulated censored fraction.
+    let fraction = at_two.censored_fraction.as_ref().unwrap();
+    assert_eq!(fraction.simulated_median, 0.0);
+    // The value above 6 sits above V's 2, so the lower quartile reaches it; at x = 1 it is 1.
+    assert_eq!(
+        at_two.observed[0].undefined.as_deref(),
+        Some("falls among censored records")
+    );
+    assert_eq!(bins[0].observed[0].value, Some(1.0));
+    assert_eq!(bins[0].observed_censored, 0);
+    assert!(bins[0].censored_fraction.is_none());
+}

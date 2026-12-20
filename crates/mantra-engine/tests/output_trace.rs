@@ -3427,3 +3427,73 @@ fn a_declared_reaction_flux_matches_the_reversible_closed_form() {
     .to_string();
     assert!(error.contains("declares no reactions"), "{error}");
 }
+
+/// A zero-order elimination runs at `K0` while the compartment holds drug and stops when it is
+/// empty: 100 mg at 20 mg/h is gone at 5 h, so the flow is 20 at 2 h and exactly zero at 6 h.
+#[test]
+fn a_zero_order_elimination_flow_stops_when_the_compartment_is_empty() {
+    let events: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../fixtures/one_compartment_zero_order_elimination_multi_dose.events.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let request = times_request(
+        &[2.0, 6.0],
+        json!([
+            {"id": "amount", "source": {"kind": "state", "compartment": "central"}},
+            {"id": "elim", "source": {"kind": "component_flow",
+                "flow": {"flow": "elimination", "from": "central"}}}
+        ]),
+        typical(),
+    );
+    let report = run_on(
+        "fixtures/one_compartment_zero_order_elimination_multi_dose.model.json",
+        events,
+        &request,
+    )
+    .unwrap();
+    let subject = |row: usize| report.rows[row].subject.clone();
+    assert_eq!(subject(0), subject(1));
+    assert!((value(&report, 0, "amount") - 60.0).abs() < 1e-9);
+    assert_eq!(value(&report, 0, "elim"), 20.0);
+    assert_eq!(value(&report, 1, "amount"), 0.0);
+    assert_eq!(value(&report, 1, "elim"), 0.0);
+}
+
+/// A component with declared reactions answers a reaction by id or a net rate of one of its
+/// compartments, never a transfer or elimination inferred from its derivatives.
+#[test]
+fn a_reaction_component_refuses_inferred_flows_and_unknown_compartments() {
+    let events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "records": [iv_record(0.0, 0, 0, json!({"kind": "dose", "administration": "iv", "amount": 10.0}))]
+    });
+    let refused = |flow: serde_json::Value| {
+        let request = times_request(
+            &[1.0],
+            json!([{"id": "f", "source": {"kind": "component_flow", "flow": flow}}]),
+            typical(),
+        );
+        run_on(
+            "fixtures/reactions/reversible.model.json",
+            events.clone(),
+            &request,
+        )
+        .unwrap_err()
+        .to_string()
+    };
+    let error = refused(json!({"flow": "elimination", "from": "A"}));
+    assert!(
+        error.contains(
+            "a generic_ode component's flows are its declared reactions; ask for `reaction` by \
+             id or for `net_internal_rate` (a transfer is never inferred)"
+        ),
+        "{error}"
+    );
+    let error = refused(json!({"flow": "net_internal_rate", "compartment": "Z"}));
+    assert!(error.contains("not a compartment"), "{error}");
+}

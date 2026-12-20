@@ -198,3 +198,128 @@ fn non_positive_or_non_finite_settings_are_refused_by_name() {
         assert!(error.contains(field), "{field}: {error}");
     }
 }
+
+/// A protocol naming an equilibrated experiment the compile wrote no subject for keeps its place
+/// in the certificates with the reason, read at that experiment's own state start, never dropped.
+#[test]
+fn an_equilibrated_experiment_with_no_compiled_subject_is_certified_failing_by_name() {
+    let compiled =
+        mantra_qsp::compile(&package(), &protocol(200.0, json!([])), None, None).unwrap();
+    let mut other = serde_json::to_value(protocol(
+        150.0,
+        json!([{"time": 2.5, "action": {"kind": "state_start"}}]),
+    ))
+    .unwrap();
+    other["experiments"][0]["id"] = json!("elsewhere");
+    let other: QspProtocol = serde_json::from_value(other).unwrap();
+    let certificates = mantra_qsp::equilibrium::certificates(
+        &compiled,
+        &other,
+        mantra_model::GenericOdeSolverPolicy::default(),
+        1,
+    )
+    .unwrap();
+    assert_eq!(certificates.len(), 1);
+    let certificate = &certificates[0];
+    assert_eq!(certificate.experiment, "elsewhere");
+    assert_eq!(certificate.failure.as_deref(), Some("no subject"));
+    assert!(!certificate.passed);
+    assert_eq!(certificate.residual, None);
+    assert!(certificate.states.is_empty());
+    assert_eq!(certificate.duration, 150.0);
+    assert_eq!(certificate.time, 2.5);
+    assert_eq!(certificate.residual_tolerance, 1e-8);
+    assert_eq!(certificate.absolute_floor, 1e-9);
+}
+
+/// A run the solver cannot finish within its declared step budget is a failed certificate that
+/// carries the solver's own failure, never a residual read from a state it did not reach.
+#[test]
+fn a_run_the_solver_cannot_finish_is_certified_failing_with_its_reason() {
+    let mut policy = RuntimePolicy::default();
+    policy.generic_ode_solver.tolerances.step_budget = 1;
+    let trajectories =
+        mantra_qsp::trajectories::simulate(&package(), &protocol(200.0, json!([])), None, &policy)
+            .unwrap();
+    assert!(trajectories.experiments[0].failure.is_some());
+    let certificate = &trajectories.equilibria[0];
+    assert!(!certificate.passed);
+    assert_eq!(certificate.residual, None);
+    assert!(certificate.states.is_empty());
+    let failure = certificate.failure.as_deref().unwrap();
+    assert!(failure.contains("step"), "{failure}");
+}
+
+/// The analytical one-compartment fixture with its random effects removed, so a QSP protocol may
+/// equilibrate it: its states are the kernel's own compartments, not a `generic_ode`'s.
+fn analytical_package() -> ModelPackage {
+    let mut document: Value = serde_json::from_slice(
+        &std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let model = &mut document["scientific_model"];
+    model["random_effects"] = json!([]);
+    for (individual, fixed) in [("CL_i", "CL"), ("V_i", "V"), ("Ka_i", "Ka")] {
+        let parameter = model["individual_parameters"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|p| p["id"] == individual)
+            .unwrap();
+        parameter["expression"] = json!({"op": "fixed", "id": fixed});
+    }
+    document["capability_requirements"] =
+        json!(["pk.one_compartment", "route.extravascular_first_order"]);
+    load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+}
+
+#[test]
+fn an_analytical_kernel_is_certified_over_its_own_compartments() {
+    let protocol: QspProtocol = serde_json::from_value(json!({
+        "schema_version": "mantra.qsp-protocol/v1alpha1",
+        "id": "analytical-equilibrium",
+        "context_of_use": {"question": "Is an empty system at rest?", "intended_outputs": ["DV"]},
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "conditions": [{"id": "baseline", "values": {}}],
+        "experiments": [{
+            "id": "empty",
+            "condition": "baseline",
+            "split": "calibration",
+            "initial_state": {"policy": "equilibrated", "method": "integrate", "duration": 10.0,
+                              "residual_tolerance": 1e-8, "absolute_floor": 1e-9},
+            "interventions": [],
+            "outputs": [{"endpoint": "DV", "times": [1.0]}]
+        }]
+    }))
+    .unwrap();
+    let trajectories = mantra_qsp::trajectories::simulate(
+        &analytical_package(),
+        &protocol,
+        None,
+        &RuntimePolicy::default(),
+    )
+    .unwrap();
+    let certificate = &trajectories.equilibria[0];
+    assert_eq!(certificate.failure, None);
+    let states: Vec<&str> = certificate
+        .states
+        .iter()
+        .map(|s| s.state.as_str())
+        .collect();
+    assert_eq!(states, ["central", "depot"]);
+    // Nothing was given, so the system rests at zero and the certificate reads exactly that.
+    for state in &certificate.states {
+        assert_eq!(
+            (state.amount, state.rate, state.scaled_rate),
+            (0.0, 0.0, 0.0)
+        );
+    }
+    assert_eq!(certificate.residual, Some(0.0));
+    assert!(certificate.passed);
+}

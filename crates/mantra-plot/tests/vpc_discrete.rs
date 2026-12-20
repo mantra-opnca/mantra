@@ -5,9 +5,10 @@
 #[path = "support/predictive.rs"]
 mod predictive;
 
-use mantra_plot::vpc_discrete::{categorical_figure, survival_figure};
+use mantra_plot::vpc_discrete::{categorical_figure, state_occupancy_figure, survival_figure};
 use mantra_plot::{ColorScale, Facet, GroupLayout, Qualification};
 use mantra_predictive_check::categorical::CategoricalVpcSummary;
+use mantra_predictive_check::state_occupancy::StateOccupancyVpcSummary;
 use mantra_predictive_check::survival::SurvivalVpcSummary;
 use predictive::{geoms, has_note, json, layer_ids, load, numbers, renders, texts, typed};
 use serde_json::json;
@@ -369,4 +370,135 @@ fn an_unstratified_curve_with_no_event_runs_flat_to_its_last_time() {
         numbers(&figure, "observed", "survival"),
         [Some(1.0), Some(1.0)]
     );
+}
+
+/// Each decoded share of a state-occupancy summary in the order the figure writes them: stratum,
+/// then bin, then state.
+fn decoded_shares(summary: &serde_json::Value) -> Vec<Option<f64>> {
+    let mut out = Vec::new();
+    for stratum in summary["strata"].as_array().unwrap() {
+        for bin in stratum["bins"].as_array().unwrap() {
+            for share in bin["shares"].as_array().unwrap() {
+                out.push(share["decoded"].as_f64());
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn a_state_occupancy_check_is_drawn_as_shares_of_visits_with_both_sides_named() {
+    let raw = json("occupancy_decoded_viterbi.json");
+    let summary: StateOccupancyVpcSummary = typed(raw.clone());
+    let figure = state_occupancy_figure(&summary, GroupLayout::Panels);
+    renders(&figure);
+    assert_eq!(figure.title, "State-occupancy VPC · FEV1");
+    assert_eq!(figure.y.label(), "Share of visits in the state");
+    assert_eq!(figure.analysis.as_deref(), Some("state_occupancy_vpc"));
+    assert_eq!(
+        layer_ids(&figure),
+        ["interval", "median", "observed", "observed_points"]
+    );
+    let names: Vec<&str> = figure.layers.iter().map(|l| l.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "decoded, each replicate",
+            "decoded, each replicate",
+            "decoded from the data",
+            "decoded from the data"
+        ]
+    );
+    assert!(figure
+        .layers
+        .iter()
+        .all(|l| l.stat.transform == "state_occupancy_vpc"));
+    let interval = figure.layers[0].interval.as_ref().unwrap();
+    assert_eq!(
+        interval.description,
+        "90% interval of the share of visits over 100 replicates, their median dashed"
+    );
+    assert_eq!(interval.scale.as_deref(), Some("share of visits"));
+    assert_eq!(interval.qualification, Qualification::Qualified);
+    // A panel per state, labelled as the decoded state, never the chain's endpoint.
+    match figure.facet.as_ref().unwrap() {
+        Facet::Wrap { variables, .. } => {
+            assert_eq!(variables[0].column, "category");
+            assert_eq!(variables[0].label, "decoded state");
+            assert_eq!(variables[0].levels, ["remission", "exacerbation"]);
+        }
+        other => panic!("{other:?}"),
+    }
+    // Six bins of two states: each decoded share is its row's observed value, in order.
+    assert_eq!(figure.tables[0].rows(), 12);
+    assert_eq!(
+        numbers(&figure, "proportions", "observed"),
+        decoded_shares(&raw)
+    );
+    assert!(has_note(
+        &figure,
+        &format!(
+            "design assumptions: {}",
+            raw["request"]["design_assumptions"].as_str().unwrap()
+        )
+    ));
+    assert_eq!(
+        figure.provenance.objective.as_deref(),
+        Some("100 replicates, seed 405")
+    );
+    assert!(!has_note(&figure, "replicate subjects have no visits"));
+}
+
+#[test]
+fn drawn_paths_name_their_side_and_every_binning_and_failure_is_carried() {
+    let mut raw = json("occupancy_drawn_smoothed.json");
+    // An undefined decoded share is said as a share, never as an observed proportion.
+    raw["strata"][0]["bins"][2]["shares"][1]
+        .as_object_mut()
+        .unwrap()
+        .remove("decoded");
+    raw["failed_replicate_subjects"] = json!([
+        {"replicate": 3, "subject": "S07", "reason": "no visits survived the dropout"},
+        {"replicate": 9, "subject": "S12", "reason": "no visits survived the dropout"}
+    ]);
+    let summary: StateOccupancyVpcSummary = typed(raw.clone());
+    let figure = state_occupancy_figure(&summary, GroupLayout::Panels);
+    renders(&figure);
+    assert_eq!(figure.layers[0].name, "drawn, each replicate");
+    assert_eq!(figure.layers[2].name, "decoded from the data");
+    assert!(has_note(
+        &figure,
+        "decoded share undefined at 1 bin-categories (fewer than 5 records)"
+    ));
+    assert!(!has_note(&figure, "observed proportion"));
+    assert!(has_note(
+        &figure,
+        "2 replicate subjects have no visits in a replicate (first: replicate 3 subject S07, \
+         no visits survived the dropout)"
+    ));
+    let observed = numbers(&figure, "proportions", "observed");
+    assert_eq!(observed[2 * 2 + 1], None);
+    assert_eq!(observed.iter().filter(|v| v.is_none()).count(), 1);
+    // Declared edges, distinct x and a binless request are each read; the shares drawn are the
+    // summary's own whatever the request's binning.
+    for binning in [
+        json!({"kind": "edges", "edges": [0.0, 6.0, 12.0, 26.0], "closed": "left"}),
+        json!({"kind": "distinct_x", "maximum": 30}),
+        json!({
+            "kind": "binless",
+            "method": {"kind": "kernel_quantile", "bandwidth": {"kind": "silverman"}},
+            "grid_points": 20
+        }),
+    ] {
+        let mut edited = raw.clone();
+        edited["request"]["binning"] = binning.clone();
+        let summary: StateOccupancyVpcSummary = typed(edited);
+        let other = state_occupancy_figure(&summary, GroupLayout::Overlay);
+        assert_eq!(
+            numbers(&other, "proportions", "observed"),
+            observed,
+            "{binning}"
+        );
+        assert_eq!(other.layers[0].name, "drawn, each replicate");
+    }
 }

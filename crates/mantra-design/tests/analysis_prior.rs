@@ -795,3 +795,112 @@ fn a_hierarchical_shrinkage_prior_is_refused_by_the_criterion_and_the_map_fits()
     let error = run(r).unwrap_err();
     assert!(error.contains("no mode to report"), "{error}");
 }
+
+/// A replicate whose fit stops on its iteration budget has no local posterior: its covariance is
+/// not attempted, no runaway is read from an unconverged point, and its decision is
+/// `no_posterior` with the reason, in the denominator. The fits are given the realized times of a
+/// timing error wider than the horizon itself, each reflected back inside.
+#[test]
+fn an_unconverged_replicate_has_no_posterior_and_stays_in_every_denominator() {
+    let mut r = with_simulation(
+        request(first_order(), Some(proper_everywhere(chart_prior()))),
+        None,
+    );
+    r["simulation_estimation"]["replicates"] = json!(2);
+    r["simulation_estimation"]["max_iterations"] = json!(1);
+    r["simulation_estimation"]["timing"] = json!({"half_width": 100.0});
+    r["simulation_estimation"]["decision"] = coordinate_decision(0.05);
+    let report = run(r).unwrap();
+    let design = &report.simulation_estimation.as_ref().unwrap().designs[0];
+    assert_eq!(design.denominators.requested, 2);
+    assert_eq!(design.denominators.not_converged, 2);
+    assert_eq!(design.denominators.converged, 0);
+    for outcome in &design.replicates {
+        assert_eq!(outcome.status, ReplicateStatus::NotConverged, "{outcome:?}");
+        assert_eq!(outcome.covariance, CovarianceStatus::NotAttempted);
+        assert!(outcome.fit_se.is_none());
+        assert!(!outcome.boundary);
+        assert!(outcome.boundary_coordinates.is_empty());
+        let decision = outcome.decision.as_ref().unwrap();
+        assert_eq!(decision.action, DecisionAction::NoPosterior);
+        assert_eq!(
+            decision.message.as_deref(),
+            Some("the fit did not converge")
+        );
+    }
+    let counts = &design.decision.as_ref().unwrap().counts;
+    assert_eq!((counts.requested, counts.no_posterior), (2, 2));
+}
+
+/// A searched design's prior diagnostics are read at the baseline and at the selected design,
+/// each with and without the prior, and the selected one's criterion with the prior is the
+/// selected evaluation's own value.
+#[test]
+fn a_searched_design_reports_the_prior_at_the_baseline_and_the_selected_design() {
+    let mut r = request(first_order(), Some(chart_prior()));
+    r["search"]["mode"] = json!({"kind": "optimize"});
+    let report = run(r).unwrap();
+    let prior = report.analysis_prior.as_ref().unwrap();
+    let designs: Vec<&str> = prior.designs.iter().map(|d| d.design.as_str()).collect();
+    assert_eq!(designs, ["baseline", "selected"]);
+    let selected = &prior.designs[1];
+    assert_eq!(
+        selected.criterion_with_prior,
+        report.selected.as_ref().unwrap().value
+    );
+    assert_eq!(selected.subjects, 12);
+    // The prior adds precision, so the D-criterion with it is the larger.
+    assert!(selected.criterion_with_prior.unwrap() > selected.criterion_data_only.unwrap());
+}
+
+/// A replicate whose fit fails keeps its place: it is a `fit_error` with the fitter's message in
+/// every denominator, with no estimate and no covariance, and its decision is `no_posterior`
+/// with the same reason. (The runtime policy's solver step budget of zero is refused by every
+/// fit, which the analytical model's design information never reads.)
+#[test]
+fn a_replicate_whose_fit_fails_is_a_fit_error_in_every_denominator() {
+    let mut r = with_simulation(
+        request(first_order(), Some(proper_everywhere(chart_prior()))),
+        None,
+    );
+    r["simulation_estimation"]["replicates"] = json!(2);
+    r["simulation_estimation"]["decision"] = coordinate_decision(0.05);
+    let (package, template) = load();
+    let req: ExperimentalDesignRequest = serde_json::from_value(r).unwrap();
+    let mut policy = RuntimePolicy::default();
+    policy.generic_ode_solver.tolerances.step_budget = 0;
+    let report = run_experimental_design(&package, &template, &req, &policy).unwrap();
+    let design = &report.simulation_estimation.as_ref().unwrap().designs[0];
+    assert_eq!(
+        (
+            design.denominators.requested,
+            design.denominators.fit_errors
+        ),
+        (2, 2)
+    );
+    assert_eq!(design.denominators.converged, 0);
+    let reason = "generic_ode step_budget must be at least 1 step, got 0";
+    for outcome in &design.replicates {
+        assert_eq!(outcome.status, ReplicateStatus::FitError);
+        assert!(outcome.message.as_deref().unwrap().contains(reason));
+        assert!(outcome.estimates.is_none() && outcome.objective.is_none());
+        assert_eq!(outcome.covariance, CovarianceStatus::NotAttempted);
+        assert_eq!(outcome.iterations, 0);
+        let decision = outcome.decision.as_ref().unwrap();
+        assert_eq!(decision.action, DecisionAction::NoPosterior);
+        assert!(decision.message.as_deref().unwrap().contains(reason));
+        // The truth is the null value itself.
+        assert!((decision.truth_value - math::ln(4.0)).abs() < 1e-15);
+        assert!(!decision.truth_condition);
+    }
+    let summary = design.decision.as_ref().unwrap();
+    assert_eq!(
+        (summary.counts.requested, summary.counts.no_posterior),
+        (2, 2)
+    );
+    assert_eq!(summary.rates[0].name, "false_action_rate");
+    assert_eq!(
+        (summary.rates[0].successes, summary.rates[0].trials),
+        (0, 2)
+    );
+}

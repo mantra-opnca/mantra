@@ -493,3 +493,404 @@ fn a_simulation_is_scored_from_its_own_draws_with_its_expected_score_and_item_li
         "{error}"
     );
 }
+
+#[test]
+fn a_request_a_composite_target_cannot_carry_is_refused_before_any_evaluation() {
+    let (plan, population) = adas();
+    let refused =
+        |request: DerivedMetricRequest| run(&plan, &population, &request).unwrap_err().to_string();
+    let base = || {
+        request(
+            sampled(),
+            json!([]),
+            json!([{"id": "m", "kind": "value_at_time", "time": 1.0}]),
+        )
+    };
+    let mut unknown = base();
+    unknown.schema_version = "mantra.derived-metric-request/v9".into();
+    let error = refused(unknown);
+    assert!(
+        error.contains(
+            "unsupported derived-metric request schema version mantra.derived-metric-request/v9"
+        ),
+        "{error}"
+    );
+    let mut periodic = base();
+    periodic.regimen = Some(
+        serde_json::from_value(json!({
+            "cycle": [{"kind": "dose", "offset": 0.0, "administration": "extravascular",
+                       "amount": 1.0}],
+            "period": 1.0,
+            "burn_in": {"kind": "fixed_cycles", "count": 2}
+        }))
+        .unwrap(),
+    );
+    // The periodic layer reads one endpoint; a composite target names none.
+    assert_eq!(
+        periodic
+            .target
+            .endpoint("a periodic regimen")
+            .unwrap_err()
+            .to_string(),
+        mantra_types::MantraError::Unsupported(
+            "a periodic regimen is not defined for a composite-score target (`ADAS_REDUCED`): it \
+             reads one endpoint's trajectory"
+                .into()
+        )
+        .to_string()
+    );
+    let error = refused(periodic);
+    assert!(
+        error.contains(
+            "a periodic regimen is not defined for a composite-score target (`ADAS_REDUCED`): it \
+             certifies one endpoint's steady state"
+        ),
+        "{error}"
+    );
+    let with_target = |target: Value| {
+        let mut document = serde_json::to_value(base()).unwrap();
+        document["target"]
+            .as_object_mut()
+            .unwrap()
+            .extend(target.as_object().unwrap().clone());
+        serde_json::from_value::<DerivedMetricRequest>(document).unwrap()
+    };
+    let error = refused(with_target(json!({"monte_carlo": {"draws": 0, "seed": 1}})));
+    assert!(
+        error.contains("a composite target's monte_carlo needs at least one draw"),
+        "{error}"
+    );
+    let error = refused(with_target(json!({"enumeration_limit": 0})));
+    assert!(
+        error.contains("a composite target's enumeration_limit must be at least one"),
+        "{error}"
+    );
+    let error = refused(request(sampled(), json!([]), json!([])));
+    assert!(
+        error.contains("a derived-metric request needs at least one metric"),
+        "{error}"
+    );
+    // Reporting limits are declared on one endpoint's values, not on a score's categories.
+    let error = refused(request(
+        json!({"kind": "observed_outcome", "times": TIMES, "interpolation": "linear_trapezoid",
+               "noise_draws": 2, "seed": 1, "censoring": {"lloq": 1.0, "policy": "keep_value"}}),
+        json!([]),
+        json!([{"id": "m", "kind": "value_at_time", "time": 1.0}]),
+    ));
+    assert!(
+        error.contains(
+            "composite score `ADAS_REDUCED`: reporting-limit censoring of an observed_outcome is \
+             declared on one endpoint's values; a score's items are scored by category"
+        ),
+        "{error}"
+    );
+    // No decision gradient is propagated through a score's law.
+    let seeded = plan.with_decision_seeds(mantra_model::DecisionSeedLayout {
+        dimension: 1,
+        fields: Default::default(),
+        regimen: None,
+    });
+    let error = run(&seeded, &population, &base()).unwrap_err().to_string();
+    assert!(
+        error.contains("decision sensitivities of a composite score are not built"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_decreasing_responder_reads_the_law_of_the_baseline_minus_the_follow_up() {
+    let (plan, population) = adas();
+    let definition: ScoreDefinition = serde_json::from_value(score()).unwrap();
+    let report = run(
+        &plan,
+        &population,
+        &request(
+            sampled(),
+            json!([{"id": "drop", "transform": {"kind": "absolute_change_from_reference",
+                "reference": {"kind": "trajectory_value", "time": 0.0}, "direction": "decrease"}},
+                {"id": "avg", "transform": {"kind": "relative_change_from_reference",
+                "reference": {"kind": "trajectory_value", "time": 0.0}, "direction": "increase"}}]),
+            json!([
+                {"id": "improved", "kind": "probability_of_condition", "time": 1.0,
+                 "condition": {"series": "drop", "comparison": "greater_than_or_equal",
+                               "threshold": 1.0}},
+                {"id": "relative", "series": "avg", "kind": "series_values", "times": TIMES}
+            ]),
+        ),
+    )
+    .unwrap();
+    let predictions = predictions(&plan, &population);
+    let law = |k: usize| {
+        reference_score_law(
+            &definition,
+            &oracle_items(&plan, &definition, &predictions, k),
+        )
+    };
+    let oracle: f64 = reference_difference(&law(0), &law(2))
+        .iter()
+        .filter(|(v, _)| *v >= 1.0 - 1e-9)
+        .map(|(_, p)| p)
+        .sum();
+    let improved = scalar(&report, "improved");
+    assert!(
+        (improved - oracle).abs() < 1e-13,
+        "{improved} against {oracle}"
+    );
+    // Not the increasing change's tail.
+    let worsened: f64 = reference_difference(&law(2), &law(0))
+        .iter()
+        .filter(|(v, _)| *v >= 1.0 - 1e-9)
+        .map(|(_, p)| p)
+        .sum();
+    assert!((improved - worsened).abs() > 1e-3, "{improved} {worsened}");
+    // A relative change of the expected score is a series of expectations, read as such.
+    let mean = |law: &[(f64, f64)]| law.iter().map(|(v, p)| v * p).sum::<f64>();
+    let relative = series(&report, "relative");
+    assert!((relative[2] - (mean(&law(2)) - mean(&law(0))) / mean(&law(0))).abs() < 1e-12);
+}
+
+/// The score with an item interaction: not affine, 256 joint outcomes.
+fn nonlinear_score() -> Value {
+    let mut score = score();
+    score["nodes"] = json!([
+        {"id": "interaction", "op": {"kind": "product", "factors": ["ori", "lng"]}},
+        {"id": "total", "op": {"kind": "sum", "terms": [
+            {"of": "interaction"}, {"of": "nam"}, {"of": "cmd"}, {"of": "prx"}, {"of": "wfd"}]}}
+    ]);
+    score["support"] = json!({"kind": "lattice", "lower": 0, "upper": 13, "step": 1});
+    score
+}
+
+#[test]
+fn a_declared_monte_carlo_score_law_is_named_in_every_metric_it_reaches() {
+    let (plan, population) = adas();
+    let metrics = json!([
+        {"id": "at_one", "kind": "value_at_time", "time": 1.0},
+        {"id": "high", "kind": "probability_of_condition", "time": 1.0,
+         "condition": {"comparison": "greater_than_or_equal", "threshold": 5.0}}
+    ]);
+    let with_target = |target: Value| {
+        let mut document =
+            serde_json::to_value(request(sampled(), json!([]), metrics.clone())).unwrap();
+        document["target"] = target;
+        serde_json::from_value::<DerivedMetricRequest>(document).unwrap()
+    };
+    let exact = run(
+        &plan,
+        &population,
+        &with_target(json!({"composite": nonlinear_score()})),
+    )
+    .unwrap();
+    let draws = 4000;
+    let estimated = run(
+        &plan,
+        &population,
+        &with_target(
+            json!({"composite": nonlinear_score(), "enumeration_limit": 10,
+                            "monte_carlo": {"draws": draws, "seed": 4229}}),
+        ),
+    )
+    .unwrap();
+    let metric = |report: &DerivedMetricReport, id: &str| {
+        report.results[0]
+            .metrics
+            .iter()
+            .find(|m| m.id == id)
+            .unwrap()
+            .clone()
+    };
+    for id in ["at_one", "high"] {
+        let reason = &metric(&estimated, id).certificate.termination_reason;
+        assert!(reason.ends_with(":monte_carlo_score_law"), "{id}: {reason}");
+        assert!(!metric(&exact, id)
+            .certificate
+            .termination_reason
+            .contains("monte_carlo"));
+    }
+    match &metric(&estimated, "high").output {
+        Some(MetricOutput::Scalar { basis, .. }) => {
+            assert_eq!(basis.as_deref(), Some("monte_carlo_score_law"))
+        }
+        other => panic!("{other:?}"),
+    }
+    // The estimate is of the same law: within Monte Carlo error of the exact expectation (the
+    // score spans 13 points, so its standard deviation is at most 6.5), and not equal to it.
+    let (e, m) = (scalar(&exact, "at_one"), scalar(&estimated, "at_one"));
+    assert!((e - m).abs() < 4.0 * 6.5 / (draws as f64).sqrt(), "{e} {m}");
+    assert_ne!(e, m);
+    // Without a declared estimator the score is refused past the limit.
+    let error = run(
+        &plan,
+        &population,
+        &with_target(json!({"composite": nonlinear_score(), "enumeration_limit": 10})),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("has 256 joint item outcomes, past the enumeration limit of 10"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_simulation_score_keeps_failures_proration_and_a_declared_refusal_of_its_expectation() {
+    use mantra_engine::composite_score::{score_simulation, ScoreBudget, UnscoredSubject};
+    use mantra_engine::simulate::{SimulationConfig, SimulationErrorKind, SimulationFailure};
+    use mantra_model::score_definition::{AssessmentStatus, ItemState};
+    let (plan, population) = adas();
+    let mut document = score();
+    document["incomplete"] = json!({"kind": "prorate", "minimum_answered": 5});
+    let prorating = serde_json::from_value::<ScoreDefinition>(document)
+        .unwrap()
+        .compile(&plan)
+        .unwrap();
+    let mut report = mantra_engine::simulate_population_stochastic(
+        &plan,
+        &population,
+        &SimulationConfig {
+            seed: 4222,
+            replicates: 1,
+            ..SimulationConfig::default()
+        },
+        &RuntimePolicy::default(),
+        "hash",
+    )
+    .unwrap();
+    // A posterior predictive simulation's replicates are not drawn at the plan's parameters.
+    let refused = score_simulation(
+        &plan,
+        &prorating,
+        &report,
+        ScoreBudget::default(),
+        Some("posterior predictive replicates"),
+    )
+    .unwrap();
+    assert_eq!(
+        refused.expected_unavailable.as_deref(),
+        Some("posterior predictive replicates")
+    );
+    assert!(!refused.assessments.is_empty());
+    assert!(refused.assessments.iter().all(|a| a.expected.is_none()));
+    assert_eq!(refused.counts.complete, refused.assessments.len());
+
+    // One item missing at one assessment is prorated; one item record gone from another leaves
+    // it non-evaluable, with no expected score (the item has no prediction there).
+    let lng = |time: f64| {
+        report
+            .records
+            .iter()
+            .position(|r| {
+                r.subject.0 == "s01" && r.time == time && r.endpoint.as_ref().unwrap().0 == "LNG"
+            })
+            .unwrap()
+    };
+    let (missing, gone) = (lng(1.0), lng(2.0));
+    report.records[missing].record_state = mantra_engine::PredictionRecordState::Missing;
+    report.records.remove(gone);
+    report.failures.push(SimulationFailure {
+        replicate: 0,
+        subject: mantra_types::SubjectId("s99".into()),
+        error_kind: SimulationErrorKind::PredictionFailed,
+        message: "the solver stopped".into(),
+        eta: None,
+    });
+    let scored =
+        score_simulation(&plan, &prorating, &report, ScoreBudget::default(), None).unwrap();
+    assert_eq!(scored.expected_unavailable, None);
+    assert_eq!(scored.counts.prorated, 2);
+    assert_eq!(scored.counts.non_evaluable, 0);
+    let at = |time: f64| {
+        scored
+            .assessments
+            .iter()
+            .find(|a| a.subject == "s01" && a.time == time)
+            .unwrap()
+    };
+    assert_eq!(at(1.0).status, AssessmentStatus::Prorated);
+    assert_eq!(at(1.0).items[4].state, Some(ItemState::Missing));
+    assert!(at(1.0).expected.is_some());
+    assert_eq!(at(2.0).status, AssessmentStatus::Prorated);
+    assert_eq!(at(2.0).items[4].state, Some(ItemState::Absent));
+    assert_eq!(at(2.0).items[4].source_row, None);
+    assert_eq!(at(2.0).expected, None);
+    assert!(at(0.0).expected.is_some());
+    assert_eq!(
+        scored.failures,
+        vec![UnscoredSubject {
+            replicate: 0,
+            subject: "s99".into(),
+            reason: "the solver stopped".into(),
+        }]
+    );
+}
+
+#[test]
+fn observed_assessments_are_scored_from_the_recorded_items_alone() {
+    use mantra_engine::composite_score::score_events;
+    use mantra_model::score_definition::AssessmentStatus;
+    let dir = example("irt-adas-cog-reduced");
+    let plan = load_model_package(&std::fs::read(format!("{dir}/model.json")).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let mut events: Value =
+        serde_json::from_slice(&std::fs::read(format!("{dir}/events.json")).unwrap()).unwrap();
+    let records = events["records"].as_array_mut().unwrap();
+    // s02 keeps no ORI or NAM record: it has no assessment of a score of those two.
+    records.retain(|r| {
+        r["subject"] == "s01"
+            || (r["subject"] == "s02" && r["endpoint"] != "ORI" && r["endpoint"] != "NAM")
+    });
+    let expected: Vec<(f64, f64)> = [0.0, 1.0, 2.0, 3.0]
+        .iter()
+        .map(|t| {
+            let value = |endpoint: &str| {
+                records
+                    .iter()
+                    .find(|r| r["endpoint"] == endpoint && r["time"].as_f64() == Some(*t))
+                    .unwrap()["value"]
+                    .as_f64()
+                    .unwrap()
+            };
+            (*t, value("ORI") + value("NAM"))
+        })
+        .collect();
+    let population = compile_event_document(
+        &load_event_document(&serde_json::to_vec(&events).unwrap())
+            .unwrap()
+            .document,
+    )
+    .unwrap();
+    let mut document = score();
+    document["items"] = json!([
+        {"id": "ori", "endpoint": "ORI", "map": {"kind": "identity", "values": [0, 1]}},
+        {"id": "nam", "endpoint": "NAM", "map": {"kind": "identity", "values": [0, 1]}}
+    ]);
+    document["nodes"] = json!([{"id": "total", "op": {"kind": "sum", "terms": [
+        {"of": "ori"}, {"of": "nam"}]}}]);
+    document["support"] = json!({"kind": "lattice", "lower": 0, "upper": 2, "step": 1});
+    let score = serde_json::from_value::<ScoreDefinition>(document)
+        .unwrap()
+        .compile(&plan)
+        .unwrap();
+    let report = score_events(&plan, &score, &population, "adas", "digest").unwrap();
+    assert_eq!(report.source, "events");
+    assert_eq!(report.model_id.0, "adas");
+    assert_eq!(report.counts.complete, 4);
+    let got: Vec<(f64, f64)> = report
+        .assessments
+        .iter()
+        .map(|a| {
+            assert_eq!(a.subject, "s01");
+            assert_eq!(a.status, AssessmentStatus::Complete);
+            assert_eq!(a.expected, None);
+            (a.time, a.value.unwrap())
+        })
+        .collect();
+    assert_eq!(got, expected);
+    assert!(report
+        .expected_unavailable
+        .unwrap()
+        .starts_with("observed assessments"));
+}

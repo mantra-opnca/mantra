@@ -610,3 +610,392 @@ fn log_ratio(a: f64, b: f64) -> Result<f64> {
         )))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_model::ModelPackage;
+    use serde_json::{json, Value};
+
+    fn fixture(path: &str) -> String {
+        std::fs::read_to_string(format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+    }
+
+    /// The #49 oral combined-error model and its template subject, dosed 100 mg at time zero.
+    fn load() -> (ExecutableModelPlan, CanonicalEventDocument) {
+        let package: ModelPackage = serde_json::from_str(&fixture(
+            "validation/design_criteria/fixtures/oral_combined.model.json",
+        ))
+        .unwrap();
+        let template = serde_json::from_str(&fixture(
+            "validation/design_criteria/fixtures/oral_four.events.json",
+        ))
+        .unwrap();
+        (package.compile().unwrap(), template)
+    }
+
+    /// The template with a second subject, `subject-2`, on the same samples at half the dose.
+    fn two_subjects(template: &CanonicalEventDocument) -> CanonicalEventDocument {
+        let mut value = serde_json::to_value(template).unwrap();
+        let records = value["records"].as_array().unwrap().clone();
+        let rows = records.len();
+        for (k, record) in records.into_iter().enumerate() {
+            let mut record = record;
+            record["subject"] = json!("subject-2");
+            record["source_row"] = json!(rows + k);
+            if record["kind"] == "dose" {
+                record["amount"] = json!(50.0);
+            }
+            value["records"].as_array_mut().unwrap().push(record);
+        }
+        serde_json::from_value(value).unwrap()
+    }
+
+    fn spec(target: Value) -> PosteriorDecisionSpec {
+        serde_json::from_value(json!({"id": "d", "target": target, "null_value": 0.0,
+                                      "margin": 0.1, "probability": 0.5, "draws": 100}))
+        .unwrap()
+    }
+
+    fn auc_request(population: Value) -> Value {
+        json!({"schema_version": "mantra.derived-metric-request/v1alpha1",
+               "target": {"endpoint": "DV"},
+               "trajectory": {"kind": "continuous_prediction",
+                              "window": {"start": 0.0, "end": 24.0},
+                              "event_side": "after", "end_event_side": "before"},
+               "metrics": [{"id": "auc", "kind": "integral"}],
+               "population": population})
+    }
+
+    fn refusal(
+        spec: &PosteriorDecisionSpec,
+        truth: &ExecutableModelPlan,
+        template: &CanonicalEventDocument,
+    ) -> String {
+        match ResolvedDecision::resolve(spec, truth, template) {
+            Ok(_) => panic!("resolved, where a refusal was expected"),
+            Err(e) => e.to_string(),
+        }
+    }
+
+    #[test]
+    fn a_malformed_declaration_or_unreadable_target_is_refused_by_name() {
+        let (truth, template) = load();
+        let mut unnamed = spec(json!({"kind": "coordinate", "label": "log_CL"}));
+        unnamed.id.clear();
+        assert!(refusal(&unnamed, &truth, &template).contains("a decision needs an id"));
+
+        let unequal = spec(json!({"kind": "parameter_contrast", "parameter": "CL_i",
+                                  "profile": {"WT": 50.0}, "reference": {"AGE": 40.0}}));
+        assert!(refusal(&unequal, &truth, &template)
+            .contains("profile and reference must declare the same covariates, at least one"));
+        let empty = spec(json!({"kind": "parameter_contrast", "parameter": "CL_i",
+                                "profile": {}, "reference": {}}));
+        assert!(refusal(&empty, &truth, &template).contains("at least one"));
+
+        let unknown = spec(json!({"kind": "parameter_contrast", "parameter": "NOPE",
+                                  "profile": {"WT": 50.0}, "reference": {"WT": 70.0}}));
+        let said = refusal(&unknown, &truth, &template);
+        assert!(
+            said.contains("decision d: the target cannot be read at the truth")
+                && said.contains("NOPE is not an individual parameter of the model"),
+            "{said}"
+        );
+
+        let drawn = spec(json!({"kind": "metric_contrast",
+            "request": auc_request(json!({"kind": "population", "draws": 10})),
+            "metric": "auc", "subject": "subject-1", "reference_subject": "subject-1"}));
+        assert!(refusal(&drawn, &truth, &template)
+            .contains("its request's population must be `typical`"));
+
+        let stranger = spec(json!({"kind": "metric_contrast",
+            "request": auc_request(json!({"kind": "typical"})),
+            "metric": "auc", "subject": "subject-1", "reference_subject": "subject-9"}));
+        assert!(refusal(&stranger, &truth, &template)
+            .contains("the decision's subject subject-9 is not a template subject"));
+    }
+
+    #[test]
+    fn a_contrast_on_a_covariate_no_template_subject_declares_is_reported_as_extrapolated() {
+        let (truth, template) = load();
+        let declared = spec(json!({"kind": "parameter_contrast", "parameter": "CL_i",
+                                   "profile": {"WT": 50.0}, "reference": {"WT": 70.0}}));
+        let resolved = ResolvedDecision::resolve(&declared, &truth, &template).unwrap();
+        assert_eq!(
+            resolved.extrapolated,
+            [
+                "profile WT = 50 (no template subject declares WT)",
+                "reference WT = 70 (no template subject declares WT)"
+            ]
+        );
+        // CL_i does not read WT, so the contrast is exactly zero.
+        assert_eq!(
+            resolved
+                .value(&truth, &truth.free_fixed_coordinates())
+                .unwrap(),
+            0.0
+        );
+    }
+
+    /// The typical AUC of a linear model is proportional to the dose: the contrast of a subject
+    /// dosed 100 mg against one dosed 50 mg is `ln 2` at any fixed effects.
+    #[test]
+    fn a_metric_contrast_reads_each_typical_subjects_metric() {
+        let (truth, template) = load();
+        let template = two_subjects(&template);
+        let declared = spec(json!({"kind": "metric_contrast",
+            "request": auc_request(json!({"kind": "typical"})),
+            "metric": "auc", "subject": "subject-1", "reference_subject": "subject-2"}));
+        let resolved = ResolvedDecision::resolve(&declared, &truth, &template).unwrap();
+        assert_eq!(
+            resolved.description,
+            "ln(auc(subject-1) / auc(subject-2)), typical"
+        );
+        let mut fixed = truth.free_fixed_coordinates();
+        fixed[0] += 0.3;
+        let value = resolved.value(&truth, &fixed).unwrap();
+        assert!((value - std::f64::consts::LN_2).abs() < 1e-9, "{value}");
+    }
+
+    #[test]
+    fn a_non_finite_target_and_a_non_positive_ratio_fail_by_name() {
+        let (truth, template) = load();
+        let resolved = ResolvedDecision::resolve(
+            &spec(json!({"kind": "coordinate", "label": "log_CL"})),
+            &truth,
+            &template,
+        )
+        .unwrap();
+        let mut fixed = truth.free_fixed_coordinates();
+        fixed[0] = f64::NAN;
+        let said = resolved.value(&truth, &fixed).unwrap_err().to_string();
+        assert!(said.contains("the target is not finite (NaN)"), "{said}");
+        let said = log_ratio(-1.0, 2.0).unwrap_err().to_string();
+        assert!(
+            said.contains("a log ratio needs two positive values, got -1 and 2"),
+            "{said}"
+        );
+    }
+
+    #[test]
+    fn a_replicate_with_no_factorable_local_posterior_is_no_posterior_with_its_reason() {
+        let (truth, template) = load();
+        let resolved = ResolvedDecision::resolve(
+            &spec(json!({"kind": "coordinate", "label": "log_CL"})),
+            &truth,
+            &template,
+        )
+        .unwrap();
+        let truth_value = mantra_types::math::ln(4.0);
+        let unfit = resolved.decide(
+            &truth,
+            Err("the fit did not converge".into()),
+            &truth,
+            1,
+            None,
+            0,
+        );
+        assert_eq!(unfit.action, DecisionAction::NoPosterior);
+        assert_eq!(unfit.message.as_deref(), Some("the fit did not converge"));
+        assert_eq!(unfit.probability_lower, None);
+        assert_eq!(unfit.monte_carlo_se, None);
+        assert!((unfit.truth_value - truth_value).abs() < 1e-15);
+        assert!(unfit.truth_condition);
+
+        let n = truth.free_fixed_coordinates().len();
+        let negative: Vec<Vec<f64>> = (0..n)
+            .map(|i| (0..n).map(|j| if i == j { -1.0 } else { 0.0 }).collect())
+            .collect();
+        let unfactored = resolved.decide(&truth, Ok(&negative), &truth, 1, None, 0);
+        assert_eq!(unfactored.action, DecisionAction::NoPosterior);
+        assert!(unfactored
+            .message
+            .as_deref()
+            .unwrap()
+            .starts_with("the local posterior covariance does not factor: "));
+    }
+
+    /// A real `metropolis-gibbs` sample of the oral model (`fixtures/postre/export_sample`), with
+    /// its draws read back from its artifact.
+    fn sample() -> mantra_fit::posterior_sampling::PosteriorSampleResult {
+        let stage: Value =
+            serde_json::from_str(&fixture("fixtures/postre/export_sample/stage-result.json"))
+                .unwrap();
+        let mut sample: mantra_fit::posterior_sampling::PosteriorSampleResult =
+            serde_json::from_value(stage["payload"]["result"].clone()).unwrap();
+        let draws = fixture("fixtures/postre/export_sample/posterior-draws.ndjson")
+            .lines()
+            .skip(1)
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        sample.draws = Some(draws);
+        sample
+    }
+
+    #[test]
+    fn a_sample_is_read_only_when_qualified_complete_and_carrying_draws() {
+        let (truth, template) = load();
+        let resolved = ResolvedDecision::resolve(
+            &spec(json!({"kind": "coordinate", "label": "log_CL"})),
+            &truth,
+            &template,
+        )
+        .unwrap();
+        let said = |d: ReplicateDecision| {
+            assert_eq!(d.action, DecisionAction::NoPosterior);
+            assert_eq!(d.probability_lower, None);
+            d.message.unwrap()
+        };
+        assert_eq!(
+            said(resolved.decide_from_sample(&truth, Err("sampler failed".into()), &truth)),
+            "sampler failed"
+        );
+        let mut qualified = sample();
+        qualified.qualification.qualified = true;
+        let mut bare = qualified.clone();
+        bare.draws = None;
+        assert_eq!(
+            said(resolved.decide_from_sample(&truth, Ok(&bare), &truth)),
+            "the posterior sample carries no draws"
+        );
+        let mut renamed = qualified.clone();
+        let k = renamed
+            .parameters
+            .iter()
+            .position(|p| p == "log_CL")
+            .unwrap();
+        renamed.parameters[k] = "log_CLEARANCE".into();
+        assert_eq!(
+            said(resolved.decide_from_sample(&truth, Ok(&renamed), &truth)),
+            "the sample does not carry every fixed-effect coordinate"
+        );
+    }
+
+    /// A draw whose target cannot be evaluated is an unknown that widens the probability's
+    /// interval by its share; with every other draw far inside the margin the replicate does not
+    /// act.
+    #[test]
+    fn a_failed_draw_is_an_unknown_and_a_sample_inside_the_margin_does_not_act() {
+        let (truth, template) = load();
+        let mut declared = spec(json!({"kind": "coordinate", "label": "log_CL"}));
+        declared.null_value = mantra_types::math::ln(4.0);
+        declared.margin = 10.0;
+        let resolved = ResolvedDecision::resolve(&declared, &truth, &template).unwrap();
+        let mut sample = sample();
+        sample.qualification.qualified = true;
+        let k = sample
+            .parameters
+            .iter()
+            .position(|p| p == "log_CL")
+            .unwrap();
+        let draws = sample.draws.as_mut().unwrap();
+        let n = draws.len();
+        draws[3].population[k] = f64::NAN;
+        let d = resolved.decide_from_sample(&truth, Ok(&sample), &truth);
+        assert_eq!(d.action, DecisionAction::NoAct);
+        assert_eq!(d.failed_draws, 1);
+        assert_eq!(d.probability_lower, Some(0.0));
+        assert_eq!(d.probability_upper, Some(1.0 / n as f64));
+        assert_eq!(
+            d.message.as_deref(),
+            Some("1 draws' target could not be evaluated and are unknowns")
+        );
+        assert!(!d.truth_condition);
+    }
+
+    /// A local-Gaussian draw whose target cannot be evaluated (here `CL_i` overflows at a draw
+    /// hundreds of nats out, so its ratio is `inf / inf`) is an unknown: the probability is the
+    /// interval it leaves, never a share of the draws that evaluated.
+    #[test]
+    fn a_local_gaussian_draw_whose_target_fails_is_an_unknown() {
+        let (truth, template) = load();
+        let resolved = ResolvedDecision::resolve(
+            &spec(json!({"kind": "parameter_contrast", "parameter": "CL_i",
+                         "profile": {"WT": 50.0}, "reference": {"WT": 70.0}})),
+            &truth,
+            &template,
+        )
+        .unwrap();
+        let n = truth.free_fixed_coordinates().len();
+        let wide: Vec<Vec<f64>> = (0..n)
+            .map(|i| (0..n).map(|j| if i == j { 1e6 } else { 0.0 }).collect())
+            .collect();
+        let d = resolved.decide(&truth, Ok(&wide), &truth, 7, None, 0);
+        // A finite draw's contrast is exactly zero, inside the margin: only failures widen it.
+        assert!(d.failed_draws > 0 && d.failed_draws < 100, "{d:?}");
+        assert_eq!(d.probability_lower, Some(0.0));
+        assert_eq!(d.probability_upper, Some(d.failed_draws as f64 / 100.0));
+        assert_eq!(
+            d.message,
+            Some(format!(
+                "{} draws' target could not be evaluated and are unknowns",
+                d.failed_draws
+            ))
+        );
+    }
+
+    fn decided(action: DecisionAction, truth_condition: bool) -> ReplicateDecision {
+        ReplicateDecision {
+            action,
+            probability_lower: None,
+            probability_upper: None,
+            monte_carlo_se: None,
+            failed_draws: 0,
+            truth_value: 0.0,
+            truth_condition,
+            message: None,
+        }
+    }
+
+    /// Under a generating prior each replicate's truth is its own draw, so the rates are
+    /// assurance, the false-action probability and the correct-decision probability, every one
+    /// over the unconditional denominator.
+    #[test]
+    fn a_generating_prior_summary_names_its_three_rates_over_every_replicate() {
+        let (truth, template) = load();
+        let resolved = ResolvedDecision::resolve(
+            &spec(json!({"kind": "coordinate", "label": "log_CL"})),
+            &truth,
+            &template,
+        )
+        .unwrap();
+        let decisions = [
+            decided(DecisionAction::Act, true),
+            decided(DecisionAction::Act, false),
+            decided(DecisionAction::NoAct, false),
+            decided(DecisionAction::NoAct, true),
+            decided(DecisionAction::NoPosterior, true),
+            decided(DecisionAction::Unresolved, false),
+        ];
+        let summary = resolved.summarize(&decisions, true);
+        assert_eq!(summary.truth, "generating_prior");
+        assert_eq!(
+            summary.counts,
+            DecisionCounts {
+                requested: 6,
+                act: 2,
+                no_act: 2,
+                unresolved: 1,
+                no_posterior: 1,
+                condition_true: 3,
+                condition_false: 3,
+                act_given_condition_true: 1,
+                act_given_condition_false: 1,
+            }
+        );
+        let rates: Vec<(&str, usize, usize)> = summary
+            .rates
+            .iter()
+            .map(|r| (r.name.as_str(), r.successes, r.trials))
+            .collect();
+        assert_eq!(
+            rates,
+            [
+                ("assurance", 2, 6),
+                ("false_action_probability", 1, 6),
+                ("correct_decision_probability", 2, 6)
+            ]
+        );
+        assert_eq!(summary.rates[0].rate, 2.0 / 6.0);
+    }
+}

@@ -286,3 +286,70 @@ pub(crate) fn condition_probability_slope(
         Comparison::GreaterThan | Comparison::GreaterThanOrEqual => -below,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::composite_score::ScoreLaw;
+    use mantra_model::metric_contract::ChangeDirection;
+
+    fn tails(exact: bool) -> CompositeTails {
+        CompositeTails {
+            laws: vec![
+                (
+                    0.0,
+                    ScoreLaw {
+                        values: vec![2.0, 3.0],
+                        probs: vec![0.5, 0.5],
+                    },
+                ),
+                (1.0, ScoreLaw::point(1.0)),
+            ],
+            changes: BTreeMap::from([("drop".to_string(), (0.0, ChangeDirection::Decrease))]),
+            exact,
+        }
+    }
+
+    #[test]
+    fn a_composite_tail_reads_only_schedule_times_and_declared_changes() {
+        let exact = tails(true);
+        // 2 - 1 and 3 - 1: the drop is at least 2 with probability one half.
+        assert_eq!(
+            exact
+                .probability(1.0, Some("drop"), Comparison::GreaterThanOrEqual, 2.0)
+                .unwrap(),
+            (0.5, EXACT_BASIS)
+        );
+        assert_eq!(
+            tails(false)
+                .probability(1.0, None, Comparison::LessThanOrEqual, 1.0)
+                .unwrap(),
+            (1.0, MONTE_CARLO_SCORE_BASIS)
+        );
+        assert_eq!(
+            exact
+                .probability(0.5, None, Comparison::LessThan, 1.0)
+                .unwrap_err()
+                .to_string(),
+            MantraError::Validation(
+                "probability_of_condition: a composite score's law is read at a schedule time, \
+                 and 0.5 is not one"
+                    .into()
+            )
+            .to_string()
+        );
+        assert_eq!(
+            exact
+                .probability(1.0, Some("relative"), Comparison::LessThan, 1.0)
+                .unwrap_err()
+                .to_string(),
+            MantraError::Unsupported(
+                "probability_of_condition on a composite score names the series `relative`, \
+                 which is not an absolute change from a trajectory_value reference: only the \
+                 realised change has an exact law here"
+                    .into()
+            )
+            .to_string()
+        );
+    }
+}

@@ -1747,3 +1747,160 @@ fn a_chain_a_rule_and_a_register_round_trip_through_their_text_forms() {
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// `add-reaction`, `remove-reaction` and `derive-derivatives` (issue #329) through the binary on
+/// the reversible fixture: a declaration alone round-trips to the fixture, removing the one
+/// reaction leaves zero derivatives, adding it back writes the same `N v` derivatives
+/// `derive-derivatives` writes, and an unknown state, name, reaction or component kind is
+/// refused by name with nothing written.
+#[test]
+fn reactions_are_declared_removed_and_derived_through_their_leaves() {
+    let dir = scratch("reactions");
+    let reversible = "fixtures/reactions/reversible.model.json";
+    let reaction = "{id = conversion, stoichiometry = {A = -1, B = 1}, rate = \
+                    mass_action(forward = KF, reverse = KR)}";
+    let original: Value =
+        serde_json::from_slice(&fs::read(root().join(reversible)).unwrap()).unwrap();
+    let component = |path: &str| -> Value {
+        serde_json::from_slice::<Value>(&fs::read(path).unwrap()).unwrap()["scientific_model"]
+            ["components"][0]
+            .clone()
+    };
+    let out = |name: &str| dir.join(name).to_str().unwrap().to_string();
+    let (declared, back) = (out("declared.json"), out("back.json"));
+    let (derived, removed, readded) = (
+        out("derived.json"),
+        out("removed.json"),
+        out("readded.json"),
+    );
+
+    // A declaration alone: the derivatives are not touched, and adding it back is the fixture.
+    let report = edit(&[
+        "model",
+        "remove-reaction",
+        reversible,
+        "conversion",
+        "--declare-only",
+        "--output",
+        &declared,
+    ]);
+    assert_eq!(
+        report["operations"][0],
+        serde_json::json!({"kind": "remove_reaction", "id": "conversion", "declare_only": true})
+    );
+    let without = component(&declared);
+    assert!(without.get("reactions").is_none(), "{without}");
+    assert_eq!(
+        without["derivatives"],
+        original["scientific_model"]["components"][0]["derivatives"]
+    );
+    edit(&[
+        "model",
+        "add-reaction",
+        &declared,
+        "--reaction",
+        reaction,
+        "--declare-only",
+        "--output",
+        &back,
+    ]);
+    // The same model as the fixture (whose stoichiometry is written as integers).
+    assert_eq!(hash_of(&back), hash_of(reversible));
+    let restored = component(&back);
+    assert_eq!(
+        restored["derivatives"],
+        original["scientific_model"]["components"][0]["derivatives"]
+    );
+    assert_eq!(restored["reactions"][0]["stoichiometry"]["A"], -1.0);
+    assert_eq!(restored["reactions"][0]["stoichiometry"]["B"], 1.0);
+
+    // The derivatives as `N v`: A' is the negated net rate, B' the net rate.
+    edit(&[
+        "model",
+        "derive-derivatives",
+        reversible,
+        "--output",
+        &derived,
+    ]);
+    let shown = text(&["model", "show", &derived]);
+    assert!(shown.contains("d(A)/dt = -(KF * A - KR * B)"), "{shown}");
+    assert!(shown.contains("d(B)/dt = KF * A - KR * B"), "{shown}");
+    // Removing the one reaction leaves no term; adding it back writes `derive-derivatives`'s.
+    edit(&[
+        "model",
+        "remove-reaction",
+        reversible,
+        "conversion",
+        "--output",
+        &removed,
+    ]);
+    let none = component(&removed);
+    assert!(none.get("reactions").is_none(), "{none}");
+    assert_eq!(
+        none["derivatives"],
+        serde_json::json!([
+            {"op": "constant", "value": 0.0},
+            {"op": "constant", "value": 0.0}
+        ])
+    );
+    edit(&[
+        "model",
+        "add-reaction",
+        &removed,
+        "--reaction",
+        reaction,
+        "--output",
+        &readded,
+    ]);
+    assert_eq!(component(&readded), component(&derived));
+
+    // Refusals by name, nothing written.
+    let refused = failure(&[
+        "model",
+        "add-reaction",
+        reversible,
+        "--reaction",
+        "{id = decay, stoichiometry = {Q = -1}, rate = mass_action(forward = KF)}",
+        "--dry-run",
+    ]);
+    assert!(
+        refused.contains(
+            "add_reaction: reaction `decay` names `Q`, which is not a state of the component"
+        ),
+        "{refused}"
+    );
+    let refused = failure(&[
+        "model",
+        "add-reaction",
+        reversible,
+        "--reaction",
+        "{id = decay, stoichiometry = {B = -1}, rate = mass_action(forward = NOPE)}",
+        "--dry-run",
+    ]);
+    assert!(
+        refused.contains("--reaction: column 69: `NOPE` is not declared"),
+        "{refused}"
+    );
+    let refused = failure(&[
+        "model",
+        "remove-reaction",
+        reversible,
+        "nothing",
+        "--dry-run",
+    ]);
+    assert!(
+        refused.contains("remove_reaction: the component declares no reaction `nothing`"),
+        "{refused}"
+    );
+    let refused = failure(&[
+        "model",
+        "derive-derivatives",
+        "fixtures/one_compartment_oral.model.json",
+        "--dry-run",
+    ]);
+    assert!(
+        refused.contains("derive_derivatives: reactions are declared on a model whose one component is a generic_ode"),
+        "{refused}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

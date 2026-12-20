@@ -962,3 +962,25 @@ fn the_reducers_follow_the_nca_conventions() {
     );
     assert_eq!(predose_without_limit.blq.predose, 1);
 }
+
+/// A time-grid record of the simulation is not of the design: it is left out of every profile,
+/// whatever it drew, and counted in a note.
+#[test]
+fn a_time_grid_record_is_left_out_of_the_profiles_and_counted() {
+    let population = design();
+    let simulation = simulation(3, &[]);
+    let plain = check(&population, &simulation, &request()).unwrap();
+    let mut gridded = simulation.clone();
+    let mut grid = gridded.records[0].clone();
+    grid.grid = true;
+    grid.simulated_observation = Some(1.0e6);
+    gridded.records.push(grid);
+    let summary = check(&population, &gridded, &request()).unwrap();
+    assert_eq!(summary.metrics, plain.metrics);
+    assert_eq!(
+        summary.notes[0],
+        "1 time-grid records of the simulation are not profiled: the check profiles the design's \
+         records"
+    );
+    assert!(!plain.notes.iter().any(|n| n.contains("time-grid")));
+}

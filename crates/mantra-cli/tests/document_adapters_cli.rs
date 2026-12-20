@@ -420,3 +420,58 @@ fn a_stratifier_and_a_selection_are_read_against_the_events() {
         "{report}"
     );
 }
+
+/// A state-occupancy request is read by its own family: checked against a model with a chain and
+/// its events it passes, its own problem is placed at its field, and a model with no chain is
+/// refused as the design the check needs.
+#[test]
+fn a_state_occupancy_request_is_checked_by_its_own_family() {
+    let request = "examples/models/hmm-fev1/occupancy-request.json";
+    let (passed, report) = check(
+        request,
+        &[
+            ("model", "examples/models/hmm-fev1/model.json"),
+            ("events", "examples/models/hmm-fev1/events.json"),
+        ],
+    );
+    assert!(passed, "{:?}", diagnostics(&report));
+    assert_eq!(state(&report, "standalone"), "passed");
+    assert_eq!(state(&report, "context"), "passed");
+    assert_eq!(state(&report, "execution"), "not_run");
+
+    let dir = scratch("occupancy");
+    let mut wide = read(request);
+    wide["interval"] = 1.5.into();
+    let (passed, report) = check(&write(&dir.join("wide.json"), &wide), &[]);
+    assert!(!passed);
+    assert_eq!(state(&report, "standalone"), "failed");
+    assert_eq!(
+        diagnostics(&report),
+        [(
+            "request_invalid".to_string(),
+            "/interval".to_string(),
+            "1.5 is not in (0, 1)".to_string()
+        )]
+    );
+
+    let (passed, report) = check(
+        request,
+        &[
+            (
+                "model",
+                "validation/basic/fixtures/simple_initial.model.json",
+            ),
+            ("events", "validation/vpc/fixtures/observed.events.json"),
+        ],
+    );
+    assert!(!passed);
+    assert_eq!(state(&report, "context"), "failed");
+    assert_eq!(
+        diagnostics(&report),
+        [(
+            "design_incompatible".to_string(),
+            String::new(),
+            "the model has no hidden-Markov chain: a state-occupancy check decodes one".to_string()
+        )]
+    );
+}

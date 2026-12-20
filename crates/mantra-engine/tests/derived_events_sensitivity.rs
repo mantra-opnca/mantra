@@ -265,3 +265,134 @@ fn sampled_gradients_match_central_differences_and_visit_events_are_refused() {
         &["visit"],
     );
 }
+
+/// The probability metric's value and its gradient in the second dose's amount under the oral
+/// fixture with its likelihood replaced.
+fn probability_under(
+    likelihood: &Value,
+    residuals: &Value,
+    amount: f64,
+    seeded: bool,
+) -> MetricResult {
+    let mut document: Value = serde_json::from_slice(include_bytes!(
+        "../../../fixtures/one_compartment_oral.model.json"
+    ))
+    .unwrap();
+    let science = &mut document["scientific_model"];
+    science["endpoints"][0]["likelihood"] = likelihood.clone();
+    let parameters = science["parameters"].as_array_mut().unwrap();
+    parameters.retain(|p| p["role"] != "residual");
+    parameters.extend(residuals.as_array().unwrap().iter().cloned());
+    let mut plan = load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    if seeded {
+        plan = plan.with_decision_seeds(DecisionSeedLayout {
+            dimension: 1,
+            fields: BTreeMap::from([((1, DoseSeedField::Amount), vec![1.0])]),
+            regimen: None,
+        });
+    }
+    let events = mantra_data::load_event_document(&events(amount, 8.0))
+        .unwrap()
+        .document;
+    // At 12 h the prediction is near 2.66, so the tail moves with the dose.
+    let request = request(
+        continuous(),
+        json!([]),
+        json!([{"id": "p", "kind": "probability_of_condition", "time": 12.0,
+                "condition": {"comparison": "greater_than", "threshold": 2.5}}]),
+    );
+    compute_derived_metrics(
+        &plan,
+        &compile_event_document(&events).unwrap(),
+        &request,
+        &RuntimePolicy::default(),
+        "hash",
+    )
+    .unwrap()
+    .results
+    .remove(0)
+    .metrics
+    .remove(0)
+}
+
+#[test]
+fn every_closed_form_tail_has_its_prediction_derivative_and_a_library_tail_has_none() {
+    let residual = |id: &str, value: f64, domain: &str| {
+        json!({"id": id, "value": value, "unit": {"symbol": "1"}, "domain": domain,
+               "role": "residual"})
+    };
+    let kinds = [
+        (
+            json!({"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}),
+            json!([residual("SIGMA_PROP", 0.2, "nonnegative")]),
+        ),
+        (
+            json!({"kind": "power_normal", "sigma_prop": "SIGMA_PROP", "power": "POWER"}),
+            json!([
+                residual("SIGMA_PROP", 0.2, "nonnegative"),
+                residual("POWER", 0.8, "real")
+            ]),
+        ),
+        (
+            json!({"kind": "combined_sd_normal", "sigma_add": "SIGMA_ADD",
+                   "sigma_prop": "SIGMA_PROP"}),
+            json!([
+                residual("SIGMA_ADD", 0.1, "nonnegative"),
+                residual("SIGMA_PROP", 0.15, "nonnegative")
+            ]),
+        ),
+        (
+            json!({"kind": "log_normal", "sigma_log": "SIGMA_LOG"}),
+            json!([residual("SIGMA_LOG", 0.2, "nonnegative")]),
+        ),
+    ];
+    let step = 1e-3;
+    for (likelihood, residuals) in &kinds {
+        let analytic = probability_under(likelihood, residuals, 80.0, true);
+        let sensitivity = analytic.sensitivity.as_ref().unwrap();
+        assert_eq!(
+            sensitivity.status,
+            SensitivityStatus::Differentiable,
+            "{likelihood}: {:?}",
+            sensitivity.reason
+        );
+        let up = probability_under(likelihood, residuals, 80.0 + step, false)
+            .value
+            .unwrap();
+        let down = probability_under(likelihood, residuals, 80.0 - step, false)
+            .value
+            .unwrap();
+        let expected = (up - down) / (2.0 * step);
+        let got = sensitivity.gradient[0];
+        assert!(
+            expected.abs() > 1e-4,
+            "{likelihood}: a flat tail checks nothing"
+        );
+        assert!(
+            (got - expected).abs() <= 2e-4 * (1.0 + expected.abs()),
+            "{likelihood}: forward-mode {got} vs central difference {expected}"
+        );
+    }
+    // A library law's tail is integrated through its own CDF expression: no derivative here.
+    let normal = probability_under(
+        &json!({"kind": "distribution", "family": "normal",
+                "parameters": {"mu": {"prediction": {"link": "identity"}},
+                               "sigma": {"residual": {"id": "SIGMA"}}}}),
+        &json!([residual("SIGMA", 0.5, "nonnegative")]),
+        80.0,
+        true,
+    );
+    let sensitivity = normal.sensitivity.unwrap();
+    assert_eq!(sensitivity.status, SensitivityStatus::NonDifferentiable);
+    assert_eq!(
+        sensitivity.reason.as_deref(),
+        Some(
+            "this observation law's tail has no closed-form derivative in its prediction (a \
+             discrete or numerically integrated law)"
+        )
+    );
+}

@@ -875,4 +875,409 @@ mod tests {
         .unwrap();
         assert!(flux.difference(&expected).is_empty());
     }
+
+    fn ids(names: &[&str]) -> Vec<SemanticId> {
+        names.iter().map(|s| SemanticId(s.to_string())).collect()
+    }
+
+    fn constant(value: f64) -> Expression {
+        Expression::Constant { value }
+    }
+
+    fn reaction(id: &str, stoichiometry: &[(&str, f64)], rate: ReactionRate) -> Reaction {
+        Reaction {
+            id: SemanticId(id.into()),
+            stoichiometry: stoichiometry
+                .iter()
+                .map(|(s, n)| (SemanticId(s.to_string()), *n))
+                .collect(),
+            rate,
+            basis: ReactionBasis::Amount,
+        }
+    }
+
+    fn expression_rate(expression: Expression) -> ReactionRate {
+        ReactionRate::Expression { expression }
+    }
+
+    #[test]
+    fn the_summary_lists_the_stoichiometry_by_state_and_the_conserved_moieties() {
+        let states = ids(&["L", "R", "C"]);
+        let reactions = binding();
+        let derivatives: Vec<Expression> = states
+            .iter()
+            .map(|s| derivative_from_reactions(s, &reactions))
+            .collect();
+        let compiled =
+            compile_reactions(&SemanticId("pd".into()), &states, &derivatives, &reactions)
+                .unwrap()
+                .unwrap();
+        assert_eq!(compiled.index_of("bind"), Some(0));
+        assert_eq!(compiled.index_of("other"), None);
+        // N' = [-1, -1, 1] reduces to [1, 1, -1]: the free columns R and C give L - R and L + C.
+        assert_eq!(
+            compiled.summary(&states),
+            serde_json::json!({
+                "reactions": ["bind"],
+                "stoichiometry": {"L": {"bind": -1.0}, "R": {"bind": -1.0}, "C": {"bind": 1.0}},
+                "verified": "derivatives equal N v by structural normal form",
+                "conserved_moieties": [{"L": 1.0, "R": -1.0}, {"C": 1.0, "L": 1.0}],
+            })
+        );
+        // A state no reaction changes has an empty row, and is conserved alone.
+        let states = ids(&["L", "R", "C", "X"]);
+        let mut derivatives = derivatives;
+        derivatives.push(constant(0.0));
+        let compiled =
+            compile_reactions(&SemanticId("pd".into()), &states, &derivatives, &reactions)
+                .unwrap()
+                .unwrap();
+        let summary = compiled.summary(&states);
+        assert_eq!(summary["stoichiometry"]["X"], serde_json::json!({}));
+        assert_eq!(
+            summary["conserved_moieties"],
+            serde_json::json!([{"L": 1.0, "R": -1.0}, {"C": 1.0, "L": 1.0}, {"X": 1.0}])
+        );
+    }
+
+    #[test]
+    fn a_coefficient_past_six_decimals_leaves_the_moieties_undetermined() {
+        let states = ids(&["A", "B"]);
+        let reactions = vec![reaction(
+            "convert",
+            &[("A", -1.0), ("B", 0.1234567)],
+            expression_rate(fixed("K")),
+        )];
+        let derivatives: Vec<Expression> = states
+            .iter()
+            .map(|s| derivative_from_reactions(s, &reactions))
+            .collect();
+        // B's coefficient is neither 1 nor -1, so it multiplies the flux.
+        assert_eq!(
+            derivatives[1],
+            Expression::Multiply {
+                args: vec![constant(0.1234567), fixed("K")],
+            }
+        );
+        let compiled =
+            compile_reactions(&SemanticId("c".into()), &states, &derivatives, &reactions)
+                .unwrap()
+                .unwrap();
+        assert_eq!(compiled.conserved, None);
+        assert_eq!(
+            compiled.summary(&states)["conserved_moieties"],
+            serde_json::Value::Null
+        );
+    }
+
+    #[test]
+    fn mass_action_writes_one_factor_alone_and_a_fractional_order_as_a_power() {
+        // Synthesis consumes nothing: the flux is the forward constant itself.
+        let synthesis = reaction(
+            "syn",
+            &[("R", 1.0)],
+            ReactionRate::MassAction {
+                forward: fixed("KSYN"),
+                reverse: None,
+            },
+        );
+        assert_eq!(reaction_flux(&synthesis), fixed("KSYN"));
+        // A half-order consumption is a power, not a repeated factor.
+        let half = reaction(
+            "half",
+            &[("A", -0.5), ("B", 2.0)],
+            ReactionRate::MassAction {
+                forward: fixed("K"),
+                reverse: None,
+            },
+        );
+        assert_eq!(
+            reaction_flux(&half),
+            Expression::Multiply {
+                args: vec![
+                    fixed("K"),
+                    Expression::Pow {
+                        base: Box::new(state("A")),
+                        exponent: Box::new(constant(0.5)),
+                    },
+                ],
+            }
+        );
+        let states = ids(&["A", "B", "R"]);
+        let reactions = vec![synthesis, half];
+        let derivatives: Vec<Expression> = states
+            .iter()
+            .map(|s| derivative_from_reactions(s, &reactions))
+            .collect();
+        let compiled =
+            compile_reactions(&SemanticId("c".into()), &states, &derivatives, &reactions)
+                .unwrap()
+                .unwrap();
+        assert_eq!(
+            compiled.stoichiometry,
+            vec![vec![0.0, -0.5], vec![0.0, 2.0], vec![1.0, 0.0]]
+        );
+        assert_eq!(
+            compiled.reads[0],
+            BTreeSet::from([SemanticId("KSYN".into())])
+        );
+        assert_eq!(
+            compiled.reads[1],
+            BTreeSet::from([SemanticId("A".into()), SemanticId("K".into())])
+        );
+        // 4A + B is the one conserved moiety (the synthesis column frees nothing else).
+        assert_eq!(
+            compiled.conserved,
+            Some(vec![ConservedMoiety {
+                coefficients: vec![(SemanticId("A".into()), 4.0), (SemanticId("B".into()), 1.0)],
+            }])
+        );
+    }
+
+    #[test]
+    fn divisions_by_sums_and_powers_of_sums_are_proved_by_their_normal_forms() {
+        let states = ids(&["A", "B"]);
+        let sum = |a: Expression, b: Expression| Expression::Add { args: vec![a, b] };
+        // Rate K * A / (V + W): the denominator is one canonical factor.
+        let saturable = reaction(
+            "sat",
+            &[("A", -1.0)],
+            expression_rate(Expression::Divide {
+                numerator: Box::new(Expression::Multiply {
+                    args: vec![fixed("K"), state("A")],
+                }),
+                denominator: Box::new(sum(fixed("V"), fixed("W"))),
+            }),
+        );
+        // Rate (A + B)^2 * K2 and A^2 * K3: a power of a sum is expanded, of one factor kept.
+        let squared = reaction(
+            "sq",
+            &[("B", 1.0)],
+            expression_rate(Expression::Multiply {
+                args: vec![
+                    Expression::Pow {
+                        base: Box::new(sum(state("A"), state("B"))),
+                        exponent: Box::new(constant(2.0)),
+                    },
+                    fixed("K2"),
+                ],
+            }),
+        );
+        let single = reaction(
+            "single",
+            &[("B", 1.0)],
+            expression_rate(Expression::Multiply {
+                args: vec![
+                    fixed("K3"),
+                    Expression::Pow {
+                        base: Box::new(state("A")),
+                        exponent: Box::new(constant(2.0)),
+                    },
+                ],
+            }),
+        );
+        // dA/dt = -K A / (V + W), written as a product with the reciprocal.
+        let da = Expression::Negate {
+            arg: Box::new(Expression::Multiply {
+                args: vec![
+                    state("A"),
+                    fixed("K"),
+                    Expression::Divide {
+                        numerator: Box::new(constant(1.0)),
+                        denominator: Box::new(sum(fixed("W"), fixed("V"))),
+                    },
+                ],
+            }),
+        };
+        // dB/dt = K2 (A A + 2 A B + B B) + K3 A A, expanded by hand.
+        let db = Expression::Add {
+            args: vec![
+                Expression::Multiply {
+                    args: vec![
+                        fixed("K2"),
+                        Expression::Add {
+                            args: vec![
+                                Expression::Multiply {
+                                    args: vec![state("A"), state("A")],
+                                },
+                                Expression::Multiply {
+                                    args: vec![constant(2.0), state("A"), state("B")],
+                                },
+                                Expression::Multiply {
+                                    args: vec![state("B"), state("B")],
+                                },
+                            ],
+                        },
+                    ],
+                },
+                Expression::Multiply {
+                    args: vec![state("A"), fixed("K3"), state("A")],
+                },
+            ],
+        };
+        let reactions = vec![saturable, squared, single];
+        // `V + W` and `W + V` are different canonical factors: the proof is structural.
+        let error = compile_reactions(
+            &SemanticId("c".into()),
+            &states,
+            &[da.clone(), db.clone()],
+            &reactions,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("the derivative of A is not the sum"),
+            "{error}"
+        );
+        let da = Expression::Negate {
+            arg: Box::new(Expression::Multiply {
+                args: vec![
+                    state("A"),
+                    fixed("K"),
+                    Expression::Divide {
+                        numerator: Box::new(constant(1.0)),
+                        denominator: Box::new(sum(fixed("V"), fixed("W"))),
+                    },
+                ],
+            }),
+        };
+        compile_reactions(&SemanticId("c".into()), &states, &[da, db], &reactions)
+            .unwrap()
+            .unwrap();
+    }
+
+    #[test]
+    fn a_mismatch_names_a_constant_a_compound_factor_and_how_many_terms_were_not_shown() {
+        let states = ids(&["A", "B"]);
+        let reactions = vec![reaction("deg", &[("A", -1.0)], expression_rate(fixed("K")))];
+        let mut args = vec![
+            Expression::Negate {
+                arg: Box::new(fixed("K")),
+            },
+            constant(5.0),
+            Expression::Exp {
+                arg: Box::new(state("B")),
+            },
+        ];
+        args.extend(["P1", "P2", "P3", "P4", "P5"].map(fixed));
+        let error = compile_reactions(
+            &SemanticId("c".into()),
+            &states,
+            &[Expression::Add { args }, constant(0.0)],
+            &reactions,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains(
+                "derivative minus N v has the terms [5, 1 * {\"arg\":{\"id\":\"B\",\"op\":\"state\"},\
+                 \"op\":\"exp\"}, 1 * fixed(P1), 1 * fixed(P2), 1 * fixed(P3), 1 * fixed(P4)] and 1 \
+                 more."
+            ),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_derivative_past_the_term_budget_is_refused_as_too_large() {
+        let states = ids(&["A"]);
+        let reactions = vec![reaction("deg", &[("A", -1.0)], expression_rate(fixed("K")))];
+        // Five sums of six distinct factors multiply out to 6^5 = 7776 monomials.
+        let factors: Vec<Expression> = (0..5)
+            .map(|f| Expression::Add {
+                args: (0..6).map(|t| fixed(&format!("P{f}_{t}"))).collect(),
+            })
+            .collect();
+        let error = compile_reactions(
+            &SemanticId("big".into()),
+            &states,
+            &[Expression::Multiply { args: factors }],
+            &reactions,
+        )
+        .unwrap_err();
+        assert!(matches!(error, MantraError::Unsupported(_)), "{error:?}");
+        assert_eq!(
+            error.to_string(),
+            MantraError::Unsupported(
+                "generic_ode big: the derivative of A is too large for the structural proof \
+                 against its reactions (more than 4096 terms after expansion)"
+                    .into()
+            )
+            .to_string()
+        );
+    }
+
+    #[test]
+    fn duplicate_empty_and_one_sided_reversible_reactions_are_refused_by_name() {
+        let states = ids(&["A", "B"]);
+        let derivatives = vec![constant(0.0); 2];
+        let degrade = reaction("r", &[("A", -1.0)], expression_rate(fixed("K")));
+        let refused = |reactions: Vec<Reaction>| {
+            compile_reactions(&SemanticId("c".into()), &states, &derivatives, &reactions)
+                .unwrap_err()
+                .to_string()
+        };
+        assert_eq!(
+            refused(vec![degrade.clone(), degrade.clone()]),
+            MantraError::Validation("generic_ode c: duplicate reaction r".into()).to_string()
+        );
+        assert_eq!(
+            refused(vec![reaction("e", &[], expression_rate(fixed("K")))]),
+            MantraError::Validation("generic_ode c reaction e: declares no stoichiometry".into())
+                .to_string()
+        );
+        let one_sided = reaction(
+            "rev",
+            &[("A", -1.0)],
+            ReactionRate::MassAction {
+                forward: fixed("KF"),
+                reverse: Some(fixed("KR")),
+            },
+        );
+        assert_eq!(
+            refused(vec![one_sided]),
+            MantraError::Validation(
+                "generic_ode c reaction rev: a reverse mass-action constant needs both consumed \
+                 and produced species"
+                    .into()
+            )
+            .to_string()
+        );
+        // A volume read through a list (a product) is walked: a state inside it is refused, a
+        // constant volume is not.
+        let mut through_list = degrade.clone();
+        through_list.basis = ReactionBasis::Concentration {
+            volume: Expression::Multiply {
+                args: vec![fixed("V"), state("B")],
+            },
+        };
+        assert!(refused(vec![through_list]).contains("time-varying volume"));
+        let mut scaled = reaction(
+            "r",
+            &[("A", -1.0)],
+            ReactionRate::MassAction {
+                forward: fixed("K"),
+                reverse: None,
+            },
+        );
+        scaled.basis = ReactionBasis::Concentration {
+            volume: Expression::Multiply {
+                args: vec![fixed("V"), constant(2.0)],
+            },
+        };
+        let derivatives: Vec<Expression> = states
+            .iter()
+            .map(|s| derivative_from_reactions(s, std::slice::from_ref(&scaled)))
+            .collect();
+        let compiled = compile_reactions(&SemanticId("c".into()), &states, &derivatives, &[scaled])
+            .unwrap()
+            .unwrap();
+        // The flux V * 2 * K * (A / (V * 2)) is K * A.
+        let flux = normal_form(&compiled.fluxes[0]).unwrap();
+        let expected = normal_form(&Expression::Multiply {
+            args: vec![fixed("K"), state("A")],
+        })
+        .unwrap();
+        assert!(flux.difference(&expected).is_empty());
+    }
 }

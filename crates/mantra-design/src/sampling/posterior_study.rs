@@ -203,3 +203,76 @@ pub(crate) fn summarize(
         median_min_ess_bulk: median(sampled.iter().filter_map(|l| l.min_ess_bulk).collect()),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_model::ModelPackage;
+    use serde_json::json;
+
+    fn fixture(name: &str) -> String {
+        std::fs::read_to_string(format!(
+            "{}/../../validation/design_criteria/fixtures/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap()
+    }
+
+    /// A sampler that refuses its rules leaves the replicate a failed sample with the sampler's
+    /// own error, on the replicate's derived seed, never a qualified ledger with no draws.
+    #[test]
+    fn a_refused_sample_is_a_failed_ledger_with_the_samplers_error() {
+        let package: ModelPackage =
+            serde_json::from_str(&fixture("oral_combined.model.json")).unwrap();
+        let start = package.compile().unwrap();
+        let template: mantra_data::CanonicalEventDocument =
+            serde_json::from_str(&fixture("oral_four.events.json")).unwrap();
+        let population = mantra_data::compile_event_document(&template).unwrap();
+        let prior = serde_json::from_value(json!({
+            "schema_version": "mantra.population-prior/v1alpha1", "factors": [
+            {"kind": "scalar", "parameter": "CL", "measure": "chart", "chart": "log_positive",
+             "family": {"kind": "normal", "mean": 1.386, "dispersion": {"sd": 0.1}}}]}))
+        .unwrap();
+        let rules = PosteriorSamplingPolicy {
+            chains: 0,
+            ..PosteriorSamplingPolicy::default()
+        };
+        let (ledger, sample) = sample_replicate(
+            PosteriorSampler::Nuts,
+            &rules,
+            &prior,
+            &start,
+            &population,
+            &RuntimePolicy::default(),
+            Some("run"),
+            3,
+        );
+        assert!(sample.is_none());
+        assert_eq!(
+            ledger.seed,
+            replicate_seed(rules.seed, Some("run"), 3, PosteriorSampler::Nuts)
+        );
+        assert!(!ledger.qualified);
+        assert_eq!(ledger.retained_draws, 0);
+        assert_eq!(ledger.max_r_hat, None);
+        let error = ledger.error.as_deref().unwrap();
+        assert!(
+            error.contains("posterior_sampling.chains must be at least one"),
+            "{error}"
+        );
+        // A failed sample is counted as failed, and a study with no sample has no medians.
+        let summary = summarize(PosteriorSampler::Nuts, &[Some(ledger), None]);
+        assert_eq!(
+            (
+                summary.requested,
+                summary.qualified,
+                summary.not_qualified,
+                summary.failed
+            ),
+            (2, 0, 0, 2)
+        );
+        assert_eq!(summary.median_max_r_hat, None);
+        assert_eq!(summary.median_min_ess_bulk, None);
+        assert_eq!(summary.sampler, "nuts");
+    }
+}

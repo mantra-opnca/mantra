@@ -1003,3 +1003,49 @@ fn a_greedy_start_branch_with_no_room_for_its_samples_is_a_named_failure() {
     assert_eq!(taken.len(), 2);
     assert!(taken[1] - taken[0] > 12.0, "{t:?}");
 }
+
+/// A derived-metric estimand must be a smooth real value at the local point: a count is refused
+/// by its output kind, and a time that never occurs (a threshold never crossed) has no value and
+/// is refused by name.
+#[test]
+fn a_derived_metric_estimand_needs_a_real_value_at_the_local_point() {
+    let typical = json!({"kind": "typical"});
+    let with_metric = |id: &str, kind: Value| {
+        let mut estimand = auc_estimand(typical.clone(), "subject-1", id, 1e-4);
+        let mut metric = kind;
+        metric["id"] = json!(id);
+        estimand["request"]["metrics"] = json!([metric]);
+        estimand["unit"] = json!("1");
+        with_criterion(c_estimand(estimand))
+    };
+    refused(
+        with_metric(
+            "n",
+            json!({"kind": "crossing_count", "threshold": 1.0, "direction": "either"}),
+        ),
+        "estimand metric n is a count output",
+    );
+    refused(
+        with_metric(
+            "late",
+            json!({"kind": "first_crossing", "threshold": 1e6, "direction": "rising"}),
+        ),
+        "the estimand metric late has no value",
+    );
+}
+
+/// Under a principal block the contrast is read on the coordinates of interest only: a
+/// coordinate outside the block takes no difference, and those inside are the full contrast's.
+#[test]
+fn a_derived_metric_estimand_under_a_principal_block_reads_only_its_interest() {
+    let estimand = auc_estimand(json!({"kind": "typical"}), "subject-1", "auc", 1e-4);
+    let full = run(with_criterion(c_estimand(estimand.clone()))).unwrap();
+    let mut r = with_criterion(c_estimand(estimand));
+    r["parameters"] =
+        json!({"treatment": {"treatment": "principal_block", "interest": ["log_CL", "log_V"]}});
+    let block = run(r).unwrap();
+    let full_c = full.criterion.terms[0].contrast.as_ref().unwrap();
+    let block_c = block.criterion.terms[0].contrast.as_ref().unwrap();
+    assert_eq!(block_c.len(), 2);
+    assert_eq!(block_c[..], full_c[..2]);
+}

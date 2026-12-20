@@ -719,3 +719,220 @@ fn an_assessment_keeps_every_item_state_and_prorates_only_as_declared() {
         ScoreValue::NonEvaluable(_)
     ));
 }
+
+#[test]
+fn draws_tails_and_quantiles_at_the_edges_of_a_law() {
+    // Masses that sum short of one (a truncated law): a uniform past them is the last category.
+    let short = ItemLaw::from_probs(vec![0.2, 0.3]);
+    assert_eq!(
+        [0.1, 0.2, 0.4, 0.5, 0.9, 1.0].map(|u| short.draw(u)),
+        [0, 0, 1, 1, 1, 1]
+    );
+    let law = ScoreLaw {
+        values: vec![0.0, 1.0, 2.0],
+        probs: vec![0.2, 0.3, 0.5],
+    };
+    // A tie at the threshold is excluded by `<` and included by `<=`.
+    assert_eq!(law.tail(Comparison::LessThan, 1.0), 0.2);
+    assert_eq!(law.tail(Comparison::LessThanOrEqual, 1.0), 0.5);
+    assert_eq!(law.tail(Comparison::LessThan, 0.0), 0.0);
+    assert_eq!(law.quantile(0.2), 0.0);
+    assert_eq!(law.quantile(0.5), 1.0);
+    // Past the law's total mass the quantile is its largest value; an empty law has none.
+    let truncated = ScoreLaw {
+        values: vec![1.0, 2.0],
+        probs: vec![0.25, 0.25],
+    };
+    assert_eq!(truncated.quantile(0.9), 2.0);
+    let empty = ScoreLaw {
+        values: vec![],
+        probs: vec![],
+    };
+    assert!(empty.quantile(0.5).is_nan());
+}
+
+#[test]
+fn a_law_needs_one_item_law_per_item() {
+    let plan = plan("irt-adas-cog-reduced");
+    let score = affine_definition().compile(&plan).unwrap();
+    let items = engine_items(&plan, &score, &PREDICTIONS);
+    let error = score_law(&score, &items[..4], ScoreBudget::default(), None)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.ends_with("score `ADAS_REDUCED` reads 5 items, 4 laws were given"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_declared_category_the_law_cannot_take_has_zero_mass_and_zero_derivative() {
+    let plan = plan("irt-adas-cog-reduced");
+    let score = definition(
+        json!([{"id": "ori", "endpoint": "ORI", "map": {"kind": "identity", "values": [0, 1, 2]}}]),
+        json!([]),
+        "ori",
+        json!({"kind": "lattice", "lower": 0, "upper": 2, "step": 1}),
+    )
+    .compile(&plan)
+    .unwrap();
+    let law = item_law(&score.items[0], residual(&plan, "ORI"), 0.3).unwrap();
+    let p = bernoulli_logit(0.3);
+    assert!((law.probs[0] - (1.0 - p)).abs() < 1e-15);
+    assert!((law.probs[1] - p).abs() < 1e-15);
+    assert_eq!(law.probs[2], 0.0);
+    assert_eq!(law.jacobian[2], vec![0.0; law.coordinates.len()]);
+    // d p / d eta = p (1 - p) for the declared value 1, its negative for 0.
+    assert!((law.jacobian[1][0] - p * (1.0 - p)).abs() < 1e-14);
+    assert!((law.jacobian[0][0] + p * (1.0 - p)).abs() < 1e-14);
+}
+
+#[test]
+fn a_continuous_library_law_has_no_mass_function_to_score() {
+    let mut document: Value = serde_json::from_slice(include_bytes!(
+        "../../../fixtures/one_compartment_oral.model.json"
+    ))
+    .unwrap();
+    let science = &mut document["scientific_model"];
+    science["endpoints"][0]["likelihood"] = json!({
+        "kind": "distribution", "family": "normal",
+        "parameters": {"mu": {"prediction": {"link": "identity"}},
+                       "sigma": {"residual": {"id": "SIGMA_ADD"}}}
+    });
+    science["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|p| p["id"] != "SIGMA_PROP");
+    let normal = load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let score = definition(
+        json!([{"id": "c", "endpoint": "DV", "map": {"kind": "identity", "values": [0, 1]}}]),
+        json!([]),
+        "c",
+        json!({"kind": "bounded", "lower": 0, "upper": 1}),
+    )
+    .compile(&normal)
+    .unwrap();
+    let error = item_law(&score.items[0], normal.endpoint_residual(0), 1.0)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.ends_with(
+            "composite score item `c` (endpoint `DV`): its law has no enumerated mass function \
+             (the record is continuous)"
+        ),
+        "{error}"
+    );
+}
+
+/// A nonlinear score of `ori * nam` with `n` categories per item, and laws uniform over them
+/// with one coordinate each.
+fn wide_product(plan: &ExecutableModelPlan, endpoints: &[&str], n: usize) -> CompiledScore {
+    let values: Vec<usize> = (0..n).collect();
+    let items: Vec<Value> = endpoints
+        .iter()
+        .map(|e| {
+            json!({"id": e.to_lowercase(), "endpoint": e,
+                        "map": {"kind": "identity", "values": values}})
+        })
+        .collect();
+    let factors: Vec<String> = endpoints.iter().map(|e| e.to_lowercase()).collect();
+    definition(
+        json!(items),
+        json!([{"id": "product", "op": {"kind": "product", "factors": factors}}]),
+        "product",
+        json!({"kind": "bounded", "lower": 0, "upper": 1e30}),
+    )
+    .compile(plan)
+    .unwrap()
+}
+
+fn uniform_laws(score: &CompiledScore) -> Vec<ItemLaw> {
+    score
+        .items
+        .iter()
+        .map(|item| {
+            let n = item.categories.len();
+            ItemLaw {
+                probs: vec![1.0 / n as f64; n],
+                jacobian: vec![vec![0.0]; n],
+                coordinates: vec!["prediction".into()],
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn a_count_of_joint_outcomes_past_u64_is_stated_by_its_order_of_magnitude() {
+    let plan = plan("irt-adas-cog-reduced");
+    // 2000^6 = 6.4e19 joint outcomes, past u64::MAX (1.8e19): log10 = 6 * 3.301 = 19.8.
+    let score = wide_product(&plan, &["ORI", "NAM", "CMD", "PRX", "LNG", "WFD"], 2000);
+    assert_eq!(score.joint_outcomes(), u64::MAX);
+    let error = score_law(&score, &uniform_laws(&score), ScoreBudget::default(), None)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(
+            "score `ADAS_REDUCED` is not affine and has about 10^19.8 joint item outcomes, past \
+             the enumeration limit of 1048576"
+        ),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_law_past_the_enumeration_limit_has_no_derivative() {
+    let plan = plan("irt-adas-cog-reduced");
+    // 1025^2 = 1050625 joint outcomes, just past the 2^20 limit.
+    let score = wide_product(&plan, &["ORI", "NAM"], 1025);
+    let error = law_derivative(&score, &uniform_laws(&score), 0, 0)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(
+            "score `ADAS_REDUCED`: the derivative of its law is exact only by enumeration, and \
+             its 1050625 joint outcomes are past the limit; a Monte Carlo law has no derivative \
+             here"
+        ),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_record_state_is_an_item_value_and_an_aggregate_record_is_refused() {
+    use mantra_engine::composite_score::item_value;
+    use mantra_engine::PredictionRecordState as S;
+    assert_eq!(
+        item_value(S::Observed, Some(2.0), 1).unwrap(),
+        ItemValue::Value(2.0)
+    );
+    // An observed record with no value is a failed draw, never a zero.
+    assert_eq!(
+        item_value(S::Observed, None, 1).unwrap(),
+        ItemValue::Missing(ItemState::Failed)
+    );
+    assert_eq!(
+        item_value(S::Censored, Some(0.0), 1).unwrap(),
+        ItemValue::Missing(ItemState::Censored)
+    );
+    assert_eq!(
+        item_value(S::Missing, None, 1).unwrap(),
+        ItemValue::Missing(ItemState::Missing)
+    );
+    assert_eq!(
+        item_value(S::Excluded, Some(1.0), 1).unwrap(),
+        ItemValue::Missing(ItemState::Excluded)
+    );
+    assert_eq!(
+        item_value(S::Aggregate, Some(1.0), 17)
+            .unwrap_err()
+            .to_string(),
+        mantra_types::MantraError::Unsupported(
+            "source row 17 is an aggregate record: a score item is one subject's category".into()
+        )
+        .to_string()
+    );
+}

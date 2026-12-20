@@ -437,3 +437,68 @@ fn a_non_finite_scenario_parameter_is_refused_by_name() {
     let error = run_request(&package_with(&[], None), &req).unwrap_err();
     assert!(error.contains("world slow: parameter CL is inf"), "{error}");
 }
+
+/// A Gaussian prior on (log CL, log V) on the chart: its curvature is the constant precision
+/// `C^-1` on those two coordinates in every world.
+const PRIOR_COVARIANCE: [[f64; 2]; 2] = [[0.01, 0.006], [0.006, 0.04]];
+
+fn with_prior(mut request: Value, factor: Value) -> Value {
+    request["analysis_prior"] =
+        json!({"schema_version": "mantra.population-prior/v1alpha1", "factors": [factor]});
+    request
+}
+
+/// Issue #383 under the criterion of the expected information: the prior's curvature is averaged
+/// over the worlds by their weights and added to the averaged likelihood information once,
+/// `Phi(E_pi[I_L + P_A])`, never added per world and then averaged twice.
+#[test]
+fn the_criterion_of_expected_information_adds_the_weighted_mean_prior_curvature() {
+    let factor = json!({"kind": "multivariate_normal", "parameters": ["CL", "V"],
+        "measure": "chart", "charts": ["log_positive", "log_positive"],
+        "mean": [math::ln(4.0), math::ln(20.0)],
+        "covariance": [PRIOR_COVARIANCE[0], PRIOR_COVARIANCE[1]]});
+    let report = run(with_prior(
+        request(json!({"kind": "bayesian", "worlds": two_worlds(),
+                       "formulation": "criterion_of_expected_information"})),
+        factor,
+    ))
+    .unwrap();
+    let world = &report.baseline.worlds[0];
+    assert_eq!(world.world, "expected_information");
+    let information = dm(world.information.as_ref().unwrap());
+    let posterior = dm(world.approximate_posterior_precision.as_ref().unwrap());
+    let n = information.nrows();
+    let c = DMatrix::from_fn(2, 2, |i, j| PRIOR_COVARIANCE[i][j]);
+    let p = c.lu().try_inverse().unwrap();
+    let mut prior = DMatrix::zeros(n, n);
+    for i in 0..2 {
+        for j in 0..2 {
+            prior[(i, j)] = p[(i, j)];
+        }
+    }
+    let want = &information + &prior;
+    assert!((&posterior - &want).amax() <= 1e-10 * want.amax());
+    let value = report.baseline.value.unwrap();
+    let expected = math::ln(want.lu().determinant());
+    assert!(close(value, expected, 1e-10), "{value} vs {expected}");
+}
+
+/// A prior whose curvature is indefinite in a world leaves the averaged criterion with no value:
+/// the expected prior is not formed from the worlds that have one.
+#[test]
+fn an_indefinite_prior_curvature_leaves_the_expected_information_criterion_unevaluable() {
+    // A normal on CL's natural value has chart curvature CL (2 CL - m) / s^2 on log CL, negative
+    // where CL < m / 2: at CL = 3 and CL = 4 with m = 10 it is indefinite in both worlds.
+    let factor = json!({"kind": "scalar", "parameter": "CL", "measure": "natural",
+         "family": {"kind": "normal", "mean": 10.0, "dispersion": {"sd": 3.0}},
+         "support": "truncate_to_parameter_domain"});
+    let report = run(with_prior(
+        request(json!({"kind": "bayesian", "worlds": two_worlds(),
+                       "formulation": "criterion_of_expected_information"})),
+        factor,
+    ))
+    .unwrap();
+    assert!(report.baseline.value.is_none());
+    let message = report.baseline.message.as_deref().unwrap();
+    assert!(message.contains("indefinite"), "{message}");
+}
