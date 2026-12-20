@@ -506,6 +506,8 @@ Commands, and values of method-selecting flags, that run no published method of 
 | `aggregate simulate` |  | simulates aggregate summaries from an individual model |
 | `exchange sbml-export` |  | writes a model package's generic_ode component as SBML with a certificate; a format translation, not a method |
 | `exchange sbml-import` |  | translates the SBML Core subset into a model package with a certificate; a format translation, not a method |
+| `exchange petab-import` |  | translates a PEtab v2 problem into a QSP calibration's inputs with a certificate; a format translation, not a method |
+| `exchange omex-export` |  | writes a QSP protocol's simulations as a COMBINE archive with SED-ML and a certificate; a format translation, not a method |
 | `model add-reaction` |  | typed model-editing operations on a package |
 | `model remove-reaction` |  | typed model-editing operations on a package |
 | `model add-assignment` |  | typed model-editing operations on a package |

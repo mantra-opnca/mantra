@@ -12,9 +12,13 @@
 //! units with integer exponents and a decimal prefix.
 //!
 //! **What is refused by name.** Any component kind but `generic_ode` (or several), an expression
-//! with no MathML form here (covariates, clocks other than event time, data leaves, special
-//! functions, networks, linear algebra, a smoothed switch), an id that is not an SBML `SId`, an
-//! input port, and every model section the export does not name.
+//! with no MathML form here (a covariate the request does not set, clocks other than event time,
+//! data leaves, special functions, networks, linear algebra, a smoothed switch), an id that is not
+//! an SBML `SId`, an input port, and every model section the export does not name.
+//!
+//! **Covariates the request sets** (the OMEX export's conditions) are constant parameters at the
+//! values given, which a SED-ML model change sets per experiment: an equivalent rewrite for a
+//! covariate constant over the solve, the only kind a QSP condition holds.
 //!
 //! **What is lossy.** SBML has no observation model, no dosing, no random effects and no parameter
 //! domains: endpoints and their residual parameters, the dosing declaration, random effects (read
@@ -40,6 +44,9 @@ pub const EXPORT_COMPARTMENT: &str = "mantra_compartment";
 pub struct SbmlExportRequest {
     /// Accept the lossy entries (endpoints, dosing, random effects, domains, units).
     pub allow_lossy: bool,
+    /// Covariates written as constant parameters at these values (a caller that sets each
+    /// experiment's values itself, such as the OMEX export); every other covariate is refused.
+    pub covariates: BTreeMap<String, f64>,
 }
 
 /// An export: the SBML document and its certificate.
@@ -47,11 +54,15 @@ pub struct SbmlExportRequest {
 pub struct SbmlExport {
     pub document: String,
     pub certificate: TranslationCertificate,
+    /// Each state's species id (its own, or `<id>_state` where an output has the state's id).
+    pub species: BTreeMap<String, String>,
 }
 
 struct Writer {
     /// Random effects, read at zero where the export is lossy.
     random_effects: BTreeSet<String>,
+    /// Covariates written as constant parameters.
+    covariates: BTreeSet<String>,
     /// Each state's species id: its own, or a fresh one where an output has the state's id.
     species: std::cell::RefCell<BTreeMap<String, String>>,
     read_random_effect: std::cell::Cell<bool>,
@@ -108,6 +119,15 @@ impl Writer {
                     .ok_or("a constant without a value")?,
             )?,
             "fixed" | "individual" => identifier("id")?,
+            "covariate" => {
+                let id = expression.get("id").and_then(Value::as_str).unwrap_or("");
+                if !self.covariates.contains(id) {
+                    return Err(format!(
+                        "the covariate `{id}` has no SBML form unless the caller sets its value"
+                    ));
+                }
+                identifier("id")?
+            }
             "state" => {
                 let id = expression.get("id").and_then(Value::as_str).unwrap_or("");
                 let species = self.species.borrow();
@@ -465,6 +485,7 @@ pub fn export_sbml(package: &Value, request: &SbmlExportRequest) -> Result<SbmlE
         .collect();
     let writer = Writer {
         random_effects,
+        covariates: request.covariates.keys().cloned().collect(),
         read_random_effect: std::cell::Cell::new(false),
         species: std::cell::RefCell::new(BTreeMap::new()),
     };
@@ -665,6 +686,55 @@ pub fn export_sbml(package: &Value, request: &SbmlExportRequest) -> Result<SbmlE
             initial_assignments,
             "<initialAssignment symbol=\"{id}\">{}</initialAssignment>",
             math_element(expression)
+        );
+    }
+
+    let declared: BTreeSet<String> = model
+        .get("parameters")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .chain(
+            model
+                .get("individual_parameters")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten(),
+        )
+        .filter_map(|p| p.get("id").and_then(Value::as_str).map(str::to_string))
+        .chain(writer.species.borrow().values().cloned())
+        .chain(states.iter().cloned())
+        .collect();
+    for (id, value) in &request.covariates {
+        if declared.contains(id) {
+            return Err(format!(
+                "the covariate `{id}` shares its id with a parameter or state, and SBML has one \
+                 namespace"
+            ));
+        }
+        let _ = write!(
+            parameters,
+            "<parameter id=\"{}\" value=\"{}\" constant=\"true\"/>",
+            sid(id)?,
+            number(*value)?
+                .trim_start_matches("<cn>")
+                .trim_end_matches("</cn>")
+        );
+    }
+    if !request.covariates.is_empty() {
+        add(
+            "covariates",
+            TranslationClass::EquivalentRewrite,
+            format!(
+                "the covariates {} are constant parameters at the values the caller gave, which \
+                 it sets per experiment",
+                request
+                    .covariates
+                    .keys()
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
         );
     }
 
@@ -901,6 +971,10 @@ pub fn export_sbml(package: &Value, request: &SbmlExportRequest) -> Result<SbmlE
             lossy_approved: request.allow_lossy,
         },
         document,
+        species: states
+            .iter()
+            .map(|state| (state.clone(), species_id(state)))
+            .collect(),
     })
 }
 

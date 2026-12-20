@@ -53,6 +53,7 @@ publish = false
 [workspace.dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
+crc32fast = "1.5"
 crossterm = "0.29"
 csv = "1"
 serde_norway = "0.9"

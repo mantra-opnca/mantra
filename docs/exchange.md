@@ -183,6 +183,56 @@ and the constructs this section now reads (selected values, rate-rule states, a 
 species, a model with no state). `petab_math.rs`'s tests hold the grammar's
 precedence and refusals.
 
+## OMEX export
+
+`mantra exchange omex-export model.json protocol.json --output archive.omex --certificate
+certificate.json [--fit fit.json --measurements m.json --request r.json] [--allow-lossy]` writes a
+QSP protocol's simulations as a COMBINE archive (`omex.rs`, adapter `mantra.omex-export`). With
+`--fit`, the package's values are the fit's estimates (`qsp::profile::fitted_package`, the fit
+checked against its inputs' digests). The archive holds:
+
+| Member | What it is |
+|---|---|
+| `manifest.xml` | the OMEX manifest, the SED-ML its master file |
+| `model.xml` | the model as `sbml-export` writes it, each covariate the model reads a constant parameter at its first condition's value |
+| `simulation.sedml` | SED-ML Level 1 Version 5: the tasks below |
+| `mantra/model.json`, `mantra/protocol.json` | the package and protocol written |
+| `mantra/provenance.json` | `mantra.omex-provenance/v1alpha1`: each member's SHA-256 (but its own and the manifest's), the inputs' digests, the solver MANTRA's simulation runs and the KiSAO term written for it, each report's rows, every experiment or task not written with its reason, and the translation's entries |
+
+Capability matrix:
+
+| Protocol | SED-ML |
+|---|---|
+| a condition's covariate values | a model per experiment: `model.xml` with a `changeAttribute` of each covariate parameter's `value` (a number; a categorical covariate the model reads is refused) |
+| an experiment from its declared state | a `uniformTimeCourse` from its state start, over the coarsest uniform grid holding every declared output time (each time's decimal digits read exactly; past 100000 steps refused), and a report of time and each requested endpoint (an output port's assignment-rule parameter or a state's species); the provenance gives each output time's row |
+| an equilibrated start, `newton` or `auto` | a `steadyState` under the pre-condition's values (or its own), with a report of every state at the root; its time course is not written (chaining a steady state into a time course needs a repeated task) |
+| `integrate` or an equilibration from a declared assignment | not written |
+| a dose or a reset | the experiment is not written (SED-ML Level 1 Version 5 has no dose; a state change needs a repeated task) |
+| a measurement set, a calibration request | not written: the archive states simulations, not an objective |
+
+Every part not written is a lossy entry by name, accepted with `--allow-lossy` together with the
+SBML export's; a protocol with nothing left to write is refused. The algorithm is the KiSAO term
+(checked against KiSAO at `f0417f87fa`) of the method MANTRA's value-only solve runs: BDF the
+generic `KISAO:0000288` (never CVODE, which MANTRA does not run), Rodas4 a Rosenbrock method
+(`KISAO:0000033`), the explicit pairs embedded Runge-Kutta methods (`KISAO:0000302`), ESDIRK a
+Runge-Kutta based method (`KISAO:0000064`), and `auto` or a component proved affine (solved by
+the matrix exponential) the generic ODE solver (`KISAO:0000694`); with the relative
+(`KISAO:0000209`) and absolute (`KISAO:0000211`) tolerances. A steady state names a Newton-type
+method (`KISAO:0000408`, `newton`) or the general steady-state method (`KISAO:0000630`, `auto`)
+and the iteration limit (`KISAO:0000486`); MANTRA's root test, a scaled residual, has no KiSAO
+term and is in the provenance only. The archive is stored, uncompressed, with fixed timestamps,
+so the same inputs give the same bytes.
+
+Evidence: `crates/mantra-exchange/tests/omex_export.rs` (members and digests, changes, grids and
+rows, KiSAO terms, the steady state, each refusal and lossy entry, byte determinism) and the
+on-demand `validation/omex_exchange/` (`just on-demand omex-exchange`): an independent reader on
+libcombine, libsedml, libsbml and libroadrunner, in its own pinned environment, reads each
+archive and solves it, and every output time and root state is held to MANTRA's own value. In
+development, tellurium's SED-ML runner applied a covariate change after loading the model, so an
+initial assignment reading it kept its first value; the reader applies the change to the
+document, as SED-ML states.
+
 ## Not built
 
-SED-ML and COMBINE/OMEX export are later work of issue #329.
+Repeated tasks (doses, resets and a time course after a steady state), CellML and PK-Sim/MoBi
+exchange are not built.

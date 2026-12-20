@@ -3,14 +3,18 @@
 //! certificate, and writing a package's `generic_ode` component back as SBML Level 3 Version 2
 //! Core (`docs/exchange.md`). Every construct read is mapped exactly or by a named
 //! equivalent rewrite; a construct the subset does not hold is refused by name, and anything lost
-//! (annotations, units UCUM cannot express) is a lossy entry the caller must accept.
+//! (annotations, units UCUM cannot express) is a lossy entry the caller must accept. A PEtab v2
+//! problem is read into a QSP calibration's inputs (`petab.rs`), and a QSP protocol's simulations
+//! are written as a COMBINE archive with SED-ML Level 1 Version 5 (`omex.rs`).
 
 pub mod mathml;
+pub mod omex;
 pub mod petab;
 pub mod petab_math;
 pub mod sbml;
 pub mod sbml_export;
 
+pub use omex::{export_omex, OmexExport, OmexExportRequest, OmexProvenance};
 pub use petab::{import_petab, PetabImport, PetabImportRequest};
 pub use sbml::{import_sbml, SbmlImport, SbmlImportRequest};
 pub use sbml_export::{export_sbml, SbmlExport, SbmlExportRequest};

@@ -2,15 +2,18 @@
 //! biology formats. `sbml-import` reads the SBML Core subset into a model package and writes the
 //! translation certificate beside it; `sbml-export` writes a package's `generic_ode` component as
 //! SBML Level 3 Version 2 Core, with its certificate; `petab-import` reads a PEtab v2 problem into
-//! a QSP calibration's four inputs. Each prints its certificate on stdout.
+//! a QSP calibration's four inputs; `omex-export` writes a QSP protocol's simulations as a COMBINE
+//! archive with SED-ML Level 1 Version 5. Each prints its certificate on stdout.
 
 use super::{write_json_file, Ctx};
 use anyhow::{anyhow, Context, Result};
 use clap::Subcommand;
 use mantra_api::exchange::{
-    export_sbml, import_petab, import_sbml, PetabImportRequest, SbmlExportRequest,
-    SbmlImportRequest,
+    export_omex, export_sbml, import_petab, import_sbml, OmexExportRequest, PetabImportRequest,
+    SbmlExportRequest, SbmlImportRequest,
 };
+use mantra_api::model;
+use mantra_api::qsp::{self, QspCalibrationRequest, QspMeasurements, QspProtocol};
 use std::path::PathBuf;
 
 #[derive(Debug, Subcommand)]
@@ -98,6 +101,39 @@ pub enum ExchangeCommand {
         #[arg(long)]
         allow_lossy: bool,
     },
+    /// Write a QSP protocol's simulations as a COMBINE archive (OMEX): the model as SBML Level 3
+    /// Version 2 (as `sbml-export` writes it, each covariate a constant parameter), a SED-ML
+    /// Level 1 Version 5 document, MANTRA's model and protocol, and `mantra/provenance.json`
+    /// (digests, the solver stated, each report's rows). An experiment from its declared state is
+    /// a uniform time course over the coarsest grid holding its output times; one from a Newton or
+    /// `auto` equilibrium a steady state under its pre-condition. The algorithm is the KiSAO term
+    /// of the method `--generic-ode-solver-value-only` names, with the tolerances. A dose, a reset,
+    /// an `integrate` or assigned equilibration and the time course after an equilibrium are not
+    /// written and need `--allow-lossy`. With `--fit`, the values are the fit's estimates.
+    OmexExport {
+        /// The model package: `mantra.model-package/v1alpha5` with no random effect.
+        model: PathBuf,
+        /// The `mantra.qsp-protocol/v1alpha1`.
+        protocol: PathBuf,
+        /// Where the archive is written.
+        #[arg(long)]
+        output: PathBuf,
+        /// Where the translation certificate is written.
+        #[arg(long)]
+        certificate: PathBuf,
+        /// A `mantra.qsp-fit-result/v1alpha1` of this model, protocol, measurements and request.
+        #[arg(long, requires_all = ["measurements", "request"])]
+        fit: Option<PathBuf>,
+        /// The `mantra.qsp-measurements/v1alpha1` the fit read.
+        #[arg(long, requires = "fit")]
+        measurements: Option<PathBuf>,
+        /// The `mantra.qsp-calibration-request/v1alpha1` the fit ran under.
+        #[arg(long, requires = "fit")]
+        request: Option<PathBuf>,
+        /// Accept a lossy translation.
+        #[arg(long)]
+        allow_lossy: bool,
+    },
 }
 
 impl ExchangeCommand {
@@ -106,12 +142,76 @@ impl ExchangeCommand {
             Self::SbmlImport { .. } => "exchange-sbml-import",
             Self::SbmlExport { .. } => "exchange-sbml-export",
             Self::PetabImport { .. } => "exchange-petab-import",
+            Self::OmexExport { .. } => "exchange-omex-export",
         }
     }
 }
 
-pub(crate) fn run(ctx: &Ctx<'_>, command: ExchangeCommand) -> Result<()> {
+pub(crate) fn run(
+    ctx: &Ctx<'_>,
+    command: ExchangeCommand,
+    generic_ode_solver: model::GenericOdeSolverPolicy,
+) -> Result<()> {
     match command {
+        ExchangeCommand::OmexExport {
+            model: model_path,
+            protocol: protocol_path,
+            output,
+            certificate,
+            fit,
+            measurements,
+            request,
+            allow_lossy,
+        } => {
+            let mut package = super::qsp_cli::load_package(ctx, &model_path)?;
+            let protocol: QspProtocol = super::read_json(&protocol_path)?;
+            let mut inputs = std::collections::BTreeMap::new();
+            let digest = |path: &std::path::Path| -> Result<String> {
+                Ok(qsp::compile::sha256_hex(
+                    &std::fs::read(path).with_context(|| format!("reading {}", path.display()))?,
+                ))
+            };
+            inputs.insert("model".to_string(), digest(&model_path)?);
+            inputs.insert("protocol".to_string(), digest(&protocol_path)?);
+            if let (Some(fit_path), Some(measurements_path), Some(request_path)) =
+                (fit, measurements, request)
+            {
+                let measurements: QspMeasurements = super::read_json(&measurements_path)?;
+                let request: QspCalibrationRequest = super::read_json(&request_path)?;
+                super::qsp_cli::check_digests(
+                    &request,
+                    &model_path,
+                    &protocol_path,
+                    Some(&measurements_path),
+                )?;
+                let fit: qsp::QspFitResult = super::read_json(&fit_path)?;
+                let compiled =
+                    qsp::compile(&package, &protocol, Some(&measurements), Some(&request))
+                        .map_err(anyhow::Error::msg)?;
+                package = qsp::profile::fitted_package(&package, &compiled, &request, &fit)
+                    .map_err(anyhow::Error::msg)?;
+                inputs.insert("fit".to_string(), digest(&fit_path)?);
+                inputs.insert("measurements".to_string(), digest(&measurements_path)?);
+                inputs.insert("request".to_string(), digest(&request_path)?);
+            }
+            let exported = export_omex(
+                &package,
+                &protocol,
+                &OmexExportRequest {
+                    allow_lossy,
+                    solver: generic_ode_solver,
+                    inputs,
+                },
+            )
+            .map_err(|e| anyhow!("{}: {e}", protocol_path.display()))?;
+            std::fs::write(&output, &exported.archive)
+                .with_context(|| format!("writing {}", output.display()))?;
+            ctx.progress.artifact(&output);
+            write_json_file(&exported.certificate, &certificate)?;
+            ctx.progress.artifact(&certificate);
+            ctx.write_json(&exported.certificate, None)?;
+            Ok(())
+        }
         ExchangeCommand::SbmlImport {
             sbml,
             output,
@@ -170,7 +270,10 @@ pub(crate) fn run(ctx: &Ctx<'_>, command: ExchangeCommand) -> Result<()> {
                 .package;
             let exported = export_sbml(
                 &serde_json::to_value(&package)?,
-                &SbmlExportRequest { allow_lossy },
+                &SbmlExportRequest {
+                    allow_lossy,
+                    ..Default::default()
+                },
             )
             .map_err(|e| anyhow!("{}: {e}", model.display()))?;
             std::fs::write(&output, exported.document.as_bytes())

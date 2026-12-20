@@ -266,8 +266,7 @@ fn condition_specific_parameters_and_a_pre_equilibration_species_hold_the_closed
         &[
             (
                 "conditions.tsv",
-                CONDITIONS.replace("drug\tkr\t0.6", "drug\tkr\tkr_drug")
-                    + "pre\tB\t1\n",
+                CONDITIONS.replace("drug\tkr\t0.6", "drug\tkr\tkr_drug") + "pre\tB\t1\n",
             ),
             (
                 "parameters.tsv",
@@ -277,7 +276,10 @@ fn condition_specific_parameters_and_a_pre_equilibration_species_hold_the_closed
     ));
     holds_the_closed_form(&imported, 1.0);
     let held = serde_json::to_value(&imported.request.held).unwrap();
-    assert!(!held.to_string().contains("kr_drug"), "kr_drug is estimated: {held}");
+    assert!(
+        !held.to_string().contains("kr_drug"),
+        "kr_drug is estimated: {held}"
+    );
     let covariates: Vec<&str> = imported
         .protocol
         .covariates
@@ -286,7 +288,11 @@ fn condition_specific_parameters_and_a_pre_equilibration_species_hold_the_closed
         .collect();
     assert_eq!(
         covariates,
-        ["petab_select_kr__0", "petab_select_kr__1", "petab_select_kr__2"]
+        [
+            "petab_select_kr__0",
+            "petab_select_kr__1",
+            "petab_select_kr__2"
+        ]
     );
     let e2 = imported
         .protocol

@@ -984,6 +984,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-exchange --test petab_import`); `just on-demand petab-test-suite` (needs network access to github.com)"
   },
   {
+    "dir": "omex_exchange",
+    "evidence": "Issue #329 (slice 3): `mantra exchange omex-export` read back by an independent reader (libcombine, libsedml, libsbml and libroadrunner in their own pinned environment, no MANTRA code): the ligand-receptor example, the binding fixture's time course and Newton equilibrium, and Fujita_SciSignal2010 imported through PEtab, every declared output time and every root state held to MANTRA's own values within 1e-6 relative, and every experiment not written named with its reason. Stated before the run.",
+    "tier": "on demand",
+    "runs": "Tests every commit (`cargo test -p mantra-exchange --test omex_export`); `just on-demand omex-exchange` (needs network access)"
+  },
+  {
     "dir": "plotsets",
     "evidence": "Plotsets and figures in a project (issue #87, slice 4): a plotset of `mantra plot` builders over the project's runs (pinned, by ref, the latest attempt), rendered into figures whose specification, resolved theme and exports are objects; a second rendering unchanged; the same figure from simulations at 1 and 4 threads; lifecycle forward only with its watermark and footer state; footer aliases and overrides; detached copies traced by bytes or embedded id; tampering found by name; the project moved and archived; every export drawn again to its own bytes.",
     "tier": "every commit",

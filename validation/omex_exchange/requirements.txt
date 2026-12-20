@@ -1,0 +1,7 @@
+# The OMEX reader's own environment (validation/omex_exchange/reader.py), installed by
+# validation/scripts/omex_exchange.py into a temporary virtual environment: never the project's.
+libroadrunner==2.12.0
+python-libsedml==2.0.34
+python-libsbml==5.22.0
+python-libcombine==0.2.20
+numpy==2.5.5

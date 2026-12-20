@@ -193,7 +193,7 @@ fn load(ctx: &Ctx<'_>, inputs: &Inputs) -> Result<Loaded> {
 }
 
 /// The request's declared digests against the files given.
-fn check_digests(
+pub(crate) fn check_digests(
     request: &QspCalibrationRequest,
     model: &Path,
     protocol: &Path,
@@ -220,7 +220,7 @@ fn check_digests(
     check(&digests.measurements, measurements, "measurement set")
 }
 
-fn load_package(ctx: &Ctx<'_>, path: &Path) -> Result<model::ModelPackage> {
+pub(crate) fn load_package(ctx: &Ctx<'_>, path: &Path) -> Result<model::ModelPackage> {
     let package = model::load_model_package(&read_bytes(path)?)
         .map_err(anyhow::Error::msg)?
         .package;

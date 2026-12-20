@@ -2858,6 +2858,13 @@ petab-test-suite:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/petab_test_suite.py .
 
+# `mantra exchange omex-export` read back by an independent reader (libcombine, libsedml, libsbml,
+# libroadrunner in their own environment) against MANTRA's own predictions (issue #329,
+# validation/omex_exchange/README.md); needs network access, a few minutes.
+omex-exchange:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/omex_exchange.py .
+
 # `mantra plot goodness-of-fit` against PRED, IPRED and CPRED on the golden run bundle and two
 # fixtures' diagnostics (issue #439, validation/goodness_of_fit/README.md): the figures recorded,
 # each second render checked byte-identical; about a minute, on demand.

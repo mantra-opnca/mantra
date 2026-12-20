@@ -5526,6 +5526,14 @@
       "reason": "translates the SBML Core subset into a model package with a certificate; a format translation, not a method"
     },
     {
+      "command": "exchange petab-import",
+      "reason": "translates a PEtab v2 problem into a QSP calibration's inputs with a certificate; a format translation, not a method"
+    },
+    {
+      "command": "exchange omex-export",
+      "reason": "writes a QSP protocol's simulations as a COMBINE archive with SED-ML and a certificate; a format translation, not a method"
+    },
+    {
       "command": "model add-reaction",
       "reason": "typed model-editing operations on a package"
     },

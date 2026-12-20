@@ -782,8 +782,14 @@ fn every_expression_the_grammar_holds_is_written_as_its_mathml() {
     component["derivatives"][1] = json!({"op": "subtract",
         "left": {"op": "multiply", "args": [fixed("KF"), {"op": "state", "id": "A"}]},
         "right": {"op": "multiply", "args": [fixed("KR"), {"op": "state", "id": "B"}]}});
-    let exported = export_sbml(&package, &SbmlExportRequest { allow_lossy: true })
-        .unwrap_or_else(|e| panic!("{e}"));
+    let exported = export_sbml(
+        &package,
+        &SbmlExportRequest {
+            allow_lossy: true,
+            ..Default::default()
+        },
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
     for element in [
         "<arcsinh/>",
         "<arccosh/>",
@@ -849,7 +855,10 @@ fn lossy_import(observe: &[&str]) -> SbmlImportRequest {
 
 #[test]
 fn units_ids_and_what_export_does_not_write() {
-    let allow = SbmlExportRequest { allow_lossy: true };
+    let allow = SbmlExportRequest {
+        allow_lossy: true,
+        ..Default::default()
+    };
     // Units with prefixes and a parenthesized group are written as definitions; one SBML cannot
     // express is lossy by name. A model id that does not start as an SId is prefixed.
     let mut package = reversible();

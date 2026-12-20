@@ -1454,7 +1454,9 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
             ));
         }
         let default = facts.constants[target].ok_or_else(|| {
-            format!("the model gives {target} no value, so a condition that does not set it has none")
+            format!(
+                "the model gives {target} no value, so a condition that does not set it has none"
+            )
         })?;
         let mut distinct = vec![Ast::Number(default)];
         for value in values {
@@ -2090,9 +2092,10 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
     }
     let mut removed = Vec::new();
     for (target, distinct) in &selected {
-        let range = facts.parameter_elements.get(target).ok_or_else(|| {
-            format!("{target} is not a parameter element of the model")
-        })?;
+        let range = facts
+            .parameter_elements
+            .get(target)
+            .ok_or_else(|| format!("{target} is not a parameter element of the model"))?;
         removed.push(range.clone());
         parameters_xml.push_str(&rewritten_parameter(
             &sbml_text[range.clone()],
@@ -2152,8 +2155,7 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                 ));
             }
             removed.push(range.clone());
-            if let (Some(element), Some(start)) =
-                (facts.parameter_elements.get(id), starts.get(id))
+            if let (Some(element), Some(start)) = (facts.parameter_elements.get(id), starts.get(id))
             {
                 if facts.constants.get(id).copied().flatten().is_none() {
                     removed.push(element.clone());

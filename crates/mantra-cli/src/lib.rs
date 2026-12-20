@@ -7782,7 +7782,7 @@ fn run(
             return qsp_cli::run(ctx, action, generic_ode_solver);
         }
         Command::Exchange { action } => {
-            exchange_cli::run(ctx, action)?;
+            exchange_cli::run(ctx, action, generic_ode_solver)?;
             return Ok(Exit::Success);
         }
         Command::Discriminate { action } => {

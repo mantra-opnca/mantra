@@ -42,6 +42,8 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
             ("frem construct", "package"),
             ("benchmark-fit", "start_package"),
             ("postre decide", "exported_model"),
+            // The model a figure's grouping reads occasions from (#441).
+            ("*", "grouping_model"),
         ],
     ),
     (
@@ -50,6 +52,8 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
             ("*", "events"),
             ("vpc", "reference_events"),
             ("mie-be", "scenario"),
+            // The events a figure's grouping reads covariates and doses from (#441).
+            ("*", "grouping_events"),
         ],
     ),
     (
@@ -247,6 +251,7 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
             ("qsp simulate", "protocol"),
             ("qsp fit", "protocol"),
             ("qsp profile", "protocol"),
+            ("exchange omex-export", "protocol"),
         ],
     ),
     (
@@ -256,6 +261,7 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
             ("qsp simulate", "measurements"),
             ("qsp fit", "measurements"),
             ("qsp profile", "measurements"),
+            ("exchange omex-export", "measurements"),
         ],
     ),
     (
@@ -265,6 +271,7 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
             ("qsp simulate", "request"),
             ("qsp fit", "request"),
             ("qsp profile", "request"),
+            ("exchange omex-export", "request"),
         ],
     ),
     (
@@ -333,6 +340,7 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("project export", "archive", "output"),
     ("exchange sbml-import", "certificate", "output"),
     ("exchange sbml-export", "certificate", "output"),
+    ("exchange omex-export", "certificate", "output"),
     // Stores, directories, archives and executables.
     ("*", "project", "store"),
     ("*", "jobs_root", "store"),

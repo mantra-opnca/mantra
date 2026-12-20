@@ -58,7 +58,14 @@ fn predicted(plan: &ExecutableModelPlan, endpoint: &str, times: &[f64]) -> Vec<f
 /// Exports `package`, imports the document back observing every output, and compares each
 /// endpoint that reads an output with the output read back.
 fn round_trip(package: &Value) -> (Value, mantra_exchange::SbmlExport) {
-    let exported = export_sbml(package, &SbmlExportRequest { allow_lossy: true }).unwrap();
+    let exported = export_sbml(
+        package,
+        &SbmlExportRequest {
+            allow_lossy: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
     let outputs: Vec<String> = package["scientific_model"]["interface"]["outputs"]
         .as_array()
         .unwrap()
@@ -113,9 +120,16 @@ fn without_covariates(value: &mut Value) {
 #[test]
 fn a_reaction_network_round_trips_through_sbml() {
     let mut package = fixture("fixtures/reactions/ligand_receptor_signal.model.json");
-    let refused = export_sbml(&package, &SbmlExportRequest { allow_lossy: true }).unwrap_err();
+    let refused = export_sbml(
+        &package,
+        &SbmlExportRequest {
+            allow_lossy: true,
+            ..Default::default()
+        },
+    )
+    .unwrap_err();
     assert!(
-        refused.contains("`covariate` has no MathML form"),
+        refused.contains("has no SBML form unless the caller sets its value"),
         "{refused}"
     );
     without_covariates(&mut package["scientific_model"]["individual_parameters"]);
@@ -155,7 +169,14 @@ fn a_reaction_network_round_trips_through_sbml() {
     );
     assert!(exported.certificate.accepted());
     // Byte determinism.
-    let again = export_sbml(&package, &SbmlExportRequest { allow_lossy: true }).unwrap();
+    let again = export_sbml(
+        &package,
+        &SbmlExportRequest {
+            allow_lossy: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
     assert_eq!(again.document, exported.document);
 }
 
@@ -177,7 +198,14 @@ fn derivatives_without_reactions_round_trip_as_rate_rules() {
         .as_array_mut()
         .unwrap()
         .push(json!({"id": "A", "expression": {"op": "state", "id": "A"}}));
-    let renamed = export_sbml(&package, &SbmlExportRequest { allow_lossy: true }).unwrap();
+    let renamed = export_sbml(
+        &package,
+        &SbmlExportRequest {
+            allow_lossy: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
     assert!(renamed.document.contains(r#"<species id="A_state""#));
     assert!(renamed
         .document
@@ -196,11 +224,17 @@ fn derivatives_without_reactions_round_trip_as_rate_rules() {
 #[test]
 fn what_sbml_export_does_not_write_is_refused_by_name() {
     let reversible = fixture("fixtures/reactions/reversible.model.json");
-    let strict = SbmlExportRequest { allow_lossy: false };
+    let strict = SbmlExportRequest {
+        allow_lossy: false,
+        ..Default::default()
+    };
     let lossy = export_sbml(&reversible, &strict).unwrap_err();
     assert!(lossy.contains("pass --allow-lossy"), "{lossy}");
     assert!(lossy.contains("endpoints"), "{lossy}");
-    let allow = SbmlExportRequest { allow_lossy: true };
+    let allow = SbmlExportRequest {
+        allow_lossy: true,
+        ..Default::default()
+    };
     let analytical = fixture("fixtures/one_compartment_oral.model.json");
     let refused = export_sbml(&analytical, &allow).unwrap_err();
     assert!(

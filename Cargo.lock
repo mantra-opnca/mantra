@@ -2156,6 +2156,7 @@ dependencies = [
 name = "mantra-exchange"
 version = "0.1.0"
 dependencies = [
+ "crc32fast",
  "csv",
  "mantra-data",
  "mantra-engine",
