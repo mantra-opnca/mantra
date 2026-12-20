@@ -301,6 +301,12 @@ class Study:
         out = self.scratch / f"{name}.json"
         self.run("document", "new", "--schema", key, "--draft", draft)
         document = json.loads((self.root / target).read_text())
+        # A schema that admits several versions (a request that reads its earlier ones, #422)
+        # leaves the version to the author: `new` writes none, so the target's is set.
+        if "schema_version" not in json.loads(draft.read_text())["instance"] \
+                and "schema_version" in document:
+            self.run("document", "set", draft, "/schema_version", "--string", document["schema_version"])
+            self.author_versions = getattr(self, "author_versions", set()) | {name}
         self.tags = {}
         self.current["choices"] = self.write(draft, key, "", document, {})
         self.current["tags"] = self.tags
@@ -512,7 +518,7 @@ class Study:
         return self.current
 
     # ---- R ------------------------------------------------------------------------------------
-    def r_value(self, value, pointer, choices, tags, root=False):
+    def r_value(self, value, pointer, choices, tags, root=False, keep_version=False):
         """The R expression a user writes for `value` (issue #384's value rules)."""
         if pointer in choices and not root:
             alternative = choices[pointer]
@@ -537,7 +543,8 @@ class Study:
         if isinstance(value, list):
             return "mantra_array(" + ", ".join(self.r_value(v, child(pointer, i), choices, tags)
                                                for i, v in enumerate(value)) + ")"
-        fields = [(k, v) for k, v in value.items() if not (root and k == "schema_version")]
+        fields = [(k, v) for k, v in value.items()
+                  if not (root and k == "schema_version" and not keep_version)]
         if not fields:
             return "mantra_object()"
         return "list(" + ", ".join(f"{r_name(k)} = {self.r_value(v, child(pointer, k), choices, tags)}"
@@ -551,7 +558,7 @@ class Study:
             lines += [
                 f"# {name}: {key}",
                 f'd <- mantra_document_new({r_string(key)}, file.path(scratch, "{name}.r.draft.json"))',
-                f"d <- mantra_document_fill(d, {self.r_value(document, '', choices, tags, root=True)})",
+                f"d <- mantra_document_fill(d, {self.r_value(document, '', choices, tags, root=True, keep_version=name in getattr(self, 'author_versions', set()))})",
                 f'invisible(mantra_document_export(d, file.path(scratch, "{name}.r.json")))',
             ]
         script = self.scratch / "build.R"
