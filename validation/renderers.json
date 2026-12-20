@@ -1497,5 +1497,13 @@
   "needs": [
    "validation/sbml_exchange/reports/test_suite.json"
   ]
+ },
+ {
+  "script": "goodness_of_fit.py",
+  "args": [],
+  "write": false,
+  "needs": [
+   "validation/goodness_of_fit/reports/goodness_of_fit.json"
+  ]
  }
 ]

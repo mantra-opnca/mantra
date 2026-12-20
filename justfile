@@ -2849,6 +2849,13 @@ sbml-test-suite:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/sbml_test_suite.py .
 
+# `mantra plot goodness-of-fit` against PRED, IPRED and CPRED on the golden run bundle and two
+# fixtures' diagnostics (issue #439, validation/goodness_of_fit/README.md): the figures recorded,
+# each second render checked byte-identical; about a minute, on demand.
+goodness-of-fit-figures:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/goodness_of_fit.py .
+
 # Model-event rules against mrgsolve's dynamic-dosing platelet example (issue #326,
 # validation/model_events/README.md): the same subjects and random effects in both simulators, with
 # and without the published residual error, compared hour by hour. Fetches the GPL-2.0 model files

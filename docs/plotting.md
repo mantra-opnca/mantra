@@ -587,6 +587,11 @@ smoother or the simulation means EPRED/EIPRED. The same change fixed `plot resid
 prediction`, which drew a record without a PRED against its IPRED under the axis "Population
 prediction": such a record is now counted, never drawn.
 
+The figures as drawn are recorded on demand in `validation/goodness_of_fit/README.md` (`just
+on-demand goodness-of-fit-figures`). Issue #439 stays open: drawing censored records at their limit,
+the calibration view and EPRED/EIPRED are not built, and the issue's comments list the notes and
+legend fixes the recorded figures show. Colour and facets by a named variable are #441.
+
 ### Random effects
 
 `random_effects.rs` (`mantra plot random-effects`) reads a diagnostics report's empirical Bayes

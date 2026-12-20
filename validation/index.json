@@ -468,6 +468,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-fit --test global_search`, `--test global_search_fit`, `--test global_search_multistart`); `just global-start` (smoke, run by `just validation`); the full study on demand (`just global-start-full`: the oracle at four times the budgets, twenty seeded runs per analytic surface with a five-dimensional rotated Rastrigin, S3 at three times the budget; its page is checked by `just validation`); the visual pilot on demand (`just global-start-pilot`, about two hours)"
   },
   {
+    "dir": "goodness_of_fit",
+    "evidence": "Issue #439: `mantra plot goodness-of-fit` against PRED, IPRED and CPRED, drawn by the binary from the golden run bundle (a fit; linear and log axes, light and print themes) and from the diagnostics of a two-endpoint and a censored fixture at their own parameters; each figure's spec and PNG digests, its notes and its counts recorded, every second render byte-identical. A record of what the builder draws, not a test of the fits: the figure's records and CPRED are tested every commit.",
+    "tier": "on demand",
+    "runs": "`just on-demand goodness-of-fit-figures`"
+  },
+  {
     "dir": "group_uncertainty",
     "evidence": "Group-hub parameter uncertainty (issue #81 axis 1 phase 4b-ii-D): `GroupMetricField`'s dense `[fixed; omega; sigma_group; residual]` expected-information metric with its cross-information and `estimate_group_parameter_uncertainty`, checked against an independent Monte Carlo cross-check of repeated refits from independently simulated group-hub cohorts.",
     "tier": "on demand",
