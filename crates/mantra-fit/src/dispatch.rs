@@ -158,7 +158,23 @@ pub fn refuse_ode_gradient_unless_read(
             .as_deref()
             .and_then(|search| search.polish.as_ref())
             .map(|polish| polish.optimizer),
-        other => Some(other),
+        OptimizerKind::NaturalGradient
+        | OptimizerKind::Fisher
+        | OptimizerKind::Euclidean
+        | OptimizerKind::Bfgs
+        | OptimizerKind::Lbfgs
+        | OptimizerKind::Rbfgs
+        | OptimizerKind::Rtr
+        | OptimizerKind::JointSimultaneous
+        | OptimizerKind::FullFisherRaoTrustRegion
+        | OptimizerKind::IterativeTwoStage
+        | OptimizerKind::Saem
+        | OptimizerKind::ImportanceSampling
+        | OptimizerKind::ImportanceEm
+        | OptimizerKind::Nuts
+        | OptimizerKind::MetropolisGibbs
+        | OptimizerKind::Npag
+        | OptimizerKind::GroupLasso => Some(optimizer),
     };
     if !matches!(reader, Some(OptimizerKind::Bfgs | OptimizerKind::Lbfgs)) {
         return Err(mantra_types::MantraError::Validation(format!(
