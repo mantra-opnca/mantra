@@ -524,3 +524,108 @@ fn an_interrupted_run_resumes_from_its_checkpoint_to_the_same_bytes() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The checked-in mode-refreshed preset (issue #438, `docs/requests/`): a normal proposal at
+/// unit scale, re-centred on every subject's conditional mode and inverse conditional Hessian at
+/// every iterate, the configuration NONMEM's documentation calls `IMPMAP` (cross-reference only).
+fn mode_refreshed_preset() -> ImportanceEmPolicy {
+    serde_json::from_slice(
+        &std::fs::read(root().join("docs/requests/importance-em-mode-refreshed-normal.json"))
+            .unwrap(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn the_mode_refreshed_normal_preset_draws_from_the_exact_conditional_law_of_a_linear_gaussian_model(
+) {
+    let preset = mode_refreshed_preset();
+    assert_eq!(preset.proposal, ImportanceProposal::Normal);
+    assert_eq!(preset.proposal_policy, ProposalPolicy::ModeCurvature);
+    assert_eq!(preset.proposal_scale, 1.0);
+    assert_eq!(preset.failed_subject, FailedSubjectPolicy::RefuseIteration);
+    let rules = ImportanceEmPolicy {
+        draws: 200,
+        iterations: 40,
+        conditional_maximization_steps: 10,
+        final_evaluation: final_evaluation(200),
+        ..preset
+    };
+    let (result, mle) = run(rules, 30);
+    // The conditional law is Gaussian here and the Laplace evaluation's mode and inverse
+    // conditional Hessian are exact, so the proposal is the conditional law itself: every raw
+    // weight is the subject's marginal likelihood, and the effective sample size is the sample.
+    assert!(!result.iterations.is_empty());
+    for iteration in &result.iterations {
+        assert_eq!(iteration.mode_placed_subjects, 30, "placed every iterate");
+        assert_eq!(iteration.zero_weight_draws, 0);
+        assert_eq!(iteration.failed_draws, 0);
+        let draws = iteration.ascents.last().unwrap().draws_per_subject as f64;
+        assert!(
+            (iteration.smallest_effective_sample_size - draws).abs() <= 1e-9 * draws,
+            "iterate {}: smallest effective sample size {} of {draws}",
+            iteration.iteration,
+            iteration.smallest_effective_sample_size
+        );
+    }
+    let worst = worst_difference(&fitted(&result), &mle);
+    assert!(
+        worst < 0.03,
+        "{:?} against {mle:?}: {worst}",
+        fitted(&result)
+    );
+    assert_eq!(result.objective_name, "ImportanceSamplingEm");
+    assert_eq!(result.evaluator, "ImportanceSamplingContinuous");
+}
+
+#[test]
+fn the_checked_in_recovery_pipeline_runs_its_then_mode_refreshed_importance_em_then_laplace() {
+    let mut request: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(root().join(
+            "docs/requests/its-then-mode-refreshed-importance-em-then-laplace.pipeline.json",
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    // The request's own rules, with a test-sized importance budget.
+    let em = &mut request["stages"][1]["config"]["importance_em"];
+    assert_eq!(
+        serde_json::from_value::<ImportanceEmPolicy>(em.clone()).unwrap(),
+        mode_refreshed_preset()
+    );
+    em["draws"] = 100.into();
+    em["iterations"] = 5.into();
+    em["final_evaluation"]["draws"] = 100.into();
+    em["final_evaluation"]["minimum_effective_sample_size"] = 10.0.into();
+    let request: PipelineRequest = serde_json::from_value(request).unwrap();
+    let package: ModelPackage = load_model_package(&std::fs::read(root().join(LMM_MODEL)).unwrap())
+        .unwrap()
+        .package;
+    let (_, population) = lmm_data(10);
+    let result = run_pipeline(
+        &package,
+        &population,
+        &RuntimePolicy::default(),
+        &request,
+        &|p: &ModelPackage| p.compile(),
+    )
+    .unwrap();
+    assert_eq!(result.ran, 3);
+    let em = result
+        .stage("mode-refreshed-importance-em")
+        .unwrap()
+        .importance_em()
+        .unwrap()
+        .clone();
+    assert_eq!(em.rules.proposal, ImportanceProposal::Normal);
+    assert!(em
+        .iterations
+        .iter()
+        .all(|iteration| iteration.mode_placed_subjects == 10));
+    // Only the final marginal-integral stage can be authoritative, by its own convergence.
+    let laplace = result.stage("laplace").unwrap().marginal_fit().unwrap();
+    assert_eq!(
+        result.authoritative_stage.as_deref(),
+        laplace.converged.then_some("laplace")
+    );
+}

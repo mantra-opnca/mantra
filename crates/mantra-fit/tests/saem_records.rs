@@ -391,6 +391,41 @@ fn saem_and_importance_em_recover_the_exact_estimate_on_censored_and_count_recor
     }
 }
 
+/// Issue #440: the iterative two-stage stage on the censored records. Its fixed point is a
+/// Gaussian-moment approximation, not the maximum-likelihood estimate, so the test bounds its
+/// distance from the exact estimate (by quadrature) rather than asking for it; the bound is the
+/// recovery stage's job, a start for a `LaplaceContinuous` stage.
+#[test]
+#[ignore = "heavy: run with just check-heavy"]
+fn the_iterative_two_stage_fixed_point_on_censored_records_lies_near_the_exact_estimate() {
+    let family = Family::Censored;
+    let (population, reference) = simulate(family, 60, 355);
+    let fit = record_families::reference_fit(family, &reference);
+    let start = record_families::plan(family, family.start());
+    let result = fit_iterative_two_stage(
+        &start,
+        &population,
+        &RuntimePolicy::default(),
+        &FitConfig {
+            max_iterations: 200,
+            population_objective: PopulationObjective::IterativeTwoStageGaussian,
+            iterative_two_stage: Some(IterativeTwoStagePolicy::default()),
+            ..FitConfig::default()
+        },
+    )
+    .unwrap();
+    let estimate = chart_of(family, &result.model);
+    let distances: Vec<f64> = (0..estimate.len())
+        .map(|k| (estimate[k] - fit.chart[k]) / fit.standard_errors[k])
+        .collect();
+    let rms = (distances.iter().map(|d| d * d).sum::<f64>() / distances.len() as f64).sqrt();
+    eprintln!(
+        "stop {:?}; distances in SE {distances:?}; rms {rms}",
+        result.stop
+    );
+    assert!(rms < 0.5, "{rms} standard errors from the exact estimate");
+}
+
 /// A fixture's plan with one record of `population` turned into a censored record: the
 /// draw-based M-step's refusal of a censored record on a likelihood it has no evidence for.
 fn with_a_censored_count() -> (ExecutableModelPlan, mantra_data::SegmentedPopulation) {
@@ -435,16 +470,22 @@ fn the_draw_m_step_takes_censored_and_count_records_and_refuses_the_rest_by_name
         // EM's refusal of the counts).
         fit_saem(&plan, &population, &policy, &saem_config(short.clone())).unwrap();
         fit_importance_em(&plan, &population, &policy, &importance).unwrap();
-        // The iterative two-stage stage keeps its refusal: its spread term is not derived for
-        // these records.
-        let error = fit_iterative_two_stage(&plan, &population, &policy, &two_stage)
-            .unwrap_err()
-            .to_string();
-        let needle = match family {
-            Family::Censored => "a censored contribution has no derived M-step",
-            Family::Poisson => "the first release covers continuous likelihoods only",
-        };
-        assert!(error.contains(needle), "{error}");
+        // The iterative two-stage stage takes the left-censored records (issue #440: its spread
+        // term reads their `-ln Phi` curvature) and keeps its refusal of the counts.
+        match family {
+            Family::Censored => {
+                fit_iterative_two_stage(&plan, &population, &policy, &two_stage).unwrap();
+            }
+            Family::Poisson => {
+                let error = fit_iterative_two_stage(&plan, &population, &policy, &two_stage)
+                    .unwrap_err()
+                    .to_string();
+                assert!(
+                    error.contains("the first release covers continuous likelihoods only"),
+                    "{error}"
+                );
+            }
+        }
     }
     // A family with no evidence is refused, naming what is not shown.
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");

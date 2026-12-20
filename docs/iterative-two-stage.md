@@ -138,7 +138,7 @@ What each method needs from it:
 | Basis change between iterates | factor of `psi_k` | factor of `psi_k` | `blend` re-expresses the running average in the new factor (`z' = L_{k+1}^-1 L_k z`, `C' = M C M^T`, `M = L_{k+1}^-1 L_k`, by triangular solves), after `shifted` re-centred it on the M-step's means |
 | Failed subject | named, policy below | named, never renormalized away (#304 §2) | named |
 | Surrogate | `Q` with the spread term | `Q` over draws (term vanishes) | `Q` over the retained iterations' states, each with its stochastic-approximation weight (`docs/saem.md`) |
-| Records beyond continuous, uncensored ones (issue #355) | none: the spread term reads the fourth-order pass | left-censored on a built-in normal error; `poisson` (#356) | left-censored on a built-in normal error; `poisson` |
+| Records beyond continuous, uncensored ones (issues #355, #440) | left-censored on a built-in normal error: the spread term reads the record's `-ln Phi` curvature from the fourth-order pass (#440) | left-censored on a built-in normal error; `poisson` (#356) | left-censored on a built-in normal error; `poisson` |
 
 Louis information (#54, `mantra_information::louis`, which reads the M-step's mean design as its
 latent centering) and marginal-likelihood estimation (#304) are not part of this interface.
@@ -346,13 +346,39 @@ traced, and a subject with no previous set refuses). A subject is never dropped 
 The first release covers single-level, Gaussian-effect plans with continuous likelihoods that the
 production single-level `LaplaceContinuous` evaluation supports. Refused by feature name: population
 mixtures; occasion, period and group effects (Pi, Rho, group sigma, `iov_lumped`); FREM terms;
-hidden-Markov, mixed and observed-lag likelihoods; censored records (an aggregate record with
-limits included); the discrete and time-to-event families (`poisson`, `negative_binomial`,
+hidden-Markov, mixed and observed-lag likelihoods; right- and interval-censored records, a
+censored record on a `custom` or library likelihood, and an aggregate record with limits; the discrete and time-to-event families (`poisson`, `negative_binomial`,
 `bernoulli_logit`, `exponential_tte`, a discrete library distribution); free `omega` cell reads;
 held-zero effects; a scaled chart; the AGQ marginal approximation; the saddle audit, global search,
 latent-coordinate and fixed-effect-metric requests; and the per-iteration
 `conditional_hessian_stop_below` (the audit runs at the reported point). A user-written `custom`
-likelihood is taken as written. Missing, excluded, dose and aggregate records keep their states and counts. Statistics are
+likelihood is taken as written. Missing, excluded, dose and aggregate records keep their states and counts.
+
+**Left-censored records (issue #440).** A record below its limit on a built-in normal residual
+error (additive, proportional, combined, power, combined-SD or log-normal) is taken where the M-step
+over draws takes it. Its term is the tail probability `-ln Phi((LLOQ - f) / g)`, the same record term
+the Laplace evaluation, SAEM and importance EM score. The spread term `1/2 tr(C A)` needs nothing
+new: `A` is the data term's Hessian in the effects, which the fourth-order joint pass already
+differentiates through `-ln Phi` to the order the surrogate's gradient and Hessian read. Censoring
+makes the conditional law non-Gaussian, so the E-step's Gaussian at the mode is an approximation
+there even on a linear model, and the stage's fixed point is not the maximum-likelihood estimate.
+It stays a recovery stage, a start for a `LaplaceContinuous` stage. Evidence:
+
+- `mantra-reference`'s `reference_censored_linear_gaussian_its_step` writes the iteration from its
+  definition: its own Newton mode with `-ln Phi` terms, the inverse conditional Hessian, the
+  closed-form moments, and a bisection on the derivative of the second-order surrogate in
+  `ln sigma` for the sigma update (a search on the surrogate's value would stop at the square root
+  of its rounding). The stage matches it iterate by iterate to `1e-7` on the linear-Gaussian
+  fixture with about a quarter of the records censored (`tests/iterative_two_stage.rs`), and the
+  reference reduces to exact EM with no censored record. Because the Gaussian E-step is an
+  approximation there, the iteration is not monotone in the Laplace value: on that fixture the
+  third iterate raises it and the stage stops at the second, `laplace_increase`, by name. The test
+  compares every accepted iterate and requires at least two.
+- On the censored concentrations of issue #355 (`tests/saem_records.rs`, heavy), the fixed point lies
+  within half a standard error, root mean square, of the exact estimate by quadrature (measured on
+  2026-12-19: 0.006 standard errors, root mean square over the four parameters).
+- A right- or interval-censored record is refused by the stage by name (issue #440): the moment
+  M-step is shown on left-censored records only. Statistics are
 per prior block, so occasion and group blocks are a later provider and M-step extension, not a
 rewrite.
 
@@ -381,6 +407,22 @@ discarded as `DISCARDED_AT_HANDOVER` lists. The no-leak test becomes: a seeded L
 byte for byte, an ordinary fit from the transferred package started from the same modes. A durable
 stage is an attempt with an `initialized_from` edge; its seed travels as an artifact of the source
 attempt.
+
+## The recovery workflow (issue #438)
+
+The stage is a recovery stage. Its result starts a marginal fit and is never one. The documented
+chain is `docs/requests/its-then-mode-refreshed-importance-em-then-laplace.pipeline.json`:
+
+1. **Iterative two-stage** moves the population close cheaply, one Gaussian per subject.
+2. **Mode-refreshed importance EM** moves the population by weighted draws. Its normal proposals
+   are re-centred at every iterate on the modes and observed conditional Hessians of the current
+   point, so the remaining Gaussian-approximation bias is corrected by importance weights. Its value
+   is an importance-sampling estimate of the exact marginal likelihood.
+3. **`LaplaceContinuous` by `rtr`** gives the authoritative fit, under its own convergence rule,
+   with its uncertainty.
+
+`docs/importance-em.md` compares the two-stage stage, the importance-EM policies and the
+importance-sampling evaluation.
 
 ## Evidence
 

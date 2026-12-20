@@ -465,3 +465,202 @@ pub fn reference_complete_data_loglik(
     }
     total
 }
+
+/// One subject of the linear-Gaussian model whose records may be left-censored (issue #440): a
+/// record with `lloq[j] = Some(l)` reports only `y_j < l`, and its `y[j]` is not read.
+#[derive(Debug, Clone)]
+pub struct CensoredLinearGaussianSubject {
+    pub design: Vec<Vec<f64>>,
+    pub y: Vec<f64>,
+    pub lloq: Vec<Option<f64>>,
+}
+
+/// `-ln Phi(u)` and its first two derivatives in `u`, from this crate's own normal CDF and
+/// density: `g' = -lambda`, `g'' = lambda (u + lambda)` with `lambda = phi(u) / Phi(u)`.
+fn negative_log_normal_cdf(u: f64) -> (f64, f64, f64) {
+    let cdf = crate::likelihood::reference_normal_cdf(u);
+    let lambda = crate::variability::reference_normal_pdf(u) / cdf;
+    (-math::ln(cdf), -lambda, lambda * (u + lambda))
+}
+
+/// One record's negative log-likelihood under the additive normal error `sigma` at the
+/// prediction `pred`, with its first and second derivatives in `pred`.
+fn censored_record_terms(y: f64, lloq: Option<f64>, pred: f64, sigma: f64) -> (f64, f64, f64) {
+    match lloq {
+        None => {
+            let r = y - pred;
+            (
+                0.5 * math::ln(2.0 * std::f64::consts::PI * sigma * sigma)
+                    + r * r / (2.0 * sigma * sigma),
+                -r / (sigma * sigma),
+                1.0 / (sigma * sigma),
+            )
+        }
+        Some(limit) => {
+            let u = (limit - pred) / sigma;
+            let (g, g1, g2) = negative_log_normal_cdf(u);
+            (g, -g1 / sigma, g2 / (sigma * sigma))
+        }
+    }
+}
+
+/// The subject's conditional mode of `phi` and the inverse of the conditional Hessian there, by
+/// this function's own Newton iteration on `sum_j nll_j(z_j phi) + 1/2 (phi - theta)' Omega^-1
+/// (phi - theta)`, which is strictly convex (each record's term is convex in its prediction).
+fn censored_conditional_mode(
+    subject: &CensoredLinearGaussianSubject,
+    point: &LinearGaussianPoint,
+) -> (Vec<f64>, Vec<Vec<f64>>) {
+    let q = point.theta.len();
+    let sigma = point.sigma2.sqrt();
+    let omega_inverse = gauss_jordan_inverse(&point.omega);
+    let mut phi = point.theta.clone();
+    let mut hessian = vec![vec![0.0; q]; q];
+    for _ in 0..200 {
+        let mut gradient = vec![0.0; q];
+        for a in 0..q {
+            for b in 0..q {
+                hessian[a][b] = omega_inverse[a][b];
+                gradient[a] += omega_inverse[a][b] * (phi[b] - point.theta[b]);
+            }
+        }
+        for ((row, y), lloq) in subject.design.iter().zip(&subject.y).zip(&subject.lloq) {
+            let pred: f64 = row.iter().zip(&phi).map(|(a, b)| a * b).sum();
+            let (_, d1, d2) = censored_record_terms(*y, *lloq, pred, sigma);
+            for a in 0..q {
+                gradient[a] += d1 * row[a];
+                for b in 0..q {
+                    hessian[a][b] += d2 * row[a] * row[b];
+                }
+            }
+        }
+        let step = mat_vec(&gauss_jordan_inverse(&hessian), &gradient);
+        let size = step.iter().map(|s| s.abs()).fold(0.0, f64::max);
+        for a in 0..q {
+            phi[a] -= step[a];
+        }
+        if size < 1e-15 * phi.iter().map(|p| p.abs()).fold(1.0, f64::max) {
+            break;
+        }
+    }
+    // The Hessian at the mode reached.
+    for a in 0..q {
+        for b in 0..q {
+            hessian[a][b] = omega_inverse[a][b];
+        }
+    }
+    for ((row, y), lloq) in subject.design.iter().zip(&subject.y).zip(&subject.lloq) {
+        let pred: f64 = row.iter().zip(&phi).map(|(a, b)| a * b).sum();
+        let (_, _, d2) = censored_record_terms(*y, *lloq, pred, sigma);
+        for a in 0..q {
+            for b in 0..q {
+                hessian[a][b] += d2 * row[a] * row[b];
+            }
+        }
+    }
+    (phi, gauss_jordan_inverse(&hessian))
+}
+
+/// One iteration of the iterative two-stage stage on the mu-referenced linear-Gaussian model
+/// with left-censored records (issue #440), written from its definition: the E-step is a Gaussian
+/// `N(phi_i, C_i)` at each subject's conditional mode with `C_i` the inverse conditional Hessian;
+/// `theta` and `Omega` move in closed form, `theta' = mean_i phi_i`, `Omega' = mean_i [C_i +
+/// (phi_i - theta')(phi_i - theta')']`; and `sigma` minimizes the second-order moment surrogate
+/// at the held modes, `sum_i sum_j [nll_j(z_j phi_i) + 1/2 (z_j' C_i z_j) d2 nll_j / d pred^2]`,
+/// by bisection on its derivative in `ln sigma`. With no censored record it is
+/// [`reference_linear_gaussian_em_step`].
+pub fn reference_censored_linear_gaussian_its_step(
+    subjects: &[CensoredLinearGaussianSubject],
+    point: &LinearGaussianPoint,
+) -> LinearGaussianPoint {
+    let q = point.theta.len();
+    let n = subjects.len() as f64;
+    let modes: Vec<(Vec<f64>, Vec<Vec<f64>>)> = subjects
+        .iter()
+        .map(|s| censored_conditional_mode(s, point))
+        .collect();
+    let theta: Vec<f64> = (0..q)
+        .map(|a| modes.iter().map(|(phi, _)| phi[a]).sum::<f64>() / n)
+        .collect();
+    let mut omega = vec![vec![0.0; q]; q];
+    for (phi, c) in &modes {
+        for a in 0..q {
+            for b in 0..q {
+                omega[a][b] += (c[a][b] + (phi[a] - theta[a]) * (phi[b] - theta[b])) / n;
+            }
+        }
+    }
+    // The surrogate's derivative in `s = ln sigma`, written out from the record terms: an
+    // observed record's `ln sigma + (r^2 + v) / (2 sigma^2)` gives `1 - (r^2 + v) / sigma^2`; a
+    // censored record's `g(u) + v g2(u) / (2 sigma^2)` with `u = (L - pred) / sigma` gives
+    // `-u g1(u) - v (u g3(u) + 2 g2(u)) / (2 sigma^2)`, where `v` is the prediction's
+    // conditional variance and `g1..g3` are the derivatives of `-ln Phi`. Its root is found by
+    // bisection, which reads the derivative's sign only: a search on the surrogate's value would
+    // stop at the square root of its rounding.
+    let derivative = |log_sigma: f64| -> f64 {
+        let sigma = math::exp(log_sigma);
+        let mut total = 0.0;
+        for (subject, (phi, c)) in subjects.iter().zip(&modes) {
+            for ((row, y), lloq) in subject.design.iter().zip(&subject.y).zip(&subject.lloq) {
+                let pred: f64 = row.iter().zip(phi).map(|(a, b)| a * b).sum();
+                let spread: f64 = (0..q)
+                    .flat_map(|a| (0..q).map(move |b| (a, b)))
+                    .map(|(a, b)| row[a] * c[a][b] * row[b])
+                    .sum();
+                total += match lloq {
+                    None => {
+                        let r = y - pred;
+                        1.0 - (r * r + spread) / (sigma * sigma)
+                    }
+                    Some(limit) => {
+                        let u = (limit - pred) / sigma;
+                        let (_, g1, g2) = negative_log_normal_cdf(u);
+                        let lambda = -g1;
+                        let g3 = lambda * (1.0 - (u + lambda) * (u + 2.0 * lambda));
+                        -u * g1 - spread * (u * g3 + 2.0 * g2) / (2.0 * sigma * sigma)
+                    }
+                };
+            }
+        }
+        total
+    };
+    // A bracket grown from the current sigma by halves of a natural-log unit until the
+    // derivative changes sign across it.
+    let centre = 0.5 * math::ln(point.sigma2);
+    let (mut low, mut high) = (centre - 0.5, centre + 0.5);
+    for _ in 0..60 {
+        if derivative(low) < 0.0 {
+            break;
+        }
+        low -= 0.5;
+    }
+    for _ in 0..60 {
+        if derivative(high) > 0.0 {
+            break;
+        }
+        high += 0.5;
+    }
+    assert!(
+        derivative(low) < 0.0 && derivative(high) > 0.0,
+        "the sigma update is not bracketed: {} at {low}, {} at {high}",
+        derivative(low),
+        derivative(high)
+    );
+    for _ in 0..200 {
+        let middle = 0.5 * (low + high);
+        if middle <= low || middle >= high {
+            break;
+        }
+        if derivative(middle) < 0.0 {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    let sigma = math::exp(0.5 * (low + high));
+    LinearGaussianPoint {
+        theta,
+        omega,
+        sigma2: sigma * sigma,
+    }
+}

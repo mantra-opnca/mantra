@@ -501,11 +501,6 @@ fn every_unsupported_feature_and_request_is_refused_by_name() {
             Some("validation/custom_likelihood/fixtures/one_compartment_poisson.events.json"),
             "poisson",
         ),
-        (
-            "fixtures/mammillary_two_compartment.model.json",
-            Some("fixtures/mammillary_two_compartment.events.json"),
-            "censored",
-        ),
     ] {
         let population = events.map(population).unwrap_or_else(|| simple.clone());
         let error = fit_iterative_two_stage(
@@ -964,4 +959,129 @@ fn a_network_parameter_is_mu_referenced_without_terms_and_its_weights_are_the_su
     };
     assert!(weights.iter().any(|w| after(w) != before(w)));
     assert!(result.objective < first.laplace_objective);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Issue #440: left-censored records. The E-step is no longer exact, so the stage is held to an
+// independent two-stage iteration written from its definition (`mantra-reference`'s
+// `reference_censored_linear_gaussian_its_step`: its own Newton mode with `-ln Phi` terms, the
+// inverse conditional Hessian, the closed-form moments and a golden-section sigma), iterate by
+// iterate.
+
+use mantra_reference::em::{
+    reference_censored_linear_gaussian_its_step, CensoredLinearGaussianSubject,
+};
+
+const CENSORING_LIMIT: f64 = 10.5;
+
+/// The linear-Gaussian data with every observation below `CENSORING_LIMIT` reported only as
+/// below it, in the population and in the oracle's subjects alike.
+fn censored_lmm_data(
+    subjects: usize,
+) -> (
+    Vec<CensoredLinearGaussianSubject>,
+    mantra_data::SegmentedPopulation,
+    usize,
+) {
+    let (reference, mut population) = lmm_data(subjects);
+    let mut censored = 0;
+    let mut out = Vec::new();
+    for (subject, record_set) in reference.iter().zip(population.subjects.iter_mut()) {
+        let mut lloq = Vec::new();
+        let observations: Vec<_> = record_set
+            .events
+            .iter_mut()
+            .filter(|r| matches!(r.event, mantra_data::EventKind::Observation { .. }))
+            .collect();
+        assert_eq!(observations.len(), subject.y.len());
+        for (record, &y) in observations.into_iter().zip(&subject.y) {
+            if y < CENSORING_LIMIT {
+                record.event = mantra_data::EventKind::left_censored(CENSORING_LIMIT);
+                lloq.push(Some(CENSORING_LIMIT));
+                censored += 1;
+            } else {
+                lloq.push(None);
+            }
+        }
+        out.push(CensoredLinearGaussianSubject {
+            design: subject.design.clone(),
+            y: subject.y.clone(),
+            lloq,
+        });
+    }
+    (out, population, censored)
+}
+
+#[test]
+fn with_left_censored_records_the_stage_is_the_independent_two_stage_iteration() {
+    let plan = plan(LMM_MODEL);
+    let (reference, population, censored) = censored_lmm_data(40);
+    assert!(
+        censored > 20 && censored < 100,
+        "{censored} censored of 200"
+    );
+    let mut expected = point_of(&serde_json::to_value(&plan.model).unwrap());
+    let mut accepted = 0;
+    for k in 1..=4 {
+        let result = fit_iterative_two_stage(
+            &plan,
+            &population,
+            &RuntimePolicy::default(),
+            &exact_config(k),
+        )
+        .unwrap();
+        // An approximate E-step does not make the iteration monotone in the Laplace value: where
+        // an iterate raises it the stage stops and reports the last accepted one, by name.
+        if result.stop == IterativeTwoStageStop::LaplaceIncrease {
+            break;
+        }
+        assert_eq!(result.stop, IterativeTwoStageStop::Budget, "iteration {k}");
+        expected = reference_censored_linear_gaussian_its_step(&reference, &expected);
+        let got = point_of(&serde_json::to_value(&result.model).unwrap());
+        close(&got, &expected, 1e-7).unwrap_or_else(|e| panic!("iteration {k}: {e}"));
+        accepted += 1;
+    }
+    assert!(accepted >= 2, "{accepted} iterates compared");
+}
+
+#[test]
+fn without_a_censored_record_the_censored_oracle_is_exact_em() {
+    let (reference, _) = lmm_data(10);
+    let censored: Vec<_> = reference
+        .iter()
+        .map(|s| CensoredLinearGaussianSubject {
+            design: s.design.clone(),
+            y: s.y.clone(),
+            lloq: vec![None; s.y.len()],
+        })
+        .collect();
+    let plan = plan(LMM_MODEL);
+    let start = point_of(&serde_json::to_value(&plan.model).unwrap());
+    close(
+        &reference_censored_linear_gaussian_its_step(&censored, &start),
+        &reference_linear_gaussian_em_step(&reference, &start),
+        1e-10,
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_right_censored_record_is_refused_by_name() {
+    let plan = plan(LMM_MODEL);
+    let (_, mut population) = lmm_data(6);
+    let record = population.subjects[0]
+        .events
+        .iter_mut()
+        .find(|r| matches!(r.event, mantra_data::EventKind::Observation { .. }))
+        .unwrap();
+    record.event = mantra_data::EventKind::right_censored(20.0);
+    let error = fit_iterative_two_stage(
+        &plan,
+        &population,
+        &RuntimePolicy::default(),
+        &exact_config(3),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("right"), "{error}");
 }

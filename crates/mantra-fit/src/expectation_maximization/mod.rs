@@ -32,7 +32,9 @@ use mantra_types::{MantraError, Result};
 pub(crate) enum Consumer {
     /// The iterative two-stage stage (issue #307): its E-step is a Gaussian at each subject's
     /// mode, and its `ConditionalGaussianMomentSurrogate` adds the spread term `1/2 tr(C A)`, read
-    /// from the observation term's fourth-order joint pass at every point.
+    /// from the observation term's fourth-order joint pass at every point. It takes left-censored
+    /// records on the built-in normal residual errors where the M-step over draws does (issue
+    /// #440).
     MomentMStep,
     /// SAEM (issue #54) and importance-sampling EM (issue #304): the E-step is draws of each
     /// subject's conditional distribution, scored by the observation term's value, and the
@@ -195,15 +197,35 @@ pub(crate) fn refuse_unsupported_for(
                     // A censored record on a built-in normal residual error is scored by its
                     // tail probability (`-ln Phi`) in the sampler's target, in the draws'
                     // surrogate and in the Laplace evaluations alike: one record term,
-                    // `censored_nll_joint_derivatives` (issue #355's evidence).
-                    Consumer::DrawMStep => {
+                    // `censored_nll_joint_derivatives` (issue #355's evidence). The moment
+                    // M-step's spread term `1/2 tr(C A)` reads the same term's curvature from the
+                    // fourth-order joint pass, which differentiates `-ln Phi` to every order it
+                    // needs (issue #440; `validation/iterative_two_stage` holds the stage to an
+                    // independent censored two-stage iteration). A right or interval limit on a
+                    // built-in normal error is refused by the record term itself, by name.
+                    Consumer::MomentMStep
+                        if !matches!(
+                            &record.event,
+                            EventKind::CensoredObservation {
+                                direction: mantra_data::CensoringDirection::Left,
+                                ..
+                            }
+                        ) =>
+                    {
+                        Some(
+                            "a right- or interval-censored record: the stage's moment M-step is \
+                             shown on left-censored records only (issue #440)"
+                                .to_string(),
+                        )
+                    }
+                    Consumer::DrawMStep | Consumer::MomentMStep => {
                         let endpoint = plan.endpoint_index(record.endpoint.as_ref())?;
                         match plan.endpoint_residual(endpoint) {
                             ResidualError::Custom(custom) => Some(format!(
                                 "a censored record on a {} likelihood is scored by that \
                                  likelihood's own censored slot, and the stage's recovery on one \
-                                 is not shown (issue #355 shows left-censored records on the \
-                                 built-in normal residual errors)",
+                                 is not shown (issues #355 and #440 show left-censored records on \
+                                 the built-in normal residual errors)",
                                 custom.family.name()
                             )),
                             ResidualError::Additive { .. }
@@ -214,9 +236,9 @@ pub(crate) fn refuse_unsupported_for(
                             | ResidualError::LogNormal { .. } => None,
                         }
                     }
-                    Consumer::MomentMStep
-                    | Consumer::PosteriorSampling
-                    | Consumer::Nonparametric => Some(format!("a censored contribution {lacks}")),
+                    Consumer::PosteriorSampling | Consumer::Nonparametric => {
+                        Some(format!("a censored contribution {lacks}"))
+                    }
                 },
                 EventKind::AggregateObservation { lloq, uloq, .. }
                     if lloq.is_some() || uloq.is_some() =>

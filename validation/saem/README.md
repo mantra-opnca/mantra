@@ -432,12 +432,12 @@ spread term: it reads each record's likelihood value (the chains' target) and it
 second-order pass at each draw (the surrogate), and its closed form reads the draws' moments
 alone. Those are the production record terms every Laplace evaluation reads, and a censored record
 is scored by its tail probability `-ln Phi((LLOQ - c) / sigma)` in all of them. So the refusal is
-split by consumer (`expectation_maximization::Consumer`): the two-stage stage keeps every refusal,
-and the M-step over draws takes what is shown here:
+split by consumer (`expectation_maximization::Consumer`): the M-step over draws takes what is shown
+here, and the two-stage stage takes the left-censored records too since issue #440:
 
 | records | SAEM (`saem`) | importance-sampling EM (`importance-em`) | the two-stage stage |
 |---|---|---|---|
-| left-censored, on a built-in normal residual error | taken | taken | refused |
+| left-censored, on a built-in normal residual error | taken | taken | taken (issue #440: its spread term reads the record's `-ln Phi` curvature; `docs/iterative-two-stage.md`) |
 | `poisson` | taken | taken (issue #356; refused before it, see below) | refused |
 | censored, on any other likelihood; censored aggregate records | refused: not shown | refused: not shown | refused |
 | negative binomial, Bernoulli, exponential TTE, discrete library families, mixed, observed-lag, hidden-Markov | refused: not shown, each by name | refused: not shown, each by name | refused |
