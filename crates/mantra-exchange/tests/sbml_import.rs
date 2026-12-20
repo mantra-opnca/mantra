@@ -105,7 +105,11 @@ fn reversible() -> String {
 
 #[test]
 fn a_reversible_reaction_in_concentration_is_its_closed_form() {
-    let imported = import_sbml(&reversible(), &request(&["B", "A"])).unwrap();
+    let imported = import_sbml(
+        &reversible(),
+        &request(&["B", "A", "amount(B)", "concentration(B)"]),
+    )
+    .unwrap();
     assert_eq!(imported.level_version, (3, 2));
     assert!(
         imported.certificate.accepted(),
@@ -126,6 +130,40 @@ fn a_reversible_reaction_in_concentration_is_its_closed_form() {
         );
         assert!((a[i] + b[i] - a0).abs() < 1e-6, "A + B at {t}");
     }
+    // A species read as an amount is its concentration times the size (2); read as a
+    // concentration it is what SBML math reads.
+    let amount = predicted(&plan, "B_amount", &times);
+    let concentration = predicted(&plan, "B_concentration", &times);
+    for i in 0..times.len() {
+        assert!((amount[i] - 2.0 * b[i]).abs() < 1e-9, "amount(B) at {i}");
+        assert_eq!(
+            concentration[i].to_bits(),
+            b[i].to_bits(),
+            "concentration(B)"
+        );
+    }
+    let refused = import_sbml(&reversible(), &request(&["amount(kf)"])).unwrap_err();
+    assert!(refused.contains("`kf` is not a species"), "{refused}");
+    // A species reference's id reads its constant stoichiometry: `kf * sA * A` with sA = 1 is
+    // the same model.
+    let with_reference = reversible()
+        .replace(
+            r#"<speciesReference species="A""#,
+            r#"<speciesReference id="sA" species="A""#,
+        )
+        .replace("<ci>kf</ci><ci>A</ci>", "<ci>kf</ci><ci>sA</ci><ci>A</ci>");
+    let referenced = import_sbml(&with_reference, &request(&["B"])).unwrap();
+    let b_referenced = predicted(&self::plan(&referenced.package), "B", &times);
+    for (i, value) in b_referenced.iter().enumerate() {
+        assert!((value - b[i]).abs() < 1e-12, "B with sA at {i}");
+    }
+    // An observed parameter keeps its id: the output and endpoint are renamed.
+    let observed = import_sbml(&reversible(), &request(&["kf"])).unwrap();
+    assert_eq!(
+        observed.package["scientific_model"]["endpoints"][0]["id"],
+        "kf_observed"
+    );
+    let _ = self::plan(&observed.package);
     // The reaction is declared, the derivatives proved, and A + B is a conserved moiety.
     let component = &imported.package["scientific_model"]["components"][0];
     assert_eq!(component["reactions"][0]["id"], "conversion");
@@ -152,7 +190,11 @@ fn a_reversible_reaction_in_concentration_is_its_closed_form() {
         .clone();
     assert_eq!(kf_parameter["unit"]["symbol"], "h-1");
     // Byte determinism.
-    let again = import_sbml(&reversible(), &request(&["B", "A"])).unwrap();
+    let again = import_sbml(
+        &reversible(),
+        &request(&["B", "A", "amount(B)", "concentration(B)"]),
+    )
+    .unwrap();
     assert_eq!(
         serde_json::to_vec(&again.package).unwrap(),
         serde_json::to_vec(&imported.package).unwrap()
@@ -256,6 +298,14 @@ fn every_construct_outside_the_subset_is_refused_by_name() {
             "algebraic rule",
         ),
         (base.replace(r#"reversible="true""#, r#"reversible="true" fast="true""#), "is fast"),
+        (
+            base.replace("<ci>kf</ci><ci>A</ci>", "<ci>kf</ci><ci>conversion</ci>"),
+            "math reads reaction `conversion`'s rate",
+        ),
+        (
+            base.replacen("<model ", r#"<model conversionFactor="kf" "#, 1),
+            "the model declares a conversion factor",
+        ),
         (
             base.replace(r#"<compartment id="V" size="2" units="litre" constant="true"/>"#, r#"<compartment id="V" size="2" constant="false"/>"#),
             "changes size",

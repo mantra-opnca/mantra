@@ -26,7 +26,8 @@ pub enum ExchangeCommand {
         /// Where the translation certificate is written.
         #[arg(long)]
         certificate: PathBuf,
-        /// A symbol observed, read as SBML math reads it (repeatable; at least one).
+        /// A symbol observed, read as SBML math reads it, or a species' `amount(ID)` or
+        /// `concentration(ID)` (repeatable; at least one).
         #[arg(long = "observe", required = true)]
         observe: Vec<String>,
         /// The UCUM time unit of SBML's time, where the model's `timeUnits` does not give one.

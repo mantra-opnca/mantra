@@ -42,7 +42,8 @@ pub const SBML_ADAPTER: &str = "mantra.sbml-import";
 #[derive(Debug, Clone, Default)]
 pub struct SbmlImportRequest {
     /// The symbols (species, parameters, compartments or assignment-rule variables) observed, each
-    /// read as SBML math reads it; at least one.
+    /// read as SBML math reads it, or a species read as `amount(ID)` or `concentration(ID)`; at
+    /// least one.
     pub observe: Vec<String>,
     /// The time unit (UCUM) of SBML's time where the model's own `timeUnits` does not map.
     pub time_unit: Option<String>,
@@ -198,6 +199,11 @@ enum Symbol {
         state: String,
         per_size: Option<String>,
     },
+    /// A species reference's id: its constant stoichiometry.
+    Stoichiometry(f64),
+    /// A symbol SBML gives a value the import does not read (a reaction's rate, a variable
+    /// stoichiometry): reading it is refused by name.
+    Unread(String),
     /// An assignment rule's variable: its rule, inlined.
     Assigned,
 }
@@ -252,6 +258,8 @@ impl Resolve for Context<'_, '_, '_, '_> {
         match symbol {
             Symbol::Fixed(p) => Ok(json!({"op": "fixed", "id": p})),
             Symbol::Individual(p) => Ok(json!({"op": "individual", "id": p})),
+            Symbol::Stoichiometry(n) => Ok(json!({"op": "constant", "value": n})),
+            Symbol::Unread(what) => Err(format!("math reads {what}, which is not read")),
             Symbol::State { state, per_size } => {
                 let amount = if self.initial {
                     self.model.initial_amount(state, self)?
@@ -368,6 +376,41 @@ impl Certificate {
 }
 
 /// A fresh id not in `taken`, from `base`.
+/// How an `--observe` entry reads its symbol: `ID` as SBML math reads it, `amount(ID)` a
+/// species' amount, `concentration(ID)` its amount over its compartment's size.
+#[derive(Clone, Copy)]
+enum ObservedReading<'r> {
+    AsRead(&'r str),
+    Amount(&'r str),
+    Concentration(&'r str),
+}
+
+impl<'r> ObservedReading<'r> {
+    fn parse(entry: &'r str) -> Self {
+        let inner = |prefix: &str| {
+            entry
+                .strip_prefix(prefix)
+                .and_then(|rest| rest.strip_suffix(')'))
+                .map(str::trim)
+        };
+        if let Some(species) = inner("amount(") {
+            Self::Amount(species)
+        } else if let Some(species) = inner("concentration(") {
+            Self::Concentration(species)
+        } else {
+            Self::AsRead(entry)
+        }
+    }
+
+    fn describe(self) -> String {
+        match self {
+            Self::AsRead(symbol) => format!("{symbol} as SBML math reads it"),
+            Self::Amount(species) => format!("the amount of {species}"),
+            Self::Concentration(species) => format!("the concentration of {species}"),
+        }
+    }
+}
+
 fn fresh(base: String, taken: &mut BTreeSet<String>) -> String {
     let mut id = base;
     while taken.contains(&id) {
@@ -435,6 +478,9 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
     }
     let model = child(root, "model").ok_or_else(|| "the document has no <model>".to_string())?;
     let model_id = model.attribute("id").unwrap_or("sbml_model").to_string();
+    if model.attribute("conversionFactor").is_some() {
+        return Err("the model declares a conversion factor, which is not read".into());
+    }
 
     // Elements the subset refuses or loses.
     for element in elements(model) {
@@ -759,6 +805,31 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
     if states.is_empty() {
         return Err("the model has no species or rate-rule variable to hold as a state".into());
     }
+    // A reaction's id reads its rate, and a species reference's id its stoichiometry.
+    for reaction in list(model, "listOfReactions", "reaction") {
+        let id = id_of(reaction)?;
+        symbols.insert(
+            id.clone(),
+            Symbol::Unread(format!("reaction `{id}`'s rate")),
+        );
+        for side in ["listOfReactants", "listOfProducts"] {
+            for reference in list(reaction, side, "speciesReference") {
+                let Some(reference_id) = reference.attribute("id") else {
+                    continue;
+                };
+                let constant = child(reference, "stoichiometryMath").is_none()
+                    && !initial_assignments.contains_key(reference_id)
+                    && !assignment_rules.contains_key(reference_id)
+                    && !rate_rules.contains_key(reference_id)
+                    && (!level3 || boolean(reference, "constant", Some(true))?);
+                let symbol = match number(reference, "stoichiometry")? {
+                    Some(n) if constant => Symbol::Stoichiometry(n),
+                    _ => Symbol::Unread(format!("the variable stoichiometry `{reference_id}`")),
+                };
+                symbols.insert(reference_id.to_string(), symbol);
+            }
+        }
+    }
     let model_view = Model {
         symbols,
         assignment_rules,
@@ -956,18 +1027,67 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
     let mut outputs = Vec::new();
     let mut endpoints = Vec::new();
     for observed in &request.observe {
-        let expression = dynamics!(None, false)
-            .symbol(observed)
-            .map_err(|e| format!("--observe {observed}: {e}"))?;
-        let sd = fresh(format!("SD_{observed}"), &mut taken);
-        outputs.push(json!({"id": observed, "expression": expression}));
-        endpoints.push(json!({"id": observed, "component": model_id,
-                              "prediction": {"output": {"id": observed}},
+        let reading = ObservedReading::parse(observed);
+        let expression = match reading {
+            ObservedReading::AsRead(symbol) => dynamics!(None, false).symbol(symbol),
+            ObservedReading::Amount(species) | ObservedReading::Concentration(species) => {
+                match model_view.species.get(species) {
+                    Some(declared) => {
+                        // A state is held in amount; any other species (one a rule sets) is
+                        // read as SBML math reads it and scaled by its compartment's size.
+                        let context = dynamics!(None, false);
+                        let amount = match model_view.symbols.get(species) {
+                            Some(Symbol::State { state, .. }) => {
+                                Ok(json!({"op": "state", "id": state}))
+                            }
+                            _ if declared.only_substance => context.symbol(species),
+                            _ => context.symbol(species).and_then(|value| {
+                                Ok(json!({"op": "multiply", "args": [
+                                    value, context.symbol(&declared.compartment)?]}))
+                            }),
+                        };
+                        if matches!(reading, ObservedReading::Amount(_)) {
+                            amount
+                        } else {
+                            amount.and_then(|amount| {
+                                Ok(json!({"op": "divide", "numerator": amount,
+                                          "denominator": context
+                                              .symbol(&declared.compartment)?}))
+                            })
+                        }
+                    }
+                    None => Err(format!("`{species}` is not a species")),
+                }
+            }
+        }
+        .map_err(|e| format!("--observe {observed}: {e}"))?;
+        let id = match reading {
+            // A parameter or compartment keeps its id for the parameter: the output is renamed.
+            ObservedReading::AsRead(symbol)
+                if matches!(
+                    model_view.symbols.get(symbol),
+                    Some(Symbol::Fixed(_) | Symbol::Individual(_))
+                ) =>
+            {
+                fresh(format!("{symbol}_observed"), &mut taken)
+            }
+            ObservedReading::AsRead(symbol) => symbol.to_string(),
+            ObservedReading::Amount(species) => fresh(format!("{species}_amount"), &mut taken),
+            ObservedReading::Concentration(species) => {
+                fresh(format!("{species}_concentration"), &mut taken)
+            }
+        };
+        let sd = fresh(format!("SD_{id}"), &mut taken);
+        outputs.push(json!({"id": id, "expression": expression}));
+        endpoints.push(json!({"id": id, "component": model_id,
+                              "prediction": {"output": {"id": id}},
                               "likelihood": {"kind": "additive_normal", "sigma_add": sd}}));
         parameters.push(json!({"id": sd, "value": 1.0, "unit": {"symbol": "1"},
                                "domain": "positive", "role": "residual"}));
         declared.push(format!(
-            "endpoint {observed}: an additive normal error with SD {sd} = 1, to be set by the caller"
+            "endpoint {id} ({}): an additive normal error with SD {sd} = 1, to be set by the \
+             caller",
+            reading.describe()
         ));
     }
     let dose = match &request.dose_compartment {
@@ -981,12 +1101,18 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
     };
     declared.push(format!("dosing: doses enter state {dose} as amounts"));
     if unmapped_units > 0 {
+        // Units checked on some declarations and not others would refuse a consistent model at
+        // the first expression mixing the two: every declaration is declared `1` instead.
+        for declaration in parameters.iter_mut().chain(individuals.iter_mut()) {
+            declaration["unit"] = json!({"symbol": "1"});
+        }
         certificate.add(
             "units",
             TranslationClass::Lossy,
             format!(
-                "{unmapped_units} declarations carry no SBML unit or one UCUM cannot express; \
-                 they are declared dimensionless (\"1\") and their units are not checked"
+                "{unmapped_units} declarations carry no SBML unit or one UCUM cannot express, so \
+                 units cannot be checked across the model: every parameter is declared \
+                 dimensionless (\"1\") and no unit is checked"
             ),
         );
     }
