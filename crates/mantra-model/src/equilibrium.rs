@@ -210,7 +210,8 @@ impl ExecutableModelPlan {
         if let Some(id) = &request.assignment {
             let mut assigned_at = at;
             assigned_at.assignment = Some(SemanticId(id.clone()));
-            let assigned = self.initial_state_forward(conditioned, random, dimension, assigned_at)?;
+            let assigned =
+                self.initial_state_forward(conditioned, random, dimension, assigned_at)?;
             for (slot, value) in start.iter_mut().zip(assigned) {
                 if let Some(value) = value {
                     *slot = value;

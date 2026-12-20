@@ -1,0 +1,43 @@
+{
+  "$id": "mantra.qsp-cohort-ledger/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The ledger's first line.",
+  "properties": {
+    "axes": {
+      "description": "The axes' parameters, in the order of every row's `point`.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "candidates": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "model_semantic_hash": {
+      "type": "string"
+    },
+    "protocol_digest": {
+      "type": "string"
+    },
+    "request_digest": {
+      "description": "The SHA-256 of the request's canonical JSON.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.qsp-cohort-ledger/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "request_digest",
+    "model_semantic_hash",
+    "protocol_digest",
+    "axes",
+    "candidates"
+  ],
+  "title": "MANTRA QSP cohort ledger header line (first NDJSON line)",
+  "type": "object"
+}

@@ -90,8 +90,10 @@ crates/
                        nuisance profiles over a declared, named evaluand (`mantra explore`), and local
                        parametric sensitivity (`mantra explore-sensitivity`); a plan with no random
                        effect is explored as `FixedEffectsLikelihood` (#410), and a caller's own
-                       objective is the `supplied_objective` evaluand, run only through
-                       `explore_surface` (#329)
+                       objective is the `supplied_objective` evaluand, and a caller's own scalar the
+                       `supplied_quantity` evaluand, never minimized, both run only through
+                       `explore_surface` (#329); Morris elementary effects (`morris.rs`, the `morris`
+                       design, trajectory or radial, and its summary, slice 4)
   mantra-design        decision analysis (#66): choose dose/interval/banded policy against criteria;
                        decisions bind into event scenarios, never into model parameters
                        and experimental design (#45, #49, `sampling`, docs/experimental-design.md): a
@@ -439,7 +441,14 @@ crates/
                        anchor by the identifiability classifier. The objective names
                        (`DeterministicMechanisticLikelihood`, `WeightedResidualCost`) and the result schema
                        are `mantra-fit`'s `deterministic_calibration.rs`; every marginal-fit reader refuses
-                       the result by name
+                       the result by name. Slice 4 (docs/qsp-vpop.md): a virtual patient is a point over
+                       population parameters applied as fixed coordinates (`vp.rs`); `cohort.rs` (`qsp
+                       cohort`) draws keyed candidates with statuses into a digested NDJSON ledger;
+                       `vpop.rs` (`qsp vpop`) weights the accepted ones by the exact dual Newton of a
+                       KL-regularized target discrepancy; `vpop_simulation.rs` (`qsp simulate --vpop`)
+                       gives weighted summaries, paired contrasts and derived metrics by VP;
+                       `sensitivity.rs` (`qsp sensitivity`) explores a protocol output or metric as a
+                       `supplied_quantity`
   mantra-exchange      model exchange with the systems biology formats (#329 slice 3, docs/exchange.md,
                        `mantra exchange sbml-import`, `sbml-export`): `sbml.rs` reads SBML Level 3 Core (and L2V4) into a
                        model package with one `generic_ode` component, its reactions declared and the
@@ -450,7 +459,11 @@ crates/
                        `sbml_export.rs` writes one `generic_ode` component as SBML L3V2 (reactions or rate
                        rules, outputs as assignment rules). Evidence: `tests/sbml_import.rs` (closed forms
                        through the engine), `tests/sbml_export.rs` (round trips), and the on-demand SBML
-                       Test Suite study `validation/sbml_exchange/`
+                       Test Suite study `validation/sbml_exchange/`; `petab.rs` (`exchange petab-import`)
+                       reads a PEtab v2 problem into a package, protocol, measurement set and calibration
+                       request with a certificate, v1 refused by name (`validation/petab_exchange/`);
+                       `omex.rs` (`exchange omex-export`) writes a COMBINE archive with SED-ML L1V5
+                       tasks and checked KiSAO terms (`validation/omex_exchange/`)
   mantra-benchmark     `mantra benchmark-fit` (#86, docs/benchmark-fit.md): a short strong-scaling probe of a
                        declared fit. It times each attempted outer iteration of the production fit driver
                        (`mantra_exec::progress::Observer::attempt_started` and the finalized-iteration report;

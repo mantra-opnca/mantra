@@ -527,7 +527,7 @@ fn an_equilibration_that_does_not_settle_is_said_on_stderr_with_its_reason() {
     assert!(residual > 1e-8, "{certificate}");
     assert!(
         stderr.contains(&format!(
-            "experiment settled's equilibration run did not pass its residual test: residual \
+            "experiment settled's equilibration did not pass its residual test: residual \
              {residual:e} (tolerance 0.00000001); its initial state is the end of a 0.05-long run"
         )),
         "{stderr}"
@@ -540,7 +540,7 @@ fn an_equilibration_that_does_not_settle_is_said_on_stderr_with_its_reason() {
     assert!(failure.contains("StepBudgetExceeded"), "{failure}");
     assert!(
         stderr.contains(&format!(
-            "experiment settled's equilibration run did not pass its residual test: {failure} \
+            "experiment settled's equilibration did not pass its residual test: {failure} \
              (tolerance 0.00000001); its initial state is the end of a 200-long run"
         )),
         "{stderr}"

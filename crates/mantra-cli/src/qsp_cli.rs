@@ -5,6 +5,7 @@
 use super::{read_json, Ctx, RuntimePolicyArgs};
 use anyhow::{Context, Result};
 use clap::{Args, Subcommand};
+use mantra_api::engine;
 use mantra_api::model;
 use mantra_api::qsp::{self, QspCalibrationRequest, QspMeasurements, QspProtocol};
 use std::fs;
@@ -84,6 +85,105 @@ pub enum QspCommand {
         /// The seed of those draws.
         #[arg(long, default_value_t = 329, requires = "band_level")]
         seed: u64,
+        /// A `mantra.qsp-vpop/v1alpha1` (`qsp vpop`): simulate its weighted virtual patients
+        /// under this protocol instead (`mantra.qsp-vpop-simulation/v1alpha1`), each kept by its
+        /// candidate index, with weighted summaries of the prevalence-weighted virtual population
+        /// at every declared output: never a posterior predictive or parameter uncertainty. A VP
+        /// that fails keeps its weight, named in every summary.
+        #[arg(long, requires = "ledger", conflicts_with_all = ["fit", "grid", "states", "fluxes"])]
+        vpop: Option<PathBuf>,
+        /// The cohort ledger (`qsp cohort --ledger`) the VPop was weighted over, checked by its
+        /// digest.
+        #[arg(long, requires = "vpop")]
+        ledger: Option<PathBuf>,
+        /// The probabilities of the weighted quantiles (the inverse of the weighted empirical
+        /// distribution function), comma separated.
+        #[arg(long, value_delimiter = ',', requires = "vpop")]
+        quantiles: Vec<f64>,
+        /// A paired contrast `EXPERIMENT:REFERENCE`, summarised over the same VPs; repeatable.
+        #[arg(long, requires = "vpop")]
+        contrast: Vec<String>,
+        /// A `mantra.derived-metric-request` read on every VP's scenario under each experiment,
+        /// summarised by weight over the VPs whose metric is `ok`, the rest named by reason.
+        #[arg(long, requires = "vpop")]
+        metrics: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Draw candidate virtual patients from the request's declared measure over mechanistic axes,
+    /// simulate each under the protocol and hold it to the declared plausibility rules
+    /// (`mantra.qsp-cohort-request/v1alpha1`). Every candidate is a ledger row
+    /// (`mantra.qsp-cohort-ledger/v1alpha1` NDJSON, `--ledger`) with its point, outputs, rule
+    /// margins and status (`accepted`, `impossible_bounds`, `solver_failed`, `output_failed`,
+    /// `equilibrium_failed`, `implausible`); the report (`mantra.qsp-cohort-report/v1alpha1`)
+    /// counts them and names the ledger by its SHA-256. Candidate `k` is drawn on its own keyed
+    /// stream, so the ledger does not depend on the threads.
+    Cohort {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        /// The model package: `mantra.model-package/v1alpha5` with no random effect.
+        model: PathBuf,
+        /// The `mantra.qsp-protocol/v1alpha1`.
+        protocol: PathBuf,
+        /// The `mantra.qsp-cohort-request/v1alpha1`.
+        request: PathBuf,
+        /// Where to write the ledger.
+        #[arg(long)]
+        ledger: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Global sensitivity of one protocol output over the model's chart coordinates
+    /// (`mantra.qsp-sensitivity-result/v1alpha1`): a `mantra.surface-exploration-request/v1alpha1`
+    /// with a `morris` or `saltelli_sobol` design over a box of chart coordinates and one
+    /// `supplied_quantity` evaluand named by the target (`protocol_output:EXPERIMENT/ENDPOINT@TIME`
+    /// or `derived_metric:EXPERIMENT/METRIC`, `@time` for a metric's time). The measure is
+    /// independent and uniform on the box: a VPop's weights or a correlated measure are never
+    /// assumed. Each point, failed ones with their reasons, in `--points`.
+    Sensitivity {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        /// The model package: `mantra.model-package/v1alpha5` with no random effect.
+        model: PathBuf,
+        /// The `mantra.qsp-protocol/v1alpha1`.
+        protocol: PathBuf,
+        /// The `mantra.surface-exploration-request/v1alpha1`.
+        exploration: PathBuf,
+        /// The experiment the target is read under.
+        #[arg(long)]
+        experiment: String,
+        /// The endpoint the target reads, at `--time`, one of the experiment's output times.
+        #[arg(long, requires = "time", conflicts_with = "metric")]
+        endpoint: Option<String>,
+        #[arg(long, requires = "endpoint")]
+        time: Option<f64>,
+        /// A derived metric of the experiment's scenario, by its id in `--metrics`.
+        #[arg(long, requires = "metrics")]
+        metric: Option<String>,
+        /// The `mantra.derived-metric-request` holding `--metric`.
+        #[arg(long, requires = "metric")]
+        metrics: Option<PathBuf>,
+        /// Read the metric's time (a `time_of_maximum`, a `first_crossing`) instead of its value.
+        #[arg(long, requires = "metric")]
+        metric_time: bool,
+        /// Where to write the points (NDJSON, one `mantra.surface-exploration-point/v1alpha1` per
+        /// line after its header).
+        #[arg(long)]
+        points: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Weight a cohort's accepted virtual patients to declared population targets
+    /// (`mantra.qsp-vpop-request/v1alpha1`): the weights minimize the targets' discrepancy plus
+    /// `lambda KL(w || uniform)`, solved exactly through its dual with its duality gap reported
+    /// (`mantra.qsp-vpop/v1alpha1`). A calibration target no weighting reaches is refused; a
+    /// weighting below the declared ESS floor is reported `degenerate`; held-out targets are
+    /// reported, never fitted.
+    Vpop {
+        /// The cohort ledger, checked against the request's `ledger_sha256`.
+        ledger: PathBuf,
+        /// The `mantra.qsp-vpop-request/v1alpha1`.
+        request: PathBuf,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -147,6 +247,9 @@ impl QspCommand {
             Self::Simulate { .. } => "qsp-simulate",
             Self::Fit { .. } => "qsp-fit",
             Self::Profile { .. } => "qsp-profile",
+            Self::Cohort { .. } => "qsp-cohort",
+            Self::Vpop { .. } => "qsp-vpop",
+            Self::Sensitivity { .. } => "qsp-sensitivity",
         }
     }
 }
@@ -199,7 +302,17 @@ pub(crate) fn check_digests(
     protocol: &Path,
     measurements: Option<&Path>,
 ) -> Result<()> {
-    let Some(digests) = &request.digests else {
+    check_input_digests(request.digests.as_ref(), model, protocol, measurements)
+}
+
+/// Declared input digests against the files given.
+pub(crate) fn check_input_digests(
+    digests: Option<&qsp::request::InputDigests>,
+    model: &Path,
+    protocol: &Path,
+    measurements: Option<&Path>,
+) -> Result<()> {
+    let Some(digests) = digests else {
         return Ok(());
     };
     let check = |declared: &Option<String>, path: Option<&Path>, what: &str| -> Result<()> {
@@ -264,8 +377,68 @@ pub(crate) fn run(
             band_level,
             band_draws,
             seed,
+            vpop,
+            ledger,
+            quantiles,
+            contrast,
+            metrics,
             output,
         } => {
+            if let (Some(vpop_path), Some(ledger_path)) = (vpop, ledger) {
+                let policy = runtime.policy(
+                    generic_ode_solver,
+                    model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+                )?;
+                let package = {
+                    let _phase = ctx.progress.phase("load");
+                    load_package(ctx, &model_path)?
+                };
+                let protocol: QspProtocol = read_json(&protocol_path)?;
+                let vpop: qsp::vpop::VpopReport = read_json(&vpop_path)?;
+                let ledger = read_bytes(&ledger_path)?;
+                let contrasts = contrast
+                    .iter()
+                    .map(|text| {
+                        let (experiment, reference) = text.split_once(':').with_context(|| {
+                            format!("--contrast `{text}` is not EXPERIMENT:REFERENCE")
+                        })?;
+                        Ok(qsp::vpop_simulation::Contrast {
+                            experiment: experiment.into(),
+                            reference: reference.into(),
+                        })
+                    })
+                    .collect::<Result<Vec<_>>>()?;
+                let metric_request: Option<engine::derived_metrics::DerivedMetricRequest> =
+                    metrics.as_deref().map(read_json).transpose()?;
+                let simulation = {
+                    let _phase = ctx.progress.phase("simulate");
+                    qsp::vpop_simulation::run(
+                        &package,
+                        &protocol,
+                        &ledger,
+                        &vpop,
+                        &quantiles,
+                        &contrasts,
+                        metric_request.as_ref(),
+                        &policy,
+                    )
+                    .map_err(anyhow::Error::msg)?
+                };
+                let failed = simulation
+                    .vps
+                    .iter()
+                    .filter(|vp| vp.failure.is_some())
+                    .count();
+                if failed > 0 {
+                    ctx.progress.failures("failed_vps", failed);
+                    ctx.frontend.warning(&format!(
+                        "{failed} virtual patient(s) failed under this protocol; each keeps its \
+                         weight, named in every summary as `failed_weight`"
+                    ));
+                }
+                ctx.write_json(&simulation, output.as_deref())?;
+                return Ok(super::Exit::Success);
+            }
             let traces = qsp::trajectories::TraceSelection { states, fluxes };
             let policy = runtime.policy(
                 generic_ode_solver,
@@ -447,6 +620,163 @@ pub(crate) fn run(
                     "{failed} profile point(s) could not be scored; each is among the points \
                      (--points) with its reason"
                 ));
+            }
+        }
+        QspCommand::Cohort {
+            runtime,
+            model: model_path,
+            protocol: protocol_path,
+            request: request_path,
+            ledger: ledger_path,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let package = {
+                let _phase = ctx.progress.phase("load");
+                load_package(ctx, &model_path)?
+            };
+            let protocol: QspProtocol = read_json(&protocol_path)?;
+            let request: qsp::cohort::CohortRequest = read_json(&request_path)?;
+            check_input_digests(request.digests.as_ref(), &model_path, &protocol_path, None)?;
+            let cohort = {
+                let _phase = ctx.progress.phase("cohort");
+                qsp::cohort::run(&package, &protocol, &request, &policy)
+                    .map_err(anyhow::Error::msg)?
+            };
+            fs::write(&ledger_path, &cohort.ledger)
+                .with_context(|| format!("write {}", ledger_path.display()))?;
+            let counts = &cohort.report.counts;
+            let failed =
+                counts["solver_failed"] + counts["output_failed"] + counts["equilibrium_failed"];
+            if failed > 0 {
+                ctx.progress.failures("failed_candidates", failed);
+                ctx.frontend.warning(&format!(
+                    "{failed} candidate(s) could not be simulated; each is in the ledger with its \
+                     reason"
+                ));
+            }
+            if counts["accepted"] == 0 {
+                ctx.frontend
+                    .warning("no candidate was accepted: the cohort has nothing to weight");
+            }
+            ctx.write_json(&cohort.report, output.as_deref())?;
+        }
+        QspCommand::Sensitivity {
+            runtime,
+            model: model_path,
+            protocol: protocol_path,
+            exploration: exploration_path,
+            experiment,
+            endpoint,
+            time,
+            metric,
+            metrics: metrics_path,
+            metric_time,
+            points: points_path,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let target = match (endpoint, time, metric) {
+                (Some(endpoint), Some(time), None) => qsp::sensitivity::ProtocolTarget::Output {
+                    experiment,
+                    endpoint,
+                    time,
+                },
+                (None, None, Some(metric)) => qsp::sensitivity::ProtocolTarget::Metric {
+                    experiment,
+                    metric,
+                    time: metric_time,
+                },
+                _ => anyhow::bail!(
+                    "name the target: --endpoint with --time, or --metric with --metrics"
+                ),
+            };
+            let _phase = ctx.progress.phase("load");
+            let package = load_package(ctx, &model_path)?;
+            let protocol: QspProtocol = read_json(&protocol_path)?;
+            let exploration_bytes = read_bytes(&exploration_path)?;
+            let exploration: mantra_api::explore::ExplorationRequest =
+                serde_json::from_slice(&exploration_bytes)
+                    .with_context(|| format!("parse {}", exploration_path.display()))?;
+            let metric_request: Option<engine::derived_metrics::DerivedMetricRequest> =
+                metrics_path.as_deref().map(read_json).transpose()?;
+            drop(_phase);
+            let lineage = mantra_api::explore::Lineage {
+                model_sha256: qsp::compile::sha256_hex(&serde_json::to_vec(
+                    &package.scientific_model,
+                )?),
+                events_sha256: qsp::compile::sha256_hex(&read_bytes(&protocol_path)?),
+                request_sha256: qsp::compile::sha256_hex(&exploration_bytes),
+                runtime_policy_sha256: qsp::compile::sha256_hex(&serde_json::to_vec_pretty(
+                    &policy,
+                )?),
+                engine_version: env!("CARGO_PKG_VERSION").to_string(),
+            };
+            let explored = {
+                let _phase = ctx.progress.phase("explore");
+                qsp::sensitivity::sensitivity(
+                    &package,
+                    &protocol,
+                    &exploration,
+                    &target,
+                    metric_request.as_ref(),
+                    &policy,
+                    lineage,
+                )
+                .map_err(anyhow::Error::msg)?
+            };
+            if let Some(points_path) = &points_path {
+                let points = mantra_api::explore::point_table_ndjson(
+                    &explored.exploration.header,
+                    &explored.exploration.points,
+                )
+                .map_err(anyhow::Error::msg)?;
+                fs::write(points_path, points)
+                    .with_context(|| format!("write {}", points_path.display()))?;
+            }
+            ctx.write_json(&explored.result, output.as_deref())?;
+            let failed = explored.result.exploration.denominators.failed;
+            if failed > 0 {
+                ctx.progress.failures("failed_points", failed);
+                ctx.frontend.warning(&format!(
+                    "{failed} point(s) could not be evaluated; each is among the points \
+                     (--points) with its reason, and every summary counts them"
+                ));
+            }
+        }
+        QspCommand::Vpop {
+            ledger: ledger_path,
+            request: request_path,
+            output,
+        } => {
+            let ledger = read_bytes(&ledger_path)?;
+            let request: qsp::vpop::VpopRequest = read_json(&request_path)?;
+            let report = {
+                let _phase = ctx.progress.phase("weight");
+                qsp::vpop::run(&ledger, &request).map_err(anyhow::Error::msg)?
+            };
+            ctx.write_json(&report, output.as_deref())?;
+            match report.status {
+                qsp::vpop::VpopStatus::Weighted => {}
+                qsp::vpop::VpopStatus::Degenerate => ctx.frontend.warning(&format!(
+                    "the weighting is degenerate: its effective sample size {:.3} is below the \
+                     declared floor {}",
+                    report.effective_sample_size, report.ess_floor
+                )),
+                qsp::vpop::VpopStatus::NotConverged => {
+                    ctx.frontend.warning(&format!(
+                        "the weighting did not converge (KKT residual {:e}); its weights are not \
+                         a virtual population",
+                        report.solver.kkt_residual
+                    ));
+                    return Ok(super::Exit::Failure);
+                }
             }
         }
         QspCommand::Compile { inputs, out_dir } => {

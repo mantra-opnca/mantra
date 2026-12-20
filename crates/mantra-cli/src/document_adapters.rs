@@ -81,7 +81,14 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
     ),
     ("imm-request", &[("imm", "imm_request")]),
     ("simulation-draws", &[("simulate", "supplied_draws")]),
-    ("derived-metric-request", &[("metrics", "request")]),
+    (
+        "derived-metric-request",
+        &[
+            ("metrics", "request"),
+            ("qsp simulate", "metrics"),
+            ("qsp sensitivity", "metrics"),
+        ],
+    ),
     ("score-definition", &[("score", "definition")]),
     (
         "output-trace-request",
@@ -98,7 +105,11 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
     ),
     (
         "surface-exploration-request",
-        &[("explore", "request"), ("qsp profile", "exploration")],
+        &[
+            ("explore", "request"),
+            ("qsp profile", "exploration"),
+            ("qsp sensitivity", "exploration"),
+        ],
     ),
     (
         "local-sensitivity-request",
@@ -251,9 +262,13 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
             ("qsp simulate", "protocol"),
             ("qsp fit", "protocol"),
             ("qsp profile", "protocol"),
+            ("qsp cohort", "protocol"),
+            ("qsp sensitivity", "protocol"),
             ("exchange omex-export", "protocol"),
         ],
     ),
+    ("qsp-cohort-request", &[("qsp cohort", "request")]),
+    ("qsp-vpop-request", &[("qsp vpop", "request")]),
     (
         "qsp-measurements",
         &[
@@ -341,6 +356,7 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("exchange sbml-import", "certificate", "output"),
     ("exchange sbml-export", "certificate", "output"),
     ("exchange omex-export", "certificate", "output"),
+    ("qsp cohort", "ledger", "output"),
     // Stores, directories, archives and executables.
     ("*", "project", "store"),
     ("*", "jobs_root", "store"),
@@ -393,6 +409,9 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("*", "sources", "result"),
     ("*", "uncertainty", "result"),
     ("*", "points", "result"),
+    ("qsp vpop", "ledger", "result"),
+    ("qsp simulate", "ledger", "result"),
+    ("qsp simulate", "vpop", "result"),
     ("*", "metric", "result"),
     ("*", "against", "result"),
     ("*", "selection", "result"),

@@ -1262,6 +1262,9 @@ stochastic-invariance-smoke:
     cargo test -p mantra-postre --test conventional_search
     cargo test -p mantra-cli --test covariate_search_cli the_same_at_every_thread_count
     cargo test -p mantra-qsp --test search a_residual_cost_search_is_thread_invariant
+    cargo test -p mantra-qsp --test cohort a_candidate_s_draw_does_not_depend_on_the_cohort_size_and_the_ledger_on_the_threads
+    cargo test -p mantra-qsp --test vpop_simulation a_vpop_simulated_under_a_new_protocol_keeps_its_vps_and_its_weights
+    cargo test -p mantra-explore --test morris the_effects_and_their_intervals_do_not_depend_on_the_threads
 
 # Issue #304: importance-sampling EM against the exact EM path of a linear-Gaussian model (its distance
 # shrinking as 1/sqrt(S)) and the exact estimate over seeds, the ascent rule, the stage against Laplace and
@@ -2871,6 +2874,14 @@ omex-exchange:
 qsp-dynamics:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/qsp_dynamics.py .
+
+# `mantra qsp cohort`, `qsp vpop`, `qsp simulate --vpop` and `qsp sensitivity` against the closed
+# binding's closed form and an independent primal solve of the weights (issue #329, slice 4,
+# validation/qsp_vpop/README.md): statuses, outputs, weights, weighted summaries, Morris and Sobol'
+# statistics from the points, and 1/2/8 threads; a few minutes, on demand.
+qsp-vpop:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/qsp_vpop.py .
 
 # `mantra plot goodness-of-fit` against PRED, IPRED and CPRED on the golden run bundle and two
 # fixtures' diagnostics (issue #439, validation/goodness_of_fit/README.md): the figures recorded,

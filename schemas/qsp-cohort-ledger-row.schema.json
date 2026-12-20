@@ -1,0 +1,234 @@
+{
+  "$defs": {
+    "CandidateStatus": {
+      "description": "A candidate's status in the ledger.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Simulated and within every rule.",
+          "properties": {
+            "kind": {
+              "const": "accepted",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Outside an axis's bounds or a constraint; never simulated.",
+          "properties": {
+            "kind": {
+              "const": "impossible_bounds",
+              "type": "string"
+            },
+            "violated": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "violated"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An experiment could not be simulated.",
+          "properties": {
+            "experiment": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "solver_failed",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "experiment",
+            "reason"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A declared output is not a finite number.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "experiment": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "output_failed",
+              "type": "string"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "experiment",
+            "endpoint",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An equilibrated start did not pass its residual test.",
+          "properties": {
+            "experiment": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "equilibrium_failed",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "experiment",
+            "reason"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Simulated and outside the named rules.",
+          "properties": {
+            "kind": {
+              "const": "implausible",
+              "type": "string"
+            },
+            "rules": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "rules"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RuleReading": {
+      "additionalProperties": false,
+      "description": "One rule's reading for a simulated candidate: the value and its margin, the distance to the\nnearer bound (negative outside).",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "margin": {
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "margin"
+      ],
+      "type": "object"
+    },
+    "VpOutput": {
+      "additionalProperties": false,
+      "description": "One protocol output a VP was simulated at: an endpoint of an experiment at its declared times.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "experiment",
+        "endpoint",
+        "times",
+        "values"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.qsp-cohort-ledger-row/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One candidate.",
+  "properties": {
+    "candidate": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "outputs": {
+      "description": "Every declared output of the protocol, for a simulated candidate.",
+      "items": {
+        "$ref": "#/$defs/VpOutput"
+      },
+      "type": "array"
+    },
+    "point": {
+      "description": "The axes' values, in natural units, in the header's order.",
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": "array"
+    },
+    "rules": {
+      "items": {
+        "$ref": "#/$defs/RuleReading"
+      },
+      "type": "array"
+    },
+    "status": {
+      "$ref": "#/$defs/CandidateStatus"
+    }
+  },
+  "required": [
+    "candidate",
+    "point",
+    "status"
+  ],
+  "title": "MANTRA QSP cohort ledger row, one per candidate (NDJSON)",
+  "type": "object"
+}

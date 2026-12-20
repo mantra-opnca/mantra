@@ -492,8 +492,9 @@ value of each method-selecting flag (`--optimizer`, `--population-objective`, `-
 `mantra commands` (issue #430, `mantra.command-spec/v1alpha1`) prints `command_spec()`, the
 parser's own listing that the R package generates its functions from.
 
-**QSP calibration across a protocol's experiments** (issue #329, slices 1 and 2 of five and part of 3,
-`docs/qsp.md`, `mantra-qsp`, `mantra qsp compile|simulate|fit|profile`). Three analysis documents
+**QSP calibration across a protocol's experiments** (issue #329, slices 1 to 4 and part of 5,
+`docs/qsp.md`, `docs/qsp-vpop.md`, `mantra-qsp`, `mantra qsp
+compile|simulate|fit|profile|cohort|vpop|sensitivity`). Three analysis documents
 sit beside a package with no random effect. A protocol (`mantra.qsp-protocol/v1alpha1`) declares
 conditions, experiments with a calibration or validation split, interventions and outputs. A
 measurement set (`mantra.qsp-measurements/v1alpha1`) carries every record state. A calibration
@@ -542,23 +543,53 @@ dependence, optimizer and search.
     elimination, reaction fluxes in the output trace, flows in the model map, and the authoring
     operations `add-reaction`, `remove-reaction` and `derive-derivatives`. The derivatives stay
     mandatory; the compiler never writes them.
-  - **Equilibrated initial states** (`docs/qsp.md`): the `integrate` method only, a declared
-    pre-run whose end is the experiment's initial state, with a certificate of the scaled residual
-    read through the output trace; a failed certificate is reported, never refused or dropped.
-    Newton with implicit derivatives and pre-equilibration under another condition are not built.
+  - **State assignments** (`docs/model-ir.md` "State assignments"): a `generic_ode` component's
+    named assignments of states to expressions, applied by a `reset` event that names one (a
+    medium change, a PEtab period start), with derivatives through the expression; the closed-form
+    kernels refuse it by name. Authoring: `add-assignment`, `remove-assignment`.
+  - **Equilibrated initial states** (`docs/qsp.md`): `integrate`, a declared pre-run with a
+    certificate of the scaled residual; or a root, `newton` (or `auto`, adding pseudo-transient
+    continuation), solved by the engine on the state start record with conserved totals in place
+    of dependent rows and implicit derivatives at every order. A `pre_condition` finds the root
+    under another declared condition. The certificate classifies the root (`stable`, `marginal`,
+    `unstable`, `nonphysical`) from the free spectrum and says multiplicity is not checked. A
+    failed certificate is reported, never dropped.
+  - **Trajectories** (`qsp simulate --states --fluxes`): states and declared reaction fluxes in the
+    trace.
   - **SBML import** (`docs/exchange.md`, `mantra-exchange`, `mantra exchange sbml-import`): the
     Level 3 Core subset (and Level 2 Version 4) into one `generic_ode` component with its reactions
     declared, a translation certificate, every construct outside the subset refused by name and
-    every loss accepted only by `--allow-lossy`; `--observe` declares each endpoint (a symbol as
-    SBML reads it, `amount(ID)` or `concentration(ID)`).
-  - **SBML export** (`mantra exchange sbml-export`): one `generic_ode` component as SBML L3V2,
-    declared reactions as reactions (their flux the kinetic law), otherwise rate rules; endpoints,
-    dosing, random effects and domains lossy by name. The SBML Test Suite study
-    (`validation/sbml_exchange/`, on demand) imports every time-course case, compares the suite's
-    expected results under each case's tolerances, and round-trips every passing case.
-- **Open in #329:** PEtab 2.0 (its periods assign condition values to states and pre-equilibrate,
-  which the protocol does not yet hold), SED-ML/OMEX, virtual populations, Morris screening and
-  adjoints.
+    every loss accepted only by `--allow-lossy`; `--observe` declares each endpoint.
+  - **SBML export** (`mantra exchange sbml-export`): one `generic_ode` component as SBML L3V2. The
+    SBML Test Suite study (`validation/sbml_exchange/`, on demand) imports every time-course case
+    against its expected results and round-trips every passing case.
+  - **PEtab v2 import** (`mantra exchange petab-import`): conditions, periods (pre-equilibration
+    and state assignments), observables, measurements and the parameter table into a package,
+    protocol, measurement set and calibration request with a certificate; v1 refused by name
+    (`validation/petab_exchange/`, Fujita through PEtab).
+  - **COMBINE/OMEX export** (`mantra exchange omex-export`): the SBML, SED-ML L1V5 time-course and
+    steady-state tasks with truthful KiSAO terms, read back by an independent reader
+    (`validation/omex_exchange/`).
+  - **Evidence:** `validation/qsp_dynamics/` (a scipy reference over the acceptance list).
+- **Slice 4, built (2026-12-20; `docs/qsp-vpop.md`).** A virtual patient is a point over the
+  package's population parameters, applied as the plan's fixed coordinates, never a random-effect
+  draw; no grammar change.
+  - `qsp cohort` (`mantra.qsp-cohort-request/v1alpha1`): declared axes and measures, constraints and
+    plausibility rules on declared outputs, candidates keyed per index, every candidate in a
+    digested NDJSON ledger with its status.
+  - `qsp vpop` (`mantra.qsp-vpop-request/v1alpha1`): prevalence weights minimizing a target
+    discrepancy plus `lambda KL(w || uniform)` by the exact dual Newton, its duality gap reported;
+    a target no weighting reaches refused, a weighting under the declared ESS floor named
+    `degenerate`, held-out targets reported and never fitted.
+  - `qsp simulate --vpop`: each VP under a new protocol by its candidate index, weighted summaries
+    (`weighted_inverse_cdf`), paired contrasts and derived metrics by VP; the estimand is named
+    `prevalence_weighted_virtual_population`, never a posterior predictive.
+  - `qsp sensitivity`: a protocol output or derived metric as the explorer's `supplied_quantity`,
+    with Morris (trajectory or radial) or Sobol' designs over the chart box.
+  - Not built: VPop weights on `ParameterDraws` (that axis is epistemic) and a VPop as the
+    population axis of `mantra decide`. The context-of-use report moved to #328.
+  - **Evidence:** `validation/qsp_vpop/` (on demand, a closed form and an independent primal
+    solve).
 
 **The conventional trust region, a declared step for `rtr`** (issue #413,
 `docs/conventional-trust-region.md`): `FitConfig::trust_region_step` (`mantra fit

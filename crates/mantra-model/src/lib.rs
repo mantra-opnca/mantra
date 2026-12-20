@@ -13219,8 +13219,7 @@ feed-forward affine block"
                 ));
             }
             let conditioned = self.equilibration_conditions(fixed, dimension, &request)?;
-            let start =
-                self.equilibration_start(&conditioned, random, dimension, at, &request)?;
+            let start = self.equilibration_start(&conditioned, random, dimension, at, &request)?;
             let root =
                 self.equilibrium_forward(&conditioned, random, dimension, &start, &request)?;
             return Ok(root.into_iter().map(Some).collect());
@@ -28553,7 +28552,10 @@ impl ExecutableModelPlan {
         }
         // An output port reads covariates too (issue #34); an endpoint may observe it alone.
         for output in &self.outputs {
-            ids.extend(expression_leaf_ids(&output.expression, "has_covariate_occurred"));
+            ids.extend(expression_leaf_ids(
+                &output.expression,
+                "has_covariate_occurred",
+            ));
         }
         for endpoint in &self.model.endpoints {
             if let Ok(value) = serde_json::to_value(&endpoint.likelihood) {

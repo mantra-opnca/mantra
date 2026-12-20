@@ -199,6 +199,36 @@ definition. Evidence and its limits: [`validation/explore/README.md`](../validat
   likelihood scale. Only a caller that builds its own `SurfaceContext` runs it (`explore_surface`; `mantra qsp
   profile`, `docs/qsp.md`); `mantra explore` refuses it. It can be profiled. A `profile_confidence_set` is read
   from it only on a likelihood scale, and the summaries and designs that need a gradient or metric refuse it.
+* `supplied_quantity` (#329, slice 4) is a caller's own scalar, such as a QSP protocol output (`mantra qsp sensitivity`,
+  `docs/qsp-vpop.md`). It is named in `supplied` with `likelihood_scale: false` and run only through `explore_surface`.
+  It is not an objective, so it is never minimized: a profiled nuisance treatment, a `profile_confidence_set`, the
+  radial audit and every gradient or metric summary refuse it.
+
+## Morris elementary effects (issue #329, slice 4)
+
+* **Design.** `morris {scheme, trajectories, seed, groups}` over the axes' chart box taken as the unit box, under
+  the independent uniform measure of the Sobol' designs: a correlated or weighted measure is not representable.
+  It has `trajectories * (factors + 1)` points, at most 20 axes (10 radial).
+  * `scheme: trajectory {levels, jump}` is Morris's one-at-a-time path in Campolongo, Cariboni and Saltelli's
+    (2007) form. Per trajectory, on its own keyed stream, it draws a base point on the `levels`-level grid, a
+    direction per axis and a random order of the factors. Each step moves one factor by `jump / (levels - 1)` from
+    the point before it. `jump = levels / 2` for an even `levels` is Morris's own choice; nothing is defaulted.
+  * `scheme: radial` (Campolongo, Saltelli and Cariboni 2011) takes the base and auxiliary points as the two halves
+    of one scrambled Sobol' point. Each step moves one axis from the base to the auxiliary value.
+  * `groups` (trajectory only) is a declared partition of the axes into factors moved together.
+* **Summary.** `morris_elementary_effects {evaluand, bootstrap}` gives, per factor:
+  * `mu`, `mu_star` (the mean absolute effect) and `sigma` (sample SD);
+  * effects per unit of each axis's chart range, the range reported with them;
+  * `effects_total`, `effects_evaluated` and `effects_failed`: a failed point fails the effects that read it.
+
+  A group's axes move in their own directions, so its effect has a size and no sign: `mu_star` only. The optional
+  bootstrap resamples trajectories.
+* **Evidence.** `crates/mantra-explore/tests/morris.rs`:
+  * a linear function's effects are its coefficients times the ranges, with `sigma` zero;
+  * an inert axis has `mu_star` zero;
+  * a trajectory step moves exactly one axis by the jump on the grid;
+  * failures are counted;
+  * the results do not depend on the threads.
 
 ## Follow-ups (implemented)
 

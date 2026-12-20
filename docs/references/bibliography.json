@@ -6165,6 +6165,180 @@
         "checked_on": "2026-12-19",
         "pending_reason": "text not yet read: need the section on Bayesian alphabetic optimality for the normal linear model (the criterion of X'X + R)"
       }
+    },
+    {
+      "key": "morris1991",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Morris",
+          "given": "Max D."
+        }
+      ],
+      "title": "Factorial Sampling Plans for Preliminary Computational Experiments",
+      "container": "Technometrics",
+      "year": 1991,
+      "volume": "33",
+      "issue": "2",
+      "pages": "161-174",
+      "publisher": "Informa UK Limited",
+      "doi": "10.1080/00401706.1991.10484804",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-20",
+        "pending_reason": "paywalled: Taylor & Francis (Technometrics); no abstract in the Crossref record; need PDF"
+      }
+    },
+    {
+      "key": "campolongo2007",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Campolongo",
+          "given": "Francesca"
+        },
+        {
+          "family": "Cariboni",
+          "given": "Jessica"
+        },
+        {
+          "family": "Saltelli",
+          "given": "Andrea"
+        }
+      ],
+      "title": "An effective screening design for sensitivity analysis of large models",
+      "container": "Environmental Modelling & Software",
+      "year": 2007,
+      "volume": "22",
+      "issue": "10",
+      "pages": "1509-1518",
+      "publisher": "Elsevier BV",
+      "doi": "10.1016/j.envsoft.2006.10.004",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-20",
+        "pending_reason": "paywalled: Elsevier (Environ Model Softw); no abstract in the Crossref record; need PDF"
+      }
+    },
+    {
+      "key": "campolongo2011",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Campolongo",
+          "given": "Francesca"
+        },
+        {
+          "family": "Saltelli",
+          "given": "Andrea"
+        },
+        {
+          "family": "Cariboni",
+          "given": "Jessica"
+        }
+      ],
+      "title": "From screening to quantitative sensitivity analysis. A unified approach",
+      "container": "Computer Physics Communications",
+      "year": 2011,
+      "volume": "182",
+      "issue": "4",
+      "pages": "978-988",
+      "publisher": "Elsevier BV",
+      "doi": "10.1016/j.cpc.2010.12.039",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-20",
+        "pending_reason": "paywalled: Elsevier (Comput Phys Commun); no abstract in the Crossref record; need PDF"
+      }
+    },
+    {
+      "key": "klinke2008",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Klinke",
+          "given": "David J."
+        }
+      ],
+      "title": "Integrating Epidemiological Data into a Mechanistic Model of Type 2 Diabetes: Validating the Prevalence of Virtual Patients",
+      "container": "Annals of Biomedical Engineering",
+      "year": 2008,
+      "volume": "36",
+      "issue": "2",
+      "pages": "321-334",
+      "publisher": "Springer Science and Business Media LLC",
+      "doi": "10.1007/s10439-007-9410-y",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-20",
+        "pending_reason": "paywalled: Springer (Ann Biomed Eng); no abstract in the Crossref record; need PDF"
+      }
+    },
+    {
+      "key": "allen2016",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Allen",
+          "given": "RJ"
+        },
+        {
+          "family": "Rieger",
+          "given": "TR"
+        },
+        {
+          "family": "Musante",
+          "given": "CJ"
+        }
+      ],
+      "title": "Efficient Generation and Selection of Virtual Populations in Quantitative Systems Pharmacology Models",
+      "container": "CPT: Pharmacometrics & Systems Pharmacology",
+      "year": 2016,
+      "volume": "5",
+      "issue": "3",
+      "pages": "140-146",
+      "publisher": "Wiley",
+      "doi": "10.1002/psp4.12063",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-20",
+        "text_read": {
+          "kind": "crossref_abstract",
+          "url": "https://api.crossref.org/works/10.1002/psp4.12063"
+        }
+      }
+    },
+    {
+      "key": "hainmueller2012",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Hainmueller",
+          "given": "Jens"
+        }
+      ],
+      "title": "Entropy Balancing for Causal Effects: A Multivariate Reweighting Method to Produce Balanced Samples in Observational Studies",
+      "container": "Political Analysis",
+      "year": 2012,
+      "volume": "20",
+      "issue": "1",
+      "pages": "25-46",
+      "publisher": "Cambridge University Press (CUP)",
+      "doi": "10.1093/pan/mpr025",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-20",
+        "text_read": {
+          "kind": "crossref_abstract",
+          "url": "https://api.crossref.org/works/10.1093/pan/mpr025"
+        }
+      }
     }
   ]
 }

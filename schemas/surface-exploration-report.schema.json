@@ -494,6 +494,115 @@
       ],
       "type": "object"
     },
+    "MorrisFactor": {
+      "additionalProperties": false,
+      "description": "One factor's elementary effects: an axis, or a declared group of axes (whose effect has no\nsign, so no `mu` or `sigma`).",
+      "properties": {
+        "axes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "chart_ranges": {
+          "description": "Each axis's chart range `[min, max]`, the unit its effects are per.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "effects_evaluated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "effects_failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "effects_total": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "mu": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mu_interval": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "mu_star": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mu_star_interval": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "sigma": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sigma_interval": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "axes",
+        "chart_ranges",
+        "effects_total",
+        "effects_evaluated",
+        "effects_failed"
+      ],
+      "type": "object"
+    },
     "PairProjection": {
       "additionalProperties": false,
       "properties": {
@@ -936,6 +1045,63 @@
             "clipping_policy",
             "indices",
             "failure_indicator"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The `morris_elementary_effects` summary.",
+          "properties": {
+            "bootstrap": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BootstrapRecord"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "effect_scale": {
+              "type": "string"
+            },
+            "evaluand": {
+              "type": "string"
+            },
+            "factors": {
+              "items": {
+                "$ref": "#/$defs/MorrisFactor"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "morris_elementary_effects",
+              "type": "string"
+            },
+            "measure": {
+              "type": "string"
+            },
+            "scheme": {
+              "type": "string"
+            },
+            "selection_conditioning": {
+              "type": "string"
+            },
+            "trajectories": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "evaluand",
+            "scheme",
+            "measure",
+            "effect_scale",
+            "trajectories",
+            "selection_conditioning",
+            "factors"
           ],
           "type": "object"
         },

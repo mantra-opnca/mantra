@@ -1,0 +1,5395 @@
+{
+ "schema": "mantra.validation.qsp-vpop/v1",
+ "issue": 329,
+ "flags": [
+  "--generic-ode-rtol",
+  "1e-11",
+  "--generic-ode-atol",
+  "1e-14"
+ ],
+ "tolerances": {
+  "values": 1e-07,
+  "weights": 1e-06,
+  "optimality": 1.0,
+  "objective": 1e-09,
+  "summaries": 1e-07,
+  "statistics": 1e-06
+ },
+ "cohort": {
+  "candidates": 500,
+  "counts": {
+   "accepted": 185,
+   "equilibrium_failed": 0,
+   "implausible": 231,
+   "impossible_bounds": 84,
+   "output_failed": 0,
+   "solver_failed": 0
+  },
+  "rules": [
+   {
+    "id": "bound_complex",
+    "held": 338,
+    "refused": 78
+   },
+   {
+    "id": "dosed_peak",
+    "held": 263,
+    "refused": 153
+   }
+  ],
+  "status_mismatches": [],
+  "values": 8.447980730522905e-11,
+  "ledger_sha256": "8d8e1416025e5c8635f437cf0635be7fc8130d02ad41abfe83d929002340fc85",
+  "threads": {
+   "1": "8d8e1416025e5c8635f437cf0635be7fc8130d02ad41abfe83d929002340fc85",
+   "2": "8d8e1416025e5c8635f437cf0635be7fc8130d02ad41abfe83d929002340fc85",
+   "8": "8d8e1416025e5c8635f437cf0635be7fc8130d02ad41abfe83d929002340fc85"
+  },
+  "points": [
+   {
+    "candidate": 0,
+    "KON": 1.2376327465778034,
+    "KOFF": 0.20787756521150708,
+    "status": "accepted"
+   },
+   {
+    "candidate": 1,
+    "KON": 0.23506087815069018,
+    "KOFF": 0.22046044349686503,
+    "status": "implausible"
+   },
+   {
+    "candidate": 2,
+    "KON": 2.1077300650662645,
+    "KOFF": 1.104342596187805,
+    "status": "accepted"
+   },
+   {
+    "candidate": 3,
+    "KON": 1.5627314453814272,
+    "KOFF": 0.45398540957670086,
+    "status": "accepted"
+   },
+   {
+    "candidate": 4,
+    "KON": 0.06698093723282646,
+    "KOFF": 0.024556624485164637,
+    "status": "accepted"
+   },
+   {
+    "candidate": 5,
+    "KON": 1.8506133037311019,
+    "KOFF": 1.7289286333295006,
+    "status": "implausible"
+   },
+   {
+    "candidate": 6,
+    "KON": 3.215996939210565,
+    "KOFF": 0.2158176043312076,
+    "status": "implausible"
+   },
+   {
+    "candidate": 7,
+    "KON": 0.06592818689868717,
+    "KOFF": 1.6096463410178312,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 8,
+    "KON": 0.13476729098900767,
+    "KOFF": 0.18501293675819225,
+    "status": "implausible"
+   },
+   {
+    "candidate": 9,
+    "KON": 0.06230456069093764,
+    "KOFF": 0.021427478400781394,
+    "status": "accepted"
+   },
+   {
+    "candidate": 10,
+    "KON": 0.050694364536261076,
+    "KOFF": 1.3446875324819036,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 11,
+    "KON": 0.07280099478941383,
+    "KOFF": 0.4724689340097209,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 12,
+    "KON": 2.389048504549864,
+    "KOFF": 1.2765329135609544,
+    "status": "accepted"
+   },
+   {
+    "candidate": 13,
+    "KON": 0.1511807190337142,
+    "KOFF": 0.05333183894016899,
+    "status": "accepted"
+   },
+   {
+    "candidate": 14,
+    "KON": 1.069864153199787,
+    "KOFF": 0.20945085442633576,
+    "status": "accepted"
+   },
+   {
+    "candidate": 15,
+    "KON": 1.3663928106327705,
+    "KOFF": 0.110319768693911,
+    "status": "implausible"
+   },
+   {
+    "candidate": 16,
+    "KON": 0.6348945598874325,
+    "KOFF": 0.21111464789532053,
+    "status": "accepted"
+   },
+   {
+    "candidate": 17,
+    "KON": 1.7735128217407092,
+    "KOFF": 0.07915589284988876,
+    "status": "implausible"
+   },
+   {
+    "candidate": 18,
+    "KON": 2.7868581912249337,
+    "KOFF": 0.07049570792151674,
+    "status": "implausible"
+   },
+   {
+    "candidate": 19,
+    "KON": 0.07890253923357718,
+    "KOFF": 0.14509999085265063,
+    "status": "implausible"
+   },
+   {
+    "candidate": 20,
+    "KON": 0.7837879997803359,
+    "KOFF": 0.5818944101127457,
+    "status": "accepted"
+   },
+   {
+    "candidate": 21,
+    "KON": 4.246279074431483,
+    "KOFF": 0.1691060560864922,
+    "status": "implausible"
+   },
+   {
+    "candidate": 22,
+    "KON": 0.13482714369938514,
+    "KOFF": 0.08386236688012198,
+    "status": "accepted"
+   },
+   {
+    "candidate": 23,
+    "KON": 0.2555023566747325,
+    "KOFF": 0.05896994946081559,
+    "status": "accepted"
+   },
+   {
+    "candidate": 24,
+    "KON": 0.3250359999057324,
+    "KOFF": 0.2154956458019539,
+    "status": "accepted"
+   },
+   {
+    "candidate": 25,
+    "KON": 1.762213324758286,
+    "KOFF": 0.0324104168145158,
+    "status": "implausible"
+   },
+   {
+    "candidate": 26,
+    "KON": 3.7999145071955542,
+    "KOFF": 0.07146317383582032,
+    "status": "implausible"
+   },
+   {
+    "candidate": 27,
+    "KON": 1.6371283535182513,
+    "KOFF": 1.3488981094364996,
+    "status": "accepted"
+   },
+   {
+    "candidate": 28,
+    "KON": 2.4191642541814997,
+    "KOFF": 0.7446170795687619,
+    "status": "accepted"
+   },
+   {
+    "candidate": 29,
+    "KON": 0.25890975081542206,
+    "KOFF": 1.2476252703836312,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 30,
+    "KON": 0.511886433055176,
+    "KOFF": 0.08171413356982413,
+    "status": "accepted"
+   },
+   {
+    "candidate": 31,
+    "KON": 1.098205966702874,
+    "KOFF": 0.9792658316570381,
+    "status": "implausible"
+   },
+   {
+    "candidate": 32,
+    "KON": 1.581876261410636,
+    "KOFF": 0.07150682331303515,
+    "status": "implausible"
+   },
+   {
+    "candidate": 33,
+    "KON": 2.4963458090049415,
+    "KOFF": 0.12086865697377712,
+    "status": "implausible"
+   },
+   {
+    "candidate": 34,
+    "KON": 0.08845738942955648,
+    "KOFF": 0.03456202907318932,
+    "status": "accepted"
+   },
+   {
+    "candidate": 35,
+    "KON": 4.745672721742316,
+    "KOFF": 0.24345833286081486,
+    "status": "implausible"
+   },
+   {
+    "candidate": 36,
+    "KON": 0.40194767097351775,
+    "KOFF": 0.27757312832584813,
+    "status": "accepted"
+   },
+   {
+    "candidate": 37,
+    "KON": 0.05416653793746346,
+    "KOFF": 0.05656527855135523,
+    "status": "implausible"
+   },
+   {
+    "candidate": 38,
+    "KON": 0.05468181669259152,
+    "KOFF": 0.031227304923047452,
+    "status": "accepted"
+   },
+   {
+    "candidate": 39,
+    "KON": 0.06771117863791484,
+    "KOFF": 0.36419321776629576,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 40,
+    "KON": 3.401666382595193,
+    "KOFF": 0.2156380643642392,
+    "status": "implausible"
+   },
+   {
+    "candidate": 41,
+    "KON": 0.10209259071156378,
+    "KOFF": 0.7402128303925825,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 42,
+    "KON": 2.942578315048975,
+    "KOFF": 0.044381314335379285,
+    "status": "implausible"
+   },
+   {
+    "candidate": 43,
+    "KON": 0.8603140240151915,
+    "KOFF": 0.5661202738645356,
+    "status": "accepted"
+   },
+   {
+    "candidate": 44,
+    "KON": 0.21145416391193086,
+    "KOFF": 0.37034967813569253,
+    "status": "implausible"
+   },
+   {
+    "candidate": 45,
+    "KON": 1.183466776230798,
+    "KOFF": 0.08854821784540076,
+    "status": "implausible"
+   },
+   {
+    "candidate": 46,
+    "KON": 1.980350042983031,
+    "KOFF": 0.1370188331575025,
+    "status": "implausible"
+   },
+   {
+    "candidate": 47,
+    "KON": 3.590288026307039,
+    "KOFF": 0.05458279651607259,
+    "status": "implausible"
+   },
+   {
+    "candidate": 48,
+    "KON": 0.0862866214390968,
+    "KOFF": 1.513436666666171,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 49,
+    "KON": 1.16512207335093,
+    "KOFF": 0.7473119368253008,
+    "status": "accepted"
+   },
+   {
+    "candidate": 50,
+    "KON": 2.914210749623691,
+    "KOFF": 0.06825932283811835,
+    "status": "implausible"
+   },
+   {
+    "candidate": 51,
+    "KON": 0.0778149140021765,
+    "KOFF": 0.5439454963007794,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 52,
+    "KON": 0.10259500274189451,
+    "KOFF": 0.17472968445385173,
+    "status": "implausible"
+   },
+   {
+    "candidate": 53,
+    "KON": 0.3408757372637831,
+    "KOFF": 0.4228550367090749,
+    "status": "implausible"
+   },
+   {
+    "candidate": 54,
+    "KON": 0.09453073329696657,
+    "KOFF": 1.730007990851849,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 55,
+    "KON": 0.18327027670952625,
+    "KOFF": 0.05368623208729373,
+    "status": "accepted"
+   },
+   {
+    "candidate": 56,
+    "KON": 0.0774770871127021,
+    "KOFF": 0.07842544851988513,
+    "status": "implausible"
+   },
+   {
+    "candidate": 57,
+    "KON": 0.611364961808553,
+    "KOFF": 0.23962804087126455,
+    "status": "accepted"
+   },
+   {
+    "candidate": 58,
+    "KON": 0.3291515363124873,
+    "KOFF": 0.3754613612817614,
+    "status": "implausible"
+   },
+   {
+    "candidate": 59,
+    "KON": 3.4189775092926777,
+    "KOFF": 0.8401135259963484,
+    "status": "accepted"
+   },
+   {
+    "candidate": 60,
+    "KON": 1.1273448412913198,
+    "KOFF": 0.5574371494263447,
+    "status": "accepted"
+   },
+   {
+    "candidate": 61,
+    "KON": 3.944314159157549,
+    "KOFF": 0.055601695110505694,
+    "status": "implausible"
+   },
+   {
+    "candidate": 62,
+    "KON": 0.5321764165792501,
+    "KOFF": 0.20054953875187068,
+    "status": "accepted"
+   },
+   {
+    "candidate": 63,
+    "KON": 1.4739640938510146,
+    "KOFF": 0.1154004568769077,
+    "status": "implausible"
+   },
+   {
+    "candidate": 64,
+    "KON": 1.0767558287559071,
+    "KOFF": 0.541155655542393,
+    "status": "accepted"
+   },
+   {
+    "candidate": 65,
+    "KON": 0.4117122083518633,
+    "KOFF": 0.8263281672126053,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 66,
+    "KON": 0.9764481772281816,
+    "KOFF": 0.5607418472256517,
+    "status": "accepted"
+   },
+   {
+    "candidate": 67,
+    "KON": 0.5046957528122251,
+    "KOFF": 0.9256137239866017,
+    "status": "implausible"
+   },
+   {
+    "candidate": 68,
+    "KON": 0.39320099411778503,
+    "KOFF": 0.8108198211901582,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 69,
+    "KON": 1.318121182356336,
+    "KOFF": 0.053161574181111115,
+    "status": "implausible"
+   },
+   {
+    "candidate": 70,
+    "KON": 0.06587458749855886,
+    "KOFF": 0.03556769987287471,
+    "status": "accepted"
+   },
+   {
+    "candidate": 71,
+    "KON": 0.05248461700231277,
+    "KOFF": 0.046391365590004466,
+    "status": "implausible"
+   },
+   {
+    "candidate": 72,
+    "KON": 0.5203242381605161,
+    "KOFF": 0.03778795196838765,
+    "status": "implausible"
+   },
+   {
+    "candidate": 73,
+    "KON": 1.4126412584911425,
+    "KOFF": 0.11322445366005397,
+    "status": "implausible"
+   },
+   {
+    "candidate": 74,
+    "KON": 0.4273417825274092,
+    "KOFF": 0.21066978914693868,
+    "status": "accepted"
+   },
+   {
+    "candidate": 75,
+    "KON": 0.8730380015677921,
+    "KOFF": 1.5858565333204577,
+    "status": "implausible"
+   },
+   {
+    "candidate": 76,
+    "KON": 2.656185084087614,
+    "KOFF": 0.030564074199382753,
+    "status": "implausible"
+   },
+   {
+    "candidate": 77,
+    "KON": 0.10964528615849659,
+    "KOFF": 0.040358685484669005,
+    "status": "accepted"
+   },
+   {
+    "candidate": 78,
+    "KON": 0.20760166905582322,
+    "KOFF": 1.678729261421945,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 79,
+    "KON": 0.21787760273086196,
+    "KOFF": 0.7800108000691683,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 80,
+    "KON": 0.08188363288323568,
+    "KOFF": 1.1818723081707656,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 81,
+    "KON": 0.8316543957005847,
+    "KOFF": 0.45435033743542474,
+    "status": "accepted"
+   },
+   {
+    "candidate": 82,
+    "KON": 0.15877355247751063,
+    "KOFF": 0.11798485367656728,
+    "status": "accepted"
+   },
+   {
+    "candidate": 83,
+    "KON": 0.8078600908429856,
+    "KOFF": 0.05153887698666479,
+    "status": "implausible"
+   },
+   {
+    "candidate": 84,
+    "KON": 0.1387635601664022,
+    "KOFF": 1.2299425518161695,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 85,
+    "KON": 3.38532958333883,
+    "KOFF": 0.1359261426841058,
+    "status": "implausible"
+   },
+   {
+    "candidate": 86,
+    "KON": 4.460343794064619,
+    "KOFF": 0.27065450952673886,
+    "status": "implausible"
+   },
+   {
+    "candidate": 87,
+    "KON": 0.8023991313294776,
+    "KOFF": 0.1722634882637953,
+    "status": "accepted"
+   },
+   {
+    "candidate": 88,
+    "KON": 0.8437818606042412,
+    "KOFF": 0.023110297699111784,
+    "status": "implausible"
+   },
+   {
+    "candidate": 89,
+    "KON": 0.6852091406776182,
+    "KOFF": 0.11156373493850187,
+    "status": "accepted"
+   },
+   {
+    "candidate": 90,
+    "KON": 1.2158587639876524,
+    "KOFF": 0.2680671317720907,
+    "status": "accepted"
+   },
+   {
+    "candidate": 91,
+    "KON": 0.5473803321050453,
+    "KOFF": 0.44302407166904195,
+    "status": "accepted"
+   },
+   {
+    "candidate": 92,
+    "KON": 1.2152760653027705,
+    "KOFF": 0.15366254634548276,
+    "status": "implausible"
+   },
+   {
+    "candidate": 93,
+    "KON": 4.3150328582061395,
+    "KOFF": 0.09552265111021005,
+    "status": "implausible"
+   },
+   {
+    "candidate": 94,
+    "KON": 4.398024023538063,
+    "KOFF": 0.06499558852525195,
+    "status": "implausible"
+   },
+   {
+    "candidate": 95,
+    "KON": 1.6367611483273339,
+    "KOFF": 0.7145380038944809,
+    "status": "accepted"
+   },
+   {
+    "candidate": 96,
+    "KON": 1.3435997211277928,
+    "KOFF": 0.0989149378649252,
+    "status": "implausible"
+   },
+   {
+    "candidate": 97,
+    "KON": 0.09528665173938233,
+    "KOFF": 0.42196017603242947,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 98,
+    "KON": 0.05981024683501206,
+    "KOFF": 0.07578999084047229,
+    "status": "implausible"
+   },
+   {
+    "candidate": 99,
+    "KON": 0.39739717525539564,
+    "KOFF": 0.02642363701391519,
+    "status": "implausible"
+   },
+   {
+    "candidate": 100,
+    "KON": 0.9691864602864881,
+    "KOFF": 0.6833491446938436,
+    "status": "accepted"
+   },
+   {
+    "candidate": 101,
+    "KON": 2.9937032003317077,
+    "KOFF": 0.023088672878597026,
+    "status": "implausible"
+   },
+   {
+    "candidate": 102,
+    "KON": 0.09778488385385087,
+    "KOFF": 0.5115959016531471,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 103,
+    "KON": 2.2913448299500416,
+    "KOFF": 0.7531788709549305,
+    "status": "accepted"
+   },
+   {
+    "candidate": 104,
+    "KON": 0.9199773447845533,
+    "KOFF": 0.5587789517602263,
+    "status": "accepted"
+   },
+   {
+    "candidate": 105,
+    "KON": 0.1932892546814936,
+    "KOFF": 0.02278841167341461,
+    "status": "implausible"
+   },
+   {
+    "candidate": 106,
+    "KON": 0.071222400156419,
+    "KOFF": 0.037494854694807934,
+    "status": "accepted"
+   },
+   {
+    "candidate": 107,
+    "KON": 0.6860100607488893,
+    "KOFF": 0.17116079405096046,
+    "status": "accepted"
+   },
+   {
+    "candidate": 108,
+    "KON": 0.9075358729176937,
+    "KOFF": 0.1343215947396625,
+    "status": "implausible"
+   },
+   {
+    "candidate": 109,
+    "KON": 0.0790372164486788,
+    "KOFF": 0.06667953252769343,
+    "status": "accepted"
+   },
+   {
+    "candidate": 110,
+    "KON": 0.1090462129032686,
+    "KOFF": 0.10009117662535082,
+    "status": "implausible"
+   },
+   {
+    "candidate": 111,
+    "KON": 1.602991040947943,
+    "KOFF": 0.34628786420244695,
+    "status": "accepted"
+   },
+   {
+    "candidate": 112,
+    "KON": 0.6726409004810061,
+    "KOFF": 0.41831232749504643,
+    "status": "accepted"
+   },
+   {
+    "candidate": 113,
+    "KON": 0.3110497139275285,
+    "KOFF": 0.35843885299277367,
+    "status": "implausible"
+   },
+   {
+    "candidate": 114,
+    "KON": 0.579411545301169,
+    "KOFF": 0.14736028166799678,
+    "status": "accepted"
+   },
+   {
+    "candidate": 115,
+    "KON": 0.6131091339454005,
+    "KOFF": 0.032451775477521004,
+    "status": "implausible"
+   },
+   {
+    "candidate": 116,
+    "KON": 0.3220943550102865,
+    "KOFF": 0.29353832247874045,
+    "status": "implausible"
+   },
+   {
+    "candidate": 117,
+    "KON": 2.090495691735229,
+    "KOFF": 0.049623515101445255,
+    "status": "implausible"
+   },
+   {
+    "candidate": 118,
+    "KON": 0.21141076309731865,
+    "KOFF": 0.2535255055840034,
+    "status": "implausible"
+   },
+   {
+    "candidate": 119,
+    "KON": 2.6091854212363446,
+    "KOFF": 0.04271927936679601,
+    "status": "implausible"
+   },
+   {
+    "candidate": 120,
+    "KON": 0.7843622969959667,
+    "KOFF": 0.33442862131178924,
+    "status": "accepted"
+   },
+   {
+    "candidate": 121,
+    "KON": 1.7428668517106924,
+    "KOFF": 0.05975462412017153,
+    "status": "implausible"
+   },
+   {
+    "candidate": 122,
+    "KON": 0.9201919999337071,
+    "KOFF": 0.05689615464477048,
+    "status": "implausible"
+   },
+   {
+    "candidate": 123,
+    "KON": 0.3809480597498402,
+    "KOFF": 0.3632160597993709,
+    "status": "implausible"
+   },
+   {
+    "candidate": 124,
+    "KON": 1.3147019919167664,
+    "KOFF": 0.1556829183791528,
+    "status": "implausible"
+   },
+   {
+    "candidate": 125,
+    "KON": 3.348609815884712,
+    "KOFF": 0.5080889413085332,
+    "status": "accepted"
+   },
+   {
+    "candidate": 126,
+    "KON": 0.2045353459990713,
+    "KOFF": 0.02937530508981033,
+    "status": "implausible"
+   },
+   {
+    "candidate": 127,
+    "KON": 0.19758516983203944,
+    "KOFF": 0.051960799354755276,
+    "status": "accepted"
+   },
+   {
+    "candidate": 128,
+    "KON": 2.01957922624075,
+    "KOFF": 0.9466893401595557,
+    "status": "accepted"
+   },
+   {
+    "candidate": 129,
+    "KON": 0.15949614614560031,
+    "KOFF": 0.045483533531161434,
+    "status": "accepted"
+   },
+   {
+    "candidate": 130,
+    "KON": 4.452342911358212,
+    "KOFF": 0.6005453780725664,
+    "status": "implausible"
+   },
+   {
+    "candidate": 131,
+    "KON": 2.150239518349518,
+    "KOFF": 0.03157581936909183,
+    "status": "implausible"
+   },
+   {
+    "candidate": 132,
+    "KON": 0.3457129398111509,
+    "KOFF": 0.22740169328741655,
+    "status": "accepted"
+   },
+   {
+    "candidate": 133,
+    "KON": 3.653168545778584,
+    "KOFF": 0.3738950302785302,
+    "status": "implausible"
+   },
+   {
+    "candidate": 134,
+    "KON": 2.2887044955672384,
+    "KOFF": 0.11598265529524121,
+    "status": "implausible"
+   },
+   {
+    "candidate": 135,
+    "KON": 0.394785306987229,
+    "KOFF": 0.028317738737238193,
+    "status": "implausible"
+   },
+   {
+    "candidate": 136,
+    "KON": 0.17703023291121975,
+    "KOFF": 0.054436375892358016,
+    "status": "accepted"
+   },
+   {
+    "candidate": 137,
+    "KON": 0.8990933040508546,
+    "KOFF": 0.1795838036043096,
+    "status": "accepted"
+   },
+   {
+    "candidate": 138,
+    "KON": 2.1672155541732154,
+    "KOFF": 0.403001147160152,
+    "status": "accepted"
+   },
+   {
+    "candidate": 139,
+    "KON": 1.7549933002527538,
+    "KOFF": 0.08306866233891091,
+    "status": "implausible"
+   },
+   {
+    "candidate": 140,
+    "KON": 0.09103943186241661,
+    "KOFF": 0.40037760211376067,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 141,
+    "KON": 1.9921766184942873,
+    "KOFF": 0.7349323807468512,
+    "status": "accepted"
+   },
+   {
+    "candidate": 142,
+    "KON": 2.2690612473617837,
+    "KOFF": 0.21445585190084956,
+    "status": "implausible"
+   },
+   {
+    "candidate": 143,
+    "KON": 4.992021162095178,
+    "KOFF": 0.032822521095804975,
+    "status": "implausible"
+   },
+   {
+    "candidate": 144,
+    "KON": 1.8244979454622565,
+    "KOFF": 0.7224055827115665,
+    "status": "accepted"
+   },
+   {
+    "candidate": 145,
+    "KON": 0.13764471768367847,
+    "KOFF": 0.09661958046345702,
+    "status": "accepted"
+   },
+   {
+    "candidate": 146,
+    "KON": 1.3228088866527206,
+    "KOFF": 0.4774306618226644,
+    "status": "accepted"
+   },
+   {
+    "candidate": 147,
+    "KON": 0.7917927770405148,
+    "KOFF": 0.18082022990193808,
+    "status": "accepted"
+   },
+   {
+    "candidate": 148,
+    "KON": 4.483168764814781,
+    "KOFF": 0.4876839035774366,
+    "status": "implausible"
+   },
+   {
+    "candidate": 149,
+    "KON": 1.4990517223669648,
+    "KOFF": 0.4440884604431241,
+    "status": "accepted"
+   },
+   {
+    "candidate": 150,
+    "KON": 0.26254787842996297,
+    "KOFF": 0.047985491118855014,
+    "status": "accepted"
+   },
+   {
+    "candidate": 151,
+    "KON": 1.8804711085088905,
+    "KOFF": 1.2357612969804808,
+    "status": "accepted"
+   },
+   {
+    "candidate": 152,
+    "KON": 0.12719993585028858,
+    "KOFF": 0.02433797246854182,
+    "status": "accepted"
+   },
+   {
+    "candidate": 153,
+    "KON": 4.534088804838388,
+    "KOFF": 0.4592435221825471,
+    "status": "implausible"
+   },
+   {
+    "candidate": 154,
+    "KON": 2.6601446653708356,
+    "KOFF": 0.19980524304718073,
+    "status": "implausible"
+   },
+   {
+    "candidate": 155,
+    "KON": 0.39659175440413685,
+    "KOFF": 0.2511236795152866,
+    "status": "accepted"
+   },
+   {
+    "candidate": 156,
+    "KON": 0.6101921490423943,
+    "KOFF": 0.042005521874182945,
+    "status": "implausible"
+   },
+   {
+    "candidate": 157,
+    "KON": 0.9862135223276223,
+    "KOFF": 0.04054873452145659,
+    "status": "implausible"
+   },
+   {
+    "candidate": 158,
+    "KON": 0.21111257682215867,
+    "KOFF": 0.3035001291693393,
+    "status": "implausible"
+   },
+   {
+    "candidate": 159,
+    "KON": 0.07184745998091807,
+    "KOFF": 0.025323564371497596,
+    "status": "accepted"
+   },
+   {
+    "candidate": 160,
+    "KON": 0.251529998933549,
+    "KOFF": 0.26822398417797905,
+    "status": "implausible"
+   },
+   {
+    "candidate": 161,
+    "KON": 1.5669207291949978,
+    "KOFF": 0.9896581364571807,
+    "status": "accepted"
+   },
+   {
+    "candidate": 162,
+    "KON": 0.3819055177036235,
+    "KOFF": 0.03847388754199098,
+    "status": "implausible"
+   },
+   {
+    "candidate": 163,
+    "KON": 0.3760171950138426,
+    "KOFF": 0.037076302988341296,
+    "status": "implausible"
+   },
+   {
+    "candidate": 164,
+    "KON": 0.14567308835465917,
+    "KOFF": 0.7502934090840541,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 165,
+    "KON": 0.051765741434672205,
+    "KOFF": 1.2030779873624073,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 166,
+    "KON": 0.09997738641379891,
+    "KOFF": 0.3276897556399526,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 167,
+    "KON": 0.11106372549764554,
+    "KOFF": 0.020736324731402956,
+    "status": "accepted"
+   },
+   {
+    "candidate": 168,
+    "KON": 0.3681919349747866,
+    "KOFF": 1.2981852418681106,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 169,
+    "KON": 0.8036867846172848,
+    "KOFF": 0.08725692911419516,
+    "status": "implausible"
+   },
+   {
+    "candidate": 170,
+    "KON": 0.643491467998221,
+    "KOFF": 1.6370762254942974,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 171,
+    "KON": 0.06955961256769613,
+    "KOFF": 0.03793179620127611,
+    "status": "accepted"
+   },
+   {
+    "candidate": 172,
+    "KON": 0.3824184932753515,
+    "KOFF": 0.020373146228632663,
+    "status": "implausible"
+   },
+   {
+    "candidate": 173,
+    "KON": 2.706807773032383,
+    "KOFF": 0.15013685113443026,
+    "status": "implausible"
+   },
+   {
+    "candidate": 174,
+    "KON": 2.141725913441717,
+    "KOFF": 0.7421115480515219,
+    "status": "accepted"
+   },
+   {
+    "candidate": 175,
+    "KON": 0.2540890763466786,
+    "KOFF": 0.8015016107435204,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 176,
+    "KON": 0.090496770657123,
+    "KOFF": 0.21320882895774834,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 177,
+    "KON": 2.74584919637878,
+    "KOFF": 0.055706275784991835,
+    "status": "implausible"
+   },
+   {
+    "candidate": 178,
+    "KON": 0.1768104494999671,
+    "KOFF": 0.030727842247377356,
+    "status": "accepted"
+   },
+   {
+    "candidate": 179,
+    "KON": 0.1750209294046447,
+    "KOFF": 0.311147431431287,
+    "status": "implausible"
+   },
+   {
+    "candidate": 180,
+    "KON": 0.13034721953600936,
+    "KOFF": 0.12546889289624638,
+    "status": "implausible"
+   },
+   {
+    "candidate": 181,
+    "KON": 0.5069499736271253,
+    "KOFF": 0.6206883600543718,
+    "status": "implausible"
+   },
+   {
+    "candidate": 182,
+    "KON": 2.2929658823205843,
+    "KOFF": 0.5390030481776942,
+    "status": "accepted"
+   },
+   {
+    "candidate": 183,
+    "KON": 0.14625236977229097,
+    "KOFF": 0.34557021060475307,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 184,
+    "KON": 2.9812563542045023,
+    "KOFF": 0.05378697026068979,
+    "status": "implausible"
+   },
+   {
+    "candidate": 185,
+    "KON": 2.2341815419319304,
+    "KOFF": 0.13183901390195454,
+    "status": "implausible"
+   },
+   {
+    "candidate": 186,
+    "KON": 3.5047726179125034,
+    "KOFF": 1.127538341254409,
+    "status": "accepted"
+   },
+   {
+    "candidate": 187,
+    "KON": 1.5110187986322066,
+    "KOFF": 0.22609620670944858,
+    "status": "implausible"
+   },
+   {
+    "candidate": 188,
+    "KON": 0.06536031184753058,
+    "KOFF": 0.07560224281652102,
+    "status": "implausible"
+   },
+   {
+    "candidate": 189,
+    "KON": 3.859734150214235,
+    "KOFF": 1.7780419237253307,
+    "status": "accepted"
+   },
+   {
+    "candidate": 190,
+    "KON": 0.438211786251558,
+    "KOFF": 0.2728791772296211,
+    "status": "accepted"
+   },
+   {
+    "candidate": 191,
+    "KON": 0.7914679793650231,
+    "KOFF": 0.3484708443971081,
+    "status": "accepted"
+   },
+   {
+    "candidate": 192,
+    "KON": 3.8126362883543843,
+    "KOFF": 0.16820451297878267,
+    "status": "implausible"
+   },
+   {
+    "candidate": 193,
+    "KON": 0.08163534548620946,
+    "KOFF": 0.3668231744939573,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 194,
+    "KON": 0.2042663668879574,
+    "KOFF": 0.04932963705365269,
+    "status": "accepted"
+   },
+   {
+    "candidate": 195,
+    "KON": 3.070320462090727,
+    "KOFF": 0.23202152420937291,
+    "status": "implausible"
+   },
+   {
+    "candidate": 196,
+    "KON": 0.6398604086480584,
+    "KOFF": 0.36504265284948145,
+    "status": "accepted"
+   },
+   {
+    "candidate": 197,
+    "KON": 0.17373979237577142,
+    "KOFF": 0.29079027970681937,
+    "status": "implausible"
+   },
+   {
+    "candidate": 198,
+    "KON": 3.4327104568422757,
+    "KOFF": 0.4556784752321893,
+    "status": "implausible"
+   },
+   {
+    "candidate": 199,
+    "KON": 0.0801127928857828,
+    "KOFF": 0.5388503079554042,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 200,
+    "KON": 1.0684088215478982,
+    "KOFF": 0.07398847880288296,
+    "status": "implausible"
+   },
+   {
+    "candidate": 201,
+    "KON": 0.8996354546349398,
+    "KOFF": 0.04355900372372684,
+    "status": "implausible"
+   },
+   {
+    "candidate": 202,
+    "KON": 2.5281495726773304,
+    "KOFF": 0.045124552229206645,
+    "status": "implausible"
+   },
+   {
+    "candidate": 203,
+    "KON": 0.06232437944686601,
+    "KOFF": 0.04354456817972405,
+    "status": "accepted"
+   },
+   {
+    "candidate": 204,
+    "KON": 0.15341987199982857,
+    "KOFF": 0.29154574379634446,
+    "status": "implausible"
+   },
+   {
+    "candidate": 205,
+    "KON": 1.7511097390282608,
+    "KOFF": 1.0255232291412337,
+    "status": "accepted"
+   },
+   {
+    "candidate": 206,
+    "KON": 1.6561084225294946,
+    "KOFF": 0.09815993930169456,
+    "status": "implausible"
+   },
+   {
+    "candidate": 207,
+    "KON": 0.5016148321181153,
+    "KOFF": 0.06954789771833715,
+    "status": "implausible"
+   },
+   {
+    "candidate": 208,
+    "KON": 0.08953771361172086,
+    "KOFF": 0.1993047778046962,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 209,
+    "KON": 2.0761436981763692,
+    "KOFF": 1.8329466169118855,
+    "status": "implausible"
+   },
+   {
+    "candidate": 210,
+    "KON": 1.088144526828609,
+    "KOFF": 0.5787631189754462,
+    "status": "accepted"
+   },
+   {
+    "candidate": 211,
+    "KON": 0.2961728393576128,
+    "KOFF": 0.047695539939580714,
+    "status": "accepted"
+   },
+   {
+    "candidate": 212,
+    "KON": 1.1948223319928728,
+    "KOFF": 1.2532624165665103,
+    "status": "implausible"
+   },
+   {
+    "candidate": 213,
+    "KON": 0.3129580818664335,
+    "KOFF": 0.14541350590834923,
+    "status": "accepted"
+   },
+   {
+    "candidate": 214,
+    "KON": 0.5591393831328041,
+    "KOFF": 0.10640588184272054,
+    "status": "accepted"
+   },
+   {
+    "candidate": 215,
+    "KON": 1.0436583412820195,
+    "KOFF": 1.5878951117591367,
+    "status": "implausible"
+   },
+   {
+    "candidate": 216,
+    "KON": 0.4768529759947899,
+    "KOFF": 0.05332050664702161,
+    "status": "implausible"
+   },
+   {
+    "candidate": 217,
+    "KON": 0.4108601665111533,
+    "KOFF": 0.4684479903872696,
+    "status": "implausible"
+   },
+   {
+    "candidate": 218,
+    "KON": 0.09503619655758477,
+    "KOFF": 1.004737512693455,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 219,
+    "KON": 4.874274690480743,
+    "KOFF": 0.080640146521686,
+    "status": "implausible"
+   },
+   {
+    "candidate": 220,
+    "KON": 0.3854631714831595,
+    "KOFF": 0.3768003592830479,
+    "status": "implausible"
+   },
+   {
+    "candidate": 221,
+    "KON": 1.1792260981199032,
+    "KOFF": 0.027633695643633455,
+    "status": "implausible"
+   },
+   {
+    "candidate": 222,
+    "KON": 2.0627259713685584,
+    "KOFF": 0.9152832411789918,
+    "status": "accepted"
+   },
+   {
+    "candidate": 223,
+    "KON": 0.9523144860199114,
+    "KOFF": 0.024775014680028604,
+    "status": "implausible"
+   },
+   {
+    "candidate": 224,
+    "KON": 0.8924977205057022,
+    "KOFF": 1.5177509681026162,
+    "status": "implausible"
+   },
+   {
+    "candidate": 225,
+    "KON": 2.84652124500603,
+    "KOFF": 1.2501733602740244,
+    "status": "accepted"
+   },
+   {
+    "candidate": 226,
+    "KON": 2.8287049940455997,
+    "KOFF": 1.7060579297161733,
+    "status": "accepted"
+   },
+   {
+    "candidate": 227,
+    "KON": 0.05130195789923886,
+    "KOFF": 1.5620144842812662,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 228,
+    "KON": 1.7656200974024436,
+    "KOFF": 0.5592594460321444,
+    "status": "accepted"
+   },
+   {
+    "candidate": 229,
+    "KON": 2.6181069738825693,
+    "KOFF": 1.1472671800620853,
+    "status": "accepted"
+   },
+   {
+    "candidate": 230,
+    "KON": 0.07914463748470942,
+    "KOFF": 0.13778917416831857,
+    "status": "implausible"
+   },
+   {
+    "candidate": 231,
+    "KON": 1.253043441717658,
+    "KOFF": 1.5165245311889686,
+    "status": "implausible"
+   },
+   {
+    "candidate": 232,
+    "KON": 0.08462029826518935,
+    "KOFF": 0.06666132243949287,
+    "status": "accepted"
+   },
+   {
+    "candidate": 233,
+    "KON": 0.10103041291449306,
+    "KOFF": 1.2265129002127548,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 234,
+    "KON": 0.2099757495997018,
+    "KOFF": 0.13785977317818296,
+    "status": "accepted"
+   },
+   {
+    "candidate": 235,
+    "KON": 0.06771082818181778,
+    "KOFF": 0.749768667533534,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 236,
+    "KON": 0.9141302344766224,
+    "KOFF": 0.08954467799633474,
+    "status": "implausible"
+   },
+   {
+    "candidate": 237,
+    "KON": 0.21387648389662492,
+    "KOFF": 0.2250749008633362,
+    "status": "implausible"
+   },
+   {
+    "candidate": 238,
+    "KON": 2.0214448999278853,
+    "KOFF": 0.025913147001236373,
+    "status": "implausible"
+   },
+   {
+    "candidate": 239,
+    "KON": 0.061437236375435966,
+    "KOFF": 0.08727068240479799,
+    "status": "implausible"
+   },
+   {
+    "candidate": 240,
+    "KON": 0.141802984856586,
+    "KOFF": 0.17716753172205063,
+    "status": "implausible"
+   },
+   {
+    "candidate": 241,
+    "KON": 0.48471343656761723,
+    "KOFF": 0.1787070262595698,
+    "status": "accepted"
+   },
+   {
+    "candidate": 242,
+    "KON": 2.4576517193772447,
+    "KOFF": 0.03562285243938931,
+    "status": "implausible"
+   },
+   {
+    "candidate": 243,
+    "KON": 0.35842871816435956,
+    "KOFF": 0.32425567976669967,
+    "status": "implausible"
+   },
+   {
+    "candidate": 244,
+    "KON": 0.6668951131959109,
+    "KOFF": 0.2182777333032251,
+    "status": "accepted"
+   },
+   {
+    "candidate": 245,
+    "KON": 0.1364291888518734,
+    "KOFF": 0.22776192055920605,
+    "status": "implausible"
+   },
+   {
+    "candidate": 246,
+    "KON": 0.11799758762424851,
+    "KOFF": 0.33546146978114244,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 247,
+    "KON": 0.33303950058850235,
+    "KOFF": 1.8066618956130243,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 248,
+    "KON": 1.7769415419903551,
+    "KOFF": 0.44424994438829923,
+    "status": "accepted"
+   },
+   {
+    "candidate": 249,
+    "KON": 0.9690587413998804,
+    "KOFF": 1.4949227919080796,
+    "status": "implausible"
+   },
+   {
+    "candidate": 250,
+    "KON": 2.2226131831063762,
+    "KOFF": 1.2716434553290463,
+    "status": "accepted"
+   },
+   {
+    "candidate": 251,
+    "KON": 0.22969928801116699,
+    "KOFF": 0.6279965964402556,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 252,
+    "KON": 2.0403710627108134,
+    "KOFF": 0.14302961755077132,
+    "status": "implausible"
+   },
+   {
+    "candidate": 253,
+    "KON": 2.218001165778855,
+    "KOFF": 0.6154384424623672,
+    "status": "accepted"
+   },
+   {
+    "candidate": 254,
+    "KON": 0.09618371919879479,
+    "KOFF": 1.0552718710943791,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 255,
+    "KON": 1.214667173014954,
+    "KOFF": 0.47264881204229436,
+    "status": "accepted"
+   },
+   {
+    "candidate": 256,
+    "KON": 0.29085814286280415,
+    "KOFF": 1.8732465170214074,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 257,
+    "KON": 1.5101175982394022,
+    "KOFF": 0.02250543387626118,
+    "status": "implausible"
+   },
+   {
+    "candidate": 258,
+    "KON": 1.3195482186543273,
+    "KOFF": 0.4247028161861811,
+    "status": "accepted"
+   },
+   {
+    "candidate": 259,
+    "KON": 3.580665738403795,
+    "KOFF": 0.07546399368935978,
+    "status": "implausible"
+   },
+   {
+    "candidate": 260,
+    "KON": 1.691960102368062,
+    "KOFF": 0.04391873185177044,
+    "status": "implausible"
+   },
+   {
+    "candidate": 261,
+    "KON": 0.0641290894970433,
+    "KOFF": 1.9705455530851674,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 262,
+    "KON": 4.456069151553652,
+    "KOFF": 0.7398672540537872,
+    "status": "accepted"
+   },
+   {
+    "candidate": 263,
+    "KON": 0.2060100738872793,
+    "KOFF": 0.3759999911130094,
+    "status": "implausible"
+   },
+   {
+    "candidate": 264,
+    "KON": 3.9758516554370082,
+    "KOFF": 0.09410302443636542,
+    "status": "implausible"
+   },
+   {
+    "candidate": 265,
+    "KON": 0.05907997769136245,
+    "KOFF": 0.08040885284973784,
+    "status": "implausible"
+   },
+   {
+    "candidate": 266,
+    "KON": 0.08181745582937101,
+    "KOFF": 0.21843125425566443,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 267,
+    "KON": 0.8763550287570981,
+    "KOFF": 1.4531759831516209,
+    "status": "implausible"
+   },
+   {
+    "candidate": 268,
+    "KON": 0.06167802719160881,
+    "KOFF": 0.025277156196203413,
+    "status": "accepted"
+   },
+   {
+    "candidate": 269,
+    "KON": 0.1152982103471383,
+    "KOFF": 0.03388406536121473,
+    "status": "accepted"
+   },
+   {
+    "candidate": 270,
+    "KON": 0.47811113662323046,
+    "KOFF": 0.044933484656342226,
+    "status": "implausible"
+   },
+   {
+    "candidate": 271,
+    "KON": 4.739841726163109,
+    "KOFF": 0.6864076753370785,
+    "status": "implausible"
+   },
+   {
+    "candidate": 272,
+    "KON": 1.118693470460198,
+    "KOFF": 1.2536183484177765,
+    "status": "implausible"
+   },
+   {
+    "candidate": 273,
+    "KON": 1.0718859999370838,
+    "KOFF": 0.022098857913292608,
+    "status": "implausible"
+   },
+   {
+    "candidate": 274,
+    "KON": 1.3779208896816189,
+    "KOFF": 0.9160338346001516,
+    "status": "accepted"
+   },
+   {
+    "candidate": 275,
+    "KON": 0.06531529995910021,
+    "KOFF": 0.7911112485927648,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 276,
+    "KON": 0.10439795561208248,
+    "KOFF": 0.02881798708840923,
+    "status": "accepted"
+   },
+   {
+    "candidate": 277,
+    "KON": 0.07356435448152014,
+    "KOFF": 0.4727006641951943,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 278,
+    "KON": 0.08272568830482159,
+    "KOFF": 0.06742435864924143,
+    "status": "accepted"
+   },
+   {
+    "candidate": 279,
+    "KON": 0.44964071673277023,
+    "KOFF": 0.3231433629976296,
+    "status": "accepted"
+   },
+   {
+    "candidate": 280,
+    "KON": 3.2048206321889845,
+    "KOFF": 0.3865083933929627,
+    "status": "implausible"
+   },
+   {
+    "candidate": 281,
+    "KON": 0.6404987160782526,
+    "KOFF": 1.8332885102557102,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 282,
+    "KON": 0.11447131072937335,
+    "KOFF": 0.09828546889583573,
+    "status": "implausible"
+   },
+   {
+    "candidate": 283,
+    "KON": 0.08275605818376983,
+    "KOFF": 0.11687656618320193,
+    "status": "implausible"
+   },
+   {
+    "candidate": 284,
+    "KON": 1.0782071641433602,
+    "KOFF": 0.07352067505192894,
+    "status": "implausible"
+   },
+   {
+    "candidate": 285,
+    "KON": 1.819868816190846,
+    "KOFF": 0.03900707371074112,
+    "status": "implausible"
+   },
+   {
+    "candidate": 286,
+    "KON": 0.08768335677374106,
+    "KOFF": 0.15609115717145972,
+    "status": "implausible"
+   },
+   {
+    "candidate": 287,
+    "KON": 0.0988265232868542,
+    "KOFF": 0.45439614921184185,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 288,
+    "KON": 0.09014768476838556,
+    "KOFF": 0.029075001574650754,
+    "status": "accepted"
+   },
+   {
+    "candidate": 289,
+    "KON": 0.07988784419436334,
+    "KOFF": 0.25086194111245697,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 290,
+    "KON": 0.18189105308336828,
+    "KOFF": 0.06863353975806274,
+    "status": "accepted"
+   },
+   {
+    "candidate": 291,
+    "KON": 1.4745081601947791,
+    "KOFF": 0.644106790551134,
+    "status": "accepted"
+   },
+   {
+    "candidate": 292,
+    "KON": 0.3795078117024012,
+    "KOFF": 0.02034527916536885,
+    "status": "implausible"
+   },
+   {
+    "candidate": 293,
+    "KON": 0.14741970014889838,
+    "KOFF": 1.621999667472931,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 294,
+    "KON": 2.960527963962135,
+    "KOFF": 0.07751803998012505,
+    "status": "implausible"
+   },
+   {
+    "candidate": 295,
+    "KON": 0.8906837846182968,
+    "KOFF": 0.12681905327305085,
+    "status": "implausible"
+   },
+   {
+    "candidate": 296,
+    "KON": 0.6902524959289954,
+    "KOFF": 0.020121651383629122,
+    "status": "implausible"
+   },
+   {
+    "candidate": 297,
+    "KON": 0.798907129795457,
+    "KOFF": 0.08289035738907302,
+    "status": "implausible"
+   },
+   {
+    "candidate": 298,
+    "KON": 3.9258372532324097,
+    "KOFF": 0.8063530678590023,
+    "status": "accepted"
+   },
+   {
+    "candidate": 299,
+    "KON": 2.02346600745098,
+    "KOFF": 1.2858303789766725,
+    "status": "accepted"
+   },
+   {
+    "candidate": 300,
+    "KON": 1.2266979168915257,
+    "KOFF": 0.04730489982658999,
+    "status": "implausible"
+   },
+   {
+    "candidate": 301,
+    "KON": 0.4475870715397008,
+    "KOFF": 0.07740588778877372,
+    "status": "accepted"
+   },
+   {
+    "candidate": 302,
+    "KON": 2.460603371673271,
+    "KOFF": 1.2137995709926863,
+    "status": "accepted"
+   },
+   {
+    "candidate": 303,
+    "KON": 3.3796390508336547,
+    "KOFF": 1.4084978448412366,
+    "status": "accepted"
+   },
+   {
+    "candidate": 304,
+    "KON": 0.08654442464945072,
+    "KOFF": 0.4528095626034393,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 305,
+    "KON": 2.7102791543882954,
+    "KOFF": 1.9280212242075891,
+    "status": "accepted"
+   },
+   {
+    "candidate": 306,
+    "KON": 0.14385716438600718,
+    "KOFF": 1.767964681024485,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 307,
+    "KON": 0.8284313108395541,
+    "KOFF": 0.09451697554820118,
+    "status": "implausible"
+   },
+   {
+    "candidate": 308,
+    "KON": 0.8857574770628966,
+    "KOFF": 0.2417877236458398,
+    "status": "accepted"
+   },
+   {
+    "candidate": 309,
+    "KON": 0.3950379229918646,
+    "KOFF": 0.11482098126452364,
+    "status": "accepted"
+   },
+   {
+    "candidate": 310,
+    "KON": 0.1562971311130465,
+    "KOFF": 0.05257572620094419,
+    "status": "accepted"
+   },
+   {
+    "candidate": 311,
+    "KON": 2.628176202504485,
+    "KOFF": 0.5917154202556462,
+    "status": "accepted"
+   },
+   {
+    "candidate": 312,
+    "KON": 0.15528730341963395,
+    "KOFF": 0.32924651191074694,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 313,
+    "KON": 0.5069148772581656,
+    "KOFF": 1.209680073732371,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 314,
+    "KON": 2.636835606390776,
+    "KOFF": 0.04601152946028751,
+    "status": "implausible"
+   },
+   {
+    "candidate": 315,
+    "KON": 0.44386734268068173,
+    "KOFF": 0.28056260244712045,
+    "status": "accepted"
+   },
+   {
+    "candidate": 316,
+    "KON": 0.056062763966646376,
+    "KOFF": 0.03898138996385148,
+    "status": "accepted"
+   },
+   {
+    "candidate": 317,
+    "KON": 0.48205253979568663,
+    "KOFF": 0.23037553674482927,
+    "status": "accepted"
+   },
+   {
+    "candidate": 318,
+    "KON": 0.11054260416807339,
+    "KOFF": 0.19431968995389207,
+    "status": "implausible"
+   },
+   {
+    "candidate": 319,
+    "KON": 1.5835283945326142,
+    "KOFF": 0.037098860670839964,
+    "status": "implausible"
+   },
+   {
+    "candidate": 320,
+    "KON": 0.22640109796828142,
+    "KOFF": 0.024109601738936864,
+    "status": "implausible"
+   },
+   {
+    "candidate": 321,
+    "KON": 0.46214572263774256,
+    "KOFF": 0.18262566652551948,
+    "status": "accepted"
+   },
+   {
+    "candidate": 322,
+    "KON": 0.133398836427004,
+    "KOFF": 0.20051290935929986,
+    "status": "implausible"
+   },
+   {
+    "candidate": 323,
+    "KON": 1.2903681325445606,
+    "KOFF": 0.03298097447396319,
+    "status": "implausible"
+   },
+   {
+    "candidate": 324,
+    "KON": 0.12574535935998518,
+    "KOFF": 0.30450842625220387,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 325,
+    "KON": 1.5172768484193235,
+    "KOFF": 1.2747997233612853,
+    "status": "accepted"
+   },
+   {
+    "candidate": 326,
+    "KON": 0.08105682230780593,
+    "KOFF": 1.1905281824081269,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 327,
+    "KON": 3.036652102127341,
+    "KOFF": 0.05307554273321462,
+    "status": "implausible"
+   },
+   {
+    "candidate": 328,
+    "KON": 0.05798060552862657,
+    "KOFF": 0.1252074708390226,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 329,
+    "KON": 4.671457198451743,
+    "KOFF": 0.17066608976904327,
+    "status": "implausible"
+   },
+   {
+    "candidate": 330,
+    "KON": 1.126808292286698,
+    "KOFF": 0.2246389834040231,
+    "status": "accepted"
+   },
+   {
+    "candidate": 331,
+    "KON": 3.862630788078561,
+    "KOFF": 0.27604693857312107,
+    "status": "implausible"
+   },
+   {
+    "candidate": 332,
+    "KON": 0.5650969576298754,
+    "KOFF": 0.11668459802293801,
+    "status": "accepted"
+   },
+   {
+    "candidate": 333,
+    "KON": 0.4256602229888515,
+    "KOFF": 1.4013821160771778,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 334,
+    "KON": 0.15790693430479136,
+    "KOFF": 0.08155453839906414,
+    "status": "accepted"
+   },
+   {
+    "candidate": 335,
+    "KON": 0.054581878179528226,
+    "KOFF": 0.053508005461079304,
+    "status": "implausible"
+   },
+   {
+    "candidate": 336,
+    "KON": 0.07367166402331034,
+    "KOFF": 0.47222202167589916,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 337,
+    "KON": 0.0587618709593086,
+    "KOFF": 0.02590301109185262,
+    "status": "accepted"
+   },
+   {
+    "candidate": 338,
+    "KON": 0.19518464304683653,
+    "KOFF": 0.5237324707566554,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 339,
+    "KON": 2.505316712800721,
+    "KOFF": 0.05758718931456685,
+    "status": "implausible"
+   },
+   {
+    "candidate": 340,
+    "KON": 0.06286601411553976,
+    "KOFF": 0.7546438654794352,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 341,
+    "KON": 0.4638651739565328,
+    "KOFF": 0.1797557264619772,
+    "status": "accepted"
+   },
+   {
+    "candidate": 342,
+    "KON": 2.0634415815472984,
+    "KOFF": 1.4588893725750398,
+    "status": "accepted"
+   },
+   {
+    "candidate": 343,
+    "KON": 1.8588484875747644,
+    "KOFF": 0.7704127278022403,
+    "status": "accepted"
+   },
+   {
+    "candidate": 344,
+    "KON": 2.2338320442415673,
+    "KOFF": 0.313863072998688,
+    "status": "implausible"
+   },
+   {
+    "candidate": 345,
+    "KON": 1.2438900735183995,
+    "KOFF": 0.030180401814115423,
+    "status": "implausible"
+   },
+   {
+    "candidate": 346,
+    "KON": 0.6429434195533112,
+    "KOFF": 0.024403969143584916,
+    "status": "implausible"
+   },
+   {
+    "candidate": 347,
+    "KON": 0.41862403146722227,
+    "KOFF": 0.12720279170145524,
+    "status": "accepted"
+   },
+   {
+    "candidate": 348,
+    "KON": 0.7863299364929527,
+    "KOFF": 0.028944015885971917,
+    "status": "implausible"
+   },
+   {
+    "candidate": 349,
+    "KON": 0.10379275947892969,
+    "KOFF": 0.08414882550221378,
+    "status": "accepted"
+   },
+   {
+    "candidate": 350,
+    "KON": 0.21427447677578057,
+    "KOFF": 1.514711134037993,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 351,
+    "KON": 0.1832397680914714,
+    "KOFF": 0.07304540957910116,
+    "status": "accepted"
+   },
+   {
+    "candidate": 352,
+    "KON": 1.993054924869587,
+    "KOFF": 0.023191940538522533,
+    "status": "implausible"
+   },
+   {
+    "candidate": 353,
+    "KON": 4.844997466625427,
+    "KOFF": 0.40972849505278014,
+    "status": "implausible"
+   },
+   {
+    "candidate": 354,
+    "KON": 2.190267313144638,
+    "KOFF": 1.690100675200879,
+    "status": "accepted"
+   },
+   {
+    "candidate": 355,
+    "KON": 0.10087869896820564,
+    "KOFF": 0.08581836944587805,
+    "status": "accepted"
+   },
+   {
+    "candidate": 356,
+    "KON": 0.21461265867029733,
+    "KOFF": 0.02440178964901896,
+    "status": "implausible"
+   },
+   {
+    "candidate": 357,
+    "KON": 0.06522546697440386,
+    "KOFF": 1.196751180485442,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 358,
+    "KON": 0.24331583836648862,
+    "KOFF": 1.0479182389661228,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 359,
+    "KON": 0.07043759334767696,
+    "KOFF": 0.12376621356670754,
+    "status": "implausible"
+   },
+   {
+    "candidate": 360,
+    "KON": 0.14429725876067273,
+    "KOFF": 0.022379539867092638,
+    "status": "accepted"
+   },
+   {
+    "candidate": 361,
+    "KON": 1.1537701263331548,
+    "KOFF": 0.1268695688769525,
+    "status": "implausible"
+   },
+   {
+    "candidate": 362,
+    "KON": 1.9253817793283963,
+    "KOFF": 0.574379769843055,
+    "status": "accepted"
+   },
+   {
+    "candidate": 363,
+    "KON": 0.08962482739198882,
+    "KOFF": 0.04825776711222326,
+    "status": "accepted"
+   },
+   {
+    "candidate": 364,
+    "KON": 1.198462999139154,
+    "KOFF": 0.0799340852137064,
+    "status": "implausible"
+   },
+   {
+    "candidate": 365,
+    "KON": 0.06588274036515167,
+    "KOFF": 0.26738345270835295,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 366,
+    "KON": 0.45681443602515603,
+    "KOFF": 0.96428074941638,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 367,
+    "KON": 2.322313784618629,
+    "KOFF": 0.03769168321791664,
+    "status": "implausible"
+   },
+   {
+    "candidate": 368,
+    "KON": 0.25231641544862154,
+    "KOFF": 0.15416061609794962,
+    "status": "accepted"
+   },
+   {
+    "candidate": 369,
+    "KON": 0.7187289314512177,
+    "KOFF": 0.6022141219399617,
+    "status": "accepted"
+   },
+   {
+    "candidate": 370,
+    "KON": 2.3320104184801935,
+    "KOFF": 0.021306233293068688,
+    "status": "implausible"
+   },
+   {
+    "candidate": 371,
+    "KON": 0.5676256620858449,
+    "KOFF": 0.29743812480819476,
+    "status": "accepted"
+   },
+   {
+    "candidate": 372,
+    "KON": 0.9430139669446023,
+    "KOFF": 0.14429372937177753,
+    "status": "accepted"
+   },
+   {
+    "candidate": 373,
+    "KON": 0.4589446886166497,
+    "KOFF": 0.08984255611914982,
+    "status": "accepted"
+   },
+   {
+    "candidate": 374,
+    "KON": 0.8283015800975325,
+    "KOFF": 0.04845112187672033,
+    "status": "implausible"
+   },
+   {
+    "candidate": 375,
+    "KON": 2.365649435942425,
+    "KOFF": 0.15027261896624808,
+    "status": "implausible"
+   },
+   {
+    "candidate": 376,
+    "KON": 1.2272765890659603,
+    "KOFF": 0.3026472071958072,
+    "status": "accepted"
+   },
+   {
+    "candidate": 377,
+    "KON": 1.6362876574556924,
+    "KOFF": 0.6252379932479546,
+    "status": "accepted"
+   },
+   {
+    "candidate": 378,
+    "KON": 0.32310522415174714,
+    "KOFF": 0.029323720205029918,
+    "status": "implausible"
+   },
+   {
+    "candidate": 379,
+    "KON": 0.5766743107679957,
+    "KOFF": 0.4000663887826917,
+    "status": "accepted"
+   },
+   {
+    "candidate": 380,
+    "KON": 0.05655576242027527,
+    "KOFF": 0.04099971337709354,
+    "status": "accepted"
+   },
+   {
+    "candidate": 381,
+    "KON": 0.6479112633888242,
+    "KOFF": 0.032445633101016585,
+    "status": "implausible"
+   },
+   {
+    "candidate": 382,
+    "KON": 0.12029347938032012,
+    "KOFF": 0.39249875038323284,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 383,
+    "KON": 0.23175153747671984,
+    "KOFF": 0.4310404697849939,
+    "status": "implausible"
+   },
+   {
+    "candidate": 384,
+    "KON": 0.7481679204233473,
+    "KOFF": 0.08676866541570559,
+    "status": "implausible"
+   },
+   {
+    "candidate": 385,
+    "KON": 0.12986540582342,
+    "KOFF": 0.12402500610686865,
+    "status": "implausible"
+   },
+   {
+    "candidate": 386,
+    "KON": 0.0763716276631152,
+    "KOFF": 0.395539691301427,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 387,
+    "KON": 0.08122390973452759,
+    "KOFF": 0.07901510340711138,
+    "status": "implausible"
+   },
+   {
+    "candidate": 388,
+    "KON": 0.7887076679036341,
+    "KOFF": 0.028523499500794157,
+    "status": "implausible"
+   },
+   {
+    "candidate": 389,
+    "KON": 0.31549924429519444,
+    "KOFF": 0.30976064161850253,
+    "status": "implausible"
+   },
+   {
+    "candidate": 390,
+    "KON": 0.19993579647571824,
+    "KOFF": 0.12062356716602018,
+    "status": "accepted"
+   },
+   {
+    "candidate": 391,
+    "KON": 0.19330780711071754,
+    "KOFF": 0.12905664022529956,
+    "status": "accepted"
+   },
+   {
+    "candidate": 392,
+    "KON": 1.596363899678811,
+    "KOFF": 0.02464444816762598,
+    "status": "implausible"
+   },
+   {
+    "candidate": 393,
+    "KON": 0.15110872864374306,
+    "KOFF": 0.10566151522262306,
+    "status": "accepted"
+   },
+   {
+    "candidate": 394,
+    "KON": 0.20291931458759122,
+    "KOFF": 0.03629517646768931,
+    "status": "accepted"
+   },
+   {
+    "candidate": 395,
+    "KON": 0.5515511363806394,
+    "KOFF": 0.3111631278328558,
+    "status": "accepted"
+   },
+   {
+    "candidate": 396,
+    "KON": 2.7790138225763106,
+    "KOFF": 1.691570849691956,
+    "status": "accepted"
+   },
+   {
+    "candidate": 397,
+    "KON": 0.11044755773940214,
+    "KOFF": 1.7613866502739808,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 398,
+    "KON": 0.222685875767609,
+    "KOFF": 0.05580128524844517,
+    "status": "accepted"
+   },
+   {
+    "candidate": 399,
+    "KON": 0.0570669647508269,
+    "KOFF": 0.07047312617682035,
+    "status": "implausible"
+   },
+   {
+    "candidate": 400,
+    "KON": 0.27698589651833483,
+    "KOFF": 0.3832924180682582,
+    "status": "implausible"
+   },
+   {
+    "candidate": 401,
+    "KON": 0.14730553963565357,
+    "KOFF": 0.3155609020504813,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 402,
+    "KON": 0.5238957006301359,
+    "KOFF": 0.06364892107058429,
+    "status": "implausible"
+   },
+   {
+    "candidate": 403,
+    "KON": 0.7175991404722222,
+    "KOFF": 0.47920012928210726,
+    "status": "accepted"
+   },
+   {
+    "candidate": 404,
+    "KON": 0.09755996922689537,
+    "KOFF": 0.11787306106696285,
+    "status": "implausible"
+   },
+   {
+    "candidate": 405,
+    "KON": 0.5869384448543885,
+    "KOFF": 0.06423833950442463,
+    "status": "implausible"
+   },
+   {
+    "candidate": 406,
+    "KON": 4.440011394424648,
+    "KOFF": 0.029998682025380034,
+    "status": "implausible"
+   },
+   {
+    "candidate": 407,
+    "KON": 0.5249711374535756,
+    "KOFF": 0.2551198486153356,
+    "status": "accepted"
+   },
+   {
+    "candidate": 408,
+    "KON": 1.080681141808345,
+    "KOFF": 0.06357818087825941,
+    "status": "implausible"
+   },
+   {
+    "candidate": 409,
+    "KON": 1.3786416413034974,
+    "KOFF": 0.9843995934021395,
+    "status": "accepted"
+   },
+   {
+    "candidate": 410,
+    "KON": 1.0306458899799673,
+    "KOFF": 0.13166274562363006,
+    "status": "implausible"
+   },
+   {
+    "candidate": 411,
+    "KON": 0.05088691701138626,
+    "KOFF": 0.11461598812341556,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 412,
+    "KON": 0.4778681352160906,
+    "KOFF": 1.587676920560597,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 413,
+    "KON": 3.5116110351837277,
+    "KOFF": 0.3467262903844087,
+    "status": "implausible"
+   },
+   {
+    "candidate": 414,
+    "KON": 1.16493011896707,
+    "KOFF": 0.6543795884029227,
+    "status": "accepted"
+   },
+   {
+    "candidate": 415,
+    "KON": 0.1636965255412833,
+    "KOFF": 0.07180675807650103,
+    "status": "accepted"
+   },
+   {
+    "candidate": 416,
+    "KON": 0.6374931496743218,
+    "KOFF": 0.3961740008304445,
+    "status": "accepted"
+   },
+   {
+    "candidate": 417,
+    "KON": 0.635272240443205,
+    "KOFF": 0.23820713874370333,
+    "status": "accepted"
+   },
+   {
+    "candidate": 418,
+    "KON": 0.8933737437876125,
+    "KOFF": 0.20079655210601763,
+    "status": "accepted"
+   },
+   {
+    "candidate": 419,
+    "KON": 3.927740563180225,
+    "KOFF": 0.06667263876226535,
+    "status": "implausible"
+   },
+   {
+    "candidate": 420,
+    "KON": 4.329956180388031,
+    "KOFF": 0.15281971239237435,
+    "status": "implausible"
+   },
+   {
+    "candidate": 421,
+    "KON": 0.23057526877968684,
+    "KOFF": 0.5385049044199633,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 422,
+    "KON": 1.398430634606414,
+    "KOFF": 0.11567939779729773,
+    "status": "implausible"
+   },
+   {
+    "candidate": 423,
+    "KON": 0.4421113652974475,
+    "KOFF": 0.3993408323067824,
+    "status": "implausible"
+   },
+   {
+    "candidate": 424,
+    "KON": 0.1224699033933547,
+    "KOFF": 0.12316340963010156,
+    "status": "implausible"
+   },
+   {
+    "candidate": 425,
+    "KON": 0.6122745393900818,
+    "KOFF": 0.9339967742275174,
+    "status": "implausible"
+   },
+   {
+    "candidate": 426,
+    "KON": 0.848650948083535,
+    "KOFF": 0.20937967055317813,
+    "status": "accepted"
+   },
+   {
+    "candidate": 427,
+    "KON": 0.3230586662553074,
+    "KOFF": 0.03512493269050781,
+    "status": "implausible"
+   },
+   {
+    "candidate": 428,
+    "KON": 0.2842793566384295,
+    "KOFF": 0.6827543565256515,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 429,
+    "KON": 1.681250887016752,
+    "KOFF": 0.042386004407378115,
+    "status": "implausible"
+   },
+   {
+    "candidate": 430,
+    "KON": 0.16932436405125417,
+    "KOFF": 0.2686959630865031,
+    "status": "implausible"
+   },
+   {
+    "candidate": 431,
+    "KON": 4.845927521191887,
+    "KOFF": 0.9360224837665999,
+    "status": "accepted"
+   },
+   {
+    "candidate": 432,
+    "KON": 4.721416369040072,
+    "KOFF": 0.030778866997524103,
+    "status": "implausible"
+   },
+   {
+    "candidate": 433,
+    "KON": 0.8262153781365991,
+    "KOFF": 1.5765698479210448,
+    "status": "implausible"
+   },
+   {
+    "candidate": 434,
+    "KON": 0.5051538156575371,
+    "KOFF": 0.6079698758313219,
+    "status": "implausible"
+   },
+   {
+    "candidate": 435,
+    "KON": 0.9085047505189395,
+    "KOFF": 0.9658062306589044,
+    "status": "implausible"
+   },
+   {
+    "candidate": 436,
+    "KON": 2.46948803406571,
+    "KOFF": 0.07427520271131621,
+    "status": "implausible"
+   },
+   {
+    "candidate": 437,
+    "KON": 0.0900020090708064,
+    "KOFF": 0.042095962821192656,
+    "status": "accepted"
+   },
+   {
+    "candidate": 438,
+    "KON": 0.29678666077487953,
+    "KOFF": 1.316453676160398,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 439,
+    "KON": 0.09487516120998729,
+    "KOFF": 1.1405006010027905,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 440,
+    "KON": 2.2350313641051374,
+    "KOFF": 0.07039690089363322,
+    "status": "implausible"
+   },
+   {
+    "candidate": 441,
+    "KON": 1.113121515210361,
+    "KOFF": 0.12292515516435414,
+    "status": "implausible"
+   },
+   {
+    "candidate": 442,
+    "KON": 3.617521750378409,
+    "KOFF": 1.7088052400739013,
+    "status": "accepted"
+   },
+   {
+    "candidate": 443,
+    "KON": 0.0545625759465883,
+    "KOFF": 1.175965383151772,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 444,
+    "KON": 2.7413593980879813,
+    "KOFF": 0.12469667299277344,
+    "status": "implausible"
+   },
+   {
+    "candidate": 445,
+    "KON": 3.7450609189413426,
+    "KOFF": 0.06303816630267726,
+    "status": "implausible"
+   },
+   {
+    "candidate": 446,
+    "KON": 1.1488502936442182,
+    "KOFF": 1.6697212654551523,
+    "status": "implausible"
+   },
+   {
+    "candidate": 447,
+    "KON": 0.22460950967325014,
+    "KOFF": 0.31773223809396123,
+    "status": "implausible"
+   },
+   {
+    "candidate": 448,
+    "KON": 4.707601623616897,
+    "KOFF": 0.04673120509415668,
+    "status": "implausible"
+   },
+   {
+    "candidate": 449,
+    "KON": 0.07538011231040315,
+    "KOFF": 0.05313531862880307,
+    "status": "accepted"
+   },
+   {
+    "candidate": 450,
+    "KON": 0.12331409938227098,
+    "KOFF": 1.1744422192043045,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 451,
+    "KON": 0.48410582577936945,
+    "KOFF": 0.04353441645918921,
+    "status": "implausible"
+   },
+   {
+    "candidate": 452,
+    "KON": 0.19798026106192446,
+    "KOFF": 0.06947667002561564,
+    "status": "accepted"
+   },
+   {
+    "candidate": 453,
+    "KON": 1.381878458863943,
+    "KOFF": 1.301524465892173,
+    "status": "implausible"
+   },
+   {
+    "candidate": 454,
+    "KON": 0.10495636373564886,
+    "KOFF": 0.7265786156986078,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 455,
+    "KON": 0.1397768690359447,
+    "KOFF": 0.6220051774959954,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 456,
+    "KON": 0.08085337466477305,
+    "KOFF": 0.13078600545615565,
+    "status": "implausible"
+   },
+   {
+    "candidate": 457,
+    "KON": 0.08909350262210605,
+    "KOFF": 0.5166529362797091,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 458,
+    "KON": 1.6469571285907154,
+    "KOFF": 0.38560336445547483,
+    "status": "accepted"
+   },
+   {
+    "candidate": 459,
+    "KON": 3.5187901894560514,
+    "KOFF": 0.5425306658637823,
+    "status": "accepted"
+   },
+   {
+    "candidate": 460,
+    "KON": 0.446889427659919,
+    "KOFF": 0.1886014777784569,
+    "status": "accepted"
+   },
+   {
+    "candidate": 461,
+    "KON": 2.045557902031031,
+    "KOFF": 1.1076370257033652,
+    "status": "accepted"
+   },
+   {
+    "candidate": 462,
+    "KON": 0.3812649897289901,
+    "KOFF": 0.3671972428155629,
+    "status": "implausible"
+   },
+   {
+    "candidate": 463,
+    "KON": 0.16339841462563956,
+    "KOFF": 0.16404133469185625,
+    "status": "implausible"
+   },
+   {
+    "candidate": 464,
+    "KON": 0.5141756611390018,
+    "KOFF": 0.04952754698983844,
+    "status": "implausible"
+   },
+   {
+    "candidate": 465,
+    "KON": 0.7951308295867819,
+    "KOFF": 0.40676473506159827,
+    "status": "accepted"
+   },
+   {
+    "candidate": 466,
+    "KON": 0.1594640477318524,
+    "KOFF": 0.029509897191586937,
+    "status": "accepted"
+   },
+   {
+    "candidate": 467,
+    "KON": 2.3958424859215515,
+    "KOFF": 0.03620219735316135,
+    "status": "implausible"
+   },
+   {
+    "candidate": 468,
+    "KON": 0.6007454536877784,
+    "KOFF": 0.38282130966670835,
+    "status": "accepted"
+   },
+   {
+    "candidate": 469,
+    "KON": 0.14082610410150675,
+    "KOFF": 0.06947409861428669,
+    "status": "accepted"
+   },
+   {
+    "candidate": 470,
+    "KON": 0.062374095678970724,
+    "KOFF": 0.1685884405238268,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 471,
+    "KON": 0.833309073316767,
+    "KOFF": 0.2553304258871023,
+    "status": "accepted"
+   },
+   {
+    "candidate": 472,
+    "KON": 1.7248816637938695,
+    "KOFF": 0.10244541230058145,
+    "status": "implausible"
+   },
+   {
+    "candidate": 473,
+    "KON": 0.11430163975629692,
+    "KOFF": 0.24307293821158726,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 474,
+    "KON": 2.206036284189907,
+    "KOFF": 0.1028265083426786,
+    "status": "implausible"
+   },
+   {
+    "candidate": 475,
+    "KON": 1.8245721746275398,
+    "KOFF": 0.09857384055502702,
+    "status": "implausible"
+   },
+   {
+    "candidate": 476,
+    "KON": 0.08765150711351768,
+    "KOFF": 0.025779066067950177,
+    "status": "accepted"
+   },
+   {
+    "candidate": 477,
+    "KON": 1.8095327377607817,
+    "KOFF": 0.40938391880372493,
+    "status": "accepted"
+   },
+   {
+    "candidate": 478,
+    "KON": 0.4036000310620949,
+    "KOFF": 1.1323914081822963,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 479,
+    "KON": 0.11465719375278279,
+    "KOFF": 0.5157998265663001,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 480,
+    "KON": 0.1518319988636108,
+    "KOFF": 0.6394686782576557,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 481,
+    "KON": 0.1698374173352224,
+    "KOFF": 0.266562538057769,
+    "status": "implausible"
+   },
+   {
+    "candidate": 482,
+    "KON": 0.5297525617612475,
+    "KOFF": 0.0984636060850266,
+    "status": "accepted"
+   },
+   {
+    "candidate": 483,
+    "KON": 0.09064129307662463,
+    "KOFF": 0.038661491061824406,
+    "status": "accepted"
+   },
+   {
+    "candidate": 484,
+    "KON": 0.6402729860685359,
+    "KOFF": 0.03476665944763205,
+    "status": "implausible"
+   },
+   {
+    "candidate": 485,
+    "KON": 0.152705100759022,
+    "KOFF": 0.8516875872217162,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 486,
+    "KON": 0.053406363850744425,
+    "KOFF": 0.05337292182601516,
+    "status": "implausible"
+   },
+   {
+    "candidate": 487,
+    "KON": 1.6128311821850425,
+    "KOFF": 0.17600961435310744,
+    "status": "implausible"
+   },
+   {
+    "candidate": 488,
+    "KON": 0.3305047092420146,
+    "KOFF": 0.2643052233635382,
+    "status": "accepted"
+   },
+   {
+    "candidate": 489,
+    "KON": 0.19675298222685095,
+    "KOFF": 0.15051870824104585,
+    "status": "accepted"
+   },
+   {
+    "candidate": 490,
+    "KON": 0.4434525854683686,
+    "KOFF": 0.06175040867959831,
+    "status": "implausible"
+   },
+   {
+    "candidate": 491,
+    "KON": 0.1614976866520738,
+    "KOFF": 0.5989869218383205,
+    "status": "impossible_bounds"
+   },
+   {
+    "candidate": 492,
+    "KON": 0.17256477303656392,
+    "KOFF": 0.23647017470828202,
+    "status": "implausible"
+   },
+   {
+    "candidate": 493,
+    "KON": 1.6872466857406336,
+    "KOFF": 1.7456724527758745,
+    "status": "implausible"
+   },
+   {
+    "candidate": 494,
+    "KON": 0.24085631242947683,
+    "KOFF": 0.027683416296073377,
+    "status": "implausible"
+   },
+   {
+    "candidate": 495,
+    "KON": 4.331954481899739,
+    "KOFF": 1.173325403613637,
+    "status": "accepted"
+   },
+   {
+    "candidate": 496,
+    "KON": 0.492596087844446,
+    "KOFF": 0.7016983346764146,
+    "status": "implausible"
+   },
+   {
+    "candidate": 497,
+    "KON": 2.057688257208399,
+    "KOFF": 0.17869880891561823,
+    "status": "implausible"
+   },
+   {
+    "candidate": 498,
+    "KON": 1.7370647089612543,
+    "KOFF": 0.12156217074337662,
+    "status": "implausible"
+   },
+   {
+    "candidate": 499,
+    "KON": 1.0297744970148652,
+    "KOFF": 0.02905136391113747,
+    "status": "implausible"
+   }
+  ]
+ },
+ "vpops": [
+  {
+   "case": "equilibrium_only",
+   "status": "weighted",
+   "regularization": 1.0,
+   "ess_floor": 25.0,
+   "accepted": 185,
+   "effective_sample_size": 179.3188099386665,
+   "maximum_weight": 0.0070491010905559355,
+   "iterations": 4,
+   "duality_gap": -1.3287981825982342e-15,
+   "kkt_residual": 7.068843761887401e-14,
+   "weights": 8.593410554155049e-08,
+   "optimality": 0.00017748567565109563,
+   "zero_weights": 0,
+   "objective": 5.519357174973349e-15,
+   "objective_mantra": 0.01697209742603755,
+   "objective_reference": 0.016972097426037645,
+   "summaries": 2.977481682370114e-11,
+   "targets": [
+    {
+     "id": "eq_mean",
+     "split": "calibration",
+     "statistic": "mean",
+     "target": 2.077395740404337,
+     "standard_error": 0.01234767475535408,
+     "weighted": 2.0771620029258244,
+     "unweighted": 2.057494177196161,
+     "normalized_residual": -0.01892967567932408,
+     "unweighted_normalized_residual": -1.6117660695223128
+    },
+    {
+     "id": "eq_q25",
+     "split": "calibration",
+     "statistic": "quantile",
+     "target": 0.25,
+     "standard_error": 0.03952847075210474,
+     "weighted": 0.25005141686238297,
+     "unweighted": 0.31351351351351353,
+     "normalized_residual": 0.0013007551621569222,
+     "unweighted_normalized_residual": 1.6067789192206905
+    },
+    {
+     "id": "eq_q75",
+     "split": "calibration",
+     "statistic": "quantile",
+     "target": 0.75,
+     "standard_error": 0.03952847075210474,
+     "weighted": 0.7489332424406517,
+     "unweighted": 0.7675675675675676,
+     "normalized_residual": -0.026987068789942066,
+     "unweighted_normalized_residual": 0.4444282116993409
+    },
+    {
+     "id": "eq_high",
+     "split": "calibration",
+     "statistic": "fraction",
+     "target": 0.23019247176550547,
+     "standard_error": 0.03842784338948263,
+     "weighted": 0.22951007731783055,
+     "unweighted": 0.2,
+     "normalized_residual": -0.01775781275984104,
+     "unweighted_normalized_residual": -0.7856925890816159
+    },
+    {
+     "id": "dosed_early",
+     "split": "held_out",
+     "statistic": "mean",
+     "target": 2.1577378956960396,
+     "standard_error": 0.011543775102420632,
+     "weighted": 2.170662022645468,
+     "unweighted": 2.1537452424497583,
+     "normalized_residual": 1.1195754278613899,
+     "unweighted_normalized_residual": -0.3458706714966767
+    },
+    {
+     "id": "dosed_late",
+     "split": "held_out",
+     "statistic": "mean",
+     "target": 2.255570438864566,
+     "standard_error": 0.008699630532716966,
+     "weighted": 2.2422477477417866,
+     "unweighted": 2.227835796394382,
+     "normalized_residual": -1.5314088423268615,
+     "unweighted_normalized_residual": -3.1880253265792553
+    }
+   ],
+   "candidates": [
+    0,
+    2,
+    3,
+    4,
+    9,
+    12,
+    13,
+    14,
+    16,
+    20,
+    22,
+    23,
+    24,
+    27,
+    28,
+    30,
+    34,
+    36,
+    38,
+    43,
+    49,
+    55,
+    57,
+    59,
+    60,
+    62,
+    64,
+    66,
+    70,
+    74,
+    77,
+    81,
+    82,
+    87,
+    89,
+    90,
+    91,
+    95,
+    100,
+    103,
+    104,
+    106,
+    107,
+    109,
+    111,
+    112,
+    114,
+    120,
+    125,
+    127,
+    128,
+    129,
+    132,
+    136,
+    137,
+    138,
+    141,
+    144,
+    145,
+    146,
+    147,
+    149,
+    150,
+    151,
+    152,
+    155,
+    159,
+    161,
+    167,
+    171,
+    174,
+    178,
+    182,
+    186,
+    189,
+    190,
+    191,
+    194,
+    196,
+    203,
+    205,
+    210,
+    211,
+    213,
+    214,
+    222,
+    225,
+    226,
+    228,
+    229,
+    232,
+    234,
+    241,
+    244,
+    248,
+    250,
+    253,
+    255,
+    258,
+    262,
+    268,
+    269,
+    274,
+    276,
+    278,
+    279,
+    288,
+    290,
+    291,
+    298,
+    299,
+    301,
+    302,
+    303,
+    305,
+    308,
+    309,
+    310,
+    311,
+    315,
+    316,
+    317,
+    321,
+    325,
+    330,
+    332,
+    334,
+    337,
+    341,
+    342,
+    343,
+    347,
+    349,
+    351,
+    354,
+    355,
+    360,
+    362,
+    363,
+    368,
+    369,
+    371,
+    372,
+    373,
+    376,
+    377,
+    379,
+    380,
+    390,
+    391,
+    393,
+    394,
+    395,
+    396,
+    398,
+    403,
+    407,
+    409,
+    414,
+    415,
+    416,
+    417,
+    418,
+    426,
+    431,
+    437,
+    442,
+    449,
+    452,
+    458,
+    459,
+    460,
+    461,
+    465,
+    466,
+    468,
+    469,
+    471,
+    476,
+    477,
+    482,
+    483,
+    488,
+    489,
+    495
+   ],
+   "weight_values": [
+    0.00645130934473695,
+    0.005128425528584281,
+    0.006706438134032284,
+    0.006089554829113532,
+    0.006260664247200109,
+    0.0050760016941606085,
+    0.006192748316322372,
+    0.006168874297413394,
+    0.0063504376575667446,
+    0.004081695272597262,
+    0.004522620220474266,
+    0.005849069783562061,
+    0.004361816003958683,
+    0.0038303682314833475,
+    0.006554888113490769,
+    0.006541520086297357,
+    0.005918410910864506,
+    0.004260127684393343,
+    0.004740435389128001,
+    0.004380606010114569,
+    0.00444499590195847,
+    0.006684717011400774,
+    0.005909903589368412,
+    0.003605495571429438,
+    0.005283695645298523,
+    0.006015667007605633,
+    0.005240006339952957,
+    0.004726134911140715,
+    0.005048157184095367,
+    0.005291814319780699,
+    0.006078867580592417,
+    0.004854388119300645,
+    0.004079429922116037,
+    0.005991636066239122,
+    0.0065067187072348955,
+    0.005939554566614877,
+    0.0038729601608796797,
+    0.0056192769844807065,
+    0.00420859526510985,
+    0.0063810893051374305,
+    0.00458297777758788,
+    0.005115700658687935,
+    0.003586013874264,
+    0.003774352290018692,
+    0.005979490151419659,
+    0.004523042518709652,
+    0.0070491010905559355,
+    0.005682979932172809,
+    0.006629691812993408,
+    0.006963789144522821,
+    0.005427379870668459,
+    0.006754739111778084,
+    0.0043816090604182935,
+    0.006557469729561768,
+    0.0061307739316372595,
+    0.006265480224671988,
+    0.006072857202979265,
+    0.005882609114690372,
+    0.00421959161927291,
+    0.006131568812879693,
+    0.005870114573597856,
+    0.006655321761417507,
+    0.006297524742057202,
+    0.004383978457943904,
+    0.006212119881722585,
+    0.0044774521209525265,
+    0.006195068743055217,
+    0.004483885169338388,
+    0.006257954570943738,
+    0.005021706777056095,
+    0.006240660626752209,
+    0.006389821968611095,
+    0.005812526044585448,
+    0.006438107252355742,
+    0.005474300371108881,
+    0.004519723744934621,
+    0.00559633378159616,
+    0.005758401772583886,
+    0.004742994008050307,
+    0.004231168402076313,
+    0.004675925399018227,
+    0.005088257406605812,
+    0.006526098410118992,
+    0.005451128411507288,
+    0.006222286936389461,
+    0.005575331850707441,
+    0.005603026251564102,
+    0.004600886586429122,
+    0.006479267520019671,
+    0.0056091059503284675,
+    0.003937806885960197,
+    0.004386286846771716,
+    0.006074482570646875,
+    0.006392434725857945,
+    0.0035834223090653386,
+    0.0047356526485992706,
+    0.0068257027517381035,
+    0.005929470359534714,
+    0.006436958130607886,
+    0.006471944252271338,
+    0.005789752752167662,
+    0.006676280575803127,
+    0.004355010454341115,
+    0.006839107847579008,
+    0.00385625471538346,
+    0.00416145341593036,
+    0.006431435659142913,
+    0.006012207058759591,
+    0.005617595379746214,
+    0.0060772903021150265,
+    0.004468475870028121,
+    0.0063987061209502625,
+    0.005290091363976896,
+    0.00574448783790787,
+    0.004186617417394525,
+    0.006867955519248117,
+    0.006705086948812374,
+    0.006319694484792813,
+    0.005898277123070036,
+    0.004481916150117006,
+    0.0042431203306064705,
+    0.00537532488948044,
+    0.005887912004539494,
+    0.0037840590412321793,
+    0.006134404091056551,
+    0.00606710669907206,
+    0.00516689773366138,
+    0.0055930938749875845,
+    0.0059405679201765624,
+    0.004201791757188467,
+    0.00575943495434433,
+    0.006588775697701451,
+    0.003868872654148898,
+    0.005864396368634358,
+    0.0039877535095119345,
+    0.003754690484597452,
+    0.006591860517925707,
+    0.0066370540916775266,
+    0.005055522823550537,
+    0.0045679649022413935,
+    0.0037905483763065913,
+    0.005128143538845226,
+    0.006615209221146769,
+    0.0061690127324880925,
+    0.0036009414991672755,
+    0.00597839619790494,
+    0.004248727946575417,
+    0.004140068397598886,
+    0.004600092365405577,
+    0.004344385800917577,
+    0.004229163978368788,
+    0.006337290407371289,
+    0.0047716970965940445,
+    0.004577494474482248,
+    0.003580485297652156,
+    0.004343786429088137,
+    0.0053303049239222765,
+    0.004177399567211252,
+    0.004782775334479124,
+    0.005606318551708557,
+    0.004524833256395962,
+    0.006029102486216473,
+    0.005901622363498997,
+    0.003600321689939986,
+    0.006194299847783525,
+    0.005433324632820815,
+    0.005406697495666048,
+    0.004209215015111168,
+    0.0062067459513808,
+    0.005820508988532456,
+    0.0066020791423228396,
+    0.005710575085882073,
+    0.005040493715340621,
+    0.005192453467866015,
+    0.0062744661023997755,
+    0.004461398670541926,
+    0.005289878577265835,
+    0.006566834144303703,
+    0.006674265067930557,
+    0.005888688113517673,
+    0.006266343418876918,
+    0.005681949969104845,
+    0.003901682181214465,
+    0.004008660640633455,
+    0.006888041675414161
+   ]
+  },
+  {
+   "case": "with_early_response",
+   "status": "weighted",
+   "regularization": 1.0,
+   "ess_floor": 25.0,
+   "accepted": 185,
+   "effective_sample_size": 172.45891904676753,
+   "maximum_weight": 0.008370580568131947,
+   "iterations": 4,
+   "duality_gap": -3.406996906818449e-15,
+   "kkt_residual": 2.6007312941996333e-13,
+   "weights": 9.222203173680495e-14,
+   "optimality": 0.0006601180408577556,
+   "zero_weights": 0,
+   "objective": 2.0381692347644648e-14,
+   "objective_mantra": 0.0398323442876902,
+   "objective_reference": 0.039832344287689385,
+   "summaries": 2.977481682370114e-11,
+   "targets": [
+    {
+     "id": "eq_mean",
+     "split": "calibration",
+     "statistic": "mean",
+     "target": 2.077395740404337,
+     "standard_error": 0.01234767475535408,
+     "weighted": 2.0767036275332122,
+     "unweighted": 2.057494177196161,
+     "normalized_residual": -0.05605208145158654,
+     "unweighted_normalized_residual": -1.6117660695223128
+    },
+    {
+     "id": "eq_q25",
+     "split": "calibration",
+     "statistic": "quantile",
+     "target": 0.25,
+     "standard_error": 0.03952847075210474,
+     "weighted": 0.25008944490266755,
+     "unweighted": 0.31351351351351353,
+     "normalized_residual": 0.002262796940172124,
+     "unweighted_normalized_residual": 1.6067789192206905
+    },
+    {
+     "id": "eq_q75",
+     "split": "calibration",
+     "statistic": "quantile",
+     "target": 0.75,
+     "standard_error": 0.03952847075210474,
+     "weighted": 0.749035268838012,
+     "unweighted": 0.7675675675675676,
+     "normalized_residual": -0.024405982412984247,
+     "unweighted_normalized_residual": 0.4444282116993409
+    },
+    {
+     "id": "eq_high",
+     "split": "calibration",
+     "statistic": "fraction",
+     "target": 0.23019247176550547,
+     "standard_error": 0.03842784338948263,
+     "weighted": 0.22958200161866896,
+     "unweighted": 0.2,
+     "normalized_residual": -0.015886141219249306,
+     "unweighted_normalized_residual": -0.7856925890816159
+    },
+    {
+     "id": "dosed_early",
+     "split": "calibration",
+     "statistic": "mean",
+     "target": 2.1577378956960396,
+     "standard_error": 0.011543775102420632,
+     "weighted": 2.1582122243279818,
+     "unweighted": 2.1537452424497583,
+     "normalized_residual": 0.04108955932818947,
+     "unweighted_normalized_residual": -0.3458706714966767
+    },
+    {
+     "id": "dosed_late",
+     "split": "held_out",
+     "statistic": "mean",
+     "target": 2.255570438864566,
+     "standard_error": 0.008699630532716966,
+     "weighted": 2.237184802243193,
+     "unweighted": 2.227835796394382,
+     "normalized_residual": -2.1133813157041375,
+     "unweighted_normalized_residual": -3.1880253265792553
+    }
+   ],
+   "candidates": [
+    0,
+    2,
+    3,
+    4,
+    9,
+    12,
+    13,
+    14,
+    16,
+    20,
+    22,
+    23,
+    24,
+    27,
+    28,
+    30,
+    34,
+    36,
+    38,
+    43,
+    49,
+    55,
+    57,
+    59,
+    60,
+    62,
+    64,
+    66,
+    70,
+    74,
+    77,
+    81,
+    82,
+    87,
+    89,
+    90,
+    91,
+    95,
+    100,
+    103,
+    104,
+    106,
+    107,
+    109,
+    111,
+    112,
+    114,
+    120,
+    125,
+    127,
+    128,
+    129,
+    132,
+    136,
+    137,
+    138,
+    141,
+    144,
+    145,
+    146,
+    147,
+    149,
+    150,
+    151,
+    152,
+    155,
+    159,
+    161,
+    167,
+    171,
+    174,
+    178,
+    182,
+    186,
+    189,
+    190,
+    191,
+    194,
+    196,
+    203,
+    205,
+    210,
+    211,
+    213,
+    214,
+    222,
+    225,
+    226,
+    228,
+    229,
+    232,
+    234,
+    241,
+    244,
+    248,
+    250,
+    253,
+    255,
+    258,
+    262,
+    268,
+    269,
+    274,
+    276,
+    278,
+    279,
+    288,
+    290,
+    291,
+    298,
+    299,
+    301,
+    302,
+    303,
+    305,
+    308,
+    309,
+    310,
+    311,
+    315,
+    316,
+    317,
+    321,
+    325,
+    330,
+    332,
+    334,
+    337,
+    341,
+    342,
+    343,
+    347,
+    349,
+    351,
+    354,
+    355,
+    360,
+    362,
+    363,
+    368,
+    369,
+    371,
+    372,
+    373,
+    376,
+    377,
+    379,
+    380,
+    390,
+    391,
+    393,
+    394,
+    395,
+    396,
+    398,
+    403,
+    407,
+    409,
+    414,
+    415,
+    416,
+    417,
+    418,
+    426,
+    431,
+    437,
+    442,
+    449,
+    452,
+    458,
+    459,
+    460,
+    461,
+    465,
+    466,
+    468,
+    469,
+    471,
+    476,
+    477,
+    482,
+    483,
+    488,
+    489,
+    495
+   ],
+   "weight_values": [
+    0.006067823307793877,
+    0.003682179169981822,
+    0.005556796197303352,
+    0.00785993541745594,
+    0.008040763742659655,
+    0.0035704568663583003,
+    0.0075522989063334794,
+    0.005834523037751466,
+    0.006242922079815064,
+    0.0035355411004798455,
+    0.005783177755111228,
+    0.0067227711121103885,
+    0.00483871107119386,
+    0.0026710759553180124,
+    0.005044514991057163,
+    0.006954497932175419,
+    0.007589148573689943,
+    0.004495267269624419,
+    0.006426891532893654,
+    0.0037155114302109553,
+    0.0034596127213324893,
+    0.007897361200786905,
+    0.0058109573995335844,
+    0.003000617756593932,
+    0.004372772342971662,
+    0.006106449431423542,
+    0.004380710096858721,
+    0.00390707948013638,
+    0.0068827149732556304,
+    0.005614667979663566,
+    0.007635338954635733,
+    0.004216843327252687,
+    0.005219414409748701,
+    0.005893096314709784,
+    0.006666266808749831,
+    0.005428265890506271,
+    0.0037459459453241827,
+    0.004338146239093997,
+    0.00342562951401597,
+    0.004885723138094173,
+    0.0038347906635096307,
+    0.00691680426398663,
+    0.003766889685549878,
+    0.005332000565018048,
+    0.005242944417030481,
+    0.004141798323736942,
+    0.007137463942770941,
+    0.005237451586576979,
+    0.005731517739986945,
+    0.008115958043321147,
+    0.003989461183334798,
+    0.008059982739980997,
+    0.004790752325893143,
+    0.007797937268715339,
+    0.005952059838384632,
+    0.005410336086397944,
+    0.004649488303171794,
+    0.0045175054279301815,
+    0.005465484794334938,
+    0.005085695333757663,
+    0.005760309816194692,
+    0.005539453564133764,
+    0.007164992495590576,
+    0.0030401735430468065,
+    0.007429773518701819,
+    0.004731935385315959,
+    0.0079319121655818,
+    0.0032435263249811566,
+    0.0075183062572170695,
+    0.006835225165014502,
+    0.004777366599137813,
+    0.007464326791072523,
+    0.004797579245132878,
+    0.004768073736930857,
+    0.003792587295151138,
+    0.004657604966119715,
+    0.005133178375713282,
+    0.0067711315366747364,
+    0.004422786435015284,
+    0.005889625753836979,
+    0.003334577570732069,
+    0.0042160568439415765,
+    0.007327680219809382,
+    0.0061524770254658455,
+    0.006509382143521165,
+    0.004119658668153322,
+    0.003986783777700866,
+    0.0030508626344003483,
+    0.005186559642881731,
+    0.004025304217274509,
+    0.005465765432743178,
+    0.00529980215644369,
+    0.00628902050621263,
+    0.006225310308638906,
+    0.0031771839100983544,
+    0.0032516049564423623,
+    0.005404952242394768,
+    0.004961663832016481,
+    0.005426263210177635,
+    0.00545740374999355,
+    0.007610965635172926,
+    0.008171889574359227,
+    0.003229959766225129,
+    0.008370580568131947,
+    0.005393959509453837,
+    0.004264242189701978,
+    0.008059584360980256,
+    0.007240906129786023,
+    0.004431628620048389,
+    0.004949762134303428,
+    0.003071376482939007,
+    0.006899043161966828,
+    0.00375183950539717,
+    0.004071725431356396,
+    0.0027356423381545824,
+    0.006397544518630472,
+    0.0072104945395668595,
+    0.0076531681014611296,
+    0.004839360965750435,
+    0.004603910698400234,
+    0.005939016983839406,
+    0.0055497285330492925,
+    0.006148860035885714,
+    0.0026809172412730494,
+    0.005742880941219211,
+    0.006319822818230658,
+    0.00650635303763937,
+    0.007443617556418492,
+    0.006200531903036965,
+    0.002844118818651106,
+    0.004376686272768658,
+    0.007019993789682408,
+    0.005287579753162059,
+    0.007088081035862535,
+    0.002652162307544421,
+    0.005186699162109596,
+    0.007737165319207675,
+    0.0052923235671926225,
+    0.006752663605989294,
+    0.005312077822660897,
+    0.00335735864062264,
+    0.005076125737784018,
+    0.006519233833719743,
+    0.006620441834828702,
+    0.0034025969370197326,
+    0.004709734707906015,
+    0.00405498357655348,
+    0.005834544922245993,
+    0.005559117914435439,
+    0.005329603495033055,
+    0.005408602757838199,
+    0.007347789555834918,
+    0.004634855713931646,
+    0.003036698198551675,
+    0.00439415808318602,
+    0.003888325927957555,
+    0.005391478552445005,
+    0.0030750064714472176,
+    0.0037753971327838475,
+    0.006918793141160023,
+    0.004208541674906045,
+    0.005889816966091027,
+    0.0056778485330025415,
+    0.0036412831708712862,
+    0.005075222691097768,
+    0.007118377235487725,
+    0.0037413705108860873,
+    0.005791119469587392,
+    0.007366829239596758,
+    0.005022626116652314,
+    0.005680094827303927,
+    0.0060018988172089605,
+    0.0036191966856303267,
+    0.004702887239898099,
+    0.007399059637901732,
+    0.004217323339292891,
+    0.006713515114764975,
+    0.006131096955456022,
+    0.008294391689873648,
+    0.005038620723194245,
+    0.0066080402649493775,
+    0.007353497318449417,
+    0.004350632793601346,
+    0.004971876455551177,
+    0.005224194729250234
+   ]
+  },
+  {
+   "case": "concentrated",
+   "status": "degenerate",
+   "regularization": 0.0001,
+   "ess_floor": 25.0,
+   "accepted": 185,
+   "effective_sample_size": 4.416538545409419,
+   "maximum_weight": 0.33902867625376865,
+   "iterations": 17,
+   "duality_gap": -3.0174972763530317e-15,
+   "kkt_residual": 2.6679450257983142e-11,
+   "weights": 2.619086039132147e-11,
+   "optimality": 0.26543421319732446,
+   "zero_weights": 0,
+   "objective": 8.512278527078186e-12,
+   "objective_mantra": 0.0003536342369667512,
+   "objective_reference": 0.00035363423696976144,
+   "summaries": 4.3167967595927094e-16,
+   "targets": [
+    {
+     "id": "eq_edge",
+     "split": "calibration",
+     "statistic": "mean",
+     "target": 2.2931164193028217,
+     "standard_error": 0.0001,
+     "weighted": 2.293116419063335,
+     "unweighted": 2.057494177196161,
+     "normalized_residual": -2.3948665273110237e-06,
+     "unweighted_normalized_residual": -2356.222421066616
+    }
+   ],
+   "candidates": [
+    0,
+    2,
+    3,
+    4,
+    9,
+    12,
+    13,
+    14,
+    16,
+    20,
+    22,
+    23,
+    24,
+    27,
+    28,
+    30,
+    34,
+    36,
+    38,
+    43,
+    49,
+    55,
+    57,
+    59,
+    60,
+    62,
+    64,
+    66,
+    70,
+    74,
+    77,
+    81,
+    82,
+    87,
+    89,
+    90,
+    91,
+    95,
+    100,
+    103,
+    104,
+    106,
+    107,
+    109,
+    111,
+    112,
+    114,
+    120,
+    125,
+    127,
+    128,
+    129,
+    132,
+    136,
+    137,
+    138,
+    141,
+    144,
+    145,
+    146,
+    147,
+    149,
+    150,
+    151,
+    152,
+    155,
+    159,
+    161,
+    167,
+    171,
+    174,
+    178,
+    182,
+    186,
+    189,
+    190,
+    191,
+    194,
+    196,
+    203,
+    205,
+    210,
+    211,
+    213,
+    214,
+    222,
+    225,
+    226,
+    228,
+    229,
+    232,
+    234,
+    241,
+    244,
+    248,
+    250,
+    253,
+    255,
+    258,
+    262,
+    268,
+    269,
+    274,
+    276,
+    278,
+    279,
+    288,
+    290,
+    291,
+    298,
+    299,
+    301,
+    302,
+    303,
+    305,
+    308,
+    309,
+    310,
+    311,
+    315,
+    316,
+    317,
+    321,
+    325,
+    330,
+    332,
+    334,
+    337,
+    341,
+    342,
+    343,
+    347,
+    349,
+    351,
+    354,
+    355,
+    360,
+    362,
+    363,
+    368,
+    369,
+    371,
+    372,
+    373,
+    376,
+    377,
+    379,
+    380,
+    390,
+    391,
+    393,
+    394,
+    395,
+    396,
+    398,
+    403,
+    407,
+    409,
+    414,
+    415,
+    416,
+    417,
+    418,
+    426,
+    431,
+    437,
+    442,
+    449,
+    452,
+    458,
+    459,
+    460,
+    461,
+    465,
+    466,
+    468,
+    469,
+    471,
+    476,
+    477,
+    482,
+    483,
+    488,
+    489,
+    495
+   ],
+   "weight_values": [
+    0.004783796689137823,
+    1.3900468862946432e-33,
+    2.20563518844667e-15,
+    6.26681844560739e-22,
+    4.754420546777694e-20,
+    2.7921794359580443e-34,
+    8.65167967397018e-21,
+    4.391482037475298e-06,
+    4.395669262887466e-19,
+    7.720965969444355e-47,
+    7.031779724547569e-40,
+    1.074021496608581e-09,
+    2.459805246283694e-42,
+    3.767694559556893e-51,
+    6.206179035084966e-17,
+    0.041868539114142816,
+    7.294810136067921e-24,
+    6.173065761157861e-44,
+    1.0921507190955809e-36,
+    4.814318465086127e-42,
+    4.704443265722696e-41,
+    1.328740750086547e-15,
+    5.8266961832018754e-24,
+    3.6119972636748853e-11,
+    1.4676523599452194e-31,
+    9.307280652863424e-23,
+    4.01151000413852e-32,
+    6.812518180609264e-37,
+    1.182383373405817e-34,
+    1.8654743725241804e-31,
+    4.7629400799931215e-22,
+    4.4653754990102404e-35,
+    7.079580377852834e-47,
+    4.621971436124309e-08,
+    0.01819651617655212,
+    1.1817426451858268e-08,
+    2.119864249892261e-50,
+    2.2094182924709373e-27,
+    9.221964250076625e-45,
+    9.326110598326412e-19,
+    5.578338542919393e-39,
+    9.429364247271081e-34,
+    1.5494186391413606e-11,
+    3.7721166326283456e-52,
+    3.366338040606425e-08,
+    7.135097121260234e-40,
+    5.300932084154745e-12,
+    1.2854836871096019e-26,
+    0.33902867625376865,
+    7.911472103415659e-13,
+    9.703529645917371e-30,
+    6.767190234629011e-15,
+    4.9896222741208105e-42,
+    6.599927829764061e-17,
+    1.668364206294325e-06,
+    4.9754490287601254e-05,
+    4.0809583916961634e-22,
+    2.8272427177594895e-24,
+    1.38630144575983e-44,
+    1.8345119041439147e-21,
+    1.8822455838805515e-09,
+    6.674914837462264e-16,
+    0.00011039105553603959,
+    5.429316262279897e-42,
+    1.3078528400089314e-05,
+    1.4658484163844392e-40,
+    9.17311672813207e-21,
+    1.83440509332452e-40,
+    4.123762771804975e-05,
+    5.20410909953958e-35,
+    2.883897416541761e-20,
+    0.00107164116127985,
+    4.0346648432490193e-10,
+    3.7430594515854395e-18,
+    3.7233318983521413e-29,
+    6.362108837487584e-40,
+    1.1660223680424687e-27,
+    9.356339530388302e-11,
+    1.1882043501509808e-36,
+    2.1268585824306493e-44,
+    1.2843663817831627e-37,
+    4.069599697986053e-34,
+    0.028957157481476408,
+    1.9193194162360126e-29,
+    1.6885158265224255e-05,
+    6.480705123068058e-28,
+    1.405371006754283e-27,
+    1.0258915825008761e-38,
+    1.012952484101504e-17,
+    1.6648189915815132e-27,
+    2.8369295283265416e-49,
+    5.894665399205261e-42,
+    4.255179284495252e-22,
+    1.2308884930367323e-18,
+    1.383951803561778e-11,
+    9.328211827825042e-37,
+    3.4629368835847266e-14,
+    9.765012313138007e-24,
+    3.640125097011094e-18,
+    0.007878256178630588,
+    2.3545508165542914e-25,
+    1.09084632562152e-15,
+    1.9273642494084053e-42,
+    4.704939394142883e-14,
+    1.079044303882264e-50,
+    1.5870499851974053e-45,
+    3.1833593023021977e-18,
+    8.507277258524997e-23,
+    2.1084927211072338e-27,
+    4.244586763804319e-07,
+    1.0713731780792358e-40,
+    0.0013314095669139329,
+    1.7729495894768466e-31,
+    6.908929946710721e-26,
+    4.070088364251629e-45,
+    9.080755391448694e-14,
+    2.1372894688989014e-15,
+    2.0596163041742073e-19,
+    3.975466929140801e-09,
+    1.712758516976429e-40,
+    3.3045339118136477e-44,
+    2.1531957786576432e-30,
+    3.2545713734249743e-24,
+    5.634306221444527e-52,
+    1.8299992882928803e-06,
+    3.266290842317183e-07,
+    4.467662679790279e-33,
+    1.0651682982154706e-27,
+    1.3077683916669997e-23,
+    7.162416104109765e-45,
+    1.0368395231395378e-25,
+    1.38887383329999e-16,
+    1.7974953814289205e-50,
+    1.741765055011775e-24,
+    2.0321850221711294e-48,
+    1.6681668259990803e-52,
+    0.13867098043960382,
+    4.344797956301343e-16,
+    1.4848270786828972e-34,
+    3.3411563544230856e-39,
+    7.363557546957987e-52,
+    1.3781576253567993e-33,
+    0.24091755312933943,
+    4.406903873189665e-06,
+    2.9648302848446674e-11,
+    3.5251563795685637e-23,
+    4.0617425390287315e-44,
+    7.096624811848075e-46,
+    9.985940197071593e-39,
+    1.315970975600458e-42,
+    1.9751100931611622e-44,
+    0.00029511300327697776,
+    3.049474781120859e-36,
+    4.6268362952035345e-39,
+    1.2175655833581329e-11,
+    1.2879101523927966e-42,
+    5.787291775203967e-31,
+    2.884455452454562e-45,
+    4.380798410724745e-36,
+    1.5404373835341301e-27,
+    7.590232051452592e-40,
+    1.3187971270189874e-22,
+    4.343656040233664e-09,
+    2.886165362134518e-11,
+    8.349529982245258e-06,
+    1.1513323033427512e-29,
+    5.3443993082158934e-30,
+    9.436551297354678e-45,
+    1.231054715796443e-20,
+    4.999435256064106e-10,
+    0.17663443336277335,
+    2.73970555043537e-26,
+    9.325834495275207e-35,
+    9.656369071805529e-33,
+    6.223918071361901e-05,
+    8.36379907118564e-41,
+    1.7618437643918256e-31,
+    8.248123115847133e-17,
+    1.0405883302223867e-15,
+    3.0832026096366598e-09,
+    5.0836836440278266e-05,
+    1.2495959850276001e-26,
+    6.723361628669097e-50,
+    4.599702680841024e-48,
+    1.433015018903658e-13
+   ]
+  }
+ ],
+ "zero_coverage": {
+  "target": 2.3056315328809234,
+  "reachable_maximum": 2.2956315328809236,
+  "refused": true,
+  "message": "Error: validation error: target `eq_mean` (mean) is not covered: no weighting of the 185 accepted VPs reaches 2.3056315328809234, their value spans [1.802327578436645, 2.2956315328809236]"
+ },
+ "truth": {
+  "draws": 200000,
+  "kept": 138306,
+  "log_normal": {
+   "KON": [
+    0.5,
+    0.6
+   ],
+   "KOFF": [
+    0.2,
+    0.6
+   ]
+  },
+  "clinical_cohort": 120
+ },
+ "simulation": {
+  "estimand": "prevalence_weighted_virtual_population",
+  "vps": 185,
+  "failed_weight": 0,
+  "values": 7.937031701683478e-11,
+  "summaries": 6.405364519978584e-10,
+  "contrasts": [
+   {
+    "time": 0.75,
+    "mean": 0.13456180412527677,
+    "quantiles": [
+     0.02697628451632017,
+     0.05232525836181878,
+     0.12779035823365792,
+     0.20120891372352823,
+     0.2958463091749346
+    ],
+    "unweighted_mean": 0.15695249192901503
+   },
+   {
+    "time": 1.5,
+    "mean": 0.20471205927090355,
+    "quantiles": [
+     0.08898264794130473,
+     0.13990680942202238,
+     0.1940715764683083,
+     0.27061733332160864,
+     0.33791642141774525
+    ],
+    "unweighted_mean": 0.22319648822495436
+   },
+   {
+    "time": 3.0,
+    "mean": 0.23760342947135318,
+    "quantiles": [
+     0.14247496564607598,
+     0.18220534643563102,
+     0.22607493787507194,
+     0.29399680388046745,
+     0.347572773746456
+    ],
+    "unweighted_mean": 0.250586563072069
+   },
+   {
+    "time": 6.0,
+    "mean": 0.25235763707440634,
+    "quantiles": [
+     0.1477410118603384,
+     0.19771237999975844,
+     0.2491159139225183,
+     0.30712142638367035,
+     0.3574595849147728
+    ],
+    "unweighted_mean": 0.26248375313302075
+   }
+  ],
+  "threads": {
+   "1": "de774cbfa7b0cabccec1a185b1c3d1fb4637756d5fdfda86fc680d3d6ba08f14",
+   "8": "de774cbfa7b0cabccec1a185b1c3d1fb4637756d5fdfda86fc680d3d6ba08f14"
+  },
+  "baseline_equivalent_pairs": 180,
+  "baseline_equivalent_largest_response_difference": 0.908629425867875,
+  "scatter": {
+   "equilibrium": [
+    2.2778401333945615,
+    1.9842427001927538,
+    2.1592325895648328,
+    2.0962909838923056,
+    2.1143668471481005,
+    1.9775405219267033,
+    2.1072520980193126,
+    2.2486391526876925,
+    2.1236538168459926,
+    1.856798231221511,
+    1.9237097576273727,
+    2.2139152159032602,
+    1.900094809676635,
+    1.815344121560199,
+    2.144323196960908,
+    2.286898158047393,
+    2.0776961011673385,
+    1.884707665240166,
+    1.9543919166689967,
+    1.9028987439422131,
+    1.912416905475501,
+    2.1571164875022335,
+    2.0767578004234726,
+    2.1997504117701485,
+    2.003698669190594,
+    2.0883279693881542,
+    1.9982826387413855,
+    1.9524211726211582,
+    1.973952511242455,
+    2.004700180594924,
+    2.095145197271374,
+    1.969886509507977,
+    1.8564361071641393,
+    2.2296236257934137,
+    2.2834186520335624,
+    2.223928878482792,
+    1.8225572776622805,
+    2.043864992764033,
+    1.876769137430966,
+    2.1267946594419875,
+    1.9323574761639206,
+    1.9826221941369866,
+    2.196216303917042,
+    1.8057344567396134,
+    2.228299993440026,
+    1.9237706623373423,
+    2.1917376816177763,
+    2.051218100956671,
+    2.2956315328809236,
+    2.1837951400189937,
+    2.0212001205763275,
+    2.163913676934653,
+    1.903048085545887,
+    2.1445800489140394,
+    2.2445979573135464,
+    2.2587750282484187,
+    2.09449993559441,
+    2.073738257784834,
+    1.8784712442518883,
+    2.1007759218547815,
+    2.2162579321071356,
+    2.1542417858889706,
+    2.262102643830803,
+    1.903400723387528,
+    2.253195953236908,
+    1.9171624692886322,
+    2.107496466442141,
+    1.9180989871668934,
+    2.257991070189849,
+    1.970525766471242,
+    2.112279354577044,
+    2.271593327714741,
+    2.2098270508623292,
+    2.1325972995923603,
+    2.02681504456486,
+    1.9232918687032516,
+    2.041196268364602,
+    2.20372467357652,
+    1.9547438919841102,
+    1.880258408186707,
+    1.945454280254702,
+    1.9791135448428079,
+    2.285358560047981,
+    2.0240481224964757,
+    2.25426265297173,
+    2.0387437412835716,
+    2.0419758566060855,
+    1.9349014567575884,
+    2.1367542745089434,
+    2.0426832579783274,
+    1.8333884719193592,
+    1.9037440980506517,
+    2.0946744946740337,
+    2.127953388755813,
+    2.195744730670432,
+    1.9537334712596894,
+    2.1707307498577433,
+    2.0789138701659677,
+    2.1324808632362267,
+    2.2799231994084783,
+    2.0633597697386676,
+    2.156292743678331,
+    1.8990762724730068,
+    2.1720105390842974,
+    1.8197376266394594,
+    1.8694213729690232,
+    2.131921001007683,
+    2.0879526916335855,
+    2.0436697609990357,
+    2.2388825281249907,
+    1.9158534629910762,
+    2.2724996183841997,
+    2.0044877670246923,
+    2.0582400412567963,
+    1.8733538563464511,
+    2.1747561499883354,
+    2.1591011552622357,
+    2.120488330843086,
+    2.219379894631367,
+    1.9178124817379825,
+    1.882098362426861,
+    2.0149136751144296,
+    2.074326002791782,
+    1.8074098455808443,
+    2.244984078700847,
+    2.2377885777743267,
+    1.9891177731205405,
+    2.0408185251821966,
+    2.0801335547584197,
+    1.8757138056620455,
+    2.059935095917352,
+    2.1476867411193306,
+    1.8218684878159108,
+    2.0717156083733173,
+    1.8416100258154389,
+    1.8023275784366453,
+    2.2918986707560105,
+    2.1524488993118167,
+    1.9749035603753387,
+    1.93021719693362,
+    1.8085275119435045,
+    1.984206832519842,
+    2.294205039533348,
+    2.248653790539761,
+    2.198925986338012,
+    2.0842740426462036,
+    1.882959848189854,
+    1.8660607106396025,
+    1.9347888461383658,
+    1.8974829712897627,
+    1.8799493258996218,
+    2.2662085857170826,
+    1.958679458514421,
+    1.9315765743249724,
+    2.195209885983192,
+    1.8973929718284321,
+    2.0094275273559754,
+    1.871916094618552,
+    1.9601921005789096,
+    2.0423590263501454,
+    1.9240288630007116,
+    2.089783183282298,
+    2.2197497407320768,
+    2.198813701437475,
+    2.2513221052378944,
+    2.0219142033112796,
+    2.018709652340134,
+    1.8768651856701435,
+    2.1087248271681895,
+    2.2107222962986706,
+    2.2929090630684357,
+    2.0543778050780057,
+    1.9729615323960195,
+    1.992336089166799,
+    2.2597098674272216,
+    1.9148195400430257,
+    2.004461528943481,
+    2.145510891920471,
+    2.156095792995882,
+    2.2183185807412213,
+    2.2588648882135915,
+    2.0510998711727595,
+    1.8273768504724348,
+    1.8450209507147661,
+    2.176661071423646
+   ],
+   "early_response": [
+    0.1248773959317,
+    0.2958463092619932,
+    0.1979855723373225,
+    0.02558819439857718,
+    0.022833008513301056,
+    0.30244865246915853,
+    0.05254780684558602,
+    0.1327308354853156,
+    0.14935513214030705,
+    0.26789519621547764,
+    0.06895991264407653,
+    0.06024875044326716,
+    0.14732126666988843,
+    0.3534205808043167,
+    0.22051310293913406,
+    0.07602282103529223,
+    0.034715876142403346,
+    0.17532178383858343,
+    0.028424455935043946,
+    0.26254543839924516,
+    0.2901212396885191,
+    0.054416937047737424,
+    0.16283569342808946,
+    0.1940898844972203,
+    0.24960029270520634,
+    0.1459005423483437,
+    0.24787747272158422,
+    0.2572620208819154,
+    0.03271189365555993,
+    0.1499451202387374,
+    0.04057962745128618,
+    0.2337902475351763,
+    0.08842730578017388,
+    0.12457673459484475,
+    0.09256710045386729,
+    0.1519647378071438,
+    0.2320423903661517,
+    0.25734669517550124,
+    0.28542147756831326,
+    0.22859702080185862,
+    0.2588891191164693,
+    0.034633623944471115,
+    0.1277903583016191,
+    0.05090362986115249,
+    0.1623897137082979,
+    0.22632795281540585,
+    0.11727566734835726,
+    0.1964127913765097,
+    0.13696637107720022,
+    0.05361800952000406,
+    0.27732276475707796,
+    0.047289118572365396,
+    0.15341028591909023,
+    0.05470156339089893,
+    0.12485863810631548,
+    0.15402184874351832,
+    0.2411381091093805,
+    0.24810108984429968,
+    0.0755356411435304,
+    0.21774574096957355,
+    0.12947588361718765,
+    0.1985159500816609,
+    0.05143510151839248,
+    0.3263182952808106,
+    0.028507637886665993,
+    0.16539201447606722,
+    0.026588429229591704,
+    0.3105509701956535,
+    0.024707499873177774,
+    0.03465280764622847,
+    0.23436388488872462,
+    0.03539371969613825,
+    0.18335609223200144,
+    0.23130481884040233,
+    0.2852562176918645,
+    0.1752684157587716,
+    0.2012089138326898,
+    0.05175199152615839,
+    0.20993339800423172,
+    0.036477718000204495,
+    0.3052481578839732,
+    0.2568195012584942,
+    0.051233707237797965,
+    0.11537722315617804,
+    0.09238506407560942,
+    0.26974142852190264,
+    0.27555611733196805,
+    0.3243324109571002,
+    0.21498798462286617,
+    0.2739056830241493,
+    0.05211563280017706,
+    0.10406551436295386,
+    0.1354081052388203,
+    0.1519766639497644,
+    0.18398622972551282,
+    0.31108982519844086,
+    0.20430339823771027,
+    0.2221659021881397,
+    0.20228493678224035,
+    0.14751851387196746,
+    0.025573921699237,
+    0.03615978181966639,
+    0.30945600712314114,
+    0.03153027067940872,
+    0.052054485156807884,
+    0.19311220479658742,
+    0.030852786826945255,
+    0.06466808179158257,
+    0.2515055507291746,
+    0.17197216648026448,
+    0.3241540691654452,
+    0.07389506447095107,
+    0.2908024016000015,
+    0.26930702949014007,
+    0.34899684560487354,
+    0.15535534369775883,
+    0.0998242418459343,
+    0.05232525838602031,
+    0.18028521112209672,
+    0.17827769306141272,
+    0.032903377580956406,
+    0.15937348673362228,
+    0.13733614922506288,
+    0.3514988016814282,
+    0.13730414526832835,
+    0.09897622361659364,
+    0.07049952554547745,
+    0.02567068924966387,
+    0.13592234118761848,
+    0.341234395715148,
+    0.25561342260197106,
+    0.10735116143536683,
+    0.06386106691377313,
+    0.06756668752135297,
+    0.3564616958033753,
+    0.06396674324477458,
+    0.026976284523261285,
+    0.21001564339629608,
+    0.04352867957304718,
+    0.11565584676103713,
+    0.27292042824893836,
+    0.18655915706236192,
+    0.1040371960079316,
+    0.08280687861069369,
+    0.16510301286676965,
+    0.2379237820633895,
+    0.22064490393918668,
+    0.03402455999448484,
+    0.09498047987015745,
+    0.09813586545606379,
+    0.08176442373283233,
+    0.04078496114939556,
+    0.1915055246104609,
+    0.32549775852354856,
+    0.05721785142990843,
+    0.24314141123380328,
+    0.1699990067583208,
+    0.3202394555625456,
+    0.27072553886390627,
+    0.06538308326453013,
+    0.21981469149246546,
+    0.16177845726848084,
+    0.13581931588922513,
+    0.14174608405319944,
+    0.16495314338316502,
+    0.0398563252076678,
+    0.28882120864791494,
+    0.04383527771304663,
+    0.06610436871651126,
+    0.17300819940784296,
+    0.13888421579054366,
+    0.14013004105435645,
+    0.29987912135447203,
+    0.22049371105415472,
+    0.03398697666971584,
+    0.21564641050096678,
+    0.06191176446591795,
+    0.16335975855663154,
+    0.02810657598715638,
+    0.17223918115916614,
+    0.08761890995238053,
+    0.03770961288567243,
+    0.16555112816087902,
+    0.10777365888577495,
+    0.20799248071049092
+   ],
+   "log_kon": [
+    0.09259179185961577,
+    0.3238149904310593,
+    0.19388435114143954,
+    -1.174048779874727,
+    -1.2054801618414217,
+    0.3782249672653693,
+    -0.8205035934327575,
+    0.029328636319616172,
+    -0.19729839417464937,
+    -0.10580139009123848,
+    -0.8702226658707842,
+    -0.592605089712784,
+    -0.4880685353455542,
+    0.21408273013855883,
+    0.38366535668882956,
+    -0.2908263807590993,
+    -1.053265881754431,
+    -0.3958304834496782,
+    -1.2621570653101124,
+    -0.06534299758892019,
+    0.0663714300876066,
+    -0.7369079644309187,
+    -0.2136994549282875,
+    0.5338962439313678,
+    0.05205678185117558,
+    -0.27394437513681597,
+    0.03211723138859662,
+    -0.010350800958885322,
+    -1.1812820912884758,
+    -0.36922464279250755,
+    -0.960010034660048,
+    -0.08005711267869793,
+    -0.7992218379898971,
+    -0.09560955015092179,
+    -0.16417685218730332,
+    0.08488312955577058,
+    -0.2617108112585634,
+    0.21398530767593724,
+    -0.013592661666122881,
+    0.36009045212053353,
+    -0.036222867389445926,
+    -1.1473833949256722,
+    -0.16366951505755317,
+    -1.1021683632365464,
+    0.20493109510664367,
+    -0.17221672858671955,
+    -0.2370128553341306,
+    -0.1054832903231433,
+    0.5248645459631713,
+    -0.7042456554053417,
+    0.30526089481439184,
+    -0.797249806198777,
+    -0.4612843647925433,
+    -0.7519525592580081,
+    -0.046195236707502904,
+    0.3359021089812567,
+    0.29932783862443424,
+    0.2611433786489229,
+    -0.8612404506335197,
+    0.12149710384922138,
+    -0.10138846432384349,
+    0.17581661773889923,
+    -0.5807914867651656,
+    0.2742666653247294,
+    -0.8955131077117615,
+    -0.40165631951551145,
+    -1.1435885808459725,
+    0.19504702598741291,
+    -0.9544277627387161,
+    -1.1576428455908356,
+    0.33076389138090473,
+    -0.7524920717546818,
+    0.36039759278918915,
+    0.5446598471274469,
+    0.5865573924771711,
+    -0.3583159457274441,
+    -0.10156665081600419,
+    -0.689803135459678,
+    -0.1939147609632999,
+    -1.2053420369981722,
+    0.2433133634227017,
+    0.036686581975775505,
+    -0.5284547711286609,
+    -0.5045138286939251,
+    -0.25247991701536643,
+    0.31444153673358816,
+    0.4543144295157222,
+    0.4515876571994127,
+    0.24689726359566183,
+    0.41798738752328235,
+    -1.0725254482236135,
+    -0.6778308596621628,
+    -0.3145149411885462,
+    -0.17594246494725768,
+    0.2496731405747919,
+    0.3468638859738405,
+    0.34596177007788015,
+    0.08445729462209511,
+    0.12042526474392898,
+    0.6489519218212241,
+    -1.2098695259023053,
+    -0.9381774337494851,
+    0.1392242842182059,
+    -0.981308005884377,
+    -1.082359610680744,
+    -0.3471343685873402,
+    -1.045045422632386,
+    -0.7401886626302198,
+    0.1686471803586595,
+    0.5939322918283984,
+    0.30609591300212674,
+    -0.3491224664691059,
+    0.3910416147691098,
+    0.5288703196262142,
+    0.4330140248104595,
+    -0.05268517291129533,
+    -0.4033612108151994,
+    -0.8060489935304477,
+    0.41965447854760685,
+    -0.35274680680006826,
+    -1.2513254947692367,
+    -0.31690562462457805,
+    -0.33522106219553155,
+    0.1810648311301737,
+    0.05185003433885479,
+    -0.24787703085130322,
+    -0.8015987980209536,
+    -1.2309043848632681,
+    -0.333608232194019,
+    0.31459217800103595,
+    0.2692439924121213,
+    -0.3781758442390042,
+    -0.983832941555232,
+    -0.7369802665393616,
+    0.3404971219355768,
+    -0.9962005274914048,
+    -0.8407419191935568,
+    0.2845168575931102,
+    -1.0475716677289297,
+    -0.5980544938072687,
+    -0.14343487286034537,
+    -0.24593797852403348,
+    -0.025481874895704852,
+    -0.338239651883288,
+    0.08894244990577212,
+    0.21385965450886157,
+    -0.23906939476597083,
+    -1.2475231385753014,
+    -0.6991094428999061,
+    -0.7137506057922662,
+    -0.8207104483524102,
+    -0.6926766132939676,
+    -0.25841421628199684,
+    0.44389070692623406,
+    -0.6523073279624438,
+    -0.1441180901540347,
+    -0.2798645731449345,
+    0.13945139204240317,
+    0.06629987398242494,
+    -0.7859605383905127,
+    -0.19552447767773398,
+    -0.19704012166101487,
+    -0.04896681557105251,
+    -0.07127089926353801,
+    0.6853769142625247,
+    -1.045747795909271,
+    0.5584111509979652,
+    -1.122743219821516,
+    -0.7033781074112819,
+    0.216682294337446,
+    0.546393372468052,
+    -0.3497999195917546,
+    0.310811777247574,
+    -0.09956140732726125,
+    -0.7973372162535939,
+    -0.22130950715873876,
+    -0.8513168351338888,
+    -0.07919388942125358,
+    -1.057240612080658,
+    0.25756644469773754,
+    -0.2759269344641075,
+    -1.0426739075131823,
+    -0.48082234802932383,
+    -0.7060786762250627,
+    0.6366838846191121
+   ],
+   "weight": [
+    0.006067823307793877,
+    0.003682179169981822,
+    0.005556796197303352,
+    0.00785993541745594,
+    0.008040763742659655,
+    0.0035704568663583003,
+    0.0075522989063334794,
+    0.005834523037751466,
+    0.006242922079815064,
+    0.0035355411004798455,
+    0.005783177755111228,
+    0.0067227711121103885,
+    0.00483871107119386,
+    0.0026710759553180124,
+    0.005044514991057163,
+    0.006954497932175419,
+    0.007589148573689943,
+    0.004495267269624419,
+    0.006426891532893654,
+    0.0037155114302109553,
+    0.0034596127213324893,
+    0.007897361200786905,
+    0.0058109573995335844,
+    0.003000617756593932,
+    0.004372772342971662,
+    0.006106449431423542,
+    0.004380710096858721,
+    0.00390707948013638,
+    0.0068827149732556304,
+    0.005614667979663566,
+    0.007635338954635733,
+    0.004216843327252687,
+    0.005219414409748701,
+    0.005893096314709784,
+    0.006666266808749831,
+    0.005428265890506271,
+    0.0037459459453241827,
+    0.004338146239093997,
+    0.00342562951401597,
+    0.004885723138094173,
+    0.0038347906635096307,
+    0.00691680426398663,
+    0.003766889685549878,
+    0.005332000565018048,
+    0.005242944417030481,
+    0.004141798323736942,
+    0.007137463942770941,
+    0.005237451586576979,
+    0.005731517739986945,
+    0.008115958043321147,
+    0.003989461183334798,
+    0.008059982739980997,
+    0.004790752325893143,
+    0.007797937268715339,
+    0.005952059838384632,
+    0.005410336086397944,
+    0.004649488303171794,
+    0.0045175054279301815,
+    0.005465484794334938,
+    0.005085695333757663,
+    0.005760309816194692,
+    0.005539453564133764,
+    0.007164992495590576,
+    0.0030401735430468065,
+    0.007429773518701819,
+    0.004731935385315959,
+    0.0079319121655818,
+    0.0032435263249811566,
+    0.0075183062572170695,
+    0.006835225165014502,
+    0.004777366599137813,
+    0.007464326791072523,
+    0.004797579245132878,
+    0.004768073736930857,
+    0.003792587295151138,
+    0.004657604966119715,
+    0.005133178375713282,
+    0.0067711315366747364,
+    0.004422786435015284,
+    0.005889625753836979,
+    0.003334577570732069,
+    0.0042160568439415765,
+    0.007327680219809382,
+    0.0061524770254658455,
+    0.006509382143521165,
+    0.004119658668153322,
+    0.003986783777700866,
+    0.0030508626344003483,
+    0.005186559642881731,
+    0.004025304217274509,
+    0.005465765432743178,
+    0.00529980215644369,
+    0.00628902050621263,
+    0.006225310308638906,
+    0.0031771839100983544,
+    0.0032516049564423623,
+    0.005404952242394768,
+    0.004961663832016481,
+    0.005426263210177635,
+    0.00545740374999355,
+    0.007610965635172926,
+    0.008171889574359227,
+    0.003229959766225129,
+    0.008370580568131947,
+    0.005393959509453837,
+    0.004264242189701978,
+    0.008059584360980256,
+    0.007240906129786023,
+    0.004431628620048389,
+    0.004949762134303428,
+    0.003071376482939007,
+    0.006899043161966828,
+    0.00375183950539717,
+    0.004071725431356396,
+    0.0027356423381545824,
+    0.006397544518630472,
+    0.0072104945395668595,
+    0.0076531681014611296,
+    0.004839360965750435,
+    0.004603910698400234,
+    0.005939016983839406,
+    0.0055497285330492925,
+    0.006148860035885714,
+    0.0026809172412730494,
+    0.005742880941219211,
+    0.006319822818230658,
+    0.00650635303763937,
+    0.007443617556418492,
+    0.006200531903036965,
+    0.002844118818651106,
+    0.004376686272768658,
+    0.007019993789682408,
+    0.005287579753162059,
+    0.007088081035862535,
+    0.002652162307544421,
+    0.005186699162109596,
+    0.007737165319207675,
+    0.0052923235671926225,
+    0.006752663605989294,
+    0.005312077822660897,
+    0.00335735864062264,
+    0.005076125737784018,
+    0.006519233833719743,
+    0.006620441834828702,
+    0.0034025969370197326,
+    0.004709734707906015,
+    0.00405498357655348,
+    0.005834544922245993,
+    0.005559117914435439,
+    0.005329603495033055,
+    0.005408602757838199,
+    0.007347789555834918,
+    0.004634855713931646,
+    0.003036698198551675,
+    0.00439415808318602,
+    0.003888325927957555,
+    0.005391478552445005,
+    0.0030750064714472176,
+    0.0037753971327838475,
+    0.006918793141160023,
+    0.004208541674906045,
+    0.005889816966091027,
+    0.0056778485330025415,
+    0.0036412831708712862,
+    0.005075222691097768,
+    0.007118377235487725,
+    0.0037413705108860873,
+    0.005791119469587392,
+    0.007366829239596758,
+    0.005022626116652314,
+    0.005680094827303927,
+    0.0060018988172089605,
+    0.0036191966856303267,
+    0.004702887239898099,
+    0.007399059637901732,
+    0.004217323339292891,
+    0.006713515114764975,
+    0.006131096955456022,
+    0.008294391689873648,
+    0.005038620723194245,
+    0.0066080402649493775,
+    0.007353497318449417,
+    0.004350632793601346,
+    0.004971876455551177,
+    0.005224194729250234
+   ]
+  }
+ },
+ "sensitivity": {
+  "morris_trajectory": {
+   "design": "morris_trajectory",
+   "points": 96,
+   "values": 1.7925310636504625e-10,
+   "threads": [
+    "f82dc9c8567c45aa9c559857b01fa881c27f08c548be36c3f1b901c504153f12",
+    "f82dc9c8567c45aa9c559857b01fa881c27f08c548be36c3f1b901c504153f12"
+   ],
+   "threads_identical": true,
+   "statistics": 2.592215123844445e-10,
+   "factors": [
+    {
+     "id": "log_KON",
+     "mu": 0.6173980948438459,
+     "mu_star": 0.6173980948438459,
+     "sigma": 0.26652471550504936,
+     "reference": {
+      "mu": 0.617398094683803,
+      "mu_star": 0.617398094683803,
+      "sigma": 0.2665247154743707,
+      "effects": 24
+     },
+     "effects": 24
+    },
+    {
+     "id": "log_KOFF",
+     "mu": -0.5254906868604715,
+     "mu_star": 0.5254906868604715,
+     "sigma": 0.21573718441980394,
+     "reference": {
+      "mu": -0.5254906867214354,
+      "mu_star": 0.5254906867214354,
+      "sigma": 0.21573718437733438,
+      "effects": 24
+     },
+     "effects": 24
+    },
+    {
+     "id": "log_V",
+     "mu": -0.13463333977096906,
+     "mu_star": 0.13463333977096906,
+     "sigma": 0.056770492075508286,
+     "reference": {
+      "mu": -0.13463333976776046,
+      "mu_star": 0.13463333976776046,
+      "sigma": 0.056770492083440975,
+      "effects": 24
+     },
+     "effects": 24
+    }
+   ]
+  },
+  "morris_radial": {
+   "design": "morris_radial",
+   "points": 96,
+   "values": 1.475940204516726e-10,
+   "threads": [
+    "30bf4e39fc3451b233df63f7009e43b7196d7fa21350f091bca8993d646eedd8"
+   ],
+   "threads_identical": true,
+   "statistics": 3.0172580100331017e-10,
+   "factors": [
+    {
+     "id": "log_KON",
+     "mu": 0.52962971071225,
+     "mu_star": 0.52962971071225,
+     "sigma": 0.22894675580619706,
+     "reference": {
+      "mu": 0.529629710552447,
+      "mu_star": 0.529629710552447,
+      "sigma": 0.2289467557832013,
+      "effects": 24
+     },
+     "effects": 24
+    },
+    {
+     "id": "log_KOFF",
+     "mu": -0.4414665862829161,
+     "mu_star": 0.4414665862829161,
+     "sigma": 0.21302886276384606,
+     "reference": {
+      "mu": -0.4414665861596468,
+      "mu_star": 0.4414665861596468,
+      "sigma": 0.2130288627160185,
+      "effects": 24
+     },
+     "effects": 24
+    },
+    {
+     "id": "log_V",
+     "mu": -0.11192361883473118,
+     "mu_star": 0.11192361883473118,
+     "sigma": 0.05029813013323143,
+     "reference": {
+      "mu": -0.1119236188280636,
+      "mu_star": 0.1119236188280636,
+      "sigma": 0.0502981301427826,
+      "effects": 24
+     },
+     "effects": 24
+    }
+   ]
+  },
+  "saltelli_sobol": {
+   "design": "saltelli_sobol",
+   "points": 5120,
+   "values": 1.741175910040966e-10,
+   "threads": [
+    "a127886d83810c5af86a0ed82f4cc98c148b5c86c47902c6504d10d88dcb6a95"
+   ],
+   "threads_identical": true,
+   "statistics": 1.744249189528091e-11,
+   "indices": [
+    {
+     "coordinate": "log_KON",
+     "first_order": 0.5468145283470117,
+     "total": 0.5903417658477026,
+     "reference": [
+      0.5468145283295692,
+      0.5903417658324119
+     ]
+    },
+    {
+     "coordinate": "log_KOFF",
+     "first_order": 0.37512984414605216,
+     "total": 0.42954100208515045,
+     "reference": [
+      0.3751298441508033,
+      0.42954100209051915
+     ]
+    },
+    {
+     "coordinate": "log_V",
+     "first_order": 0.025389638972076918,
+     "total": 0.02913508882568723,
+     "reference": [
+      0.025389638981772853,
+      0.029135088839668602
+     ]
+    }
+   ]
+  }
+ },
+ "holds": {
+  "cohort: every status": true,
+  "cohort: outputs": true,
+  "cohort: ledger at 1, 2 and 8 threads": true,
+  "zero coverage: refused": true,
+  "simulation: values": true,
+  "simulation: weighted summaries": true,
+  "simulation: 1 and 8 threads": true,
+  "vpop equilibrium_only: weights": true,
+  "vpop equilibrium_only: optimality": true,
+  "vpop equilibrium_only: objective": true,
+  "vpop equilibrium_only: summaries": true,
+  "vpop equilibrium_only: status weighted": true,
+  "vpop with_early_response: weights": true,
+  "vpop with_early_response: optimality": true,
+  "vpop with_early_response: objective": true,
+  "vpop with_early_response: summaries": true,
+  "vpop with_early_response: status weighted": true,
+  "vpop concentrated: weights": true,
+  "vpop concentrated: optimality": true,
+  "vpop concentrated: objective": true,
+  "vpop concentrated: summaries": true,
+  "vpop concentrated: status degenerate": true,
+  "morris_trajectory: values": true,
+  "morris_trajectory: statistics": true,
+  "morris_trajectory: 1 and 8 threads": true,
+  "morris_radial: values": true,
+  "morris_radial: statistics": true,
+  "saltelli_sobol: values": true,
+  "saltelli_sobol: statistics": true
+ },
+ "expectations": {
+  "calibrating on the early dosed response brings the held-out late response closer than the equilibrium alone": false
+ },
+ "head": "30f809e76895c2439dbce06cf7078f31aee317bb",
+ "working_tree_dirty": true
+}

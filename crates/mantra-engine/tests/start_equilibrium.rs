@@ -222,7 +222,8 @@ fn the_start_carries_the_implicit_derivatives_at_every_order() {
                 .as_array_mut()
                 .unwrap();
             let entry = parameters.iter_mut().find(|p| p["id"] == id).unwrap();
-            entry["value"] = (entry["value"].as_f64().unwrap() * mantra_types::math::exp(by)).into();
+            entry["value"] =
+                (entry["value"].as_f64().unwrap() * mantra_types::math::exp(by)).into();
             document
         };
         for (i, (id_i, _)) in gradient.iter().enumerate() {
@@ -364,7 +365,10 @@ fn an_assignment_before_the_root_moves_the_conserved_total() {
     let l1 = 6.0;
     let mut document = document();
     let model = &mut document["scientific_model"];
-    model["parameters"].as_array_mut().unwrap().push(serde_json::json!({
+    model["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
         "id": "L1", "value": l1, "unit": {"symbol": "nmol/L"}, "domain": "positive",
         "role": "structural"}));
     model["individual_parameters"]
@@ -425,11 +429,7 @@ fn an_assignment_before_the_root_moves_the_conserved_total() {
     let equilibrium = plan
         .equilibrium_at(&fixed, &Default::default(), 0.0, &request)
         .unwrap();
-    let complex = equilibrium
-        .states
-        .iter()
-        .position(|s| s.0 == "C")
-        .unwrap();
+    let complex = equilibrium.states.iter().position(|s| s.0 == "C").unwrap();
     let volume = parameter(&document, "V");
     assert!(
         (equilibrium.root[complex] / volume - c).abs() <= 1e-10 * c,

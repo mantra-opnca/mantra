@@ -422,7 +422,7 @@ fn a_supplied_objective_is_profiled_and_kept_off_what_it_cannot_support() {
     }];
     let error = request.validate().unwrap_err();
     assert!(
-        error.contains("supplied_objective evaluand only"),
+        error.contains("supplied_objective or supplied_quantity evaluand only"),
         "{error}"
     );
 

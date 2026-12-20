@@ -5,6 +5,10 @@ mantra qsp compile  MODEL PROTOCOL [--measurements M] [--request R] --out-dir DI
 mantra qsp simulate MODEL PROTOCOL [--fit QSP_FIT] [--states] [--fluxes] --output TRAJECTORIES
 mantra qsp fit      MODEL PROTOCOL MEASUREMENTS REQUEST --output QSP_FIT
 mantra qsp profile  MODEL PROTOCOL MEASUREMENTS REQUEST --fit QSP_FIT --output PROFILES
+mantra qsp cohort   MODEL PROTOCOL COHORT_REQUEST --ledger LEDGER --output COHORT_REPORT
+mantra qsp vpop     LEDGER VPOP_REQUEST --output VPOP
+mantra qsp simulate MODEL PROTOCOL --vpop VPOP --ledger LEDGER [--contrast E:R] [--metrics M] --output SIMULATION
+mantra qsp sensitivity MODEL PROTOCOL EXPLORATION --experiment E (--endpoint Y --time T | --metric M --metrics R) --output RESULT
 ```
 
 A quantitative systems pharmacology (QSP) project calibrates one mechanistic model against
@@ -17,8 +21,8 @@ This document is the contract for slices 1 and 2 of issue #329 (the audit, the a
 compile path, the two named objectives, the result, and the refusals) and for the parts of slice 3
 built so far: reaction declarations, state assignments and equilibrated initial states, with
 SBML import and export, PEtab v2 import and COMBINE/OMEX export in `docs/exchange.md`. Virtual
-patients and populations, Morris screening and adjoint sensitivities are later work of the same
-issue. Nothing here claims them.
+patients, virtual populations and the global sensitivity of a protocol output (slice 4) have their
+own contract, [`qsp-vpop.md`](qsp-vpop.md).
 
 ## What is separate
 
@@ -46,7 +50,8 @@ What MANTRA had when #329 started, and what each finding decides:
   covariates. The model reads them through ordinary expressions (`covariate` leaves,
   `categorical_select`/`categorical_condition`), so a condition that changes a rate constant is
   written in the model, for example `KON_i = KON * (1 - INHIB * FI)`. There is no override table and
-  no grammar change. Per-virtual-patient overrides are decided with slice 4.
+  no grammar change. A virtual patient (slice 4) is a point over the population parameters, applied
+  as the plan's fixed coordinates, again with no grammar change (`qsp-vpop.md`).
 - **No random effects, one law.** A package with `"random_effects": []` compiles against an empty
   subject block (#389). Its objective is the sum over subjects of each record's negative
   log-likelihood under the declared residual law, with no integral, and it is reported as

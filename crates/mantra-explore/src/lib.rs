@@ -10,6 +10,7 @@ mod directional;
 mod field;
 mod local_sensitivity;
 mod minimize;
+mod morris;
 mod projections;
 mod radial;
 mod report;

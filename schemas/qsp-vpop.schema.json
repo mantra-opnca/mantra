@@ -1,0 +1,238 @@
+{
+  "$defs": {
+    "SolverReport": {
+      "additionalProperties": false,
+      "properties": {
+        "duality_gap": {
+          "description": "`P(w(r)) + F(r)`, the primal objective less the dual's value; zero at the solution.",
+          "format": "double",
+          "type": "number"
+        },
+        "iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kkt_residual": {
+          "description": "The largest calibration target's KKT residual `|S r - (A w - b)|_t / se_t`.",
+          "format": "double",
+          "type": "number"
+        },
+        "method": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "method",
+        "iterations",
+        "kkt_residual",
+        "duality_gap"
+      ],
+      "type": "object"
+    },
+    "TargetResult": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "normalized_residual": {
+          "format": "double",
+          "type": "number"
+        },
+        "reachable": {
+          "description": "The range of the statistic over the simplex: the smallest and largest per-VP term.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "residual": {
+          "format": "double",
+          "type": "number"
+        },
+        "split": {
+          "$ref": "#/$defs/TargetSplit"
+        },
+        "standard_error": {
+          "format": "double",
+          "type": "number"
+        },
+        "statistic": {
+          "type": "string"
+        },
+        "target": {
+          "description": "The target, on the scale the statistic is fitted on (a quantile's probability).",
+          "format": "double",
+          "type": "number"
+        },
+        "unweighted": {
+          "description": "The statistic with every accepted VP weighted alike.",
+          "format": "double",
+          "type": "number"
+        },
+        "weighted": {
+          "description": "The statistic under the weights, on the same scale.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "split",
+        "statistic",
+        "target",
+        "standard_error",
+        "weighted",
+        "unweighted",
+        "residual",
+        "normalized_residual",
+        "reachable"
+      ],
+      "type": "object"
+    },
+    "TargetSplit": {
+      "enum": [
+        "calibration",
+        "held_out"
+      ],
+      "type": "string"
+    },
+    "VpWeight": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "weight": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "candidate",
+        "weight"
+      ],
+      "type": "object"
+    },
+    "VpopStatus": {
+      "oneOf": [
+        {
+          "const": "weighted",
+          "description": "Solved, and the effective sample size at or above the declared floor.",
+          "type": "string"
+        },
+        {
+          "const": "degenerate",
+          "description": "Solved, and the effective sample size below the declared floor.",
+          "type": "string"
+        },
+        {
+          "const": "not_converged",
+          "description": "The dual's Newton iteration did not meet its stop test.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.qsp-vpop/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "counts": {
+      "additionalProperties": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "description": "Every candidate of the ledger by status; only `accepted` ones carry weight.",
+      "type": "object"
+    },
+    "discrepancy": {
+      "description": "`0.5 sum_t ((A w - b)_t / se_t)^2` over the calibration targets.",
+      "format": "double",
+      "type": "number"
+    },
+    "effective_sample_size": {
+      "description": "`1 / sum w^2`.",
+      "format": "double",
+      "type": "number"
+    },
+    "ess_floor": {
+      "format": "double",
+      "type": "number"
+    },
+    "kl_to_uniform": {
+      "description": "`sum w log(n w)`, over the `n` accepted VPs.",
+      "format": "double",
+      "type": "number"
+    },
+    "ledger_sha256": {
+      "type": "string"
+    },
+    "maximum_weight": {
+      "format": "double",
+      "type": "number"
+    },
+    "model_semantic_hash": {
+      "type": "string"
+    },
+    "protocol_digest": {
+      "type": "string"
+    },
+    "regularization": {
+      "format": "double",
+      "type": "number"
+    },
+    "request_digest": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.qsp-vpop/v1alpha1"
+    },
+    "solver": {
+      "$ref": "#/$defs/SolverReport"
+    },
+    "status": {
+      "$ref": "#/$defs/VpopStatus"
+    },
+    "targets": {
+      "items": {
+        "$ref": "#/$defs/TargetResult"
+      },
+      "type": "array"
+    },
+    "weights": {
+      "description": "Each accepted VP's weight, by its candidate index; they sum to one.",
+      "items": {
+        "$ref": "#/$defs/VpWeight"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "request_digest",
+    "ledger_sha256",
+    "model_semantic_hash",
+    "protocol_digest",
+    "status",
+    "counts",
+    "regularization",
+    "ess_floor",
+    "solver",
+    "effective_sample_size",
+    "maximum_weight",
+    "kl_to_uniform",
+    "discrepancy",
+    "targets",
+    "weights"
+  ],
+  "title": "MANTRA QSP prevalence-weighted virtual population",
+  "type": "object"
+}

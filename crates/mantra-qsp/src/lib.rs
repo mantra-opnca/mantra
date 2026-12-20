@@ -9,6 +9,7 @@
 //! the engine's record likelihood of that compiled pair, under its own name.
 //! `WeightedResidualCost` is the one objective this crate computes itself.
 
+pub mod cohort;
 pub mod compile;
 pub mod equilibrium;
 pub mod fit;
@@ -16,8 +17,12 @@ pub mod measurements;
 pub mod profile;
 pub mod protocol;
 pub mod request;
+pub mod sensitivity;
 pub mod trajectories;
 pub mod view;
+pub mod vp;
+pub mod vpop;
+pub mod vpop_simulation;
 pub mod wrc;
 
 pub use compile::{compile, CompilationReport, Compiled};

@@ -996,6 +996,12 @@
     "runs": "`just on-demand qsp-dynamics` (a minute, no network)"
   },
   {
+    "dir": "qsp_vpop",
+    "evidence": "Issue #329 (slice 4): `mantra qsp cohort`, `qsp vpop`, `qsp simulate --vpop` and `qsp sensitivity` on the closed binding against its closed form in NumPy: every candidate's status recomputed from its point and every accepted output; each weighting's weights and objective against an independent primal solve (L-BFGS-B over the softmax), its weighted targets and ESS against the weights; a concentrated weighting named degenerate and a target outside the reachable range refused; a held-out intervention's weighted paired-response mean and quantiles; baseline-equivalent VPs that answer a dose differently; Morris (trajectory and radial) and Sobol' statistics recomputed from the point tables; the ledger, the VPop simulation and the Morris points at 1, 2 and 8 threads. Tolerances and the perturbation-validation expectation stated before the run.",
+    "tier": "on demand",
+    "runs": "`just on-demand qsp-vpop` (a few minutes, no network); `cargo test -p mantra-qsp --test cohort --test vpop --test vpop_simulation --test sensitivity` and `cargo test -p mantra-explore --test morris` every commit"
+  },
+  {
     "dir": "plotsets",
     "evidence": "Plotsets and figures in a project (issue #87, slice 4): a plotset of `mantra plot` builders over the project's runs (pinned, by ref, the latest attempt), rendered into figures whose specification, resolved theme and exports are objects; a second rendering unchanged; the same figure from simulations at 1 and 4 threads; lifecycle forward only with its watermark and footer state; footer aliases and overrides; detached copies traced by bytes or embedded id; tampering found by name; the project moved and archived; every export drawn again to its own bytes.",
     "tier": "every commit",

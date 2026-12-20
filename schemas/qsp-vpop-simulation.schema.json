@@ -1,0 +1,1185 @@
+{
+  "$defs": {
+    "AssessmentCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "held": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unknown": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "held",
+        "failed",
+        "unknown"
+      ],
+      "type": "object"
+    },
+    "DetectionCertificate": {
+      "additionalProperties": false,
+      "description": "What a continuous crossing or condition search is guaranteed to see. The search reads a grid\nof every segment plus refined interior extrema; a stretch on which the condition holds that is\nat least `resolution` long contains a grid node and is never missed, and a shorter one may be.\nWith a declared `minimum_dwell` or `sustained_for` the grid is refined until `resolution` is\nat most that duration, so every stretch the definition counts is certified to be seen.",
+      "properties": {
+        "certified_minimum_duration": {
+          "description": "The declared duration `resolution` was refined to, when there is one.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "method": {
+          "description": "`exact` (continuous), `visit_time`, `interval` or `linear_interpolation`.",
+          "type": "string"
+        },
+        "resolution": {
+          "description": "The largest grid spacing; absent for a sampled schedule (the visits are the data).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tangential_contacts": {
+          "description": "Touches of the threshold that do not cross it (never a crossing, attainment or episode).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "method",
+        "tangential_contacts"
+      ],
+      "type": "object"
+    },
+    "Episode": {
+      "additionalProperties": false,
+      "properties": {
+        "counted": {
+          "description": "Whether the definition counts it (a prevalent episode under `already_met`, or an\nunconfirmed one at the end, is listed but not counted).",
+          "type": "boolean"
+        },
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "merged": {
+          "description": "Raw episodes merged into this one by the refractory rule.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ongoing_at_end": {
+          "description": "Still in progress at the end of follow-up.",
+          "type": "boolean"
+        },
+        "prevalent": {
+          "description": "In progress at the start of follow-up.",
+          "type": "boolean"
+        },
+        "span": {
+          "description": "`end - start`.",
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        },
+        "time_in_condition": {
+          "description": "The time inside the span on which the episode's persistence condition holds (less than\nthe span only for a refractory merge).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "span",
+        "time_in_condition",
+        "prevalent",
+        "ongoing_at_end",
+        "counted"
+      ],
+      "type": "object"
+    },
+    "EventTimeObservation": {
+      "description": "A censoring-aware event-time observation; every time is a time since the output's `origin`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A continuous trajectory's event located by a bracketed root, a jump or the start of a\nstretch at the threshold.",
+          "properties": {
+            "state": {
+              "const": "exact_event",
+              "type": "string"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "state",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`detection: visit_time`: the visit at which the condition was first seen.",
+          "properties": {
+            "state": {
+              "const": "detected_at_visit",
+              "type": "string"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "state",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`detection: linear_interpolation`: an imputed time, never called exact.",
+          "properties": {
+            "state": {
+              "const": "interpolated",
+              "type": "string"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "state",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The event lies in `(lower, upper]`.",
+          "properties": {
+            "lower": {
+              "format": "double",
+              "type": "number"
+            },
+            "state": {
+              "const": "interval_censored",
+              "type": "string"
+            },
+            "upper": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "state",
+            "lower",
+            "upper"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "No event was seen up to `time` (follow-up ended there; for `sustained_for`, the last\nstart a confirmation could still be seen for).",
+          "properties": {
+            "state": {
+              "const": "right_censored",
+              "type": "string"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "state",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The condition already held at the origin (`prevalent: already_met`).",
+          "properties": {
+            "state": {
+              "const": "already_met_at_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The condition held by `upper`, and whether it already held at the origin is unknown.",
+          "properties": {
+            "state": {
+              "const": "left_censored",
+              "type": "string"
+            },
+            "upper": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "state",
+            "upper"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ExperimentMetrics": {
+      "additionalProperties": false,
+      "description": "One experiment's derived metrics for a VP, or why they could not be read.",
+      "properties": {
+        "experiment": {
+          "type": "string"
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "results": {
+          "items": {
+            "$ref": "#/$defs/MetricResult"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "experiment"
+      ],
+      "type": "object"
+    },
+    "IndicatorState": {
+      "enum": [
+        "true",
+        "false",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "MetricCertificate": {
+      "additionalProperties": false,
+      "properties": {
+        "censored_samples": {
+          "description": "`observed_outcome` only: simulated samples outside the reporting limits.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "detection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DetectionCertificate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Issue #255: how completely a crossing or condition search sees the trajectory."
+        },
+        "discontinuities_considered": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "estimated_error": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "non_positive_samples": {
+          "description": "`observed_outcome` only: simulated samples that are not strictly positive.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "refinements": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "series_domain": {
+          "description": "Issue #255: the part of the window a derived series is defined on, when it is shorter\nthan the window (a cumulative average's origin, a moving average under `non_evaluable`).",
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "format": "double",
+              "type": "number"
+            },
+            {
+              "format": "double",
+              "type": "number"
+            }
+          ],
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "tail": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TailCertificate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Issue #237: how an `integral_to_infinity`'s tail was certified."
+        },
+        "termination_reason": {
+          "type": "string"
+        },
+        "tolerance": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "evaluations",
+        "refinements",
+        "tolerance",
+        "termination_reason",
+        "discontinuities_considered"
+      ],
+      "type": "object"
+    },
+    "MetricOutput": {
+      "description": "A metric's typed output (issue #255).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "basis": {
+              "description": "For a probability: `exact_conditional_tail` (the endpoint distribution's own CDF/PMF\nat this realisation's prediction).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "estimated_error": {
+              "description": "A derivative estimate's or an average's error estimate.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "scalar",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "time",
+              "type": "string"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            },
+            "value": {
+              "description": "The extremum value, for `time_of_maximum`/`time_of_minimum`.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "basis": {
+              "description": "`assessments` (counts of declared times) or `duration` (time over window length).",
+              "type": "string"
+            },
+            "denominator": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "fraction",
+              "type": "string"
+            },
+            "numerator": {
+              "format": "double",
+              "type": "number"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "numerator",
+            "denominator",
+            "value",
+            "basis"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "assessments": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AssessmentCounts"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "For `any_condition`/`all_condition`: how many assessments held, failed and were\nunknown."
+            },
+            "kind": {
+              "const": "indicator",
+              "type": "string"
+            },
+            "margin": {
+              "description": "`value - threshold` at a single assessment, when known.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "state": {
+              "$ref": "#/$defs/IndicatorState"
+            }
+          },
+          "required": [
+            "kind",
+            "state"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "count",
+              "type": "string"
+            },
+            "prevalent_not_counted": {
+              "description": "A prevalent episode (in progress at the start) not counted under `already_met`.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "unconfirmed_at_end": {
+              "description": "Episodes still in progress at the end of follow-up that the definition cannot yet\ncount (shorter than `minimum_dwell` so far).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "count"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "horizon": {
+              "description": "Follow-up end, as a time since `origin`.",
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "event_time",
+              "type": "string"
+            },
+            "observation": {
+              "$ref": "#/$defs/EventTimeObservation"
+            },
+            "origin": {
+              "description": "The absolute time the event time is measured from.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "observation",
+            "origin",
+            "horizon"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "time_series",
+              "type": "string"
+            },
+            "points": {
+              "items": {
+                "$ref": "#/$defs/SeriesPoint"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "points"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "episodes": {
+              "items": {
+                "$ref": "#/$defs/Episode"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "episodes",
+              "type": "string"
+            },
+            "longest_span": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "total_time_in_condition": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "episodes",
+            "count",
+            "total_time_in_condition"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MetricResult": {
+      "additionalProperties": false,
+      "properties": {
+        "certificate": {
+          "$ref": "#/$defs/MetricCertificate"
+        },
+        "id": {
+          "type": "string"
+        },
+        "output": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetricOutput"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The typed output (issue #255); absent when the status leaves nothing to report."
+        },
+        "sensitivity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetricSensitivity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Present only for a decision-seeded plan (issue #66 stage 3): the exact gradient of the\nreported quantity with respect to the decision coordinates, or the reason there is none."
+        },
+        "status": {
+          "$ref": "#/$defs/MetricStatus"
+        },
+        "time": {
+          "description": "The metric itself for `time_of_maximum`/`time_of_minimum`/`first_crossing`, in the\nwindow's time unit; absent for a plateau or a missing crossing.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "value": {
+          "description": "The metric's value in the requested output unit. For `time_of_maximum`/`time_of_minimum`\nit is the extremum value at `time`; a `flat_plateau` extremum still reports its value.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "certificate"
+      ],
+      "type": "object"
+    },
+    "MetricSensitivity": {
+      "additionalProperties": false,
+      "description": "The differentiability certificate and gradient of one metric (issue #66 stage 3).",
+      "properties": {
+        "gradient": {
+          "description": "`d quantity / d decision coordinate`, one entry per coordinate; empty when not\ndifferentiable.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "margin": {
+          "description": "The local margin behind the certificate: the extremum's runner-up gap or the crossing's\n`|dy/dt|`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "margin_kind": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "quantity": {
+          "description": "The reported quantity `gradient` differentiates: `value` or `time`.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why the metric is not differentiable here.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/SensitivityStatus"
+        }
+      },
+      "required": [
+        "quantity",
+        "status",
+        "gradient"
+      ],
+      "type": "object"
+    },
+    "MetricStatus": {
+      "description": "Typed metric outcomes — never `NaN` or a silently missing value.",
+      "oneOf": [
+        {
+          "enum": [
+            "ok",
+            "no_crossing",
+            "flat_plateau",
+            "empty_window",
+            "non_finite",
+            "not_converged"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "censored_realisation",
+          "description": "`observed_outcome` with `fail_realisation`: a simulated sample fell outside the reporting\nlimits. Typed, never a silent drop; stays in every denominator.",
+          "type": "string"
+        },
+        {
+          "const": "reference_zero",
+          "description": "Issue #255: a relative or percent change from a reference of exactly zero.",
+          "type": "string"
+        },
+        {
+          "const": "reference_non_finite",
+          "description": "A reference that is not finite.",
+          "type": "string"
+        },
+        {
+          "const": "reference_missing",
+          "description": "A declared reference with no value for this subject (or at this time).",
+          "type": "string"
+        },
+        {
+          "const": "reference_censored",
+          "description": "An observed reference sample outside the reporting limits, removed under `drop_flagged`.",
+          "type": "string"
+        },
+        {
+          "const": "incomplete_window",
+          "description": "A reading where a moving window is not fully available under `non_evaluable`.",
+          "type": "string"
+        },
+        {
+          "const": "indeterminate",
+          "description": "A condition state the data cannot decide (a censored sample the limit does not settle)\nthat the metric depends on.",
+          "type": "string"
+        },
+        {
+          "const": "tail_not_certified",
+          "description": "Issue #237: an `integral_to_infinity` whose tail could not be certified in this\nrealisation (a later state action or covariate change, an active input, a read-out not\nlinear in the state, an eigenvalue that is not negative). Typed, never replaced by a finite\nintegral; stays in every denominator. The reason is the certificate's\n`termination_reason`.",
+          "type": "string"
+        }
+      ]
+    },
+    "MetricSummary": {
+      "additionalProperties": false,
+      "description": "A derived metric's weighted summary under one experiment, or of its paired difference\n`experiment - reference` over the same VPs. It is over the VPs whose metric is `ok`; the\nweight of every other VP is named in `excluded` by its reason (`failed`, or the metric's\nstatus), so a summary of a conditional quantity says what it is conditional on.",
+      "properties": {
+        "excluded": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "object"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "mean": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "metric": {
+          "type": "string"
+        },
+        "quantiles": {
+          "items": {
+            "$ref": "#/$defs/QuantileValue"
+          },
+          "type": "array"
+        },
+        "reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "summarised_weight": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "experiment",
+        "metric",
+        "summarised_weight",
+        "excluded",
+        "quantiles"
+      ],
+      "type": "object"
+    },
+    "QuantileValue": {
+      "additionalProperties": false,
+      "properties": {
+        "probability": {
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "description": "Absent where no VP simulated.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "probability"
+      ],
+      "type": "object"
+    },
+    "SensitivityStatus": {
+      "description": "Whether a metric is differentiable with respect to the decision coordinates at this point.",
+      "oneOf": [
+        {
+          "enum": [
+            "differentiable"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "non_differentiable",
+          "description": "A tie, plateau, tangency, event-boundary extremum, near-collision of events or a metric\nwith no derivative path. The gradient is empty; it is never a chosen branch or a\nsmoothed surrogate.",
+          "type": "string"
+        }
+      ]
+    },
+    "SeriesPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "estimated_error": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shortened": {
+          "description": "A moving average taken over a shortened window (`shorten_and_report`).",
+          "type": "boolean"
+        },
+        "status": {
+          "$ref": "#/$defs/MetricStatus"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "time",
+        "status"
+      ],
+      "type": "object"
+    },
+    "SimulatedVp": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failure": {
+          "description": "Absent where the VP simulated; the reason otherwise.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/ExperimentMetrics"
+          },
+          "type": "array"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/VpOutput"
+          },
+          "type": "array"
+        },
+        "point": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "weight": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "candidate",
+        "weight",
+        "point"
+      ],
+      "type": "object"
+    },
+    "TailCertificate": {
+      "additionalProperties": false,
+      "description": "The certificate of an `integral_to_infinity` tail (issue #237): the integral after `from` of\nthe linear time-invariant system `dx/dt = A x`, `y = c' x` the kernel propagates there,\n`c' (-A)^-1 x(from)`. Exact for the model, not an extrapolation.",
+      "properties": {
+        "eigenvalue_real_parts": {
+          "description": "The real parts of the generator's eigenvalues, ascending.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "finite_part": {
+          "description": "The window's own integral (the adaptive quadrature's, or the output integral's).",
+          "format": "double",
+          "type": "number"
+        },
+        "from": {
+          "description": "The window end the tail starts at.",
+          "format": "double",
+          "type": "number"
+        },
+        "method": {
+          "description": "`analytic_linear_generator`.",
+          "type": "string"
+        },
+        "slowest_rate": {
+          "description": "The smallest `-Re(lambda)` over the generator's eigenvalues: the slowest decay rate.",
+          "format": "double",
+          "type": "number"
+        },
+        "tail": {
+          "description": "The tail `c' (-A)^-1 x(from)`.",
+          "format": "double",
+          "type": "number"
+        },
+        "tail_fraction": {
+          "description": "`tail / (finite_part + tail)`.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "method",
+        "from",
+        "finite_part",
+        "tail",
+        "tail_fraction",
+        "slowest_rate",
+        "eigenvalue_real_parts"
+      ],
+      "type": "object"
+    },
+    "VpOutput": {
+      "additionalProperties": false,
+      "description": "One protocol output a VP was simulated at: an endpoint of an experiment at its declared times.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "experiment",
+        "endpoint",
+        "times",
+        "values"
+      ],
+      "type": "object"
+    },
+    "WeightedSummary": {
+      "additionalProperties": false,
+      "description": "A weighted summary at one output time: of an experiment's endpoint, or of a paired\ndifference `experiment - reference` over the same VPs.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "failed_weight": {
+          "format": "double",
+          "type": "number"
+        },
+        "mean": {
+          "description": "Absent where no VP simulated.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "quantiles": {
+          "items": {
+            "$ref": "#/$defs/QuantileValue"
+          },
+          "type": "array"
+        },
+        "reference": {
+          "description": "A contrast's reference experiment.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "simulated_weight": {
+          "description": "The weight of the VPs the summary is over, and of those that failed. Where any failed the\nsummary is of the simulated VPs alone, renormalized, and says so here.",
+          "format": "double",
+          "type": "number"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "experiment",
+        "endpoint",
+        "time",
+        "simulated_weight",
+        "failed_weight",
+        "quantiles"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.qsp-vpop-simulation/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "contrasts": {
+      "items": {
+        "$ref": "#/$defs/WeightedSummary"
+      },
+      "type": "array"
+    },
+    "estimand": {
+      "type": "string"
+    },
+    "ledger_sha256": {
+      "type": "string"
+    },
+    "metric_contrasts": {
+      "items": {
+        "$ref": "#/$defs/MetricSummary"
+      },
+      "type": "array"
+    },
+    "metric_summaries": {
+      "description": "With a derived-metric request: each metric's weighted summary per experiment.",
+      "items": {
+        "$ref": "#/$defs/MetricSummary"
+      },
+      "type": "array"
+    },
+    "model_semantic_hash": {
+      "type": "string"
+    },
+    "protocol_digest": {
+      "type": "string"
+    },
+    "quantile_definition": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.qsp-vpop-simulation/v1alpha1"
+    },
+    "summaries": {
+      "items": {
+        "$ref": "#/$defs/WeightedSummary"
+      },
+      "type": "array"
+    },
+    "vpop_digest": {
+      "description": "The SHA-256 of the VPop report's canonical JSON.",
+      "type": "string"
+    },
+    "vps": {
+      "items": {
+        "$ref": "#/$defs/SimulatedVp"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "estimand",
+    "quantile_definition",
+    "model_semantic_hash",
+    "protocol_digest",
+    "ledger_sha256",
+    "vpop_digest",
+    "vps",
+    "summaries"
+  ],
+  "title": "MANTRA QSP virtual population simulated under a protocol",
+  "type": "object"
+}

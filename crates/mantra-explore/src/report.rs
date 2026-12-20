@@ -346,6 +346,7 @@ pub enum SummaryResult {
         range_ended_before_upper_crossing: Option<bool>,
     },
     SobolIndices(SobolIndicesResult),
+    MorrisElementaryEffects(MorrisResult),
     GradientActivity(GradientActivityResult),
     FisherRadialAudit(FisherRadialAuditResult),
     Projections(ProjectionsResult),
@@ -470,6 +471,44 @@ pub struct RadialEntry {
     /// `(f(+r) - f(-r)) / (f(+r) + f(-r) - 2 f0)`: odd over even. Absent when the even part is
     /// not positive.
     pub odd_to_even: Option<f64>,
+}
+
+/// The `morris_elementary_effects` summary.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MorrisResult {
+    pub evaluand: String,
+    pub scheme: String,
+    pub measure: String,
+    pub effect_scale: String,
+    pub trajectories: usize,
+    pub selection_conditioning: String,
+    pub factors: Vec<MorrisFactor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bootstrap: Option<BootstrapRecord>,
+}
+
+/// One factor's elementary effects: an axis, or a declared group of axes (whose effect has no
+/// sign, so no `mu` or `sigma`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MorrisFactor {
+    pub id: String,
+    pub axes: Vec<String>,
+    /// Each axis's chart range `[min, max]`, the unit its effects are per.
+    pub chart_ranges: Vec<[f64; 2]>,
+    pub effects_total: usize,
+    pub effects_evaluated: usize,
+    pub effects_failed: usize,
+    pub mu: Option<f64>,
+    pub mu_star: Option<f64>,
+    pub sigma: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mu_interval: Option<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mu_star_interval: Option<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sigma_interval: Option<[f64; 2]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

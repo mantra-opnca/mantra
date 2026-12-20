@@ -2635,6 +2635,11 @@
           "command": "explore",
           "request_field": "design.kind",
           "value": "saltelli_sobol"
+        },
+        {
+          "command": "qsp sensitivity",
+          "request_field": "summaries[].kind",
+          "value": "sobol_indices"
         }
       ],
       "doc": "docs/surface-exploration.md",
@@ -2660,6 +2665,93 @@
           "claim": "To check against the text: the total-effect estimator (1/2N) sum (f(A) - f(A_B^(i)))^2. The doc and code name it 'Jansen'.",
           "status": "pending",
           "pending_reason": "paywalled: Elsevier (Comput Phys Commun); need PDF"
+        }
+      ]
+    },
+    {
+      "method": "morris-elementary-effects",
+      "name": "morris_elementary_effects (morris design)",
+      "title": "Morris elementary effects",
+      "surfaces": [
+        {
+          "command": "explore",
+          "request_field": "design.kind",
+          "value": "morris"
+        },
+        {
+          "command": "explore",
+          "request_field": "summaries[].kind",
+          "value": "morris_elementary_effects"
+        },
+        {
+          "command": "qsp sensitivity",
+          "request_field": "summaries[].kind",
+          "value": "morris_elementary_effects"
+        }
+      ],
+      "doc": "docs/surface-exploration.md",
+      "variant": "The axes' chart box is taken as the unit box, with an independent uniform measure. The trajectory scheme draws a base point on a levels-level grid, a direction per axis and an order of the factors on a keyed stream per trajectory, and moves one factor per step by jump/(levels - 1) from the point before it (the B* construction with groups). The radial scheme takes the base and auxiliary points as the two halves of one scrambled Sobol' point and reads each axis's effect against the base. Effects are per unit of an axis's chart range. A group of axes reports mu_star only. A failed point fails the effects that read it, counted, and the statistics are over the effects that evaluated. The optional intervals are percentile bootstraps over trajectories.",
+      "credits": [
+        {
+          "key": "morris1991",
+          "role": "origin",
+          "claim": "To check against the text: elementary effects of one-at-a-time steps on a p-level grid, summarized by their mean and standard deviation over random trajectories.",
+          "status": "pending",
+          "pending_reason": "paywalled: Taylor & Francis (Technometrics); need PDF"
+        },
+        {
+          "key": "campolongo2007",
+          "role": "variant_implemented",
+          "claim": "To check against the text: mu_star, the mean of the absolute elementary effects, and the design with groups of factors moved together.",
+          "status": "pending",
+          "pending_reason": "paywalled: Elsevier (Environ Model Softw); need PDF"
+        },
+        {
+          "key": "campolongo2011",
+          "role": "variant_implemented",
+          "claim": "To check against the text: the radial one-at-a-time design with base and auxiliary points from a Sobol' sequence.",
+          "status": "pending",
+          "pending_reason": "paywalled: Elsevier (Comput Phys Commun); need PDF"
+        }
+      ]
+    },
+    {
+      "method": "qsp-virtual-population",
+      "name": "qsp cohort, qsp vpop",
+      "title": "Virtual patients and prevalence-weighted virtual populations",
+      "surfaces": [
+        {
+          "command": "qsp cohort"
+        },
+        {
+          "command": "qsp vpop"
+        }
+      ],
+      "doc": "docs/qsp-vpop.md",
+      "variant": "A virtual patient is a point over declared mechanistic axes, drawn from a declared measure (independent uniform on a natural or log chart, or log-normal) and accepted where it simulates and every declared plausibility rule holds. Prevalence weights over the accepted VPs minimize 0.5 sum ((A w - b)/se)^2 + lambda KL(w || uniform) over the simplex, each target a mean, a fraction or a quantile read as a fraction, so the moments are matched in a penalized and not an exact form. The minimizer is reached through its dual in the targets' space by Newton's method, with its duality gap reported. A target no weighting reaches is refused, and a weighting below the declared ESS floor is reported degenerate.",
+      "credits": [
+        {
+          "key": "klinke2008",
+          "role": "origin",
+          "claim": "To check against the text: prevalence weights on virtual patients of a mechanistic model, chosen so that the weighted cohort matches epidemiological data.",
+          "status": "pending",
+          "pending_reason": "paywalled: Springer (Ann Biomed Eng); need PDF"
+        },
+        {
+          "key": "allen2016",
+          "role": "pharmacometric_introduction",
+          "claim": "Described virtual patients as alternative parameterizations of a QSP model sampled from parameter uncertainty, weighted to form a virtual population that reflects a clinical cohort's statistics, and proposed selecting a virtual population without weighting.",
+          "locator": "abstract",
+          "quote": "virtual patients are often weighted to form a virtual population that reflects the baseline characteristics of the clinical cohort",
+          "status": "verified"
+        },
+        {
+          "key": "hainmueller2012",
+          "role": "origin",
+          "claim": "Calibrated unit weights by a maximum entropy reweighting so that the reweighted sample satisfies prespecified moment conditions. MANTRA penalizes the moment discrepancy instead of imposing it exactly.",
+          "locator": "abstract",
+          "quote": "Entropy balancing relies on a maximum entropy reweighting scheme that calibrates unit weights so that the reweighted treatment and control group satisfy a potentially large set of prespecified balance conditions",
+          "status": "verified"
         }
       ]
     },

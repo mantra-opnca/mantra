@@ -127,6 +127,43 @@ pub fn quantile(values: &[f64], p: f64, kind: QuantileType) -> (Option<f64>, usi
     (quantile_sorted(&sorted, p, kind), dropped)
 }
 
+/// The `p` quantile of a weighted sample: the inverse of its weighted empirical distribution
+/// function, the smallest value whose cumulative weight reaches `p` of the total. With equal
+/// weights it is Hyndman and Fan's type 1. A cumulative weight within `1e-12` of the total of
+/// `p W` counts as reaching it, so equal weights summed in floating point give type 1 exactly.
+/// `None` for an empty sample, a weight that is negative or not finite, a zero total weight, a
+/// value that is not finite, or a `p` outside [0, 1]. Ties keep their combined weight.
+pub fn weighted_inverse_cdf(values: &[f64], weights: &[f64], p: f64) -> Option<f64> {
+    if values.is_empty()
+        || values.len() != weights.len()
+        || !(0.0..=1.0).contains(&p)
+        || !p.is_finite()
+        || values.iter().any(|v| !v.is_finite())
+        || weights.iter().any(|w| !w.is_finite() || *w < 0.0)
+    {
+        return None;
+    }
+    let total: f64 = weights.iter().sum();
+    if total <= 0.0 {
+        return None;
+    }
+    let mut order: Vec<usize> = (0..values.len()).collect();
+    order.sort_by(|&a, &b| values[a].total_cmp(&values[b]).then(a.cmp(&b)));
+    let target = p * total;
+    let slack = 1e-12 * total;
+    let mut cumulative = 0.0;
+    for (k, &i) in order.iter().enumerate() {
+        cumulative += weights[i];
+        let last_of_tie = order
+            .get(k + 1)
+            .is_none_or(|&j| values[j].to_bits() != values[i].to_bits());
+        if last_of_tie && cumulative + slack >= target && (cumulative > 0.0 || p == 0.0) {
+            return Some(values[i]);
+        }
+    }
+    Some(values[order[order.len() - 1]])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,5 +221,36 @@ mod tests {
         assert_eq!((q, dropped), (Some(2.0), 2));
         assert_eq!(quantile(&[], 0.5, QuantileType::Type7), (None, 0));
         assert_eq!(quantile_sorted(&[1.0], 1.5, QuantileType::Type7), None);
+    }
+
+    #[test]
+    fn equal_weights_give_type_1_and_weights_move_the_quantile() {
+        let values = [3.0, 1.0, 4.0, 1.5, 9.0, 2.6, 5.3, 5.8, 9.7, 3.2];
+        let equal = [0.1; 10];
+        let mut sorted = values.to_vec();
+        sorted.sort_by(f64::total_cmp);
+        for k in 0..=100 {
+            let p = k as f64 / 100.0;
+            assert_eq!(
+                weighted_inverse_cdf(&values, &equal, p),
+                quantile_sorted(&sorted, p, QuantileType::Type1),
+                "p = {p}"
+            );
+        }
+        // All the weight on one value: every quantile is that value.
+        let mut point = [0.0; 10];
+        point[4] = 2.0;
+        assert_eq!(weighted_inverse_cdf(&values, &point, 0.3), Some(9.0));
+        // Weight 3:1 on {1, 2}: the median is 1, the 0.8 quantile 2.
+        assert_eq!(
+            weighted_inverse_cdf(&[2.0, 1.0], &[1.0, 3.0], 0.5),
+            Some(1.0)
+        );
+        assert_eq!(
+            weighted_inverse_cdf(&[2.0, 1.0], &[1.0, 3.0], 0.8),
+            Some(2.0)
+        );
+        assert_eq!(weighted_inverse_cdf(&[1.0], &[-1.0], 0.5), None);
+        assert_eq!(weighted_inverse_cdf(&[1.0], &[0.0], 0.5), None);
     }
 }

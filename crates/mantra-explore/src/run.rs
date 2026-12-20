@@ -184,8 +184,12 @@ pub(crate) fn with_surface_context<R>(
     let evaluand = &request.evaluands[0];
     if let Some(supplied) = &evaluand.supplied {
         return Err(format!(
-            "the supplied objective {} is scored by its caller's own surface \
+            "the supplied {} {} is scored by its caller's own surface \
              (`explore_surface`); `mantra explore` builds no surface for it",
+            match evaluand.kind {
+                EvaluandKind::SuppliedQuantity => "quantity",
+                _ => "objective",
+            },
             supplied.name
         ));
     }
@@ -260,8 +264,8 @@ pub(crate) fn with_surface_context<R>(
                 }
                 Ok(eigenvalues.iter().map(|v| math::ln(*v)).sum())
             }
-            EvaluandKind::SuppliedObjective => {
-                Err("a supplied objective has no field-built surface".into())
+            EvaluandKind::SuppliedObjective | EvaluandKind::SuppliedQuantity => {
+                Err("a supplied objective or quantity has no field-built surface".into())
             }
             EvaluandKind::DerivedMetric => {
                 let spec = evaluand.derived_metric.as_ref().expect("validated");
@@ -396,7 +400,7 @@ pub(crate) fn with_surface_context<R>(
                     spec.metric, spec.quantity, spec.subject
                 )
             }
-            EvaluandKind::SuppliedObjective => String::new(),
+            EvaluandKind::SuppliedObjective | EvaluandKind::SuppliedQuantity => String::new(),
         },
         random_effect_treatment: if fixed_effects {
             "none: the plan declares no random effect, so no conditional mode is solved and no \
@@ -548,6 +552,20 @@ pub fn explore_surface_with(
         } => (
             None,
             format!("saltelli_sobol:2^{log2_points}x{replicates}_seed{seed}"),
+        ),
+        DesignSpec::Morris {
+            scheme,
+            trajectories,
+            seed,
+            ..
+        } => (
+            None,
+            match scheme {
+                MorrisScheme::Trajectory { levels, jump } => format!(
+                    "morris:trajectory_{levels}_levels_jump_{jump}x{trajectories}_seed{seed}"
+                ),
+                MorrisScheme::Radial => format!("morris:radial_x{trajectories}_seed{seed}"),
+            },
         ),
         DesignSpec::FisherRadial {
             ref radii,
@@ -807,6 +825,34 @@ pub fn explore_surface_with(
                         radial: None,
                         plan_failure: None,
                     }
+                })
+                .collect()
+        }
+        DesignSpec::Morris {
+            scheme,
+            trajectories,
+            seed,
+            ref groups,
+            ..
+        } => {
+            let names: Vec<String> = axes.iter().map(|a| a.coordinate.clone()).collect();
+            crate::morris::plan(&names, groups, &scheme, trajectories, seed)?
+                .into_iter()
+                .enumerate()
+                .map(|(point_id, point)| Planned {
+                    point_id,
+                    grid_index: Vec::new(),
+                    replicate: Some(point.trajectory),
+                    sequence_index: Some(point.step),
+                    role: Some(point.role),
+                    radial: None,
+                    plan_failure: None,
+                    axis_values: point
+                        .unit
+                        .iter()
+                        .zip(&axes)
+                        .map(|(u, axis)| axis.min + (axis.max - axis.min) * u)
+                        .collect(),
                 })
                 .collect()
         }
@@ -1440,6 +1486,45 @@ pub fn explore_surface_with(
                     &points,
                     profile.is_some(),
                 )));
+            }
+            SummarySpec::MorrisElementaryEffects {
+                evaluand,
+                bootstrap,
+            } => {
+                let DesignSpec::Morris {
+                    scheme,
+                    trajectories,
+                    ref groups,
+                    ..
+                } = request.design
+                else {
+                    unreachable!("validated")
+                };
+                let names: Vec<String> = axes.iter().map(|a| a.coordinate.clone()).collect();
+                let ranges: Vec<[f64; 2]> = axes.iter().map(|a| [a.min, a.max]).collect();
+                let units: Vec<Vec<f64>> = points
+                    .iter()
+                    .map(|p| {
+                        p.axis_values
+                            .iter()
+                            .zip(&axes)
+                            .map(|(v, a)| (v - a.min) / (a.max - a.min))
+                            .collect()
+                    })
+                    .collect();
+                summaries.push(SummaryResult::MorrisElementaryEffects(
+                    crate::morris::summary(
+                        evaluand,
+                        &names,
+                        &ranges,
+                        groups,
+                        &scheme,
+                        trajectories,
+                        &points,
+                        &units,
+                        bootstrap.as_ref(),
+                    ),
+                ));
             }
             SummarySpec::FisherRadialAudit { evaluand } => {
                 let DesignSpec::FisherRadial {

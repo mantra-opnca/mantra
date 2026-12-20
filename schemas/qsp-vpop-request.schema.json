@@ -1,0 +1,177 @@
+{
+  "$defs": {
+    "PopulationTarget": {
+      "additionalProperties": false,
+      "description": "One population target: a statistic of an experiment's endpoint at one declared output time,\nwith its uncertainty. A `held_out` target is not fitted: its residual under the weights is the\nweighting's perturbation validation.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "split": {
+          "$ref": "#/$defs/TargetSplit"
+        },
+        "statistic": {
+          "$ref": "#/$defs/TargetStatistic"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "experiment",
+        "endpoint",
+        "time",
+        "split",
+        "statistic"
+      ],
+      "type": "object"
+    },
+    "TargetSplit": {
+      "enum": [
+        "calibration",
+        "held_out"
+      ],
+      "type": "string"
+    },
+    "TargetStatistic": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The population mean, with its standard error.",
+          "properties": {
+            "kind": {
+              "const": "mean",
+              "type": "string"
+            },
+            "standard_error": {
+              "format": "double",
+              "type": "number"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value",
+            "standard_error"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The `probability` quantile `value`: read as the fraction at or below `value` being\n`probability`, with that fraction's standard error.",
+          "properties": {
+            "kind": {
+              "const": "quantile",
+              "type": "string"
+            },
+            "probability": {
+              "format": "double",
+              "type": "number"
+            },
+            "probability_standard_error": {
+              "format": "double",
+              "type": "number"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "probability",
+            "value",
+            "probability_standard_error"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The fraction within `[lower, upper]` (either may be absent), with its standard error.",
+          "properties": {
+            "kind": {
+              "const": "fraction",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "standard_error": {
+              "format": "double",
+              "type": "number"
+            },
+            "upper": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value",
+            "standard_error"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.qsp-vpop-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "ess_floor": {
+      "description": "The smallest effective sample size `1 / sum w^2` the weighting is accepted at; a weighting\nbelow it is reported `degenerate`, its weights kept. No floor is built in.",
+      "format": "double",
+      "type": "number"
+    },
+    "ledger_sha256": {
+      "description": "The SHA-256 of the cohort ledger the weights are over.",
+      "type": "string"
+    },
+    "regularization": {
+      "description": "`lambda`, the weight of `KL(w || uniform)`; positive.",
+      "format": "double",
+      "type": "number"
+    },
+    "schema_version": {
+      "const": "mantra.qsp-vpop-request/v1alpha1"
+    },
+    "targets": {
+      "items": {
+        "$ref": "#/$defs/PopulationTarget"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "ledger_sha256",
+    "targets",
+    "regularization",
+    "ess_floor"
+  ],
+  "title": "MANTRA QSP virtual-population request",
+  "type": "object"
+}

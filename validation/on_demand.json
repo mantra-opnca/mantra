@@ -1277,6 +1277,9 @@
   },
   "qsp-dynamics": {
    "class": "record"
+  },
+  "qsp-vpop": {
+   "class": "record"
   }
  }
 }

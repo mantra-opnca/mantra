@@ -123,11 +123,12 @@ Analysis requests and research capabilities:
   credits checked in the text are shown, and `tests/attribution.rs` fails on an unmapped surface.
 - **Command catalog** (#430, `mantra commands`, `mantra.command-spec/v1alpha1`): the parser's own
   listing that R generates its functions from.
-- **QSP calibration** (#329 slices 1-2, `docs/qsp.md`, `mantra qsp`): a protocol's experiments as
+- **QSP calibration** (#329, `docs/qsp.md`, `mantra qsp`): a protocol's experiments as
   one compiled event document; `DeterministicMechanisticLikelihood` (the `FixedEffectsLikelihood`
   fit, unchanged; known SDs as record values) or `WeightedResidualCost`, each named and refused by
-  every marginal-fit reader. Slice 3 (part): declared reactions proved `N v`, `integrate`
-  equilibration with a certificate, SBML import and export (`docs/exchange.md`, `mantra exchange`).
+  every marginal-fit reader. Slice 3: reactions proved `N v`, state assignments, `integrate` or
+  root equilibration with a certificate, SBML, PEtab v2 and OMEX (`docs/exchange.md`). Slice 4
+  (`docs/qsp-vpop.md`): VP cohorts, prevalence-weighted VPops, Morris and Sobol' of an output.
 
 ## Scientific constraints
 

@@ -1033,6 +1033,8 @@ fn the_catalog_filters_by_role_and_by_consumer() {
         keys(&streams),
         [
             "progress-event",
+            "qsp-cohort-ledger",
+            "qsp-cohort-ledger-row",
             "surface-exploration-point",
             "surface-exploration-stream",
             "global-search-candidate",

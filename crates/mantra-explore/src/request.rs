@@ -243,6 +243,12 @@ pub enum EvaluandKind {
     /// Profiling minimizes it; a Wilks set is read from it only on a likelihood scale. It has no
     /// gradient or metric here, so the summaries and designs that read one refuse it.
     SuppliedObjective,
+    /// A caller's own scalar quantity, named in `supplied` (issue #329: a QSP protocol output),
+    /// scored by the closure the caller's [`crate::SurfaceContext`] holds, through
+    /// [`crate::explore_surface`] only. It is not an objective: never minimized, so never
+    /// profiled, and on no likelihood scale (`likelihood_scale` is false). It has no gradient or
+    /// metric here.
+    SuppliedQuantity,
 }
 
 impl EvaluandKind {
@@ -320,6 +326,23 @@ pub enum DesignSpec {
         #[serde(default = "default_max_candidates")]
         max_candidates: usize,
     },
+    /// Morris elementary effects (Morris 1991; Campolongo et al. 2007 and 2011): `trajectories`
+    /// one-at-a-time paths over the axes' chart box taken as the unit box, each moving every
+    /// factor (an axis, or a declared group of axes) once. The measure is independent and uniform
+    /// on the box: a correlated or weighted input measure is not representable here and is never
+    /// assumed. `trajectories * (factors + 1)` points.
+    Morris {
+        scheme: MorrisScheme,
+        trajectories: usize,
+        seed: u64,
+        /// Groups of axes moved together (Campolongo et al. 2007), a partition of the axes; absent,
+        /// each axis is its own factor. A group's effect has a size and no sign: it reports
+        /// `mu_star` only. The trajectory scheme only.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        groups: Vec<MorrisGroup>,
+        #[serde(default = "default_max_candidates")]
+        max_candidates: usize,
+    },
     /// Fisher-radial audit: rays from the anchor, in directions of unit Fisher norm, sampled at
     /// each radius `r` (a Fisher-norm distance) in both senses. The quantity read from the
     /// surface is `q(r, v) = 2 (f(x(r)) - f(x0)) / r^2`, which is 1 where the metric is the
@@ -335,6 +358,28 @@ pub enum DesignSpec {
         #[serde(default)]
         metric: RadialMetric,
     },
+}
+
+/// How a Morris design steps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum MorrisScheme {
+    /// Morris's trajectory on a `levels`-level grid of the unit box: each step moves one factor
+    /// by `jump / (levels - 1)` from the point before it (`levels / 2` for an even `levels` is
+    /// Morris's own choice; nothing is defaulted).
+    Trajectory { levels: usize, jump: usize },
+    /// Radial: a base point and an auxiliary point, the halves of one scrambled Sobol' point;
+    /// each step moves one axis from the base to the auxiliary value, and its effect is read
+    /// against the base.
+    Radial,
+}
+
+/// A declared group of axes a Morris trajectory moves together.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MorrisGroup {
+    pub id: String,
+    pub axes: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -420,6 +465,15 @@ pub enum SummarySpec {
     /// `tensor_grid` design; the one summary a frame axis takes. A point whose gradient fails
     /// keeps its row and its reason.
     GridDifferential { evaluand: String },
+    /// Morris elementary effects of the evaluand per factor: `mu`, `mu_star` (the mean absolute
+    /// effect) and `sigma`, in units of each axis's chart range, over the effects whose points
+    /// evaluated, failures counted. Requires a `morris` design.
+    MorrisElementaryEffects {
+        evaluand: String,
+        /// Opt-in percentile bootstrap over the trajectories.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bootstrap: Option<BootstrapSpec>,
+    },
 }
 
 impl SummarySpec {
@@ -430,7 +484,8 @@ impl SummarySpec {
             | Self::GradientActivity { evaluand }
             | Self::FisherRadialAudit { evaluand }
             | Self::Projections { evaluand, .. }
-            | Self::GridDifferential { evaluand } => evaluand,
+            | Self::GridDifferential { evaluand }
+            | Self::MorrisElementaryEffects { evaluand, .. } => evaluand,
         }
     }
 }
@@ -506,9 +561,18 @@ impl ExplorationRequest {
         let radial = matches!(self.design, DesignSpec::FisherRadial { .. });
         let sobol = matches!(
             self.design,
-            DesignSpec::ScrambledSobol { .. } | DesignSpec::SaltelliSobol { .. }
+            DesignSpec::ScrambledSobol { .. }
+                | DesignSpec::SaltelliSobol { .. }
+                | DesignSpec::Morris { .. }
         );
-        let max_axes = if matches!(self.design, DesignSpec::SaltelliSobol { .. }) {
+        let max_axes = if matches!(
+            self.design,
+            DesignSpec::SaltelliSobol { .. }
+                | DesignSpec::Morris {
+                    scheme: MorrisScheme::Radial,
+                    ..
+                }
+        ) {
             // A and B are the two halves of one 2d-dimensional sequence.
             mantra_engine::sobol::MAX_DIMENSIONS / 2
         } else if sobol || radial {
@@ -558,6 +622,23 @@ impl ExplorationRequest {
         }
         let evaluand = &self.evaluands[0];
         match evaluand.kind {
+            EvaluandKind::SuppliedQuantity => {
+                let Some(supplied) = &evaluand.supplied else {
+                    return Err("a supplied_quantity evaluand needs `supplied`, naming it".into());
+                };
+                if supplied.likelihood_scale {
+                    return Err(format!(
+                        "the supplied quantity {} is not an objective and is on no likelihood \
+                         scale: declare `likelihood_scale: false`",
+                        supplied.name
+                    ));
+                }
+                if evaluand.metric.is_some() || evaluand.derived_metric.is_some() {
+                    return Err(
+                        "a supplied_quantity evaluand takes no `metric` or `derived_metric`".into(),
+                    );
+                }
+            }
             EvaluandKind::SuppliedObjective => {
                 if evaluand.supplied.is_none() {
                     return Err("a supplied_objective evaluand needs `supplied`, naming it".into());
@@ -617,8 +698,14 @@ impl ExplorationRequest {
                 }
             }
         }
-        if evaluand.kind != EvaluandKind::SuppliedObjective && evaluand.supplied.is_some() {
-            return Err("`supplied` is for a supplied_objective evaluand only".into());
+        if !matches!(
+            evaluand.kind,
+            EvaluandKind::SuppliedObjective | EvaluandKind::SuppliedQuantity
+        ) && evaluand.supplied.is_some()
+        {
+            return Err(
+                "`supplied` is for a supplied_objective or supplied_quantity evaluand only".into(),
+            );
         }
         self.validate_objective_pairing(evaluand)?;
         if let Some(supplied) = &evaluand.supplied {
@@ -651,6 +738,7 @@ impl ExplorationRequest {
                     }
                     SummarySpec::ProfileConfidenceSet { .. }
                     | SummarySpec::SobolIndices { .. }
+                    | SummarySpec::MorrisElementaryEffects { .. }
                     | SummarySpec::Projections { .. } => {}
                 }
             }
@@ -799,6 +887,78 @@ impl ExplorationRequest {
                     }
                 }
             }
+            DesignSpec::Morris {
+                scheme,
+                trajectories,
+                ref groups,
+                max_candidates,
+                ..
+            } => {
+                if trajectories < 2 {
+                    return Err("a morris design needs at least two trajectories".into());
+                }
+                if let MorrisScheme::Trajectory { levels, jump } = scheme {
+                    if levels < 2 || jump == 0 || jump >= levels {
+                        return Err(
+                            "a morris trajectory needs levels >= 2 and 1 <= jump <= levels - 1"
+                                .into(),
+                        );
+                    }
+                }
+                if !groups.is_empty() {
+                    if scheme == MorrisScheme::Radial {
+                        return Err(
+                            "morris groups are defined for the trajectory scheme (Campolongo et \
+                             al. 2007); the radial scheme moves one axis at a time"
+                                .into(),
+                        );
+                    }
+                    let mut seen: Vec<&str> = Vec::new();
+                    let mut ids: Vec<&str> = Vec::new();
+                    for group in groups {
+                        if group.axes.is_empty() || ids.contains(&group.id.as_str()) {
+                            return Err(format!(
+                                "morris group {:?} is empty or its id is used twice",
+                                group.id
+                            ));
+                        }
+                        ids.push(&group.id);
+                        for axis in &group.axes {
+                            if !self.axes.iter().any(|a| &a.coordinate == axis) {
+                                return Err(format!(
+                                    "morris group {:?} names {axis:?}, which is not an axis",
+                                    group.id
+                                ));
+                            }
+                            if seen.contains(&axis.as_str()) {
+                                return Err(format!("axis {axis:?} is in two morris groups"));
+                            }
+                            seen.push(axis);
+                        }
+                    }
+                    if seen.len() != self.axes.len() {
+                        return Err(
+                            "morris groups are a partition of the axes: every axis is in one"
+                                .into(),
+                        );
+                    }
+                }
+                let factors = if groups.is_empty() {
+                    self.axes.len()
+                } else {
+                    groups.len()
+                };
+                if trajectories
+                    .checked_mul(factors + 1)
+                    .is_none_or(|n| n > max_candidates)
+                {
+                    return Err(format!(
+                        "{trajectories} morris trajectories of {} points exceed max_candidates = \
+                         {max_candidates}",
+                        factors + 1
+                    ));
+                }
+            }
             DesignSpec::ScrambledSobol {
                 log2_points,
                 replicates,
@@ -839,6 +999,21 @@ impl ExplorationRequest {
                             "profile_confidence_set requires nuisance_treatment = profiled; a held-at-anchor slice is not a profile"
                                 .into(),
                         );
+                    }
+                }
+                SummarySpec::MorrisElementaryEffects { bootstrap, .. } => {
+                    if !matches!(self.design, DesignSpec::Morris { .. }) {
+                        return Err("morris_elementary_effects requires a morris design".into());
+                    }
+                    if let Some(b) = bootstrap {
+                        if !(100..=100_000).contains(&b.resamples)
+                            || !(b.level > 0.0 && b.level < 1.0)
+                        {
+                            return Err(
+                                "bootstrap needs 100 <= resamples <= 100000 and a level in (0, 1)"
+                                    .into(),
+                            );
+                        }
                     }
                 }
                 SummarySpec::SobolIndices { bootstrap, .. } => {

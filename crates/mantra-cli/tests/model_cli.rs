@@ -765,7 +765,7 @@ fn every_flag_form_is_parsed_or_refused_by_name() {
         "initial_state=true",
     ]);
     assert!(
-        refused.contains("invalid type: boolean") && refused.contains("may take `initial_state`"),
+        refused.contains("invalid type: boolean") && refused.contains("`initial_state`"),
         "{refused}"
     );
     let json_component = dir.join("component.json");

@@ -672,6 +672,49 @@
         },
         {
           "additionalProperties": false,
+          "description": "Morris elementary effects (Morris 1991; Campolongo et al. 2007 and 2011): `trajectories`\none-at-a-time paths over the axes' chart box taken as the unit box, each moving every\nfactor (an axis, or a declared group of axes) once. The measure is independent and uniform\non the box: a correlated or weighted input measure is not representable here and is never\nassumed. `trajectories * (factors + 1)` points.",
+          "properties": {
+            "groups": {
+              "description": "Groups of axes moved together (Campolongo et al. 2007), a partition of the axes; absent,\neach axis is its own factor. A group's effect has a size and no sign: it reports\n`mu_star` only. The trajectory scheme only.",
+              "items": {
+                "$ref": "#/$defs/MorrisGroup"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "morris",
+              "type": "string"
+            },
+            "max_candidates": {
+              "default": 10000,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "scheme": {
+              "$ref": "#/$defs/MorrisScheme"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "trajectories": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "scheme",
+            "trajectories",
+            "seed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Fisher-radial audit: rays from the anchor, in directions of unit Fisher norm, sampled at\neach radius `r` (a Fisher-norm distance) in both senses. The quantity read from the\nsurface is `q(r, v) = 2 (f(x(r)) - f(x0)) / r^2`, which is 1 where the metric is the\nsurface's own curvature. The axes name the coordinate subspace (no ranges); the metric is\nthe declared expected-block-product metric of the model at the anchor, restricted to the\naxes (`held_at_anchor`: its sub-block; `profiled`: its Schur complement).",
           "properties": {
             "curve": {
@@ -795,6 +838,11 @@
         {
           "const": "supplied_objective",
           "description": "A caller's own objective, named in `supplied` (issue #329): scored by the closure the\ncaller's [`crate::SurfaceContext`] holds, so it runs only through\n[`crate::explore_surface`]; `mantra explore` builds no surface for it and refuses it.\nProfiling minimizes it; a Wilks set is read from it only on a likelihood scale. It has no\ngradient or metric here, so the summaries and designs that read one refuse it.",
+          "type": "string"
+        },
+        {
+          "const": "supplied_quantity",
+          "description": "A caller's own scalar quantity, named in `supplied` (issue #329: a QSP protocol output),\nscored by the closure the caller's [`crate::SurfaceContext`] holds, through\n[`crate::explore_surface`] only. It is not an objective: never minimized, so never\nprofiled, and on no likelihood scale (`likelihood_scale` is false). It has no gradient or\nmetric here.",
           "type": "string"
         }
       ]
@@ -2204,6 +2252,71 @@
       ],
       "description": "What a request's metrics are computed on."
     },
+    "MorrisGroup": {
+      "additionalProperties": false,
+      "description": "A declared group of axes a Morris trajectory moves together.",
+      "properties": {
+        "axes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "axes"
+      ],
+      "type": "object"
+    },
+    "MorrisScheme": {
+      "description": "How a Morris design steps.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Morris's trajectory on a `levels`-level grid of the unit box: each step moves one factor\nby `jump / (levels - 1)` from the point before it (`levels / 2` for an even `levels` is\nMorris's own choice; nothing is defaulted).",
+          "properties": {
+            "jump": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "trajectory",
+              "type": "string"
+            },
+            "levels": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "levels",
+            "jump"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Radial: a base point and an auxiliary point, the halves of one scrambled Sobol' point;\neach step moves one axis from the base to the auxiliary value, and its effect is read\nagainst the base.",
+          "properties": {
+            "kind": {
+              "const": "radial",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "NuisanceTreatment": {
       "oneOf": [
         {
@@ -3547,6 +3660,35 @@
             },
             "kind": {
               "const": "grid_differential",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "evaluand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Morris elementary effects of the evaluand per factor: `mu`, `mu_star` (the mean absolute\neffect) and `sigma`, in units of each axis's chart range, over the effects whose points\nevaluated, failures counted. Requires a `morris` design.",
+          "properties": {
+            "bootstrap": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BootstrapSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opt-in percentile bootstrap over the trajectories."
+            },
+            "evaluand": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "morris_elementary_effects",
               "type": "string"
             }
           },

@@ -237,7 +237,7 @@ pub fn simulate_with(
     Ok(trajectories)
 }
 
-fn trajectories_of(
+pub(crate) fn trajectories_of(
     compiled: &Compiled,
     protocol: &QspProtocol,
     outputs: &QspMeasurements,

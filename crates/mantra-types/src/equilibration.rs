@@ -65,7 +65,11 @@ impl StartEquilibration {
                 "a state start's equilibration max_iterations must be at least one".into(),
             ));
         }
-        if self.assignment.as_deref().is_some_and(|a| a.trim().is_empty()) {
+        if self
+            .assignment
+            .as_deref()
+            .is_some_and(|a| a.trim().is_empty())
+        {
             return Err(crate::MantraError::Validation(
                 "a state start's equilibration names a blank state assignment".into(),
             ));
