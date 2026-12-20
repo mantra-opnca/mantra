@@ -239,11 +239,10 @@ fn functions_local_parameters_rules_and_a_piecewise_input_are_their_closed_forms
         input = math("<piecewise><piece><cn>1</cn><apply><lt/><csymbol encoding=\"text\" definitionURL=\"http://www.sbml.org/sbml/symbols/time\">t</csymbol><cn>2</cn></apply></piece><otherwise><cn>0</cn></otherwise></piecewise>"),
         loss = math("<apply><ci>first_order</ci><ci>k</ci><ci>S</ci></apply>"),
     );
-    // `P`, `cell` and the local `k` carry no unit: a lossy entry the request accepts. `twice_P` has
-    // none either, but an assigned parameter is inlined and its unit follows from its math.
+    // `P`, `twice_P`, `cell` and the local `k` carry no unit: a lossy entry the request accepts.
     let refused = import_sbml(&document(&body), &request(&["S", "twice_P"])).unwrap_err();
     assert!(
-        refused.contains("--allow-lossy") && refused.contains("3 declarations"),
+        refused.contains("--allow-lossy") && refused.contains("4 declarations"),
         "{refused}"
     );
     let mut lossy = request(&["S", "twice_P"]);

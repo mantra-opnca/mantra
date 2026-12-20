@@ -52,9 +52,8 @@ Annotations and notes, a package the document does not mark required, constraint
 declaration that carries no SBML unit or one UCUM cannot express. Units checked on some
 declarations and not on others would refuse a consistent model at the first expression mixing
 the two, so where any declaration's unit is missing, every parameter is declared dimensionless
-(`1`) and no unit is checked. An assigned parameter is inlined and its unit follows from its math,
-so its missing unit loses nothing and does not count. Time keeps its unit (a `time` read must carry
-one), so math that multiplies time by a parameter with no unit fails the model's unit check by name.
+(`1`) and no unit is checked. Time keeps its unit (a `time` read must carry one), so math that
+multiplies time by a parameter with no unit fails the model's unit check by name.
 Each is an entry of class `lossy`; the import refuses until `--allow-lossy` accepts them, and the
 certificate records `lossy_approved`.
 
@@ -85,7 +84,7 @@ refused by name.
 | derivatives with no reactions | a rate rule per species |
 | fixed parameter | a constant parameter with its value |
 | individual parameter | a constant parameter set by an initial assignment |
-| output | a parameter set by an assignment rule; where an output shares a state's id (SBML has one namespace), the species is written `<id>_state`, an equivalent rewrite |
+| output | a parameter set by an assignment rule, in the unit of the endpoints that observe it where they declare one; where an output shares a state's id (SBML has one namespace), the species is written `<id>_state`, an equivalent rewrite |
 | unit | a unit definition where the UCUM symbol is a product of `s`, `min`, `h`, `d`, `L`, `mol`, `g`, `m` with integer exponents and a decimal prefix (one parenthesized group per `/`) |
 | model id | its `SId`, other characters written `_`, the id kept as the model's name |
 

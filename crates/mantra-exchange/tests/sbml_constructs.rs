@@ -799,6 +799,14 @@ fn every_expression_the_grammar_holds_is_written_as_its_mathml() {
     ] {
         assert!(exported.document.contains(element), "{element}");
     }
+    // The output takes the unit of the endpoint that observes it.
+    assert!(
+        exported
+            .document
+            .contains(r#"<parameter id="B_CONC" units="unit_mg_per_L""#),
+        "{}",
+        exported.document
+    );
     let lossy: Vec<&str> = exported
         .certificate
         .entries

@@ -686,7 +686,22 @@ pub fn export_sbml(package: &Value, request: &SbmlExportRequest) -> Result<SbmlE
                     .ok_or("an output without an expression")?,
             )
             .map_err(|e| format!("output `{id}`: {e}"))?;
-        let unit = units.attribute(output.get("unit"), "units");
+        // An output declares no unit of its own; the endpoints that observe it declare theirs, and
+        // where they agree that is the output's unit.
+        let observed: Vec<&Value> = model
+            .get("endpoints")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter(|e| e.pointer("/prediction/output/id").and_then(Value::as_str) == Some(id))
+            .filter_map(|e| e.get("unit"))
+            .collect();
+        let agreed = observed
+            .first()
+            .copied()
+            .filter(|first| observed.iter().all(|u| u == first));
+        let declared = output.get("unit").or(agreed);
+        let unit = units.attribute(declared, "units");
         let _ = write!(
             parameters,
             "<parameter id=\"{}\"{unit} constant=\"false\"/>",
