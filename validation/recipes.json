@@ -1925,11 +1925,11 @@
    "seconds": 2266.4
   },
   "sbml-test-suite": {
-   "head": "176267bf3d63408eccbcf9eb777a0781ea096441",
+   "head": "3ec5e42cc13b8beb00160aad08a1e20506b27897",
    "reports": [
     "validation/sbml_exchange/reports/test_suite.json"
    ],
-   "seconds": 1094.5
+   "seconds": 961.8
   },
   "segmented-iov-critical-care": {
    "head": "c4a632bcd8d6244384462e565b0c889b4549b508",
