@@ -4,7 +4,7 @@
 //! ordinary event loader so every event refusal applies unchanged.
 
 use crate::measurements::{MeasuredRecord, MeasurementRow, QspMeasurements};
-use crate::protocol::{Action, Experiment, QspProtocol, Split};
+use crate::protocol::{Action, Experiment, InitialStatePolicy, QspProtocol, Split};
 use crate::request::{ObjectiveDeclaration, QspCalibrationRequest, ResidualTransform};
 use mantra_data::{CanonicalEventDocument, SegmentedPopulation, SeriesValue};
 use mantra_model::held::HeldTarget;
@@ -159,6 +159,9 @@ pub enum Origin {
     Intervention { index: usize },
     /// The measurement row at this index of the measurements' `rows`.
     Measurement { index: usize },
+    /// The state start of an equilibrated experiment's run, `duration` before the experiment's
+    /// own state start (issue #329, slice 3).
+    EquilibrationStart,
 }
 
 /// The compiled inputs.
@@ -277,6 +280,7 @@ pub fn compile(
         check_residual_cost(protocol, rows, request)?;
     }
 
+    check_equilibrations(&plan, protocol, rows)?;
     let (records, report_experiments, source_rows) = build_records(protocol, rows)?;
     let events = CanonicalEventDocument {
         record_values: measurements.map_or_else(Vec::new, |m| m.record_values.clone()),
@@ -287,7 +291,20 @@ pub fn compile(
         summary_statistics: Vec::new(),
         covariates: protocol.covariates.clone(),
         measured_covariates: Vec::new(),
-        timeline: None,
+        timeline: protocol
+            .experiments
+            .iter()
+            .any(|e| equilibration_start(e).is_some_and(|start| start < 0.0))
+            .then(|| mantra_data::Timeline {
+                origin: mantra_data::TimelineOrigin {
+                    name: "protocol_time_zero".into(),
+                    description: Some(
+                        "the protocol's time zero; an equilibrated experiment's run starts \
+                         before it"
+                            .into(),
+                    ),
+                },
+            }),
         unit_definitions: None,
         records: Vec::new(),
     };
@@ -488,7 +505,8 @@ fn build_records(protocol: &QspProtocol, rows: &[MeasurementRow]) -> Result<Buil
         let mut subjects = Vec::new();
         for (replicate, indices) in replicates {
             let subject = subject_id(&experiment.id, replicate);
-            let start = state_start(experiment);
+            // An equilibrated experiment's state begins where its run does (issue #329, slice 3).
+            let start = equilibration_start(experiment).unwrap_or_else(|| state_start(experiment));
             let mut push = |record: Value, origin: Origin| {
                 let row = records.len();
                 let mut record = record;
@@ -514,9 +532,27 @@ fn build_records(protocol: &QspProtocol, rows: &[MeasurementRow]) -> Result<Buil
                     },
                 );
             }
+            let equilibrated = equilibration_start(experiment);
+            if let Some(run_start) = equilibrated {
+                if !experiment
+                    .interventions
+                    .iter()
+                    .any(|i| matches!(i.action, Action::StateStart))
+                {
+                    push(
+                        json!({"kind": "state_start", "time": run_start}),
+                        Origin::EquilibrationStart,
+                    );
+                }
+            }
             for (index, intervention) in experiment.interventions.iter().enumerate() {
                 let mut record = action_fields(&intervention.action)?;
-                record.insert("time".into(), json!(intervention.time));
+                // The experiment's own state start moves to its run's start.
+                let time = match (&intervention.action, equilibrated) {
+                    (Action::StateStart, Some(run_start)) => run_start,
+                    _ => intervention.time,
+                };
+                record.insert("time".into(), json!(time));
                 if let Some(order) = intervention.order {
                     record.insert("order".into(), json!(order));
                 }
@@ -552,6 +588,78 @@ fn build_records(protocol: &QspProtocol, rows: &[MeasurementRow]) -> Result<Buil
         });
     }
     Ok((records, experiments, source_rows))
+}
+
+/// Where an equilibrated experiment's run begins: its declared duration before its state start.
+pub(crate) fn equilibration_start(experiment: &Experiment) -> Option<f64> {
+    match &experiment.initial_state {
+        InitialStatePolicy::Equilibrated(e) => Some(state_start(experiment) - e.duration),
+        InitialStatePolicy::Declared => None,
+    }
+}
+
+/// What an equilibration needs before it is compiled: dynamics that do not read the event time
+/// (a non-autonomous system has no equilibrium to reach), and no measurement inside the run.
+fn check_equilibrations(
+    plan: &ExecutableModelPlan,
+    protocol: &QspProtocol,
+    rows: &[MeasurementRow],
+) -> Result<()> {
+    let equilibrated: Vec<&Experiment> = protocol
+        .experiments
+        .iter()
+        .filter(|e| equilibration_start(e).is_some())
+        .collect();
+    if equilibrated.is_empty() {
+        return Ok(());
+    }
+    if let mantra_model::CompiledComponent::GenericOde(ode) = &plan.kernel {
+        if !ode.clock_switches.is_empty() || ode.derivatives.iter().any(reads_time) {
+            return Err(MantraError::Unsupported(format!(
+                "experiment {} is equilibrated, but the model's dynamics read the event time; a \
+                 system whose dynamics change with time has no equilibrium to run to (issue #329)",
+                equilibrated[0].id
+            )));
+        }
+    }
+    for experiment in equilibrated {
+        let start = state_start(experiment);
+        if let Some(row) = rows
+            .iter()
+            .find(|r| r.experiment == experiment.id && r.time < start)
+        {
+            return Err(MantraError::Validation(format!(
+                "experiment {} has a measurement of {} at time {}, before its state start {start}: \
+                 it would lie inside its equilibration run",
+                experiment.id, row.endpoint, row.time
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn reads_time(expression: &mantra_model::Expression) -> bool {
+    fn walk(value: &Value) -> bool {
+        match value {
+            Value::Object(map) => {
+                matches!(
+                    map.get("op").and_then(Value::as_str),
+                    Some(
+                        "time"
+                            | "time_since"
+                            | "time_until"
+                            | "nominal_time"
+                            | "regimen_cycle_time"
+                            | "phase"
+                            | "calendar"
+                    )
+                ) || map.values().any(walk)
+            }
+            Value::Array(items) => items.iter().any(walk),
+            _ => false,
+        }
+    }
+    serde_json::to_value(expression).is_ok_and(|v| walk(&v))
 }
 
 /// Where an experiment's state begins: its `state_start` intervention, or zero.

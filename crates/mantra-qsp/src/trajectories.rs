@@ -35,6 +35,10 @@ pub struct Trajectories {
     /// residual at the estimates (`view.rs`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fitted: Option<crate::view::FittedRecords>,
+    /// Each equilibrated experiment's residual test under the simulated values (issue #329,
+    /// slice 3).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub equilibria: Vec<crate::equilibrium::EquilibriumCertificate>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -162,9 +166,16 @@ pub fn simulate(
     let outputs = output_measurements(protocol, grid_points)?;
     let compiled = compile(package, protocol, Some(&outputs), None)?;
     let solver = policy.generic_ode_solver;
-    mantra_exec::scope(policy.num_threads, || {
+    let mut trajectories = mantra_exec::scope(policy.num_threads, || {
         trajectories_of(&compiled, protocol, &outputs, grid_points, solver)
-    })?
+    })??;
+    trajectories.equilibria = crate::equilibrium::certificates(
+        &compiled,
+        protocol,
+        solver,
+        policy.num_threads.unwrap_or(1),
+    )?;
+    Ok(trajectories)
 }
 
 fn trajectories_of(
@@ -189,7 +200,9 @@ fn trajectories_of(
         .iter()
         .filter_map(|row| match row.origin {
             Origin::Measurement { index } => Some((row.source_row, index)),
-            Origin::ConditionValue { .. } | Origin::Intervention { .. } => None,
+            Origin::ConditionValue { .. }
+            | Origin::Intervention { .. }
+            | Origin::EquilibrationStart => None,
         })
         .collect();
     // Keyed by experiment id, then written in the protocol's order.
@@ -249,5 +262,6 @@ fn trajectories_of(
         grid_points,
         experiments,
         fitted: None,
+        equilibria: Vec::new(),
     })
 }

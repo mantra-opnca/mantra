@@ -301,6 +301,7 @@ pub(crate) fn run(
                         .map_err(anyhow::Error::msg)?
                 }
             };
+            warn_equilibria(ctx, &trajectories.equilibria);
             ctx.write_json(&trajectories, output.as_deref())?;
         }
         QspCommand::Fit {
@@ -338,6 +339,7 @@ pub(crate) fn run(
                 ctx.warn_conditional_hessian_audit(fit.conditional_hessian_audit.as_ref());
                 ctx.warn_uncertainty_unavailable(fit.uncertainty_unavailable.as_deref());
             }
+            warn_equilibria(ctx, &result.equilibria);
             ctx.write_json(&result, output.as_deref())?;
             if !result.failures.is_empty() {
                 ctx.progress
@@ -445,4 +447,23 @@ pub(crate) fn run(
         }
     }
     Ok(super::Exit::Success)
+}
+
+/// An equilibrated experiment whose run did not pass its residual test is reported in the
+/// result and said on stderr (issue #329, slice 3).
+fn warn_equilibria(ctx: &Ctx<'_>, certificates: &[qsp::equilibrium::EquilibriumCertificate]) {
+    for certificate in certificates.iter().filter(|c| !c.passed) {
+        ctx.frontend.warning(&format!(
+            "experiment {}'s equilibration run did not pass its residual test: {} (tolerance \
+             {}); its initial state is the end of a {}-long run, not an equilibrium \
+             (`equilibria` in the result)",
+            certificate.experiment,
+            certificate.residual.map_or_else(
+                || certificate.failure.clone().unwrap_or_default(),
+                |r| format!("residual {r:e}")
+            ),
+            certificate.residual_tolerance,
+            certificate.duration
+        ));
+    }
 }

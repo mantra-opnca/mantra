@@ -194,14 +194,14 @@ fn ids_that_would_collide_as_subjects_are_refused_by_name() {
 }
 
 #[test]
-fn an_equilibrated_initial_state_is_refused_until_slice_three() {
-    let equilibrated = edited(&protocol(), |p| {
-        p["experiments"][1]["initial_state"] = json!({"policy": "equilibrated"})
-    });
-    assert_refused(
-        &refusal(&package(), &equilibrated, None, None),
-        &["experiment high", "equilibrated initial state", "slice 3"],
-    );
+fn an_equilibrated_initial_state_declares_every_number() {
+    // Slice 3 reads an equilibration (`tests/equilibrium.rs`); none of its numbers is defaulted.
+    let mut document = serde_json::to_value(protocol()).unwrap();
+    document["experiments"][1]["initial_state"] = json!({"policy": "equilibrated"});
+    let error = serde_json::from_value::<QspProtocol>(document)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("method"), "{error}");
 }
 
 #[test]
@@ -335,6 +335,9 @@ fn the_compiled_records_rebuild_the_protocol_and_measurements_without_loss() {
                     record["value"],
                     serde_json::to_value(&condition.values[covariate]).unwrap()
                 );
+            }
+            Origin::EquilibrationStart => {
+                panic!("the demonstrator declares no equilibrated experiment")
             }
             Origin::Intervention { index } => {
                 interventions_seen += 1;

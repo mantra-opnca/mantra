@@ -1,0 +1,200 @@
+//! Equilibrated initial states (issue #329, slice 3; `docs/qsp.md`, "Equilibrated initial
+//! states"): an `integrate` run compiled before the experiment's state start, checked by its
+//! residual certificate against the closed-form binding equilibrium of `fixtures/reactions/
+//! binding.model.json`, and its refusals by name.
+
+use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
+use mantra_qsp::protocol::QspProtocol;
+use serde_json::{json, Value};
+
+const FIXTURE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../fixtures/reactions/binding.model.json"
+);
+
+fn package() -> ModelPackage {
+    load_model_package(&std::fs::read(FIXTURE).unwrap())
+        .unwrap()
+        .package
+}
+
+fn parameter(package: &ModelPackage, id: &str) -> f64 {
+    package
+        .scientific_model
+        .parameters
+        .iter()
+        .find(|p| p.id.0 == id)
+        .unwrap()
+        .value
+}
+
+/// `L + R <-> C` closed: the complex concentration at equilibrium, the smaller root of
+/// `(a - c)(b - c) = Kd c`.
+fn closed_form_complex(package: &ModelPackage) -> f64 {
+    let (a, b) = (parameter(package, "L0"), parameter(package, "R0"));
+    let kd = parameter(package, "KOFF") / parameter(package, "KON");
+    let s = a + b + kd;
+    (s - (s * s - 4.0 * a * b).sqrt()) / 2.0
+}
+
+fn protocol(duration: f64, interventions: Value) -> QspProtocol {
+    serde_json::from_value(json!({
+        "schema_version": "mantra.qsp-protocol/v1alpha1",
+        "id": "binding-equilibrium",
+        "context_of_use": {
+            "question": "Where does the closed binding system settle?",
+            "intended_outputs": ["complex concentration"]
+        },
+        "units": {"time": "h", "amount": "nmol", "concentration": "nmol/L"},
+        "conditions": [{"id": "baseline", "values": {}}],
+        "experiments": [{
+            "id": "settled",
+            "condition": "baseline",
+            "split": "calibration",
+            "initial_state": {
+                "policy": "equilibrated",
+                "method": "integrate",
+                "duration": duration,
+                "residual_tolerance": 1e-8,
+                "absolute_floor": 1e-9
+            },
+            "interventions": interventions,
+            "outputs": [{"endpoint": "COMPLEX", "times": [0.0, 2.0]}]
+        }]
+    }))
+    .unwrap()
+}
+
+#[test]
+fn an_integrated_run_reaches_the_closed_form_binding_equilibrium_and_passes_its_certificate() {
+    let package = package();
+    let trajectories = mantra_qsp::trajectories::simulate(
+        &package,
+        &protocol(200.0, json!([])),
+        None,
+        &RuntimePolicy::default(),
+    )
+    .unwrap();
+    let expected = closed_form_complex(&package);
+    let endpoint = &trajectories.experiments[0].endpoints[0];
+    for (time, value) in endpoint.times.iter().zip(&endpoint.values) {
+        // With no intervention the equilibrium holds after the state start too.
+        assert!(
+            (value - expected).abs() <= 1e-6 * expected,
+            "COMPLEX at {time}: {value} against the closed form {expected}"
+        );
+    }
+    let certificate = &trajectories.equilibria[0];
+    assert!(certificate.passed, "{certificate:?}");
+    assert!(certificate.residual.unwrap() <= 1e-8);
+    // Conservation along the run: L + C and R + C keep their declared totals.
+    let amount = |state: &str| {
+        certificate
+            .states
+            .iter()
+            .find(|s| s.state == state)
+            .unwrap()
+            .amount
+    };
+    let volume = parameter(&package, "V");
+    for (free, total) in [("L", "L0"), ("R", "R0")] {
+        let declared = parameter(&package, total) * volume;
+        assert!(
+            (amount(free) + amount("C") - declared).abs() <= 1e-8 * declared,
+            "{free} + C"
+        );
+    }
+}
+
+#[test]
+fn a_run_too_short_to_settle_is_reported_failing_never_dropped() {
+    let trajectories = mantra_qsp::trajectories::simulate(
+        &package(),
+        &protocol(0.05, json!([])),
+        None,
+        &RuntimePolicy::default(),
+    )
+    .unwrap();
+    let certificate = &trajectories.equilibria[0];
+    assert!(!certificate.passed);
+    assert!(certificate.residual.unwrap() > 1e-8, "{certificate:?}");
+    assert_eq!(certificate.states.len(), 3);
+}
+
+#[test]
+fn a_dose_after_the_equilibration_acts_on_the_settled_state() {
+    let package = package();
+    // A ligand dose at the experiment's state start, after the run: the complex starts from the
+    // equilibrium and rises.
+    let trajectories = mantra_qsp::trajectories::simulate(
+        &package,
+        &protocol(
+            200.0,
+            json!([{"time": 0.0, "order": 1, "action":
+                {"kind": "dose", "administration": "iv", "amount": 3.0}}]),
+        ),
+        None,
+        &RuntimePolicy::default(),
+    )
+    .unwrap();
+    let values = &trajectories.experiments[0].endpoints[0].values;
+    let expected = closed_form_complex(&package);
+    assert!(
+        (values[0] - expected).abs() <= 1e-6 * expected,
+        "{values:?}"
+    );
+    assert!(values[1] > values[0] * 1.01, "{values:?}");
+    assert!(trajectories.equilibria[0].passed);
+}
+
+#[test]
+fn a_measurement_inside_the_run_and_time_reading_dynamics_are_refused_by_name() {
+    let package = package();
+    let measurements: mantra_qsp::QspMeasurements = serde_json::from_value(json!({
+        "schema_version": "mantra.qsp-measurements/v1alpha1",
+        "protocol": "binding-equilibrium",
+        "rows": [{"experiment": "settled", "endpoint": "COMPLEX", "time": -1.0,
+                  "record": {"kind": "observation", "value": 1.0}}]
+    }))
+    .unwrap();
+    let error = mantra_qsp::compile(
+        &package,
+        &protocol(200.0, json!([])),
+        Some(&measurements),
+        None,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("inside its equilibration run"), "{error}");
+
+    let mut document: Value = serde_json::from_slice(&std::fs::read(FIXTURE).unwrap()).unwrap();
+    let component = &mut document["scientific_model"]["components"][0];
+    component["derivatives"][0] = json!({"op": "multiply", "args": [
+        component["derivatives"][0].clone(),
+        {"op": "add", "args": [{"op": "constant", "value": 1.0}, {"op": "multiply", "args": [
+            {"op": "time", "unit": {"symbol": "h"}}, {"op": "fixed", "id": "KOFF"}]}]}
+    ]});
+    component.as_object_mut().unwrap().remove("reactions");
+    let timed = load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package;
+    let error = mantra_qsp::compile(&timed, &protocol(200.0, json!([])), None, None)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("read the event time"), "{error}");
+}
+
+#[test]
+fn non_positive_or_non_finite_settings_are_refused_by_name() {
+    for (field, value) in [
+        ("duration", json!(0.0)),
+        ("residual_tolerance", json!(-1.0)),
+        ("absolute_floor", json!(0.0)),
+    ] {
+        let mut document = serde_json::to_value(protocol(200.0, json!([]))).unwrap();
+        document["experiments"][0]["initial_state"][field] = value;
+        let protocol: QspProtocol = serde_json::from_value(document).unwrap();
+        let error = protocol.validate().unwrap_err().to_string();
+        assert!(error.contains(field), "{field}: {error}");
+    }
+}

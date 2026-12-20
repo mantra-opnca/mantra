@@ -65,6 +65,29 @@ pub struct QspFitResult {
     /// weights' declared meaning supports.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wrc: Option<Box<WrcFit>>,
+    /// Each equilibrated experiment's residual test at the point reported (issue #329, slice 3);
+    /// one that fails is reported here and on stderr, never dropped.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub equilibria: Vec<crate::equilibrium::EquilibriumCertificate>,
+}
+
+/// The equilibrium certificates at `plan`'s values.
+fn equilibria_at(
+    compiled: &Compiled,
+    plan: &mantra_model::ExecutableModelPlan,
+    protocol: &QspProtocol,
+    policy: &RuntimePolicy,
+) -> Result<Vec<crate::equilibrium::EquilibriumCertificate>> {
+    let at = Compiled {
+        plan: plan.clone(),
+        ..compiled.clone()
+    };
+    crate::equilibrium::certificates(
+        &at,
+        protocol,
+        policy.generic_ode_solver,
+        policy.num_threads.unwrap_or(1),
+    )
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -291,8 +314,10 @@ fn fit_likelihood(
         policy,
         LedgerPoint::Reported,
     )?;
+    let equilibria = equilibria_at(&compiled, &reported_plan, protocol, policy)?;
     Ok(QspFitResult {
         schema_version: QSP_FIT_RESULT_SCHEMA.into(),
+        equilibria,
         header,
         outcome: Outcome::Fitted,
         estimates: estimates(&reported_plan, &compiled.report, &[]),
@@ -322,6 +347,7 @@ fn not_evaluable(
         ledger: start.ledger,
         fit: None,
         wrc: None,
+        equilibria: Vec::new(),
     }
 }
 
@@ -502,8 +528,10 @@ fn fit_residual_cost(
         declared_bounds,
         uncertainty,
     };
+    let equilibria = equilibria_at(&compiled, &reported_plan, protocol, policy)?;
     Ok(QspFitResult {
         schema_version: QSP_FIT_RESULT_SCHEMA.into(),
+        equilibria,
         header,
         outcome: Outcome::Fitted,
         estimates: estimates(&reported_plan, &compiled.report, &not_read),

@@ -71,15 +71,64 @@ pub enum Split {
 }
 
 /// Where an experiment's state begins.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "policy", rename_all = "snake_case")]
 pub enum InitialStatePolicy {
     /// The model's declared `initial_state`, evaluated at the experiment's state start under its
     /// condition.
     Declared,
-    /// A solved steady state before the experiment starts. Not provided yet (issue #329, slice
-    /// 3): refused by name.
-    Equilibrated,
+    /// The state the system reaches under the experiment's condition with no intervention, before
+    /// the experiment starts (issue #329, slice 3): see [`Equilibration`].
+    Equilibrated(Equilibration),
+}
+
+/// How an equilibrated state is reached and checked. Every number is declared; none is defaulted.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Equilibration {
+    pub method: EquilibrationMethod,
+    /// How long the system runs, in the protocol's time unit, from the model's declared initial
+    /// state under the experiment's condition before the experiment's state start.
+    pub duration: f64,
+    /// The scaled residual test at the end of the run: `max_i |dx_i/dt| / (|x_i| +
+    /// absolute_floor)`, in the inverse of the protocol's time unit, must not exceed it.
+    pub residual_tolerance: f64,
+    /// The amount below which a state is read as zero in the scaled residual, in each state's
+    /// own unit.
+    pub absolute_floor: f64,
+}
+
+/// How the equilibrated state is found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EquilibrationMethod {
+    /// The model integrated for the declared duration: the experiment's state start is the end
+    /// of that run, carrying the run's exact sensitivities, and the residual test is checked
+    /// there (`equilibria` in the simulation and fit reports).
+    Integrate,
+}
+
+impl Equilibration {
+    fn validate(&self, experiment: &str) -> Result<()> {
+        if !(self.duration.is_finite() && self.duration > 0.0) {
+            return Err(MantraError::Validation(format!(
+                "experiment {experiment}'s equilibration duration must be finite and positive"
+            )));
+        }
+        if !(self.residual_tolerance.is_finite() && self.residual_tolerance > 0.0) {
+            return Err(MantraError::Validation(format!(
+                "experiment {experiment}'s equilibration residual_tolerance must be finite and \
+                 positive"
+            )));
+        }
+        if !(self.absolute_floor.is_finite() && self.absolute_floor > 0.0) {
+            return Err(MantraError::Validation(format!(
+                "experiment {experiment}'s equilibration absolute_floor must be finite and \
+                 positive"
+            )));
+        }
+        Ok(())
+    }
 }
 
 /// One experiment.
@@ -232,12 +281,8 @@ impl QspProtocol {
                     experiment.id, experiment.condition
                 )));
             }
-            if experiment.initial_state == InitialStatePolicy::Equilibrated {
-                return Err(MantraError::Unsupported(format!(
-                    "experiment {} asks for an equilibrated initial state, which is not provided \
-                     yet (issue #329, slice 3); declare the initial state in the model",
-                    experiment.id
-                )));
+            if let InitialStatePolicy::Equilibrated(equilibration) = &experiment.initial_state {
+                equilibration.validate(&experiment.id)?;
             }
             for intervention in &experiment.interventions {
                 if !intervention.time.is_finite() {

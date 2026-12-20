@@ -10,6 +10,7 @@
 //! `WeightedResidualCost` is the one objective this crate computes itself.
 
 pub mod compile;
+pub mod equilibrium;
 pub mod fit;
 pub mod measurements;
 pub mod profile;

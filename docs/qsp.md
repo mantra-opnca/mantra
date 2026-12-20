@@ -13,10 +13,11 @@ perturbed by declared interventions and observed on declared endpoints. This is 
 no random effect is integrated and no population of subjects is assumed. The parameter estimate is
 conditional on the named protocol and the declared observation law.
 
-This document is the contract for slices 1 and 2 of issue #329: the audit, the artifacts, the
-compile path, the two named objectives, the result, and the refusals. Reaction declarations,
-equilibration, SBML/PEtab/SED-ML exchange, virtual patients and populations, Morris screening and
-adjoint sensitivities are later slices of the same issue. Nothing here claims them.
+This document is the contract for slices 1 and 2 of issue #329 (the audit, the artifacts, the
+compile path, the two named objectives, the result, and the refusals) and for the parts of slice 3
+built so far: reaction declarations and equilibrated initial states. SBML/PEtab/SED-ML exchange,
+virtual patients and populations, Morris screening and adjoint sensitivities are later work of the
+same issue. Nothing here claims them.
 
 ## What is separate
 
@@ -109,6 +110,50 @@ solver. Related work keeps its own acceptance criteria:
 - #223: the model map;
 - #317: processed metrics as model inputs.
 
+**What was built (slice 3).** The grammar, the proof, the refusals, the conserved moieties, the
+model map's flows, the trace's reaction fluxes and the authoring operations are specified in
+[`docs/model-ir.md`](model-ir.md), "Reactions". One departure from the design above: the
+compiler never writes omitted derivatives. `derivatives` stay mandatory, and `mantra model
+derive-derivatives` (and `add-reaction`/`remove-reaction`) writes them from the reactions, so the
+package always carries the dynamics it executes and no reader of the source graph meets a
+component without them. `fixtures/reactions/ligand_receptor_signal.model.json` is this
+directory's demonstrator with its six reactions declared and proved.
+
+## Equilibrated initial states (slice 3)
+
+An experiment may start from the state its system settles to under its condition, with no
+intervention:
+
+```json
+"initial_state": {"policy": "equilibrated", "method": "integrate", "duration": 500,
+                  "residual_tolerance": 1e-8, "absolute_floor": 1e-9}
+```
+
+Every number is declared; none is defaulted. `integrate` is the one method: the compile path
+moves the experiment's state start back by `duration` (the condition's values are set there, and
+the event document gains a signed timeline where the run starts before time zero), so the model's
+declared initial state runs for `duration` before the experiment's own state start. Every engine
+path then reads the run's end as the experiment's initial state, and the objective's derivatives
+at every order are the exact derivatives of that declared run, with no equilibrium-specific code.
+The objective is the run's, never "the steady state's": where the run has not settled, its
+derivatives are those of a state still moving.
+
+Whether it settled is checked, never assumed. At the experiment's state start, before any
+intervention there, the output trace reads each state `x_i` and its net rate `dx_i/dt` from the
+dynamics alone, and the **certificate** (`equilibria` in `mantra qsp simulate`'s trajectories and in
+the fit result, at the values simulated or reported) states the scaled residual `max_i |dx_i/dt| /
+(|x_i| + absolute_floor)`, each state's terms, and whether it is within `residual_tolerance`. A run
+that fails is reported in the result and on stderr, never dropped; the fit is kept.
+
+Refused by name: a non-positive or non-finite `duration`, `residual_tolerance` or `absolute_floor`;
+an equilibrated experiment on a model whose dynamics read the event time (a non-autonomous system has
+no equilibrium); a measurement inside the run. Not built, and so unavailable: a Newton solve of
+`f(x, p) = 0` with implicit derivatives (and the conservation rows declared reactions give it),
+pre-equilibration under another condition, and a spectrum of the Jacobian in the certificate.
+`crates/mantra-qsp/tests/equilibrium.rs` holds an integrated run to the closed-form equilibrium of
+the binding fixture (`fixtures/reactions/binding.model.json`, `L + R <-> C`), its conserved totals,
+a dose acting on the settled state, a run too short to settle reported failing, and each refusal.
+
 ## The compile path
 
 `mantra qsp compile` turns model, protocol, measurements and request into exactly what the existing
@@ -159,7 +204,8 @@ Refused by name, before any evaluation:
 - a condition value the model never reads;
 - a condition value outside its declared domain;
 - an endpoint unit or covariate unit that disagrees with the model's by dimension or scale (UCUM);
-- an `initial_state` policy other than `declared` (`equilibrated` is slice 3);
+- an `equilibrated` experiment on a model whose dynamics read the event time, or with a
+  measurement inside its run (see "Equilibrated initial states");
 - a failure policy other than `refuse_trial`;
 - a dependence other than `independent_records`;
 - a censored record under `WeightedResidualCost`.
