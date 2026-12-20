@@ -5723,18 +5723,10 @@ pub(crate) fn observation_nll_gradient_hessian_internal(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<SubjectModeCarrier> {
-    observation_nll_gradient_hessian_in_f64(model, subject, eta, generic_ode_solver).map_err(
-        |error| {
-            log_space::name_uncovered_pass(
-                model,
-                subject,
-                eta,
-                generic_ode_solver,
-                "the eta-only second-order pass (the conditional-mode search)",
-                error,
-            )
-        },
-    )
+    // Issue #357: a prediction below `f64`'s range, read by a logarithm, is taken again over the
+    // log-space carrier.
+    observation_nll_gradient_hessian_in_f64(model, subject, eta, generic_ode_solver)
+        .or_else(|error| log_space::mode_rerun(model, subject, eta, generic_ode_solver, error))
 }
 
 fn observation_nll_gradient_hessian_in_f64(
@@ -5762,16 +5754,7 @@ pub(crate) fn observation_nll_gradient_hessian_through(
     sensitivities
         .at(eta)
         .and_then(|computed| observation_nll_gradient_hessian_of(model, eta, &computed))
-        .map_err(|error| {
-            log_space::name_uncovered_pass(
-                model,
-                subject,
-                eta,
-                generic_ode_solver,
-                "the eta-only second-order pass (the conditional-mode search)",
-                error,
-            )
-        })
+        .or_else(|error| log_space::mode_rerun(model, subject, eta, generic_ode_solver, error))
 }
 
 /// The observation term and its eta gradient and Hessian from the subject's second-order eta

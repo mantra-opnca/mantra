@@ -471,10 +471,49 @@ fn a_prediction_below_the_range_is_scored_in_log_space_on_the_value_and_joint_pa
         );
         let in_lanes = lanes[0].as_ref().unwrap();
         assert_eq!(in_lanes.0.to_bits(), term.to_bits(), "{}", what("lanes"));
+        // The conditional-mode search's eta-only pass (issue #357's second slice), with the prior.
+        let (mode_value, mode_gradient, mode_hessian) =
+            conditional_nll_gradient_hessian(&plan, subject, &[eta], solver)
+                .unwrap_or_else(|e| panic!("{}: {e}", what("mode pass")));
+        close(mode_value, value + prior, value.abs(), &what("mode value"));
+        close(
+            mode_gradient[0],
+            g[2] + eta / OMEGA,
+            g[2].abs(),
+            &what("mode gradient"),
+        );
+        close(
+            mode_hessian[0][0],
+            h[2][2] + 1.0 / OMEGA,
+            h[2][2].abs(),
+            &what("mode hessian"),
+        );
     }
 }
 
-/// The passes the rerun does not cover refuse the record as before, naming issue #357 where the
+/// A subject whose plain mode pass succeeds takes it, bit for bit: the rerun runs only where the
+/// pass failed.
+#[test]
+fn a_subject_inside_the_range_takes_the_plain_mode_pass() {
+    let solver = GenericOdeSolverPolicy::default();
+    let population = population(Count::Poisson);
+    let subject = &population.subjects[0];
+    let plan = plan(Count::Poisson);
+    let (value, gradient, hessian) =
+        conditional_nll_gradient_hessian(&plan, subject, &[0.3], solver).unwrap();
+    let (_, joint_gradient, joint_hessian) =
+        mantra_engine::conditional_nll_joint_gradient_hessian(&plan, subject, &[0.3], solver)
+            .unwrap();
+    let objective = observation_nll_at_eta(&plan, subject, &[0.3], solver).unwrap()
+        + 0.5 * 0.3 * 0.3 / OMEGA
+        + 0.5 * ln(2.0 * std::f64::consts::PI * OMEGA);
+    close(value, objective, objective.abs(), "value");
+    let e = joint_gradient.len() - 1;
+    close(gradient[0], joint_gradient[e], 1.0, "gradient");
+    close(hessian[0][0], joint_hessian[e][e], 1.0, "hessian");
+}
+
+/// The pass the rerun does not cover refuses the record as before, naming issue #357 where the
 /// log-space carrier shows the prediction to be positive.
 #[test]
 fn the_passes_the_rerun_does_not_cover_refuse_by_name() {
@@ -495,13 +534,6 @@ fn the_passes_the_rerun_does_not_cover_refuse_by_name() {
     assert!(
         fourth.contains("issue #357") && fourth.contains("fourth-order"),
         "{fourth}"
-    );
-    let mode = conditional_nll_gradient_hessian(&plan, subject, &[eta], solver)
-        .unwrap_err()
-        .to_string();
-    assert!(
-        mode.contains("issue #357") && mode.contains("conditional-mode search"),
-        "{mode}"
     );
 }
 
@@ -583,4 +615,27 @@ fn the_analytical_mammillary_kernel_scores_a_prediction_below_the_range() {
     let e = gradient.len() - 1;
     close_to(gradient[e], d1, d1.abs(), 1e-7, "mammillary eta gradient");
     close_to(hessian[e][e], d2, d2.abs(), 1e-5, "mammillary eta hessian");
+    // The conditional-mode search's pass (issue #357's second slice) agrees with the joint pass's
+    // eta block, the prior added.
+    let (mode_value, mode_gradient, mode_hessian) =
+        conditional_nll_gradient_hessian(&plan, subject, &[eta], solver).unwrap();
+    let prior = 0.5 * eta * eta / OMEGA + 0.5 * ln(2.0 * std::f64::consts::PI * OMEGA);
+    close(
+        mode_value,
+        value + prior,
+        value.abs(),
+        "mammillary mode value",
+    );
+    close(
+        mode_gradient[0],
+        gradient[e] + eta / OMEGA,
+        gradient[e].abs(),
+        "mammillary mode gradient",
+    );
+    close(
+        mode_hessian[0][0],
+        hessian[e][e] + 1.0 / OMEGA,
+        hessian[e][e].abs(),
+        "mammillary mode hessian",
+    );
 }

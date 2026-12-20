@@ -22,10 +22,11 @@
 //! and [`crate::conditional_nll_joint_gradient_hessian`], which the M-step over draws, the Louis
 //! information and the lane passes' per-subject fallback read), for a `one_compartment_linear` or
 //! an analytical `mammillary_linear` kernel, on a plan with no residual-effect binding,
-//! hidden-Markov endpoint or likelihood that reads the state. Every other pass, kernel and plan
-//! keeps its refusal: the eta-only second-order pass (the conditional-mode search) and the
-//! fourth-order pass name issue #357 where the log-space carrier shows the prediction to be
-//! positive, and every other kernel (transit absorption, Michaelis-Menten, zero-order elimination,
+//! hidden-Markov endpoint or likelihood that reads the state; and, since #357's second slice, the
+//! eta-only second-order pass ([`crate::observation_nll_gradient_hessian_internal`], the
+//! conditional-mode search). Every other pass, kernel and plan keeps its refusal: the fourth-order
+//! pass names issue #357 where the log-space carrier shows the prediction to be positive, and
+//! every other kernel (transit absorption, Michaelis-Menten, zero-order elimination,
 //! the matrix-exponential backends, `generic_ode`) refuses the record exactly as before.
 
 use mantra_data::SubjectEvents;
@@ -255,6 +256,81 @@ pub(crate) fn observation_nll_rerun(
         }
     }
     Ok(nll)
+}
+
+/// The eta-only second-order pass's rerun (the conditional-mode search, issue #357's second
+/// slice): the observation term of `subject` at `eta` with its eta gradient and Hessian, scored at
+/// the log-space predictions, where the plain pass failed with `error`. Each record's derivatives
+/// in its prediction (`d1`, `d2`, in the prediction's binary units) are composed with the row's eta
+/// sensitivities in the same units, `d1 g` and `d2 g g^T + d1 H`, as the plain pass composes them.
+/// `error` itself where the rerun does not apply. Covered plans carry no residual-effect binding
+/// and no likelihood that reads the state, the only records the plain pass composes otherwise.
+#[allow(clippy::needless_range_loop)]
+pub(crate) fn mode_rerun(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+    error: MantraError,
+) -> Result<crate::SubjectModeCarrier> {
+    if !covers(model) {
+        return Err(error);
+    }
+    let Ok(predictions) =
+        crate::simulate_subject_predictions(model, subject, eta, generic_ode_solver)
+    else {
+        return Err(error);
+    };
+    if underflowed(model, &predictions).next().is_none() {
+        return Err(error);
+    }
+    let bound = crate::covariates::bind_subject_covariates(model, subject)?;
+    let model = bound.as_ref().unwrap_or(model);
+    let rows = joint_rows(
+        model,
+        subject,
+        eta,
+        SecondOrderSeeding::Eta,
+        generic_ode_solver,
+    )?;
+    let plain: Vec<Prediction> = rows.iter().map(|row| row.prediction.clone()).collect();
+    crate::zero_variance::require_positive_variances(&plain, |p| {
+        Ok(model.endpoint_residual(p.endpoint).clone())
+    })?;
+    crate::telemetry::record_conditional_nll_call(crate::telemetry::ConditionalOrder::Hessian);
+    let q = eta.len();
+    let mut nll = 0.0;
+    let mut gradient = vec![0.0; q];
+    let mut hessian = vec![vec![0.0; q]; q];
+    let mut endpoints = crate::objective_decomposition::EndpointTerms::new(model.endpoints.len());
+    for row in &rows {
+        let units = row
+            .binary_units
+            .expect("the log-space pass reports every prediction's binary units");
+        let endpoint = row.prediction.endpoint;
+        let residual = model.endpoint_residual(endpoint);
+        let Some((term, d, dd, _)) =
+            record_nll_joint_derivatives_in_binary_units(&row.prediction, residual, units)?
+        else {
+            continue;
+        };
+        nll += term;
+        endpoints.record(endpoint, term);
+        for i in 0..q {
+            gradient[i] += d[0] * row.gradient[i];
+            for j in 0..q {
+                hessian[i][j] +=
+                    dd[0][0] * (row.gradient[i] * row.gradient[j]) + d[0] * row.hessian[i][j];
+            }
+        }
+    }
+    Ok(crate::SubjectModeCarrier {
+        conditional_nll: nll,
+        gradient,
+        hessian,
+        predictions: plain,
+        endpoints,
+    })
 }
 
 /// The joint second-order pass's rerun: `subject`'s sensitivities over the log-space carrier, for

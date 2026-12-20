@@ -1,7 +1,8 @@
 # Log-space predictions (issue #357)
 
 Status: the owner chose the focused subset of this design (section "What is built"). The
-log-space carrier, and the rerun of the value pass and the joint second-order pass for the
+log-space carrier, and the rerun of the value pass, the joint second-order pass and (since the
+second slice, 2026-12-19) the eta-only second-order pass of the conditional-mode search, for the
 `one_compartment_linear` and analytical `mammillary_linear` kernels, are built. The rest of the
 design below is what is left; each part of it keeps the record's refusal.
 
@@ -29,22 +30,36 @@ design below is what is left; each part of it keeps the record's refusal.
     pass (`observation_nll_joint_gradient_hessian` and `conditional_nll_joint_gradient_hessian`:
     the M-step over draws and the Louis information). A lane of the joint lane passes that fails
     at such a record is taken again by the per-subject function.
+  - **The conditional-mode search (second slice).** The eta-only second-order pass
+    (`observation_nll_gradient_hessian_internal`, and its kernel-program route
+    `observation_nll_gradient_hessian_through`), which every Laplace, AGQ and expected-curvature
+    mode search and the prior-whitened curvature read, takes the same rerun
+    (`log_space::mode_rerun`): the subject's eta-seeded pass over the log-space carrier, each
+    record's derivatives in its prediction's binary units composed with the row's eta
+    sensitivities in the same units (`d1 g` and `d2 g g^T + d1 H`), as the plain pass composes
+    them.
   - **Which plans.** `one_compartment_linear` and the analytical `mammillary_linear` kernel, on a
     plan with no residual-effect binding, `iov_lumped`, held-zero effect, hidden-Markov endpoint
     or likelihood that reads the state.
   - **A true zero stays a refusal.** A prediction that is truly zero (before a dose reaches the
     compartment) is zero on the log-space carrier too, and the record is refused as before.
-- **What refuses by name.** The eta-only second-order pass (the conditional-mode search) and the
-  fourth-order joint pass do not take the rerun. Where the log-space carrier shows the failing
-  record's prediction to be positive below `f64`'s range, they refuse it naming issue #357 and
-  the prediction's binary units. Every other kernel (transit absorption, Michaelis-Menten,
+- **What refuses by name.** The fourth-order joint pass (the Laplace log-determinant's
+  `theta`-sensitivity and the two-stage stage's spread term) does not take the rerun. Where the
+  log-space carrier shows the failing record's prediction to be positive below `f64`'s range, it
+  refuses the record naming issue #357 and the prediction's binary units. Its rerun needs the
+  higher-order pass over `Scaled<HigherOrderDual>` and every record term to fourth order in binary
+  units (a custom likelihood's expression over that carrier, `log_normal`'s and the censored
+  terms' fourth-order derivatives); the second slice did not build it. Every other kernel (transit absorption, Michaelis-Menten,
   zero-order elimination, the matrix-exponential backends, `generic_ode`) and every structured
   loop refuses the record exactly as before: nothing that worked changes.
 - **Tests.**
   - `crates/mantra-engine/tests/record_terms_in_binary_units.rs` holds the value and joint passes
     at a rate of `1e-400` to the closed form in `ln lambda` (Poisson, negative binomial,
     log-normal; one-compartment), and the analytical two-compartment kernel to its closed form.
-  - The same file checks that the uncovered passes refuse by name.
+  - The same file holds the conditional-mode search's pass at that rate to the same closed form
+    with the prior added (Poisson, negative binomial, log-normal; and the analytical
+    two-compartment kernel against its joint pass), checks that a subject inside the range takes
+    the plain pass, and that the fourth-order pass refuses by name.
   - `mantra_model::scaled`'s own tests check the carrier's arithmetic, including bit identity
     within the margin.
   - `validation/saem/README.md` section 7 is the evidence on the Poisson fixture. Every failure
