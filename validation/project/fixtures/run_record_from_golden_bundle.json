@@ -3,8 +3,8 @@
     {
       "digest": {
         "algorithm": "sha256",
-        "hex": "71ed8e2dbda9f123e1b6a3a21e0c8f60677bb0a9991f0f7859de6e601f2e58da",
-        "size_bytes": 215137
+        "hex": "be5008a58f089d9aa2eecd9d4a0c818e9e0f1384c345e941b388621483839ba6",
+        "size_bytes": 217500
       },
       "kind": "fit_estimates",
       "name": "estimates",
@@ -33,8 +33,8 @@
     {
       "digest": {
         "algorithm": "sha256",
-        "hex": "ed84b8ed532cad53f8f3be859b3a8d44eb203c29501217e048122cdb43b8e581",
-        "size_bytes": 48324
+        "hex": "bc8f1acf9333c10e704ddbf957da2d4d6d3f7a800964b2bcc9a6342bc1affb60",
+        "size_bytes": 50559
       },
       "kind": "population_diagnostics",
       "name": "diagnostics",
@@ -62,9 +62,9 @@
     }
   ],
   "attempt_id": "fit-20261017-141832-9c3f",
-  "bundle_id": "run-20261120220829-39ef",
+  "bundle_id": "run-20261220073453-9607",
   "command": "fit",
-  "created_at": "2026-11-20T22:08:29Z",
+  "created_at": "2026-12-20T07:34:53Z",
   "engine_version": "0.1.0",
   "environment": {
     "arch": "aarch64",
@@ -103,7 +103,7 @@
     "path": "model/package.json",
     "semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9"
   },
-  "run_id": "run-run-20261120220829-39ef",
+  "run_id": "run-run-20261220073453-9607",
   "runtime_policy": {
     "digest": {
       "algorithm": "sha256",

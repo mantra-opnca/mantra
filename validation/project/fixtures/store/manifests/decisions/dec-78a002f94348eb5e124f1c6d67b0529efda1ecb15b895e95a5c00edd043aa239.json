@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.decision/v1alpha1",
-  "decision_id": "dec:334b328abbf822051827eb05e65922991fb1ae47334b00217a02a27e3761eb13",
-  "comparison": "cmp:bab705bc548315c2d71d3897a4a2bb3f18cc74c013252d38b0b509819d3f6192",
+  "decision_id": "dec:78a002f94348eb5e124f1c6d67b0529efda1ecb15b895e95a5c00edd043aa239",
+  "comparison": "cmp:b78c863b79edeb0d766d90f484465029c8134e8407757ab316102f1762fd3ceb",
   "candidates": [
     "import-20261017-120000-0001",
     "import-20261017-120000-0002",

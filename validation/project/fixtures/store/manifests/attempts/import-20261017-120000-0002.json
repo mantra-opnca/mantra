@@ -1,12 +1,12 @@
 {
   "schema_version": "mantra.attempt/v1alpha1",
   "attempt_id": "import-20261017-120000-0002",
-  "analysis_id": "an:1aef09f55cc7440bfda2efec7c1e562544d8d345c6f034a6939134df24f914bc",
+  "analysis_id": "an:281f642eb38baed40b161078aaf28502f181041f726f9021a1fd3a737f7bbf76",
   "fingerprint": "afp1:ed7f33413345e912870add03f6978831b5c52b6ce267a727832638cebd75ca2f",
   "execution": {
     "state": "partial",
-    "started_at": "2026-11-20T22:08:31Z",
-    "ended_at": "2026-11-20T22:08:31Z"
+    "started_at": "2026-12-20T07:34:53Z",
+    "ended_at": "2026-12-20T07:34:53Z"
   },
   "environment": {
     "os": "macos",
@@ -28,5 +28,5 @@
   "scientific_status": "partial",
   "warnings_count": 1,
   "failures_count": 0,
-  "run_id": "run-run-20261120220831-0444"
+  "run_id": "run-run-20261220073453-8ffb"
 }
