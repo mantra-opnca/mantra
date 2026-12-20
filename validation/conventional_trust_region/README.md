@@ -81,9 +81,9 @@ The wide box's fit is the same bytes at 1, 2 and 8 threads.
 <!-- threads:start -->
 | Threads | SHA-256 of the fit result (first 16) |
 |---:|---|
-| 1 | `26783d95e1c5b36b` |
-| 2 | `26783d95e1c5b36b` |
-| 8 | `26783d95e1c5b36b` |
+| 1 | `110eb30c5ee623d3` |
+| 2 | `110eb30c5ee623d3` |
+| 8 | `110eb30c5ee623d3` |
 <!-- threads:end -->
 
 ## Not covered here

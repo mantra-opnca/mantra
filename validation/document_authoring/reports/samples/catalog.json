@@ -299,8 +299,8 @@
           "argument": "protocol"
         }
       ],
-      "fields": 53,
-      "described_fields": 35
+      "fields": 57,
+      "described_fields": 39
     },
     {
       "key": "qsp-measurements",
@@ -799,8 +799,8 @@
           "argument": "output_trace_request"
         }
       ],
-      "fields": 114,
-      "described_fields": 57
+      "fields": 116,
+      "described_fields": 58
     },
     {
       "key": "decision-request",
@@ -953,8 +953,8 @@
           "argument": "request"
         }
       ],
-      "fields": 464,
-      "described_fields": 362
+      "fields": 466,
+      "described_fields": 363
     },
     {
       "key": "experimental-design-request",
@@ -1319,8 +1319,8 @@
           "argument": "request"
         }
       ],
-      "fields": 2001,
-      "described_fields": 1104
+      "fields": 2025,
+      "described_fields": 1119
     },
     {
       "key": "covariate-screening-request",
@@ -1811,8 +1811,8 @@
           "argument": "request"
         }
       ],
-      "fields": 1128,
-      "described_fields": 541
+      "fields": 1152,
+      "described_fields": 556
     },
     {
       "key": "step-analysis",
@@ -1869,7 +1869,7 @@
     {
       "keyword": "$ref",
       "supported": true,
-      "nodes": 3046,
+      "nodes": 3063,
       "entries": 63
     },
     {
@@ -1881,19 +1881,19 @@
     {
       "keyword": "additionalProperties",
       "supported": true,
-      "nodes": 2618,
+      "nodes": 2637,
       "entries": 65
     },
     {
       "keyword": "anyOf",
       "supported": true,
-      "nodes": 729,
+      "nodes": 731,
       "entries": 46
     },
     {
       "keyword": "const",
       "supported": true,
-      "nodes": 2871,
+      "nodes": 2888,
       "entries": 63
     },
     {
@@ -1905,7 +1905,7 @@
     {
       "keyword": "description",
       "supported": true,
-      "nodes": 6890,
+      "nodes": 6921,
       "entries": 65
     },
     {
@@ -1917,13 +1917,13 @@
     {
       "keyword": "format",
       "supported": true,
-      "nodes": 2241,
+      "nodes": 2246,
       "entries": 59
     },
     {
       "keyword": "format:double",
       "supported": true,
-      "nodes": 1611,
+      "nodes": 1616,
       "entries": 57
     },
     {
@@ -1959,7 +1959,7 @@
     {
       "keyword": "items",
       "supported": true,
-      "nodes": 848,
+      "nodes": 850,
       "entries": 60
     },
     {
@@ -1989,19 +1989,19 @@
     {
       "keyword": "oneOf",
       "supported": true,
-      "nodes": 775,
+      "nodes": 780,
       "entries": 58
     },
     {
       "keyword": "properties",
       "supported": true,
-      "nodes": 2929,
+      "nodes": 2947,
       "entries": 65
     },
     {
       "keyword": "required",
       "supported": true,
-      "nodes": 2816,
+      "nodes": 2834,
       "entries": 65
     },
     {
@@ -2013,7 +2013,7 @@
     {
       "keyword": "type",
       "supported": true,
-      "nodes": 11504,
+      "nodes": 11560,
       "entries": 65
     },
     {

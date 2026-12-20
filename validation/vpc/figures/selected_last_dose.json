@@ -1320,7 +1320,7 @@
     "sources": [
       {
         "kind": "vpc_summary",
-        "digest": "sha256:c0dfaf08349fa5f8e83d425e0a7736a6ba4126e8da5b8e9a0a4a0035c95a5c0e"
+        "digest": "sha256:a0be739b610bf74264e0f7818f085aa9303547d13fe358d830df441a10d1667d"
       }
     ]
   }

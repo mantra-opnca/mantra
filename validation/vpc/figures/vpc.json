@@ -2675,7 +2675,7 @@
     "sources": [
       {
         "kind": "vpc_summary",
-        "digest": "sha256:365e21d7326ca7c5b35bb45e29a9363a76d2b59cac4a9ffab34236cec3b4945d"
+        "digest": "sha256:6d3ef6fada96f0cd4557b25eded15cc7ecf38af0b4651a30efbef17147911160"
       }
     ]
   }

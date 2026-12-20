@@ -3,8 +3,8 @@
  "maturity": "research",
  "objective_name": "LaplaceContinuous",
  "label": "exploratory",
- "proposal_digest": "sha256:0c3342143dad4d43005e4700bf64147f3633d73549e8934271c7c19e85758946",
- "teacher_fit_digest": "sha256:134dbc905aac71d1478d5c5a6e0d5b56caed98a6e19754ddd104ae92169788a7",
+ "proposal_digest": "sha256:21177bbc0090b96dd8d35d10f14e4b00e1127c3437b7019512076951e5832604",
+ "teacher_fit_digest": "sha256:947899b6551f8a824f1c7ff8fd5756d65d35d8d33a604d3f3004e9a776cd43e5",
  "subjects": 24,
  "request": {
   "schema_version": "mantra.effect-refit-request/v1alpha1",

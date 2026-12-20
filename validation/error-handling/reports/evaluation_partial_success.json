@@ -262,7 +262,7 @@
       "subject": "subject-2",
       "stage": "conditional_mode_search",
       "error_kind": "prediction_failed",
-      "message": "numerical failure: lognormal observations and predictions must be positive",
+      "message": "numerical failure: lognormal prediction must be positive",
       "partial_state": {
         "iteration": 1,
         "eta": [

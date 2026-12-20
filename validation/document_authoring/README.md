@@ -365,7 +365,7 @@ The matrix comes from `mantra document schemas --format json`.
 <!-- coverage-summary:end -->
 
 <!-- descriptions:start -->
-Of the 70 contracts built here, 17 describe every field. Over all 225 contracts, 23302 of 41949 fields carry a description.
+Of the 70 contracts built here, 17 describe every field. Over all 225 contracts, 23443 of 42177 fields carry a description.
 <!-- descriptions:end -->
 
 The contracts that are inputs. "Owner layers" lists the checks the contract's owner adds after
@@ -382,7 +382,7 @@ The `execution` layer is never run here; only the consumer runs.
 <!-- coverage-authorable:start -->
 | Contract | Role | Built | Owner layers | Context | Read by | Described fields |
 |---|---|---|---|---|---|---:|
-| `model-package` | both | by `mantra model` | typed, owner_reader | none | `* --model`; `* --model-a`; `* --model-b`; `frem construct --package`; `benchmark-fit --start-package`; `postre decide --exported-model` | 707 of 1288 |
+| `model-package` | both | by `mantra model` | typed, owner_reader | none | `* --model`; `* --model-a`; `* --model-b`; `frem construct --package`; `benchmark-fit --start-package`; `postre decide --exported-model` | 715 of 1301 |
 | `model-composition` | input | generic | typed | none | `* --composition` | 243 of 324 |
 | `composition-stage` | input | generic | typed | none | `compose-stage --request` | 3 of 4 |
 | `events` | both | generic | typed, owner_reader, standalone | none | `* --events`; `vpc --reference-events`; `mie-be --scenario` | 73 of 114 |
@@ -393,7 +393,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `effect-refit-request` | input | generic | typed | none | `propose-effect refit --request` | 9 of 27 |
 | `population-description` | input | generic | typed | none | `* --population` | 20 of 39 |
 | `aggregation-request` | input | generic | typed | none | `aggregate check --request`; `aggregate moments --request`; `aggregate evaluate --request`; `aggregate fit --request`; `aggregate simulate --request` | 18 of 29 |
-| `qsp-protocol` | input | generic | typed | none | `qsp compile --protocol`; `qsp simulate --protocol`; `qsp fit --protocol`; `qsp profile --protocol` | 35 of 53 |
+| `qsp-protocol` | input | generic | typed | none | `qsp compile --protocol`; `qsp simulate --protocol`; `qsp fit --protocol`; `qsp profile --protocol` | 39 of 57 |
 | `qsp-measurements` | input | generic | typed | none | `qsp compile --measurements`; `qsp simulate --measurements`; `qsp fit --measurements`; `qsp profile --measurements` | 27 of 37 |
 | `qsp-calibration-request` | input | generic | typed | none | `qsp compile --request`; `qsp simulate --request`; `qsp fit --request`; `qsp profile --request` | 99 of 160 |
 | `model-discrimination-request` | input | generic | typed | none | `discriminate check --request`; `discriminate apply --request`; `discriminate study --request`; `discriminate mapped --request`; `discriminate parametric --request`; `discriminate geometry --request` | 153 of 280 |
@@ -409,14 +409,14 @@ The `execution` layer is never run here; only the consumer runs.
 | `geometry-request` | input | generic | typed | none | `geometry --request` | 21 of 43 |
 | `derived-metric-request` | input | generic | typed | none | `metrics --request` | 298 of 333 |
 | `simulation-draws` | input | generic | typed | none | `simulate --supplied-draws` | 1 of 9 |
-| `output-trace-request` | input | generic | typed | none | `outputs --request`; `fit --output-trace-request` | 57 of 114 |
+| `output-trace-request` | input | generic | typed | none | `outputs --request`; `fit --output-trace-request` | 58 of 116 |
 | `decision-request` | input | generic | typed | none | `design --request` | 428 of 514 |
 | `surface-exploration-request` | input | generic | typed | none | `explore --request`; `qsp profile --exploration` | 350 of 433 |
 | `unit-definitions` | input | generic | typed | none | `* --unit-definitions` | 13 of 16 |
 | `population-prior` | both | generic | typed, context | model | `fit --population-prior`; `prior check --request`; `prior predictive --request`; `prior policy --base` | 90 of 171 |
 | `prior-policy` | input | generic | typed | none | `prior policy --request` | 73 of 138 |
 | `global-search-request` | input | generic | typed | none | `fit --search-request` | 72 of 116 |
-| `local-sensitivity-request` | input | generic | typed | none | `explore-sensitivity --request` | 362 of 464 |
+| `local-sensitivity-request` | input | generic | typed | none | `explore-sensitivity --request` | 363 of 466 |
 | `experimental-design-request` | input | generic | typed | none | `design-sampling --request` | 568 of 782 |
 | `parameter-uncertainty-request` | input | generic | typed | none | `uncertainty --request`; `fit --uncertainty-request` | 4 of 24 |
 | `sir-request` | input | generic | typed | none | `sir --request` | 19 of 43 |
@@ -430,7 +430,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `segmentation-request` | input | generic | typed | none | `* --segmentation-request` | 13 of 18 |
 | `ordered-time-request` | input | generic | typed | none | `inspect-segmentation --ordered-time` | 2 of 2 |
 | `imm-request` | input | generic | typed | none | `imm --imm-request` | 6 of 8 |
-| `screening-request` | input | generic | typed | none | `screen-models --request` | 1104 of 2001 |
+| `screening-request` | input | generic | typed | none | `screen-models --request` | 1119 of 2025 |
 | `covariate-screening-request` | input | generic | typed | none | `screen-covariates --request` | 61 of 87 |
 | `covariate-search-request` | input | generic | typed | none | `search-covariates --request` | 84 of 122 |
 | `frem-construction-request` | input | generic | typed | none | `frem construct --request` | 18 of 21 |
@@ -450,7 +450,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `nca-check-request` | input | generic | typed | none | `nca-check --request` | 31 of 37 |
 | `fit-pipeline-request` | input | generic | typed | none | `fit-pipeline --request` | 18 of 23 |
 | `fit-stage-request` | input | generic | typed | none | `fit --stage-request` | 7 of 11 |
-| `tuning-request` | input | generic | typed | none | `project tune --request` | 541 of 1128 |
+| `tuning-request` | input | generic | typed | none | `project tune --request` | 556 of 1152 |
 | `step-analysis` | input | generic | typed | none | none | 4 of 4 |
 | `ui-agent-response` | input | generic | typed | none | none | 5 of 6 |
 <!-- coverage-authorable:end -->
@@ -467,10 +467,10 @@ The `execution` layer is never run here; only the consumer runs.
 | `identifiability-report` | output | a command writes it | typed | 83 of 269 |
 | `effect-samples` | output | a command writes it | typed | 42 of 77 |
 | `effect-proposal` | output | a command writes it | typed | 196 of 470 |
-| `effect-refit-report` | output | a command writes it | typed | 516 of 1139 |
-| `qsp-compilation` | output | a command writes it | typed | 18 of 37 |
-| `qsp-trajectories` | output | a command writes it | typed | 28 of 44 |
-| `qsp-fit-result` | output | a command writes it | typed | 101 of 172 |
+| `effect-refit-report` | output | a command writes it | typed | 531 of 1163 |
+| `qsp-compilation` | output | a command writes it | typed | 19 of 38 |
+| `qsp-trajectories` | output | a command writes it | typed | 36 of 59 |
+| `qsp-fit-result` | output | a command writes it | typed | 110 of 188 |
 | `qsp-profile-result` | output | a command writes it | typed | 24 of 54 |
 | `model-discrimination-report` | output | a command writes it | typed | 98 of 243 |
 | `model-discrimination-mapped-report` | output | a command writes it | typed | 48 of 96 |
@@ -506,7 +506,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `laplace-adequacy-report` | output | a command writes it | typed | 31 of 94 |
 | `derived-metric-report` | output | a command writes it | typed | 422 of 566 |
 | `model-event-trace` | output | a command writes it | typed | 29 of 70 |
-| `output-trace-report` | output | a command writes it | typed | 81 of 184 |
+| `output-trace-report` | output | a command writes it | typed | 82 of 186 |
 | `decision-report` | output | a command writes it | typed | 512 of 739 |
 | `decision-sensitivity-report` | output | a command writes it | typed | 12 of 28 |
 | `surface-exploration-report` | output | a command writes it | typed | 68 of 200 |
@@ -518,7 +518,7 @@ The `execution` layer is never run here; only the consumer runs.
 | `global-search-candidate` | stream_row | a line of a stream a command writes | typed | 26 of 34 |
 | `global-search-stream` | stream_header | a line of a stream a command writes | typed | 2 of 6 |
 | `local-sensitivity-report` | output | a command writes it | typed | 18 of 54 |
-| `output-trace-sensitivity-report` | output | a command writes it | typed | 66 of 151 |
+| `output-trace-sensitivity-report` | output | a command writes it | typed | 67 of 153 |
 | `experimental-design-report` | output | a command writes it | typed | 691 of 1231 |
 | `design-comparison-certificate` | output | a command writes it | typed | 21 of 50 |
 | `simulation-report` | output | a command writes it | typed | 39 of 93 |
@@ -532,13 +532,13 @@ The `execution` layer is never run here; only the consumer runs.
 | `segmentation-report` | output | a command writes it | typed | 26 of 59 |
 | `ordered-time-report` | output | a command writes it | typed | 16 of 33 |
 | `imm-report` | output | a command writes it | typed | 15 of 31 |
-| `diagnostics-report` | output | a command writes it | typed | 117 of 316 |
+| `diagnostics-report` | output | a command writes it | typed | 118 of 317 |
 | `state-decoding-report` | output | a command writes it | typed | 20 of 52 |
 | `mixture-classification-report` | output | a command writes it | typed | 5 of 8 |
 | `run-bundle-manifest` | output | a command writes it | typed | 16 of 47 |
 | `project` | record | a command keeps it | typed | 4 of 7 |
 | `project-refs` | record | a command keeps it | typed | 2 of 5 |
-| `model-revision` | record | a command keeps it | typed | 541 of 1141 |
+| `model-revision` | record | a command keeps it | typed | 556 of 1165 |
 | `data-artifact` | record | a command keeps it | typed | 9 of 20 |
 | `data-view` | record | a command keeps it | typed | 13 of 29 |
 | `analysis` | record | a command keeps it | typed | 10 of 18 |
@@ -561,8 +561,8 @@ The `execution` layer is never run here; only the consumer runs.
 | `frem-prediction-report` | output | a command writes it | typed | 18 of 37 |
 | `frem-simulation-report` | output | a command writes it | typed | 46 of 111 |
 | `covariate-screening-report` | output | a command writes it | typed | 221 of 384 |
-| `screening-report` | output | a command writes it | typed | 1282 of 2965 |
-| `screening-candidate-graph` | output | a command writes it | typed | 750 of 1409 |
+| `screening-report` | output | a command writes it | typed | 1297 of 2989 |
+| `screening-candidate-graph` | output | a command writes it | typed | 765 of 1433 |
 | `project-archive` | record | a command keeps it | typed | 23 of 36 |
 | `data-correction` | record | a command keeps it | typed | 9 of 9 |
 | `staleness-report` | output | a command writes it | typed | 22 of 39 |
@@ -590,11 +590,11 @@ The `execution` layer is never run here; only the consumer runs.
 | `composite-score-report` | output | a command writes it | typed | 14 of 29 |
 | `derived-metric-vpc-summary` | output | a command writes it | typed | 462 of 598 |
 | `nca-check-summary` | output | a command writes it | typed | 56 of 102 |
-| `fit-pipeline-result` | output | a command writes it | typed | 1651 of 3011 |
+| `fit-pipeline-result` | output | a command writes it | typed | 1659 of 3024 |
 | `tuning-plan` | output | a command writes it | typed | 28 of 58 |
 | `tuning-inventory` | output | a command writes it | typed | 33 of 63 |
 | `tuning-report` | output | a command writes it | typed | 33 of 56 |
-| `stage-result` | output | a command writes it | typed | 1624 of 2960 |
+| `stage-result` | output | a command writes it | typed | 1632 of 2973 |
 | `first-order-evaluation` | output | a command writes it | typed | 25 of 87 |
 | `objective-decomposition-report` | output | a command writes it | typed | 89 of 191 |
 | `model-map` | output | a command writes it | typed | 30 of 46 |
@@ -626,16 +626,16 @@ keyword would make its contract `refused`, with the keyword and its pointer name
 |---|---|---:|---:|
 | `$defs` | yes | 220 | 220 |
 | `$id` | yes | 225 | 225 |
-| `$ref` | yes | 11317 | 220 |
+| `$ref` | yes | 11393 | 220 |
 | `$schema` | yes | 225 | 225 |
-| `additionalProperties` | yes | 9286 | 219 |
-| `anyOf` | yes | 2411 | 153 |
-| `const` | yes | 9167 | 222 |
+| `additionalProperties` | yes | 9365 | 219 |
+| `anyOf` | yes | 2420 | 153 |
+| `const` | yes | 9230 | 222 |
 | `default` | yes | 1363 | 100 |
-| `description` | yes | 24266 | 225 |
+| `description` | yes | 24399 | 225 |
 | `enum` | yes | 952 | 153 |
-| `format` | yes | 9923 | 201 |
-| `format:double` | yes | 6479 | 169 |
+| `format` | yes | 9952 | 201 |
+| `format:double` | yes | 6508 | 169 |
 | `format:int32` | yes | 52 | 35 |
 | `format:int64` | yes | 2 | 2 |
 | `format:int8` | yes | 7 | 4 |
@@ -644,18 +644,18 @@ keyword would make its contract `refused`, with the keyword and its pointer name
 | `format:uint32` | yes | 150 | 43 |
 | `format:uint64` | yes | 514 | 106 |
 | `format:uint8` | yes | 11 | 8 |
-| `items` | yes | 4573 | 210 |
+| `items` | yes | 4586 | 210 |
 | `maxItems` | yes | 124 | 46 |
 | `maximum` | yes | 22 | 12 |
 | `minItems` | yes | 124 | 46 |
 | `minimum` | yes | 3390 | 186 |
-| `oneOf` | yes | 2350 | 192 |
+| `oneOf` | yes | 2371 | 192 |
 | `patternProperties` | yes | 9 | 5 |
 | `prefixItems` | yes | 49 | 19 |
-| `properties` | yes | 10007 | 225 |
-| `required` | yes | 9704 | 225 |
+| `properties` | yes | 10080 | 225 |
+| `required` | yes | 9777 | 225 |
 | `title` | yes | 254 | 225 |
-| `type` | yes | 46586 | 225 |
+| `type` | yes | 46821 | 225 |
 | `unevaluatedProperties` | yes | 2 | 2 |
 | `uniqueItems` | yes | 1 | 1 |
 <!-- vocabulary:end -->

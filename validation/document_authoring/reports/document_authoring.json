@@ -1530,8 +1530,8 @@
           "benchmark-fit --start-package",
           "postre decide --exported-model"
         ],
-        "fields": 1288,
-        "described_fields": 707
+        "fields": 1301,
+        "described_fields": 715
       },
       {
         "key": "progress-event",
@@ -1764,8 +1764,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 1139,
-        "described_fields": 516
+        "fields": 1163,
+        "described_fields": 531
       },
       {
         "key": "population-description",
@@ -1816,8 +1816,8 @@
           "qsp fit --protocol",
           "qsp profile --protocol"
         ],
-        "fields": 53,
-        "described_fields": 35
+        "fields": 57,
+        "described_fields": 39
       },
       {
         "key": "qsp-measurements",
@@ -1865,8 +1865,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 37,
-        "described_fields": 18
+        "fields": 38,
+        "described_fields": 19
       },
       {
         "key": "qsp-trajectories",
@@ -1878,8 +1878,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 44,
-        "described_fields": 28
+        "fields": 59,
+        "described_fields": 36
       },
       {
         "key": "qsp-fit-result",
@@ -1891,8 +1891,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 172,
-        "described_fields": 101
+        "fields": 188,
+        "described_fields": 110
       },
       {
         "key": "qsp-profile-result",
@@ -2571,8 +2571,8 @@
           "outputs --request",
           "fit --output-trace-request"
         ],
-        "fields": 114,
-        "described_fields": 57
+        "fields": 116,
+        "described_fields": 58
       },
       {
         "key": "output-trace-report",
@@ -2584,8 +2584,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 184,
-        "described_fields": 81
+        "fields": 186,
+        "described_fields": 82
       },
       {
         "key": "decision-request",
@@ -2826,8 +2826,8 @@
         "consumers": [
           "explore-sensitivity --request"
         ],
-        "fields": 464,
-        "described_fields": 362
+        "fields": 466,
+        "described_fields": 363
       },
       {
         "key": "local-sensitivity-report",
@@ -2852,8 +2852,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 151,
-        "described_fields": 66
+        "fields": 153,
+        "described_fields": 67
       },
       {
         "key": "experimental-design-request",
@@ -3235,8 +3235,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 316,
-        "described_fields": 117
+        "fields": 317,
+        "described_fields": 118
       },
       {
         "key": "state-decoding-report",
@@ -3313,8 +3313,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 1141,
-        "described_fields": 541
+        "fields": 1165,
+        "described_fields": 556
       },
       {
         "key": "data-artifact",
@@ -3549,8 +3549,8 @@
         "consumers": [
           "screen-models --request"
         ],
-        "fields": 2001,
-        "described_fields": 1104
+        "fields": 2025,
+        "described_fields": 1119
       },
       {
         "key": "covariate-screening-request",
@@ -3715,8 +3715,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 2965,
-        "described_fields": 1282
+        "fields": 2989,
+        "described_fields": 1297
       },
       {
         "key": "screening-candidate-graph",
@@ -3728,8 +3728,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 1409,
-        "described_fields": 750
+        "fields": 1433,
+        "described_fields": 765
       },
       {
         "key": "project-archive",
@@ -4311,8 +4311,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 3011,
-        "described_fields": 1651
+        "fields": 3024,
+        "described_fields": 1659
       },
       {
         "key": "fit-stage-request",
@@ -4341,8 +4341,8 @@
         "consumers": [
           "project tune --request"
         ],
-        "fields": 1128,
-        "described_fields": 541
+        "fields": 1152,
+        "described_fields": 556
       },
       {
         "key": "tuning-plan",
@@ -4393,8 +4393,8 @@
         ],
         "context": [],
         "consumers": [],
-        "fields": 2960,
-        "described_fields": 1624
+        "fields": 2973,
+        "described_fields": 1632
       },
       {
         "key": "first-order-evaluation",
@@ -4707,7 +4707,7 @@
       {
         "keyword": "$ref",
         "supported": true,
-        "nodes": 11317,
+        "nodes": 11393,
         "entries": 220
       },
       {
@@ -4719,19 +4719,19 @@
       {
         "keyword": "additionalProperties",
         "supported": true,
-        "nodes": 9286,
+        "nodes": 9365,
         "entries": 219
       },
       {
         "keyword": "anyOf",
         "supported": true,
-        "nodes": 2411,
+        "nodes": 2420,
         "entries": 153
       },
       {
         "keyword": "const",
         "supported": true,
-        "nodes": 9167,
+        "nodes": 9230,
         "entries": 222
       },
       {
@@ -4743,7 +4743,7 @@
       {
         "keyword": "description",
         "supported": true,
-        "nodes": 24266,
+        "nodes": 24399,
         "entries": 225
       },
       {
@@ -4755,13 +4755,13 @@
       {
         "keyword": "format",
         "supported": true,
-        "nodes": 9923,
+        "nodes": 9952,
         "entries": 201
       },
       {
         "keyword": "format:double",
         "supported": true,
-        "nodes": 6479,
+        "nodes": 6508,
         "entries": 169
       },
       {
@@ -4815,7 +4815,7 @@
       {
         "keyword": "items",
         "supported": true,
-        "nodes": 4573,
+        "nodes": 4586,
         "entries": 210
       },
       {
@@ -4845,7 +4845,7 @@
       {
         "keyword": "oneOf",
         "supported": true,
-        "nodes": 2350,
+        "nodes": 2371,
         "entries": 192
       },
       {
@@ -4863,13 +4863,13 @@
       {
         "keyword": "properties",
         "supported": true,
-        "nodes": 10007,
+        "nodes": 10080,
         "entries": 225
       },
       {
         "keyword": "required",
         "supported": true,
-        "nodes": 9704,
+        "nodes": 9777,
         "entries": 225
       },
       {
@@ -4881,7 +4881,7 @@
       {
         "keyword": "type",
         "supported": true,
-        "nodes": 46586,
+        "nodes": 46821,
         "entries": 225
       },
       {

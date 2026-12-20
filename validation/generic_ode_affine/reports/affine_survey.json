@@ -147,6 +147,69 @@
       ]
     },
     {
+      "path": "fixtures/reactions/binding.model.json",
+      "model": "reaction-binding",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "L",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "R",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "C",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        }
+      ]
+    },
+    {
+      "path": "fixtures/reactions/ligand_receptor_signal.model.json",
+      "model": "qsp-ligand-receptor-signal-reactions",
+      "compartments": 4,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "L",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "R",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "C",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        }
+      ]
+    },
+    {
+      "path": "fixtures/reactions/reversible.model.json",
+      "model": "reaction-reversible",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 4,
+      "constant_terms": 0
+    },
+    {
       "path": "fixtures/two_compartment_iv_bolus.model.json",
       "model": "two-compartment-iv-bolus-generic-ode",
       "compartments": 2,

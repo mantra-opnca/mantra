@@ -124,22 +124,22 @@
     }
   ],
   "gradient_tolerance": 0.00001,
-  "head": "cdd0edeea7ef93f7a2f8be4237be39ec4879ab3a",
+  "head": "22dfbfe98683bedbef526e74878b5f8069421306",
   "issue": 413,
   "schema_version": "mantra.conventional-trust-region-population/v1alpha1",
   "thread_invariance": [
     {
-      "sha256": "26783d95e1c5b36b6761d2b50adc3c1c7ec1c638adc28401f53bcd24d6e9880e",
+      "sha256": "110eb30c5ee623d39967259ba6053e085c084bbe687ea6854014773bfaed725f",
       "threads": 1
     },
     {
-      "sha256": "26783d95e1c5b36b6761d2b50adc3c1c7ec1c638adc28401f53bcd24d6e9880e",
+      "sha256": "110eb30c5ee623d39967259ba6053e085c084bbe687ea6854014773bfaed725f",
       "threads": 2
     },
     {
-      "sha256": "26783d95e1c5b36b6761d2b50adc3c1c7ec1c638adc28401f53bcd24d6e9880e",
+      "sha256": "110eb30c5ee623d39967259ba6053e085c084bbe687ea6854014773bfaed725f",
       "threads": 8
     }
   ],
-  "working_tree_dirty": true
+  "working_tree_dirty": false
 }

@@ -55,17 +55,17 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 <!-- generated:affine-survey-summary:begin -->
 | verdict | packages |
 |:--|--:|
-| affine | 26 |
+| affine | 27 |
 | affine, with constant input | 42 |
-| not affine | 84 |
+| not affine | 86 |
 | does not compile | 3 |
-| **total** | 155 |
+| **total** | 158 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
 | reason (a package may have several) | packages |
 |:--|--:|
-| product of state-reading factors | 9 |
+| product of state-reading factors | 11 |
 | state in a denominator | 34 |
 | nonlinear operation on the state | 5 |
 | coefficient reads a smooth covariate | 10 |
@@ -92,6 +92,9 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `fixtures/hidden_markov_shared_chain_bivariate.model.json` | 1 | affine, with constant input | 0 rates, 2 constant terms |
 | `fixtures/neural_hybrid_ode.model.json` | 3 | not affine | `tanh` of the state in dCentral/dt |
 | `fixtures/one_compartment_iv_bolus_michaelis_menten.model.json` | 1 | not affine | state in a denominator in dCentral/dt |
+| `fixtures/reactions/binding.model.json` | 3 | not affine | product of state-reading factors in dL/dt; product of state-reading factors in dR/dt; product of state-reading factors in dC/dt |
+| `fixtures/reactions/ligand_receptor_signal.model.json` | 4 | not affine | product of state-reading factors in dL/dt; product of state-reading factors in dR/dt; product of state-reading factors in dC/dt |
+| `fixtures/reactions/reversible.model.json` | 2 | affine | 4 rates, 0 constant terms |
 | `fixtures/two_compartment_iv_bolus.model.json` | 2 | affine | 4 rates, 0 constant terms |
 | `fixtures/two_compartment_iv_bolus_correlated_etas.model.json` | 2 | affine | 4 rates, 0 constant terms |
 | `validation/calibration_ladder/fixtures/tier0_normal_intercept_initial.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |

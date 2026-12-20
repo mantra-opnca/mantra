@@ -40,7 +40,7 @@ It takes a few seconds and runs in `just validation` (`just observation-profiles
 | Project plotset's recorded figure against the command's | same layers and tables |
 | Default `--curve-source record` figure against the committed one | byte-identical |
 | Mismatches refused by name | 10 |
-| MANTRA revision | a working tree based at `df82214e07` with uncommitted changes to the code |
+| MANTRA revision | `22dfbfe986` |
 <!-- summary:end -->
 
 ## A sparse design and its sampled peak

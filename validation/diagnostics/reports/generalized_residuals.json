@@ -6,7 +6,7 @@
       "ks_rpit": 0.026988484410298663,
       "max_abs_dev_res_error": 6.538305595722715e-13,
       "max_abs_geodesic_error": 9.041089743533348e-8,
-      "max_abs_pit_bound_error": 6.661338147750939e-16,
+      "max_abs_pit_bound_error": 2.6645352591003757e-15,
       "midp_histogram": [
         0.051333333333333335,
         0.10266666666666667,
