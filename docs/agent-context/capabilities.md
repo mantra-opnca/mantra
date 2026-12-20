@@ -561,3 +561,27 @@ under it is unchanged bit for bit.
   every structure, a binding side, 1/2/8 threads), the QSP tests and the Fujita start-29 check,
   which reached fides's 380.41 only with `--generic-ode-sensitivity-error-control excluded`
   (#414).
+
+**Composite item scores** (issue #422, `docs/composite-scores.md`, `mantra score`): a
+`mantra.score-definition/v1alpha1` (`mantra_model::score_definition`) is an analysis artifact beside
+the model, never an endpoint and never in the model hash. It is a closed, typed DAG over item
+endpoints (category maps `identity`, `reverse` or `table`; nodes `sum`, `product`, `piecewise`,
+`constant`), with a declared support that compilation proves or refuses, a `same_time` assessment
+rule, and incompleteness `non_evaluable` by default or a named `prorate`. Every result names the
+score's id and `score_digest`.
+- **Scoring.** `mantra score` writes `mantra.composite-score-report/v1alpha1`: each assessment's
+  status and every item's record state. A simulation's realised scores come from the categories it
+  drew, with no new draw, so item streams are unchanged. A non-evaluable assessment is counted,
+  never dropped.
+- **The law.** `mantra_engine::composite_score`: an affine score's exact law by lattice
+  convolution; any other score by bounded joint enumeration, or a declared keyed Monte Carlo
+  estimate named `monte_carlo_score_law`; past the limit it is refused. The plug-in `g(E[s])` and
+  `1[E[T] >= c]` are never computed. Derivatives of the mean and tail are exact (forward AD of each
+  item's likelihood); a pathwise derivative of a realised score is not offered.
+  `ordered_logistic` declares its exact mean, so IPRED and PRED read its expectation.
+- **Readers.** A composite `target` in `mantra.derived-metric-request/v1alpha3` (older versions
+  refuse it); `scores` in `mantra.derived-metric-vpc-request/v1alpha2` (the drawn score, never an
+  expected band); a decision `MetricRef`, with `E[L(T)]` kept apart from `L(E[T])` and no
+  decision gradient. A responder probability is the exact law of the realised change.
+- **Evidence.** `mantra-reference`'s `composite_score.rs` (hand enumeration),
+  `validation/composite_scores/`, `examples/models/irt-adas-cog-reduced`.

@@ -103,6 +103,8 @@ Analysis requests and research capabilities:
 - **Group LASSO as a catalog optimizer** (#368, `docs/group-lasso.md`): `--optimizer group-lasso`;
   `FitResult::penalized()`, and every marginal-fit reader refuses it (`refuse_penalized`).
 - **Causal exposure-response** (#281, `docs/causal-er.md`, `mantra causal-er`).
+- **Composite item scores** (#422, `docs/composite-scores.md`, `mantra score`): a typed score DAG
+  over item endpoints; exact laws, never the plug-in `g(E[s])`; read by metrics, VPCs, decisions.
 - **Model-integrated-evidence bioequivalence** (#237, `docs/mie-bioequivalence.md`, `mantra mie-be`,
   `mantra design-mie-be`).
 - **Aggregate contributions** (#207, research, `docs/aggregate-integration.md`, `mantra aggregate`):
