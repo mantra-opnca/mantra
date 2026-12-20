@@ -6,9 +6,33 @@
     "state": "declared"
    },
    "id": "CRCL",
-   "read_by": [
-    "CL_i"
-   ]
+   "imputation": "step_forward",
+   "readers": {
+    "complete": true,
+    "readers": [
+     {
+      "at": "expression",
+      "consumer": "individual CL_i",
+      "relation": "equation",
+      "section": "individual_parameters"
+     },
+     {
+      "at": "clearance",
+      "consumer": "component PK",
+      "relation": "slot",
+      "section": "components",
+      "via": [
+       "CL_i"
+      ]
+     },
+     {
+      "at": "covariate",
+      "consumer": "input CRCL_IN",
+      "relation": "input_port",
+      "section": "interface"
+     }
+    ]
+   }
   }
  ],
  "data.covariate_check": {

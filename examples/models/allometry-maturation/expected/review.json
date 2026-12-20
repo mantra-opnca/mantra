@@ -6,9 +6,67 @@
     "state": "declared"
    },
    "id": "PMA",
-   "read_by": [
-    "MF"
-   ]
+   "readers": {
+    "complete": true,
+    "readers": [
+     {
+      "at": "expression",
+      "consumer": "individual MF",
+      "relation": "equation",
+      "section": "individual_parameters"
+     },
+     {
+      "at": "expression",
+      "consumer": "individual CL_i",
+      "relation": "equation",
+      "section": "individual_parameters",
+      "via": [
+       "MF"
+      ]
+     },
+     {
+      "at": "central_clearance",
+      "consumer": "component PK",
+      "relation": "slot",
+      "section": "components",
+      "via": [
+       "MF",
+       "CL_i"
+      ]
+     },
+     {
+      "at": "expression",
+      "consumer": "individual MF",
+      "relation": "equation",
+      "section": "individual_parameters"
+     },
+     {
+      "at": "expression",
+      "consumer": "individual CL_i",
+      "relation": "equation",
+      "section": "individual_parameters",
+      "via": [
+       "MF"
+      ]
+     },
+     {
+      "at": "central_clearance",
+      "consumer": "component PK",
+      "relation": "slot",
+      "section": "components",
+      "via": [
+       "MF",
+       "CL_i"
+      ]
+     },
+     {
+      "at": "covariate",
+      "consumer": "input PMA_IN",
+      "relation": "input_port",
+      "section": "interface"
+     }
+    ]
+   }
   },
   {
    "binding": {
@@ -16,10 +74,105 @@
     "state": "declared"
    },
    "id": "WT",
-   "read_by": [
-    "FSIZE_CL",
-    "FSIZE_V"
-   ]
+   "readers": {
+    "complete": true,
+    "readers": [
+     {
+      "at": "expression",
+      "consumer": "individual FSIZE_CL",
+      "relation": "equation",
+      "section": "individual_parameters"
+     },
+     {
+      "at": "expression",
+      "consumer": "individual CL_i",
+      "relation": "equation",
+      "section": "individual_parameters",
+      "via": [
+       "FSIZE_CL"
+      ]
+     },
+     {
+      "at": "central_clearance",
+      "consumer": "component PK",
+      "relation": "slot",
+      "section": "components",
+      "via": [
+       "FSIZE_CL",
+       "CL_i"
+      ]
+     },
+     {
+      "at": "expression",
+      "consumer": "individual Q_i",
+      "relation": "equation",
+      "section": "individual_parameters",
+      "via": [
+       "FSIZE_CL"
+      ]
+     },
+     {
+      "at": "peripherals[0].clearance",
+      "consumer": "component PK",
+      "relation": "slot",
+      "section": "components",
+      "via": [
+       "FSIZE_CL",
+       "Q_i"
+      ]
+     },
+     {
+      "at": "expression",
+      "consumer": "individual FSIZE_V",
+      "relation": "equation",
+      "section": "individual_parameters"
+     },
+     {
+      "at": "expression",
+      "consumer": "individual V1_i",
+      "relation": "equation",
+      "section": "individual_parameters",
+      "via": [
+       "FSIZE_V"
+      ]
+     },
+     {
+      "at": "central_volume",
+      "consumer": "component PK",
+      "relation": "slot",
+      "section": "components",
+      "via": [
+       "FSIZE_V",
+       "V1_i"
+      ]
+     },
+     {
+      "at": "expression",
+      "consumer": "individual V2_i",
+      "relation": "equation",
+      "section": "individual_parameters",
+      "via": [
+       "FSIZE_V"
+      ]
+     },
+     {
+      "at": "peripherals[0].volume",
+      "consumer": "component PK",
+      "relation": "slot",
+      "section": "components",
+      "via": [
+       "FSIZE_V",
+       "V2_i"
+      ]
+     },
+     {
+      "at": "covariate",
+      "consumer": "input WT_IN",
+      "relation": "input_port",
+      "section": "interface"
+     }
+    ]
+   }
   }
  ],
  "data.covariate_check": {

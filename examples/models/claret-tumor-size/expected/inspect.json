@@ -18,6 +18,13 @@
       }
      ]
     },
+    "affine_split": {
+     "constant_terms": 0,
+     "nonzero_rates": 1,
+     "upstream": [
+      "R"
+     ]
+    },
     "authored_kind": "generic_ode",
     "executes_on": "integrator",
     "id": "TSD",
