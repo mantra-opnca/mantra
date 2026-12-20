@@ -241,6 +241,9 @@ pub fn goodness_of_fit(
     if !series.is_empty() {
         figure.push_series(series);
         figure.push_reference("identity", ReferenceLine::Identity);
+        figure
+            .notes
+            .push("line: observation = prediction (identity)".to_string());
     }
     if endpoints.len() > 1 {
         figure.facet = Some(mantra_plot_spec::Facet::Wrap {
