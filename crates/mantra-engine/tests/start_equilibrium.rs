@@ -70,6 +70,7 @@ fn record(
 
 fn newton(method: RootMethod) -> StartEquilibration {
     StartEquilibration {
+        assignment: None,
         method,
         residual_tolerance: 1e-10,
         absolute_floor: 1e-12,
@@ -351,5 +352,88 @@ fn the_certificate_reads_the_conserved_rows_and_a_stable_free_spectrum() {
     assert!(
         (spectrum[0].0 - rate).abs() <= 1e-9 * rate.abs() && spectrum[0].1 == 0.0,
         "{spectrum:?} against {rate}"
+    );
+}
+
+/// A declared state assignment applied before the root is found (PEtab's pre-equilibration setting
+/// a species): `boost` sets the free ligand to `L1 V`, so the equilibrium holds the total
+/// `L1 + c`, not `L0 + c`. Its value and its derivative in `L1` are the closed form's with `L1` in
+/// place of `L0`, nothing moves with `L0`, and the certificate's solve starts from the same state.
+#[test]
+fn an_assignment_before_the_root_moves_the_conserved_total() {
+    let l1 = 6.0;
+    let mut document = document();
+    let model = &mut document["scientific_model"];
+    model["parameters"].as_array_mut().unwrap().push(serde_json::json!({
+        "id": "L1", "value": l1, "unit": {"symbol": "nmol/L"}, "domain": "positive",
+        "role": "structural"}));
+    model["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "id": "L1_i", "unit": {"symbol": "nmol"},
+            "expression": {"op": "multiply", "args": [
+                {"op": "fixed", "id": "L1"}, {"op": "fixed", "id": "V"}]}}));
+    model["components"][0]["assignments"] = serde_json::json!([
+        {"id": "boost", "values": {"L": {"source": "individual", "id": "L1_i"}}}]);
+    let plan = compile_document(&document).unwrap();
+    let mut request = newton(RootMethod::Newton);
+    request.assignment = Some("boost".into());
+    let population = compile_events(&records(Some(request.clone()))).unwrap();
+    let subject = &population.subjects[0];
+
+    // The closed form with the ligand total L1.
+    let mut boosted = document.clone();
+    boosted["scientific_model"]["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|p| p["id"] == "L0")
+        .unwrap()["value"] = l1.into();
+    let (c, gradient) = closed_form(&boosted);
+    let ids: Vec<String> = plan
+        .fixed_parameter_ids
+        .iter()
+        .map(|id| id.0.clone())
+        .collect();
+    let at = |id: &str| ids.iter().position(|candidate| candidate == id).unwrap();
+    let first =
+        simulate_subject_with_sensitivities(&plan, subject, &[], GenericOdeSolverPolicy::default())
+            .unwrap();
+    assert!(
+        (first[0].prediction.prediction - c).abs() <= 1e-10 * c,
+        "{} against {c}",
+        first[0].prediction.prediction
+    );
+    for (id, want) in &gradient {
+        let id = if *id == "L0" { "L1" } else { id };
+        let actual = first[0].fixed_log_derivatives[at(id)];
+        assert!(
+            (actual - want).abs() <= 1e-10 * (1.0 + want.abs()),
+            "d/dlog {id}: {actual} against {want}"
+        );
+    }
+    assert_eq!(first[0].fixed_log_derivatives[at("L0")], 0.0);
+
+    // The certificate's solve, from the same assigned start.
+    let fixed = plan
+        .model
+        .parameters
+        .iter()
+        .map(|p| (p.id.clone(), p.value))
+        .collect();
+    let equilibrium = plan
+        .equilibrium_at(&fixed, &Default::default(), 0.0, &request)
+        .unwrap();
+    let complex = equilibrium
+        .states
+        .iter()
+        .position(|s| s.0 == "C")
+        .unwrap();
+    let volume = parameter(&document, "V");
+    assert!(
+        (equilibrium.root[complex] / volume - c).abs() <= 1e-10 * c,
+        "{:?}",
+        equilibrium.root
     );
 }

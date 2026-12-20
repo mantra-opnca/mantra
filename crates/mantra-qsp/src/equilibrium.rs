@@ -356,6 +356,7 @@ fn root_certificate(
         absolute_floor: equilibration.absolute_floor,
         max_iterations: equilibration.max_iterations.unwrap_or(1),
         covariates: Default::default(),
+        assignment: equilibration.assignment.clone(),
     };
     if let Some(pre) = &equilibration.pre_condition {
         let condition = protocol

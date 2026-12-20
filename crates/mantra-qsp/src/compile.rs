@@ -411,28 +411,41 @@ fn check_covariates(plan: &ExecutableModelPlan, protocol: &QspProtocol) -> Resul
     Ok(())
 }
 
-/// Every state assignment an intervention names is one the model declares (issue #329, slice 3):
+/// Every state assignment an intervention or an equilibration names is one the model declares
+/// (issue #329, slice 3):
 /// a static mismatch between the protocol and the model, refused before anything runs.
 fn check_assignments(plan: &ExecutableModelPlan, protocol: &QspProtocol) -> Result<()> {
     for experiment in &protocol.experiments {
-        for intervention in &experiment.interventions {
-            if let Action::Reset {
-                assignment: Some(id),
-                ..
-            } = &intervention.action
-            {
-                if plan.assignment(id).is_err() {
-                    return Err(MantraError::Validation(format!(
-                        "experiment {} resets to state assignment {id:?}, which the model does \
-                         not declare (declared: {})",
-                        experiment.id,
-                        plan.assignments
-                            .iter()
-                            .map(|assignment| assignment.id.0.as_str())
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    )));
-                }
+        let equilibration = match &experiment.initial_state {
+            InitialStatePolicy::Equilibrated(e) => e.assignment.as_deref(),
+            InitialStatePolicy::Declared => None,
+        };
+        let resets = experiment
+            .interventions
+            .iter()
+            .filter_map(|intervention| match &intervention.action {
+                Action::Reset {
+                    assignment: Some(id),
+                    ..
+                } => Some(("resets to", id.as_str())),
+                _ => None,
+            });
+        for (what, id) in equilibration
+            .map(|id| ("equilibrates from", id))
+            .into_iter()
+            .chain(resets)
+        {
+            if plan.assignment(id).is_err() {
+                return Err(MantraError::Validation(format!(
+                    "experiment {} {what} state assignment {id:?}, which the model does not \
+                     declare (declared: {})",
+                    experiment.id,
+                    plan.assignments
+                        .iter()
+                        .map(|assignment| assignment.id.0.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )));
             }
         }
     }
@@ -677,6 +690,9 @@ fn root_equilibration(experiment: &Experiment, protocol: &QspProtocol) -> Result
     });
     if !covariates.is_empty() {
         block["covariates"] = Value::Object(covariates);
+    }
+    if let Some(assignment) = &e.assignment {
+        block["assignment"] = json!(assignment);
     }
     Ok(Some(block))
 }

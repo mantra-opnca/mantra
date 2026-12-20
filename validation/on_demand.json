@@ -1261,6 +1261,10 @@
    "class": "record",
    "external": "network access to github.com for the pinned SBML Test Suite release archive (never committed)"
   },
+  "petab-test-suite": {
+   "class": "record",
+   "external": "network access to github.com for the pinned PEtab test suite commit archive (never committed)"
+  },
   "goodness-of-fit-figures": {
    "class": "record"
   },

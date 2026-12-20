@@ -832,6 +832,13 @@
           "format": "double",
           "type": "number"
         },
+        "assignment": {
+          "description": "A declared state assignment of the model applied to the declared initial state before the\nroot is found, evaluated under the same conditions (PEtab's pre-equilibration setting a\nspecies): the equilibrium is the one reached from that state, which decides the conserved\ntotals.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "covariates": {
           "additionalProperties": {
             "format": "double",

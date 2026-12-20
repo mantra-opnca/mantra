@@ -181,6 +181,13 @@ solves it where every evaluator reads the subject's initial state (`mantra-model
   the root is found under, `x0` included; the experiment's own condition applies from its state
   start on. A pre-condition with a categorical level is refused; a pre-condition covariate the
   model does not read at subject level is refused by name.
+- **An assignment** names a state assignment the model declares (`docs/model-ir.md`, "State
+  assignments"), applied to the declared initial state before the root is found and under the same
+  conditions (PEtab's pre-equilibration setting a species): `x0` is then the declared state with
+  the assignment's states replaced, so the conserved totals are the ones it leaves, and their
+  derivatives come through the assignment's values. An undeclared assignment is refused before
+  anything runs; `integrate` takes none (a run that starts from an assigned state is a reset at its
+  start).
 - **A reset** after the start restores the model's declared state, never the equilibrium: the
   equilibrium belongs to the state start.
 
@@ -194,7 +201,7 @@ nonphysical root is said on stderr. Whether the root is the only one is not chec
 (`multiplicity: not_checked`).
 
 Refused by name: a non-positive or non-finite `duration`, `residual_tolerance` or `absolute_floor`;
-a `duration` on a root method, `max_iterations` or `pre_condition` on `integrate` (a subject's
+a `duration` on a root method, `max_iterations`, `pre_condition` or `assignment` on `integrate` (a subject's
 condition is one set of covariate values, so a pre-condition is solved by a root method), and a
 `pre_condition` the protocol does not declare; an equilibrated experiment on a model whose dynamics
 read the event time (a non-autonomous system has no equilibrium); a measurement inside an
@@ -207,7 +214,8 @@ a dose acting on the settled state, a run too short to settle reported failing, 
 to the same closed form with a stable one-eigenvalue free spectrum, a pre-condition doubling the
 ligand total, and each refusal; `crates/mantra-engine/tests/start_equilibrium.rs` holds the root's
 derivatives to the closed form's at first order and to its differences at second and third, on
-both backends, the singular system without the reaction declaration, and a reset restoring the
+both backends, an assignment before the root moving the ligand total (value and derivative to the
+closed form, the certificate's solve from the same start), the singular system without the reaction declaration, and a reset restoring the
 declared state.
 
 ## The compile path

@@ -769,8 +769,15 @@ struct SbmlFacts {
     constants: BTreeMap<String, Option<f64>>,
     /// Parameters, species and compartments a rule sets: algebraic entities.
     rule_targets: BTreeSet<String>,
+    /// The variables of rate rules: states (a compartment among them changes size).
+    rate_rules: BTreeSet<String>,
+    compartments: BTreeSet<String>,
+    /// Each parameter element's place in the document.
+    parameter_elements: BTreeMap<String, Range<usize>>,
     /// Every id the document declares.
     ids: BTreeSet<String>,
+    /// Every name the document's math reads.
+    math_symbols: BTreeSet<String>,
     initial_assignments: BTreeMap<String, Range<usize>>,
     lists: BTreeMap<&'static str, Range<usize>>,
     first_model_child: usize,
@@ -836,7 +843,9 @@ fn sbml_facts(text: &str) -> Result<SbmlFacts, String> {
         );
     }
     let mut constants = BTreeMap::new();
+    let mut parameter_elements = BTreeMap::new();
     for node in item("listOfParameters", "parameter") {
+        parameter_elements.insert(node.attribute("id").unwrap_or("").to_string(), node.range());
         if node.attribute("constant") != Some("false") {
             constants.insert(
                 node.attribute("id").unwrap_or("").to_string(),
@@ -844,7 +853,9 @@ fn sbml_facts(text: &str) -> Result<SbmlFacts, String> {
             );
         }
     }
+    let mut compartments = BTreeSet::new();
     for node in item("listOfCompartments", "compartment") {
+        compartments.insert(node.attribute("id").unwrap_or("").to_string());
         if node.attribute("constant") != Some("false") {
             constants.insert(
                 node.attribute("id").unwrap_or("").to_string(),
@@ -853,14 +864,23 @@ fn sbml_facts(text: &str) -> Result<SbmlFacts, String> {
         }
     }
     let mut rule_targets = BTreeSet::new();
+    let mut rate_rules = BTreeSet::new();
     for kind in ["assignmentRule", "rateRule", "algebraicRule"] {
         for (target, _) in elements(model, "listOfRules", kind) {
+            if kind == "rateRule" {
+                rate_rules.insert(target.clone());
+            }
             rule_targets.insert(target);
         }
     }
     let ids: BTreeSet<String> = document
         .descendants()
         .filter_map(|n| n.attribute("id").map(str::to_string))
+        .collect();
+    let math_symbols: BTreeSet<String> = document
+        .descendants()
+        .filter(|n| n.is_element() && n.tag_name().name() == "ci")
+        .filter_map(|n| n.text().map(|t| t.trim().to_string()))
         .collect();
     let initial_assignments = elements(model, "listOfInitialAssignments", "initialAssignment")
         .into_iter()
@@ -887,7 +907,11 @@ fn sbml_facts(text: &str) -> Result<SbmlFacts, String> {
         species,
         constants,
         rule_targets,
+        rate_rules,
+        compartments,
+        parameter_elements,
         ids,
+        math_symbols,
         initial_assignments,
         lists,
         first_model_child,
@@ -933,6 +957,42 @@ fn edited_sbml(
         out.replace_range(range, &replacement);
     }
     out
+}
+
+/// The state added to a model that declares none.
+const CLOCK_STATE: &str = "petab_constant_state";
+
+/// A parameter element with its `value` and `constant` attributes replaced by `attributes`.
+fn rewritten_parameter(element: &str, attributes: &str) -> String {
+    let mut rewritten = element.to_string();
+    for attribute in ["value", "constant"] {
+        if let Some(found) = attribute_range(&rewritten, attribute) {
+            rewritten.replace_range(found, "");
+        }
+    }
+    let open = rewritten.find("<parameter").expect("a parameter element") + "<parameter".len();
+    rewritten.insert_str(open, attributes);
+    rewritten
+}
+
+/// The byte range of ` attribute="..."` in an element's text.
+fn attribute_range(element: &str, attribute: &str) -> Option<Range<usize>> {
+    let mut from = 0;
+    while let Some(at) = element[from..].find(attribute) {
+        let start = from + at;
+        let before = element[..start].chars().last();
+        let rest = &element[start + attribute.len()..];
+        let trimmed = rest.trim_start();
+        if before.is_some_and(char::is_whitespace) && trimmed.starts_with('=') {
+            let after_eq = trimmed[1..].trim_start();
+            let quote = after_eq.chars().next()?;
+            let value_start = element.len() - after_eq.len() + 1;
+            let close = element[value_start..].find(quote)? + value_start;
+            return Some(start - 1..close + 1);
+        }
+        from = start + attribute.len();
+    }
+    None
 }
 
 fn math_element(content: &str) -> String {
@@ -1054,8 +1114,9 @@ fn estimation(id: &str, p: &Parameter, start: f64) -> Result<Estimation, String>
             ))
         }
     };
+    // A boxed coordinate may start on its box's side: the box is the fit's, and its trust region
+    // says whether it can start there. A bound the domain itself holds cannot be reached.
     Ok(if lower > 0.0 {
-        interior("log")?;
         if upper.is_finite() {
             Estimation {
                 domain: json!("positive"),
@@ -1066,6 +1127,7 @@ fn estimation(id: &str, p: &Parameter, start: f64) -> Result<Estimation, String>
                 scale: None,
             }
         } else {
+            interior("shifted log")?;
             Estimation {
                 domain: json!({"greater_than": {"lower": lower}}),
                 bound: None,
@@ -1080,7 +1142,6 @@ fn estimation(id: &str, p: &Parameter, start: f64) -> Result<Estimation, String>
             scale: None,
         }
     } else if lower.is_finite() && upper.is_finite() {
-        interior("identity")?;
         Estimation {
             domain: json!("real"),
             bound: Some((id.to_string(), [lower, upper])),
@@ -1329,7 +1390,13 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                     "{what} is listed in the parameter table, which PEtab v2 forbids"
                 ));
             }
-            if facts.rule_targets.contains(target) {
+            if facts.rate_rules.contains(target) && facts.compartments.contains(target) {
+                return Err(format!(
+                    "{what} is a compartment a rate rule changes: a varying compartment is not \
+                     read"
+                ));
+            }
+            if facts.rule_targets.contains(target) && !facts.rate_rules.contains(target) {
                 return Err(format!(
                     "{what} is set by a rule of the model: an algebraic entity cannot be changed"
                 ));
@@ -1339,7 +1406,7 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                     "{what}'s value reads `time`, which is not read in a target value"
                 ));
             }
-            if facts.species.contains_key(target) {
+            if facts.species.contains_key(target) || facts.rate_rules.contains(target) {
                 state_targets.insert(target.clone());
             } else if facts.constants.contains_key(target) {
                 if facts.initial_assignments.contains_key(target) {
@@ -1349,12 +1416,86 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                     ));
                 }
                 covariate_targets.insert(target.clone());
+            } else if facts.compartments.contains(target) {
+                return Err(format!(
+                    "{what} is a compartment that is not constant: a varying compartment is not \
+                     read"
+                ));
             } else {
                 return Err(format!(
                     "{what} is neither a species nor a constant parameter or compartment of the \
                      model"
                 ));
             }
+        }
+    }
+
+    // A parameter target whose value under some condition reads an estimated parameter is
+    // selected: the model computes it as `sum_k petab_select_<target>__<k> * e_k` over its
+    // distinct values (e_0 its model value), the selectors covariates the conditions set to 0 or 1.
+    let mut selected: BTreeMap<String, Vec<Ast>> = BTreeMap::new();
+    for target in &covariate_targets {
+        let values: Vec<&Ast> = conditions
+            .values()
+            .flat_map(|changes| changes.iter().filter(|(t, _)| t == target).map(|(_, v)| v))
+            .collect();
+        let estimated = values.iter().any(|v| {
+            v.symbol_set()
+                .iter()
+                .any(|s| parameters.get(s).is_some_and(|p| p.estimate))
+        });
+        if !estimated {
+            continue;
+        }
+        if facts.compartments.contains(target) {
+            return Err(format!(
+                "a condition sets the compartment {target} to a value that reads an estimated \
+                 parameter: a compartment's size is a number"
+            ));
+        }
+        let default = facts.constants[target].ok_or_else(|| {
+            format!("the model gives {target} no value, so a condition that does not set it has none")
+        })?;
+        let mut distinct = vec![Ast::Number(default)];
+        for value in values {
+            for symbol in value.symbol_set() {
+                if facts.species.contains_key(&symbol) || facts.rate_rules.contains(&symbol) {
+                    return Err(format!(
+                        "the value of {target} reads the species {symbol}: a value that reads the \
+                         state is not read"
+                    ));
+                }
+                if covariate_targets.contains(&symbol) {
+                    return Err(format!(
+                        "the value of {target} reads {symbol}, which a condition also sets: a \
+                         selected value reads parameters and numbers"
+                    ));
+                }
+                if !is_model_symbol(&symbol) && !parameters.contains_key(&symbol) {
+                    return Err(format!(
+                        "the value of {target} reads `{symbol}`, which neither the model nor the \
+                         parameter table declares"
+                    ));
+                }
+            }
+            if !distinct.contains(value) {
+                distinct.push(value.clone());
+            }
+        }
+        selected.insert(target.clone(), distinct);
+    }
+    let selector = |target: &str, k: usize| format!("petab_select_{target}__{k}");
+    // A value of 0 needs no term, so it has no selector.
+    let selecting = |distinct: &[Ast]| -> Vec<usize> {
+        (0..distinct.len())
+            .filter(|&k| distinct[k] != Ast::Number(0.0))
+            .collect()
+    };
+    let mut selector_of: BTreeMap<String, String> = BTreeMap::new();
+    for (target, values) in &selected {
+        covariate_targets.remove(target);
+        for k in selecting(values) {
+            selector_of.insert(selector(target, k), target.clone());
         }
     }
 
@@ -1395,6 +1536,22 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                     )?;
                     values.insert(target.clone(), v);
                 }
+            }
+        }
+        for (target, distinct) in &selected {
+            let mut chosen = 0;
+            for condition in period {
+                for (t, value) in &conditions[condition] {
+                    if t == target {
+                        chosen = distinct
+                            .iter()
+                            .position(|d| d == value)
+                            .expect("each value is among the distinct values");
+                    }
+                }
+            }
+            for k in selecting(distinct) {
+                values.insert(selector(target, k), if k == chosen { 1.0 } else { 0.0 });
             }
         }
         Ok(values)
@@ -1548,7 +1705,7 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                 continue;
             }
             for symbol in value.symbol_set() {
-                if facts.species.contains_key(&symbol) {
+                if facts.species.contains_key(&symbol) || facts.rate_rules.contains(&symbol) {
                     return Err(format!(
                         "the target value of {target} reads the species {symbol}: a value that \
                          reads the state is not read"
@@ -1563,6 +1720,15 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                              model nor the parameter table declares"
                         ));
                     }
+                }
+            }
+        }
+    }
+    for distinct in selected.values() {
+        for value in distinct {
+            for symbol in value.symbol_set() {
+                if parameters.contains_key(&symbol) && !is_model_symbol(&symbol) {
+                    model_side.insert(symbol);
                 }
             }
         }
@@ -1616,7 +1782,8 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
             "shared noise parameters",
             TranslationClass::EquivalentRewrite,
             format!(
-                "{} read by several endpoints' noise: structural parameters the likelihoods read                  through `fixed`, since a residual parameter belongs to one endpoint",
+                "{} read by several endpoints' noise: structural parameters the likelihoods read \
+                 through `fixed`, since a residual parameter belongs to one endpoint",
                 shared.iter().cloned().collect::<Vec<_>>().join(", ")
             ),
         );
@@ -1630,6 +1797,19 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
         if facts.species.contains_key(id) || facts.rule_targets.contains(id) {
             return Err(format!(
                 "parameter {id} is a species or set by a rule, not a constant parameter"
+            ));
+        }
+        let read = facts.math_symbols.contains(id)
+            || model_side.contains(id)
+            || residuals.contains(id)
+            || conditions
+                .values()
+                .flatten()
+                .any(|(_, value)| value.symbol_set().contains(id));
+        if parameters[id].estimate && !read {
+            return Err(format!(
+                "parameter {id} is estimated and read by nothing: no model expression, observable, \
+                 noise formula or condition reads it, so only a prior could inform it"
             ));
         }
     }
@@ -1696,17 +1876,6 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
         let mut interventions: Vec<Value> = Vec::new();
         let mut action_order: BTreeMap<u64, i32> = BTreeMap::new();
         if let Some(pre) = pre {
-            if pre
-                .conditions
-                .iter()
-                .any(|c| conditions[c].iter().any(|(t, _)| state_targets.contains(t)))
-            {
-                return Err(format!(
-                    "{what}'s pre-equilibration period sets a species: a state target before the \
-                     equilibration is not read (the equilibrium starts from the model's declared \
-                     state)"
-                ));
-            }
             initial = json!({
                 "policy": "equilibrated", "method": "auto",
                 "residual_tolerance": request.residual_tolerance,
@@ -1721,16 +1890,20 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                     initial["pre_condition"] = json!(pre_id);
                 }
             }
+            // A species the period sets is the equilibration's starting state.
+            if let Some(assignment) = state_assignment(pre, &mut assignments, &mut state_values) {
+                initial["assignment"] = json!(assignment);
+            }
         }
         let assignment_at_start = if rest.is_empty() {
             None
         } else {
             state_assignment(main, &mut assignments, &mut state_values)
         };
-        if start != 0.0 || assignment_at_start.is_some() {
-            interventions
-                .push(json!({"time": start, "order": 0, "action": {"kind": "state_start"}}));
-            action_order.insert(start.to_bits(), 0);
+        // A state start executes first at its time, so it takes no order; an output there reads
+        // the state before the reset, a measured row after it.
+        if start != 0.0 {
+            interventions.push(json!({"time": start, "action": {"kind": "state_start"}}));
         }
         if let Some(assignment) = assignment_at_start {
             interventions.push(json!({"time": start, "order": 1,
@@ -1740,16 +1913,16 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
         for period in rest.iter().skip(1) {
             let values = covariates_under(&period.conditions)?;
             for (target, value) in &values {
+                let named = selector_of.get(target).unwrap_or(target);
                 let changed = period
                     .conditions
                     .iter()
-                    .any(|c| conditions[c].iter().any(|(t, _)| t == target));
+                    .any(|c| conditions[c].iter().any(|(t, _)| t == named));
                 if changed && *value != main_values[target] {
                     return Err(format!(
-                        "{what}'s period at {} changes {target} from {} to {value}: a QSP \
-                         condition is one set of covariate values, so a later change of a \
-                         parameter is not read",
-                        period.start, main_values[target]
+                        "{what}'s period at {} changes {named}: a QSP condition is one set of \
+                         covariate values, so a later change of a parameter is not read",
+                        period.start
                     ));
                 }
             }
@@ -1819,12 +1992,32 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
                 "{} parameter target(s) as covariates set by the protocol's conditions; {} \
                  species target(s) as declared state assignments applied by a reset at their \
                  period's start; a period at -inf as an equilibrated start (`auto`), its own \
-                 condition the pre-condition where its values differ",
+                 condition the pre-condition where its values differ and its species targets an \
+                 assignment applied before the root is found",
                 covariate_targets.len(),
                 state_targets.len()
             ),
         );
     }
+    for (target, distinct) in &selected {
+        ledger.add(
+            format!("condition-specific values of {target}"),
+            TranslationClass::EquivalentRewrite,
+            format!(
+                "values that read estimated parameters: {target} is computed by an assignment rule \
+                 as the sum over its {} distinct values (its model value first) of each times a \
+                 selector covariate the conditions set to 1 or 0, a value of 0 with none ({})",
+                distinct.len(),
+                selecting(distinct)
+                    .into_iter()
+                    .map(|k| selector(target, k))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        );
+    }
+
+    covariate_targets.extend(selector_of.keys().cloned());
 
     // Write the problem's model-side declarations into the SBML document.
     let mut additions: BTreeMap<&'static str, String> = BTreeMap::new();
@@ -1881,8 +2074,7 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
             .1;
         let mut math = petab_math::mathml(value)
             .map_err(|e| format!("condition {condition}'s value for {target}: {e}"))?;
-        let species = &facts.species[target];
-        if species.concentration {
+        if let Some(species) = facts.species.get(target).filter(|s| s.concentration) {
             math = format!(
                 "<apply><times/>{math}<ci>{}</ci></apply>",
                 species.compartment
@@ -1896,19 +2088,84 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
             math_element(&math)
         ));
     }
+    let mut removed = Vec::new();
+    for (target, distinct) in &selected {
+        let range = facts.parameter_elements.get(target).ok_or_else(|| {
+            format!("{target} is not a parameter element of the model")
+        })?;
+        removed.push(range.clone());
+        parameters_xml.push_str(&rewritten_parameter(
+            &sbml_text[range.clone()],
+            " constant=\"false\"",
+        ));
+        let mut terms = String::new();
+        for k in selecting(distinct) {
+            let value = &distinct[k];
+            let id = selector(target, k);
+            claim(&id)?;
+            parameters_xml.push_str(&format!(
+                "<parameter id=\"{id}\" value=\"{}\" constant=\"true\"/>",
+                if k == 0 { 1 } else { 0 }
+            ));
+            let math = petab_math::mathml(value)
+                .map_err(|e| format!("a condition's value for {target}: {e}"))?;
+            terms.push_str(&format!("<apply><times/><ci>{id}</ci>{math}</apply>"));
+        }
+        rules_xml.push_str(&format!(
+            "<assignmentRule variable=\"{target}\">{}</assignmentRule>",
+            math_element(&if selecting(distinct).len() == 1 {
+                terms
+            } else {
+                format!("<apply><plus/>{terms}</apply>")
+            })
+        ));
+    }
+    if facts.species.is_empty() && facts.rate_rules.is_empty() {
+        // A model with no state: the solve needs one, so a state that never moves is added.
+        claim(CLOCK_STATE)?;
+        parameters_xml.push_str(&format!(
+            "<parameter id=\"{CLOCK_STATE}\" value=\"0\" constant=\"false\"/>"
+        ));
+        rules_xml.push_str(&format!(
+            "<rateRule variable=\"{CLOCK_STATE}\">{}</rateRule>",
+            math_element("<cn>0</cn>")
+        ));
+        declared.push(format!(
+            "the model has no state: a state {CLOCK_STATE} with rate 0 is added so it can be \
+             solved; nothing reads it"
+        ));
+    }
     additions.insert("listOfParameters", parameters_xml);
     additions.insert("listOfRules", rules_xml);
     additions.insert("listOfInitialAssignments", initial_xml);
-    let mut removed = Vec::new();
-    for id in parameters.keys().chain(covariate_targets.iter()) {
+    for id in parameters
+        .keys()
+        .chain(covariate_targets.iter())
+        .chain(selected.keys())
+    {
         if let Some(range) = facts.initial_assignments.get(id) {
-            if facts.constants.get(id).copied().flatten().is_none() {
+            if facts.constants.get(id).copied().flatten().is_none() && !parameters.contains_key(id)
+            {
                 return Err(format!(
                     "{id} is set by an initial assignment the problem replaces and has no value \
                      of its own in the model"
                 ));
             }
             removed.push(range.clone());
+            if let (Some(element), Some(start)) =
+                (facts.parameter_elements.get(id), starts.get(id))
+            {
+                if facts.constants.get(id).copied().flatten().is_none() {
+                    removed.push(element.clone());
+                    additions
+                        .get_mut("listOfParameters")
+                        .expect("the parameter additions")
+                        .push_str(&rewritten_parameter(
+                            &sbml_text[element.clone()],
+                            &format!(" value=\"{start:?}\" constant=\"true\""),
+                        ));
+                }
+            }
             ledger.add(
                 format!("initial assignment of {id}"),
                 TranslationClass::Exact,
@@ -2017,6 +2274,13 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
         entry["value"] = json!(starts[&id]);
         if p.estimate {
             let e = estimation(&id, p, starts[&id])?;
+            if e.bound.is_some() && (starts[&id] == p.lower || starts[&id] == p.upper) {
+                declared.push(format!(
+                    "the start of {id}, {}, lies on its bound: the conventional trust region \
+                     steps from inside its box, so move it inward before a fit",
+                    starts[&id]
+                ));
+            }
             entry["domain"] = e.domain;
             if let Some((label, scale)) = &e.scale {
                 declared.push(format!(

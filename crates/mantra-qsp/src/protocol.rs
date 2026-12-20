@@ -106,6 +106,11 @@ pub struct Equilibration {
     /// state start on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pre_condition: Option<String>,
+    /// `newton` and `auto` only: a state assignment the model declares, applied to the declared
+    /// initial state before the root is found and under the same condition (PEtab's
+    /// pre-equilibration setting a species); the conserved totals are the ones it leaves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assignment: Option<String>,
 }
 
 /// How the equilibrated state is found.
@@ -141,6 +146,12 @@ impl Equilibration {
                          max_iterations nor pre_condition: a pre-condition is solved by \
                          `newton` or `auto`, since a subject's condition is one set of covariate \
                          values"
+                    ));
+                }
+                if self.assignment.is_some() {
+                    return refuse(format!(
+                        "experiment {experiment}'s integrate equilibration takes no assignment: \
+                         a run that starts from an assigned state is a reset at its start"
                     ));
                 }
             }

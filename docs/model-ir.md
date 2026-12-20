@@ -1947,7 +1947,9 @@ semantic hash are unchanged.
   binding converts it.
 - **Output port.** An expression over the component's own states (a `generic_ode`'s compartments;
   an analytical kernel's fixed state names `central`, `depot`, `peripheral_k`), the individual and
-  fixed parameters, the random effects and covariates. It may not use a node that needs a
+  fixed parameters, the random effects and covariates. A covariate an output reads is one the
+  model reads (`ExecutableModelPlan::covariate_ids`), so a subject's value is bound and checked
+  even where nothing else reads it (issue #329 found it missing). It may not use a node that needs a
   desugaring pass (`omega`, `sigma`, the condition and categorical sugar, the mixture leaves); an
   output that needs one reads an individual parameter that uses it. Its expression is unit-checked
   against its declared unit.
@@ -2315,7 +2317,8 @@ record and the state start together moves its predictions and leaves their value
 from zero, refuses a state start elsewhere by name. A state start may declare `equilibrate`
 (issue #329, slice 3; `mantra_types::equilibration::StartEquilibration`: `method` `newton` or
 `auto`, `residual_tolerance`, `absolute_floor`, `max_iterations`, optional pre-condition
-`covariates`): the subject's state then begins at the root of the `generic_ode` dynamics reached
+`covariates` and an optional declared state `assignment` applied to the declared initial state
+first): the subject's state then begins at the root of the `generic_ode` dynamics reached
 from the declared initial state, each declared conserved total held, with implicit derivatives at
 every order, and a reset restores the declared state (`docs/qsp.md`, "Equilibrated initial
 states"). It travels on the `ClockInstant` of the state start (`ClockInstant::equilibrate`), and

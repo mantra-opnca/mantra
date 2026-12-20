@@ -13219,17 +13219,8 @@ feed-forward affine block"
                 ));
             }
             let conditioned = self.equilibration_conditions(fixed, dimension, &request)?;
-            let declared = self.initial_state_forward(&conditioned, random, dimension, at)?;
-            let n = self.kernel.compartment_names().len();
-            let start: Vec<T> = (0..n)
-                .map(|i| {
-                    declared
-                        .get(i)
-                        .cloned()
-                        .flatten()
-                        .unwrap_or_else(|| T::constant(0.0, dimension))
-                })
-                .collect();
+            let start =
+                self.equilibration_start(&conditioned, random, dimension, at, &request)?;
             let root =
                 self.equilibrium_forward(&conditioned, random, dimension, &start, &request)?;
             return Ok(root.into_iter().map(Some).collect());
@@ -28521,6 +28512,10 @@ impl ExecutableModelPlan {
                 }
             }
         }
+        // An output port reads covariates too (issue #34); an endpoint may observe it alone.
+        for output in &self.outputs {
+            ids.extend(expression_leaf_ids(&output.expression, "covariate"));
+        }
         for endpoint in &self.model.endpoints {
             if let Ok(value) = serde_json::to_value(&endpoint.likelihood) {
                 let mut raw = BTreeSet::new();
@@ -28555,6 +28550,10 @@ impl ExecutableModelPlan {
                     ids.extend(expression_leaf_ids(expression, "has_covariate_occurred"));
                 }
             }
+        }
+        // An output port reads covariates too (issue #34); an endpoint may observe it alone.
+        for output in &self.outputs {
+            ids.extend(expression_leaf_ids(&output.expression, "has_covariate_occurred"));
         }
         for endpoint in &self.model.endpoints {
             if let Ok(value) = serde_json::to_value(&endpoint.likelihood) {

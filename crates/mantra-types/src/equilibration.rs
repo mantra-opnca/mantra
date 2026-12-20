@@ -38,6 +38,12 @@ pub struct StartEquilibration {
     /// the state start on.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub covariates: BTreeMap<String, f64>,
+    /// A declared state assignment of the model applied to the declared initial state before the
+    /// root is found, evaluated under the same conditions (PEtab's pre-equilibration setting a
+    /// species): the equilibrium is the one reached from that state, which decides the conserved
+    /// totals.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assignment: Option<String>,
 }
 
 impl StartEquilibration {
@@ -57,6 +63,11 @@ impl StartEquilibration {
         if self.max_iterations == 0 {
             return Err(crate::MantraError::Validation(
                 "a state start's equilibration max_iterations must be at least one".into(),
+            ));
+        }
+        if self.assignment.as_deref().is_some_and(|a| a.trim().is_empty()) {
+            return Err(crate::MantraError::Validation(
+                "a state start's equilibration names a blank state assignment".into(),
             ));
         }
         if let Some((id, value)) = self.covariates.iter().find(|(_, v)| !v.is_finite()) {

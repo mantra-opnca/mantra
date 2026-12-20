@@ -1499,6 +1499,14 @@
   ]
  },
  {
+  "script": "petab_test_suite.py",
+  "args": [],
+  "write": false,
+  "needs": [
+   "validation/petab_exchange/reports/test_suite.json"
+  ]
+ },
+ {
   "script": "goodness_of_fit.py",
   "args": [],
   "write": false,

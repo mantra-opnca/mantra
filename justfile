@@ -2849,6 +2849,15 @@ sbml-test-suite:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/sbml_test_suite.py .
 
+# `mantra exchange petab-import` against the PEtab test suite's v2 SBML cases (issue #329, slice 3,
+# validation/petab_exchange/README.md): every case imported, evaluated at its nominal values and
+# compared with its solution's log-likelihood and simulations under the case's own tolerances;
+# refusals grouped by construct. Fetches the pinned commit's archive and checks its sha256 (never
+# committed); on demand.
+petab-test-suite:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/petab_test_suite.py .
+
 # `mantra plot goodness-of-fit` against PRED, IPRED and CPRED on the golden run bundle and two
 # fixtures' diagnostics (issue #439, validation/goodness_of_fit/README.md): the figures recorded,
 # each second render checked byte-identical; about a minute, on demand.

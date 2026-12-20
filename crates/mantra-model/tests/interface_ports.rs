@@ -247,3 +247,26 @@ fn a_lowered_plan_keeps_the_authored_model_and_lowers_again_on_every_recompile()
         );
     }
 }
+
+/// A covariate read only by an output port is read by the model (issue #329 found it missing): it
+/// is listed with the covariates the model reads, so a subject's value is bound and checked
+/// before the output is evaluated.
+#[test]
+fn a_covariate_an_output_alone_reads_is_read_by_the_model() {
+    let mut package = package();
+    package["scientific_model"]["interface"]["outputs"][0]["expression"] = json!({
+        "op": "multiply", "args": [concentration(), {"op": "covariate", "id": "ASSAY"}]});
+    let plan = compile(&package).unwrap();
+    let read: Vec<String> = plan.covariate_ids().into_iter().map(|id| id.0).collect();
+    assert_eq!(read, ["ASSAY", "WT"]);
+    package["scientific_model"]["individual_parameters"][0]["expression"] =
+        json!({"op": "fixed", "id": "CL"});
+    package["scientific_model"]["interface"]
+        .as_object_mut()
+        .unwrap()
+        .remove("inputs");
+    let plan = compile(&package).unwrap();
+    let read: Vec<String> = plan.covariate_ids().into_iter().map(|id| id.0).collect();
+    assert_eq!(read, ["ASSAY"]);
+    assert!(plan.uses_covariates());
+}

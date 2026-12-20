@@ -525,7 +525,8 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
 - Equilibrated state starts (#329 slice 3, `docs/qsp.md` "Equilibrated initial states",
   `mantra-model`'s `equilibrium.rs`): an event document's `state_start` may declare `equilibrate`
   (Newton or `auto` with pseudo-transient continuation, every number declared, optional
-  pre-condition covariate values). The subject starts at the root of the `generic_ode` dynamics from
+  pre-condition covariate values and an optional declared state assignment applied to the declared
+  state before the root is found). The subject starts at the root of the `generic_ode` dynamics from
   the declared initial state, constant states and the declared reactions' conserved moieties held in
   place of the rows their elimination pivots on (an undeclared total is a singular system, refused
   by name); the value is found on values and the derivatives are implicit at every order (five chord

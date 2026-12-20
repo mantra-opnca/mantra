@@ -173,10 +173,10 @@ impl ExecutableModelPlan {
         };
         let conditioned = self.equilibration_conditions(&lift(fixed), 0, request)?;
         let random = lift(random);
-        let declared = self.initial_state_forward(&conditioned, &random, 0, time)?;
-        let n = self.kernel.compartment_names().len();
-        let start: Vec<f64> = (0..n)
-            .map(|i| declared.get(i).cloned().flatten().map_or(0.0, |v| v.value))
+        let start: Vec<f64> = self
+            .equilibration_start(&conditioned, &random, 0, time.into(), request)?
+            .into_iter()
+            .map(|v| v.value)
             .collect();
         let values = |map: &BTreeMap<SemanticId, ForwardValue>| {
             map.iter()
@@ -184,6 +184,40 @@ impl ExecutableModelPlan {
                 .collect::<BTreeMap<_, _>>()
         };
         self.solve_equilibrium(&values(&conditioned), &values(&random), &start, request)
+    }
+
+    /// Where an equilibration starts: the declared initial state at `at`, then the request's
+    /// declared state assignment over the states it names, both under `conditioned`.
+    pub(crate) fn equilibration_start<T: DualNumber>(
+        &self,
+        conditioned: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        dimension: usize,
+        at: crate::clocks::ClockInstant,
+        request: &StartEquilibration,
+    ) -> Result<Vec<T>> {
+        let declared = self.initial_state_forward(conditioned, random, dimension, at.clone())?;
+        let n = self.kernel.compartment_names().len();
+        let mut start: Vec<T> = (0..n)
+            .map(|i| {
+                declared
+                    .get(i)
+                    .cloned()
+                    .flatten()
+                    .unwrap_or_else(|| T::constant(0.0, dimension))
+            })
+            .collect();
+        if let Some(id) = &request.assignment {
+            let mut assigned_at = at;
+            assigned_at.assignment = Some(SemanticId(id.clone()));
+            let assigned = self.initial_state_forward(conditioned, random, dimension, assigned_at)?;
+            for (slot, value) in start.iter_mut().zip(assigned) {
+                if let Some(value) = value {
+                    *slot = value;
+                }
+            }
+        }
+        Ok(start)
     }
 
     /// The component an equilibration runs on, or a refusal naming why it cannot.

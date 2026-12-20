@@ -146,13 +146,22 @@ fn closed_form(a0: f64, b0: f64, kr: f64, t: f64) -> (f64, f64) {
     (a, total - a)
 }
 
-/// Each row's prediction under the problem's semantics, computed from the closed form.
-fn expected_prediction(experiment: &str, observable: &str, t: f64, scale: f64, offset: f64) -> f64 {
+/// Each row's prediction under the problem's semantics, computed from the closed form; `b_pre`
+/// is B's concentration where `e2`'s equilibration starts.
+fn expected_prediction(
+    experiment: &str,
+    observable: &str,
+    t: f64,
+    scale: f64,
+    offset: f64,
+    b_pre: f64,
+) -> f64 {
     let (a, b) = match experiment {
         "e1" => closed_form(8.0, 0.0, KR, t),
         "e2" => {
-            let a_pre = 0.1 * A0 / (KF + 0.1);
-            closed_form(a_pre, A0 - a_pre, 0.6, t)
+            let total = A0 + b_pre;
+            let a_pre = 0.1 * total / (KF + 0.1);
+            closed_form(a_pre, total - a_pre, 0.6, t)
         }
         "e3" if t < 5.0 => closed_form(A0, 0.0, KR, t),
         "e3" => {
@@ -168,12 +177,12 @@ fn expected_prediction(experiment: &str, observable: &str, t: f64, scale: f64, o
 }
 
 /// PEtab's negative log-likelihood of the rows at the nominal values, from its density formulas.
-fn expected_nll() -> f64 {
+fn expected_nll(b_pre: f64) -> f64 {
     let half_ln_2pi = 0.5 * ln(2.0 * std::f64::consts::PI);
     ROWS.iter()
         .map(|&(e, o, t, y, op, np)| {
             let scale: f64 = op.parse().unwrap_or(0.0);
-            let m = expected_prediction(e, o, t, scale, 0.1);
+            let m = expected_prediction(e, o, t, scale, 0.1, b_pre);
             if o == "obs_B" {
                 let sigma = 0.2;
                 half_ln_2pi + ln(sigma) + 0.5 * ((y - m) / sigma).powi(2)
@@ -206,6 +215,99 @@ fn import(problem: &Path) -> mantra_exchange::PetabImport {
 #[test]
 fn an_imported_problem_reproduces_the_closed_form_and_petabs_likelihood() {
     let imported = import(&write_problem("closed-form", &[]));
+    holds_the_closed_form(&imported, 0.0);
+
+    // What the import wrote.
+    let model = &imported.package["scientific_model"];
+    let ids: Vec<&str> = model["parameters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["id"].as_str().unwrap())
+        .collect();
+    assert!(!ids.contains(&"kr"), "kr is a covariate: {ids:?}");
+    assert!(ids.contains(&"offset") && ids.contains(&"sigma_B"));
+    let held: Vec<String> = serde_json::to_value(&imported.request.held).unwrap()["held"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|h| h["id"].as_str().unwrap().to_string())
+        .collect();
+    assert!(!held
+        .iter()
+        .any(|h| h == "kf" || h == "offset" || h == "sigma_B"));
+    assert!(held.iter().any(|h| h == "V"));
+    let e2 = imported
+        .protocol
+        .experiments
+        .iter()
+        .find(|e| e.id == "e2")
+        .unwrap();
+    let initial = serde_json::to_value(&e2.initial_state).unwrap();
+    assert_eq!(initial["method"], "auto");
+    assert_eq!(initial["pre_condition"], "pre");
+    assert!(initial.get("assignment").is_none());
+    assert!(imported.certificate.accepted());
+    assert!(imported
+        .certificate
+        .entries
+        .iter()
+        .any(|e| e.construct == "observable obs_B"
+            && matches!(e.class, TranslationClass::EquivalentRewrite)));
+}
+
+/// A condition that sets a parameter to an estimated one, and a pre-equilibration period that
+/// sets a species: `drug` sets kr to `kr_drug` (nominal 0.6, so the closed form is unchanged), and
+/// `pre` also sets B to 1, so `e2`'s equilibrium holds the total `A0 + 1`.
+#[test]
+fn condition_specific_parameters_and_a_pre_equilibration_species_hold_the_closed_form() {
+    let imported = import(&write_problem(
+        "condition-specific",
+        &[
+            (
+                "conditions.tsv",
+                CONDITIONS.replace("drug\tkr\t0.6", "drug\tkr\tkr_drug")
+                    + "pre\tB\t1\n",
+            ),
+            (
+                "parameters.tsv",
+                format!("{PARAMETERS}kr_drug\t0.01\t10\t0.6\ttrue\n"),
+            ),
+        ],
+    ));
+    holds_the_closed_form(&imported, 1.0);
+    let held = serde_json::to_value(&imported.request.held).unwrap();
+    assert!(!held.to_string().contains("kr_drug"), "kr_drug is estimated: {held}");
+    let covariates: Vec<&str> = imported
+        .protocol
+        .covariates
+        .iter()
+        .map(|c| c.id.as_str())
+        .collect();
+    assert_eq!(
+        covariates,
+        ["petab_select_kr__0", "petab_select_kr__1", "petab_select_kr__2"]
+    );
+    let e2 = imported
+        .protocol
+        .experiments
+        .iter()
+        .find(|e| e.id == "e2")
+        .unwrap();
+    let initial = serde_json::to_value(&e2.initial_state).unwrap();
+    assert_eq!(initial["pre_condition"], "pre");
+    assert_eq!(initial["assignment"], "pre");
+    assert!(imported
+        .certificate
+        .entries
+        .iter()
+        .any(|e| e.construct == "condition-specific values of kr"
+            && matches!(e.class, TranslationClass::EquivalentRewrite)));
+}
+
+/// Every row's prediction against the closed form, and the objective at the nominal values
+/// against PEtab's negative log-likelihood.
+fn holds_the_closed_form(imported: &mantra_exchange::PetabImport, b_pre: f64) {
     let package = package_of(&imported.package);
 
     // Every row's prediction against the closed form.
@@ -245,7 +347,7 @@ fn an_imported_problem_reproduces_the_closed_form_and_petabs_likelihood() {
             .unwrap_or_else(|| panic!("{e} has no {endpoint_id}"));
         let at = endpoint.times.iter().position(|x| *x == t).unwrap();
         let scale: f64 = op.parse().unwrap_or(0.0);
-        let expected = expected_prediction(e, o, t, scale, 0.1);
+        let expected = expected_prediction(e, o, t, scale, 0.1, b_pre);
         let got = endpoint.values[at];
         assert!(
             (got - expected).abs() <= 1e-6 * expected.abs().max(1.0),
@@ -267,48 +369,11 @@ fn an_imported_problem_reproduces_the_closed_form_and_petabs_likelihood() {
     )
     .unwrap();
     let total = result.total.expect("every experiment evaluated");
-    let expected = expected_nll();
+    let expected = expected_nll(b_pre);
     assert!(
         (total - expected).abs() <= 1e-6 * expected.abs(),
         "objective {total} against PEtab's {expected}"
     );
-
-    // What the import wrote.
-    let model = &imported.package["scientific_model"];
-    let ids: Vec<&str> = model["parameters"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|p| p["id"].as_str().unwrap())
-        .collect();
-    assert!(!ids.contains(&"kr"), "kr is a covariate: {ids:?}");
-    assert!(ids.contains(&"offset") && ids.contains(&"sigma_B"));
-    let held: Vec<String> = serde_json::to_value(&imported.request.held).unwrap()["held"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|h| h["id"].as_str().unwrap().to_string())
-        .collect();
-    assert!(!held
-        .iter()
-        .any(|h| h == "kf" || h == "offset" || h == "sigma_B"));
-    assert!(held.iter().any(|h| h == "V"));
-    let e2 = imported
-        .protocol
-        .experiments
-        .iter()
-        .find(|e| e.id == "e2")
-        .unwrap();
-    let initial = serde_json::to_value(&e2.initial_state).unwrap();
-    assert_eq!(initial["method"], "auto");
-    assert_eq!(initial["pre_condition"], "pre");
-    assert!(imported.certificate.accepted());
-    assert!(imported
-        .certificate
-        .entries
-        .iter()
-        .any(|e| e.construct == "observable obs_B"
-            && matches!(e.class, TranslationClass::EquivalentRewrite)));
 }
 
 #[test]
@@ -369,12 +434,29 @@ fn every_unread_construct_is_refused_by_name() {
         "a later change of a parameter is not read",
     );
     refused(
-        "pre-state",
+        "unread-parameter",
+        &[
+            (
+                "model.xml",
+                sbml().replace(
+                    "</listOfParameters>",
+                    "<parameter id=\"unused\" value=\"1\" constant=\"true\"/></listOfParameters>",
+                ),
+            ),
+            (
+                "parameters.tsv",
+                format!("{PARAMETERS}unused\t0.1\t10\t1\ttrue\n"),
+            ),
+        ],
+        "estimated and read by nothing",
+    );
+    refused(
+        "selected-reads-state",
         &[(
-            "experiments.tsv",
-            EXPERIMENTS.replace("e2\t-inf\tpre", "e2\t-inf\thigh"),
+            "conditions.tsv",
+            CONDITIONS.replace("drug\tkr\t0.6", "drug\tkr\tkf * A"),
         )],
-        "pre-equilibration period sets a species",
+        "reads the species A",
     );
     refused(
         "steady-state-measurement",

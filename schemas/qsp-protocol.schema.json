@@ -371,6 +371,13 @@
               "format": "double",
               "type": "number"
             },
+            "assignment": {
+              "description": "`newton` and `auto` only: a state assignment the model declares, applied to the declared\ninitial state before the root is found and under the same condition (PEtab's\npre-equilibration setting a species); the conserved totals are the ones it leaves.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "duration": {
               "description": "`integrate` only: how long the system runs, in the protocol's time unit, from the\nmodel's declared initial state under the experiment's condition before the experiment's\nstate start.",
               "format": "double",

@@ -133,8 +133,10 @@ written.
 | noise formula | the likelihood's scale; the observable's own id reads the prediction; a noise parameter one endpoint reads is a residual parameter, one several endpoints read a structural parameter read through `fixed`; numeric noise-placeholder values are per-record values (`record_value`), parameter-valued ones split the endpoint |
 | parameter-table entry the model does not declare | a constant SBML parameter (observable formulas and target values) or a noise parameter |
 | condition target: constant parameter or compartment | a covariate the protocol's conditions set; the model reads it where it read the parameter |
-| condition target: species | a declared state assignment `<condition>` (value `petab_<condition>__<species>`, an SBML initial assignment, times the compartment's size for a species read in concentration), applied by a reset at the period's start |
-| experiment period at `-inf` | an equilibrated start, `auto`, at the declared tolerances; its condition is the `pre_condition` where its covariate values differ from the next period's |
+| condition target: constant parameter whose value under some condition reads an estimated parameter | an assignment rule `T = sum_k petab_select_<T>__<k> e_k` over its distinct values (`e_0` its model value, a value of 0 with no term), each selector a covariate the conditions set to 1 or 0 (an equivalent rewrite: a condition stays one set of numbers and the derivatives in the estimated parameters come through the rule) |
+| condition target: species, or a parameter a rate rule makes a state | a declared state assignment `<condition>` (value `petab_<condition>__<species>`, an SBML initial assignment, times the compartment's size for a species read in concentration), applied by a reset at the period's start |
+| experiment period at `-inf` | an equilibrated start, `auto`, at the declared tolerances; its condition is the `pre_condition` where its covariate values differ from the next period's, and its species targets the equilibration's `assignment`, applied to the declared state before the root is found |
+| a model with no state | a state `petab_constant_state` with rate 0 (declared), since the solve needs one |
 | a later period | its species targets as resets; a parameter it changes is refused |
 | measurement at `time` `inf` | the experiment's start, where its only period is at `-inf` (the state is at its steady state from then on) |
 | a measurement at a period's start | ordered after the period's reset, as PEtab reads it |
@@ -144,23 +146,39 @@ written.
 
 Refused by name: PEtab v1 and any other major version; a required extension; several models, or
 one in a language other than SBML; a file named by URL; a mapping-table alias; a target listed in
-the parameter table, set by a rule, or neither a species nor a constant; a target value reading a
-species or `time`; a species target in a `-inf` period; a later period changing a parameter; a
+the parameter table, set by an assignment rule, a compartment that is not constant, or neither a
+species nor a constant; a target value reading a species or `time`; a selected value reading a
+target another condition sets; a later period changing a parameter; an estimated parameter nothing
+reads (no model expression, observable, noise formula or condition: only a prior could inform
+it); a
 steady-state measurement where the last period is not at `-inf`; a noise formula reading a model
 symbol; a symbol neither the model nor a table declares; a placeholder count that does not match;
-an `estimate` other than `true`/`false`; an estimated start on its bound. Lossy, accepted with
+an `estimate` other than `true`/`false`; an estimated start on a bound its domain holds (a
+`positive` or shifted-log chart). A start on a box's side is declared: the conventional trust
+region steps from inside its box, so a fit moves it inward first. An equilibrium whose conserved
+total no reaction declares (a closed system written as rate rules) imports and is refused by name
+when it is solved. Lossy, accepted with
 `--allow-lossy`: priors (the objective is the likelihood, never the posterior), label and
 undefined columns, mapping annotations, an optional extension, an observable no measurement gives
 placeholder values, and the SBML import's own losses, among them units: PEtab's tables carry none,
 so a model reading a parameter the problem adds cannot have its units checked. Declared by the
 import (`declared_by_import`): the context of use, the equilibration tolerances, a start the
-problem does not give, and the unit of an identity-chart coordinate.
+problem does not give, a start on its box's side, the unit of an identity-chart coordinate, and
+the state added to a model with none.
 
 Evidence: `crates/mantra-exchange/tests/petab_import.rs` imports a problem written there around
 `A <-> B` in concentration (a species target at the start, a pre-equilibration under another
-rate, a reset mid-experiment, placeholder splits, per-record log-normal noise) and holds every
-prediction to the closed form and the objective to PEtab's density formulas; every refusal by
-name; losses refused until accepted; byte determinism. `petab_math.rs`'s tests hold the grammar's
+rate, a reset mid-experiment, placeholder splits, per-record log-normal noise; and a variant whose
+condition sets the rate to an estimated parameter and whose pre-equilibration also sets a species)
+and holds every prediction to the closed form and the objective to PEtab's density formulas; every
+refusal by name; losses refused until accepted; byte determinism. The external check is the PEtab
+test suite's v2 SBML cases (`validation/petab_exchange/`, `just on-demand petab-test-suite`):
+each case imported, evaluated at its nominal values and held to the suite's log-likelihood and
+simulations under the case's own tolerances. Its development runs found a covariate read only by
+an output port left unbound by the model (`ExecutableModelPlan::covariate_ids` now reads output
+ports, issue #34's contract), an ordered state start colliding with a reset's order at time 0,
+and the constructs this section now reads (selected values, rate-rule states, a pre-equilibration
+species, a model with no state). `petab_math.rs`'s tests hold the grammar's
 precedence and refusals.
 
 ## Not built
