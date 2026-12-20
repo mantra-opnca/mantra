@@ -802,6 +802,36 @@ impl Checker<'_> {
     }
 }
 
+/// A stoichiometric coefficient is a number, so the states one reaction changes share one unit
+/// where they declare one (issue #329); the derivative check then types each flux through `N v`.
+fn check_reaction_units(
+    c: &mut Checker<'_>,
+    id: &SemanticId,
+    reactions: &[crate::reactions::Reaction],
+) -> Result<()> {
+    for reaction in reactions {
+        let mut first: Option<(&SemanticId, _)> = None;
+        for state in reaction.stoichiometry.keys() {
+            let Some(unit) = c.states.get(state).cloned() else {
+                continue;
+            };
+            match &first {
+                None => first = Some((state, unit)),
+                Some((other, other_unit)) if !same_unit(other_unit, &unit) => {
+                    return Err(MantraError::Validation(format!(
+                        "unit check, generic_ode {}: reaction {} changes {} and {}, whose \
+                         declared units differ; a stoichiometric coefficient is a number, so the \
+                         states one reaction changes share one unit (issue #329)",
+                        id.0, reaction.id.0, other.0, state.0
+                    )));
+                }
+                Some(_) => {}
+            }
+        }
+    }
+    Ok(())
+}
+
 fn check_generic_ode(
     c: &mut Checker<'_>,
     id: &SemanticId,
@@ -1170,8 +1200,12 @@ fn check_component(c: &mut Checker<'_>, component: &StructuralComponent) -> Resu
             derivatives,
             dosing,
             initial_state,
+            reactions,
             ..
-        } => check_generic_ode(c, id, compartments, derivatives, dosing, initial_state)?,
+        } => {
+            check_reaction_units(c, id, reactions)?;
+            check_generic_ode(c, id, compartments, derivatives, dosing, initial_state)?
+        }
     }
     Ok(())
 }

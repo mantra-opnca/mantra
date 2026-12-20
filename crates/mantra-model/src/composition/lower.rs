@@ -499,6 +499,7 @@ fn lower_component(
             dosing,
             initial_state: initial_state.clone(),
             state_units: Default::default(),
+            reactions: Vec::new(),
         },
         volume,
     ))

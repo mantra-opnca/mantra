@@ -561,9 +561,26 @@ fn every_fixture_that_compiles_projects_to_a_consistent_map() {
             })
             .collect();
         assert!(coordinates.is_sorted(), "{name}");
+        let declared_reactions = map
+            .relations
+            .iter()
+            .any(|r| r.provenance == "declared_reaction");
         if map.component_kind == "generic_ode" {
-            assert!(of_kind(&map, RelationKind::Transfer).is_empty(), "{name}");
-            assert!(of_kind(&map, RelationKind::Removal).is_empty(), "{name}");
+            // Flows are drawn only from declared reactions (issue #329), never inferred.
+            for kind in [RelationKind::Transfer, RelationKind::Removal] {
+                assert!(
+                    of_kind(&map, kind)
+                        .iter()
+                        .all(|r| r.provenance == "declared_reaction"),
+                    "{name}"
+                );
+            }
+            assert_eq!(
+                declared_reactions,
+                !of_kind(&map, RelationKind::Transfer).is_empty()
+                    || !of_kind(&map, RelationKind::Removal).is_empty(),
+                "{name}"
+            );
         } else {
             assert!(
                 of_kind(&map, RelationKind::StateDependency).is_empty(),

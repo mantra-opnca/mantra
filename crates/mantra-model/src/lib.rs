@@ -51,6 +51,7 @@ mod population_values;
 mod positive_zero;
 mod prior_factors;
 pub mod processed_values;
+pub mod reactions;
 pub mod tangent;
 pub use prior_factors::{min_pivot_fraction_of_factor, principal_sub_block_factor};
 pub mod composition;
@@ -2301,6 +2302,13 @@ pub enum StructuralComponent {
         /// reported in `unit_report.unverified`, never assumed.
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
         state_units: BTreeMap<SemanticId, Unit>,
+        /// Declared reactions over the compartments (issue #329, slice 3; `reactions.rs`): each
+        /// one's signed stoichiometry and rate. The compiler proves the `derivatives` equal
+        /// `N v` structurally and refuses a mismatch by name; the derivatives stay what every
+        /// evaluator reads. Omitted by every package without one, whose canonical form and
+        /// semantic hash are unchanged.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        reactions: Vec<reactions::Reaction>,
     },
     /// A central compartment plus `peripherals.len()` distributional peripheral compartments
     /// (connected only to central — no peripheral-peripheral coupling, reversible exchange) and
@@ -5197,6 +5205,9 @@ pub struct CompiledOdeComponent {
     /// Whether it was written so because an endpoint observes a declared output port, which
     /// executes on a `generic_ode` (issue #197), rather than for model-triggered events.
     pub lowered_for_outputs: bool,
+    /// The verified reaction declaration (issue #329, slice 3), or `None` where the component
+    /// declares none.
+    pub reactions: Option<reactions::CompiledReactions>,
 }
 
 /// How a compiled `generic_ode` component's dynamics are propagated between events (issue #139).
@@ -21084,6 +21095,7 @@ declare exactly one"
                 dosing,
                 initial_state: _,
                 state_units: _,
+                reactions,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
                 if compartments.is_empty() {
@@ -21106,6 +21118,8 @@ declare exactly one"
                             .into(),
                     ));
                 }
+                let compiled_reactions =
+                    reactions::compile_reactions(id, compartments, derivatives, reactions)?;
                 let index_of = |id: &SemanticId, what: &str| -> Result<usize> {
                     compartments
                         .iter()
@@ -21391,6 +21405,7 @@ declare exactly one"
                 };
                 CompiledComponent::GenericOde(CompiledOdeComponent {
                     id: id.clone(),
+                    reactions: compiled_reactions,
                     compartments: compartments.clone(),
                     derivatives: derivatives.clone(),
                     quadratures: quadratures.len(),
@@ -34513,6 +34528,7 @@ got {a1}"
             ],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Depot".into()), SemanticId("Central".into())],
@@ -34667,6 +34683,7 @@ got {a1}"
             }],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
@@ -35581,6 +35598,7 @@ got {a1}"
             }],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
@@ -35816,6 +35834,7 @@ got {a1}"
             }],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
@@ -43482,6 +43501,7 @@ but the order-{} entry is {}",
             individual_parameters: Vec::new(),
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],

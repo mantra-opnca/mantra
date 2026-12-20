@@ -378,6 +378,14 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
             unit,
         } => typed::add_input(document, id, covariate, unit),
         TransformOperation::RemoveInput { id } => typed::remove_input(document, id),
+        TransformOperation::AddReaction {
+            reaction,
+            declare_only,
+        } => typed::add_reaction(document, reaction, *declare_only),
+        TransformOperation::RemoveReaction { id, declare_only } => {
+            typed::remove_reaction(document, id, *declare_only)
+        }
+        TransformOperation::DeriveDerivatives => typed::derive_derivatives(document),
         TransformOperation::AddHiddenChain { chain } => typed::add_hidden_chain(document, chain),
         TransformOperation::RemoveHiddenChain { id } => typed::remove_hidden_chain(document, id),
         TransformOperation::AddModelEventRule { rule } => {

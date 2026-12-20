@@ -498,6 +498,19 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   integrated squared curvature along declared input lines with exact derivatives through the
   network sweeps (`transform_curvature`); no normalizer, improper without its `weight_sd`; it
   steadied no learned curve in `validation/neural_roughness`, so no `tau` is recommended.
+- Declared reactions (#329 slice 3, `docs/model-ir.md` "Reactions", `mantra-model`'s
+  `reactions.rs`): a `generic_ode` component's optional `reactions` (an id, a signed stoichiometry
+  over its states, a `mass_action` or `expression` rate, an `amount` or constant-volume
+  `concentration` basis). The `derivatives` stay mandatory and are what every evaluator reads; the
+  compiler proves them equal to `N v` by a structural normal form (sums of signed coefficient times
+  sorted factor products, factors compared by canonical JSON) and refuses a mismatch by naming the
+  unmatched terms, never by sampling. Refused by name: an unknown state, a zero or non-finite
+  coefficient, a duplicate id, a reverse constant without both sides, a volume that reads a state or
+  time, a proof past 4096 terms, the states of one reaction with differing declared units, and a
+  composed child that declares reactions. Conserved moieties come from exact rational elimination
+  (`None` where the arithmetic overflows: not determined, never guessed). A package without
+  reactions keeps its bytes and semantic hash. The model map draws declared reactions as
+  `declared_reaction` flows, and still infers none for a `generic_ode` without them.
 - Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
   unsupported cases. Do not add partial shortcuts: implement the full capability and
   derivative contract or preserve the rejection.

@@ -658,6 +658,37 @@ pub enum ModelCommand {
         target: Target,
         id: String,
     },
+    /// Declares a reaction of the model's `generic_ode` component (issue #329), written in the
+    /// grammar's shape: `{id = binding, stoichiometry = {L = -1, R = -1, C = 1}, rate =
+    /// mass_action(forward = KON, reverse = KOFF), basis = concentration(volume = V)}`. Each state
+    /// it changes has its term added to its derivative, unless `--declare-only`; the compiler
+    /// proves the derivatives equal `N v` either way.
+    AddReaction {
+        #[command(flatten)]
+        target: Target,
+        /// The reaction as text, or `@FILE`.
+        #[arg(long)]
+        reaction: String,
+        /// Declare the reaction without changing the derivatives.
+        #[arg(long)]
+        declare_only: bool,
+    },
+    /// Removes a declared reaction; the derivatives of the states it changed are rewritten as
+    /// `N v` of the reactions that remain, unless `--declare-only`.
+    RemoveReaction {
+        #[command(flatten)]
+        target: Target,
+        id: String,
+        /// Remove the declaration without changing the derivatives.
+        #[arg(long)]
+        declare_only: bool,
+    },
+    /// Rewrites every derivative of the `generic_ode` component as `N v` of its declared
+    /// reactions (issue #329).
+    DeriveDerivatives {
+        #[command(flatten)]
+        target: Target,
+    },
     /// Declares a model-event rule (issues #194, #396) after those declared, written in the
     /// grammar's shape: `{id = rescue, trigger = threshold(expression = A / V_i, direction =
     /// falling, threshold = 10), events = [{action = dose(administration = iv, amount = 500),
@@ -883,6 +914,9 @@ impl ModelCommand {
             Self::RemoveInput { .. } => "model-remove-input",
             Self::AddHiddenChain { .. } => "model-add-hidden-chain",
             Self::RemoveHiddenChain { .. } => "model-remove-hidden-chain",
+            Self::AddReaction { .. } => "model-add-reaction",
+            Self::RemoveReaction { .. } => "model-remove-reaction",
+            Self::DeriveDerivatives { .. } => "model-derive-derivatives",
             Self::AddModelEvent { .. } => "model-add-model-event",
             Self::RemoveModelEvent { .. } => "model-remove-model-event",
             Self::AddModelEventRegister { .. } => "model-add-model-event-register",
@@ -2762,6 +2796,35 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
             &target,
             vec![TransformOperation::RemoveHiddenChain { id }],
         ),
+        ModelCommand::AddReaction {
+            target,
+            reaction,
+            declare_only,
+        } => {
+            let d = declarations(&target.source()?)?;
+            let reaction = grammar_text::parse("Reaction", &text_or_file(&reaction)?, &d)
+                .map_err(|e| anyhow!("--reaction: {e}"))?;
+            edit(
+                ctx,
+                &target,
+                vec![TransformOperation::AddReaction {
+                    reaction,
+                    declare_only,
+                }],
+            )
+        }
+        ModelCommand::RemoveReaction {
+            target,
+            id,
+            declare_only,
+        } => edit(
+            ctx,
+            &target,
+            vec![TransformOperation::RemoveReaction { id, declare_only }],
+        ),
+        ModelCommand::DeriveDerivatives { target } => {
+            edit(ctx, &target, vec![TransformOperation::DeriveDerivatives])
+        }
         ModelCommand::AddModelEvent { target, rule } => {
             let d = declarations(&target.source()?)?;
             let rule = grammar_text::parse("ModelEventRule", &text_or_file(&rule)?, &d)

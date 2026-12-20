@@ -909,3 +909,136 @@ pub(crate) fn remove_model_event_register(document: &mut Value, register: &str) 
         Ok(())
     })
 }
+
+/// A `generic_ode` component's id, states, derivatives and reactions.
+type GenericOdeParts<'a> = (
+    &'a SemanticId,
+    &'a Vec<SemanticId>,
+    &'a mut Vec<mantra_model::Expression>,
+    &'a mut Vec<mantra_model::reactions::Reaction>,
+);
+
+/// The model's single `generic_ode` component's parts, or a refusal naming what it is.
+fn generic_ode_parts(package: &mut ModelPackage) -> Step<GenericOdeParts<'_>> {
+    match package.scientific_model.components.as_mut_slice() {
+        [mantra_model::StructuralComponent::GenericOde {
+            id,
+            compartments,
+            derivatives,
+            reactions,
+            ..
+        }] => Ok((id, compartments, derivatives, reactions)),
+        _ => Err(
+            "reactions are declared on a model whose one component is a generic_ode \
+                  (issue #329)"
+                .into(),
+        ),
+    }
+}
+
+/// Declares a reaction (issue #329) and, unless `declare_only`, adds its terms to the
+/// derivatives of the states it changes.
+pub(crate) fn add_reaction(
+    document: &mut Value,
+    reaction: &mantra_model::reactions::Reaction,
+    declare_only: bool,
+) -> Step<()> {
+    with_package(document, |package| {
+        let (_, compartments, derivatives, reactions) = generic_ode_parts(package)?;
+        if reactions.iter().any(|r| r.id == reaction.id) {
+            return Err(format!(
+                "the component already declares a reaction `{}`",
+                reaction.id.0
+            ));
+        }
+        if let Some(unknown) = reaction
+            .stoichiometry
+            .keys()
+            .find(|state| !compartments.contains(state))
+        {
+            return Err(format!(
+                "reaction `{}` names `{}`, which is not a state of the component",
+                reaction.id.0, unknown.0
+            ));
+        }
+        if !declare_only {
+            let one = [reaction.clone()];
+            for (state, derivative) in compartments.iter().zip(derivatives.iter_mut()) {
+                if reaction.stoichiometry.contains_key(state) {
+                    let term = mantra_model::reactions::derivative_from_reactions(state, &one);
+                    let current = std::mem::replace(
+                        derivative,
+                        mantra_model::Expression::Constant { value: 0.0 },
+                    );
+                    let zero = matches!(
+                        current,
+                        mantra_model::Expression::Constant { value } if value == 0.0
+                    );
+                    *derivative = match current {
+                        _ if zero => term,
+                        mantra_model::Expression::Add { mut args } => {
+                            args.push(term);
+                            mantra_model::Expression::Add { args }
+                        }
+                        other => mantra_model::Expression::Add {
+                            args: vec![other, term],
+                        },
+                    };
+                }
+            }
+        }
+        reactions.push(reaction.clone());
+        Ok(())
+    })
+}
+
+/// Removes a declared reaction (issue #329) and, unless `declare_only`, rewrites the derivatives
+/// of the states it changed as `N v` of the reactions that remain.
+pub(crate) fn remove_reaction(document: &mut Value, id: &str, declare_only: bool) -> Step<()> {
+    with_package(document, |package| {
+        let (component, compartments, derivatives, reactions) = generic_ode_parts(package)?;
+        let Some(index) = reactions.iter().position(|r| r.id.0 == id) else {
+            return Err(format!("the component declares no reaction `{id}`"));
+        };
+        if !declare_only {
+            mantra_model::reactions::verify_reactions(
+                component,
+                compartments,
+                derivatives,
+                reactions,
+            )
+            .map_err(|e| {
+                format!(
+                    "the derivatives are not proved equal to N v of the declared reactions, so \
+                     a reaction's terms cannot be removed from them ({e}); use --declare-only"
+                )
+            })?;
+            let removed = reactions.remove(index);
+            for (state, derivative) in compartments.iter().zip(derivatives.iter_mut()) {
+                if removed.stoichiometry.contains_key(state) {
+                    *derivative =
+                        mantra_model::reactions::derivative_from_reactions(state, reactions);
+                }
+            }
+        } else {
+            reactions.remove(index);
+        }
+        Ok(())
+    })
+}
+
+/// Rewrites every derivative of the component as `N v` of its declared reactions (issue #329).
+pub(crate) fn derive_derivatives(document: &mut Value) -> Step<()> {
+    with_package(document, |package| {
+        let (_, compartments, derivatives, reactions) = generic_ode_parts(package)?;
+        if reactions.is_empty() {
+            return Err(
+                "the component declares no reactions to derive its derivatives from".into(),
+            );
+        }
+        for (state, derivative) in compartments.iter().zip(derivatives.iter_mut()) {
+            *derivative = mantra_model::reactions::derivative_from_reactions(state, reactions);
+        }
+        Ok(())
+    })
+}

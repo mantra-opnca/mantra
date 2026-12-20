@@ -347,6 +347,28 @@ pub enum TransformOperation {
         block: String,
         level: RandomEffectLevel,
     },
+    /// Declares a reaction of the model's `generic_ode` component (issue #329): its signed
+    /// stoichiometry and rate. Each state it changes has `n * flux` added to its derivative, so a
+    /// declaration the compiler proved before is proved after; with `declare_only` the
+    /// derivatives are left as they are (declaring the reactions of written dynamics). An id a
+    /// reaction already has is refused.
+    AddReaction {
+        reaction: mantra_model::reactions::Reaction,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        declare_only: bool,
+    },
+    /// Removes a declared reaction. Its terms leave the derivatives of the states it changes,
+    /// each rewritten as `N v` of the reactions that remain, which is exact only where the
+    /// derivatives were proved equal to `N v` before (refused otherwise); with `declare_only` the
+    /// derivatives are left as they are.
+    RemoveReaction {
+        id: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        declare_only: bool,
+    },
+    /// Rewrites every derivative of the `generic_ode` component as `N v` of its declared
+    /// reactions (issue #329): a state no reaction changes gets a zero derivative.
+    DeriveDerivatives,
     /// Renames an id of one class everywhere the package reads it; see `rename.rs`.
     Rename {
         class: IdClass,
@@ -528,6 +550,9 @@ impl TransformOperation {
             Self::SetBlockStructure { .. } => "set_block_structure",
             Self::SetCovariateImputation { .. } => "set_covariate_imputation",
             Self::SetBlockLevel { .. } => "set_block_level",
+            Self::AddReaction { .. } => "add_reaction",
+            Self::RemoveReaction { .. } => "remove_reaction",
+            Self::DeriveDerivatives => "derive_derivatives",
         }
     }
 }

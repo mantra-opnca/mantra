@@ -684,11 +684,89 @@ impl Builder<'_> {
                         }
                     }
                 }
-                self.omit(
-                    "generic_ode_flows_not_inferred",
-                    "a generic_ode declares derivatives, which identify no unique flux \
+                match &kernel.reactions {
+                    // Declared reactions (issue #329), proved against the derivatives at compile:
+                    // each consumed species transfers to each produced one, a reaction that
+                    // produces nothing is a removal, and one that consumes nothing is a detail
+                    // of what it produces (the map has no source node).
+                    Some(reactions) => {
+                        let shown_states = &kernel.compartments[..shown];
+                        for (j, id) in reactions.ids.iter().enumerate() {
+                            let coefficient = |i: usize| reactions.stoichiometry[i][j];
+                            let consumed: Vec<usize> = (0..shown_states.len())
+                                .filter(|&i| coefficient(i) < 0.0)
+                                .collect();
+                            let produced: Vec<usize> = (0..shown_states.len())
+                                .filter(|&i| coefficient(i) > 0.0)
+                                .collect();
+                            let flux = self.text(&reactions.fluxes[j]);
+                            let equation = format!("{}: flux = {flux}", id.0);
+                            let reads: Vec<SemanticId> = reactions.reads[j]
+                                .iter()
+                                .filter(|read| !shown_states.contains(read))
+                                .cloned()
+                                .collect();
+                            let reads: Vec<&SemanticId> = reads.iter().collect();
+                            for &c in &consumed {
+                                for &p in &produced {
+                                    self.relate(
+                                        RelationKind::Transfer,
+                                        &state(&shown_states[c].0),
+                                        &state(&shown_states[p].0),
+                                        Some(equation.clone()),
+                                        &reads,
+                                        "declared_reaction",
+                                    );
+                                }
+                                if produced.is_empty() {
+                                    self.removal(
+                                        &state(&shown_states[c].0),
+                                        equation.clone(),
+                                        &reads,
+                                        "declared_reaction",
+                                    );
+                                }
+                            }
+                            if consumed.is_empty() {
+                                for &p in &produced {
+                                    self.detail(
+                                        &state(&shown_states[p].0),
+                                        format!("produced by reaction {equation}"),
+                                    );
+                                }
+                            }
+                        }
+                        if let Some(conserved) =
+                            reactions.conserved.as_ref().filter(|c| !c.is_empty())
+                        {
+                            self.omit(
+                                "conserved_moieties",
+                                format!(
+                                    "the reactions conserve {}; the map draws flows, not totals",
+                                    conserved
+                                        .iter()
+                                        .map(|m| m
+                                            .coefficients
+                                            .iter()
+                                            .map(|(s, c)| if *c == 1.0 {
+                                                s.0.clone()
+                                            } else {
+                                                format!("{c}*{}", s.0)
+                                            })
+                                            .collect::<Vec<_>>()
+                                            .join(" + "))
+                                        .collect::<Vec<_>>()
+                                        .join("; ")
+                                ),
+                            );
+                        }
+                    }
+                    None => self.omit(
+                        "generic_ode_flows_not_inferred",
+                        "a generic_ode declares derivatives, which identify no unique flux \
 decomposition: the map shows which states each derivative reads, never a transfer or a removal",
-                );
+                    ),
+                }
                 if kernel.quadratures > 0 {
                     self.omit(
                         "hidden_quadrature_states",

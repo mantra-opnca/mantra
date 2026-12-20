@@ -335,7 +335,8 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
                 | "inputs"
                 | "outputs"
                 | "states"
-                | "terms",
+                | "terms"
+                | "reactions",
                 _,
             ) => Position::Known,
             _ => Position::Unknown,
@@ -415,7 +416,10 @@ fn map_key_position(keys: &[&str]) -> Option<Position> {
         _ => {}
     }
     match keys.last().copied() {
-        Some("initial_state" | "state_units") => Some(Position::Id(IdClass::State)),
+        // A reaction's stoichiometry (issue #329) is keyed by the states it changes.
+        Some("initial_state" | "state_units" | "stoichiometry") => {
+            Some(Position::Id(IdClass::State))
+        }
         Some(
             "random_effect_covariance_overrides" | "random_effect_covariance_cholesky_overrides",
         ) => Some(Position::Id(IdClass::Block)),

@@ -2124,7 +2124,7 @@ fn evaluate_subject(
                 RowJob::Individual(parameter) => {
                     bound_plan.event_scoped_parameters.contains(parameter)
                 }
-                RowJob::OdeNetRate(_) => true,
+                RowJob::OdeNetRate(_) | RowJob::Expression(_) => true,
             };
             let point = &reads.points[&(row, 0)];
             let state = match (named_amounts(point, &compartments), event_scoped) {
@@ -2225,6 +2225,12 @@ fn evaluate_subject(
                                     .map(DualNumber::value)
                                     .map_err(|e| (ValueStatus::Failed, e.to_string()))
                             }
+                            RowJob::Expression(expression) => bound_plan
+                                .evaluate_expression_with_state(
+                                    expression, &fixed, &random, &amounts,
+                                )
+                                .map(|v| DualNumber::value(&v))
+                                .map_err(|e| (ValueStatus::Failed, e.to_string())),
                         }
                     }
                 },
@@ -2436,10 +2442,13 @@ type RowEvaluator<'a> = dyn Fn(RowJob<'_>) -> std::result::Result<f64, (ValueSta
 enum RowJob<'a> {
     Individual(&'a SemanticId),
     OdeNetRate(usize),
+    /// A declared reaction's flux expression (issue #329).
+    Expression(&'a mantra_model::Expression),
 }
 
-/// One component flux at a row. A `generic_ode` component answers only its net internal rate, from
-/// its compiled derivative tape; every other kernel's flows come from its declared rate laws.
+/// One component flux at a row. A `generic_ode` component answers its net internal rate, from its
+/// compiled derivative tape, and its declared reactions' fluxes (issue #329); every other kernel's
+/// flows come from its declared rate laws.
 fn component_flow_at_row(
     plan: &ExecutableModelPlan,
     flow: &ComponentFlow,
@@ -2457,6 +2466,17 @@ fn component_flow_at_row(
             .position(|c| c == compartment)
             .ok_or_else(|| (ValueStatus::Failed, "unknown compartment".to_string()))?;
         return evaluate_at_row(RowJob::OdeNetRate(index));
+    }
+    if let ComponentFlow::Reaction { reaction } = flow {
+        let flux = match &plan.kernel {
+            mantra_model::CompiledComponent::GenericOde(ode) => ode
+                .reactions
+                .as_ref()
+                .and_then(|r| r.index_of(&reaction.0).map(|j| &r.fluxes[j])),
+            _ => None,
+        }
+        .ok_or_else(|| (ValueStatus::Failed, "unknown reaction".to_string()))?;
+        return evaluate_at_row(RowJob::Expression(flux));
     }
     let amounts = amounts.ok_or_else(|| {
         (

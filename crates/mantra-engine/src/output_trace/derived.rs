@@ -8,8 +8,9 @@
 //! the tests check every flux against a finite difference of those amounts in time.
 //!
 //! A `generic_ode` component does not separate flows (its right-hand side is one expression per
-//! compartment), so it answers `net_internal_rate` only, by evaluating its compiled derivative
-//! tape at the row's state. Dose-history absorption kernels (`transit_absorption_linear`,
+//! compartment), so it answers `net_internal_rate`, by evaluating its compiled derivative tape at
+//! the row's state, and the flux of each reaction it declares (issue #329), whose stoichiometry the
+//! compiler proved against the derivatives; a transfer is never inferred from opposite signs. Dose-history absorption kernels (`transit_absorption_linear`,
 //! `mammillary_linear` with an `absorption` dosing model) keep an explicit rejection: their
 //! absorption stages are dose history, not compartments with a rate law.
 
@@ -180,15 +181,45 @@ pub(super) fn validate_flow(
 ) -> Result<(), String> {
     let compartments = kernel.compartment_names();
     let known = |name: &SemanticId| compartments.contains(&name.0);
+    let reactions = match kernel {
+        CompiledComponent::GenericOde(ode) => ode.reactions.as_ref(),
+        _ => None,
+    };
+    if let ComponentFlow::Reaction { reaction } = flow {
+        return match reactions {
+            Some(declared) if declared.index_of(&reaction.0).is_some() => Ok(()),
+            Some(declared) => Err(format!(
+                "`{}` is not a declared reaction of this component (reactions: {})",
+                reaction.0,
+                declared
+                    .ids
+                    .iter()
+                    .map(|id| id.0.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )),
+            None => Err(
+                "this component declares no reactions; a reaction flux is read only from a \
+                 `generic_ode` component's declared `reactions` (issue #329)"
+                    .into(),
+            ),
+        };
+    }
     match declared_flows(kernel)? {
         None => match flow {
             ComponentFlow::NetInternalRate { compartment } if known(compartment) => Ok(()),
             ComponentFlow::NetInternalRate { compartment } => {
                 Err(unknown_compartment(compartment, &compartments))
             }
+            _ if reactions.is_some() => Err(
+                "a generic_ode component's flows are its declared reactions; ask for \
+                 `reaction` by id or for `net_internal_rate` (a transfer is never inferred)"
+                    .into(),
+            ),
             _ => Err(
                 "a generic_ode component's derivatives are one expression per compartment \
-                      and do not separate flows; ask for `net_internal_rate`"
+                      and do not separate flows; ask for `net_internal_rate`, or declare \
+                      `reactions` (issue #329)"
                     .into(),
             ),
         },
@@ -222,6 +253,9 @@ pub(super) fn validate_flow(
                         describe(&flows)
                     ))
                 }
+            }
+            ComponentFlow::Reaction { .. } => {
+                unreachable!("a reaction flow is decided before the separable flows")
             }
         },
     }
@@ -278,6 +312,9 @@ pub(super) fn separable_flow_value(
                 }
             }
             Ok(net)
+        }
+        ComponentFlow::Reaction { .. } => {
+            Err("a reaction flux is read only from a generic_ode component".to_string())
         }
     }
 }

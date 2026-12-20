@@ -1319,6 +1319,7 @@ mod tests {
             }],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: sid("PK"),
                 compartments: vec![sid("S1")],

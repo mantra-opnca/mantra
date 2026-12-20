@@ -3343,3 +3343,87 @@ fn group_only_probe_gradients_match_central_differences() {
         &[0.5, 3.0, 9.0],
     );
 }
+
+/// Declared reactions (issue #329): the reversible `A <-> B` flux and the states against the
+/// closed form `A(t) = D (KR + KF e^{-(KF+KR) t}) / (KF + KR)`, written here from the textbook
+/// solution; the flux equals B's net rate, and `A + B` is the dose throughout.
+#[test]
+fn a_declared_reaction_flux_matches_the_reversible_closed_form() {
+    let times = [0.0, 0.5, 2.0, 7.0];
+    let request = times_request(
+        &times,
+        json!([
+            {"id": "A", "source": {"kind": "state", "compartment": "A"}},
+            {"id": "B", "source": {"kind": "state", "compartment": "B"}},
+            {"id": "flux", "source": {"kind": "component_flow",
+                "flow": {"flow": "reaction", "reaction": "conversion"}}},
+            {"id": "net_B", "source": {"kind": "component_flow",
+                "flow": {"flow": "net_internal_rate", "compartment": "B"}}},
+        ]),
+        typical(),
+    );
+    let events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "records": [
+            iv_record(0.0, 0, 0, json!({"kind": "dose", "administration": "iv", "amount": 10.0})),
+            iv_record(8.0, 1, 1, json!({"kind": "observation", "endpoint": "B_CONC", "value": 1.0})),
+        ]
+    });
+    let report = run_on("fixtures/reactions/reversible.model.json", events, &request).unwrap();
+    let (kf, kr, dose) = (0.7, 0.3, 10.0);
+    for (row, &t) in times.iter().enumerate() {
+        let a = dose * (kr + kf * mantra_types::math::exp(-(kf + kr) * t)) / (kf + kr);
+        let b = dose - a;
+        let tolerance = 1e-6 * dose;
+        assert!(
+            (value(&report, row, "A") - a).abs() <= tolerance,
+            "A at {t}"
+        );
+        assert!(
+            (value(&report, row, "B") - b).abs() <= tolerance,
+            "B at {t}"
+        );
+        assert!(
+            (value(&report, row, "flux") - (kf * a - kr * b)).abs() <= tolerance,
+            "flux at {t}"
+        );
+        assert!((value(&report, row, "flux") - value(&report, row, "net_B")).abs() <= 1e-12);
+    }
+    // A reaction the component does not declare, and a reaction flux on a component with none.
+    let unknown = times_request(
+        &[1.0],
+        json!([{"id": "f", "source": {"kind": "component_flow",
+            "flow": {"flow": "reaction", "reaction": "degradation"}}}]),
+        typical(),
+    );
+    let events = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "records": [iv_record(0.0, 0, 0, json!({"kind": "dose", "administration": "iv", "amount": 10.0}))]
+    });
+    let error = run_on("fixtures/reactions/reversible.model.json", events, &unknown)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("not a declared reaction"), "{error}");
+    let (plan, population, model_hash, event_fingerprint) = load_pair(
+        "one_compartment_iv_bolus_michaelis_menten",
+        "one_compartment_iv_bolus_michaelis_menten",
+    )
+    .unwrap();
+    let error = compute_output_traces(
+        &plan,
+        &population,
+        &unknown,
+        &OutputTraceInputs {
+            model_hash,
+            event_fingerprint,
+            solver: GenericOdeSolverPolicy::default(),
+            threads: 1,
+            evaluation: None,
+        },
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("declares no reactions"), "{error}");
+}

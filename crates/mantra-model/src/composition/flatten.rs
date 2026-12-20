@@ -396,6 +396,7 @@ fn prepare_child(
         dosing,
         initial_state,
         state_units,
+        reactions,
         ..
     } = &model.components[0]
     else {
@@ -403,6 +404,13 @@ fn prepare_child(
             "child {namespace} did not lower to a generic_ode"
         )));
     };
+    if !reactions.is_empty() {
+        return Err(error(format!(
+            "child {namespace} declares reactions; a composition does not carry a reaction \
+             declaration, whose proof against the derivatives a link's input terms would break \
+             (issue #329): compose the child's model without its reactions"
+        )));
+    }
     let shared: BTreeMap<SemanticId, SemanticId> = composition
         .shared_parameters
         .iter()
@@ -1476,6 +1484,7 @@ pub fn flatten(
             dosing: owner_child.dosing.clone(),
             initial_state,
             state_units,
+            reactions: Vec::new(),
         }],
         endpoints: children.iter().flat_map(|c| c.endpoints.clone()).collect(),
         covariates: covariates.into_values().collect(),

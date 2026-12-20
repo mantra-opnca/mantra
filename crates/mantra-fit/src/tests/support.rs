@@ -354,6 +354,7 @@ pub(super) fn generic_ode_iv_model(
         ],
         components: vec![StructuralComponent::GenericOde {
             state_units: Default::default(),
+            reactions: Vec::new(),
             initial_state: Default::default(),
             id: SemanticId("PK".into()),
             compartments: vec![SemanticId("Central".into())],
@@ -490,6 +491,7 @@ pub(super) fn generic_ode_iv_model_real_cl(
         ],
         components: vec![StructuralComponent::GenericOde {
             state_units: Default::default(),
+            reactions: Vec::new(),
             initial_state: Default::default(),
             id: SemanticId("PK".into()),
             compartments: vec![SemanticId("Central".into())],

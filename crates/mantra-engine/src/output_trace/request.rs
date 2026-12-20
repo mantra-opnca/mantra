@@ -266,6 +266,10 @@ pub enum ComponentFlow {
     Elimination { from: SemanticId },
     /// `d(amount)/dt` of a compartment from the component's dynamics alone.
     NetInternalRate { compartment: SemanticId },
+    /// The flux of one declared reaction of a `generic_ode` component (issue #329), in state
+    /// amount per time: its rate with its basis applied, the `v_j` whose `N v` the compiler proved
+    /// equal to the derivatives. A component without the reaction refuses it by name.
+    Reaction { reaction: SemanticId },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

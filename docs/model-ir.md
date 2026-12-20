@@ -2608,6 +2608,64 @@ and kernel reads a network with no network-specific code, and the unit check see
 constants. The field is omitted by every package without networks, whose canonical form and semantic
 hash are unchanged; a `v1alpha3`/`v1alpha4` package and a composed child refuse it by name.
 
+## Reactions (issue #329)
+
+A `generic_ode` component may declare `reactions` (`crates/mantra-model/src/reactions.rs`), omitted
+when empty, so every package without one keeps its bytes and semantic hash:
+
+```json
+"reactions": [
+  {"id": "binding", "stoichiometry": {"L": -1, "R": -1, "C": 1},
+   "rate": {"kind": "mass_action", "forward": {"op": "fixed", "id": "KON"},
+            "reverse": {"op": "fixed", "id": "KOFF"}},
+   "basis": {"kind": "concentration", "volume": {"op": "fixed", "id": "V"}}},
+  {"id": "synthesis", "stoichiometry": {"R": 1},
+   "rate": {"kind": "expression", "expression": {"op": "multiply", "args": [
+     {"op": "fixed", "id": "KSYN"}, {"op": "fixed", "id": "V"}]}}}
+]
+```
+
+- `stoichiometry` maps each state the reaction changes to a signed, finite, nonzero number
+  (negative for a consumed species). A modifier is read by the rate and never listed.
+- `rate` is `mass_action` (`forward * prod x_r^|n_r|` over consumed species, minus `reverse * prod
+  x_p^n_p` over produced species where a `reverse` is declared; reversibility is declared, never
+  inferred) or `expression`, any ordinary expression.
+- `basis` is `amount` (the default, omitted) or `concentration` with a `volume`: the rate is in
+  concentration per time, a mass-action term reads `x / volume`, and the flux is `volume * rate`.
+  A volume that reads a state or the event time is a time-varying volume and is refused.
+
+The `derivatives` stay mandatory and are what every evaluator reads. The compiler **proves** each
+state's derivative equal to `sum_j N_sj v_j` by a structural normal form: sums, differences,
+negations and products flattened and distributed, a division by a monomial carried as negative
+exponents, an integer power of a single factor carried as its exponent, every other node one factor
+keyed by its canonical JSON, and coefficients compared to `1e-12` relative. Nothing is decided by
+evaluating at sample points. A mismatch is refused, naming the state and the terms of `derivative -
+N v` that do not cancel. The proof is a sufficient check: two equal expressions the normal form does
+not identify (`exp(a + b)` against `exp(a) * exp(b)`) are refused, never accepted on a sample. Also
+refused by name: a duplicate reaction id, a stoichiometry naming an unknown state, a zero or
+non-finite coefficient, a `reverse` constant on a reaction that does not both consume and produce,
+states of one reaction whose declared `state_units` differ (a coefficient is a number), and a
+normal form past 4096 terms. The derivatives are written from the reactions by `mantra model
+derive-derivatives` (and kept in step by `add-reaction` and `remove-reaction`), never by the
+compiler, so the package always carries the dynamics it executes; this departs from the slice-1
+design note, which let the compiler fill omitted derivatives, so that no reader of the source graph
+meets a component without them.
+
+A verified declaration gives the plan (`CompiledOdeComponent::reactions`):
+
+- the stoichiometry matrix `N` and each reaction's flux expression in amount per time;
+- the **conserved moieties**: a basis of the left null space of `N`, found by exact rational
+  Gauss-Jordan elimination, scaled to integers; `null`, never an empty list, where that is not
+  exact (a coefficient with more than six decimal places, or an elimination past 128-bit integers).
+  `inspect-model` lists them under the component's `reactions`;
+- the model map's flows (`declared_reaction` provenance): each consumed species transfers to each
+  produced one, a reaction that produces nothing is a removal, and one that consumes nothing is a
+  detail of what it produces;
+- output-trace fluxes: `{"flow": "reaction", "reaction": ID}` evaluates the flux at the row's state.
+
+A composition refuses a child that declares reactions (a link's input terms would break the proof),
+and a processed value's reference subsystem keeps each reaction restricted to its states.
+
 ## Units (issue #71)
 
 Every `unit.symbol` in a model package and every canonical unit in an event document is an

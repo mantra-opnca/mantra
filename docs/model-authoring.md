@@ -52,6 +52,7 @@ revision.
 | `add_output {id, unit?, expression}`, `remove_output {id}` | an output port of the interface (issue #396; `add-output`, `remove-output`): a named quantity over the model's states, parameters, effects and covariates, which an endpoint observes with `prediction: {"output": {"id": ...}}`; the interface is declared where the model has none and dropped once it has no port; a port id already used and removing a port an endpoint observes (named) are refused |
 | `add_input {id, covariate, unit}`, `remove_input {id}` | an input port (issue #396; `add-input`, `remove-input`): the covariate a composition may connect a signal to, in the port's unit; a port id already used and a covariate another input names are refused |
 | `add_hidden_chain {chain}`, `remove_hidden_chain {id}` | a hidden chain several endpoints share (issues #386, #396; `add-hidden-chain`, `remove-hidden-chain`): its states, logits and correlations, written as text; a chain id already used and removing a chain an endpoint is a member of (named) are refused |
+| `add_reaction {reaction, declare_only}`, `remove_reaction {id, declare_only}`, `derive_derivatives` | a `generic_ode` component's declared reactions (issue #329; `add-reaction`, `remove-reaction`, `derive-derivatives`; `docs/model-ir.md` "Reactions"): adding one adds its `n v` terms to the derivatives unless `declare_only`; removing one first verifies the derivatives are `N v` and rewrites them without it (`--declare-only` drops the declaration alone); `derive_derivatives` writes every derivative as `N v`. A duplicate id, an unknown state and a component that is not a `generic_ode` are refused by name |
 | `add_model_event_rule {rule}`, `remove_model_event_rule {id}`, `add_model_event_register {register}`, `remove_model_event_register {id}` | a model-event rule (issues #194, #396; `add-model-event`, `remove-model-event`), appended after the declared rules and written as text, and a register (`add-model-event-register ID --initial X`, `remove-model-event-register`); an id already used and removing a rule another rule is triggered by (named) are refused |
 | `set_block_structure {block, structure?}` | a subject-level block's covariance structure (issue #396; `set-block-structure`): `block_diagonal {blocks}`, groups that partition its effects, or absent for the dense block; every covariance between two groups must already be exactly zero, in the matrix and in a declared factor, and a nonzero cell is refused by name (the compiler's own check, `RandomEffectBlock::check_covariance_structure`), never set to zero |
 | `set_covariate_imputation {covariate, imputation}` | a covariate's imputation between its series values (issue #396; `set-imputation`): the grammar's `step_forward`, `step_backward` or `smooth {curve}`, replacing a declaration the covariate has; `step_forward` is written as an entry too, though it is the default |
@@ -133,6 +134,9 @@ mantra model add-occasion-effect MODEL EFFECT INDIVIDUAL --block B --variance V
     --trigger T --sharing S --before-first-boundary P [--missing-value M]
 mantra model add-hidden-chain MODEL --chain TEXT|@FILE
 mantra model remove-hidden-chain MODEL ID
+mantra model add-reaction MODEL --reaction TEXT|@FILE [--declare-only]
+mantra model remove-reaction MODEL ID [--declare-only]
+mantra model derive-derivatives MODEL
 mantra model add-model-event MODEL --rule TEXT|@FILE
 mantra model remove-model-event MODEL ID
 mantra model add-model-event-register MODEL ID --initial X

@@ -16292,6 +16292,7 @@ mod tests {
             ],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
@@ -17758,6 +17759,7 @@ mod tests {
             ],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
@@ -18526,6 +18528,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             ],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
@@ -18841,6 +18844,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             ],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
@@ -19060,6 +19064,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             ],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
@@ -19942,6 +19947,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             ],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("A".into()), SemanticId("B".into())],
@@ -20085,6 +20091,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             ],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
@@ -20737,6 +20744,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             ],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
@@ -20986,6 +20994,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             }],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],

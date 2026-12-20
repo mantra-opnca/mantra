@@ -975,6 +975,7 @@ fn reference_plan(
         dosing,
         initial_state,
         state_units,
+        reactions,
     } = &model.components[0]
     else {
         unreachable!("processed values compile on a generic_ode only");
@@ -1033,6 +1034,17 @@ fn reference_plan(
             .iter()
             .filter(|(c, _)| upstream.contains(*c))
             .map(|(c, v)| (c.clone(), v.clone()))
+            .collect(),
+        // Each reaction restricted to the subsystem's states: the kept rows of `N v` are the
+        // kept derivatives, and a reaction touching none of them is left out.
+        reactions: reactions
+            .iter()
+            .filter_map(|reaction| {
+                let mut kept = reaction.clone();
+                kept.stoichiometry
+                    .retain(|state, _| upstream.contains(state));
+                (!kept.stoichiometry.is_empty()).then_some(kept)
+            })
             .collect(),
     }];
     // An individual parameter that reads a state outside the subsystem has no value in it.

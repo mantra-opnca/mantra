@@ -742,9 +742,12 @@ generic_ode component's derivatives (issue #56)",
                 });
                 Ok(())
             }
-            Value::Object(map) => map
-                .iter_mut()
-                .try_for_each(|(key, v)| self.lower(v, in_derivatives || key == "derivatives")),
+            Value::Object(map) => map.iter_mut().try_for_each(|(key, v)| {
+                self.lower(
+                    v,
+                    in_derivatives || key == "derivatives" || key == "reactions",
+                )
+            }),
             Value::Array(items) => items
                 .iter_mut()
                 .try_for_each(|v| self.lower(v, in_derivatives)),

@@ -1,0 +1,189 @@
+{
+  "capability_requirements": [
+    "pk.generic_ode"
+  ],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "compartments": [
+          "A",
+          "B"
+        ],
+        "derivatives": [
+          {
+            "left": {
+              "args": [
+                {
+                  "id": "KR",
+                  "op": "fixed"
+                },
+                {
+                  "id": "B",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "id": "KF",
+                  "op": "fixed"
+                },
+                {
+                  "id": "A",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          },
+          {
+            "left": {
+              "args": [
+                {
+                  "id": "KF",
+                  "op": "fixed"
+                },
+                {
+                  "id": "A",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            },
+            "op": "subtract",
+            "right": {
+              "args": [
+                {
+                  "id": "KR",
+                  "op": "fixed"
+                },
+                {
+                  "id": "B",
+                  "op": "state"
+                }
+              ],
+              "op": "multiply"
+            }
+          }
+        ],
+        "dosing": {
+          "dose_compartment": "A",
+          "mode": "direct"
+        },
+        "id": "AB",
+        "kind": "generic_ode",
+        "reactions": [
+          {
+            "id": "conversion",
+            "rate": {
+              "forward": {
+                "id": "KF",
+                "op": "fixed"
+              },
+              "kind": "mass_action",
+              "reverse": {
+                "id": "KR",
+                "op": "fixed"
+              }
+            },
+            "stoichiometry": {
+              "A": -1,
+              "B": 1
+            }
+          }
+        ],
+        "state_units": {
+          "A": {
+            "symbol": "mg"
+          },
+          "B": {
+            "symbol": "mg"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "AB",
+        "id": "B_CONC",
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SD"
+        },
+        "prediction": {
+          "output": {
+            "id": "B_CONC"
+          }
+        },
+        "unit": {
+          "symbol": "mg/L"
+        }
+      }
+    ],
+    "id": "reaction-reversible",
+    "individual_parameters": [],
+    "interface": {
+      "outputs": [
+        {
+          "expression": {
+            "denominator": {
+              "id": "V",
+              "op": "fixed"
+            },
+            "numerator": {
+              "id": "B",
+              "op": "state"
+            },
+            "op": "divide"
+          },
+          "id": "B_CONC"
+        }
+      ]
+    },
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "KF",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "value": 0.7
+      },
+      {
+        "domain": "positive",
+        "id": "KR",
+        "role": "structural",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "value": 0.3
+      },
+      {
+        "domain": "positive",
+        "id": "V",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 2.0
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SD",
+        "role": "residual",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "value": 0.05
+      }
+    ],
+    "random_effects": []
+  }
+}
