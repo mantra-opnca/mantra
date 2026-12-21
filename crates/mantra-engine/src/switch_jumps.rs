@@ -723,6 +723,90 @@ impl<T: DualNumber> Jumps<T> {
         }
     }
 
+    /// The instants whose state the checkpointed adjoint must keep apart (issue #451): a crossing
+    /// that a located event follows at another instant, and a crossing or a generated event whose
+    /// state an `at_trigger` value reads at another instant. The jump at a later instant depends on
+    /// the state at such an instant as well as on its own, so that state carries tangents of its
+    /// own. An `at_trigger` value that reads a supplied record's state is refused by name: the
+    /// adjoint does not stop at the records whose state it captures.
+    pub(crate) fn adjoint_read_instants(&self) -> Result<Vec<f64>> {
+        use crate::model_events::{LazyBase, TriggerState};
+        if !self.capture_rows.is_empty() {
+            return Err(MantraError::Unsupported(format!(
+                "subject {}: the checkpointed adjoint does not carry a generated dose whose \
+`at_trigger` value reads the state a supplied record leaves (issue #451); the forward \
+sensitivities do",
+                self.subject
+            )));
+        }
+        if !(self.doses.is_empty() && self.spreads.is_empty() && self.infusions.is_empty()) {
+            return Err(MantraError::Unsupported(format!(
+                "subject {}: the checkpointed adjoint does not carry a dose the model defers \
+together with model events or a moving switch (issue #451)",
+                self.subject
+            )));
+        }
+        let root_value = |rule: usize, firing: usize| {
+            self.roots
+                .iter()
+                .filter(|root| root.rule == rule)
+                .nth(firing)
+                .map(|root| root.value)
+        };
+        let event_value = |key: (usize, u32, u32)| {
+            self.generated
+                .iter()
+                .find(|event| event.key == key)
+                .map(|event| event.value)
+        };
+        // The crossing a located event's instant comes from, following its chain of events.
+        let crossing_of = |event: &GeneratedStop<T>| -> Option<f64> {
+            let mut base = event.lazy.as_ref().map(|(base, _)| base.clone());
+            while let Some(current) = base {
+                match current {
+                    LazyBase::Root { rule, firing } => return root_value(rule, firing),
+                    LazyBase::Event {
+                        rule,
+                        ordinal,
+                        firing,
+                    } => {
+                        base = self
+                            .generated
+                            .iter()
+                            .find(|parent| parent.key == (rule, ordinal, firing))
+                            .and_then(|parent| parent.lazy.as_ref().map(|(base, _)| base.clone()));
+                    }
+                }
+            }
+            None
+        };
+        let mut instants = Vec::new();
+        for event in &self.generated {
+            if let Some(crossing) = crossing_of(event) {
+                if crossing != event.value {
+                    instants.push(crossing);
+                }
+            }
+            if let GeneratedJump::StateDose { value, .. } = &event.jump {
+                if value.read == mantra_model::model_events::StateRead::AtTrigger {
+                    let read = match value.trigger {
+                        TriggerState::Start | TriggerState::Row(_) => None,
+                        TriggerState::Generated(rule, ordinal, firing) => {
+                            event_value((rule, ordinal, firing))
+                        }
+                        TriggerState::Root(rule, firing) => root_value(rule, firing),
+                    };
+                    if let Some(read) = read.filter(|&read| read != event.value) {
+                        instants.push(read);
+                    }
+                }
+            }
+        }
+        instants.sort_by(f64::total_cmp);
+        instants.dedup();
+        Ok(instants)
+    }
+
     /// The state an `at_trigger` value reads (issue #326).
     fn trigger_state(&self, trigger: crate::model_events::TriggerState) -> Result<Vec<T>> {
         use crate::model_events::TriggerState;
@@ -1398,6 +1482,22 @@ impl<'a, T> Side<'a, T> {
             random: None,
         }
     }
+}
+
+/// Whether `breakpoint` is a stop at which [`Jumps::cross_due`] carries the state across a jump
+/// or a switch (rather than a covariate's or a clock's change of value).
+pub(crate) fn is_jump_stop(breakpoint: &SeriesCovariateBreakpoint) -> bool {
+    [
+        SWITCH_STOP,
+        DOSE_STOP,
+        SPREAD_STOP,
+        INFUSION_STOP,
+        GENERATED_STOP,
+        THRESHOLD_STOP,
+        CAPTURE_STOP,
+    ]
+    .iter()
+    .any(|prefix| breakpoint.id.0.starts_with(prefix))
 }
 
 fn push_stop(

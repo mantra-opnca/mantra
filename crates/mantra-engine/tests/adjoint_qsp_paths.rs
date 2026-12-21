@@ -7,7 +7,8 @@
 //!   declared state;
 //! - the same subject on a negative timeline, which the adjoint moves to time zero;
 //! - a step-imputed series-backed covariate, each breakpoint opening a chunk under the binding in
-//!   force there (forward and backward imputation), and a smooth one, refused by name.
+//!   force there (forward and backward imputation); a smooth one is `adjoint_events_clocks.rs`'s
+//!   (issue #451).
 //!
 //! A pass that seeded the root as a constant, dropped a declared output's derivative in the
 //! parameters or the state, or kept one binding over the subject fails the comparison: each moves
@@ -210,21 +211,6 @@ fn each_covariate_breakpoint_opens_a_chunk_under_the_binding_in_force() {
             );
         }
     }
-}
-
-#[test]
-fn a_smoothly_interpolated_covariate_is_refused_by_name() {
-    let model = with_imputation(json!({"smooth": {"curve": "linear"}}));
-    let subjects = series_subjects(
-        &model,
-        "validation/covariates_time_varying/fixtures/oracle_series.events.json",
-    );
-    let (plan, subject) = &subjects[0];
-    let eta = vec![0.0; plan.eta_ids.len()];
-    let error = conditional_nll_adjoint_gradient(plan, subject, &eta, bdf())
-        .unwrap_err()
-        .to_string();
-    assert!(error.contains("smoothly interpolated"), "{error}");
 }
 
 /// A subject's time-invariant covariate reaches the adjoint as it reaches the forward solve

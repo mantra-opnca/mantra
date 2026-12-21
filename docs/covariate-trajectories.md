@@ -110,8 +110,9 @@ model's own, over every coordinate, with no known-covariate approximation.
 - **The information.** Every information operator, fit metric and uncertainty report of the model
   therefore includes the trajectory's uncertainty.
 - **Limits.** Two research primitives refuse a time-reading model by name, as they refuse any:
-  the directional and checkpointed adjoint, and design's exact observation-time derivative, which
-  takes `central_difference` instead.
+  the directional adjoint, and design's exact observation-time derivative, which takes
+  `central_difference` instead. The checkpointed adjoint reads a smoothly interpolated covariate
+  at each instant of its solve (issue #451).
 
 **5. What shows that a fitted trajectory is recoverable rather than merely not rejected?** Two
 things together.

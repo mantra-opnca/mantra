@@ -598,7 +598,11 @@ dependence, optimizer and search.
     derivative to the solver's tolerance. Read by `bfgs` and `lbfgs`, and by a search polished by
     them; refused by name by every other optimizer, by a plan with random effects, by any solver
     but `bdf`, and by `WeightedResidualCost`. It carries equilibrated starts, assignments, a moved
-    timeline, declared outputs and step series covariates.
+    timeline, declared outputs and step series covariates, and (#451) model-triggered events and
+    moving switches (the forward passes' own jump, transposed, with a block of tangents for an
+    instant a later jump reads), clocks, reads of `time` and smooth covariates on the subject's
+    own timeline. Refused by name: an `at_trigger` read of a supplied record's state, deferred
+    model-placed doses with events, and `dose_values` with events, clocks or time reads.
   - **Sparse Jacobian/LU** (`docs/execution-contract.md` "The sparse linear solver",
     `--generic-ode-linear-solver dense|sparse|auto`): a declared runtime policy for the implicit
     value-only and first-order solves and the checkpointed adjoint, dense by default (bits kept);

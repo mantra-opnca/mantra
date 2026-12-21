@@ -348,8 +348,10 @@ and every command except
 no dose time of the design: an uncorrected check against `x: time`; `time_after_dose`, a dose-number
 or after-dose selection, a correction and a derived-metric check are refused by name
 (`docs/vpc.md`). The entry points that
-solve segments without carrying a generated stop (the checkpointed adjoint, the directional primitive,
-the decision probes) refuse a plan with rules by name; the occasion-aware loops carry them (stage 3).
+solve segments without carrying a generated stop (the directional primitive, the decision probes)
+refuse a plan with rules by name; the occasion-aware loops carry them (stage 3), and so does the
+checkpointed adjoint, which opens a chunk at each generated instant and takes the transpose of the
+forward passes' own jump there (issue #451, `docs/execution-contract.md`).
 
 No NONMEM/FOCEI compatibility is claimed from MTIME-like behavior: a rule is a declared part of a
 MANTRA model, evaluated by MANTRA's own flow composition, not a translation of any other tool's

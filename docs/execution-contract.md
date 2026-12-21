@@ -543,20 +543,38 @@ subjects through the policy's reducer.
   (evaluation, simulation, a search's candidates, a profile scored by value) is unchanged under
   either value.
 - **What a subject may hold.** A chunk opens at every reset, every bolus after time zero, every
-  infusion boundary and every breakpoint of a step-imputed series covariate, under the binding in
-  force from that breakpoint on. The subject's time-invariant covariates are bound as the forward
-  solve binds them. Across chunks it carries:
+  infusion boundary and every breakpoint the forward solve stops at: a step-imputed series
+  covariate's change, under the binding in force from it on, a clock's piece, a smooth input's
+  declared point, and every instant a model-triggered event or a moving switch acts (issue
+  #451). The subject's time-invariant covariates are bound as the forward solve binds them.
+  Across chunks it carries:
   - an equilibrated state start, where the root's derivatives come from the forward-mode root
     solve (`initial_state_forward`) and are seeded into the first chunk;
   - a period-start state assignment (`assign`), seeded into its chunk the same way;
-  - a state start away from zero, by moving the subject to start at zero (refused when the model
-    reads `time`);
+  - a state start away from zero, by moving the subject to start at zero; whatever reads the
+    event time reads it on the subject's own timeline (issue #451): the dynamics' `time`, a
+    smoothly interpolated covariate (overlaid at each instant of the solve, forward and backward),
+    a record's clocks and an initial value's clock instant;
   - an endpoint read through a declared output, by the output's derivative in the states plus its
-    direct derivative in the parameters.
+    direct derivative in the parameters;
+  - a model-triggered event or a moving switch (issue #451). The jump at each instant is the
+    forward passes' own (`switch_jumps::Jumps::cross_due`), applied once in the forward-only
+    pass to a carrier whose tangents are the parameters and the state just before it, so its
+    Jacobian is exact, a moving instant's `(f- - f+) dtau` term included; the backward pass takes
+    its transpose. An instant whose state a later jump reads (a crossing that a delayed event
+    follows, the trigger of an `at_trigger` value) keeps a block of tangents of its own, and what
+    a later jump owes it is added when the backward pass reaches it.
 
-  It refuses by name model-triggered events, clocks, reads of `time`, smoothly interpolated
-  covariates, an assignment under transit absorption, and every kernel but `generic_ode`.
-  `tests/adjoint_qsp_paths.rs` compares each case with the dense forward gradient.
+  A record's likelihood is asked at the record's own time. It refuses by name a generated dose
+  whose `at_trigger` value reads the state a supplied record leaves, a dose the model defers
+  together with model events, a model that resolves its doses from the state (`dose_values`,
+  issue #197) together with model events, a clock, a smoothly interpolated covariate or any read
+  of the event time other than a dose input's slope from a state start at zero, a processed value
+  (issue #317), an assignment under transit absorption, and every kernel but `generic_ode`.
+  `tests/adjoint_qsp_paths.rs` and `tests/adjoint_events_clocks.rs` compare each case with the
+  dense forward gradient, a moving event also with central differences of the objective, and
+  `mantra-information`'s `tests/checkpointed_adjoint_events.rs` holds the population sum with
+  events to the same bits at 1, 2 and 8 threads.
 - **Why.** QSP networks have many parameters and states, and a multistart polish takes many
   gradients. That is where a gradient whose cost does not grow with the coordinates is expected to
   pay. Its cost against the forward gradient is measured with the optimizer benchmarks. Until
@@ -653,5 +671,5 @@ Every change below is on by default and leaves every result's bits as they were;
 A generated schedule is a function of the plan, the subject's canonical events and the parameters
 only; it never reads a thread count, a lane, a batch or a solver step, so a result with model events is
 bitwise the same under any thread request. Entry points that solve segments without carrying a
-generated stop (the checkpointed adjoint, the directional primitive, the decision probes) refuse a
-plan with rules by name (`docs/model-events.md`).
+generated stop (the directional primitive, the decision probes) refuse a plan with rules by name
+(`docs/model-events.md`); the checkpointed adjoint carries them (issue #451).

@@ -483,6 +483,8 @@ fn a_clock_is_read_only_in_the_events_time_unit() {
     assert!(validate_clock_units(&plain, None).is_ok());
 }
 
+/// The directional primitive refuses a time-reading model by name; the checkpointed adjoint reads
+/// `time` on the subject's own timeline (issue #451) and gives the dense forward gradient.
 #[test]
 fn the_research_primitives_refuse_a_time_reading_model_by_name() {
     let plan = compile(SINE_MODEL).unwrap();
@@ -497,13 +499,17 @@ fn the_research_primitives_refuse_a_time_reading_model_by_name() {
     .unwrap_err()
     .to_string();
     assert!(refused.contains("`time`"), "{refused}");
-    let refused = mantra_engine::conditional_nll_adjoint_gradient(
-        &plan,
-        &subject,
-        &[0.0],
-        GenericOdeSolverPolicy::default(),
-    )
-    .unwrap_err()
-    .to_string();
-    assert!(refused.contains("`time`"), "{refused}");
+    let policy = GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        first_order: mantra_model::GenericOdeSolverMethod::Bdf,
+        ..GenericOdeSolverPolicy::default()
+    };
+    let adjoint =
+        mantra_engine::conditional_nll_adjoint_gradient(&plan, &subject, &[0.0], policy).unwrap();
+    let (_, dense, _) =
+        mantra_engine::conditional_nll_joint_gradient_hessian(&plan, &subject, &[0.0], policy)
+            .unwrap();
+    for (a, d) in adjoint.iter().zip(&dense) {
+        assert!((a - d).abs() <= 1e-5 * (1.0 + d.abs()), "{a} against {d}");
+    }
 }

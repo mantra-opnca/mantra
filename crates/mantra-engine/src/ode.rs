@@ -8923,6 +8923,101 @@ struct AdjointChunkLink {
     /// they are not the declared baseline: an equilibrated state start's root (issue #329, slice
     /// 5), with its implicit derivatives. A reset still restores the declared baseline.
     start: Option<(Vec<f64>, Vec<Vec<f64>>)>,
+    /// The chunk's own zero on the subject's moved timeline (issue #451).
+    origin: f64,
+    /// The subject's state start, the moved timeline's zero on the subject's own: a record's
+    /// cotangent is asked at its own time, `(t + origin) + subject_origin` as its prediction is
+    /// reported, never at the chunk's.
+    subject_origin: f64,
+    /// What reads the event time inside the chunk, where anything does (issue #451).
+    time: Option<Rc<AdjointTime>>,
+}
+
+/// What the checkpointed adjoint reads of the subject's own timeline (issue #451): a chunk at
+/// time `t` of the moved timeline, which starts at zero, is at the event time `offset + t`, where
+/// the dynamics read the event time and every smoothly interpolated input, its records read their
+/// clocks, and its initial values their clock instants.
+struct AdjointTime {
+    /// The event time of the moved timeline's zero: the subject's state start.
+    offset: f64,
+    /// Every input the dynamics read that varies continuously in time: each smoothly interpolated
+    /// covariate, and the event time's own leaf where the dynamics read it.
+    smooth: BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    /// The subject's clocks, as its records read them.
+    clocks: crate::clocks::SubjectClocks,
+    /// The subject's clocks, as its initial values read them.
+    initial_clocks: crate::clocks::SubjectClocks,
+    /// The subject as given, against whose records the clocks are resolved.
+    subject: SubjectEvents,
+    /// Each observation-like record's own event time, by source row.
+    record_times: BTreeMap<usize, f64>,
+    reads_time: bool,
+}
+
+impl AdjointTime {
+    /// `None` where nothing the adjoint evaluates reads the event time.
+    fn resolve(
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        offset: f64,
+    ) -> Result<Option<Rc<Self>>> {
+        let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
+        if smooth.is_empty() && model.clocks.is_empty() && !model.reads_time {
+            return Ok(None);
+        }
+        Ok(Some(Rc::new(Self {
+            offset,
+            smooth,
+            clocks: crate::clocks::SubjectClocks::resolve(model, subject)?,
+            initial_clocks: crate::clocks::SubjectClocks::for_initial_state(model, subject)?,
+            subject: subject.clone(),
+            record_times: subject
+                .events
+                .iter()
+                .filter(|record| is_observation_like(&record.event))
+                .map(|record| (record.source_row, record.time))
+                .collect(),
+            reads_time: model.reads_time,
+        })))
+    }
+
+    /// `fixed` with what a record of source row `row` at moved time `moved` reads of the event
+    /// time: each smooth input at its time, the time itself and each clock on the record's side.
+    fn at_record(
+        &self,
+        fixed: &BTreeMap<SemanticId, f64>,
+        moved: f64,
+        row: usize,
+    ) -> BTreeMap<SemanticId, f64> {
+        let time = self
+            .record_times
+            .get(&row)
+            .copied()
+            .unwrap_or(self.offset + moved);
+        let mut map = fixed.clone();
+        for (id, interpolator) in &self.smooth {
+            map.insert(id.clone(), interpolator.value_at(time));
+        }
+        if self.reads_time {
+            map.insert(mantra_model::time_leaf_synthetic_id(), time);
+        }
+        map.extend(self.clocks.at(&self.subject, time, Some(row)));
+        map
+    }
+
+    /// The clock instant of an initial value at moved time `moved` (the state start or a reset).
+    fn instant(&self, moved: f64) -> mantra_model::clocks::ClockInstant {
+        self.initial_clocks.instant(self.offset + moved)
+    }
+}
+
+/// The instant of an initial value at a chunk's own start: on the subject's timeline where
+/// anything reads it (issue #451), else at the moved timeline's zero, as before.
+fn chunk_instant(link: &AdjointChunkLink) -> mantra_model::clocks::ClockInstant {
+    match &link.time {
+        Some(time) => time.instant(link.origin),
+        None => mantra_model::clocks::ClockInstant::from(0.0),
+    }
 }
 
 struct AdjointTerminal {
@@ -8965,6 +9060,14 @@ struct AdjointChunkResult {
 /// chunk's end state, then the chunks are solved backwards with the cotangent
 /// `mu = M * dL_{downstream}/dy0` seeded on the previous chunk's end state (an extra identity output
 /// at the reset time) and `dL/dy0` read from extra identity parameters on the initial condition.
+///
+/// Model events and a switch whose instant moves with the parameters (issue #451) open a chunk at
+/// every instant the state jumps or the dynamics switch at. The jump there is the forward passes'
+/// own (`switch_jumps::Jumps::cross_due`), carried once in the forward-only pass on a carrier whose
+/// tangents are the parameters and the state just before it, so its Jacobian is exact, the moving
+/// instant's `(f- - f+) dtau` term included; the backward pass takes its transpose. A crossing that
+/// a later instant reads (a located event's delay, an `at_trigger` value) keeps its state's
+/// tangents apart, and what a later jump owes it is added when the backward pass reaches it.
 pub(crate) fn simulate_subject_ode_forward_adjoint(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -8973,31 +9076,22 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
     dgdu: impl Fn(&Prediction) -> Result<RecordCotangent>,
     solver: GenericOdeSolverPolicy,
 ) -> Result<(Vec<Prediction>, Vec<f64>)> {
-    // The chunks begin at time zero: a state start elsewhere (a negative timeline, issue #303 and
-    // #329) is moved there and every prediction moved back. Nothing the adjoint evaluates reads
-    // the event time but a dose input's slope, which is refused with a moved start.
+    // The chunks begin at time zero: a state start elsewhere (a negative timeline, issues #303 and
+    // #329) is moved there and every prediction moved back. Whatever reads the event time reads
+    // it on the subject's own timeline (issue #451).
     let origin = subject.state_start();
-    if origin != 0.0 {
-        if model.reads_time {
-            return Err(MantraError::Unsupported(format!(
-                "subject {}: the checkpointed adjoint starts a subject's state at time zero and \
-moves a state start at {origin} there, which a model reading the event time does not allow \
-(issue #329)",
-                subject.subject.0
-            )));
-        }
-        let mut moved = subject.clone();
-        for record in &mut moved.events {
+    let moved_subject;
+    let moved = if origin != 0.0 {
+        let mut shifted = subject.clone();
+        for record in &mut shifted.events {
             record.time -= origin;
         }
-        let (mut predictions, gradient) =
-            simulate_subject_ode_forward_adjoint(model, &moved, fixed, random, dgdu, solver)?;
-        for prediction in &mut predictions {
-            prediction.time += origin;
-        }
-        return Ok((predictions, gradient));
-    }
-    if crate::dose_events::resolves_doses_at_execution(model) {
+        moved_subject = shifted;
+        &moved_subject
+    } else {
+        subject
+    };
+    let (mut predictions, gradient) = if crate::dose_events::resolves_doses_at_execution(model) {
         // The resolution's own baseline is the declared state at time zero.
         if subject.start_equilibration().is_some() || reads_series_covariates(model) {
             return Err(MantraError::Unsupported(format!(
@@ -9007,10 +9101,24 @@ equilibrated state start or a series-backed covariate is not carried with it (is
                 subject.subject.0
             )));
         }
+        // The resolution reads the event time only as a dose input's slope, on the moved timeline.
+        if !model.model_events.is_empty()
+            || !model.clocks.is_empty()
+            || crate::covariates::has_smooth_series_covariate(model)
+            || (model.reads_time && (origin != 0.0 || !model.reads_time_through_dose_inputs_only()))
+        {
+            return Err(MantraError::Unsupported(format!(
+                "subject {}: the checkpointed adjoint of a model that resolves its doses from the \
+state (`dose_values`, issue #197) does not carry model events, a clock, a smoothly interpolated \
+covariate or a read of the event time other than a dose input's slope from a state start at time \
+zero (issue #451); the forward sensitivities do",
+                subject.subject.0
+            )));
+        }
         // Model `dose_values` (issue #197): every dose is resolved once, in a value pass, with
         // its derivatives in the parameters and in the state it reads, and the chain below carries
         // what each adds to the gradient across its boundaries.
-        let resolved = resolve_adjoint_doses(model, subject, fixed, random, solver)?;
+        let resolved = resolve_adjoint_doses(model, moved, fixed, random, solver)?;
         // A dose input's slope reads the event time; nothing spreads a dose here.
         let mut fixed = fixed.clone();
         if model.reads_time {
@@ -9018,34 +9126,294 @@ equilibrated state start or a series-backed covariate is not carried with it (is
                 .entry(mantra_model::time_leaf_synthetic_id())
                 .or_insert(0.0);
         }
-        return adjoint_chain(
+        adjoint_chain(
             model,
-            subject,
+            moved,
             &resolved.events,
             &fixed,
             random,
             &dgdu,
             solver,
+            origin,
             Some(&resolved),
-        );
+            None,
+        )?
+    } else {
+        let lowered = crate::dose_events::lowered_events(moved)?;
+        adjoint_chain(
+            model,
+            moved,
+            &lowered.events,
+            fixed,
+            random,
+            &dgdu,
+            solver,
+            origin,
+            None,
+            Some(&AdjointTimeline { subject, origin }),
+        )?
+    };
+    for prediction in &mut predictions {
+        prediction.time += origin;
     }
-    let lowered = crate::dose_events::lowered_events(subject)?;
-    adjoint_chain(
-        model,
-        subject,
-        &lowered.events,
-        fixed,
-        random,
-        &dgdu,
-        solver,
-        None,
-    )
+    Ok((predictions, gradient))
+}
+
+/// The subject's own timeline, where a chain reads it (issue #451): the subject as given and its
+/// state start, the moved timeline's zero.
+struct AdjointTimeline<'a> {
+    subject: &'a SubjectEvents,
+    origin: f64,
+}
+
+/// The jumps of a subject whose model declares events or a moving switch, as the checkpointed
+/// adjoint carries them (issue #451). Each jump is the forward passes' own
+/// ([`crate::switch_jumps::Jumps::cross_due`]), applied once, in the forward-only pass, to a carrier
+/// whose tangents are `[fixed_log; eta]` and then the state just before the jump: block zero for
+/// an instant no later jump reads, a block of its own for each instant one does
+/// ([`crate::switch_jumps::Jumps::adjoint_read_instants`]).
+struct AdjointJumps {
+    jumps: crate::switch_jumps::Jumps<ForwardValue>,
+    /// The carriers' fixed slots as the resolution left them: the parameters seeded in
+    /// `[fixed_log; eta]`, every other input a constant.
+    fixed: BTreeMap<SemanticId, ForwardValue>,
+    random: BTreeMap<SemanticId, ForwardValue>,
+    /// Each stop of a jump, at its time on the moved timeline, with its breakpoint on the
+    /// subject's own.
+    stops: Vec<(f64, crate::covariates::SeriesCovariateBreakpoint)>,
+    /// The instants whose state carries tangents of its own, on the moved timeline: the state at
+    /// `reads[j]` is block `j + 1`.
+    reads: Vec<f64>,
+    parameters: usize,
+    n: usize,
+    width: usize,
+}
+
+impl AdjointJumps {
+    /// The subject's jumps, with their stops added to `breakpoints` (on the subject's own
+    /// timeline). The schedule is resolved once with a single state block and, where a later jump
+    /// reads an earlier instant's state, once more with a block for each such instant.
+    fn resolve(
+        model: &ExecutableModelPlan,
+        timeline: &AdjointTimeline<'_>,
+        breakpoints: &mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
+        fixed: &BTreeMap<SemanticId, f64>,
+        random: &BTreeMap<SemanticId, f64>,
+        solver: GenericOdeSolverPolicy,
+        n: usize,
+    ) -> Result<Self> {
+        // The inputs in force at the state start, as the forward passes hand them to the
+        // schedule's resolution.
+        let mut start_values = fixed.clone();
+        let mut due = breakpoints.clone();
+        enter_due_breakpoints(&mut due, &mut start_values, timeline.subject.state_start());
+        let eta: Vec<f64> = model.eta_ids.iter().map(|id| random[id]).collect();
+        let (seed_fixed, seed_random) = seeded_with_inputs(model, &eta, &start_values);
+        let parameters = model.fixed_parameter_ids.len() + model.eta_ids.len();
+        let widen = |map: &BTreeMap<SemanticId, ForwardValue>, width: usize| {
+            map.iter()
+                .map(|(id, value)| {
+                    let mut value = value.clone();
+                    value.derivatives.resize(width, 0.0);
+                    (id.clone(), value)
+                })
+                .collect::<BTreeMap<_, _>>()
+        };
+        let attempt = |blocks: usize| -> Result<(Self, Vec<_>)> {
+            let width = parameters + n * blocks;
+            let mut carried_fixed = widen(&seed_fixed, width);
+            let carried_random = widen(&seed_random, width);
+            let mut stops = breakpoints.clone();
+            let jumps = crate::switch_jumps::Jumps::resolve(
+                model,
+                timeline.subject,
+                &mut carried_fixed,
+                &carried_random,
+                &mut stops,
+                solver,
+            )?;
+            let reads = jumps
+                .adjoint_read_instants()?
+                .into_iter()
+                .map(|time| time - timeline.origin)
+                .collect();
+            let own = stops
+                .iter()
+                .filter(|bp| crate::switch_jumps::is_jump_stop(bp))
+                .map(|bp| (bp.time - timeline.origin, bp.clone()))
+                .collect();
+            Ok((
+                Self {
+                    jumps,
+                    fixed: carried_fixed,
+                    random: carried_random,
+                    stops: own,
+                    reads,
+                    parameters,
+                    n,
+                    width,
+                },
+                stops,
+            ))
+        };
+        let (mut resolved, mut stops) = attempt(1)?;
+        if !resolved.reads.is_empty() {
+            (resolved, stops) = attempt(1 + resolved.reads.len())?;
+        }
+        *breakpoints = stops;
+        Ok(resolved)
+    }
+
+    fn has_stops_at(&self, moved: f64) -> bool {
+        self.stops.iter().any(|(time, _)| *time == moved)
+    }
+
+    /// The state block the state just before the jumps at `moved` is seeded in.
+    fn block(&self, moved: f64) -> usize {
+        self.reads
+            .iter()
+            .position(|&read| read == moved)
+            .map_or(0, |j| j + 1)
+    }
+
+    /// The jumps at `moved` applied to `y_minus`, under the inflows `rates` and the inputs
+    /// `values` in force just before them: the state just after, and its Jacobian, one row per
+    /// compartment over `[fixed_log; eta]` and the state blocks.
+    fn cross(
+        &self,
+        model: &ExecutableModelPlan,
+        ode: &CompiledOdeComponent,
+        moved: f64,
+        y_minus: &[f64],
+        rates: &[f64],
+        values: &BTreeMap<SemanticId, f64>,
+    ) -> Result<(Vec<f64>, Vec<Vec<f64>>)> {
+        let due: Vec<crate::covariates::SeriesCovariateBreakpoint> = self
+            .stops
+            .iter()
+            .filter(|(time, _)| *time == moved)
+            .map(|(_, bp)| bp.clone())
+            .collect();
+        let Some(at) = due.first().map(|bp| bp.time) else {
+            return Err(MantraError::Numerical(format!(
+                "checkpointed adjoint: no jump is due at {moved} on the moved timeline (issue #451)"
+            )));
+        };
+        let column = self.parameters + self.n * self.block(moved);
+        let mut compartments: Vec<ForwardValue> = y_minus
+            .iter()
+            .enumerate()
+            .map(|(i, &value)| {
+                let mut derivatives = vec![0.0; self.width];
+                derivatives[column + i] = 1.0;
+                ForwardValue { value, derivatives }
+            })
+            .collect();
+        let mut fixed = self.fixed.clone();
+        for (id, value) in values {
+            if !fixed.get(id).is_some_and(DualNumber::has_derivatives) {
+                fixed.insert(id.clone(), ForwardValue::constant(*value, self.width));
+            }
+        }
+        self.jumps.cross_due(
+            model,
+            &ode.compartments,
+            &due,
+            at,
+            &mut compartments,
+            rates,
+            &mut fixed,
+            &self.random,
+        )?;
+        Ok((
+            compartments.iter().map(|amount| amount.value).collect(),
+            compartments
+                .into_iter()
+                .map(|amount| amount.derivatives)
+                .collect(),
+        ))
+    }
+
+    /// The transpose of the jumps at `moved` (Jacobian `jacobian`) applied to `after`, the
+    /// cotangent on the state just after them: what reaches `[fixed_log; eta]` is added to
+    /// `gradient`, what reaches an earlier instant's state block to `held`, and the cotangent on
+    /// the state just before them is returned, with what later jumps held for it where this
+    /// instant is one of `reads`.
+    fn pull_back(
+        &self,
+        moved: f64,
+        jacobian: &[Vec<f64>],
+        after: &[f64],
+        gradient: &mut [f64],
+        held: &mut [Vec<f64>],
+    ) -> Vec<f64> {
+        let own = self.block(moved);
+        let mut before = vec![0.0; self.n];
+        for (row, &weight) in jacobian.iter().zip(after) {
+            if weight == 0.0 {
+                continue;
+            }
+            for (total, d) in gradient.iter_mut().zip(&row[..self.parameters]) {
+                *total += weight * d;
+            }
+            for block in 0..=self.reads.len() {
+                let columns = &row[self.parameters + self.n * block..][..self.n];
+                let target: &mut [f64] = if block == own {
+                    &mut before
+                } else if block == 0 {
+                    // Block zero is this instant's own state wherever it is not a read instant;
+                    // at a read instant nothing is seeded there.
+                    continue;
+                } else {
+                    &mut held[block - 1]
+                };
+                for (total, d) in target.iter_mut().zip(columns) {
+                    *total += weight * d;
+                }
+            }
+        }
+        if own > 0 {
+            for (total, owed) in before.iter_mut().zip(&mut held[own - 1]) {
+                *total += *owed;
+                *owed = 0.0;
+            }
+        }
+        before
+    }
+}
+
+/// The inflow into each compartment in force just before the records from `index` on (issue
+/// #451): every infusion started and not stopped among the records before it.
+fn inflow_rates_before(
+    ode: &CompiledOdeComponent,
+    events: &[mantra_data::EventRecord],
+    index: usize,
+) -> Result<Vec<f64>> {
+    let mut rates = vec![0.0; ode.compartments.len()];
+    for record in &events[..index] {
+        if !matches!(
+            record.event,
+            EventKind::InfusionStart { .. } | EventKind::InfusionStop { .. }
+        ) {
+            continue;
+        }
+        match static_dose_effect(ode, &record.event)? {
+            Some(OdeDoseEffect::InflowStart { index, rate }) => rates[index] += rate,
+            Some(OdeDoseEffect::InflowStop { index, rate }) => {
+                rates[index] = (rates[index] - rate).max(0.0)
+            }
+            _ => {}
+        }
+    }
+    Ok(rates)
 }
 
 /// The chunk chain of [`simulate_subject_ode_forward_adjoint`] over `events`, a lowered stream of
 /// `subject`'s records. With `resolved` (issue #197) the stream is the one the doses' resolution
 /// wrote: every boundary is chained, a split also falls where a dose read the state (a
-/// `StateStart` marker), and each dose's jump terms are added at its boundaries.
+/// `StateStart` marker), and each dose's jump terms are added at its boundaries. With `timeline`
+/// (issue #451) the chunks read the event time on the subject's own timeline, every breakpoint a
+/// forward solve stops at opens one, and model events and moving switches are carried.
 #[allow(clippy::too_many_arguments)]
 fn adjoint_chain(
     model: &ExecutableModelPlan,
@@ -9055,7 +9423,9 @@ fn adjoint_chain(
     random: &BTreeMap<SemanticId, f64>,
     dgdu: &dyn Fn(&Prediction) -> Result<RecordCotangent>,
     solver: GenericOdeSolverPolicy,
+    origin: f64,
     resolved: Option<&ResolvedAdjointDoses>,
+    timeline: Option<&AdjointTimeline<'_>>,
 ) -> Result<(Vec<Prediction>, Vec<f64>)> {
     let lags = model
         .uses_observed_lag()
@@ -9063,17 +9433,50 @@ fn adjoint_chain(
         .transpose()?;
     let ode = generic_ode_kernel(model)?;
     require_bound_covariates(model, fixed)?;
-    // A series-backed covariate (issue #329, slice 5) changes value at its breakpoints: each opens
-    // a chunk, marked by a `StateStart` record placed before every record at its time (a
-    // breakpoint applies before the records of its instant, as in the forward passes), and each
-    // chunk is solved with the values in force at its start entered in its parameters, as the
-    // forward passes enter them.
-    let mut pending = if reads_series_covariates(model) {
-        crate::covariates::generic_ode_breakpoints(model, subject)?
-    } else {
-        Vec::new()
+    let n = ode.compartments.len();
+    let dimension = model.fixed_parameter_ids.len() + model.eta_ids.len();
+    let time = match timeline {
+        Some(timeline) => AdjointTime::resolve(model, timeline.subject, timeline.origin)?,
+        None => None,
     };
+    // Each breakpoint opens a chunk, marked by a `StateStart` record placed before every record at
+    // its time (a breakpoint applies before the records of its instant, as in the forward
+    // passes), and each chunk is solved with the values in force at its start entered in its
+    // parameters, as the forward passes enter them: a series-backed covariate's change (issue
+    // #329, slice 5) and, on the subject's own timeline (issue #451), a clock's piece, a smooth
+    // input's declared point, and each instant the state jumps or the dynamics switch at.
     let mut first_fixed = fixed.clone();
+    let mut jumps: Option<AdjointJumps> = None;
+    let mut pending = match timeline {
+        Some(timeline) => {
+            let mut breakpoints =
+                crate::covariates::generic_ode_breakpoints(model, timeline.subject)?;
+            if !model.model_events.is_empty() || model.has_moving_switches() {
+                let carriers = AdjointJumps::resolve(
+                    model,
+                    timeline,
+                    &mut breakpoints,
+                    fixed,
+                    random,
+                    solver,
+                    n,
+                )?;
+                // What the resolution enters at the state start: a moving switch's side.
+                for (id, value) in &carriers.fixed {
+                    first_fixed.entry(id.clone()).or_insert(value.value);
+                }
+                jumps = Some(carriers);
+            }
+            for breakpoint in &mut breakpoints {
+                breakpoint.time -= timeline.origin;
+            }
+            breakpoints
+        }
+        None if reads_series_covariates(model) => {
+            crate::covariates::generic_ode_breakpoints(model, subject)?
+        }
+        None => Vec::new(),
+    };
     enter_due_breakpoints(&mut pending, &mut first_fixed, 0.0);
     let marked;
     let events: &[mantra_data::EventRecord] = if pending.is_empty() {
@@ -9120,8 +9523,8 @@ fn adjoint_chain(
         }
         let splits = match record.event {
             EventKind::Reset { .. } => true,
-            // Where a resolved dose read the state (issue #197), or a series-backed covariate
-            // changes (issue #329): the subject's own state start is at time zero.
+            // Where a resolved dose read the state (issue #197), or a breakpoint falls (issues
+            // #329, #451): the subject's own state start is at time zero.
             EventKind::StateStart { .. } => true,
             EventKind::BolusDose { .. }
             | EventKind::ExtravascularDose { .. }
@@ -9144,20 +9547,23 @@ fn adjoint_chain(
             split_at.push(index);
         }
     }
+    // The instant of an initial value at moved time `at`.
+    let instant_at = |at: f64| match &time {
+        Some(time) => time.instant(at),
+        None => mantra_model::clocks::ClockInstant::from(at),
+    };
     // An equilibrated state start (issue #329, slice 5): the root and its implicit derivatives,
     // under the covariates and any pre-condition in force at the start.
+    let eta: Vec<f64> = model.eta_ids.iter().map(|id| random[id]).collect();
     let start = match subject.start_equilibration() {
         Some(equilibrate) => {
-            let eta: Vec<f64> = model.eta_ids.iter().map(|id| random[id]).collect();
-            let dimension = model.fixed_parameter_ids.len() + model.eta_ids.len();
             let (seed_fixed, seed_random) = seeded_with_inputs(model, &eta, &first_fixed);
             let amounts = model.initial_state_forward(
                 &seed_fixed,
                 &seed_random,
                 dimension,
-                mantra_model::clocks::ClockInstant::from(0.0).with_equilibration(Some(equilibrate)),
+                instant_at(0.0).with_equilibration(Some(equilibrate)),
             )?;
-            let n = ode.compartments.len();
             let amount = |i: usize| amounts.get(i).and_then(Option::as_ref);
             Some((
                 (0..n).map(|i| amount(i).map_or(0.0, |a| a.value)).collect(),
@@ -9170,7 +9576,8 @@ fn adjoint_chain(
         }
         None => None,
     };
-    if split_at.is_empty() && resolved.is_none() {
+    let jumps_at_start = jumps.as_ref().is_some_and(|jumps| jumps.has_stops_at(0.0));
+    if split_at.is_empty() && resolved.is_none() && !jumps_at_start {
         let result = simulate_subject_ode_forward_adjoint_chunk(
             model,
             subject,
@@ -9181,38 +9588,13 @@ fn adjoint_chain(
             &AdjointChunkLink {
                 lags: lags.clone(),
                 start,
+                subject_origin: origin,
+                time: time.clone(),
                 ..AdjointChunkLink::default()
             },
         )?;
         return Ok((result.predictions, result.gradient));
     }
-    let n = ode.compartments.len();
-    // `survivors[k]`: compartments the boundary opening chunk `k + 1` leaves untouched — all of
-    // them for a bolus, the complement of the reset set for a reset.
-    let mut survivors: Vec<Vec<bool>> = Vec::with_capacity(split_at.len());
-    for &index in &split_at {
-        let mask = match &events[index].event {
-            EventKind::Reset {
-                compartments,
-                assignment,
-            } => {
-                let reset = crate::initial_state::reset_indices(
-                    model,
-                    compartments,
-                    assignment.as_deref(),
-                )?;
-                (0..n).map(|i| !reset.contains(&i)).collect()
-            }
-            _ => vec![true; n],
-        };
-        survivors.push(mask);
-    }
-    // A boundary needs chaining only if some compartment survives it; with resolved doses every
-    // boundary is chained, the first chunk's start included, where a dose reads the state.
-    let linked: Vec<bool> = survivors
-        .iter()
-        .map(|mask| resolved.is_some() || mask.iter().any(|&kept| kept))
-        .collect();
     let mut bounds = vec![0usize];
     bounds.extend(&split_at);
     bounds.push(events.len());
@@ -9221,6 +9603,10 @@ fn adjoint_chain(
     let mut end_times: Vec<Option<f64>> = Vec::with_capacity(chunk_count);
     let mut chunk_subjects = Vec::with_capacity(chunk_count);
     let mut chunk_transit: Vec<Vec<(f64, f64)>> = Vec::with_capacity(chunk_count);
+    // `kept[k]`: the compartments the resets at chunk `k`'s own start leave as they were handed to
+    // it (all of them where it opens at a bolus, a breakpoint or a jump). Every reset at the
+    // chunk's start folds into its initial state, whichever record opened it.
+    let mut kept: Vec<Vec<bool>> = Vec::with_capacity(chunk_count);
     for (chunk_index, window) in bounds.windows(2).enumerate() {
         let (start, end) = (window[0], window[1]);
         // A split at the very first record (a bolus after t = 0 with nothing before it) leaves chunk
@@ -9232,6 +9618,24 @@ fn adjoint_chain(
         };
         origins.push(origin);
         end_times.push((end < events.len()).then(|| events[end].time - origin));
+        let mut mask = vec![true; n];
+        for record in &events[start..end] {
+            if record.time != origin {
+                break;
+            }
+            if let EventKind::Reset {
+                compartments,
+                assignment,
+            } = &record.event
+            {
+                for index in
+                    crate::initial_state::reset_indices(model, compartments, assignment.as_deref())?
+                {
+                    mask[index] = false;
+                }
+            }
+        }
+        kept.push(mask);
         // A reset clears the transit history (a transit-dosed model resets every compartment or
         // none), so only the transit doses after the last reset before this chunk carry into it.
         let after_reset = events[..start]
@@ -9299,6 +9703,13 @@ fn adjoint_chain(
             events: chunk,
         });
     }
+    // A boundary needs chaining only if some compartment survives it; with resolved doses or
+    // jumps every boundary is chained, the first chunk's start included where a dose reads the
+    // state or a jump falls there.
+    let linked: Vec<bool> = kept
+        .iter()
+        .map(|mask| resolved.is_some() || jumps.is_some() || mask.iter().any(|&kept| kept))
+        .collect();
     // Each chunk's covariate values: every breakpoint at or before the chunk's start.
     let mut chunk_fixed = Vec::with_capacity(chunk_count);
     chunk_fixed.push(first_fixed);
@@ -9310,15 +9721,58 @@ fn adjoint_chain(
         enter_due_breakpoints(&mut pending, &mut next, origin);
         chunk_fixed.push(next);
     }
+    let link_at = |k: usize| AdjointChunkLink {
+        lags: lags.clone(),
+        transit_history: chunk_transit[k].clone(),
+        start: if k == 0 { start.clone() } else { None },
+        origin: origins[k],
+        subject_origin: origin,
+        time: time.clone(),
+        ..AdjointChunkLink::default()
+    };
 
-    // Forward pass: each partially reset boundary needs the end state of the chunk before it.
+    // Forward pass: each chained boundary needs the end state of the chunk before it, carried
+    // across the jumps there (issue #451).
     let mut carried: Vec<Option<Vec<f64>>> = vec![None; chunk_count];
+    let mut jacobians: Vec<Option<Vec<Vec<f64>>>> = vec![None; chunk_count];
     if let Some(resolved) = resolved {
         carried[0] = Some(resolved.baseline.clone());
     }
+    // The jumps at the state start act on the starting state before any record there; the
+    // starting state's own derivatives are added in the backward pass.
+    let mut start_sens: Option<Vec<Vec<f64>>> = None;
+    if let (Some(jumps), true) = (&jumps, jumps_at_start) {
+        let (values, sens) = match &start {
+            Some((values, sens)) => (values.clone(), sens.clone()),
+            None => {
+                let (seed_fixed, seed_random) = seeded_with_inputs(model, &eta, &chunk_fixed[0]);
+                let amounts = model.initial_state_forward(
+                    &seed_fixed,
+                    &seed_random,
+                    dimension,
+                    instant_at(0.0),
+                )?;
+                let amount = |i: usize| amounts.get(i).and_then(Option::as_ref);
+                (
+                    (0..n).map(|i| amount(i).map_or(0.0, |a| a.value)).collect(),
+                    (0..n)
+                        .map(|i| {
+                            amount(i)
+                                .map_or_else(|| vec![0.0; dimension], |a| a.derivatives.clone())
+                        })
+                        .collect(),
+                )
+            }
+        };
+        let (after, jacobian) =
+            jumps.cross(model, ode, 0.0, &values, &vec![0.0; n], &chunk_fixed[0])?;
+        carried[0] = Some(after);
+        jacobians[0] = Some(jacobian);
+        start_sens = Some(sens);
+    }
     let rate_cotangents = resolved.is_some_and(|resolved| !resolved.infusions.is_empty());
     for k in 0..chunk_count - 1 {
-        if !linked[k] {
+        if !linked[k + 1] {
             continue;
         }
         let link = AdjointChunkLink {
@@ -9328,10 +9782,7 @@ fn adjoint_chain(
                 seed: vec![0.0; n],
             }),
             forward_only: true,
-            lags: lags.clone(),
-            transit_history: chunk_transit[k].clone(),
-            rate_cotangents: false,
-            start: if k == 0 { start.clone() } else { None },
+            ..link_at(k)
         };
         let result = simulate_subject_ode_forward_adjoint_chunk(
             model,
@@ -9342,14 +9793,32 @@ fn adjoint_chain(
             solver,
             &link,
         )?;
-        carried[k + 1] = result.terminal_state;
+        carried[k + 1] = match &jumps {
+            // Two chunks open at one instant where an observation there falls between its
+            // breakpoint and a reset: the jumps act once, at the first.
+            Some(jumps) if jumps.has_stops_at(origins[k + 1]) && origins[k + 1] != origins[k] => {
+                let before = result
+                    .terminal_state
+                    .expect("a chunk before a jump reports its end state");
+                let rates = inflow_rates_before(ode, events, bounds[k + 1])?;
+                let (after, jacobian) =
+                    jumps.cross(model, ode, origins[k + 1], &before, &rates, &chunk_fixed[k])?;
+                jacobians[k + 1] = Some(jacobian);
+                Some(after)
+            }
+            _ => result.terminal_state,
+        };
     }
 
     // Backward pass, last chunk first, threading the cotangent on each chunk's end state.
     let mut per_chunk: Vec<Vec<Prediction>> = vec![Vec::new(); chunk_count];
-    let mut gradient = vec![0.0; model.fixed_parameter_ids.len() + model.eta_ids.len()];
+    let mut gradient = vec![0.0; dimension];
     let mut seed: Option<Vec<f64>> = None;
     let mut terms = resolved.map(AdjointDoseCotangents::new);
+    // What later jumps owe each read instant's state (issue #451), added when it is reached.
+    let mut held: Vec<Vec<f64>> = jumps
+        .as_ref()
+        .map_or_else(Vec::new, |jumps| vec![vec![0.0; n]; jumps.reads.len()]);
     for k in (0..chunk_count).rev() {
         let link = AdjointChunkLink {
             carried_state: carried[k].clone(),
@@ -9358,10 +9827,8 @@ fn adjoint_chain(
                 seed,
             }),
             forward_only: false,
-            lags: lags.clone(),
-            transit_history: chunk_transit[k].clone(),
             rate_cotangents,
-            start: if k == 0 { start.clone() } else { None },
+            ..link_at(k)
         };
         let result = simulate_subject_ode_forward_adjoint_chunk(
             model,
@@ -9414,21 +9881,38 @@ fn adjoint_chain(
                 }
             }
         }
-        if k > 0 && linked[k - 1] {
-            let dy0 = result
-                .dy0
-                .expect("a chunk with a carried state reports dL/dy0");
-            let mut next: Vec<f64> = dy0
-                .iter()
-                .zip(&survivors[k - 1])
-                .map(|(value, &kept)| if kept { *value } else { 0.0 })
-                .collect();
-            if let Some(impulse) = impulse {
-                for (total, part) in next.iter_mut().zip(impulse) {
-                    *total += part;
+        if !(linked[k] && carried[k].is_some()) {
+            continue;
+        }
+        let dy0 = result
+            .dy0
+            .expect("a chunk with a carried state reports dL/dy0");
+        // The cotangent on the state the chunk was handed, before the resets at its start.
+        let mut handed: Vec<f64> = dy0
+            .iter()
+            .zip(&kept[k])
+            .map(|(value, &kept)| if kept { *value } else { 0.0 })
+            .collect();
+        if let Some(impulse) = impulse {
+            for (total, part) in handed.iter_mut().zip(impulse) {
+                *total += part;
+            }
+        }
+        // Across the jumps at its start (issue #451).
+        let before = match (&jumps, &jacobians[k]) {
+            (Some(jumps), Some(jacobian)) => {
+                jumps.pull_back(origins[k], jacobian, &handed, &mut gradient, &mut held)
+            }
+            _ => handed,
+        };
+        if k > 0 {
+            seed = Some(before);
+        } else if let Some(sens) = &start_sens {
+            for (i, row) in sens.iter().enumerate() {
+                for (total, d) in gradient.iter_mut().zip(row) {
+                    *total += before[i] * d;
                 }
             }
-            seed = Some(next);
         }
     }
     Ok((per_chunk.into_iter().flatten().collect(), gradient))
@@ -10169,7 +10653,8 @@ where
     // adjoint must account for in `init_sens_adjoint` (and at every reset in `reset_sens_adjoint`).
     let eta_vector: Vec<f64> = model.eta_ids.iter().map(|id| random[id]).collect();
     let (seed_fixed, seed_random) = seeded_with_inputs(model, &eta_vector, fixed);
-    let baseline = model.initial_state_forward(&seed_fixed, &seed_random, dimension, 0.0)?;
+    let baseline =
+        model.initial_state_forward(&seed_fixed, &seed_random, dimension, chunk_instant(link))?;
     let baseline_value: Vec<f64> = (0..n)
         .map(|i| {
             baseline
@@ -10230,8 +10715,7 @@ where
                         &seed_fixed,
                         &seed_random,
                         dimension,
-                        mantra_model::clocks::ClockInstant::from(0.0)
-                            .with_assignment(Some(id.as_str())),
+                        chunk_instant(link).with_assignment(Some(id.as_str())),
                     )?;
                     for i in crate::initial_state::reset_indices(model, compartments, Some(id))? {
                         let amount = assigned.get(i).and_then(Option::as_ref);
@@ -10390,6 +10874,13 @@ unsplit (issues #129, #261)"
 
     let plan = Rc::new(model.clone());
     let compartment_ids = ode.compartments.clone();
+    // The inputs that vary continuously in time (issue #451): every closure below reads them at
+    // the event time of the integrator's own time, as the forward solves' closures read them.
+    let timed: Option<(Rc<AdjointTime>, f64)> = link
+        .time
+        .as_ref()
+        .filter(|time| !time.smooth.is_empty())
+        .map(|time| (time.clone(), time.offset + link.origin));
 
     // Issue #93: resolved once for the whole chunk solve — `t` below is already chunk-relative
     // (matching `active_infusion_rate_at`'s own convention, since every event in this chunk was
@@ -10425,6 +10916,7 @@ unsplit (issues #129, #261)"
     let rhs_transit_values = adjoint_transit_values.clone();
     let rhs_transit_history = adjoint_transit_history.clone();
     let rhs_initial_infusion_rates = initial_infusion_rates.clone();
+    let rhs_timed = timed.clone();
     let rhs = move |x: &A::V, _p: &A::V, t: f64, y: &mut A::V| {
         let mut state_map = rhs_state.borrow_mut();
         for (i, id) in rhs_compartments.iter().enumerate() {
@@ -10433,7 +10925,15 @@ unsplit (issues #129, #261)"
         // Constant over the chunk: every infusion boundary after t = 0 opens a chunk.
         let rhs_infusion_rates = &rhs_initial_infusion_rates;
         let mut scratch = rhs_scratch.borrow_mut();
-        let ok = tape_forward(&rhs_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
+        let now;
+        let fixed_now = match &rhs_timed {
+            None => &fixed_map,
+            Some((time, base)) => {
+                now = smooth_covariate_fixed_map(&fixed_map, &time.smooth, base + t, 0);
+                &now
+            }
+        };
+        let ok = tape_forward(&rhs_plan, fixed_now, &random_map, &state_map, &mut scratch).is_ok();
         // A domain violation inside `transit_input_rate` propagates as NaN, matching
         // `ode_tape_forward`'s own convention just above.
         let forcing =
@@ -10472,13 +10972,22 @@ unsplit (issues #129, #261)"
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac_state = RefCell::new(state_leaf_template(&jac_compartments, 1));
-    let jac = move |x: &A::V, _p: &A::V, _t: f64, v: &A::V, y: &mut A::V| {
+    let jac_timed = timed.clone();
+    let jac = move |x: &A::V, _p: &A::V, t: f64, v: &A::V, y: &mut A::V| {
         let mut state_map = jac_state.borrow_mut();
         for (i, id) in jac_compartments.iter().enumerate() {
             set_state_leaf(&mut state_map, id, x[i], Some(v[i]));
         }
         let mut scratch = jac_scratch.borrow_mut();
-        let ok = tape_forward(&jac_plan, &fixed_map, &random_map, &state_map, &mut scratch).is_ok();
+        let now;
+        let fixed_now = match &jac_timed {
+            None => &fixed_map,
+            Some((time, base)) => {
+                now = smooth_covariate_fixed_map(&fixed_map, &time.smooth, base + t, 1);
+                &now
+            }
+        };
+        let ok = tape_forward(&jac_plan, fixed_now, &random_map, &state_map, &mut scratch).is_ok();
         for i in 0..n {
             y[i] = if ok {
                 jac_plan
@@ -10534,7 +11043,8 @@ unsplit (issues #129, #261)"
             .collect(),
     );
     let radj_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
-    let rhs_adjoint = move |x: &A::V, _p: &A::V, _t: f64, v: &A::V, y: &mut A::V| {
+    let radj_timed = timed.clone();
+    let rhs_adjoint = move |x: &A::V, _p: &A::V, t: f64, v: &A::V, y: &mut A::V| {
         {
             let mut state_map = radj_state_template.borrow_mut();
             for (i, id) in radj_compartments.iter().enumerate() {
@@ -10545,14 +11055,15 @@ unsplit (issues #129, #261)"
         }
         let state_map = radj_state_template.borrow();
         let mut scratch = radj_scratch.borrow_mut();
-        let ok = tape_forward(
-            &radj_plan,
-            &fixed_map,
-            &random_map,
-            &state_map,
-            &mut scratch,
-        )
-        .is_ok();
+        let now;
+        let fixed_now = match &radj_timed {
+            None => &fixed_map,
+            Some((time, base)) => {
+                now = smooth_covariate_fixed_map(&fixed_map, &time.smooth, base + t, n);
+                &now
+            }
+        };
+        let ok = tape_forward(&radj_plan, fixed_now, &random_map, &state_map, &mut scratch).is_ok();
         let mut acc = vec![0.0; n];
         for row in 0..n {
             let derivatives = if ok {
@@ -10651,6 +11162,7 @@ unsplit (issues #129, #261)"
     let rsadj_transit_values =
         resolve_generic_ode_transit_values(ode, &rsadj_plan, &fixed_map, &random_map)?;
     let rsadj_transit_history = adjoint_transit_history.clone();
+    let rsadj_timed = timed.clone();
     let rhs_sens_adjoint = move |x: &A::V, _p: &A::V, t: f64, v: &A::V, y: &mut A::V| {
         let k_dim = rsadj_k_dim;
         {
@@ -10663,9 +11175,17 @@ unsplit (issues #129, #261)"
         }
         let state_map = rsadj_state_template.borrow();
         let mut scratch = rsadj_scratch.borrow_mut();
+        let now;
+        let fixed_now = match &rsadj_timed {
+            None => &fixed_map,
+            Some((time, base)) => {
+                now = smooth_covariate_fixed_map(&fixed_map, &time.smooth, base + t, k_dim);
+                &now
+            }
+        };
         let ok = tape_forward(
             &rsadj_plan,
-            &fixed_map,
+            fixed_now,
             &random_map,
             &state_map,
             &mut scratch,
@@ -10856,6 +11376,13 @@ unsplit (issues #129, #261)"
     let mut output_gradient = vec![0.0; dimension];
     for (record, &column) in observation_records.iter().copied().zip(&record_columns) {
         let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
+        // What the record reads of the event time (issue #451): its own time, clocks and smooth
+        // inputs, entered as values held at the record.
+        let at_record = link
+            .time
+            .as_ref()
+            .map(|time| time.at_record(fixed, link.origin + record.time, record.source_row));
+        let record_fixed = at_record.as_ref().unwrap_or(fixed);
         let output_state = endpoint_compartments[endpoint].is_none().then(|| {
             (0..n)
                 .map(|i| forward_soln[column][endpoint_count + i])
@@ -10872,7 +11399,14 @@ unsplit (issues #129, #261)"
                     .iter()
                     .map(|&value| ForwardValue::constant(value, 0))
                     .collect();
-                endpoint_prediction(model, endpoint, &amounts, &lift(fixed), &lift(random))?.value
+                endpoint_prediction(
+                    model,
+                    endpoint,
+                    &amounts,
+                    &lift(record_fixed),
+                    &lift(random),
+                )?
+                .value
             }
             None => forward_soln[column][endpoint],
         };
@@ -10899,18 +11433,30 @@ unsplit (issues #129, #261)"
                 carried: crate::CarriedState::None,
             });
         }
-        // Records of one endpoint that share a time share a cell; their seeds add.
-        let contribution = dgdu(&prediction)?;
+        // Records of one endpoint that share a time share a cell; their seeds add. The record's
+        // likelihood is asked at its own time.
+        let contribution = if link.origin == 0.0 && link.subject_origin == 0.0 {
+            dgdu(&prediction)?
+        } else {
+            let mut own = prediction.clone();
+            own.time = own.time + link.origin + link.subject_origin;
+            dgdu(&own)?
+        };
         if let Some(state) = &output_state {
             // The output's derivative in the state seeds the identity rows; its derivative in the
             // coordinates, at the state, is added to the gradient directly.
+            let record_seeds = at_record
+                .as_ref()
+                .map(|values| seeded_with_inputs(model, &eta_vector, values));
             let (in_state, in_coordinates) = output_derivatives(
                 model,
                 endpoint,
                 state,
-                fixed,
+                record_fixed,
                 random,
-                (&seed_fixed, &seed_random),
+                record_seeds
+                    .as_ref()
+                    .map_or((&seed_fixed, &seed_random), |(f, r)| (f, r)),
             )?;
             for (i, d) in in_state.iter().enumerate() {
                 let seeded = dgdu_mat.get_index(endpoint_count + i, column);

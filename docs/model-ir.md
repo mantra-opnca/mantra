@@ -2318,7 +2318,7 @@ that varies within a solve). A model that reads no `time` cannot tell where zero
 record and the state start together moves its predictions and leaves their values and derivatives
 (`validation/clocks`, "The signed timeline"). The checkpointed adjoint, which chains its chunks
 from zero, moves a subject whose state starts elsewhere to start at zero (issue #329, slice 5), and
-refuses one whose model reads `time` by name. A state start may declare `equilibrate`
+reads the event time and every clock on the subject's own timeline (issue #451). A state start may declare `equilibrate`
 (issue #329, slice 3; `mantra_types::equilibration::StartEquilibration`: `method` `newton` or
 `auto`, `residual_tolerance`, `absolute_floor`, `max_iterations`, optional pre-condition
 `covariates` and an optional declared state `assignment` applied to the declared initial state

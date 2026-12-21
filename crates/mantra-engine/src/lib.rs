@@ -3679,8 +3679,16 @@ pub fn conditional_nll_adjoint_gradient(
     reject_leaf_reads_without_derivative_support(model, "conditional_nll_adjoint_gradient")?;
     reject_iov_lumped(model, "conditional_nll_adjoint_gradient")?;
     // A step-imputed series-backed covariate changes the binding at its breakpoints, each of which
-    // opens an adjoint chunk (issue #329, slice 5); a smooth one varies inside a chunk.
-    reject_time_varying_inputs_beyond(model, "conditional_nll_adjoint_gradient", true, true)?;
+    // opens an adjoint chunk (issue #329, slice 5); a smooth one, the event time and a clock are
+    // read at each chunk's own time, and model events and moving switches open a chunk at each
+    // jump (issue #451). A processed value is set inside the forward solve and is refused.
+    if let Some(value) = model.processed.first() {
+        return Err(MantraError::Unsupported(format!(
+            "conditional_nll_adjoint_gradient does not evaluate {} (issue #317), set inside the \
+subject's forward solve; the forward sensitivities do",
+            value.label()
+        )));
+    }
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {}
         CompiledComponent::OneCompartmentLinear(_)
