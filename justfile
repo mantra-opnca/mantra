@@ -1249,8 +1249,10 @@ saem:
 # simulation of new and of sampled subjects; the SAEM and sampler stages through the binary at two
 # thread counts; and (issue #365) a covariate search's conditional samples, with failed proposals, and
 # the conventional COSSAC, SAMBA and covSAMBA on both exact backends and through the binary; and (issue
-# #329) a QSP residual-cost multistart with failed starts. Under half a minute once built: it is in `just check`
-# through `cargo test`, and it is the target a CI job would run on its own.
+# #329) a QSP residual-cost multistart with failed starts; and (issue #22) the SDE slice's Euler-Maruyama paths
+# on keyed Brownian trees, at 1, 2 and 8 threads, under an inserted observation, and through the binary at two
+# thread counts (the reports differ only in the recorded thread count). Under half a minute once built: it is in
+# `just check` through `cargo test`, and it is the target a CI job would run on its own.
 stochastic-invariance-smoke:
     cargo test -p mantra-fit --test stochastic_parallel_invariance
     cargo test -p mantra-fit --test posterior_predictive the_same_at_every_thread_count
@@ -1265,6 +1267,9 @@ stochastic-invariance-smoke:
     cargo test -p mantra-qsp --test cohort a_candidate_s_draw_does_not_depend_on_the_cohort_size_and_the_ledger_on_the_threads
     cargo test -p mantra-qsp --test vpop_simulation a_vpop_simulated_under_a_new_protocol_keeps_its_vps_and_its_weights
     cargo test -p mantra-explore --test morris the_effects_and_their_intervals_do_not_depend_on_the_threads
+    cargo test -p mantra-engine --test sde_kalman simulation_is_bitwise_thread_invariant
+    cargo test -p mantra-engine --test sde_kalman inserting_an_observation_leaves_the_other_records_unchanged
+    for t in 1 8; do cargo run -q -p mantra-cli -- simulate validation/differential_classes/slices/sde/oral_process_noise.package.json validation/differential_classes/slices/sde/oral_process_noise.events.json --replicates 3 --seed 7 --sde-step 0.25 --sde-refinement 2 --threads $t > target/sde-invariance-$t.json || exit 1; done; grep -q '"scheme": "euler_maruyama"' target/sde-invariance-1.json && diff <(grep -v '"threads":' target/sde-invariance-1.json) <(grep -v '"threads":' target/sde-invariance-8.json)
 
 # Issue #304: importance-sampling EM against the exact EM path of a linear-Gaussian model (its distance
 # shrinking as 1/sqrt(S)) and the exact estimate over seeds, the ascent rule, the stage against Laplace and

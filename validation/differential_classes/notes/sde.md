@@ -16,7 +16,8 @@ sub-step, the subject-level law and a named confounding report.
 - **Simulation.** It is reproducible to the bit: across thread counts, when an observation is
   inserted, and across solver levels on one Brownian path.
 - **Exact scoring.** The linear class is scored exactly. The Kalman law agrees with an independent
-  joint-Gaussian oracle to `1e-12` relative in value, gradient and Hessian. Third order agrees with
+  joint-Gaussian oracle to `7.3e-13` relative in value, `1.1e-12` in the gradient and `5.9e-13`
+  in the Hessian (scaled differences, worst design). Third order agrees with
   differences of the Hessian.
 - **Amendments the plan did not state:**
   - A single Van Loan block exponential is not usable over long gaps.
@@ -192,7 +193,7 @@ central differences, step `1e-5`. The last three columns are wall times.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | OU, gap 0.25 | 24 | 4.8e-16 | 1.6e-14 | 1.2e-10 | 1.9e-14 | 1.9e-10 | 5.8e-10 | 0.46 ms | 0.46 ms | 2.7 ms |
 | OU, gap 2 | 24 | 1.3e-15 | 1.5e-14 | 4.2e-10 | 5.1e-15 | 7.4e-11 | 2.4e-10 | 0.20 ms | 0.38 ms | 2.2 ms |
-| PK, rich, 11 records | 11 | 7.4e-13 | 1.1e-12 | 4.6e-9 | 5.9e-13 | 2.0e-9 | 2.3e-9 | 0.25 ms | 0.62 ms | 4.2 ms |
+| PK, rich, 11 records | 11 | 7.3e-13 | 1.1e-12 | 4.6e-9 | 5.9e-13 | 2.0e-9 | 2.3e-9 | 0.25 ms | 0.62 ms | 4.2 ms |
 | PK, sparse to 48 h | 4 | 1.4e-13 | 1.2e-13 | 1.1e-9 | 1.7e-13 | 1.3e-9 | 2.6e-10 | 0.12 ms | 0.27 ms | 1.7 ms |
 
 The third-order pass (`HigherOrderDual`) reproduces the first- and second-order passes' gradient
@@ -243,7 +244,8 @@ What the table shows:
   `sigma_w^2 / (2 theta) + sigma_e^2`. Only that sum is informed. The null direction is
   `(-0.6, 0.8)` in `(ln sigma_w, ln sigma_e)`, which is the sum's level set at this truth. `theta`
   is lost with it: its SE is 88 per subject at gap 8.
-- **The crossover sits near one correlation time.** The confounding exceeds 0.9 from `gap ~ 1/theta`.
+- **The crossover sits near one correlation time.** The correlation is -0.896 at `gap = 1/theta`
+  and passes -0.9 between `1/theta` and `2/theta` (-0.97).
 
 **Oral one-compartment with process noise on central.** Coordinates are
 `(ln ka, ln k, ln sigma_w, ln sigma_e)`. The truth is `ka = 1.5`, `k = 0.15`, `sigma_w = 2`,

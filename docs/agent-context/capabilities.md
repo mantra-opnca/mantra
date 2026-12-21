@@ -706,3 +706,87 @@ score's id and `score_digest`.
   decision gradient. A responder probability is the exact law of the realised change.
 - **Evidence.** `mantra-reference`'s `composite_score.rs` (hand enumeration),
   `validation/composite_scores/`, `examples/models/irt-adas-cog-reduced`.
+
+**Differential-equation classes beyond the ODE** (issue #22,
+`docs/differential-equation-classes.md`, the capability matrix; evidence of the spikes in
+`validation/differential_classes/`). Four first production slices, each on the model's one
+`generic_ode` and each refusing the others beside it: a component that declares algebraic variables
+and reads a delayed state, or declares `process_noise` beside either, is refused at compile by name.
+NONMEM comparators were not run (owner decision); every slice is held to an independent oracle in
+`mantra-reference`.
+
+- **Index-one DAEs** (slice 1, `docs/differential-dae.md`, `mantra-model`'s `algebraic.rs`):
+  `generic_ode.algebraic`, run by nested elimination (owner ruling: route a).
+  - Every integrator and order runs the reduced ODE: `bdf`, `tsit45`, `esdirk34`, `rodas4`,
+    `auto`; the jets `tsit45_jet`, `vern7_jet` and `rodas4_jet` at first and second order;
+    third and fourth order; directional sensitivities.
+  - Branch continuity (owner ruling: elimination plus step rejection). Newton contraction from
+    the root at the last accepted solution, and a bounded jump. A failure is a non-finite rate,
+    which `DomainRollback` (verified from the start for these plans) rejects and shrinks. The
+    solve is refused by name only at the step floor.
+  - Pivot floor: declared runtime policy, `--algebraic-pivot-floor`, default `1e-6`.
+  - SBML `algebraicRule` imports as constraints.
+  - The checkpointed adjoint and the affine split are refused by name.
+  - Evidence: `crates/mantra-engine/tests/dae_index1.rs` against `mantra-reference::dae`.
+- **Spatial fields** (slice 1, `docs/differential-pde.md`, `mantra-model`'s `spatial_fields.rs`).
+  A package may declare one 1D reaction-diffusion field with a declared mesh and a sensor table;
+  compilation lowers it to cell-centred finite volumes in a `generic_ode`, so every objective and
+  stage runs on it unchanged (a linear field runs on the matrix exponential). The mesh is part of
+  the package, and the spatial error it leaves is reported, never controlled: `mantra
+  spatial-refinement` solves the typical subject at N, 2N and 4N cells and reports per record the
+  bound `|u_N - u_4N| * 16/15`, the observed order and the ratio of the bound to the record's
+  residual SD against a declared fraction (default 0.1). It never changes the package. Second order
+  in space is verified against the Fourier series, a manufactured Michaelis-Menten solution and the
+  Robin steady state (`mantra_reference::pde`); conservation to rounding under zero flux. The
+  checkpointed adjoint, model events, doses into the field and every path that reads an endpoint
+  without a record refuse a field by name. Evidence: `crates/mantra-engine/tests/spatial_fields.rs`.
+- **Delay differential equations, constant lags** (slice 1, `docs/differential-dde.md`,
+  `crates/mantra-engine/src/ode/delay_driver.rs`): a `generic_ode` derivative may read
+  `x_j(t - tau)` with `tau` a literal or a population parameter, and every state so read declares
+  its history. The method-of-steps driver solves it on `bdf` or `tsit45` at value and first order:
+  a quintic Hermite store of accepted steps (right-hand side re-evaluated at each node and midpoint,
+  the corrector's solution, trimmed behind the lookback), stops no further apart than the shortest
+  lag, a restart at every propagated discontinuity to depth 5 and at every state change, the first
+  step after a restart floored at 1e-3 of the last full step. First order carries the sensitivities
+  in one augmented solve; a parameter lag adds `-x'(t - tau) d tau/dp` to each delayed read and the
+  jump correction `(f^- - f^+) d tau/dp` at the first generation of each jump of the state, one lag
+  at a time. The owner's first candidate, a cubic store with a step cap, was measured and not kept.
+  - **Refused by name.** Second and higher order, so every Laplace-family objective, AGQ, any
+    second-order expected information and every marginal fitter (`mantra fit` included, even
+    `FixedEffectsLikelihood` with no random effect, since each reads the conditional Hessian);
+    steppers other than `bdf`/`tsit45`; `affine_split`; the sparse linear solver;
+    `sensitivity_error_control = excluded`; the checkpointed adjoint; directional solves; decision
+    sensitivities; occasion-aware (IOV) passes; window integrals; model-event crossings and
+    time-to-event records; an equilibrated start; a record within `KINK_BAND = 1e-9` (relative to
+    `max(1, |t|)`) of a breakpoint a parameter lag moves, at first order only; a covariate series,
+    clock switch or deferred dose that changes the dynamics partway through a subject.
+  - **Evidence.** `ode/delay_driver/tests.rs` (closed form and RK4 oracles of
+    `mantra-reference::dde`, first order against central differences with and without jumps
+    through the lag, the cubic and quintic stores measured, the store's bound) and
+    `crates/mantra-fit/tests/delay_differential_fit.rs` (`FixedEffectsLikelihood` at first order,
+    assembled from production parts, recovers the lag by `lbfgs`; 1/2/8 threads bitwise;
+    `fit_with_optimizer` refused by name); numbers in
+    `validation/differential_classes/slices/dde_handoff.md`.
+- **Stochastic differential equations** (slice 1, `docs/differential-sde.md`, `mantra-engine`'s
+  `sde_kalman.rs` and `sde_simulation.rs`). A `generic_ode` may declare `process_noise`.
+  Simulation is Euler-Maruyama on a grid declared in runtime policy (`RuntimePolicy::sde_grid`,
+  `mantra simulate --sde-step H [--sde-refinement L]`) over per-driver virtual Brownian trees keyed
+  `(seed, replicate, subject, driver, cell)`; inserting an observation-only record leaves the path
+  unchanged; a subject whose diffusion is zero is given the deterministic prediction and named in
+  the provenance (`zero_diffusion`). Scoring is the exact Kalman innovation law
+  (`kalman_innovation`) for linear plans with constant diffusion; everything else is refused by
+  name (no EKF, no particle filter). Each record's objective-decomposition term is its
+  one-step-ahead innovation density (`sde_kalman::innovations`) and its residual the standardized
+  innovation; readers that need records independent given eta (`compute_population_diagnostics`,
+  the first-order laws, the factored joint pass, first-order lanes, the expected-curvature closure)
+  refuse by name. Exact expected information has two routes, the sensitivity filter (default) and
+  the joint covariance (declared, `--sde-information-route joint-covariance`); tests hold them
+  equal. Every single-level fit of such a plan reports `process_noise_confounding`: the
+  correlations between process-noise and measurement-noise parameters from the exact information
+  of the records at the fitted modes, and that information's spectrum and condition number. The
+  law declares `MonteCarloScore` expected-information support, so a metric optimizer (`rtr`) would
+  simulate replicate populations through a simulator that refuses the plan by name; the slice's fit
+  evidence uses `lbfgs`, and teaching the fitters' metric the exact Kalman information is open. Evidence:
+  `crates/mantra-engine/tests/sde_kalman.rs`, `crates/mantra-fit/tests/sde_kalman_fit.rs`;
+  `just stochastic-invariance-smoke` holds the paths at 1, 2 and 8 threads, under an inserted
+  record and through the binary.

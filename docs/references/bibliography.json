@@ -6732,6 +6732,477 @@
         "checked_on": "2026-12-20",
         "pending_reason": "text not read; the authors' free copy was not read"
       }
+    },
+    {
+      "key": "brenan1995",
+      "type": "book",
+      "authors": [
+        {
+          "family": "Brenan",
+          "given": "K. E."
+        },
+        {
+          "family": "Campbell",
+          "given": "S. L."
+        },
+        {
+          "family": "Petzold",
+          "given": "L. R."
+        }
+      ],
+      "title": "Numerical Solution of Initial-Value Problems in Differential-Algebraic Equations",
+      "container": "Classics in Applied Mathematics",
+      "year": 1995,
+      "publisher": "Society for Industrial and Applied Mathematics",
+      "doi": "10.1137/1.9781611971224",
+      "isbn": "9780898713534",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "SIAM book, no readable copy fetched; metadata from Crossref; text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "pantelides1988",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Pantelides",
+          "given": "Constantinos C."
+        }
+      ],
+      "title": "The Consistent Initialization of Differential-Algebraic Systems",
+      "container": "SIAM Journal on Scientific and Statistical Computing",
+      "year": 1988,
+      "volume": "9",
+      "issue": "2",
+      "pages": "213-231",
+      "doi": "10.1137/0909014",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "SIAM journal, paywalled; metadata from Crossref; text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "kuhn1955",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Kuhn",
+          "given": "H. W."
+        }
+      ],
+      "title": "The Hungarian method for the assignment problem",
+      "container": "Naval Research Logistics Quarterly",
+      "year": 1955,
+      "volume": "2",
+      "issue": "1-2",
+      "pages": "83-97",
+      "doi": "10.1002/nav.3800020109",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "Wiley journal, paywalled; metadata from Crossref; text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "leveque2002",
+      "type": "book",
+      "authors": [
+        {
+          "family": "LeVeque",
+          "given": "Randall J."
+        }
+      ],
+      "title": "Finite Volume Methods for Hyperbolic Problems",
+      "year": 2002,
+      "publisher": "Cambridge University Press",
+      "doi": "10.1017/CBO9780511791253",
+      "isbn": "9780521810876",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "book, no readable copy fetched; metadata from Crossref; text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "leveque2007",
+      "type": "book",
+      "authors": [
+        {
+          "family": "LeVeque",
+          "given": "Randall J."
+        }
+      ],
+      "title": "Finite Difference Methods for Ordinary and Partial Differential Equations",
+      "year": 2007,
+      "publisher": "Society for Industrial and Applied Mathematics",
+      "doi": "10.1137/1.9780898717839",
+      "isbn": "9780898716290",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "SIAM book, no readable copy fetched; metadata from Crossref; text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "richardson1911",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Richardson",
+          "given": "Lewis Fry"
+        }
+      ],
+      "title": "The approximate arithmetical solution by finite differences of physical problems involving differential equations, with an application to the stresses in a masonry dam",
+      "container": "Philosophical Transactions of the Royal Society of London. Series A, Containing Papers of a Mathematical or Physical Character",
+      "year": 1911,
+      "volume": "210",
+      "issue": "459-470",
+      "pages": "307-357",
+      "doi": "10.1098/rsta.1911.0009",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "not fetched; metadata from Crossref; text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "roache1994",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Roache",
+          "given": "P. J."
+        }
+      ],
+      "title": "Perspective: A Method for Uniform Reporting of Grid Refinement Studies",
+      "container": "Journal of Fluids Engineering",
+      "year": 1994,
+      "volume": "116",
+      "issue": "3",
+      "pages": "405-413",
+      "doi": "10.1115/1.2910291",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "ASME journal, paywalled; metadata from Crossref; text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "bellen2003",
+      "type": "book",
+      "authors": [
+        {
+          "family": "Bellen",
+          "given": "Alfredo"
+        },
+        {
+          "family": "Zennaro",
+          "given": "Marino"
+        }
+      ],
+      "title": "Numerical Methods for Delay Differential Equations",
+      "year": 2003,
+      "publisher": "Oxford University Press",
+      "doi": "10.1093/acprof:oso/9780198506546.001.0001",
+      "isbn": "9780198506546",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "OUP book, no readable copy fetched; metadata from Crossref; text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "shampine2001",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Shampine",
+          "given": "L. F."
+        },
+        {
+          "family": "Thompson",
+          "given": "S."
+        }
+      ],
+      "title": "Solving DDEs in Matlab",
+      "container": "Applied Numerical Mathematics",
+      "year": 2001,
+      "volume": "37",
+      "issue": "4",
+      "pages": "441-458",
+      "doi": "10.1016/S0168-9274(00)00055-6",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "Elsevier journal, not fetched; metadata from Crossref; text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "hairer1993",
+      "type": "book",
+      "authors": [
+        {
+          "family": "Hairer",
+          "given": "Ernst"
+        },
+        {
+          "family": "Nørsett",
+          "given": "Syvert P."
+        },
+        {
+          "family": "Wanner",
+          "given": "Gerhard"
+        }
+      ],
+      "title": "Solving Ordinary Differential Equations I: Nonstiff Problems",
+      "container": "Springer Series in Computational Mathematics",
+      "year": 1993,
+      "publisher": "Springer",
+      "doi": "10.1007/978-3-540-78862-1",
+      "isbn": "9783540566700",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "book, no readable copy fetched; title, year and DOI from Crossref, whose record lists no authors (authors from the title page as commonly cited, unchecked); text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "kalman1960",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Kalman",
+          "given": "R. E."
+        }
+      ],
+      "title": "A New Approach to Linear Filtering and Prediction Problems",
+      "container": "Journal of Basic Engineering",
+      "year": 1960,
+      "volume": "82",
+      "issue": "1",
+      "pages": "35-45",
+      "doi": "10.1115/1.3662552",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "ASME journal, not fetched; metadata from Crossref; text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "jazwinski1970",
+      "type": "book",
+      "authors": [
+        {
+          "family": "Jazwinski",
+          "given": "Andrew H."
+        }
+      ],
+      "title": "Stochastic Processes and Filtering Theory",
+      "container": "Mathematics in Science and Engineering",
+      "year": 1970,
+      "publisher": "Academic Press",
+      "isbn": "9780123815507",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "book, no readable copy fetched; title, author, year and ISBN from Crossref's chapter records (the book has no DOI of its own there); text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "vanloan1978",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Van Loan",
+          "given": "C."
+        }
+      ],
+      "title": "Computing integrals involving the matrix exponential",
+      "container": "IEEE Transactions on Automatic Control",
+      "year": 1978,
+      "volume": "23",
+      "issue": "3",
+      "pages": "395-404",
+      "doi": "10.1109/TAC.1978.1101743",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "IEEE journal, paywalled; metadata from Crossref; text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "overgaard2005",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Overgaard",
+          "given": "Rune V."
+        },
+        {
+          "family": "Jonsson",
+          "given": "Niclas"
+        },
+        {
+          "family": "Tornøe",
+          "given": "Christoffer W."
+        },
+        {
+          "family": "Madsen",
+          "given": "Henrik"
+        }
+      ],
+      "title": "Non-Linear Mixed-Effects Models with Stochastic Differential Equations: Implementation of an Estimation Algorithm",
+      "container": "Journal of Pharmacokinetics and Pharmacodynamics",
+      "year": 2005,
+      "volume": "32",
+      "issue": "1",
+      "pages": "85-107",
+      "doi": "10.1007/s10928-005-2104-x",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "Springer journal, paywalled; metadata from Crossref; text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "cavanaugh1996",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Cavanaugh",
+          "given": "Joseph E."
+        },
+        {
+          "family": "Shumway",
+          "given": "Robert H."
+        }
+      ],
+      "title": "On computing the expected Fisher information matrix for state-space model parameters",
+      "container": "Statistics & Probability Letters",
+      "year": 1996,
+      "volume": "26",
+      "issue": "4",
+      "pages": "347-355",
+      "doi": "10.1016/0167-7152(95)00031-3",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "Elsevier journal, not fetched; metadata from Crossref; text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "harvey1990",
+      "type": "book",
+      "authors": [
+        {
+          "family": "Harvey",
+          "given": "Andrew C."
+        }
+      ],
+      "title": "Forecasting, Structural Time Series Models and the Kalman Filter",
+      "year": 1990,
+      "publisher": "Cambridge University Press",
+      "doi": "10.1017/CBO9781107049994",
+      "isbn": "9780521321969",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "book, no readable copy fetched; metadata from Crossref; text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "kloeden1992",
+      "type": "book",
+      "authors": [
+        {
+          "family": "Kloeden",
+          "given": "Peter E."
+        },
+        {
+          "family": "Platen",
+          "given": "Eckhard"
+        }
+      ],
+      "title": "Numerical Solution of Stochastic Differential Equations",
+      "year": 1992,
+      "publisher": "Springer",
+      "doi": "10.1007/978-3-662-12616-5",
+      "isbn": "9783642081071",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "book, no readable copy fetched; metadata from Crossref; text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "higham2001",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Higham",
+          "given": "Desmond J."
+        }
+      ],
+      "title": "An Algorithmic Introduction to Numerical Simulation of Stochastic Differential Equations",
+      "container": "SIAM Review",
+      "year": 2001,
+      "volume": "43",
+      "issue": "3",
+      "pages": "525-546",
+      "doi": "10.1137/S0036144500378302",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "SIAM journal, not fetched; metadata from Crossref; text not read (#22 slices)"
+      }
+    },
+    {
+      "key": "gaines1997",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Gaines",
+          "given": "J. G."
+        },
+        {
+          "family": "Lyons",
+          "given": "T. J."
+        }
+      ],
+      "title": "Variable Step Size Control in the Numerical Solution of Stochastic Differential Equations",
+      "container": "SIAM Journal on Applied Mathematics",
+      "year": 1997,
+      "volume": "57",
+      "issue": "5",
+      "pages": "1455-1484",
+      "doi": "10.1137/S0036139995286515",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-21",
+        "pending_reason": "SIAM journal, paywalled; metadata from Crossref; text not read (#22 slices)"
+      }
     }
   ]
 }

@@ -56,7 +56,8 @@ the largest deviation divided by the largest reference entry of that state.
 ### Accuracy at rtol $10^{-8}$, consistent start, sensitivities in the error test
 
 The orders are o0 (values), o1 (forward sensitivities) and o2 (augmented second-order jets with a
-central-difference Newton matrix). Wall time is the minimum of the repeats, for the build, the solve
+central-difference Newton matrix). Steps are diffsol's step count (`solver_statistics.steps` in the
+report, not its `steps` field). Wall time is the minimum of the repeats, for the build, the solve
 and the elimination at the outputs.
 
 | problem | route | method | order | value err | grad err | Hessian err | steps | Newton/step | wall |
@@ -200,8 +201,8 @@ refuses early, at $t \approx 3.1$ to $3.4$.
 Neither cheap counter catches the jump reliably:
 
 - The smallest pivot over the run past the fold is 1.0, because no evaluation landed near the fold.
-- The root's jump (1.44) stands out against at most 0.45 on every other run, but the margin is
-  small.
+- The root's jump (1.44) does not separate it either. The near-singular run at $e = 10^{-8}$
+  reaches 2.13, and the TMDD runs under ESDIRK34 reach 1.28, all reported solved.
 
 A production slice therefore needs a **branch-continuity test**. A root is accepted only when
 Newton from the predictor $z_{prev} + \frac{dz}{dx}(x - x_{prev})$ contracts from its first

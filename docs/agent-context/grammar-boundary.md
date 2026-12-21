@@ -536,6 +536,52 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `-absolute_floor`, occasion and `iov_lumped` schedules, model-triggered events and the factored
   joint pass. The checkpointed adjoint carries a root start (slice 5), seeding the root's
   forward-mode derivatives into its first chunk.
+- Differential-equation classes beyond the ODE (#22, `docs/differential-equation-classes.md`, the
+  capability matrix): four first slices, each refusing the others beside it. A `generic_ode` that
+  declares algebraic variables and reads a delayed state, or declares `process_noise` beside either,
+  is refused at compile by name; a spatial field is never beside another component.
+- Algebraic variables (#22 slice 1, `docs/model-ir.md` "Algebraic variables",
+  `docs/differential-dae.md`, `mantra-model`'s `algebraic.rs`). A `generic_ode` component's
+  optional `algebraic` list (id, optional unit, constraint, optional guess) declares an index-one
+  semi-explicit DAE, solved by nested elimination with exact derivatives at every order through
+  chord iterations.
+  - The compiler refuses a structurally singular matching of `g_z` by name.
+  - The plan is never affine, and its slice, fixed-width, lane and recorded walks are refused or
+    fall back to the map walk.
+  - The constraints are tape outputs after the derivatives.
+  - Refused by name: an id that collides, a non-finite guess, a constraint that reads `time`,
+    transit dosing, processed values, model events, HMM chains, non-subject random effects, dose
+    inputs, `equilibrate`, a composition child, the checkpointed adjoint and the affine split.
+  - A package without the list keeps its bytes and semantic hash.
+- Delayed states (#22 slice 1, `docs/model-ir.md` "Delayed states", `docs/differential-dde.md`,
+  `mantra-model`'s `delays.rs`): `{"op": "delayed", "state", "lag", "unit"}` only directly inside a
+  `generic_ode` component's derivatives, a constant lag (a positive literal or a population
+  parameter whose domain excludes zero), and a required per-state `history` (`value` or `series`).
+  It lowers to a synthetic tape slot that only the method-of-steps driver fills; every other
+  evaluator fails with `delays::not_carried` or refuses the plan first with `refuse_delays`. Value
+  and first order only, on `bdf` and `tsit45`. State-dependent, time-varying, distributed and
+  neutral delays are not expressible; transit dosing, processed values, model events, model dose
+  values, a `gauss_hermite_cohort`, clock switches and composition are refused beside a delayed
+  read. A package without delays keeps its bytes and hash.
+- Process noise (#22 slice 1, `docs/model-ir.md` "Process noise", `docs/differential-sde.md`,
+  `mantra-model`'s `process_noise.rs`): `generic_ode.process_noise` with named Wiener drivers, a
+  diffusion matrix of expressions and `ito` | `stratonovich` (the latter only at a diffusion free
+  of the state). Endpoints compile to the subject-level `kalman_innovation` family; exact scoring
+  only for affine drift, constant diffusion and linear `additive_normal` read-outs, every other
+  plan compiles, simulates, and refuses scoring by a recorded code. Refused beside processed values,
+  an `omega` or `sigma` leaf in a diffusion entry, and on a composition child. A package without it
+  keeps its bytes and hash.
+- Spatial fields (#22 slice 1, `docs/model-ir.md` "Spatial fields", `docs/differential-pde.md`,
+  `mantra-model`'s `spatial_fields.rs`): `scientific_model.spatial_fields` (one field, omitted when
+  empty). Lowered first in compilation to a `generic_ode` on the declared mesh; never alongside
+  another component. The sensor table makes K positions one endpoint and one residual law; records
+  select by a declared `record_value` code, refused by name when missing or undeclared. Readers
+  with no record refuse a sensor endpoint (`ode::readout_unsupported`). Authoring:
+  `add_spatial_field`/`remove_spatial_field` operations; `review::references::Section::SpatialFields`;
+  rename classes the field id as a component (and the reaction's `state(<id>)` leaf with it, so a
+  rename moves both), the table output as an output and the coordinate as an individual. The model
+  map draws the cells as states and each sensor port as a readout the endpoint observes; status
+  counts a field as the model's component.
 - Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
   unsupported cases. Do not add partial shortcuts: implement the full capability and
   derivative contract or preserve the rejection.

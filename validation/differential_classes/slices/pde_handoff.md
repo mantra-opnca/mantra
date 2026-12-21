@@ -67,7 +67,7 @@ this agent may not edit are drafted below for the coordinator to place.
 
 > 1D reaction-diffusion spatial fields (#22, `docs/differential-pde.md`, `mantra spatial-refinement`),
 
-## Method credits (status `pending`: no source read in this session)
+## Method credits (status `pending`: no source read in the slice)
 
 `crates/mantra-cli/tests/attribution.rs` FAILS until `spatial-refinement` is a method's surface:
 add these to `docs/references/methods.json` `methods` (shape of the existing entries):
@@ -81,8 +81,8 @@ add these to `docs/references/methods.json` `methods` (shape of the existing ent
   "doc": "docs/differential-pde.md",
   "variant": "A declared 1D field on a uniform cell-centred mesh: two-point diffusive fluxes, midpoint reaction, Dirichlet held half a cell out, Robin face value eliminated; second order in space; lowered to a generic_ode and integrated by the plan's solver.",
   "credits": [
-    {"key": "leveque2002", "role": "method", "claim": "Cell-centred finite-volume discretization of conservation laws with flux differences over cells.", "locator": "pending: section to be located", "status": "pending", "pending_reason": "not read in this session"},
-    {"key": "schiesser1991", "role": "method", "claim": "The numerical method of lines: semi-discretize in space, integrate the ODE system in time.", "locator": "pending: section to be located", "status": "pending", "pending_reason": "not read in this session"}
+    {"key": "leveque2002", "role": "method", "claim": "Cell-centred finite-volume discretization of conservation laws with flux differences over cells.", "locator": "pending: section to be located", "status": "pending", "pending_reason": "not read in the slice"},
+    {"key": "schiesser1991", "role": "method", "claim": "The numerical method of lines: semi-discretize in space, integrate the ODE system in time.", "locator": "pending: section to be located", "status": "pending", "pending_reason": "not read in the slice"}
   ]
 },
 {
@@ -93,8 +93,8 @@ add these to `docs/references/methods.json` `methods` (shape of the existing ent
   "doc": "docs/differential-pde.md",
   "variant": "Solves the typical subject at N, 2N, 4N cells; bound |u_N - u_4N| * 16/15 for a second-order scheme, observed order log2 of successive differences, compared with a declared fraction of the residual SD.",
   "credits": [
-    {"key": "richardson1911", "role": "origin", "claim": "Richardson extrapolation of finite-difference solutions over successively refined meshes.", "locator": "pending: section to be located", "status": "pending", "pending_reason": "not read in this session"},
-    {"key": "roache1998", "role": "method", "claim": "Observed order of accuracy and grid-convergence error estimates for code and solution verification.", "locator": "pending: section to be located", "status": "pending", "pending_reason": "not read in this session"}
+    {"key": "richardson1911", "role": "origin", "claim": "Richardson extrapolation of finite-difference solutions over successively refined meshes.", "locator": "pending: section to be located", "status": "pending", "pending_reason": "not read in the slice"},
+    {"key": "roache1998", "role": "method", "claim": "Observed order of accuracy and grid-convergence error estimates for code and solution verification.", "locator": "pending: section to be located", "status": "pending", "pending_reason": "not read in the slice"}
   ]
 }
 ```

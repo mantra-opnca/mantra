@@ -5171,7 +5171,7 @@
         }
       ],
       "doc": "docs/execution-contract.md",
-      "variant": "A declared runtime policy (issue #329, slice 5): the implicit solves' Jacobian as a faer sparse matrix over the pattern diffsol detects by NaN probing, factored by faer's sparse LU, which orders the columns by COLAMD and factors by a simplicial (left-looking) or a supernodal LU chosen by its flop-ratio threshold. `auto` is MANTRA's own structural rule (at least 40 states, at most 15% of the square filled), fixed before any timing. Same solve to the tolerance, not the dense solve's bits.",
+      "variant": "A declared runtime policy (issue #329, slice 5): the implicit solves' Jacobian as a faer sparse matrix over the pattern diffsol detects by probing the Jacobian-vector product, each probe answered from the component's structural Jacobian pattern (MANTRA's tape refuses the non-finite probe direction), factored by faer's sparse LU, which orders the columns by COLAMD and factors by a simplicial (left-looking) or a supernodal LU chosen by its flop-ratio threshold. `auto` is MANTRA's own structural rule (at least 40 states, at most 15% of the square filled), fixed before any timing. Same solve to the tolerance, not the dense solve's bits.",
       "credits": [
         {
           "key": "gilbert1988",
@@ -5367,6 +5367,272 @@
           "locator": "Model evaluation, 'Overall GOF'",
           "quote": "A particularity for IRT models is that VPCs can be generated both on the item-level and on the aggregate score scale.",
           "status": "verified"
+        }
+      ]
+    },
+    {
+      "method": "index-one-dae-elimination",
+      "title": "Index-one semi-explicit DAE by nested elimination",
+      "surfaces": [
+        {
+          "command": "mantra",
+          "flag": "--algebraic-pivot-floor"
+        },
+        {
+          "command": "simulate"
+        },
+        {
+          "command": "inspect-model"
+        }
+      ],
+      "doc": "docs/differential-dae.md",
+      "variant": "Issue #22, DAE slice 1 (`mantra-model`'s `algebraic.rs`, `mantra-engine`'s elimination): a `generic_ode` component's algebraic variables z are solved from 0 = g(x, z, p) wherever the right-hand side is evaluated (Newton on values, then CHORD_STEPS = 5 chord iterations with the root's own g_z^-1 on the derivative carrier), so every integrator steps the reduced ODE x' = f(x, z(x, p), p) at every derivative order. The compiler refuses a system with no complete structural matching of g_z (augmenting paths over its pattern) as not of index one; the consistent start is damped Newton from declared guesses with the states held. MANTRA's own: each root is tracked from the root at the last accepted solution by contracting Newton along the straight path of the inputs, a failure rejecting the step (refused by name only at the step floor), and a relative-pivot floor on g_z's LU is a declared runtime policy (`--algebraic-pivot-floor`, default 1e-6). No mass-matrix (implicit DAE) integrator is used.",
+      "credits": [
+        {
+          "key": "brenan1995",
+          "role": "advocacy",
+          "claim": "Treats semi-explicit index-one DAEs, their reduction to an ODE in the differential variables by the implicit function theorem, and consistent initialization.",
+          "status": "pending",
+          "pending_reason": "text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        },
+        {
+          "key": "hairer1996",
+          "role": "variant_implemented",
+          "claim": "Describes solving an index-one problem by its state-space form: z eliminated from 0 = g(y, z) and the resulting ODE in y integrated, the route nested elimination takes.",
+          "status": "pending",
+          "pending_reason": "book (Springer), no readable copy fetched; the section has not been located"
+        },
+        {
+          "key": "pantelides1988",
+          "role": "origin",
+          "claim": "Structural analysis of a DAE by matching equations to variables on the incidence pattern. MANTRA uses only the index-one test (a complete matching of g_z's pattern), not the differentiation algorithm.",
+          "status": "pending",
+          "pending_reason": "SIAM journal, paywalled; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        },
+        {
+          "key": "kuhn1955",
+          "role": "origin",
+          "claim": "The Hungarian method for the assignment problem, whose augmenting-path step MANTRA's code names for the structural matching of g_z.",
+          "status": "pending",
+          "pending_reason": "Wiley journal, paywalled; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        }
+      ]
+    },
+    {
+      "method": "spatial-field-finite-volume",
+      "title": "1D reaction-diffusion by cell-centred finite volumes (method of lines)",
+      "surfaces": [
+        {
+          "command": "inspect-model"
+        },
+        {
+          "command": "simulate"
+        }
+      ],
+      "doc": "docs/differential-pde.md",
+      "variant": "Issue #22, PDE slice 1 (`mantra-model`'s `spatial_fields.rs`): a declared 1D field on a uniform cell-centred mesh (2 to 512 cells, part of the package and its hash) is lowered at compilation to the model's one `generic_ode`: two-point diffusive fluxes, the reaction at each cell centre, a Dirichlet value held half a cell out, a Robin face value eliminated, and each sensor a fixed linear combination of cells. The lowered ODE is integrated by the plan's ordinary solver (the matrix exponential where it is proved affine), so the semi-discretization is second order in space and its error is reported by `spatial-refinement`, never controlled.",
+      "credits": [
+        {
+          "key": "leveque2002",
+          "role": "variant_implemented",
+          "claim": "Cell-centred finite-volume discretization: cell averages updated by differences of numerical fluxes across the cell faces.",
+          "status": "pending",
+          "pending_reason": "book (Cambridge), no readable copy fetched; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        },
+        {
+          "key": "leveque2007",
+          "role": "advocacy",
+          "claim": "The method of lines: a PDE discretized in space and the resulting ODE system integrated in time by an ODE solver, with second-order centred differences for diffusion.",
+          "status": "pending",
+          "pending_reason": "book (SIAM), no readable copy fetched; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        }
+      ]
+    },
+    {
+      "method": "spatial-refinement",
+      "name": "mantra.spatial-refinement/v1alpha1",
+      "title": "Mesh-refinement error bound by Richardson extrapolation",
+      "surfaces": [
+        {
+          "command": "spatial-refinement"
+        },
+        {
+          "command": "spatial-refinement",
+          "flag": "--sd-fraction"
+        }
+      ],
+      "doc": "docs/differential-pde.md",
+      "variant": "Issue #22, PDE slice 1 (`mantra-engine`'s `spatial_refinement.rs`): the typical subject is solved at N, 2N and 4N cells; per record the bound |u_N - u_4N| * 16/15 (the error a second-order scheme leaves at N, from the widest pair because a point value's error oscillates under doubling), the observed order log2(|u_N - u_2N| / |u_2N - u_4N|), and the bound against a declared fraction (default 0.1) of the record's Gaussian residual SD. No safety factor is applied, and the check never changes the package.",
+      "credits": [
+        {
+          "key": "richardson1911",
+          "role": "origin",
+          "claim": "Extrapolation of finite-difference solutions computed on successively refined meshes, using the known order of the discretization error.",
+          "status": "pending",
+          "pending_reason": "Royal Society journal, not fetched; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        },
+        {
+          "key": "roache1994",
+          "role": "variant_implemented",
+          "claim": "Grid-refinement studies: the observed order of accuracy from three meshes and an error estimate from Richardson extrapolation.",
+          "status": "pending",
+          "pending_reason": "ASME journal, paywalled; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        }
+      ]
+    },
+    {
+      "method": "delay-method-of-steps",
+      "title": "Method of steps for constant-lag delay differential equations",
+      "surfaces": [
+        {
+          "command": "simulate"
+        },
+        {
+          "command": "inspect-model"
+        }
+      ],
+      "doc": "docs/differential-dde.md",
+      "variant": "Issue #22, DDE slice 1 (`mantra-engine`'s `ode/delay_driver.rs`): a `generic_ode` reading x_j(t - tau), tau a positive literal or a population parameter, is solved interval by interval over diffsol's `bdf` or `tsit45` stepper: stops at most the shortest lag apart, restarts at every propagated discontinuity to depth 5 and at every state change, and a history store of accepted steps read as a quintic Hermite (node and midpoint values with the right-hand side re-evaluated there), trimmed behind the lookback. A cubic store with a step cap was measured and not kept. First order is one augmented solve; a parameter lag adds -x'(t - tau) dtau/dp to each delayed read and the jump correction (f^- - f^+) dtau/dp at the first generation of each jump, MANTRA's own. Second and higher order are refused by name.",
+      "credits": [
+        {
+          "key": "bellen2003",
+          "role": "advocacy",
+          "claim": "Numerical methods for DDEs: the method of steps, continuous extensions of Runge-Kutta methods as the history, and the tracking of propagated discontinuities.",
+          "status": "pending",
+          "pending_reason": "book (OUP), no readable copy fetched; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        },
+        {
+          "key": "shampine2001",
+          "role": "variant_implemented",
+          "claim": "dde23: an explicit Runge-Kutta pair with its interpolant as the history, discontinuity tracking and restarts, the design the driver follows with a different stepper and history interpolant.",
+          "status": "pending",
+          "pending_reason": "Elsevier journal, not fetched; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        },
+        {
+          "key": "hairer1993",
+          "role": "advocacy",
+          "claim": "Dense output of Runge-Kutta methods, the stepper's interpolant the store's midpoint samples come from.",
+          "status": "pending",
+          "pending_reason": "book (Springer), no readable copy fetched; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        }
+      ]
+    },
+    {
+      "method": "kalman-innovation",
+      "name": "KalmanInnovation",
+      "title": "Exact continuous-discrete Kalman innovation law of a linear SDE",
+      "surfaces": [
+        {
+          "command": "fit"
+        },
+        {
+          "command": "evaluate-population"
+        }
+      ],
+      "doc": "docs/differential-sde.md",
+      "variant": "Issue #22, SDE slice 1 (`mantra-engine`'s `sde_kalman.rs`): where a `generic_ode` with `process_noise` has drift proved affine, diffusion free of state and time and read-outs proved linear with `additive_normal` error, every endpoint compiles to the subject-level `kalman_innovation` family and the records are scored by their exact joint Gaussian law in its prediction-error decomposition: a continuous-discrete Kalman filter on the correction to the deterministic mean, the process covariance by Van Loan's block exponential on a sub-step dt / 2^s with |A|_inf dt / 2^s <= 1/2, doubled s times (never one block over the gap). Generic over MANTRA's dual numbers, so LaplaceContinuous reads its value and derivatives at every order. Every other plan is refused by recorded code; there is no extended or unscented Kalman filter and no particle filter.",
+      "credits": [
+        {
+          "key": "kalman1960",
+          "role": "origin",
+          "claim": "The Kalman filter: the recursive linear estimate of a state-space model's state from noisy observations.",
+          "status": "pending",
+          "pending_reason": "ASME journal, not fetched; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        },
+        {
+          "key": "jazwinski1970",
+          "role": "variant_implemented",
+          "claim": "The continuous-discrete filter for a linear SDE observed at discrete times, and the likelihood of the records through its innovations.",
+          "status": "pending",
+          "pending_reason": "book (Academic Press), no readable copy fetched; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        },
+        {
+          "key": "vanloan1978",
+          "role": "variant_implemented",
+          "claim": "Integrals involving the matrix exponential (the process covariance over a gap) computed from one exponential of a block matrix.",
+          "status": "pending",
+          "pending_reason": "IEEE journal, paywalled; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        },
+        {
+          "key": "overgaard2005",
+          "role": "pharmacometric_introduction",
+          "claim": "Non-linear mixed-effects models with SDEs, the records' likelihood from an (extended) Kalman filter inside a population estimation algorithm. MANTRA implements only the exact linear case and claims no equivalence.",
+          "status": "pending",
+          "pending_reason": "Springer journal, paywalled; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        }
+      ]
+    },
+    {
+      "method": "kalman-information",
+      "name": "KalmanInformationRoute",
+      "title": "Exact expected information of the Kalman innovation law",
+      "surfaces": [
+        {
+          "command": "*",
+          "flag": "--sde-information-route",
+          "value": "sensitivity-filter"
+        },
+        {
+          "command": "*",
+          "flag": "--sde-information-route",
+          "value": "joint-covariance"
+        }
+      ],
+      "doc": "docs/differential-sde.md",
+      "variant": "Issue #22, SDE slice 1: the exact Fisher information of a subject's records under the Kalman innovation law, by two routes tests hold equal. `sensitivity-filter` (the default) carries the innovations' derivatives as augmented random states, propagates their mean and covariance exactly and sums E[dv dv']/S + 1/2 dS dS'/S^2; `joint-covariance` (declared) is J' S^-1 J + 1/2 tr(S^-1 dS S^-1 dS) of the records' joint Gaussian. It feeds the `process_noise_confounding` report every single-level fit of such a plan carries.",
+      "credits": [
+        {
+          "key": "cavanaugh1996",
+          "role": "variant_implemented",
+          "claim": "A recursion that computes the expected Fisher information of a state-space model's parameters by carrying the filter's derivatives.",
+          "status": "pending",
+          "pending_reason": "Elsevier journal, not fetched; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        },
+        {
+          "key": "harvey1990",
+          "role": "advocacy",
+          "claim": "The information matrix of a state-space model's parameters from the derivatives of the innovations and their variances.",
+          "status": "pending",
+          "pending_reason": "book (Cambridge), no readable copy fetched; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        }
+      ]
+    },
+    {
+      "method": "euler-maruyama",
+      "title": "Euler-Maruyama on keyed virtual Brownian trees",
+      "surfaces": [
+        {
+          "command": "simulate",
+          "flag": "--sde-step"
+        },
+        {
+          "command": "simulate",
+          "flag": "--sde-refinement"
+        }
+      ],
+      "doc": "docs/differential-sde.md",
+      "variant": "Issue #22, SDE slice 1 (`mantra-engine`'s `sde_simulation.rs`, provenance scheme `euler_maruyama`, tree `virtual_brownian_tree/v0`): Euler-Maruyama on a declared grid H / 2^L, each driver a virtual Brownian tree whose cell increments and bridge levels come from streams keyed (seed, replicate, subject, driver, cell), so refining the grid or inserting an observation-only record reuses the same path and the result is the same at any thread count. A subject with zero diffusion is given the deterministic prediction and named. The keyed tree is MANTRA's own construction.",
+      "credits": [
+        {
+          "key": "kloeden1992",
+          "role": "variant_implemented",
+          "claim": "The Euler-Maruyama scheme and its strong order (1/2 in general, 1 for additive noise).",
+          "status": "pending",
+          "pending_reason": "book (Springer), no readable copy fetched; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        },
+        {
+          "key": "higham2001",
+          "role": "advocacy",
+          "claim": "An introduction to simulating SDEs, Euler-Maruyama's strong and weak order checked on refined Brownian paths.",
+          "status": "pending",
+          "pending_reason": "SIAM journal, not fetched; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
+        },
+        {
+          "key": "gaines1997",
+          "role": "variant_implemented",
+          "claim": "Refining a Brownian path by Brownian bridges between already sampled points, so a step size can change without changing the path.",
+          "status": "pending",
+          "pending_reason": "SIAM journal, paywalled; text not read in the #22 slices; the claim was drafted from MANTRA's code and docs"
         }
       ]
     }

@@ -190,9 +190,9 @@ of the state, one lag at a time.
   "doc": "docs/differential-dde.md",
   "variant": "A constant-lag DDE solved interval by interval over an adaptive ODE stepper, with a quintic Hermite history from the stepper's dense output, restarts at propagated discontinuities to depth 5 and forward sensitivities with the jump correction for a parameter lag.",
   "credits": [
-    {"key": "bellen2003", "role": "origin", "claim": "Numerical methods for DDEs: the method of steps, continuous extensions of Runge-Kutta methods as the history, and the tracking of propagated discontinuities.", "locator": "pending", "status": "pending", "pending_reason": "book not read in this session"},
-    {"key": "shampine2001", "role": "implementation", "claim": "dde23: an explicit Runge-Kutta pair with its interpolant as the history, discontinuity tracking and restarts, the design this driver follows.", "locator": "pending", "status": "pending", "pending_reason": "paper not read in this session"},
-    {"key": "hairer1993", "role": "background", "claim": "Dense output of Runge-Kutta methods and the starting-step rule diffsol's estimate follows.", "locator": "pending", "status": "pending", "pending_reason": "book not read in this session"}
+    {"key": "bellen2003", "role": "origin", "claim": "Numerical methods for DDEs: the method of steps, continuous extensions of Runge-Kutta methods as the history, and the tracking of propagated discontinuities.", "locator": "pending", "status": "pending", "pending_reason": "book not read in the slice"},
+    {"key": "shampine2001", "role": "implementation", "claim": "dde23: an explicit Runge-Kutta pair with its interpolant as the history, discontinuity tracking and restarts, the design this driver follows.", "locator": "pending", "status": "pending", "pending_reason": "paper not read in the slice"},
+    {"key": "hairer1993", "role": "background", "claim": "Dense output of Runge-Kutta methods and the starting-step rule diffsol's estimate follows.", "locator": "pending", "status": "pending", "pending_reason": "book not read in the slice"}
   ]
 }
 ```

@@ -137,9 +137,9 @@ removed.
 
 The maximum relative drift of the whole-domain average over 0.1 to 64 h was:
 
-- **BDF:** at most $4.4\times10^{-16}$, at every tolerance from `rtol 1e-4` to `1e-12`, dense
-  or sparse, at 16, 64 and 128 cells. A linear multistep method conserves linear invariants
-  exactly, so the tolerance does not matter.
+- **BDF:** at most $4.4\times10^{-16}$ at each tolerance measured (`rtol` 1e-4, 1e-8 and 1e-12,
+  dense; 1e-8, sparse), at 16, 64 and 128 cells. A linear multistep method conserves linear
+  invariants exactly, so the tolerance does not matter.
 - **Matrix exponential:** $3\times10^{-13}$, $1.5\times10^{-11}$ and $6.5\times10^{-11}$ at 16,
   64 and 128 cells. This is rounding in the Padé exponential, growing with N.
 

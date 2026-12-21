@@ -208,6 +208,8 @@ feature below has refusals and derivative contracts that only the long form stat
   with trajectories and categorical covariates (#212, #216, #302, `docs/frem.md`), clocks (#303),
   model-triggered events (#194, #326, `docs/model-events.md`), declared unit definitions (#240),
   state-dependent dosing (#197) and feed-forward networks (#56, #103, `docs/neural-networks.md`).
+- Beyond the ODE (#22, `docs/differential-equation-classes.md`): index-one `algebraic` variables, `delayed`
+  states, `process_noise` (exact Kalman law, `--sde-step`), 1D `spatial_fields`; none combine.
 - Lua model-structure macros (#19) and arbitrary user code are unsupported. Do not add partial
   shortcuts: implement the full capability and derivative contract or keep the rejection.
 

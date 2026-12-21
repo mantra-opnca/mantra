@@ -32,13 +32,15 @@ refused by name.
 | initial assignment of a constant | an individual parameter of the same id |
 | assignment rule | inlined wherever its variable is read; a loop through rules is refused as algebraic |
 | function definition | inlined at each call |
+| algebraic rule (issue #22) | a constraint of an algebraic variable (`docs/model-ir.md`, "Algebraic variables"): each non-constant species or parameter that no reaction, rate rule or assignment rule sets and that an algebraic rule reads is a variable, its declared initial value only the Newton guess; an `EquivalentRewrite` in the certificate |
 | initial amount, initial concentration, initial assignment of a species | the state's initial amount (a concentration as a fixed parameter `<id>_initial_concentration` times the size) |
 | unit definitions | UCUM where they are a product of `second` (with multiplier 60, 3600 or 86400: `min`, `h`, `d`), `litre`, `mole`, `gram`, `metre`, `kilogram` and `dimensionless` with integer exponents and a decimal prefix |
 | MathML | `cn`, `ci`, `time`, `avogadro`, `pi`, `exponentiale`, `plus`, `minus`, `times`, `divide`, `power`, `root`, `exp`, `ln`, `log`, `abs`, `min`, `max`, the trigonometric and hyperbolic functions and their inverses, and `piecewise` as nested `select`s over `gt`, `geq`, `lt`, `leq`, `eq`, `neq`, `and`, `or`, `not` |
 
 ## What is refused by name
 
-Events; algebraic rules; the `delay` and `rateOf` symbols; a compartment whose size changes; a
+Events; algebraic rules that do not determine exactly one symbol each, or whose system is not of
+index one (`docs/differential-dae.md`); the `delay` and `rateOf` symbols; a compartment whose size changes; a
 fast reaction; a variable stoichiometry (a species reference that is assigned, `stoichiometryMath`,
 or `constant="false"`), and math reading one; math reading a reaction's id (its rate); a species
 or model conversion factor; a piecewise whose condition reads a state (a switch the solver would

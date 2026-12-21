@@ -2653,6 +2653,45 @@ and kernel reads a network with no network-specific code, and the unit check see
 constants. The field is omitted by every package without networks, whose canonical form and semantic
 hash are unchanged; a `v1alpha3`/`v1alpha4` package and a composed child refuse it by name.
 
+## Spatial fields (issue #22)
+
+`scientific_model.spatial_fields` declares at most one 1D reaction-diffusion field
+(`docs/differential-pde.md`). It is omitted when empty, so a package without one keeps its bytes
+and semantic hash. A field has:
+
+- an `id`: the component its endpoints name and the state its reaction reads;
+- a `unit`;
+- a `domain`: `dimension: 1`, `geometry: planar`, `extent: fixed {length}`, a domain `unit` and an
+  optional `coordinate` the reaction reads as an individual parameter;
+- a `mesh`: `uniform_cell_centred {cells}`, 2 to 512 cells;
+- a `diffusivity` expression of parameters, effects and covariates;
+- an optional `reaction` of the field, time, the coordinate and parameters;
+- an `initial` profile, `uniform` or `polynomial` in `x / L`, cell-averaged exactly;
+- a `zero_flux`, `dirichlet {value}` or `robin {transfer, exterior}` condition at each end, each an
+  expression of parameters only;
+- a `sensors` table: an `output`, an optional `selector` record value, and sensors with a code and
+  a `point {x}` or `region {from, to}` inside the domain.
+
+The mesh and the sensor positions are part of the law and of the hash; the domain length is never
+estimable. Compilation lowers the field first, to the model's one `generic_ode` on cell-centred
+finite volumes (states `__field::<id>::NNNN`, typed constants `__field::<id>::dx` and
+`__field::<id>::x::NNNN`, one output port per sensor), so every downstream path runs the lowered
+ODE; a linear field is proved affine and runs on the matrix exponential. The plan keeps the
+authored package and lowers it again on every recompile.
+
+Every endpoint that observes the table's output is one endpoint with one residual law: the plan's
+`spatial_fields` table maps a record's selector code to its sensor port, and a record with no code
+or an undeclared code is refused by name. The spatial error the mesh leaves is reported, never
+controlled, by `mantra spatial-refinement` (`mantra.spatial-refinement/v1alpha1`).
+
+Refused by name: a dimension other than 1; cylindrical and spherical geometry; a moving domain; a
+`faces` mesh; advection; a diffusivity reading the field, time or position; a reaction reading
+another state; a boundary value reading the state or time; a `record_coordinate` sensor; a sensor
+outside the domain; a dose into the field; model events; a time-to-event endpoint on the field; a
+second field or a field beside a component; a field in a composition child; a field in a
+v1alpha3/v1alpha4 package; and, at a read with no record (a window integral, the checkpointed
+adjoint, structural identifiability, the factored dynamics), a sensor-table endpoint.
+
 ## Reactions (issue #329)
 
 A `generic_ode` component may declare `reactions` (`crates/mantra-model/src/reactions.rs`), omitted
@@ -2710,6 +2749,139 @@ A verified declaration gives the plan (`CompiledOdeComponent::reactions`):
 
 A composition refuses a child that declares reactions (a link's input terms would break the proof),
 and a processed value's reference subsystem keeps each reaction restricted to its states.
+
+## Algebraic variables (issue #22)
+
+A `generic_ode` component's optional `algebraic` list declares a semi-explicit DAE of index one,
+`x' = f(x, z, p)`, `0 = g(x, z, p)` with `g_z` nonsingular (`docs/differential-dae.md`). Each
+entry has:
+
+- an `id`, unclaimed by any compartment or other declaration and read by `state` leaves;
+- an optional `unit`;
+- a `constraint` expression whose root is the variable;
+- an optional `guess` (default 0), where the consistent start's Newton begins. It is not an initial
+  value: the start is the constraints' root.
+
+The constraints may read the states, every algebraic variable, individual parameters and
+definitions, never `time`. Derivatives, definitions and interface outputs may read the variables.
+An endpoint reads one through an output; `prediction.compartment` names compartments only.
+
+The compiler matches each constraint to a variable it reads, structurally (reads through
+definitions count), and `inspect-model` reports the matching. A system with no complete matching
+(structurally singular, or of index higher than one) is refused by name. The right-hand-side tape
+gains one output per constraint, after the derivatives.
+
+The engine solves `z` by nested elimination wherever the right-hand side is evaluated, so every
+integrator steps the reduced ODE `x' = f(x, z(x, p), p)`:
+
+- Newton on values, and `CHORD_STEPS` chord iterations with the root's own `g_z^-1` on the
+  derivative carrier, exact through the fourth order;
+- a consistent start by damped Newton from the guesses, the states held; a start with no root
+  refuses the whole solve by name;
+- each later root tracked from the root at the last accepted solution, along the straight path of
+  the inputs. Newton must contract and the root may not jump. A failure rejects the step, and the
+  solve is refused by name only at the step floor. A root on another branch is never reported.
+
+A relative pivot of `g_z` below the declared floor (`GenericOdeTolerances::algebraic_pivot_floor`,
+`--algebraic-pivot-floor`, default `1e-6`, measured against the largest entry of its row of
+`[g_x g_z]`) refuses the solve by name at the start and rejects the step elsewhere.
+
+Refused by name:
+
+- transit dosing, processed values, model events and their registers, hidden Markov chains, random
+  effects at a level other than the subject (occasions, groups, `iov_lumped`), dose inputs and an
+  `equilibrate` start;
+- a delayed state read (a delay differential-algebraic system) and `process_noise` in the same
+  component, both at compile;
+- a composed child with algebraic variables;
+- the checkpointed adjoint and the affine split. A plan with algebraic variables is never proved
+  affine, so it never runs on the matrix exponential.
+
+An SBML `algebraicRule` imports as a constraint (`docs/exchange.md`). A package without
+algebraic variables keeps its bytes and semantic hash.
+
+## Delayed states (issue #22)
+
+A `generic_ode` component's derivative may read a state's value one constant lag ago
+(`docs/differential-dde.md`):
+
+```json
+{"op": "delayed", "state": "A", "lag": {"source": "fixed", "id": "TAU"}, "unit": {"symbol": "h"}}
+```
+
+- `state` is a compartment of the same component.
+- `lag` is `{"source": "literal", "value": tau}` (finite, positive) or `{"source": "fixed", "id":
+  P}`, a population parameter whose domain excludes zero (`positive`, `greater_than` a non-negative
+  bound, `bounded` above a non-negative lower bound), its unit, if declared, equal to `unit`.
+- `unit` is a time unit, held to the events' time unit at binding as a `time` leaf's is.
+
+The leaf is legal only directly inside the component's `derivatives` and is refused first in
+compilation anywhere else. Each state a delayed leaf reads declares its past in the component's
+`history`, keyed by state:
+
+- `{"kind": "value", "value": <InitialValueSource>}`: a literal, or an individual parameter
+  evaluated at the past instant, whose `time` leaf reads that instant. It may not read a state, a
+  delayed state, another clock, a processed value or a register.
+- `{"kind": "series", "unit": U, "offsets": [...], "values": [...], "interpolation": "step" |
+  "linear"}`: offsets from the state start, strictly increasing, the last exactly 0. A `step`
+  series is right-continuous; a read before the first offset is refused.
+
+Refused by name: a missing history; a history for a state no delayed leaf reads; a vanishing or
+negative lag; a delayed read in a model with transit dosing, processed values, model events,
+model-sourced dose values, a `gauss_hermite_cohort` or clock switches; a component that also
+declares algebraic variables or `process_noise` (at compile); a composition child with delays.
+
+The compiled plan holds `CompiledOdeComponent::delays` (distinct lags, distinct reads, histories),
+which `inspect-model` reports under `components[0].delays`. A delayed read lowers to a synthetic
+`fixed` tape slot `__delayed::<state>::<lag>` that only the method-of-steps driver fills
+(`crates/mantra-engine/src/ode/delay_driver.rs`), at value and first order on `bdf` and `tsit45`.
+Every other evaluator that walks the tape fails with `delays::not_carried`, and the second-order,
+higher-order, occasion-aware, directional, decision-probe and adjoint entry points refuse the plan
+by name first (`ExecutableModelPlan::refuse_delays`). The affine-state proof takes `delayed` as a
+nonlinear operation, so a DDE never runs on the matrix exponential, and `affine_split` reports
+`DelayedStates`. A package without delays keeps its bytes and semantic hash (`history` is not
+written when empty).
+
+## Process noise (issue #22)
+
+A `generic_ode` component may declare `process_noise` (`docs/differential-sde.md`): named
+independent standard Wiener `drivers`, a `diffusion` map from state to driver to expression (the
+matrix `G`; an absent entry is zero), and an `interpretation`, `ito` (the default) or
+`stratonovich`. The drift is the component's own `derivatives`.
+
+```json
+"process_noise": {"drivers": ["w"], "diffusion": {"Central": {"w": {"op": "individual", "id": "SW_i"}}}}
+```
+
+Stratonovich is accepted only where the compiler proves `G` free of the state, directly or through
+a definition that reads it; there the two processes are the same, and a state-dependent
+Stratonovich declaration is refused by name. A diffusion entry may not read an `omega` or `sigma`
+leaf. Process noise is refused beside processed values, beside algebraic variables or a delayed
+state read in the same component (at compile), and on a composition child.
+
+Every endpoint of such a plan compiles to the `kalman_innovation` family, a subject-level law like
+`hidden_markov_likelihood`: no path scores its records one by one. The plan is scored by the exact
+continuous-discrete Kalman innovation law where:
+
+- the drift is proved affine in the state;
+- `G` reads neither the state nor the time;
+- each endpoint is a read-out proved linear in the state with `additive_normal`;
+- none of model events, hidden chains, population mixtures, clock switches, transit inputs,
+  residual effects or a state kept on the integrator is declared.
+
+Otherwise the plan compiles and simulates by Euler-Maruyama, and every scoring path refuses it
+with one of the codes `drift_not_affine`, `state_dependent_diffusion`, `time_dependent_diffusion`,
+`kept_on_integrator`, `transit_input`, `clock_switch`, `model_events`, `hidden_chain`,
+`population_mixture`, `endpoint_readout`, `residual_effect`, `endpoint_likelihood`. There is no
+extended Kalman filter and no particle filter.
+
+Derivative contract: the law is generic over `DualNumber`, so `LaplaceContinuous` reads its value,
+gradient, Hessian and third and fourth orders in `[fixed; residual; eta]`. The process covariance
+over a gap is Van Loan's block exponential on a sub-step `dt / 2^s` with `|A|_inf dt / 2^s <= 1/2`,
+doubled `s` times; a single block over the gap is not used. Each record's objective-decomposition
+term is its one-step-ahead innovation density. Simulation needs a declared grid
+(`RuntimePolicy::sde_grid`, `mantra simulate --sde-step`); a package without process noise keeps
+its bytes and semantic hash.
 
 ## Units (issue #71)
 

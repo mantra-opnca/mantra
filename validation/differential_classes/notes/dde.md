@@ -28,8 +28,10 @@ driver it already has?
   $10^{-12}$);
 - hold a bolus's propagated discontinuities to tolerance;
 - give first-order sensitivities with respect to rate parameters and to parameter lags that agree
-  with the oracles' differences to within the solve tolerance, on a linear problem, a nonlinear
-  delayed-feedback model and a two-lag problem.
+  with the oracles' differences on a linear problem, a nonlinear delayed-feedback model and a
+  two-lag problem: under `tsit45` within ten times the solve tolerance (at most $6.9 \times
+  10^{-10}$ at $10^{-10}$, the feedback model's lag), under `bdf` within about a hundred times it
+  ($1.1 \times 10^{-8}$ on the feedback model's $k$ at $10^{-10}$).
 
 Second order is reachable but not validated. Refuse it in the first slice (see "Derivative orders").
 

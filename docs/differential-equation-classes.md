@@ -21,11 +21,13 @@ class:
 - the bounds and the evidence.
 
 **Status.** On 2026-12-21 the owner sent all four classes to a first production slice, under the
-rulings recorded below. The slices are **being built**. Where this page names a grammar field, a
-plan entry or a refusal that production code does not yet hold, it describes the slice as ruled,
-not code that exists. Everything cited by file and line exists today: the diffsol 0.16.2 source,
-the spikes' examples, the oracles and the production primitives the slices reuse. NONMEM
-comparators were not run, by owner decision. The evidence uses independent oracles throughout.
+rulings recorded below, and the four slices were **built** the same day. Each section opens with
+what slice 1 holds: what runs, its evidence, what it refuses and what it decided without the owner.
+The rest of each section is the spike's record, which chose the route; where the built slice
+departs from it, the slice paragraph says so. Each slice's user page is
+`docs/differential-{dae,pde,dde,sde}.md`, and its handoff, with the measurements and every
+decision in full, is under `validation/differential_classes/slices/`. NONMEM comparators were not
+run, by owner decision. The evidence uses independent oracles throughout.
 
 ## The matrix
 
@@ -35,19 +37,62 @@ comparators were not run, by owner decision. The evidence uses independent oracl
 | expressed as | algebraic variables with constraints in `generic_ode` | a spatial field lowered at compilation to `generic_ode` states | a `delayed` expression leaf and a per-state history | named Wiener drivers and a diffusion matrix in `generic_ode` |
 | engine route | nested elimination in the right-hand side | the ordinary `generic_ode` paths | method of steps over diffsol, with restarts | Euler-Maruyama on keyed Brownian trees; Kalman innovation law |
 | approximation | none beyond the integrator | the mesh, declared and hashed | the history store and breakpoint depth | simulation: Euler-Maruyama; scoring: exact |
-| derivative orders | value, first, second | value, first, second in $\eta$ measured | value, first; second refused | value to third measured |
+| derivative orders | value to fourth (built) | value, first, second (built; third and fourth not tested on a field) | value, first; second refused | value to fourth (built) |
 | law | the endpoint's ordinary likelihood | the endpoint's ordinary likelihood on a declared operator | the endpoint's ordinary likelihood | a subject-level Gaussian law with innovations as record terms |
 | verdict | go, route (a) | go, bounded slice | go, first order | go, affine constant-diffusion class |
 
 The four classes compose with nothing else in this first slice. A plan that combines two of them,
-or combines one with a capability the class's section does not name, is refused by name.
+or combines one with a capability the class's section does not name, is refused by name. The
+slices were built apart, so the combinations are refused at compile: a `generic_ode` that declares
+algebraic variables and reads a delayed state (a delay differential-algebraic system), and one
+that declares `process_noise` beside algebraic variables or a delayed read. A spatial field is
+never beside another component, so it meets none of the others.
 
 ## DAE: index-1 semi-explicit systems
 
-**Supported subclass.** $x' = f(x, z, p, t)$, $0 = g(x, z, p, t)$, with as many constraints as
-algebraic variables and $g_z$ nonsingular along the solution.
+**Slice 1, as built** (`docs/differential-dae.md`, `mantra-model`'s `algebraic.rs`).
 
-**Grammar change (being built).** `generic_ode` gains a list of algebraic variables. Each has a
+- **Runs.** `generic_ode.algebraic` (id, optional unit, constraint, optional guess) by nested
+  elimination, under every integrator: `bdf`, `tsit45`, `esdirk34`, `rodas4` and `auto` at value,
+  first and second order; `tsit45_jet` and `vern7_jet` at value, first and second, `rodas4_jet` at
+  first and second; third and fourth order; directional sensitivities; population evaluation, the
+  same bits at 1, 2 and 8 threads. The pivot floor is `--algebraic-pivot-floor` (default `1e-6`).
+  SBML `algebraicRule` imports as constraints.
+- **Evidence.** `crates/mantra-engine/tests/dae_index1.rs` against `mantra-reference::dae`: the
+  linear closed form with exact gradient and Hessian; Robertson and quasi-equilibrium TMDD against
+  Radau IIA; the fold kept up to $t = 3.899$ and refused past 3.9 under six integrators; the pivot
+  floor's refusal at $e = 10^{-8}$ at every order; an inconsistent start; the higher orders and
+  directional derivatives; thread invariance. `crates/mantra-exchange/tests/sbml_import.rs` imports
+  an affine conservation law and checks its closed form.
+- **Refused by name.** The checkpointed adjoint; the affine split and the matrix exponential (the
+  plan is never proved affine); slice, fixed-width, lane and recorded-tape walks (or they fall back
+  to the map walk); transit dosing, processed values, model events, hidden Markov chains,
+  occasions and groups, dose inputs, an `equilibrate` start, a constraint that reads `time`, and a
+  composition child, all at compile; a delayed read or `process_noise` in the same component;
+  SBML rules that do not determine exactly one symbol each.
+- **Departures from the ruling below.** The consistent start is damped Newton in `algebraic.rs`
+  with the states held, not a masked entry of `equilibrium.rs` (whose Newton is built around the
+  full state and conserved totals). The fold rule's predictor is the root at the last accepted
+  solution, followed along the straight path of the inputs in halved pieces, not the linear
+  predictor $z_{prev} + \frac{dz}{dx}(x - x_{prev})$. Third and fourth order run, so they are not
+  refused.
+- **Decided without the owner.** The pivot floor sits in `GenericOdeTolerances`, serialized only
+  when it differs from the default; the default `1e-6` refuses the spike's `1.25e-8` case and
+  acted before the fold at a relative pivot of `9.4e-7`. Each pivot is measured against the
+  largest entry of its row of $[g_x\ g_z]$, free of the constraint's unit but not of the relative
+  units of $x$ and $z$. A refused start refuses the solve; a pivot below the floor at a trial point
+  only rejects the step. SBML rules are paired with symbols by declaration order and the matching
+  decides. After an elimination failure, verified `DomainRollback` retries from the last accepted
+  solution at 0.3 times the step and rebuilds the Jacobian. Under `esdirk34`, asked for an output
+  past the fold, the solve refuses at $t = 3.28$ rather than near 3.9: once a trial lands past the
+  fold, diffsol's SDIRK never accepts another step. It is a refusal, never a wrong branch, and its
+  cause was not isolated.
+
+**Supported subclass.** $x' = f(x, z, p, t)$, $0 = g(x, z, p, t)$, with as many constraints as
+algebraic variables and $g_z$ nonsingular along the solution. Slice 1 refuses a constraint that
+reads $t$.
+
+**Grammar change (built; see above).** `generic_ode` gains a list of algebraic variables. Each has a
 typed constraint expression $0 = g_i$ and an optional declared guess. The compiler:
 
 - matches constraints to algebraic variables structurally;
@@ -103,7 +148,8 @@ convergence.
   resolution at 1e-10.
 - **Second order:** augmented jets. On the linear closed form the Hessian error falls with the
   tolerance to 1.8e-9. On Robertson and TMDD it lies below the reference resolution.
-- **Third and fourth order** were not measured. They are refused by name until shown.
+- **Third and fourth order** were not measured in the spike. Slice 1 runs them (five chord passes
+  are exact through order 4) and tests them in `dae_index1.rs`.
 
 **Law and information target.** The endpoints' ordinary likelihoods, on outputs that may read $z$.
 The information target is unchanged from `generic_ode`. $z$ is a function of the states and
@@ -149,6 +195,40 @@ Their oracle is `crates/mantra-reference/src/dae.rs`. The slice turns them into 
 
 ## PDE: bounded 1D reaction-diffusion
 
+**Slice 1, as built** (`docs/differential-pde.md`, `mantra-model`'s `spatial_fields.rs`).
+
+- **Runs.** `scientific_model.spatial_fields`, one field, lowered first in compilation to the
+  model's one `generic_ode` on the declared uniform cell-centred mesh (2 to 512 cells), with
+  zero-flux, Dirichlet or Robin ends, a reaction that may read time and the cell coordinate, and a
+  sensor table of points and regions read by one endpoint through a declared selector record
+  value. A linear field runs on the matrix exponential, within 1e-9 of the integrator. `mantra
+  spatial-refinement` is the refinement check below (`mantra.spatial-refinement/v1alpha1`).
+  `inspect-model` lists the mesh and the sensors' weights; authoring has `add_spatial_field` and
+  `remove_spatial_field`.
+- **Evidence.** `crates/mantra-engine/tests/spatial_fields.rs`: second order against the Fourier
+  series; a Dirichlet parabola and its derivative in $\log D$ (worst error 9.2e-5); a manufactured
+  Michaelis-Menten solution reading the coordinate and time; the Robin steady state; conservation
+  to 1e-12; sensor dispatch bitwise equal to one-sensor packages; the refinement bound within 0.8 to
+  1.2 times the actual error; a population Laplace evaluation the same bits at 1, 2 and 8 threads.
+  By hand on `validation/differential_classes/slices/pde/tissue.*.json`, a fit of simulated records
+  returned D 0.047 (0.05), K 0.184 (0.2), H 0.314 (0.3).
+- **Refused by name.** As listed under "Typed refusals" below, with these differences: any dose into
+  the field (no region-dosed field yet); a boundary value that reads the state or time; a
+  `record_coordinate` sensor; model events; a time-to-event endpoint on a field; a second field, a
+  field beside a component, a field in a composition child or in a v1alpha3/v1alpha4 package; and
+  every read with no record (a window integral, the checkpointed adjoint, structural
+  identifiability, the factored dynamics) of a sensor-table endpoint. Explicit steppers are not
+  refused under a field; their step bound still grows as $N^2$.
+- **Departures from the ruling below.** The sensor table has one `output` that an ordinary endpoint
+  observes, not `field_point` and `field_average` endpoint kinds. The initial field is `uniform` or
+  a polynomial in $x / L$, cell-averaged exactly, not one value per cell. Third and fourth order and
+  the checkpointed adjoint were not tested on a field; the adjoint refuses a sensor endpoint.
+- **Decided without the owner.** The field's `id` is both its component and the state its reaction
+  reads. The reaction is evaluated at the cell centre. Boundary values read parameters only. The
+  selector may be omitted only with one sensor; codes are integers. The refinement check solves the
+  typical subject, uses the $N$ and $4N$ pair, defaults the fraction to 0.1, reads only Gaussian
+  residual laws on the prediction's scale, and is a command, not a fit option.
+
 **Supported subclass.** $u_t = D u_{xx} + R(u, p) + S(x, t)$ on a fixed domain $[0, L]$, where:
 
 - the domain is one-dimensional;
@@ -157,7 +237,7 @@ Their oracle is `crates/mantra-reference/src/dae.rs`. The slice turns them into 
 - the reaction is local in the field's own value;
 - each boundary is zero flux, Dirichlet or Robin.
 
-**Grammar change (being built).** A spatial-field entry names the component it lowers into. It
+**Grammar change (built; see above).** A spatial-field entry names the component it lowers into. It
 declares:
 
 - the domain with a length unit;
@@ -236,10 +316,15 @@ and never ridge it (#106). Two structural nulls appeared:
 First order takes 69 ms and 1.44 s. The matrix exponential's first-order path takes 5.1 s at 256
 cells.
 
-**The sparse linear solver** keeps $N^3$ doubles per solve. It reached 2.87 GB after 20 solves at
-256 cells, against 46 MB dense, and it is never faster than dense on this problem. The retention
-lies below the engine, in diffsol 0.16.2's sparse path or in how it is called. **It is being fixed
-in the same batch.** Until the fix lands, a field does not run on the sparse solver.
+**The sparse linear solver** kept $N^3$ doubles per solve in the spike. It reached 2.87 GB after
+20 solves at 256 cells, against 46 MB dense, and it was never faster than dense on this problem.
+The cause was in how diffsol detects the Jacobian's pattern: it probes the Jacobian-vector product
+with a NaN in one state at a time, MANTRA's tape refuses a non-finite tangent, every probe came
+back NaN in every row, and the detected pattern was the full $N^2$ square, factored dense. **Fixed
+in the same batch:** each probe is answered from the component's structural Jacobian pattern
+(`docs/execution-contract.md`, "The sparse linear solver"), so a lowered field is factored over its
+tridiagonal pattern (`a_lowered_pde_is_factored_over_its_tridiagonal_pattern`). After the fix,
+sparse is faster than dense on a tridiagonal 1D field from about 128 cells.
 
 **Fixtures.** `validation/differential_classes/fixtures/pde/` holds four generated 16-cell
 packages (zero flux with linear decay, Dirichlet, Robin with Michaelis-Menten, the manufactured
@@ -256,11 +341,46 @@ The generator is the `lowering` module of `differential_pde_spike.rs`, and the o
 
 ## DDE: constant lags
 
+**Slice 1, as built** (`docs/differential-dde.md`, `crates/mantra-engine/src/ode/delay_driver.rs`).
+
+- **Runs.** The `delayed` leaf and a per-state `history` (`value` or `series`), solved by the
+  method of steps over `bdf` and `tsit45` at value and first order, parameter lags included, with
+  the jump correction; `simulate` and every first-order consumer. `inspect-model` reports
+  `components[0].delays`.
+- **Evidence.** `ode/delay_driver/tests.rs` and `crates/mantra-fit/tests/delay_differential_fit.rs`
+  (numbers in `validation/differential_classes/slices/dde_handoff.md`): values against the closed
+  form through two boluses at rtol 1e-10 (tsit45 8.2e-11, bdf 2.7e-9) and against the RK4 oracle on
+  the nonlinear feedback and two-lag problems; first order in two coefficients and the lag against
+  central differences, worst 2.9e-9 under tsit45 and 6.4e-7 under bdf, and 1.02 off in
+  $\partial y / \partial \tau$ with the jump correction removed; the store bounded over a thousand
+  lags; `FixedEffectsLikelihood` at first order, assembled from production parts and minimized by
+  `lbfgs`, recovering every parameter, the lag included, with the same bits at 1, 2 and 8 threads.
+- **Refused by name.** As listed under "Typed refusals" below, and also: every marginal fitter.
+  `mantra fit` does not fit a DDE, even with no random effect, because `FixedEffectsLikelihood`
+  goes through the conditional-mode machinery, which reads the second-order pass. A first-order
+  route for `FixedEffectsLikelihood` is the open gap. Also refused: `auto`, `esdirk34`, `rodas4`
+  and the jet steppers; the sparse linear solver; `sensitivity_error_control = excluded`; an
+  equilibrated start; occasion-aware passes; window integrals; model-event crossings and
+  time-to-event records; a covariate series, clock switch or deferred dose that changes the
+  dynamics partway through a subject; algebraic variables or `process_noise` in the same component.
+- **Departures from the ruling below.** The cubic store with a step cap was measured first, as
+  ruled, and not kept: at a cap of a tenth of the lag its error does not follow the tolerance under
+  `tsit45`, and a cap fine enough to follow it takes 3 to 46 times the quintic store's steps. The
+  quintic store is the production store.
+- **Decided without the owner.** `history` is a component-level map keyed by state; a `series` is
+  declared at offsets from the state start, a `step` series right-continuous. A lag parameter's
+  domain must exclude zero. `KINK_BAND = 1e-9` relative to $\max(1, |t|)$, applied only where the
+  right-hand side jumps through a lag with a nonzero tangent. `BREAKPOINT_MERGE = 1e-12`, and a
+  delayed read that close to a node is read at the node. Where two lags' breakpoints meet, each
+  lag's share of the jump is corrected separately. The implicit stepper's Jacobian is a
+  directional difference of the augmented right-hand side, steering Newton only. The store keeps
+  one longest lag behind, twice that with a parameter lag.
+
 **Supported subclass.** $x'(t) = f(x(t), x(t - \tau_1), \dots, x(t - \tau_m), p)$ with each lag a
 positive literal or a parameter on a positive chart, and an explicit history $\phi$ for each delayed
 state.
 
-**Grammar change (being built).**
+**Grammar change (built; see above).**
 
 - **A `delayed` expression leaf** `{state, lag}`. It is legal only in `generic_ode` derivatives;
   every other site refuses it by name.
@@ -362,6 +482,48 @@ and a breakpoint-aligned RK4 with Richardson control.
 
 ## SDE: affine drift with constant diffusion
 
+**Slice 1, as built** (`docs/differential-sde.md`, `mantra-model`'s `process_noise.rs`,
+`mantra-engine`'s `sde_kalman.rs` and `sde_simulation.rs`).
+
+- **Runs.** `generic_ode.process_noise` (drivers, diffusion, `ito` or `stratonovich`); every
+  endpoint of such a plan compiles to the subject-level `kalman_innovation` family. Euler-Maruyama
+  simulation on keyed virtual Brownian trees (`mantra simulate --sde-step H [--sde-refinement L]`);
+  the exact Kalman law, read by `LaplaceContinuous` at every derivative order; both information
+  routes (`--sde-information-route`); `process_noise_confounding` on every single-level fit.
+- **Evidence.** `crates/mantra-engine/tests/sde_kalman.rs` (18 tests): the law's value, gradient
+  and Hessian against the joint-Gaussian oracle to a worst relative distance of 5.6e-15 (OU) and
+  1.8e-13 (oral PK with a dose), and more than 5% off it with the process noise dropped; both
+  information routes against each other and the oracle; orders three and four against differences;
+  zero diffusion equal to independent `additive_normal` records to 1e-13; Van Loan by sub-step and
+  doubling to 1e-12 where one block fails; Euler-Maruyama's strong order 1.067 on additive noise;
+  the exact linear law in distribution over 800 replicates; insertion and thread invariance
+  (`just stochastic-invariance-smoke`). `crates/mantra-fit/tests/sde_kalman_fit.rs`: 40 simulated
+  subjects fitted by `lbfgs`, converging near the truth, with a confounding report of correlation
+  -0.62 and condition number 156.
+- **Refused by name.** Scoring outside the exact class (recorded codes; no EKF, no particle
+  filter); censored, aggregate and zero-variance records under the law; the record-by-record
+  readers (population diagnostics, the first-order laws, the factored joint pass, first-order
+  lanes, the expected-curvature closure, the EM M-step's per-record families); simulation on a
+  sample grid or with supplied draws, segmentation, posterior samples, uncertainty reports or
+  support distributions; occasion, group and FREM plans, mixtures, model events, clocks,
+  time-reading dynamics or diffusion, observed lags, residual-effect bindings, transit inputs,
+  equilibration, resets, records before the state start and series covariates in the simulator;
+  processed values, a composition child, an `omega` or `sigma` leaf in a diffusion entry, and
+  algebraic variables or a delayed read in the same component, at compile.
+- **Not built.** Exact transition sampling (deferred by the owner); the authoring tail
+  (`mantra model` operations, review, rename, `explain` and the model map do not show or edit
+  `process_noise`); `inspect-model`'s display of it; a metric optimizer's metric: the law declares
+  `MonteCarloScore` expected-information support, so `rtr` would simulate replicate populations
+  through a simulator that refuses the plan, and the fit evidence uses `lbfgs`.
+- **Decided without the owner.** Zero diffusion at a subject's parameters is simulated as the
+  deterministic prediction and named in the provenance. Measurement draws are keyed per record, so
+  inserting a record moves no other record's noise. Path nodes are the grid and the dose-action
+  times; a record between nodes is read by a branch step that never feeds back. The grid and the
+  information route are runtime policy, and a policy without a grid is refused, never given a
+  default step; the engine's own eta-block information always uses the sensitivity filter. The
+  confounding report is computed at each subject's conditional mode over $[fixed; residual]$,
+  summed, and a fit is never lost to it.
+
 **Supported subclass.** $dX = f(X, p)\,dt + G(p)\,dW$ in the Ito sense, where:
 
 - the drift is proved affine in the state (`crates/mantra-model/src/affine_state.rs`; failures are
@@ -373,7 +535,7 @@ and a breakpoint-aligned RK4 with Richardson control.
 diffusion is proved constant. There the two calculi give the same process. Elsewhere it is refused
 by name.
 
-**Grammar change (being built).** `generic_ode` gains `process_noise`: named Wiener drivers and a
+**Grammar change (built; see above).** `generic_ode` gains `process_noise`: named Wiener drivers and a
 diffusion matrix of typed expressions. Each entry's unit is the state unit over the square root of
 the time unit.
 
@@ -400,9 +562,10 @@ the time unit.
 - **Scoring.** Exact. Exact transition sampling (owner ruling) is **deferred**.
 
 **Derivative orders.** The Kalman law runs through `ForwardValue`, `SecondOrderDual` and
-`HigherOrderDual` unchanged. Against the joint-Gaussian oracle, the value and Hessian agree to
-1e-12 and the gradient to 1.2e-12, scaled. Third derivatives agree with differences of the Hessian.
-The fourth order is available at the type level but was not measured.
+`HigherOrderDual` unchanged. In the spike, against the joint-Gaussian oracle, the value and Hessian
+agree to 7.3e-13 and 5.9e-13 and the gradient to 1.1e-12, scaled. Third derivatives agree with differences of the
+Hessian. The spike did not measure the fourth order; slice 1 tests the third and fourth against
+differences.
 
 **Law (owner rulings).** The law is **subject-level**, like `hidden_markov_likelihood`. The
 records of a subject are one multivariate normal and are not conditionally independent.
@@ -419,9 +582,9 @@ records of a subject are one multivariate normal and are not conditionally indep
 - **As a declared alternative**, the joint-covariance form, $J^\top S^{-1} J + \frac12
   \mathrm{tr}(S^{-1} \partial S\, S^{-1} \partial S)$. It costs $O(\text{records}^2)$ per subject.
 
-Tests hold the two equal. The spike prototyped neither on the production side. It showed only that
-the observed information is exact and that its Monte Carlo mean matches the oracle's Fisher
-information.
+Tests hold the two equal (slice 1, `sde_kalman.rs`). The spike prototyped neither on the
+production side. It showed only that the observed information is exact and that its Monte Carlo
+mean matches the oracle's Fisher information.
 
 **Identifiability (owner ruling).** **Every SDE fit reports** the confounding of process and
 measurement noise by name. Under sparse sampling only their sum is informed. Per subject, their
