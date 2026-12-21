@@ -353,7 +353,7 @@ The clone is `https://github.com/LAPKB/pharmsol` at commit
 - `src/simulator/equation/sde/tests.rs`
 
 No dependency was added and no code was copied. Building the clone to measure it was refused by
-this session's permission policy, so **the points below are from reading the source, not
+the spike's permission policy, so **the points below are from reading the source, not
 measured.**
 
 - **Scheme** (`em.rs`): adaptive Euler-Maruyama with step doubling, one full step against two half
