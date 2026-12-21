@@ -52,7 +52,7 @@ the two are at most, relative to the check's value. The study takes a few second
 | Repeated-dose population (selection checks) | 36 subjects in studies S1, S2, S3, 100 mg at 0, 24, 48 h, 7 samples after each dose; 714 observations, 42 censored; fit CL 3.806, V 19, Ka 1.346 (converged); simulated with seed 89, 0 failed |
 | Statistics compared with the oracle | 7,847 across 15 checks |
 | Disagreements beyond a relative 1e-9 | 0 |
-| MANTRA revision | `22dfbfe986` |
+| MANTRA revision | `441236ed8d` |
 <!-- summary:end -->
 
 ## Each check against the oracle
@@ -155,7 +155,7 @@ It takes a few seconds and runs in `just validation` (`just vpc-evidence` alone)
 | Values compared with the oracle | 7,950 across 15 checks |
 | Disagreements beyond a relative 1e-12 (1e-07 for a logit fit) | 0 |
 | Requests refused by name | 12 of 12 |
-| MANTRA revision | `22dfbfe986` |
+| MANTRA revision | `441236ed8d` |
 <!-- discrete_summary:end -->
 
 <!-- discrete_checks:start -->
@@ -316,7 +316,7 @@ independent. Two responder checks report the share of grades at or above each le
 | Values compared with the oracle | 5,117 across 8 checks |
 | Disagreements beyond a relative 1e-12 | 0 |
 | Requests refused by name | 12 of 12 |
-| MANTRA revision | `22dfbfe986` |
+| MANTRA revision | `441236ed8d` |
 <!-- derived_summary:end -->
 
 <!-- derived_checks:start -->
@@ -536,7 +536,7 @@ The study takes about a minute and runs in `just validation` (`just vpc-evidence
 | Values compared with the oracle | 2,098 across 8 checks |
 | Disagreements beyond a relative 1e-09 | 0 |
 | Requests refused by name | 8 of 8 |
-| MANTRA revision | `22dfbfe986` |
+| MANTRA revision | `441236ed8d` |
 <!-- latent_summary:end -->
 
 <!-- latent_checks:start -->
