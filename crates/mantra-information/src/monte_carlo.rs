@@ -1522,6 +1522,7 @@ mod tests {
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             id: SemanticId("monte-carlo-group-test".into()),
             parameters: vec![
                 PopulationParameter {
@@ -1738,6 +1739,7 @@ mod tests {
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             id: SemanticId("monte-carlo-group-chain-test".into()),
             parameters: vec![
                 PopulationParameter {
@@ -2105,6 +2107,7 @@ mod tests {
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             id: SemanticId("monte-carlo-group-occasion-test".into()),
             parameters: vec![
                 PopulationParameter {

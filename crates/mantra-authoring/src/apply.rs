@@ -392,6 +392,8 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
         TransformOperation::DeriveDerivatives => typed::derive_derivatives(document),
         TransformOperation::AddHiddenChain { chain } => typed::add_hidden_chain(document, chain),
         TransformOperation::RemoveHiddenChain { id } => typed::remove_hidden_chain(document, id),
+        TransformOperation::AddSpatialField { field } => typed::add_spatial_field(document, field),
+        TransformOperation::RemoveSpatialField { id } => typed::remove_spatial_field(document, id),
         TransformOperation::AddModelEventRule { rule } => {
             typed::add_model_event_rule(document, rule)
         }

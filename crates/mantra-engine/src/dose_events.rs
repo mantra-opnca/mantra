@@ -278,6 +278,35 @@ at the dose's time (issue #237)"
     }
 }
 
+/// A spatial field (issue #22, PDE slice 1) declares no place a dose lands (a boundary or a
+/// region), so a subject with a dose is refused by name rather than dosed into a cell.
+pub(crate) fn refuse_doses_into_a_field(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<()> {
+    let Some(field) = model.spatial_fields.first() else {
+        return Ok(());
+    };
+    let dose = subject.events.iter().find(|record| {
+        matches!(
+            record.event,
+            mantra_data::EventKind::Dose { .. }
+                | mantra_data::EventKind::BolusDose { .. }
+                | mantra_data::EventKind::ExtravascularDose { .. }
+                | mantra_data::EventKind::InfusionStart { .. }
+                | mantra_data::EventKind::InfusionStop { .. }
+        )
+    });
+    match dose {
+        Some(record) => Err(mantra_types::MantraError::Unsupported(format!(
+            "subject {} has a dose at time {} (source row {}), and spatial field `{}` declares no \
+place a dose lands; a dose into a field is not lowered (issue #22, slice 1)",
+            subject.subject.0, record.time, record.source_row, field.id.0
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// Whether `model` needs execution-time dose resolution at all.
 pub(crate) fn resolves_doses_at_execution(model: &ExecutableModelPlan) -> bool {
     model.resolves_doses_at_execution()
@@ -293,6 +322,7 @@ pub(crate) fn events_for_execution<'a>(
     model: &ExecutableModelPlan,
     subject: &'a SubjectEvents,
 ) -> Result<ExecutionStream<'a>> {
+    refuse_doses_into_a_field(model, subject)?;
     if resolves_doses_at_execution(model) {
         prepared::stream(subject, StreamKind::Nominal, || {
             crate::telemetry::record_event_stream_lowering();

@@ -271,6 +271,7 @@ fn individual_model(
         model_event_registers: Vec::new(),
         hidden_markov_chains: Vec::new(),
         networks: Vec::new(),
+        spatial_fields: Vec::new(),
         id: SemanticId("group-hub-individual-recovery".into()),
         parameters: vec![
             PopulationParameter {

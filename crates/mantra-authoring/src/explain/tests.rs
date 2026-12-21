@@ -68,6 +68,39 @@ fn every_example_applies_to_its_base_and_compiles_as_its_kind() {
     }
 }
 
+/// The spatial field's example (issue #22) is built by its typed operation and compiles, with its
+/// mesh kind; removing the field its endpoint observes is refused by name.
+#[test]
+fn the_spatial_field_example_applies_and_compiles() {
+    let notes = notes();
+    assert_eq!(
+        notes.spatial_field.keys().cloned().collect::<Vec<_>>(),
+        vec!["uniform_cell_centred".to_string()]
+    );
+    let example = &notes.spatial_field["uniform_cell_centred"].example;
+    let base = serde_json::to_vec(&empty_document("example")).unwrap();
+    let out = apply_operations(&base, &example.operations, Gate::Load).unwrap();
+    assert!(out.compiles, "{:?}", out.compile_error);
+    let document: Value = serde_json::from_slice(&out.bytes).unwrap();
+    let field = &document["scientific_model"]["spatial_fields"][0];
+    assert_eq!(field["mesh"]["kind"], json!("uniform_cell_centred"));
+    let removal =
+        vec![
+            serde_json::from_value(json!({"kind": "remove_spatial_field", "id": "TISSUE"}))
+                .unwrap(),
+        ];
+    let error = format!(
+        "{:?}",
+        apply_operations(&out.bytes, &removal, Gate::Load)
+            .map(|_| ())
+            .expect_err("removing an observed field is refused")
+    );
+    assert!(
+        error.contains("endpoints C observe the spatial field"),
+        "{error}"
+    );
+}
+
 /// A scale or a unit role is said of a field the kind has.
 #[test]
 fn every_noted_field_is_a_field_of_its_kind() {

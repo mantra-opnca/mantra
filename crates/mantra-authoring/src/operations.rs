@@ -313,6 +313,14 @@ pub enum TransformOperation {
     AddHiddenChain { chain: HiddenMarkovChain },
     /// Removes a hidden chain; one an endpoint is a member of is refused, naming the endpoints.
     RemoveHiddenChain { id: String },
+    /// Declares a spatial field (issue #22, PDE slice 1; `docs/differential-pde.md`): a 1D
+    /// reaction-diffusion field on a declared mesh with its sensor table, the model's one
+    /// structural component. A second field, or one beside a component, is refused.
+    AddSpatialField {
+        field: mantra_model::spatial_fields::SpatialField,
+    },
+    /// Removes a spatial field; one an endpoint observes is refused, naming the endpoints.
+    RemoveSpatialField { id: String },
     /// Declares a model-event rule (issues #194, #396), after the rules already declared; an id
     /// a rule already has is refused.
     AddModelEventRule { rule: ModelEventRule },
@@ -551,6 +559,8 @@ impl TransformOperation {
             Self::RemoveInput { .. } => "remove_input",
             Self::AddHiddenChain { .. } => "add_hidden_chain",
             Self::RemoveHiddenChain { .. } => "remove_hidden_chain",
+            Self::AddSpatialField { .. } => "add_spatial_field",
+            Self::RemoveSpatialField { .. } => "remove_spatial_field",
             Self::AddModelEventRule { .. } => "add_model_event_rule",
             Self::RemoveModelEventRule { .. } => "remove_model_event_rule",
             Self::AddModelEventRegister { .. } => "add_model_event_register",

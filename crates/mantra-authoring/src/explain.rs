@@ -161,6 +161,11 @@ pub(crate) struct Notes {
     pub component: BTreeMap<String, KindNotes>,
     #[serde(default)]
     pub likelihood: BTreeMap<String, KindNotes>,
+    /// A spatial field (issue #22) by mesh kind: not a component kind, so no `explain` topic yet;
+    /// its example is held to compiling by a test.
+    #[serde(default)]
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub spatial_field: BTreeMap<String, KindNotes>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

@@ -281,7 +281,13 @@ its scale against the events is not verified",
                 }
                 // A dose adds its recorded amount to the dosed compartment's state unchanged, so
                 // that state must be in the events' amount unit (every route's, for a route set).
-                for target in dosing.dosed_compartments() {
+                // A spatial field accepts no dose (issue #22, refused when a subject has one).
+                let dosed = if self.plan.spatial_fields.is_empty() {
+                    dosing.dosed_compartments()
+                } else {
+                    Vec::new()
+                };
+                for target in dosed {
                     if let Some(unit) = state_units.get(target) {
                         let state = model_signature(
                             self.definitions,
@@ -496,8 +502,17 @@ fn plan_units_with(
             units.time
         )));
     }
-    for component in &plan.model.components {
-        boundary.check_component(component)?;
+    if plan.spatial_fields.is_empty() {
+        for component in &plan.model.components {
+            boundary.check_component(component)?;
+        }
+    } else {
+        // A spatial field (issue #22) is checked as the `generic_ode` it is lowered to: its
+        // derivatives' implied time unit against the events'.
+        let (lowered, _) = mantra_model::spatial_fields::lower_spatial_fields(&plan.model)?;
+        for component in &lowered.components {
+            boundary.check_component(component)?;
+        }
     }
     boundary.check_endpoints()?;
     let clocks = clock_units_with(plan, Some(units), definitions)?;

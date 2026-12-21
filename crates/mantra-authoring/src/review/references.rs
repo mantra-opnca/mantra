@@ -47,10 +47,11 @@ pub enum Section {
     HiddenMarkovChains,
     ModelEventRegisters,
     Networks,
+    SpatialFields,
 }
 
 impl Section {
-    pub const ALL: [Section; 23] = [
+    pub const ALL: [Section; 24] = [
         Self::Id,
         Self::Parameters,
         Self::RandomEffects,
@@ -74,6 +75,7 @@ impl Section {
         Self::HiddenMarkovChains,
         Self::ModelEventRegisters,
         Self::Networks,
+        Self::SpatialFields,
     ];
 
     /// The section's key in the package.
@@ -102,6 +104,7 @@ impl Section {
             Self::HiddenMarkovChains => "hidden_markov_chains",
             Self::ModelEventRegisters => "model_event_registers",
             Self::Networks => "networks",
+            Self::SpatialFields => "spatial_fields",
         }
     }
 
@@ -131,6 +134,7 @@ impl Section {
             Self::HiddenMarkovChains => "hidden chain",
             Self::ModelEventRegisters => "model-event register",
             Self::Networks => "network",
+            Self::SpatialFields => "spatial field",
         }
     }
 
@@ -168,6 +172,7 @@ fn every_field_has_a_section(model: &ScientificModel) {
         hidden_markov_chains: _,
         model_event_registers: _,
         networks: _,
+        spatial_fields: _,
     } = model;
 }
 
@@ -859,7 +864,8 @@ fn relation_of(section: Section, class: IdClass) -> Relation {
         | Section::ProcessedValues
         | Section::UnitDefinitions
         | Section::ModelEvents
-        | Section::ModelEventRegisters => Relation::DeclarationField,
+        | Section::ModelEventRegisters
+        | Section::SpatialFields => Relation::DeclarationField,
     }
 }
 

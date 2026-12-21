@@ -194,6 +194,14 @@ fn declares(shape: &str, class: IdClass) -> bool {
             | ("scientific_model.endpoints.id", IdClass::Endpoint)
             | ("scientific_model.covariates.id", IdClass::Covariate)
             | ("scientific_model.interface.outputs.id", IdClass::Output)
+            // A spatial field (issue #22) is a component, its table's output an output and its
+            // coordinate the individual its reaction reads.
+            | ("scientific_model.spatial_fields.id", IdClass::Component)
+            | ("scientific_model.spatial_fields.sensors.output", IdClass::Output)
+            | (
+                "scientific_model.spatial_fields.domain.coordinate",
+                IdClass::Individual
+            )
             | ("scientific_model.id", IdClass::Model)
     )
 }
@@ -379,7 +387,7 @@ pub fn draft_status(document: &Value, compilation: &Compilation) -> DraftStatus 
     let mut invalid = Vec::new();
     if !compiles {
         let m = MODEL_PLACEHOLDER;
-        if count("components") == 0 {
+        if count("components") == 0 && count("spatial_fields") == 0 {
             missing.push(Finding {
                 code: "no_component".into(),
                 path: "scientific_model.components".into(),

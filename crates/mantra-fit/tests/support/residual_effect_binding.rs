@@ -81,6 +81,7 @@ pub fn binding_model(cl: f64, v: f64, sigma_prop: f64, omega_cl: f64) -> Scienti
         model_event_registers: Vec::new(),
         hidden_markov_chains: Vec::new(),
         networks: Vec::new(),
+        spatial_fields: Vec::new(),
         id: SemanticId("residual-effect-binding-fit-smoke".into()),
         parameters: vec![
             PopulationParameter {

@@ -157,6 +157,48 @@ fn a_transfer_sits_in_its_source_row_and_target_column_never_the_mirror() {
     );
 }
 
+/// A spatial field's endpoint (issue #22) is observed through every sensor of its table, each a
+/// readout of the cells it weights, and never through a central concentration the field does
+/// not have.
+#[test]
+fn a_spatial_field_endpoint_is_observed_through_each_sensor() {
+    let map = map_of("validation/differential_classes/slices/pde/tissue.model.json");
+    let states = map
+        .nodes
+        .iter()
+        .filter(|n| n.role == NodeRole::State)
+        .count();
+    assert_eq!(states, 32);
+    let observed: BTreeSet<&str> = map
+        .relations
+        .iter()
+        .filter(|r| r.kind == RelationKind::Observe && r.target == "endpoint:C")
+        .map(|r| r.source.as_str())
+        .collect();
+    assert_eq!(
+        observed,
+        BTreeSet::from([
+            "readout:__field::TISSUE::sensor::CORE",
+            "readout:__field::TISSUE::sensor::MIDDLE",
+            "readout:__field::TISSUE::sensor::SURFACE",
+        ])
+    );
+    assert!(!ids(&map)
+        .iter()
+        .any(|id| id.contains("central_concentration")));
+    // The middle sensor interpolates between cells 12 and 13 and reads nothing else.
+    let middle: BTreeSet<&str> = map
+        .relations
+        .iter()
+        .filter(|r| r.target == "readout:__field::TISSUE::sensor::MIDDLE")
+        .map(|r| r.source.as_str())
+        .collect();
+    assert_eq!(
+        middle,
+        BTreeSet::from(["state:__field::TISSUE::0012", "state:__field::TISSUE::0013"])
+    );
+}
+
 #[test]
 fn an_exchange_is_two_directed_relations_in_mirrored_cells() {
     let map = map_of("fixtures/mammillary_multi_route_depot.model.json");
@@ -593,9 +635,25 @@ fn every_fixture_that_compiles_projects_to_a_consistent_map() {
             .iter()
             .filter(|n| n.role == NodeRole::Endpoint)
             .count();
+        // One observation per endpoint, except that a spatial field's endpoint (issue #22) is
+        // observed through each sensor of its table.
+        let sensor_reads: usize = package
+            .scientific_model
+            .spatial_fields
+            .iter()
+            .map(|field| {
+                let observers = package
+                    .scientific_model
+                    .endpoints
+                    .iter()
+                    .filter(|e| e.component == field.id)
+                    .count();
+                observers * (field.sensors.sensors.len() - 1)
+            })
+            .sum();
         assert_eq!(
             of_kind(&map, RelationKind::Observe).len(),
-            endpoints,
+            endpoints + sensor_reads,
             "{name}"
         );
         assert!(endpoints > 0, "{name}");

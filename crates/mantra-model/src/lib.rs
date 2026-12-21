@@ -53,6 +53,7 @@ mod positive_zero;
 mod prior_factors;
 pub mod processed_values;
 pub mod reactions;
+pub mod spatial_fields;
 pub mod tangent;
 pub use prior_factors::{min_pivot_fraction_of_factor, principal_sub_block_factor};
 pub mod composition;
@@ -3414,6 +3415,12 @@ pub struct ScientificModel {
     /// predates them refuses the field.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub networks: Vec<networks::NetworkDeclaration>,
+    /// Declared spatial fields (issue #22, PDE slice 1, [`spatial_fields`],
+    /// `docs/differential-pde.md`): a 1D reaction-diffusion field on a declared mesh, lowered to
+    /// the model's one `generic_ode` before any other pass. Omitted by every package without one,
+    /// whose canonical form and semantic hash are unchanged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spatial_fields: Vec<spatial_fields::SpatialField>,
 }
 
 /// A model package's interface (issue #34): what a composition (`mantra.model-composition`) may
@@ -6698,6 +6705,9 @@ pub struct PlanBody {
     /// What the lowering of the model's networks produced (issue #56), in declaration order;
     /// empty for every model without one.
     pub networks: Vec<networks::CompiledNetwork>,
+    /// What the lowering of the model's spatial field produced (issue #22, PDE slice 1): its mesh
+    /// and its sensor table resolved to output ports; empty for every model without one.
+    pub spatial_fields: Vec<spatial_fields::CompiledSpatialField>,
 }
 
 /// What one subject, or one evaluation pass within a subject, binds on a compiled plan: values
@@ -20370,15 +20380,25 @@ on the generic_ode it solves, and this one cannot be written as one (issue #197)
     }
 
     fn compile_with_covariances_written_out(&self) -> Result<ExecutableModelPlan> {
+        // A spatial field (issue #22, PDE slice 1) is lowered first, to the `generic_ode` it
+        // solves on its declared mesh; the authored model is restored on the plan below.
+        let lowered_fields;
+        let (authored_or_fields, compiled_fields) = if spatial_fields::has_spatial_fields(self) {
+            let (model, compiled) = spatial_fields::lower_spatial_fields(self)?;
+            lowered_fields = model;
+            (&lowered_fields, compiled)
+        } else {
+            (self, Vec::new())
+        };
         // Network calls (issue #56) are lowered before anything else, to reads of synthetic
         // definitions built from the grammar's scalar operations, so no pass below sees one.
         let lowered_networks;
-        let (source, compiled_networks) = if networks::has_networks(self)? {
-            let (model, compiled) = networks::lower_networks(self)?;
+        let (source, compiled_networks) = if networks::has_networks(authored_or_fields)? {
+            let (model, compiled) = networks::lower_networks(authored_or_fields)?;
             lowered_networks = model;
             (&lowered_networks, compiled)
         } else {
-            (self, Vec::new())
+            (authored_or_fields, Vec::new())
         };
         // `omega`/`sigma` leaves (issue #97) are checked against the authored model before `sigma`
         // desugars away.
@@ -20467,6 +20487,9 @@ on the generic_ode it solves, and this one cannot be written as one (issue #197)
             );
         }
         plan.networks = compiled_networks;
+        if !compiled_fields.is_empty() {
+            spatial_fields::attach_compiled(&mut plan, compiled_fields)?;
+        }
         // Restore the ORIGINAL, undesugared model on the plan (matches every other declarative
         // sugar's precedent — e.g. `iov_lumped`/`same` are likewise stored un-expanded) and
         // resolve reporting indices against it (issue #110).
@@ -22516,6 +22539,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             frem: None,
             frem_trajectories: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             hidden_markov_chains,
         });
         plan.self_check_at_eta_zero()?;
@@ -31939,6 +31963,11 @@ release or transit absorption in mammillary_linear (issue #171)"
                     "{from_schema} packages cannot declare networks (issue #56)"
                 )));
             }
+            if !package.scientific_model.spatial_fields.is_empty() {
+                return Err(MantraError::Validation(format!(
+                    "{from_schema} packages cannot declare spatial fields (issue #22)"
+                )));
+            }
             package.validate()?;
             Ok(ModelLoadResult {
                 package,
@@ -32117,6 +32146,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -34889,6 +34919,7 @@ got {a1}"
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -35081,6 +35112,7 @@ got {a1}"
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -35988,6 +36020,7 @@ got {a1}"
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -36226,6 +36259,7 @@ got {a1}"
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -38936,6 +38970,7 @@ got {a1}"
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -43045,6 +43080,7 @@ but the order-{} entry is {}",
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
@@ -43916,6 +43952,7 @@ but the order-{} entry is {}",
             model_event_registers: Vec::new(),
             hidden_markov_chains: Vec::new(),
             networks: Vec::new(),
+            spatial_fields: Vec::new(),
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),

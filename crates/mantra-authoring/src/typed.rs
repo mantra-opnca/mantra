@@ -836,6 +836,59 @@ pub(crate) fn remove_hidden_chain(document: &mut Value, chain: &str) -> Step<()>
     })
 }
 
+/// Declares a spatial field (issue #22, PDE slice 1). Slice 1 lowers one field, the model's
+/// one structural component: a second field, or a field beside a component, is refused here.
+pub(crate) fn add_spatial_field(
+    document: &mut Value,
+    field: &mantra_model::spatial_fields::SpatialField,
+) -> Step<()> {
+    with_package(document, |package| {
+        let model = &mut package.scientific_model;
+        if let Some(existing) = model.spatial_fields.first() {
+            return Err(format!(
+                "the model already declares the spatial field `{}`; slice 1 of issue #22 lowers \
+                 one",
+                existing.id.0
+            ));
+        }
+        if let Some(component) = model.components.first() {
+            return Err(format!(
+                "the model declares the component `{}`; a spatial field is the model's one \
+                 structural component (issue #22)",
+                component.id().0
+            ));
+        }
+        field.validate().map_err(|e| e.to_string())?;
+        model.spatial_fields.push(field.clone());
+        Ok(())
+    })
+}
+
+/// Removes a spatial field no endpoint names as its component.
+pub(crate) fn remove_spatial_field(document: &mut Value, id: &str) -> Step<()> {
+    with_package(document, |package| {
+        let model = &mut package.scientific_model;
+        let readers: Vec<&str> = model
+            .endpoints
+            .iter()
+            .filter(|endpoint| endpoint.component.0 == id)
+            .map(|endpoint| endpoint.id.0.as_str())
+            .collect();
+        if !readers.is_empty() {
+            return Err(format!(
+                "endpoints {} observe the spatial field `{id}`; remove them first",
+                readers.join(", ")
+            ));
+        }
+        let before = model.spatial_fields.len();
+        model.spatial_fields.retain(|f| f.id.0 != id);
+        if model.spatial_fields.len() == before {
+            return Err(format!("the model declares no spatial field `{id}`"));
+        }
+        Ok(())
+    })
+}
+
 /// Declares a model-event rule after the rules already declared (issues #194, #396).
 pub(crate) fn add_model_event_rule(
     document: &mut Value,

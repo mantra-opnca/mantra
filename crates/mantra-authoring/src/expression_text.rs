@@ -575,6 +575,16 @@ impl Declarations {
                 out.states.extend(closed_form_states(model));
             }
         }
+        // A spatial field (issue #22): its reaction reads the field's local value as the state
+        // named by the field and the cell centre as the individual parameter its coordinate names.
+        for field in model["spatial_fields"].as_array().into_iter().flatten() {
+            if let Some(id) = field["id"].as_str() {
+                out.states.insert(id.to_string());
+            }
+            if let Some(id) = field["domain"]["coordinate"].as_str() {
+                out.individuals.insert(id.to_string());
+            }
+        }
         fn read_covariates(value: &Value, out: &mut BTreeSet<String>) {
             match value {
                 Value::Object(map) => {

@@ -145,7 +145,7 @@ const REFUSED_LIKELIHOODS: [&str; 6] = [
 ];
 
 /// What a composed child may not declare yet, refused by name before anything is renamed.
-fn check_supported(namespace: &str, model: &ScientificModel) -> Result<()> {
+pub(crate) fn check_supported(namespace: &str, model: &ScientificModel) -> Result<()> {
     if !model.random_effect_transforms.is_empty() {
         return Err(refuse(namespace, "random_effect_transforms"));
     }
@@ -169,6 +169,9 @@ fn check_supported(namespace: &str, model: &ScientificModel) -> Result<()> {
     }
     if !model.networks.is_empty() {
         return Err(refuse(namespace, "networks (issue #56)"));
+    }
+    if !model.spatial_fields.is_empty() {
+        return Err(refuse(namespace, "spatial_fields (issue #22)"));
     }
     if model.population_mixture.is_some() {
         return Err(refuse(namespace, "a population mixture"));
@@ -1525,6 +1528,7 @@ pub fn flatten(
         model_event_registers: Vec::new(),
         hidden_markov_chains: Vec::new(),
         networks: Vec::new(),
+        spatial_fields: Vec::new(),
     };
     let package = ModelPackage {
         schema_version: MODEL_PACKAGE_SCHEMA.into(),
