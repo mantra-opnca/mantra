@@ -416,13 +416,24 @@ fn fixed_effect_metric_in_region(
         return Ok(monte_carlo_metric(model, population, policy)?.fixed);
     }
     let eta_zero = || {
-        let mut values = expected_fim_eta_zero(
-            model,
-            population,
-            config.finite_difference_step,
-            policy.generic_ode_solver,
-        )?
-        .values;
+        // A plan with process noise (issue #22): its records are one Kalman law, whose exact
+        // conditional information at eta = 0 takes `J^T R^-1 J`'s place, with no simulation.
+        let mut values = if mantra_engine::sde_kalman::applies(model) {
+            mantra_information::kalman_information::conditional_fixed_information(
+                model,
+                population,
+                policy,
+                mantra_information::kalman_information::ConditionalPoint::Zero,
+            )?
+        } else {
+            expected_fim_eta_zero(
+                model,
+                population,
+                config.finite_difference_step,
+                policy.generic_ode_solver,
+            )?
+            .values
+        };
         // A relation between effects' scale (issue #98) is informed as a covariance coordinate.
         crate::relation_rows::add_effect_scale_information(
             model,
@@ -475,6 +486,16 @@ pub(crate) fn conditional_gauss_newton_fixed_metric(
     // the fit's own failure accounting (`evaluation.failures`, `permanently_excluded`) and has no
     // conditional mode to linearize at, so it contributes nothing to this preconditioner.
     let with_modes = population.filter_subjects(|subject| modes.contains_key(&subject.subject));
+    // A plan with process noise (issue #22): the Kalman law's exact conditional information at
+    // the modes.
+    if mantra_engine::sde_kalman::applies(model) {
+        return mantra_information::kalman_information::conditional_fixed_information(
+            model,
+            &with_modes,
+            policy,
+            mantra_information::kalman_information::ConditionalPoint::Modes(&modes),
+        );
+    }
     Ok(conditional_gauss_newton_at_modes(
         model,
         &with_modes,
@@ -577,10 +598,20 @@ pub(crate) fn omega_expected_information_metric(
     if model.uses_monte_carlo_information() {
         return Ok(monte_carlo_metric(model, population, policy)?.omega);
     }
-    let info = expected_information_omega_log_cholesky_metric_cached(
-        model, population, policy, step, cache,
-    )?;
-    record_damped_metric_block("Omega expected-information metric", info.regularization);
+    // A plan with process noise (issue #22): the same linearized marginal law at the modes, with
+    // the Kalman law's record covariance `S` in place of the working variance `R`.
+    let (info_values, regularization) = if mantra_engine::sde_kalman::applies(model) {
+        let blocks = mantra_information::kalman_information::linearized_marginal_blocks(
+            model, population, policy, cache,
+        )?;
+        (blocks.omega, blocks.regularization)
+    } else {
+        let info = expected_information_omega_log_cholesky_metric_cached(
+            model, population, policy, step, cache,
+        )?;
+        (info.values, info.regularization)
+    };
+    record_damped_metric_block("Omega expected-information metric", regularization);
     // Issue #81 axis 3 phase 11: a random effect referenced only by a residual-effect binding has
     // zero mean sensitivity, so `expected_information_omega_log_cholesky_cached`'s `J * dOmega *
     // J^T` sandwich is exactly zero for any Omega coordinate touching it — the identical
@@ -591,7 +622,7 @@ pub(crate) fn omega_expected_information_metric(
     // block's entries are compared in chart units.
     let units = crate::chart_units::omega_chart_units(model);
     let mut values =
-        expected_block_or_empirical_repair(info.values, &units, &OMEGA_METRIC_ASSEMBLIES, || {
+        expected_block_or_empirical_repair(info_values, &units, &OMEGA_METRIC_ASSEMBLIES, || {
             empirical_score_omega_metric(model, population, policy, approximation, step, cache)
         })?;
     // Issue #280: a coordinate neither block informs — a variance going to zero — takes the
@@ -1108,16 +1139,23 @@ pub(crate) fn residual_expected_information_metric(
     if model.uses_monte_carlo_information() {
         return Ok(monte_carlo_metric(model, population, policy)?.residual);
     }
-    let info = expected_information_residual_log_positive_metric_cached(
-        model, population, policy, step, cache,
-    )?;
-    record_damped_metric_block(
-        "residual-error expected-information metric",
-        info.regularization,
-    );
+    // A plan with process noise (issue #22): the same linearized marginal law at the modes, with
+    // the Kalman law's record covariance `S` in place of the working variance `R`.
+    let (info_values, regularization) = if mantra_engine::sde_kalman::applies(model) {
+        let blocks = mantra_information::kalman_information::linearized_marginal_blocks(
+            model, population, policy, cache,
+        )?;
+        (blocks.residual, blocks.regularization)
+    } else {
+        let info = expected_information_residual_log_positive_metric_cached(
+            model, population, policy, step, cache,
+        )?;
+        (info.values, info.regularization)
+    };
+    record_damped_metric_block("residual-error expected-information metric", regularization);
     // A log residual scale is unit-free.
-    let units = crate::chart_units::unit_free(info.values.len());
-    expected_block_or_empirical_repair(info.values, &units, &RESIDUAL_METRIC_ASSEMBLIES, || {
+    let units = crate::chart_units::unit_free(info_values.len());
+    expected_block_or_empirical_repair(info_values, &units, &RESIDUAL_METRIC_ASSEMBLIES, || {
         empirical_score_residual_metric(model, population, policy, approximation, step, cache)
     })
 }

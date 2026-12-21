@@ -905,9 +905,58 @@ fn apply_row(a: &[f64], b: &[f64]) -> f64 {
     a.iter().zip(b).map(|(x, y)| x * y).sum()
 }
 
+/// The records' Gaussian law given the random effects at `eta`, with its first derivatives in the
+/// joint `[fixed; residual; eta]` coordinates on their charts (issue #22): the scored records'
+/// means and their joint covariance `S`, as the joint-covariance route builds them. The
+/// linearized marginal law the fitters' Omega and residual blocks read is built from it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RecordsLaw {
+    /// Each scored record's mean.
+    pub mean: Vec<f64>,
+    /// `d mean_k / d c`: one row per scored record, one column per joint coordinate.
+    pub mean_jacobian: Vec<Vec<f64>>,
+    /// The records' joint covariance `S`.
+    pub covariance: Vec<Vec<f64>>,
+    /// `d S / d c`, one matrix per joint coordinate.
+    pub covariance_derivatives: Vec<Vec<Vec<f64>>>,
+}
+
+/// [`RecordsLaw`] of the subject's scored records at `eta`. A plan whose process noise has no
+/// exact law, and a subject the law has no form for, are refused by name.
+pub fn records_law(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<RecordsLaw> {
+    on_bound(model, subject, |model| {
+        let (fixed, random, sigma) = joint_seeds(model, eta, 1)?;
+        let dimension = sigma.first().map_or(0, DualNumber::dimension);
+        let (means, joint) = joint_moments(model, subject, &fixed, &random, &sigma)?;
+        let values = |matrix: &[Vec<HigherOrderDual>]| -> Vec<Vec<f64>> {
+            matrix
+                .iter()
+                .map(|row| row.iter().map(|x| x.value).collect())
+                .collect()
+        };
+        Ok(RecordsLaw {
+            mean: means.iter().map(|mean| mean.value).collect(),
+            mean_jacobian: means.iter().map(|mean| mean.d1.clone()).collect(),
+            covariance: values(&joint),
+            covariance_derivatives: (0..dimension)
+                .map(|i| {
+                    joint
+                        .iter()
+                        .map(|row| row.iter().map(|x| x.d1[i]).collect())
+                        .collect()
+                })
+                .collect(),
+        })
+    })
+}
+
 /// The joint covariance route: the records' mean `ŷ_k` and covariance `h_k' C(t_k, t_l) h_l +
 /// r delta_kl` with `C(t_k, t_l) = Phi(t_l - t_k) C(t_k, t_k)` for `t_l >= t_k`, built on the
-/// carrier, then `J' S^-1 J + 1/2 tr(S^-1 dS_i S^-1 dS_j)`.
+/// carrier ([`joint_moments`]), then `J' S^-1 J + 1/2 tr(S^-1 dS_i S^-1 dS_j)`.
 fn joint_covariance_information(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -915,7 +964,66 @@ fn joint_covariance_information(
     random: &BTreeMap<SemanticId, HigherOrderDual>,
     sigma: &[HigherOrderDual],
 ) -> Result<Vec<Vec<f64>>> {
-    let process_noise = model.process_noise().expect("checked by the pass");
+    let dimension = sigma.first().map_or(0, DualNumber::dimension);
+    let (means, joint) = joint_moments(model, subject, fixed, random, sigma)?;
+    let k = means.len();
+    let m = dimension;
+    let value: Vec<Vec<f64>> = joint
+        .iter()
+        .map(|row| row.iter().map(|x| x.value).collect())
+        .collect();
+    let lower = mantra_model::cholesky(&value)?;
+    let inverse = crate::prior_whitening::inverse_from_cholesky(&lower)?;
+    let jacobian: Vec<Vec<f64>> = means.iter().map(|mean| mean.d1.clone()).collect();
+    // S^-1 dS_i for every coordinate.
+    let solved: Vec<Vec<Vec<f64>>> = (0..m)
+        .map(|i| {
+            let derivative: Vec<Vec<f64>> = joint
+                .iter()
+                .map(|row| row.iter().map(|x| x.d1[i]).collect())
+                .collect();
+            (0..k)
+                .map(|r| {
+                    (0..k)
+                        .map(|c| (0..k).map(|t| inverse[r][t] * derivative[t][c]).sum())
+                        .collect()
+                })
+                .collect()
+        })
+        .collect();
+    let mut information = vec![vec![0.0; m]; m];
+    for i in 0..m {
+        for j in 0..m {
+            let mut mean_term = 0.0;
+            for r in 0..k {
+                for c in 0..k {
+                    mean_term += jacobian[r][i] * inverse[r][c] * jacobian[c][j];
+                }
+            }
+            let mut trace = 0.0;
+            for r in 0..k {
+                for c in 0..k {
+                    trace += solved[i][r][c] * solved[j][c][r];
+                }
+            }
+            information[i][j] = mean_term + 0.5 * trace;
+        }
+    }
+    Ok(information)
+}
+
+/// The scored records' means and joint covariance on the carrier (the joint-covariance route's
+/// law).
+fn joint_moments(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, HigherOrderDual>,
+    random: &BTreeMap<SemanticId, HigherOrderDual>,
+    sigma: &[HigherOrderDual],
+) -> Result<(Vec<HigherOrderDual>, Vec<Vec<HigherOrderDual>>)> {
+    let process_noise = model.process_noise().ok_or_else(|| {
+        MantraError::Validation("the joint-covariance law needs a plan with process noise".into())
+    })?;
     let form = process_noise.require_exact("the joint-covariance information")?;
     refuse_subject(model, subject)?;
     let dimension = sigma.first().map_or(0, DualNumber::dimension);
@@ -1010,49 +1118,7 @@ fn joint_covariance_information(
             joint[column][row] = entry;
         }
     }
-    let m = dimension;
-    let value: Vec<Vec<f64>> = joint
-        .iter()
-        .map(|row| row.iter().map(|x| x.value).collect())
-        .collect();
-    let lower = mantra_model::cholesky(&value)?;
-    let inverse = crate::prior_whitening::inverse_from_cholesky(&lower)?;
-    let jacobian: Vec<Vec<f64>> = records.iter().map(|record| record.1.d1.clone()).collect();
-    // S^-1 dS_i for every coordinate.
-    let solved: Vec<Vec<Vec<f64>>> = (0..m)
-        .map(|i| {
-            let derivative: Vec<Vec<f64>> = joint
-                .iter()
-                .map(|row| row.iter().map(|x| x.d1[i]).collect())
-                .collect();
-            (0..k)
-                .map(|r| {
-                    (0..k)
-                        .map(|c| (0..k).map(|t| inverse[r][t] * derivative[t][c]).sum())
-                        .collect()
-                })
-                .collect()
-        })
-        .collect();
-    let mut information = vec![vec![0.0; m]; m];
-    for i in 0..m {
-        for j in 0..m {
-            let mut mean_term = 0.0;
-            for r in 0..k {
-                for c in 0..k {
-                    mean_term += jacobian[r][i] * inverse[r][c] * jacobian[c][j];
-                }
-            }
-            let mut trace = 0.0;
-            for r in 0..k {
-                for c in 0..k {
-                    trace += solved[i][r][c] * solved[j][c][r];
-                }
-            }
-            information[i][j] = mean_term + 0.5 * trace;
-        }
-    }
-    Ok(information)
+    Ok((records.into_iter().map(|record| record.1).collect(), joint))
 }
 
 #[cfg(test)]

@@ -24,7 +24,10 @@
 //!   compiles to the `kalman_innovation` sentinel: a path that scores records independently fails
 //!   loudly, never scoring the deterministic law in the stochastic one's place. The measurement
 //!   residual each endpoint declared is kept ([`CompiledProcessNoise::measurement`]) for the
-//!   simulator's observation draw and for the Kalman law's `r = sigma_add^2`.
+//!   simulator's observation draw and for the Kalman law's `r = sigma_add^2`. The sentinel
+//!   declares `ExpectedInformationSupport::ExactSubjectLaw` where the law exists (its expected
+//!   information is the law's own, computed with no simulation) and `Unsupported` where scoring
+//!   is refused.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -735,6 +738,15 @@ pub(crate) fn rewrite_endpoints(
     let Some(process_noise) = process_noise else {
         return;
     };
+    // The law's expected information is exact where the law exists (`ExactSubjectLaw`); a plan
+    // whose scoring is refused has neither.
+    let expected_information = match process_noise.scoring {
+        KalmanScoring::Exact(_) => ExpectedInformationSupport::ExactSubjectLaw,
+        KalmanScoring::Refused(_) => ExpectedInformationSupport::Unsupported(
+            "its process noise has no exact Kalman innovation law (issue #22), so its records \
+have no scoring law and no expected information",
+        ),
+    };
     process_noise.measurement = endpoints
         .iter_mut()
         .zip(&model.endpoints)
@@ -746,7 +758,11 @@ pub(crate) fn rewrite_endpoints(
             };
             let template = std::mem::replace(
                 &mut compiled.residual,
-                ResidualError::Custom(Box::new(sentinel(ids.clone(), values))),
+                ResidualError::Custom(Box::new(sentinel(
+                    ids.clone(),
+                    values,
+                    expected_information,
+                ))),
             );
             (template, ids)
         })
@@ -758,11 +774,12 @@ pub(crate) fn rewrite_endpoints(
 fn sentinel(
     parameter_ids: Vec<SemanticId>,
     parameter_values: Vec<f64>,
+    expected_information: ExpectedInformationSupport,
 ) -> CompiledCustomLikelihood {
     CompiledCustomLikelihood {
         declared_support: Default::default(),
         family: LikelihoodFamily::KalmanInnovation,
-        expected_information: ExpectedInformationSupport::MonteCarloScore,
+        expected_information,
         parameter_ids,
         parameter_values,
         observed_nll: Expression::Log {

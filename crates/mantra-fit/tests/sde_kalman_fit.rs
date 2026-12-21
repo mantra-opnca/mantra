@@ -203,6 +203,225 @@ fn a_laplace_fit_through_the_kalman_law_reports_the_noise_confounding() {
     assert!(report.information.contains("sensitivity-filter"));
 }
 
+fn fit_from_start(
+    optimizer: OptimizerKind,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> mantra_fit::FitResult {
+    let start = compile(&package(0.9, 0.2, 1.5, 3.0, 0.2));
+    let config = FitConfig {
+        max_iterations: 200,
+        ..FitConfig::default()
+    };
+    fit_with_optimizer(optimizer, &start, population, policy, &config).unwrap()
+}
+
+/// Every estimate of a fit: the fixed effects, the residual parameter and the variance.
+fn estimates(fit: &mantra_fit::FitResult) -> Vec<(String, f64)> {
+    let plan = fit.model.compile().unwrap();
+    let mut values: Vec<(String, f64)> = plan
+        .fixed_parameter_values()
+        .into_iter()
+        .chain(plan.residual_parameter_values())
+        .collect();
+    values.push(("OMEGA_K".into(), plan.omega[0][0]));
+    values
+}
+
+/// Issue #22, the owner's ruling "exact Kalman metric": `rtr` builds its metric from the Kalman
+/// law's exact information, with no simulation, and reaches the optimum `lbfgs` reaches. Before
+/// the ruling `rtr` failed here: its metric was a Monte Carlo score outer product over simulated
+/// populations, and the simulator refuses a plan with process noise.
+#[test]
+fn rtr_reaches_the_lbfgs_optimum_on_the_exact_kalman_metric() {
+    let population = simulated();
+    let policy = RuntimePolicy::default();
+    let lbfgs = fit_from_start(OptimizerKind::Lbfgs, &population, &policy);
+    let rtr = fit_from_start(OptimizerKind::Rtr, &population, &policy);
+    let (lbfgs_estimates, rtr_estimates) = (estimates(&lbfgs), estimates(&rtr));
+    eprintln!(
+        "lbfgs: converged {} after {} iterations, objective {:.10}, {lbfgs_estimates:?}",
+        lbfgs.converged,
+        lbfgs.iterations.len(),
+        lbfgs.objective
+    );
+    eprintln!(
+        "rtr: converged {} after {} iterations, objective {:.10}, {rtr_estimates:?}",
+        rtr.converged,
+        rtr.iterations.len(),
+        rtr.objective
+    );
+    assert!(rtr.converged, "{:?}", rtr.iterations.last());
+    assert!(lbfgs.converged);
+    assert!(
+        (rtr.objective - lbfgs.objective).abs() < 1e-8 * lbfgs.objective.abs(),
+        "rtr {} against lbfgs {}",
+        rtr.objective,
+        lbfgs.objective
+    );
+    for ((id, a), (_, b)) in rtr_estimates.iter().zip(&lbfgs_estimates) {
+        assert!(
+            ((a - b) / b).abs() < 1e-4,
+            "{id}: rtr {a} against lbfgs {b}"
+        );
+    }
+    // The fit's metric was the law's own: no Monte Carlo assembly is named.
+    assert!(
+        rtr.fit_metric_provenance
+            .iter()
+            .all(|line| !line.contains("Monte Carlo")),
+        "{:?}",
+        rtr.fit_metric_provenance
+    );
+}
+
+/// `rtr` on the exact Kalman metric is the same fit, bit for bit, on one thread and on four.
+#[test]
+fn rtr_on_the_kalman_metric_is_bitwise_thread_invariant() {
+    // Twelve of the subjects keep the one-thread fit short.
+    let population = simulated()
+        .filter_subjects(|subject| subject.subject.0[1..].parse::<usize>().unwrap() < 12);
+    assert_eq!(population.subjects.len(), 12);
+    let start = compile(&package(0.9, 0.2, 1.5, 3.0, 0.2));
+    let config = FitConfig {
+        max_iterations: 4,
+        ..FitConfig::default()
+    };
+    let run = |threads| {
+        let policy = RuntimePolicy {
+            num_threads: Some(threads),
+            ..RuntimePolicy::default()
+        };
+        fit_with_optimizer(OptimizerKind::Rtr, &start, &population, &policy, &config).unwrap()
+    };
+    let (one, four) = (run(1), run(4));
+    assert_eq!(one.objective.to_bits(), four.objective.to_bits());
+    assert_eq!(one.model, four.model);
+    assert_eq!(one.iterations, four.iterations);
+}
+
+/// The expected-information uncertainty after an SDE fit reads the Kalman law's linearized
+/// marginal information, with no simulation, and reports that metric's spectrum before any
+/// ridge: full rank, positive definite, and named.
+#[test]
+fn uncertainty_after_an_sde_fit_reads_the_exact_metric_and_reports_its_spectrum() {
+    let population = simulated();
+    let policy = RuntimePolicy::default();
+    let fit = fit_from_start(OptimizerKind::Rtr, &population, &policy);
+    let package = mantra_model::load_model_package(
+        &serde_json::to_vec(&package(0.9, 0.2, 1.5, 3.0, 0.2)).unwrap(),
+    )
+    .unwrap()
+    .package;
+    let report = mantra_fit::estimate_parameter_uncertainty(
+        &package,
+        &fit,
+        &population,
+        &policy,
+        &mantra_fit::ParameterUncertaintyRequest {
+            metric_operator:
+                mantra_fit::uncertainty::MetricOperator::ExpectedBlockProductInformation,
+            ..mantra_fit::ParameterUncertaintyRequest::default()
+        },
+    )
+    .unwrap();
+    let report = serde_json::to_value(&report).unwrap();
+    let spectrum = &report["metric_spectrum"];
+    eprintln!(
+        "spectrum: {} {}; condition number {}; qualified {}",
+        spectrum["parameters"],
+        spectrum["directions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|direction| direction["eigenvalue"].to_string())
+            .collect::<Vec<_>>()
+            .join(", "),
+        spectrum["condition_number"],
+        report["qualification"]["qualified"]
+    );
+    for summary in report["parameter_summaries"].as_array().unwrap() {
+        eprintln!(
+            "{}: estimate {} sd {}",
+            summary["descriptor"]["parameter"],
+            summary["natural"]["estimate"],
+            summary["natural"]["standard_deviation"]
+        );
+    }
+    // The report's metric is the Kalman law's linearized marginal blocks at the fitted point,
+    // `[fixed; residual; omega]`.
+    let fitted = fit.model.compile().unwrap();
+    let blocks = mantra_information::kalman_information::linearized_marginal_blocks(
+        &fitted,
+        &population,
+        &policy,
+        None,
+    )
+    .unwrap();
+    let metric: Vec<Vec<f64>> = serde_json::from_value(report["metric"]["values"].clone()).unwrap();
+    let expected = [
+        (0, 0, blocks.fixed[0][0]),
+        (1, 2, blocks.fixed[1][2]),
+        (2, 2, blocks.fixed[2][2]),
+        (3, 3, blocks.residual[0][0]),
+        (4, 4, blocks.omega[0][0]),
+        (2, 3, 0.0),
+    ];
+    for (i, j, value) in expected {
+        assert!(
+            (metric[i][j] - value).abs() <= 1e-9 * value.abs().max(1.0),
+            "metric[{i}][{j}] {} against {value}",
+            metric[i][j]
+        );
+    }
+    assert_eq!(spectrum["factors_unregularized"], true);
+    assert_eq!(spectrum["positive"], 5);
+    assert_eq!(spectrum["numerical_rank"], 5);
+    assert!(spectrum["condition_number"].as_f64().unwrap().is_finite());
+    assert_eq!(report["qualification"]["qualified"], true, "{report:#}");
+    let provenance = report["provenance"].to_string();
+    assert!(provenance.contains("Kalman innovation law"), "{provenance}");
+    assert!(provenance.contains("no simulation"), "{provenance}");
+}
+
+/// A plan outside the exact class (a diffusion that reads the state) is refused by name, under
+/// `rtr` as under `lbfgs`; and a reader that needs a per-record weight refuses the exact law by
+/// name rather than weighting its records one by one.
+#[test]
+fn plans_outside_the_exact_class_and_per_record_readers_are_refused_by_name() {
+    let mut state_dependent = package(1.2, 0.15, 3.0, 2.0, 0.09);
+    state_dependent["scientific_model"]["components"][0]["process_noise"]["diffusion"]["Central"]
+        ["w"] = times(individual("SW_i"), state("Central"));
+    let plan = compile(&state_dependent);
+    let population = events(Some(&[10.0; SUBJECTS * TIMES.len()]));
+    let config = FitConfig {
+        max_iterations: 2,
+        ..FitConfig::default()
+    };
+    for optimizer in [OptimizerKind::Rtr, OptimizerKind::Lbfgs] {
+        let error = fit_with_optimizer(
+            optimizer,
+            &plan,
+            &population,
+            &RuntimePolicy::default(),
+            &config,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("state_dependent_diffusion"), "{error}");
+    }
+    let exact = compile(&package(1.2, 0.15, 3.0, 2.0, 0.09));
+    let error =
+        mantra_information::expected_fim_eta_zero(&exact, &population, 1e-4, Default::default())
+            .unwrap_err()
+            .to_string();
+    assert!(
+        error.contains("per-record expected-information weight")
+            && error.contains("Kalman innovation law"),
+        "{error}"
+    );
+}
+
 /// A fit of a plan without process noise has no confounding report.
 #[test]
 fn a_fit_without_process_noise_has_no_confounding_report() {

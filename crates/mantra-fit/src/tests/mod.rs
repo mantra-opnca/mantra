@@ -25,6 +25,7 @@ mod q3_gradient_fd;
 mod quasi_newton_first_step;
 mod recovery;
 mod resolution_stop;
+mod sde_metric;
 mod stopping;
 mod stopping_policy;
 mod structured_reevaluation;

@@ -873,6 +873,7 @@ fn endpoint_support(plan: &ExecutableModelPlan) -> Vec<EndpointSupport> {
                 ExpectedInformationSupport::UnitWeightDefault => "unit_weight_default".into(),
                 ExpectedInformationSupport::Enumerated => "enumerated".into(),
                 ExpectedInformationSupport::MonteCarloScore => "monte_carlo_score".into(),
+                ExpectedInformationSupport::ExactSubjectLaw => "exact_subject_law".into(),
                 ExpectedInformationSupport::Unsupported(reason) => {
                     format!("unsupported: {reason}")
                 }

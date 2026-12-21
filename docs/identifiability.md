@@ -72,8 +72,9 @@ execution, observation times and endpoints select readouts, realized values are 
 missing and excluded records contribute exactly zero information but are counted per state. A
 censored record is refused (`indeterminate`) unless the request says
 `censoring: treat_as_observed_design_approximation`. An endpoint whose likelihood has no Fisher
-weight (`monte_carlo_score`, or `unsupported`) makes the closed-form operator `unsupported`; a
-plain custom likelihood with no `fisher_weight` is flagged rather than silently weighted 1.
+weight (`monte_carlo_score`, `exact_subject_law` or `unsupported`) makes the closed-form operator
+`unsupported`; a plain custom likelihood with no `fisher_weight` is flagged rather than silently
+weighted 1.
 
 ## Point audit and the alternative-solution probe
 
