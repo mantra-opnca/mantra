@@ -143,9 +143,9 @@ parameter uncertainty.
 
 - The derived metrics' `ParameterDraws`, the outer axis of a `parameter_uncertainty` request, gains
   no weights. That axis is epistemic, and a VPop is population variability.
-- A decision search over a VPop through `mantra decide` is not built. Its population layer is the
-  engine's `PopulationSpec`, whose statistics are unweighted. A VPop's weighted metrics and paired
-  intervention contrasts are read through `qsp simulate --vpop --metrics` instead.
+- A decision search over a VPop through `mantra design` is not built (#452). Its population layer
+  is the engine's `PopulationSpec`, whose statistics are unweighted. A VPop's weighted metrics
+  and paired intervention contrasts are read through `qsp simulate --vpop --metrics` instead.
 
 ## 5. Global sensitivity of a protocol output: `mantra qsp sensitivity`
 

@@ -587,7 +587,8 @@ dependence, optimizer and search.
   - `qsp sensitivity`: a protocol output or derived metric as the explorer's `supplied_quantity`,
     with Morris (trajectory or radial) or Sobol' designs over the chart box.
   - Not built: VPop weights on `ParameterDraws` (that axis is epistemic) and a VPop as the
-    population axis of `mantra decide`. The context-of-use report moved to #328.
+    population axis of a `mantra design` decision search (#452). The context-of-use report moved
+    to #328.
   - **Evidence:** `validation/qsp_vpop/` (on demand, a closed form and an independent primal
     solve).
 - **Slice 5, built in part.**
