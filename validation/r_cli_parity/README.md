@@ -72,6 +72,14 @@ two path keys.
 - a two-tier group chain (SITE nested in STUDY) for `mantra fit`'s group-chain path;
 - a `compose-stage` request.
 
+`fixtures/qsp/` holds the inputs of the QSP, exchange and reduction cases (issues #329 and #445).
+The requests come from the `qsp_vpop` and `qsp_sbi` studies' builders at parity's size, and the
+PEtab v2 problem is `crates/mantra-exchange/tests/petab_import.rs`'s. Three are outputs of the CLI,
+written once and committed as inputs:
+- a cohort ledger, which the VPop request names by digest;
+- a model with a declared state assignment, for `model remove-assignment`;
+- a reduction trace, which the limit declaration names by digest.
+
 ## Result
 
 <!-- summary:start -->

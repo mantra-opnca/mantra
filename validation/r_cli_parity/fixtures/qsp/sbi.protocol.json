@@ -1,0 +1,43 @@
+{
+  "schema_version": "mantra.qsp-protocol/v1alpha1",
+  "id": "binding-sbi",
+  "context_of_use": {
+    "question": "Which binding constants explain one system's complex?",
+    "intended_outputs": [
+      "complex concentration"
+    ]
+  },
+  "units": {
+    "time": "h",
+    "amount": "nmol",
+    "concentration": "nmol/L"
+  },
+  "conditions": [
+    {
+      "id": "baseline",
+      "values": {}
+    }
+  ],
+  "experiments": [
+    {
+      "id": "baseline",
+      "condition": "baseline",
+      "split": "calibration",
+      "initial_state": {
+        "policy": "declared"
+      },
+      "interventions": [],
+      "outputs": [
+        {
+          "endpoint": "COMPLEX",
+          "times": [
+            0.5,
+            2.0,
+            8.0,
+            40.0
+          ]
+        }
+      ]
+    }
+  ]
+}

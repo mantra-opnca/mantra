@@ -1,0 +1,51 @@
+{
+  "schema_version": "mantra.qsp-abc-request/v1alpha1",
+  "axes": [
+    {
+      "parameter": "KON",
+      "unit": "L/(nmol.h)",
+      "lower": 0.05,
+      "upper": 5.0,
+      "measure": {
+        "kind": "uniform",
+        "chart": "log"
+      }
+    },
+    {
+      "parameter": "KOFF",
+      "unit": "1/h",
+      "lower": 0.02,
+      "upper": 2.0,
+      "measure": {
+        "kind": "log_normal",
+        "median": 0.2,
+        "sd_log": 1.0
+      }
+    }
+  ],
+  "distance": {
+    "kind": "scaled_euclidean",
+    "scales": {
+      "COMPLEX": 0.1
+    }
+  },
+  "schedule": {
+    "kind": "fixed",
+    "tolerances": [
+      8.0,
+      4.0
+    ]
+  },
+  "kernel": {
+    "kind": "gaussian",
+    "covariance_scale": 2.0
+  },
+  "particles": 20,
+  "max_attempts_per_particle": 5000,
+  "levels": [
+    0.05,
+    0.5,
+    0.95
+  ],
+  "seed": 20261221
+}

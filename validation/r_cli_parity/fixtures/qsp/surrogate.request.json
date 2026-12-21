@@ -1,0 +1,68 @@
+{
+  "schema_version": "mantra.qsp-surrogate-cohort-request/v1alpha1",
+  "cohort": {
+    "schema_version": "mantra.qsp-cohort-request/v1alpha1",
+    "axes": [
+      {
+        "parameter": "KON",
+        "unit": "L/(nmol.h)",
+        "lower": 0.05,
+        "upper": 5.0,
+        "measure": {
+          "kind": "uniform",
+          "chart": "log"
+        }
+      },
+      {
+        "parameter": "KOFF",
+        "unit": "1/h",
+        "lower": 0.02,
+        "upper": 2.0,
+        "measure": {
+          "kind": "uniform",
+          "chart": "log"
+        }
+      }
+    ],
+    "rules": [
+      {
+        "id": "late_complex",
+        "experiment": "baseline",
+        "endpoint": "COMPLEX",
+        "read": {
+          "kind": "at",
+          "time": 40.0
+        },
+        "lower": 1.0,
+        "upper": 2.2
+      },
+      {
+        "id": "early_peak",
+        "experiment": "baseline",
+        "endpoint": "COMPLEX",
+        "read": {
+          "kind": "maximum_over",
+          "times": [
+            0.5,
+            2.0
+          ]
+        },
+        "lower": 0.6
+      }
+    ],
+    "candidates": 60,
+    "seed": 20261221
+  },
+  "pilot": 20,
+  "holdout": 20,
+  "surrogate": {
+    "length_scales": [
+      0.1,
+      0.4,
+      1.6
+    ],
+    "sweeps": 1,
+    "nugget": 1e-06,
+    "z": 1.0
+  }
+}

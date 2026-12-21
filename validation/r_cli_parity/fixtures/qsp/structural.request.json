@@ -1,0 +1,10 @@
+{
+  "schema_version": "mantra.structural-identifiability-request/v1alpha1",
+  "input": "none",
+  "parameters": [
+    "KON",
+    "KOFF"
+  ],
+  "points": 2,
+  "seed": 7
+}

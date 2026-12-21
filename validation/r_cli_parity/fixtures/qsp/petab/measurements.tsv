@@ -1,0 +1,10 @@
+observableId	experimentId	time	measurement	observableParameters	noiseParameters
+obs_B	e1	1.0	4.9	2	
+obs_B	e1	2.0	6.1	2	
+obs_A	e1	1.0	5.1		0.1
+obs_B	e2	0.0	8.6	2	
+obs_B	e2	1.5	5.3	2	
+obs_B	e3	1.0	3.4	3	
+obs_B	e3	5.0	4.8	3	
+obs_A	e3	5.0	7.7		0.2
+obs_A	e3	6.0	6.0		0.2

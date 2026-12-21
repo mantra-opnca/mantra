@@ -1,0 +1,4 @@
+parameterId	lowerBound	upperBound	nominalValue	estimate
+kf	0.001	1000	0.7	true
+offset	-10	10	0.1	true
+sigma_B	0.001	1000	0.2	true

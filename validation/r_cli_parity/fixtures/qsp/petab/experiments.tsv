@@ -1,0 +1,6 @@
+experimentId	time	conditionId
+e1	0	high
+e2	-inf	pre
+e2	0	drug
+e3	0	
+e3	5	high

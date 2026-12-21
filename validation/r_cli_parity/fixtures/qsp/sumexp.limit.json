@@ -1,0 +1,31 @@
+{
+  "schema_version": "mantra.reduction-limit/v1alpha1",
+  "trace_sha256": "8d6ba99dc7afcad29dd5f8e7d7c813aef4f942129b3809563a17d18f8f0de74e",
+  "branch": "minus",
+  "description": "K2 -> 0 with A2 finite: the slow phase is flat over the window",
+  "assumptions": [
+    "K2 t << 1 at every protected time"
+  ],
+  "limit": {
+    "kind": "rewrite",
+    "substitutions": [
+      {
+        "parameter": "K2",
+        "value": 0.0
+      }
+    ]
+  },
+  "approach": {
+    "parameters": [
+      {
+        "parameter": "K2",
+        "direction": "vanishing"
+      }
+    ],
+    "factors": [
+      10.0,
+      100.0,
+      1000.0
+    ]
+  }
+}

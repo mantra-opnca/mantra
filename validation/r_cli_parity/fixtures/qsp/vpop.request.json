@@ -1,0 +1,20 @@
+{
+  "schema_version": "mantra.qsp-vpop-request/v1alpha1",
+  "ledger_sha256": "e5e551068893b852e452953eb58c7f3a1470a01aafe4a62a8fd80bd4737abed5",
+  "targets": [
+    {
+      "id": "eq_mean",
+      "experiment": "equilibrium",
+      "endpoint": "COMPLEX",
+      "time": 0.0,
+      "split": "calibration",
+      "statistic": {
+        "kind": "mean",
+        "value": 2.194804679237135,
+        "standard_error": 0.10451450853510168
+      }
+    }
+  ],
+  "regularization": 1.0,
+  "ess_floor": 2.0
+}

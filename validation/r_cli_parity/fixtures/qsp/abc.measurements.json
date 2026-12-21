@@ -1,0 +1,42 @@
+{
+  "schema_version": "mantra.qsp-measurements/v1alpha1",
+  "protocol": "binding-sbi",
+  "rows": [
+    {
+      "experiment": "baseline",
+      "endpoint": "COMPLEX",
+      "time": 0.5,
+      "record": {
+        "kind": "observation",
+        "value": 1.6194013797822828
+      }
+    },
+    {
+      "experiment": "baseline",
+      "endpoint": "COMPLEX",
+      "time": 2.0,
+      "record": {
+        "kind": "observation",
+        "value": 2.073896609912151
+      }
+    },
+    {
+      "experiment": "baseline",
+      "endpoint": "COMPLEX",
+      "time": 8.0,
+      "record": {
+        "kind": "observation",
+        "value": 2.0897587962849857
+      }
+    },
+    {
+      "experiment": "baseline",
+      "endpoint": "COMPLEX",
+      "time": 40.0,
+      "record": {
+        "kind": "observation",
+        "value": 2.0897588341970104
+      }
+    }
+  ]
+}

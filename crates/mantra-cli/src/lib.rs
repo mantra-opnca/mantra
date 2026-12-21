@@ -10482,6 +10482,14 @@ mod tests {
         }
         assert_eq!(kind("model show"), "text");
         assert_eq!(kind("plot render"), "file");
+        // A command that writes a document or archive at `--output` and prints its report.
+        for leaf in [
+            "exchange sbml-import",
+            "exchange sbml-export",
+            "exchange omex-export",
+        ] {
+            assert_eq!(kind(leaf), "file", "{leaf}");
+        }
         for leaf in [
             "model check",
             "model kinds",
