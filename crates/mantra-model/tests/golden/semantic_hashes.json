@@ -162,6 +162,7 @@
   "validation/differential_classes/fixtures/pde/zero_flux_linear_16.model.json": "93a601b8bf4304973d769b81b1f048fd468202665c83c4e2c4f58c05fc4b2154",
   "validation/differential_classes/fixtures/pde/zero_flux_michaelis_menten_manufactured_16.model.json": "32e73adfe67d24f845e2461969ff51f8dc275577c4030749c1d22e10b5b1bd96",
   "validation/differential_classes/slices/pde/tissue.model.json": "fbfd13765d8bbba9f6a375ca115984d26ac921e340c23ae5c4b6c4a39b5f1170",
+  "validation/differential_classes/slices/sde/oral_process_noise.model.json": "64cab3bb7daf58c438e567fe95ed1f2e2f2b34b08e0c9b839566e55c78cce612",
   "validation/error-handling/fixtures/oral_1eta_lognormal.model.json": "6163dc450112554e723a4a7690276a2839f7a80dbd8d3a5c46912bf31e20217e",
   "validation/error-handling/fixtures/oral_lognormal.model.json": "0556bf80ea9637362b4008a26de89e6706a17d71587de35d18409cdd77a1e22c",
   "validation/execution/fixtures/stiff_binding.model.json": "f05ff86eb4af9b3437c075addfc450cc81a27538ebc5dab08bc932513cddc93b",

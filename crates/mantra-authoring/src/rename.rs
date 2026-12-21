@@ -246,6 +246,9 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
             return Position::Id(IdClass::Parameter)
         }
         ["scientific_model", "networks", ..] => return Position::Known,
+        // Process noise (issue #22): its Wiener drivers are its own names, which only its
+        // diffusion's rows read; the rows are keyed by state (`map_key_position`).
+        ["scientific_model", "components", "process_noise", "drivers"] => return Position::Known,
         // A spatial field (issue #22): its id is the component its endpoints name (its reaction's
         // `state` read of it is classed with it, so a rename moves both); its sensor output is the output port its endpoints observe; its
         // coordinate is the individual parameter its reaction reads. Its sensors' names and
@@ -437,6 +440,12 @@ fn map_key_position(keys: &[&str]) -> Option<Position> {
         }
         // A state assignment's values (issue #329) are keyed by the states it sets.
         [.., "components", "assignments", "values"] => return Some(Position::Id(IdClass::State)),
+        // A diffusion matrix (issue #22) is keyed by the states it drives; each row by the
+        // component's own Wiener drivers, which are labels.
+        [.., "components", "process_noise", "diffusion"] => {
+            return Some(Position::Id(IdClass::State))
+        }
+        [.., "components", "process_noise", "diffusion", _] => return Some(Position::Known),
         _ => {}
     }
     match keys.last().copied() {

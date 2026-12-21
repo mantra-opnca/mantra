@@ -1269,7 +1269,7 @@ stochastic-invariance-smoke:
     cargo test -p mantra-explore --test morris the_effects_and_their_intervals_do_not_depend_on_the_threads
     cargo test -p mantra-engine --test sde_kalman simulation_is_bitwise_thread_invariant
     cargo test -p mantra-engine --test sde_kalman inserting_an_observation_leaves_the_other_records_unchanged
-    for t in 1 8; do cargo run -q -p mantra-cli -- simulate validation/differential_classes/slices/sde/oral_process_noise.package.json validation/differential_classes/slices/sde/oral_process_noise.events.json --replicates 3 --seed 7 --sde-step 0.25 --sde-refinement 2 --threads $t > target/sde-invariance-$t.json || exit 1; done; grep -q '"scheme": "euler_maruyama"' target/sde-invariance-1.json && diff <(grep -v '"threads":' target/sde-invariance-1.json) <(grep -v '"threads":' target/sde-invariance-8.json)
+    for t in 1 8; do cargo run -q -p mantra-cli -- simulate validation/differential_classes/slices/sde/oral_process_noise.model.json validation/differential_classes/slices/sde/oral_process_noise.events.json --replicates 3 --seed 7 --sde-step 0.25 --sde-refinement 2 --threads $t > target/sde-invariance-$t.json || exit 1; done; grep -q '"scheme": "euler_maruyama"' target/sde-invariance-1.json && diff <(grep -v '"threads":' target/sde-invariance-1.json) <(grep -v '"threads":' target/sde-invariance-8.json)
 
 # Issue #304: importance-sampling EM against the exact EM path of a linear-Gaussian model (its distance
 # shrinking as 1/sqrt(S)) and the exact estimate over seeds, the ascent rule, the stage against Laplace and
