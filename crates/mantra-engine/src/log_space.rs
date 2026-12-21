@@ -24,15 +24,18 @@
 //! an analytical `mammillary_linear` kernel, on a plan with no residual-effect binding,
 //! hidden-Markov endpoint or likelihood that reads the state; and, since #357's second slice, the
 //! eta-only second-order pass ([`crate::observation_nll_gradient_hessian_internal`], the
-//! conditional-mode search). Every other pass, kernel and plan keeps its refusal: the fourth-order
-//! pass names issue #357 where the log-space carrier shows the prediction to be positive, and
-//! every other kernel (transit absorption, Michaelis-Menten, zero-order elimination,
-//! the matrix-exponential backends, `generic_ode`) refuses the record exactly as before.
+//! conditional-mode search); and, since its third, the joint pass through third and fourth order
+//! ([`crate::conditional_nll_joint_higher_order_derivatives`] and its third-order sibling: the
+//! Laplace log-determinant's `theta`-sensitivity and the two-stage stage's spread term). Every
+//! other kernel (transit absorption, Michaelis-Menten, zero-order elimination, the
+//! matrix-exponential backends, `generic_ode`), every structured loop and the factored joint pass
+//! refuse the record exactly as before.
 
 use mantra_data::SubjectEvents;
+use mantra_model::scaled::Scaled;
 use mantra_model::{
-    CompiledComponent, CompiledMammillaryBackend, ExecutableModelPlan, GenericOdeSolverPolicy,
-    ResidualError,
+    CompiledComponent, CompiledMammillaryBackend, DualNumber, ExecutableModelPlan,
+    GenericOdeSolverPolicy, HigherOrderDual, ResidualError,
 };
 use mantra_types::{MantraError, Result};
 
@@ -41,7 +44,8 @@ use crate::second_order_pass::SecondOrderSeeding;
 use crate::{
     custom_likelihood, gaussian_censoring_limit, hidden_markov, kernel_dispatch,
     likelihood_derivatives, require_scorable_record, Prediction,
-    PredictionJointSecondOrderSensitivity, PredictionRecordState,
+    PredictionJointHigherOrderSensitivity, PredictionJointSecondOrderSensitivity,
+    PredictionRecordState,
 };
 
 /// Whether `residual` reads its prediction's logarithm: a custom likelihood (other than a
@@ -364,55 +368,109 @@ pub(crate) fn joint_rerun<R>(
     compose(&rows)
 }
 
-/// `error`, or, where a pass the rerun does not cover (`pass`) failed at a record whose prediction
-/// the log-space carrier shows to be positive below `f64`'s range, the refusal naming issue #357.
-pub(crate) fn name_uncovered_pass(
+/// The joint pass through third or fourth order (issue #357's third slice): the data term's
+/// derivative of `subject` at `eta` (as [`crate::ConditionalJoint::compose`] gives it), its kernel
+/// pass run over `Scaled<HigherOrderDual>` and each record scored at its prediction's binary units
+/// by the same record functions over that carrier, where the plain pass failed with `error`. The
+/// record's `log(prediction)` is then exact, and its derivatives reach fourth order through it:
+/// a custom likelihood's expression, `log_normal`'s observed and censored terms, and a
+/// normal-family kernel scored at a prediction whose terms are correctly rounded sums. Each
+/// record's term is a normal number and is added to the plain total. `error` itself where the
+/// rerun does not apply. Covered plans carry no residual-effect binding, hidden-Markov endpoint or
+/// likelihood that reads the state, the records [`crate::ConditionalJoint::compose`] composes
+/// otherwise.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn higher_order_rerun(
     model: &ExecutableModelPlan,
+    joint: &crate::ConditionalJoint<'_>,
     subject: &SubjectEvents,
     eta: &[f64],
+    max_order: u8,
+    policy: mantra_model::GradingPolicy,
     generic_ode_solver: GenericOdeSolverPolicy,
-    pass: &str,
     error: MantraError,
-) -> MantraError {
+) -> Result<HigherOrderDual> {
     if !covers(model) {
-        return error;
+        return Err(error);
     }
     let Ok(predictions) =
         crate::simulate_subject_predictions(model, subject, eta, generic_ode_solver)
     else {
-        return error;
+        return Err(error);
     };
     if underflowed(model, &predictions).next().is_none() {
-        return error;
+        return Err(error);
     }
-    let Ok(rows) = joint_rows(
-        model,
-        subject,
-        eta,
-        SecondOrderSeeding::Eta,
-        generic_ode_solver,
-    ) else {
-        return error;
+    let structural = joint.structural_model();
+    let lift = |value: HigherOrderDual| Scaled::from_plain(value);
+    let rows: Vec<(Prediction, Scaled<HigherOrderDual>)> = match &structural.kernel {
+        CompiledComponent::OneCompartmentLinear(_) => crate::one_compartment_joint_through_order(
+            structural, subject, eta, max_order, policy, None, lift,
+        )?,
+        CompiledComponent::MammillaryLinear(_) => crate::mammillary_joint_through_order(
+            structural, subject, eta, max_order, policy, None, lift,
+        )?
+        .into_iter()
+        .map(|(prediction, dual)| {
+            let dual = if max_order == 3 {
+                Scaled::new(
+                    dual.exponent(),
+                    dual.unit().clone().truncate_to_third_order(),
+                )
+            } else {
+                dual
+            };
+            (prediction, dual)
+        })
+        .collect(),
+        CompiledComponent::GenericOde(_)
+        | CompiledComponent::OneCompartmentMichaelisMenten(_)
+        | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+        | CompiledComponent::TransitAbsorptionLinear(_)
+        | CompiledComponent::MatrixExponential(_) => return Err(error),
     };
-    let below_range = rows.iter().find(|row| {
-        row.prediction.prediction.abs() < f64::MIN_POSITIVE
-            && row.binary_units.is_some_and(|(_, unit)| unit != 0.0)
-            && reads_the_logarithm(model.endpoint_residual(row.prediction.endpoint))
-            && !matches!(
-                row.prediction.record_state,
-                PredictionRecordState::Excluded | PredictionRecordState::Missing
-            )
-    });
-    match below_range {
-        Some(row) => {
-            let (exponent, unit) = row.binary_units.unwrap_or((0, 0.0));
-            MantraError::Unsupported(format!(
-                "{pass} does not take issue #357's log-space rerun: subject {}'s prediction at source \
-                 row {} is {unit} x 2^{exponent}, below f64's range, where its likelihood reads the \
-                 prediction's logarithm ({error})",
-                row.prediction.subject.0, row.prediction.source_row
-            ))
-        }
-        None => error,
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_count();
+    let q = eta.len();
+    let n = p + r + q;
+    // The units, regraded as the plain pass regrades its rows (a change of storage, linear in
+    // the entries, so the same in any unit).
+    let units: Vec<PredictionJointHigherOrderSensitivity> = rows
+        .iter()
+        .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
+            prediction: prediction.clone(),
+            dual: dual.unit().clone(),
+        })
+        .collect();
+    let regraded = crate::rows_under_the_pass_grading(&units);
+    let units = regraded.as_deref().unwrap_or(&units);
+    let mut total = crate::ConditionalJoint::zero_total(
+        n,
+        p + r,
+        max_order,
+        units.first().map(|row| &row.dual),
+    );
+    let sigma_duals: Vec<Scaled<HigherOrderDual>> = joint
+        .residual_duals(eta, max_order, &total)
+        .into_iter()
+        .map(Scaled::from_plain)
+        .collect();
+    for (row, (_, scaled)) in units.iter().zip(&rows) {
+        let endpoint = &model.endpoints[row.prediction.endpoint];
+        let pred = Scaled::new(
+            scaled.exponent(),
+            crate::widen_structural_folded(&row.dual, p, r, q, joint.shadow_residuals()),
+        );
+        let Some(local) = crate::record_nll_dual(
+            &row.prediction,
+            &endpoint.residual,
+            &pred,
+            &sigma_duals[endpoint.residual_range.clone()],
+        )?
+        else {
+            continue;
+        };
+        total = total.add_owned(&local.to_plain());
     }
+    Ok(total)
 }

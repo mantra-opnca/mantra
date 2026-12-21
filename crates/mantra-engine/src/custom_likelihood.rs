@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 use mantra_model::scaled::Scaled;
 use mantra_model::{
     evaluate_likelihood_expression_for_record, evaluate_likelihood_expression_forward_for_record,
-    CompiledCustomLikelihood, DualNumber, Expression, ForwardValue, HigherOrderDual,
-    LikelihoodRecord, SecondOrderDual,
+    CompiledCustomLikelihood, DualNumber, Expression, ForwardValue, LikelihoodRecord,
+    SecondOrderDual,
 };
 use mantra_types::{MantraError, Result};
 
@@ -225,12 +225,15 @@ pub fn evaluate_custom_nll_joint_derivatives_in_binary_units(
 /// Evaluates per-record `nll` as a full `HigherOrderDual` over the joint `[fixed_log; residual_log; eta]` coordinate.
 ///
 /// Propagates exact 1st, 2nd, 3rd, and 4th order derivative tensors through the user expression.
-pub fn evaluate_custom_nll_dual(
+///
+/// Generic over the carrier: the log-space rerun of the fourth-order pass (issue #357) evaluates
+/// it over `Scaled<HigherOrderDual>`, so a `log(prediction)` below `f64`'s range is exact.
+pub fn evaluate_custom_nll_dual<T: DualNumber>(
     prediction: &Prediction,
     custom: &CompiledCustomLikelihood,
-    pred: &HigherOrderDual,
-    sigma_duals: &[HigherOrderDual],
-) -> Result<HigherOrderDual> {
+    pred: &T,
+    sigma_duals: &[T],
+) -> Result<T> {
     refuse_uncarried_state(prediction)?;
     if sigma_duals.len() != custom.parameter_ids.len() {
         return Err(MantraError::Validation(format!(

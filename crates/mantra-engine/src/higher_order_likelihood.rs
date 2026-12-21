@@ -112,6 +112,15 @@ fn variance_dual<T: DualNumber>(
     }
 }
 
+/// Whether a log-normal record's prediction is positive: its value as `f64` holds it, or, for a
+/// prediction below `f64`'s range on the log-space carrier (issue #357), whose value reads `0`,
+/// a logarithm that is defined. The second test runs only where the first refuses, and a plain
+/// carrier's logarithm refuses every value the first does, so a plain carrier is refused exactly
+/// where it was before.
+fn positive_prediction<T: DualNumber>(pred: &T) -> bool {
+    !(pred.value() <= 0.0 && pred.log().is_err())
+}
+
 /// `nll` for an observed (continuous) record as a full `HigherOrderDual`, over whatever joint
 /// coordinate `pred` and `sigma_duals` are themselves expressed in (the caller is responsible for
 /// seeding/widening them into a shared coordinate — see `conditional_nll_joint_higher_order_derivatives`).
@@ -124,7 +133,7 @@ pub(crate) fn observed_nll_dual<T: DualNumber>(
     let n = pred.dimension();
     match residual {
         ResidualError::LogNormal { .. } => {
-            if observation <= 0.0 || pred.value() <= 0.0 {
+            if observation <= 0.0 || !positive_prediction(pred) {
                 return Err(MantraError::Numerical(
                     "lognormal observations and predictions must be positive".into(),
                 ));
@@ -155,7 +164,7 @@ pub(crate) fn censored_nll_dual<T: DualNumber>(
     let n = pred.dimension();
     match residual {
         ResidualError::LogNormal { .. } => {
-            if pred.value() <= 0.0 {
+            if !positive_prediction(pred) {
                 return Err(MantraError::Numerical(
                     "lognormal prediction must be positive".into(),
                 ));

@@ -2136,77 +2136,14 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         fixed_direction: Option<&[f64]>,
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
-        let seeding = mantra_model::JointJetSeeding {
-            policy,
-            fixed_direction,
-            max_order,
-        };
-        let truncate = move |value: HigherOrderDual| {
-            if max_order == 3 {
-                value.truncate_to_third_order()
-            } else {
-                value
-            }
-        };
-        let (breakpoints, categorical_breakpoints, active_covariates) =
-            initial_series_covariate_state(model, subject)?;
-        let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty()
-            && model.series_backed_categorical_covariates.is_empty()
-            && model.has_covariate_occurred_series.is_empty()
-        {
-            model
-        } else {
-            bound = model
-                .with_covariates(&active_covariates.numeric)?
-                .with_categorical_covariates(&active_covariates.categorical)?;
-            &bound
-        };
-        let individual =
-            covariate_model.joint_higher_order_individual_values_seeded(eta, &seeding)?;
-        let initial: initial_state::InitialState<HigherOrderDual> =
-            initial_state::joint_higher_order(
-                model,
-                subject,
-                eta,
-                max_order,
-                policy,
-                fixed_direction,
-            )?
-            .map(|amounts| {
-                amounts
-                    .into_iter()
-                    .map(|amount| amount.map(truncate))
-                    .collect()
-            });
-        let cl = truncate(individual.clearance);
-        let v = truncate(individual.volume);
-        let ka = individual.absorption_rate.map(truncate);
-        let recompute = |covariate_values: &ActiveCovariates| -> Result<(HigherOrderDual, HigherOrderDual, Option<HigherOrderDual>)> {
-            let individual = model
-                .with_covariates(&covariate_values.numeric)?
-                .with_categorical_covariates(&covariate_values.categorical)?
-                .joint_higher_order_individual_values_seeded(eta, &seeding)?;
-            Ok((
-                truncate(individual.clearance),
-                truncate(individual.volume),
-                individual.absorption_rate.map(truncate),
-            ))
-        };
-        Ok(simulate_subject_forward(
+        Ok(one_compartment_joint_through_order(
             model,
             subject,
-            cl,
-            v,
-            ka,
-            &initial,
-            dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
-                .as_ref(),
-            breakpoints,
-            categorical_breakpoints,
-            active_covariates,
-            &recompute,
-            None,
+            eta,
+            max_order,
+            policy,
+            fixed_direction,
+            |value| value,
         )?
         .into_iter()
         .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
@@ -2225,6 +2162,89 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
     ) -> Result<Vec<SecondOrderPrediction>> {
         second_order_pass::one_compartment(model, subject, eta, seeding, probes, carrier)
     }
+}
+/// The `one_compartment_linear` kernel's joint pass through `max_order` over the carrier `lift`
+/// takes its seeded values into: the plain carrier (`|value| value`, the production pass) or the
+/// log-space one (issue #357's rerun). The same seeds and the same kernel loop either way.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn one_compartment_joint_through_order<C: DualNumber>(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    max_order: u8,
+    policy: GradingPolicy,
+    fixed_direction: Option<&[f64]>,
+    lift: impl Fn(HigherOrderDual) -> C + Copy,
+) -> Result<Vec<(Prediction, C)>> {
+    let seeding = mantra_model::JointJetSeeding {
+        policy,
+        fixed_direction,
+        max_order,
+    };
+    let truncate = move |value: HigherOrderDual| {
+        if max_order == 3 {
+            value.truncate_to_third_order()
+        } else {
+            value
+        }
+    };
+    let (breakpoints, categorical_breakpoints, active_covariates) =
+        initial_series_covariate_state(model, subject)?;
+    let bound;
+    let covariate_model = if model.series_backed_covariates.is_empty()
+        && model.series_backed_categorical_covariates.is_empty()
+        && model.has_covariate_occurred_series.is_empty()
+    {
+        model
+    } else {
+        bound = model
+            .with_covariates(&active_covariates.numeric)?
+            .with_categorical_covariates(&active_covariates.categorical)?;
+        &bound
+    };
+    let individual = covariate_model.joint_higher_order_individual_values_seeded(eta, &seeding)?;
+    let initial: initial_state::InitialState<C> =
+        initial_state::joint_higher_order(model, subject, eta, max_order, policy, fixed_direction)?
+            .map(|amounts| {
+                amounts
+                    .into_iter()
+                    .map(|amount| amount.map(|value| lift(truncate(value))))
+                    .collect()
+            });
+    let cl = lift(truncate(individual.clearance));
+    let v = lift(truncate(individual.volume));
+    let ka = individual
+        .absorption_rate
+        .map(|value| lift(truncate(value)));
+    let recompute = |covariate_values: &ActiveCovariates| -> Result<(C, C, Option<C>)> {
+        let individual = model
+            .with_covariates(&covariate_values.numeric)?
+            .with_categorical_covariates(&covariate_values.categorical)?
+            .joint_higher_order_individual_values_seeded(eta, &seeding)?;
+        Ok((
+            lift(truncate(individual.clearance)),
+            lift(truncate(individual.volume)),
+            individual
+                .absorption_rate
+                .map(|value| lift(truncate(value))),
+        ))
+    };
+    simulate_subject_forward(
+        model,
+        subject,
+        cl,
+        v,
+        ka,
+        &initial,
+        dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
+            .map(|context| context.lowered(lift))
+            .as_ref(),
+        breakpoints,
+        categorical_breakpoints,
+        active_covariates,
+        &recompute,
+        None,
+    )
 }
 impl KernelDispatch for GenericOdeDispatch {
     fn simulate_subject(
@@ -2595,75 +2615,14 @@ impl KernelDispatch for MammillaryLinearDispatch {
         fixed_direction: Option<&[f64]>,
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
-        let seeding = mantra_model::JointJetSeeding {
-            policy,
-            fixed_direction,
-            max_order,
-        };
-        let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
-            unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
-        };
-        let (breakpoints, categorical_breakpoints, active_covariates) =
-            initial_series_covariate_state(model, subject)?;
-        let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty()
-            && model.series_backed_categorical_covariates.is_empty()
-            && model.has_covariate_occurred_series.is_empty()
-        {
-            model
-        } else {
-            bound = model
-                .with_covariates(&active_covariates.numeric)?
-                .with_categorical_covariates(&active_covariates.categorical)?;
-            &bound
-        };
-        let values = covariate_model.joint_higher_order_mammillary_values_seeded(eta, &seeding)?;
-        let (central_cl, central_v, peripherals, depots, absorption_values) =
-            mammillary::unpack(values, kernel);
-        let initial = {
-            let amounts = initial_state::joint_higher_order(
-                model,
-                subject,
-                eta,
-                max_order,
-                policy,
-                fixed_direction,
-            )?;
-            if max_order == 3 {
-                amounts.map(|amounts| {
-                    amounts
-                        .into_iter()
-                        .map(|amount| amount.map(|value| value.truncate_to_third_order()))
-                        .collect()
-                })
-            } else {
-                amounts
-            }
-        };
-        let recompute =
-            |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<HigherOrderDual>> {
-                let values = model
-                    .with_covariates(&covariate_values.numeric)?
-                    .with_categorical_covariates(&covariate_values.categorical)?
-                    .joint_higher_order_mammillary_values_seeded(eta, &seeding)?;
-                Ok(mammillary::unpack(values, kernel))
-            };
-        Ok(mammillary::simulate_subject_forward(
+        Ok(mammillary_joint_through_order(
             model,
             subject,
-            central_cl,
-            central_v,
-            peripherals,
-            depots,
-            absorption_values,
-            &initial,
-            dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
-                .as_ref(),
-            breakpoints,
-            categorical_breakpoints,
-            active_covariates,
-            &recompute,
-            None,
+            eta,
+            max_order,
+            policy,
+            fixed_direction,
+            |value| value,
         )?
         .into_iter()
         .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
@@ -2689,6 +2648,98 @@ impl KernelDispatch for MammillaryLinearDispatch {
     ) -> Result<Vec<SecondOrderPrediction>> {
         second_order_pass::mammillary(model, subject, eta, seeding, probes, carrier)
     }
+}
+/// The `mammillary_linear` kernel's joint pass through `max_order` over the carrier `lift` takes
+/// its seeded values into, as [`one_compartment_joint_through_order`]: the plain carrier in
+/// production, the log-space one in issue #357's rerun. A third-order pass's rows are truncated by
+/// the caller, as before.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn mammillary_joint_through_order<C: DualNumber>(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    max_order: u8,
+    policy: GradingPolicy,
+    fixed_direction: Option<&[f64]>,
+    lift: impl Fn(HigherOrderDual) -> C + Copy,
+) -> Result<Vec<(Prediction, C)>> {
+    let seeding = mantra_model::JointJetSeeding {
+        policy,
+        fixed_direction,
+        max_order,
+    };
+    let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
+        unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
+    };
+    let (breakpoints, categorical_breakpoints, active_covariates) =
+        initial_series_covariate_state(model, subject)?;
+    let bound;
+    let covariate_model = if model.series_backed_covariates.is_empty()
+        && model.series_backed_categorical_covariates.is_empty()
+        && model.has_covariate_occurred_series.is_empty()
+    {
+        model
+    } else {
+        bound = model
+            .with_covariates(&active_covariates.numeric)?
+            .with_categorical_covariates(&active_covariates.categorical)?;
+        &bound
+    };
+    let values = covariate_model.joint_higher_order_mammillary_values_seeded(eta, &seeding)?;
+    let (central_cl, central_v, peripherals, depots, absorption_values) =
+        mammillary::unpack(values.into_iter().map(lift).collect(), kernel);
+    let initial = {
+        let amounts = initial_state::joint_higher_order(
+            model,
+            subject,
+            eta,
+            max_order,
+            policy,
+            fixed_direction,
+        )?;
+        amounts.map(|amounts| {
+            amounts
+                .into_iter()
+                .map(|amount| {
+                    amount.map(|value| {
+                        lift(if max_order == 3 {
+                            value.truncate_to_third_order()
+                        } else {
+                            value
+                        })
+                    })
+                })
+                .collect()
+        })
+    };
+    let recompute = |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<C>> {
+        let values = model
+            .with_covariates(&covariate_values.numeric)?
+            .with_categorical_covariates(&covariate_values.categorical)?
+            .joint_higher_order_mammillary_values_seeded(eta, &seeding)?;
+        Ok(mammillary::unpack(
+            values.into_iter().map(lift).collect(),
+            kernel,
+        ))
+    };
+    mammillary::simulate_subject_forward(
+        model,
+        subject,
+        central_cl,
+        central_v,
+        peripherals,
+        depots,
+        absorption_values,
+        &initial,
+        dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
+            .map(|context| context.lowered(lift))
+            .as_ref(),
+        breakpoints,
+        categorical_breakpoints,
+        active_covariates,
+        &recompute,
+        None,
+    )
 }
 impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
     fn simulate_subject(
@@ -7690,13 +7741,15 @@ fn seed_residual_log_positive_through_directed(
 
 /// Per-record `nll` as a full `HigherOrderDual` over the joint `[fixed_log; residual_log; eta]`
 /// coordinate, or `None` if the record doesn't contribute — the `HigherOrderDual` sibling of
-/// `record_nll_joint_derivatives`, sharing the same exclusion logic and dispatch.
-fn record_nll_dual(
+/// `record_nll_joint_derivatives`, sharing the same exclusion logic and dispatch. Generic over the
+/// carrier for the log-space rerun (issue #357), which scores a record over
+/// `Scaled<HigherOrderDual>`.
+pub(crate) fn record_nll_dual<T: DualNumber>(
     prediction: &Prediction,
     residual: &ResidualError,
-    pred: &HigherOrderDual,
-    sigma_duals: &[HigherOrderDual],
-) -> Result<Option<HigherOrderDual>> {
+    pred: &T,
+    sigma_duals: &[T],
+) -> Result<Option<T>> {
     if !record_is_scored(prediction, residual)? {
         return Ok(None);
     }
@@ -7795,16 +7848,6 @@ pub fn conditional_nll_joint_higher_order_derivatives(
         policy,
         generic_ode_solver,
     )
-    .map_err(|error| {
-        log_space::name_uncovered_pass(
-            model,
-            subject,
-            eta,
-            generic_ode_solver,
-            "the fourth-order joint pass",
-            error,
-        )
-    })
 }
 
 pub fn conditional_nll_joint_third_order_derivatives(
@@ -7846,24 +7889,40 @@ fn conditional_nll_joint_derivatives_through_order(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<HigherOrderDual> {
     let joint = ConditionalJoint::new(model)?;
-    let sensitivities = if max_order >= 4 {
-        simulate_subject_with_joint_higher_order_sensitivities(
-            joint.structural_model(),
+    let plain = (|| {
+        let sensitivities = if max_order >= 4 {
+            simulate_subject_with_joint_higher_order_sensitivities(
+                joint.structural_model(),
+                subject,
+                eta,
+                policy,
+                generic_ode_solver,
+            )?
+        } else {
+            simulate_subject_with_joint_third_order_sensitivities(
+                joint.structural_model(),
+                subject,
+                eta,
+                policy,
+                generic_ode_solver,
+            )?
+        };
+        joint.compose(eta, max_order, &sensitivities)
+    })();
+    // Issue #357: a prediction below `f64`'s range, read by a logarithm, is taken again over the
+    // log-space carrier; every other failure is the plain pass's own.
+    plain.or_else(|error| {
+        log_space::higher_order_rerun(
+            model,
+            &joint,
             subject,
             eta,
+            max_order,
             policy,
             generic_ode_solver,
-        )?
-    } else {
-        simulate_subject_with_joint_third_order_sensitivities(
-            joint.structural_model(),
-            subject,
-            eta,
-            policy,
-            generic_ode_solver,
-        )?
-    };
-    joint.compose(eta, max_order, &sensitivities)
+            error,
+        )
+    })
 }
 
 /// The third-order joint conditional derivative of one subject, as
@@ -8043,20 +8102,12 @@ impl<'a> ConditionalJoint<'a> {
             .map_or(&[][..], |s| &s.residual_indices);
         let regraded = rows_under_the_pass_grading(sensitivities);
         let sensitivities = regraded.as_deref().unwrap_or(sensitivities);
-        let mut total = match sensitivities.first() {
-            Some(first) => HigherOrderDual::dimension_zeros_graded(
-                n,
-                first.dual.max_order,
-                first.dual.d3.grading().with_theta_count(p + r),
-                first.dual.d4.grading().with_theta_count(p + r),
-            ),
-            None => HigherOrderDual::dimension_zeros_graded(
-                n,
-                max_order,
-                Grading::dense(),
-                Grading::dense(),
-            ),
-        };
+        let mut total = Self::zero_total(
+            n,
+            p + r,
+            max_order,
+            sensitivities.first().map(|first| &first.dual),
+        );
         let sigma_duals = self.residual_duals(eta, max_order, &total);
         for sensitivity in sensitivities {
             let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
@@ -8094,6 +8145,38 @@ impl<'a> ConditionalJoint<'a> {
             total = total.add_owned(&local);
         }
         add_hidden_markov_dual(model, sensitivities, p, r, q, n, &sigma_duals, total)
+    }
+
+    /// The derivative's zero in the shape of the pass's rows (`first`, its gradings with `theta`
+    /// the first `theta_count` coordinates), or dense to `max_order` for a subject with no row.
+    pub(crate) fn zero_total(
+        n: usize,
+        theta_count: usize,
+        max_order: u8,
+        first: Option<&HigherOrderDual>,
+    ) -> HigherOrderDual {
+        match first {
+            Some(first) => HigherOrderDual::dimension_zeros_graded(
+                n,
+                first.max_order,
+                first.d3.grading().with_theta_count(theta_count),
+                first.d4.grading().with_theta_count(theta_count),
+            ),
+            None => HigherOrderDual::dimension_zeros_graded(
+                n,
+                max_order,
+                Grading::dense(),
+                Grading::dense(),
+            ),
+        }
+    }
+
+    /// The residual parameters' indices the structural shadow reads (issue #97), empty where the
+    /// pass runs on the model.
+    pub(crate) fn shadow_residuals(&self) -> &[usize] {
+        self.shadow
+            .as_ref()
+            .map_or(&[][..], |s| &s.residual_indices)
     }
 
     /// Every residual parameter's carrier in the joint `[fixed_log; residual_log; eta]`

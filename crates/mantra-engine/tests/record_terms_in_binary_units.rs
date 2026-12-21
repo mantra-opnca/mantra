@@ -332,19 +332,21 @@ fn the_joint_second_order_pass_on_a_tiny_rate_is_the_closed_form() {
 #[test]
 fn the_fourth_order_pass_on_a_tiny_rate_is_the_closed_form() {
     for count in [Count::Poisson, Count::LogNormal] {
-        fourth_order_pass_is_the_closed_form(count);
+        fourth_order_pass_is_the_closed_form(count, tiny_rate_eta(), 1e-7);
     }
 }
 
-fn fourth_order_pass_is_the_closed_form(count: Count) {
+/// `d4_tolerance`: the pass composes the rate's own fourth derivatives, of order `lambda z^4`,
+/// through the logarithm into a result of order `y z`, a cancellation of about `z^3` that the
+/// closed form (composed in `ln lambda`) does not make.
+fn fourth_order_pass_is_the_closed_form(count: Count, eta: f64, d4_tolerance: f64) {
     let population = population(count);
     let subject = &population.subjects[0];
-    let eta = tiny_rate_eta();
     let plan = plan(count);
     let (value, g, h, t, q4) = closed_form(count, eta);
-    // The joint coordinate is [ln CL, ln V, (ln SIGMA_LOG,) eta].
+    // The joint coordinate is [ln CL, ln V, (ln SIGMA_LOG or ln ALPHA,) eta].
     let index = |i: usize| match (count, i) {
-        (Count::LogNormal, 2) => 3,
+        (Count::LogNormal | Count::NegativeBinomial, 2) => 3,
         _ => i,
     };
     let dual = conditional_nll_joint_higher_order_derivatives(
@@ -374,16 +376,14 @@ fn fourth_order_pass_is_the_closed_form(count: Count) {
                     &what("d3"),
                 );
                 for m in 0..3 {
-                    // The pass composes the rate's own fourth derivatives, of order
-                    // `lambda z^4` with `z` about 370, through the logarithm into a result of
-                    // order `y z`: a cancellation of about `z^3 = 5e7`, so the fourth order holds
-                    // about eight digits here (the closed form composes in `ln lambda`).
+                    // At the tiny rate `z` is about 370, a cancellation of about `z^3 = 5e7`:
+                    // the fourth order holds about eight digits there.
                     let want = q4[((i * 3 + j) * 3 + k) * 3 + m];
                     close_to(
                         dual.d4[[index(i), index(j), index(k), index(m)]],
                         want,
                         want.abs(),
-                        1e-7,
+                        d4_tolerance,
                         &what("d4"),
                     );
                 }
@@ -513,10 +513,33 @@ fn a_subject_inside_the_range_takes_the_plain_mode_pass() {
     close(hessian[0][0], joint_hessian[e][e], 1.0, "hessian");
 }
 
-/// The pass the rerun does not cover refuses the record as before, naming issue #357 where the
-/// log-space carrier shows the prediction to be positive.
+/// The joint pass through fourth order (issue #357's third slice): at a rate of `1e-400` the
+/// subject is taken again over the log-space carrier and every record term composed to fourth
+/// order in its prediction's binary units, held to the closed form in `ln lambda` for a custom
+/// likelihood (Poisson, negative binomial) and the built-in log-normal. `z` is about 920 there, so
+/// the fourth order's cancellation is about `z^3 = 8e8` and it holds about seven digits.
 #[test]
-fn the_passes_the_rerun_does_not_cover_refuse_by_name() {
+fn the_fourth_order_pass_scores_a_prediction_below_the_range() {
+    let eta = underflow_eta();
+    for count in [Count::Poisson, Count::NegativeBinomial, Count::LogNormal] {
+        let population = population(count);
+        let subject = &population.subjects[0];
+        let predictions = simulate_subject(
+            &plan(count),
+            subject,
+            &[eta],
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        assert_eq!(predictions.last().unwrap().prediction, 0.0);
+        fourth_order_pass_is_the_closed_form(count, eta, 1e-6);
+    }
+}
+
+/// The third-order pass takes the same rerun, and agrees with the fourth-order pass through third
+/// order.
+#[test]
+fn the_third_order_pass_scores_a_prediction_below_the_range() {
     let eta = underflow_eta();
     let solver = GenericOdeSolverPolicy::default();
     let population = population(Count::Poisson);
@@ -529,12 +552,26 @@ fn the_passes_the_rerun_does_not_cover_refuse_by_name() {
         GradingPolicy::Dense,
         solver,
     )
-    .unwrap_err()
-    .to_string();
-    assert!(
-        fourth.contains("issue #357") && fourth.contains("fourth-order"),
-        "{fourth}"
-    );
+    .unwrap();
+    let third = mantra_engine::conditional_nll_joint_third_order_derivatives(
+        &plan,
+        subject,
+        &[eta],
+        GradingPolicy::Dense,
+        solver,
+    )
+    .unwrap();
+    close(third.value, fourth.value, fourth.value.abs(), "value");
+    for i in 0..3 {
+        close(third.d1[i], fourth.d1[i], fourth.d1[i].abs(), "d1");
+        for j in 0..3 {
+            close(third.d2[i][j], fourth.d2[i][j], fourth.d2[i][j].abs(), "d2");
+            for k in 0..3 {
+                let want = fourth.d3[[i, j, k]];
+                close(third.d3[[i, j, k]], want, want.abs(), "d3");
+            }
+        }
+    }
 }
 
 /// A two-compartment IV bolus whose clearances both carry the random effect, so that both
@@ -638,4 +675,43 @@ fn the_analytical_mammillary_kernel_scores_a_prediction_below_the_range() {
         hessian[e][e].abs(),
         "mammillary mode hessian",
     );
+    // The fourth-order pass (issue #357's third slice): its eta block through second order is the
+    // joint pass's, and its third-order eta entry the central difference of the joint pass's
+    // eta Hessian, which the joint pass computes in the same units.
+    let dual = conditional_nll_joint_higher_order_derivatives(
+        &plan,
+        subject,
+        &[eta],
+        GradingPolicy::Dense,
+        solver,
+    )
+    .unwrap();
+    close(dual.value, term, term.abs(), "mammillary fourth-order value");
+    close(
+        dual.d1[e],
+        gradient[e],
+        gradient[e].abs(),
+        "mammillary fourth-order gradient",
+    );
+    close(
+        dual.d2[e][e],
+        hessian[e][e],
+        hessian[e][e].abs(),
+        "mammillary fourth-order hessian",
+    );
+    let eta_hessian = |eta: f64| {
+        let (_, _, hessian) =
+            observation_nll_joint_gradient_hessian(&plan, subject, &[eta], solver).unwrap();
+        hessian[e][e]
+    };
+    let h3 = 1e-4;
+    let d3 = (eta_hessian(eta + h3) - eta_hessian(eta - h3)) / (2.0 * h3);
+    close_to(
+        dual.d3[[e, e, e]],
+        d3,
+        d3.abs(),
+        1e-6,
+        "mammillary third-order eta entry",
+    );
+    assert!(dual.d4[[e, e, e, e]].is_finite());
 }

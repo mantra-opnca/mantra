@@ -1,10 +1,11 @@
 # Log-space predictions (issue #357)
 
 Status: the owner chose the focused subset of this design (section "What is built"). The
-log-space carrier, and the rerun of the value pass, the joint second-order pass and (since the
-second slice, 2026-12-19) the eta-only second-order pass of the conditional-mode search, for the
-`one_compartment_linear` and analytical `mammillary_linear` kernels, are built. The rest of the
-design below is what is left; each part of it keeps the record's refusal.
+log-space carrier, and the rerun of the value pass, the joint second-order pass, (since the second
+slice, 2026-12-19) the eta-only second-order pass of the conditional-mode search and (since the
+third, 2026-12-20) the joint pass through third and fourth order, for the `one_compartment_linear`
+and analytical `mammillary_linear` kernels, are built. The rest of the design below is what is
+left; each part of it keeps the record's refusal.
 
 ## What is built
 
@@ -43,23 +44,39 @@ design below is what is left; each part of it keeps the record's refusal.
     or likelihood that reads the state.
   - **A true zero stays a refusal.** A prediction that is truly zero (before a dose reaches the
     compartment) is zero on the log-space carrier too, and the record is refused as before.
-- **What refuses by name.** The fourth-order joint pass (the Laplace log-determinant's
-  `theta`-sensitivity and the two-stage stage's spread term) does not take the rerun. Where the
-  log-space carrier shows the failing record's prediction to be positive below `f64`'s range, it
-  refuses the record naming issue #357 and the prediction's binary units. Its rerun needs the
-  higher-order pass over `Scaled<HigherOrderDual>` and every record term to fourth order in binary
-  units (a custom likelihood's expression over that carrier, `log_normal`'s and the censored
-  terms' fourth-order derivatives); the second slice did not build it. Every other kernel (transit absorption, Michaelis-Menten,
-  zero-order elimination, the matrix-exponential backends, `generic_ode`) and every structured
-  loop refuses the record exactly as before: nothing that worked changes.
+- **The joint pass through third and fourth order (third slice).**
+  - **What it serves.** `conditional_nll_joint_higher_order_derivatives` (the Laplace
+    log-determinant's `theta`-sensitivity, the two-stage stage's spread term) and its third-order
+    sibling take the same rerun (`log_space::higher_order_rerun`).
+  - **The kernel pass.** It runs over `Scaled<HigherOrderDual>`. Each kernel's joint pass is one
+    generic function (`one_compartment_joint_through_order`, `mammillary_joint_through_order`) that
+    takes its seeded values into a carrier by a declared lift: the identity in production, which
+    moves the same values, and `Scaled::from_plain` in the rerun.
+  - **The record terms.** Each is scored by the record functions the plain pass uses, made generic
+    over the carrier (`record_nll_dual`, `custom_likelihood::evaluate_custom_nll_dual`), so every
+    term reaches fourth order in the prediction's binary units: a custom likelihood's expression,
+    and `log_normal`'s observed and censored terms. `log` is exact on the carrier. The guard on a
+    log-normal prediction reads its logarithm only where its `f64` value refuses it, so a plain
+    carrier is refused exactly where it was.
+  - **Not covered.** The factored joint pass (#434, a declared realization) does not take the
+    rerun and refuses such a record as before.
+- **What still refuses.** Every other kernel (transit absorption, Michaelis-Menten, zero-order
+  elimination, the matrix-exponential backends, `generic_ode`) and every structured loop refuses the
+  record exactly as before: nothing that worked changes.
 - **Tests.**
   - `crates/mantra-engine/tests/record_terms_in_binary_units.rs` holds the value and joint passes
     at a rate of `1e-400` to the closed form in `ln lambda` (Poisson, negative binomial,
     log-normal; one-compartment), and the analytical two-compartment kernel to its closed form.
   - The same file holds the conditional-mode search's pass at that rate to the same closed form
     with the prior added (Poisson, negative binomial, log-normal; and the analytical
-    two-compartment kernel against its joint pass), checks that a subject inside the range takes
-    the plain pass, and that the fourth-order pass refuses by name.
+    two-compartment kernel against its joint pass), and checks that a subject inside the range takes
+    the plain pass.
+  - It also holds the fourth-order pass at a rate of `1e-400` to the closed form's value and every
+    derivative through fourth order (Poisson, negative binomial, log-normal). There `z` is about
+    920, so the pass's own cancellation of about `z^3` leaves the fourth order about seven digits.
+    The third-order pass agrees with the fourth through third order, and the analytical
+    two-compartment kernel's fourth-order pass agrees with its joint pass, and with the central
+    difference of the joint pass's eta Hessian at third order.
   - `mantra_model::scaled`'s own tests check the carrier's arithmetic, including bit identity
     within the margin.
   - `validation/saem/README.md` section 7 is the evidence on the Poisson fixture. Every failure
@@ -161,8 +178,8 @@ thread-invariant.
 generic kernels take it unchanged. What does not come for free:
 
 - **Each pass's entry point.** The value pass, first order, the joint second order
-  (`SecondOrderJoint`), the fourth order (`ConditionalJoint`), the adjoint and the lane passes
-  each instantiate a concrete carrier. Each needs a `Scaled` instantiation and the rerun
+  (`SecondOrderJoint`), the fourth order (`ConditionalJoint`, built in the third slice), the adjoint
+  and the lane passes each instantiate a concrete carrier. Each needs a `Scaled` instantiation and the rerun
   dispatch. A lane group with an underflowing lane falls back to the per-subject function, as a
   short group already does.
 - **Lane carriers** need a per-lane exponent: `Scaled<HigherOrderDual<F64x<L>>>`, `Scaled<SecondOrderFixed<N, F64x<L>>>`.
