@@ -24,4 +24,27 @@ The criteria were stated in the script before the first run (`CRITERIA`). Run th
 clean tree with `just on-demand qsp-sbi`, which takes about two minutes.
 
 <!-- generated:qsp-sbi:begin -->
+Recorded at `de174fbf9b`, MANTRA under `--generic-ode-rtol 1e-10 --generic-ode-atol 1e-12`. SBC: 200 replicates of 100 particles under tolerances 8, 4, 2, 1, final effective sample sizes from 88 (median 99), 42 s in all.
+
+| check | measured | criterion | holds |
+|---|---|---|---|
+| closed form against scipy | 5.0e-13 | at most 1e-08 | yes |
+| SBC, KON | chi-square p 0.684, KS p 0.659 | both at least 0.005 | yes |
+| SBC, KOFF | chi-square p 0.911, KS p 0.820 | both at least 0.005 | yes |
+| grid, KON | worst level 1.55 standard errors | at most 4 | yes |
+| grid, KOFF | worst level 1.44 standard errors | at most 4 | yes |
+
+![Simulation-based calibration](assets/sbc.svg)
+
+![The ABC posterior against the grid](assets/grid.svg)
+
+The surrogate screen on 2000 candidates (pilot 200, hold-out 300), against the plain cohort of the same candidates:
+
+| z | simulations | hold-out false rejects, 99% interval | realized past the hold-out | inside the interval | unscreened rows identical |
+|---:|---:|---|---|---|---|
+| 0 | 1185 of 2000 | 0.029 [0.005, 0.087] | 0.017 (12 of 693) | yes | yes |
+| 1 | 1202 of 2000 | 0.000 [0.000, 0.037] | 0.004 (3 of 693) | yes | yes |
+| 2 | 1216 of 2000 | 0.000 [0.000, 0.037] | 0.000 (0 of 693) | yes | yes |
+
+![The screen's errors and savings](assets/surrogate.svg)
 <!-- generated:qsp-sbi:end -->

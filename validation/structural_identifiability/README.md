@@ -27,18 +27,18 @@ Every case must meet five conditions:
 Run it on a clean tree with `just on-demand structural-identifiability` (about half a minute, most of it the oracle's TMDD case).
 
 <!-- generated:structural-identifiability:begin -->
-Recorded at a working tree based at `23c6bd3d21` with uncommitted changes to the code; the oracle: SymPy Lie derivatives of the output at the start, differentiated in the unknowns, rank over the rationals at 2 random rational points.
+Recorded at `de174fbf9b`; the oracle: SymPy Lie derivatives of the output at the start, differentiated in the unknowns, rank over the rationals at 2 random rational points.
 
 | case | input | rank | locally identifiable | oracle agrees | literature agrees | error bound | MANTRA s | oracle s |
 |---|---|---:|---|---|---|---:|---:|---:|
-| `oral` | bolus | 3 of 3 | KA, CL, V | yes | yes | 0.0e+00 | 0.01 | 0.05 |
-| `oral_bioavailability` | bolus | 3 of 4 | KA | yes | yes | 3.6e-48 | 0.01 | 0.07 |
-| `two_compartment` | bolus | 4 of 4 | K10, K12, K21, V | yes | yes | 0.0e+00 | 0.01 | 0.14 |
-| `bellman_astrom_bolus` | bolus | 3 of 4 | none | yes | yes | 1.3e-49 | 0.01 | 0.17 |
-| `bellman_astrom_infusion` | infusion | 3 of 4 | none | yes | yes | 1.3e-49 | 0.01 | 0.09 |
-| `michaelis_menten` | bolus | 3 of 3 | VM, KM, V | yes | yes | 0.0e+00 | 0.01 | 0.04 |
+| `oral` | bolus | 3 of 3 | KA, CL, V | yes | yes | 0.0e+00 | 0.06 | 0.04 |
+| `oral_bioavailability` | bolus | 3 of 4 | KA | yes | yes | 3.6e-48 | 0.01 | 0.08 |
+| `two_compartment` | bolus | 4 of 4 | K10, K12, K21, V | yes | yes | 0.0e+00 | 0.01 | 0.19 |
+| `bellman_astrom_bolus` | bolus | 3 of 4 | none | yes | yes | 1.3e-49 | 0.01 | 0.25 |
+| `bellman_astrom_infusion` | infusion | 3 of 4 | none | yes | yes | 1.3e-49 | 0.01 | 0.15 |
+| `michaelis_menten` | bolus | 3 of 3 | VM, KM, V | yes | yes | 0.0e+00 | 0.01 | 0.05 |
 | `unknown_initial_state` | none | 2 of 2 | K, A | yes | yes | 0.0e+00 | 0.01 | 0.01 |
-| `tmdd` | bolus | 6 of 6 | KEL, KON, KOFF, KINT, KDEG, V | yes | n/a | 0.0e+00 | 0.01 | 601.11 |
+| `tmdd` | bolus | 6 of 6 | KEL, KON, KOFF, KINT, KDEG, V | yes | n/a | 0.0e+00 | 0.01 | 22.43 |
 
 "Oracle agrees" means the oracle reached MANTRA's final rank, its rank after each order equals MANTRA's profile over the same orders, and every unknown's finding is the same. The error bound is MANTRA's, zero when full column rank makes the finding certain.
 <!-- generated:structural-identifiability:end -->

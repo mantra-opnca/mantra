@@ -1,0 +1,515 @@
+{
+ "schema": "mantra.validation.structural-identifiability/v1",
+ "seed": 20261220,
+ "oracle": "SymPy Lie derivatives of the output at the start, differentiated in the unknowns, rank over the rationals at 2 random rational points",
+ "cases": [
+  {
+   "case": "oral",
+   "input": "bolus",
+   "unknowns": [
+    "KA",
+    "CL",
+    "V"
+   ],
+   "mantra_rank": 3,
+   "mantra_orders": 11,
+   "mantra_profile": [
+    0,
+    1,
+    2,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ],
+   "mantra_identifiable": {
+    "KA": true,
+    "CL": true,
+    "V": true
+   },
+   "error_probability_bound": 0.0,
+   "oracle_orders": 6,
+   "oracle_rank": 3,
+   "oracle_profile": [
+    0,
+    1,
+    2,
+    3,
+    3,
+    3
+   ],
+   "oracle_identifiable": {
+    "KA": true,
+    "CL": true,
+    "V": true
+   },
+   "expected_identifiable": {
+    "KA": true,
+    "CL": true,
+    "V": true
+   },
+   "mantra_seconds": 0.055,
+   "oracle_seconds": 0.044
+  },
+  {
+   "case": "oral_bioavailability",
+   "input": "bolus",
+   "unknowns": [
+    "KA",
+    "CL",
+    "V",
+    "F"
+   ],
+   "mantra_rank": 3,
+   "mantra_orders": 13,
+   "mantra_profile": [
+    0,
+    1,
+    2,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ],
+   "mantra_identifiable": {
+    "KA": true,
+    "CL": false,
+    "V": false,
+    "F": false
+   },
+   "error_probability_bound": 3.617360851743665e-48,
+   "oracle_orders": 7,
+   "oracle_rank": 3,
+   "oracle_profile": [
+    0,
+    1,
+    2,
+    3,
+    3,
+    3,
+    3
+   ],
+   "oracle_identifiable": {
+    "KA": true,
+    "CL": false,
+    "V": false,
+    "F": false
+   },
+   "expected_identifiable": {
+    "KA": true,
+    "CL": false,
+    "V": false,
+    "F": false
+   },
+   "mantra_seconds": 0.008,
+   "oracle_seconds": 0.078
+  },
+  {
+   "case": "two_compartment",
+   "input": "bolus",
+   "unknowns": [
+    "K10",
+    "K12",
+    "K21",
+    "V"
+   ],
+   "mantra_rank": 4,
+   "mantra_orders": 13,
+   "mantra_profile": [
+    1,
+    2,
+    3,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ],
+   "mantra_identifiable": {
+    "K10": true,
+    "K12": true,
+    "K21": true,
+    "V": true
+   },
+   "error_probability_bound": 0.0,
+   "oracle_orders": 7,
+   "oracle_rank": 4,
+   "oracle_profile": [
+    1,
+    2,
+    3,
+    4,
+    4,
+    4,
+    4
+   ],
+   "oracle_identifiable": {
+    "K10": true,
+    "K12": true,
+    "K21": true,
+    "V": true
+   },
+   "expected_identifiable": {
+    "K10": true,
+    "K12": true,
+    "K21": true,
+    "V": true
+   },
+   "mantra_seconds": 0.009,
+   "oracle_seconds": 0.193
+  },
+  {
+   "case": "bellman_astrom_bolus",
+   "input": "bolus",
+   "unknowns": [
+    "K01",
+    "K21",
+    "K12",
+    "K02"
+   ],
+   "mantra_rank": 3,
+   "mantra_orders": 13,
+   "mantra_profile": [
+    0,
+    1,
+    2,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ],
+   "mantra_identifiable": {
+    "K01": false,
+    "K21": false,
+    "K12": false,
+    "K02": false
+   },
+   "error_probability_bound": 1.3397632784235796e-49,
+   "oracle_orders": 7,
+   "oracle_rank": 3,
+   "oracle_profile": [
+    0,
+    1,
+    2,
+    3,
+    3,
+    3,
+    3
+   ],
+   "oracle_identifiable": {
+    "K01": false,
+    "K21": false,
+    "K12": false,
+    "K02": false
+   },
+   "expected_identifiable": {
+    "K01": false,
+    "K21": false,
+    "K12": false,
+    "K02": false
+   },
+   "mantra_seconds": 0.009,
+   "oracle_seconds": 0.248
+  },
+  {
+   "case": "bellman_astrom_infusion",
+   "input": "infusion",
+   "unknowns": [
+    "K01",
+    "K21",
+    "K12",
+    "K02"
+   ],
+   "mantra_rank": 3,
+   "mantra_orders": 13,
+   "mantra_profile": [
+    0,
+    0,
+    1,
+    2,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ],
+   "mantra_identifiable": {
+    "K01": false,
+    "K21": false,
+    "K12": false,
+    "K02": false
+   },
+   "error_probability_bound": 1.3397632784235796e-49,
+   "oracle_orders": 7,
+   "oracle_rank": 3,
+   "oracle_profile": [
+    0,
+    0,
+    1,
+    2,
+    3,
+    3,
+    3
+   ],
+   "oracle_identifiable": {
+    "K01": false,
+    "K21": false,
+    "K12": false,
+    "K02": false
+   },
+   "expected_identifiable": {
+    "K01": false,
+    "K21": false,
+    "K12": false,
+    "K02": false
+   },
+   "mantra_seconds": 0.009,
+   "oracle_seconds": 0.152
+  },
+  {
+   "case": "michaelis_menten",
+   "input": "bolus",
+   "unknowns": [
+    "VM",
+    "KM",
+    "V"
+   ],
+   "mantra_rank": 3,
+   "mantra_orders": 9,
+   "mantra_profile": [
+    1,
+    2,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ],
+   "mantra_identifiable": {
+    "VM": true,
+    "KM": true,
+    "V": true
+   },
+   "error_probability_bound": 0.0,
+   "oracle_orders": 5,
+   "oracle_rank": 3,
+   "oracle_profile": [
+    1,
+    2,
+    3,
+    3,
+    3
+   ],
+   "oracle_identifiable": {
+    "VM": true,
+    "KM": true,
+    "V": true
+   },
+   "expected_identifiable": {
+    "VM": true,
+    "KM": true,
+    "V": true
+   },
+   "mantra_seconds": 0.008,
+   "oracle_seconds": 0.049
+  },
+  {
+   "case": "unknown_initial_state",
+   "input": "none",
+   "unknowns": [
+    "K",
+    "A"
+   ],
+   "mantra_rank": 2,
+   "mantra_orders": 7,
+   "mantra_profile": [
+    1,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "mantra_identifiable": {
+    "K": true,
+    "A": true
+   },
+   "error_probability_bound": 0.0,
+   "oracle_orders": 4,
+   "oracle_rank": 2,
+   "oracle_profile": [
+    1,
+    2,
+    2,
+    2
+   ],
+   "oracle_identifiable": {
+    "K": true,
+    "A": true
+   },
+   "expected_identifiable": {
+    "K": true,
+    "A": true
+   },
+   "mantra_seconds": 0.007,
+   "oracle_seconds": 0.005
+  },
+  {
+   "case": "tmdd",
+   "input": "bolus",
+   "unknowns": [
+    "KEL",
+    "KON",
+    "KOFF",
+    "KINT",
+    "KDEG",
+    "V"
+   ],
+   "mantra_rank": 6,
+   "mantra_orders": 19,
+   "mantra_profile": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6
+   ],
+   "mantra_identifiable": {
+    "KEL": true,
+    "KON": true,
+    "KOFF": true,
+    "KINT": true,
+    "KDEG": true,
+    "V": true
+   },
+   "error_probability_bound": 0.0,
+   "oracle_orders": 10,
+   "oracle_rank": 6,
+   "oracle_profile": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    6,
+    6,
+    6,
+    6
+   ],
+   "oracle_identifiable": {
+    "KEL": true,
+    "KON": true,
+    "KOFF": true,
+    "KINT": true,
+    "KDEG": true,
+    "V": true
+   },
+   "expected_identifiable": null,
+   "mantra_seconds": 0.01,
+   "oracle_seconds": 22.434
+  }
+ ],
+ "holds": {
+  "oral": {
+   "oracle_reaches_final_rank": true,
+   "rank_profile_agrees": true,
+   "statuses_agree": true,
+   "literature_agrees": true,
+   "bound_below_1e-9": true
+  },
+  "oral_bioavailability": {
+   "oracle_reaches_final_rank": true,
+   "rank_profile_agrees": true,
+   "statuses_agree": true,
+   "literature_agrees": true,
+   "bound_below_1e-9": true
+  },
+  "two_compartment": {
+   "oracle_reaches_final_rank": true,
+   "rank_profile_agrees": true,
+   "statuses_agree": true,
+   "literature_agrees": true,
+   "bound_below_1e-9": true
+  },
+  "bellman_astrom_bolus": {
+   "oracle_reaches_final_rank": true,
+   "rank_profile_agrees": true,
+   "statuses_agree": true,
+   "literature_agrees": true,
+   "bound_below_1e-9": true
+  },
+  "bellman_astrom_infusion": {
+   "oracle_reaches_final_rank": true,
+   "rank_profile_agrees": true,
+   "statuses_agree": true,
+   "literature_agrees": true,
+   "bound_below_1e-9": true
+  },
+  "michaelis_menten": {
+   "oracle_reaches_final_rank": true,
+   "rank_profile_agrees": true,
+   "statuses_agree": true,
+   "literature_agrees": true,
+   "bound_below_1e-9": true
+  },
+  "unknown_initial_state": {
+   "oracle_reaches_final_rank": true,
+   "rank_profile_agrees": true,
+   "statuses_agree": true,
+   "literature_agrees": true,
+   "bound_below_1e-9": true
+  },
+  "tmdd": {
+   "oracle_reaches_final_rank": true,
+   "rank_profile_agrees": true,
+   "statuses_agree": true,
+   "literature_agrees": true,
+   "bound_below_1e-9": true
+  }
+ },
+ "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
+ "working_tree_dirty": false
+}

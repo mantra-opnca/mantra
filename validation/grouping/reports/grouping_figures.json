@@ -1,0 +1,427 @@
+{
+ "schema": "mantra.validation.grouping-figures/v1",
+ "issue": 441,
+ "inputs": {
+  "model": "fixtures/one_compartment_oral.model.json",
+  "model_sha256": "ab7ec2e111bb95a647de3333ed6d823407e40b00811280ceb1391dd2caa30a1f",
+  "events": "validation/plotting/fixtures/grouping/two_arm.events.json",
+  "events_sha256": "1b4b447d920b1f975519616d7b7cd32f6093659dffbd90a6be3b56a27059c1ff",
+  "simulation": {
+   "replicates": 50,
+   "seed": 441
+  }
+ },
+ "figures": [
+  {
+   "stem": "gof_color_arm",
+   "command": "goodness-of-fit",
+   "source": "diagnostics",
+   "arguments": [
+    "--against",
+    "ipred",
+    "--log",
+    "--color-by",
+    "ARM"
+   ],
+   "spec_sha256": "a7b633378fba9a9edd4ef21be97f53c18432132fbd5079038dfcf6c52d321b33",
+   "colour": "ARM",
+   "panels": [],
+   "notes": [
+    "line: observation = prediction (identity)",
+    "IPRED: E[Y] of the endpoint's law at the conditional mode of eta",
+    "95 observed records drawn",
+    "16 censored records drawn at their declared limit, never as an observed value",
+    "1 missing record counted, not drawn",
+    "ARM: each subject's declared time-invariant value",
+    "ARM = A: 8 censored, 48 observed drawn",
+    "ARM = B: 8 censored, 47 observed drawn; 1 missing not drawn"
+   ],
+   "panel_notes": [],
+   "renders": {
+    "light": {
+     "file": "validation/grouping/assets/gof_color_arm-light.png",
+     "sha256": "c09f104623702019e1429103d7435cb90d085d2b30668c41e331ea158ffbc48c",
+     "second_render_identical": true
+    },
+    "dark": {
+     "file": "validation/grouping/assets/gof_color_arm-dark.png",
+     "sha256": "7db29c5b8231161899b9d7ed0c694896cadc45e99e0691139fc5e93630957df3",
+     "second_render_identical": true
+    },
+    "print": {
+     "file": "validation/grouping/assets/gof_color_arm-print.png",
+     "sha256": "70e08fb31213e8e129a23864a028c214cdf2fe027d84577d85c21a9aa102144c",
+     "second_render_identical": true
+    }
+   }
+  },
+  {
+   "stem": "gof_facet_study_arm",
+   "command": "goodness-of-fit",
+   "source": "diagnostics",
+   "arguments": [
+    "--against",
+    "ipred",
+    "--log",
+    "--facet-by",
+    "STUDY,ARM"
+   ],
+   "spec_sha256": "2663b573a3b3900271f03692608a01029966fe4f631ba6d23410de4fede87870",
+   "colour": null,
+   "panels": [
+    "STUDY",
+    "ARM"
+   ],
+   "notes": [
+    "line: observation = prediction (identity)",
+    "IPRED: E[Y] of the endpoint's law at the conditional mode of eta",
+    "95 observed records drawn",
+    "16 censored records drawn at their declared limit, never as an observed value",
+    "1 missing record counted, not drawn",
+    "STUDY: each subject's declared time-invariant value",
+    "ARM: each subject's declared time-invariant value"
+   ],
+   "panel_notes": [
+    "4 censored, 24 observed drawn",
+    "4 censored, 24 observed drawn",
+    "4 censored, 24 observed drawn",
+    "4 censored, 23 observed drawn; 1 missing not drawn"
+   ],
+   "renders": {
+    "light": {
+     "file": "validation/grouping/assets/gof_facet_study_arm-light.png",
+     "sha256": "f776d7870a95bcc624e962b33ea8336192fc919240e0afdfe90a5df9f899ca76",
+     "second_render_identical": true
+    },
+    "dark": {
+     "file": "validation/grouping/assets/gof_facet_study_arm-dark.png",
+     "sha256": "a6cd70429460b36043c3f4756801bc431c07c1d190f3216abd65eb290c600030",
+     "second_render_identical": true
+    },
+    "print": {
+     "file": "validation/grouping/assets/gof_facet_study_arm-print.png",
+     "sha256": "1ebbe9e1eb95e2086117a65e6d22cde833f3760cf8d978272459545a9ad97dab",
+     "second_render_identical": true
+    }
+   }
+  },
+  {
+   "stem": "gof_color_weight",
+   "command": "goodness-of-fit",
+   "source": "diagnostics",
+   "arguments": [
+    "--against",
+    "ipred",
+    "--log",
+    "--color-by",
+    "WT",
+    "--continuous-color"
+   ],
+   "spec_sha256": "132ace5a86414ab6350502b844287cd96329a83e3b95e9b5f294220de24e9589",
+   "colour": "WT",
+   "panels": [],
+   "notes": [
+    "line: observation = prediction (identity)",
+    "IPRED: E[Y] of the endpoint's law at the conditional mode of eta",
+    "95 observed records drawn",
+    "16 censored records drawn at their declared limit, never as an observed value",
+    "1 missing record counted, not drawn",
+    "WT (kg): each subject's declared time-invariant value"
+   ],
+   "panel_notes": [],
+   "renders": {
+    "light": {
+     "file": "validation/grouping/assets/gof_color_weight-light.png",
+     "sha256": "d9d98809546f9264ae5f0e910a9e76fe9a7b3469f9a804398fb63a034c13507c",
+     "second_render_identical": true
+    }
+   }
+  },
+  {
+   "stem": "residuals_facet_dose_group",
+   "command": "residuals",
+   "source": "diagnostics",
+   "arguments": [
+    "--kind",
+    "iwres",
+    "--facet-by",
+    "dose_group"
+   ],
+   "spec_sha256": "feb1600f2806375771392dedcc660a47f0ce26a7cd73ac5a5d56de78c382126d",
+   "colour": null,
+   "panels": [
+    "dose_group"
+   ],
+   "notes": [
+    "17 records have no iwres",
+    "dose_group: each subject's distinct dose amounts, in record order"
+   ],
+   "panel_notes": [
+    "48 observed drawn; 8 censored not drawn",
+    "47 observed drawn; 8 censored, 1 missing not drawn"
+   ],
+   "renders": {
+    "light": {
+     "file": "validation/grouping/assets/residuals_facet_dose_group-light.png",
+     "sha256": "6123de394caf68e5ad95c6aba1d20263669958b2a2cd36a6a7b17f45a64b965e",
+     "second_render_identical": true
+    }
+   }
+  },
+  {
+   "stem": "histogram_facet_arm",
+   "command": "residual-histogram",
+   "source": "diagnostics",
+   "arguments": [
+    "--kind",
+    "iwres",
+    "--facet-by",
+    "ARM"
+   ],
+   "spec_sha256": "3248d63cd9d7251614ee093ee96d19e7cb6984b5770a6cff0a6be8d216fb09af",
+   "colour": null,
+   "panels": [
+    "ARM"
+   ],
+   "notes": [
+    "observed records only; censored, aggregate and excluded records are not in the distribution",
+    "ARM: each subject's declared time-invariant value"
+   ],
+   "panel_notes": [
+    "56 records in the group",
+    "56 records in the group"
+   ],
+   "renders": {
+    "light": {
+     "file": "validation/grouping/assets/histogram_facet_arm-light.png",
+     "sha256": "e7167efdd3b301a1787fc08a6d3086f669971aabfa95cf865965761fc1eb1696",
+     "second_render_identical": true
+    }
+   }
+  },
+  {
+   "stem": "qq_color_arm",
+   "command": "residual-qq",
+   "source": "diagnostics",
+   "arguments": [
+    "--kind",
+    "iwres",
+    "--color-by",
+    "ARM"
+   ],
+   "spec_sha256": "9f9edbfe156774858790f73adbaadba7e300b906f02536da94a64963eaec5805",
+   "colour": "ARM",
+   "panels": [],
+   "notes": [
+    "ARM = A: 56 records in the group",
+    "ARM = B: 56 records in the group",
+    "observed records only",
+    "ARM: each subject's declared time-invariant value"
+   ],
+   "panel_notes": [],
+   "renders": {
+    "light": {
+     "file": "validation/grouping/assets/qq_color_arm-light.png",
+     "sha256": "1a3ff5b499290eebe573050745ca82d8d5b8459f0104a39a8e93f923a68dd40d",
+     "second_render_identical": true
+    }
+   }
+  },
+  {
+   "stem": "observations_color_study",
+   "command": "observations",
+   "source": "events",
+   "arguments": [
+    "--color-by",
+    "STUDY"
+   ],
+   "spec_sha256": "ec615adfeebcfbc4939c8a647b4f712a41cb2ba9c0ee7c6671544d5e8ee88459",
+   "colour": "STUDY",
+   "panels": [],
+   "notes": [
+    "1 missing observation records are not drawn",
+    "STUDY: each subject's declared time-invariant value",
+    "STUDY = S1: 8 censored, 48 observed drawn",
+    "STUDY = S2: 8 censored, 47 observed drawn"
+   ],
+   "panel_notes": [],
+   "renders": {
+    "light": {
+     "file": "validation/grouping/assets/observations_color_study-light.png",
+     "sha256": "0fb91ad6dc88a573bb628bf784030b8d48c31c5e00e54ca3a4217af7546a9e01",
+     "second_render_identical": true
+    }
+   }
+  },
+  {
+   "stem": "random_effects_facet_arm",
+   "command": "random-effects",
+   "source": "diagnostics",
+   "arguments": [
+    "--facet-by",
+    "ARM"
+   ],
+   "spec_sha256": "b9e07d27dcbd462313d1920af087d0da4fcf29d76945edc4545296b051f02295",
+   "colour": null,
+   "panels": [
+    "effect",
+    "ARM"
+   ],
+   "notes": [
+    "ARM = A: 24 estimates in the group",
+    "ARM = B: 24 estimates in the group",
+    "ARM: each subject's declared time-invariant value",
+    "shrinkage and the SHASH diagnostic are the report's, over every subject: no group's panel states them"
+   ],
+   "panel_notes": [
+    "n = 8",
+    "n = 8",
+    "n = 8",
+    "n = 8",
+    "n = 8",
+    "n = 8"
+   ],
+   "renders": {
+    "light": {
+     "file": "validation/grouping/assets/random_effects_facet_arm-light.png",
+     "sha256": "de26f3e4bcaa872fe76a237789967050dbd87f536ad0c1cf03003035738449e3",
+     "second_render_identical": true
+    }
+   }
+  },
+  {
+   "stem": "random_effects_weight_by_arm",
+   "command": "random-effects",
+   "source": "diagnostics",
+   "arguments": [
+    "--view",
+    "covariate",
+    "--covariate",
+    "WT",
+    "--events",
+    "validation/plotting/fixtures/grouping/two_arm.events.json",
+    "--color-by",
+    "ARM"
+   ],
+   "spec_sha256": "301672b706e075554f7478ec0021dd222cb6725f1756f69f9be8189f5a3a8fb7",
+   "colour": "ARM",
+   "panels": [
+    "effect"
+   ],
+   "notes": [
+    "ETA_CL, SHASH diagnostic: Gaussian consistent (no significant latent skewness or tail departure)",
+    "ETA_V, SHASH diagnostic: Gaussian consistent (no significant latent skewness or tail departure)",
+    "ETA_KA, SHASH diagnostic: Gaussian consistent (no significant latent skewness or tail departure)",
+    "ARM: each subject's declared time-invariant value",
+    "ARM = A: 24 observed drawn",
+    "ARM = B: 24 observed drawn"
+   ],
+   "panel_notes": [
+    "n = 16; SD shrinkage 0%; SHASH score p = 0.219",
+    "n = 16; SD shrinkage 28%; SHASH score p = 0.600",
+    "n = 16; SD shrinkage 37%; SHASH score p = 0.929"
+   ],
+   "renders": {
+    "light": {
+     "file": "validation/grouping/assets/random_effects_weight_by_arm-light.png",
+     "sha256": "83bf115e7ecb15bbdd8755a675615f556c8306d363ea43e8876b12caa2739be7",
+     "second_render_identical": true
+    }
+   }
+  },
+  {
+   "stem": "simulation_color_arm",
+   "command": "simulation",
+   "source": "simulation",
+   "arguments": [
+    "--color-by",
+    "ARM"
+   ],
+   "spec_sha256": "827ebcf3208c0ae777fdf2de8b5105df1b776fa30f5cdb9f2795edb370778bea",
+   "colour": "ARM",
+   "panels": [],
+   "notes": [
+    "select a subject and a replicate to draw the prediction",
+    "50 records have no simulated value to draw",
+    "ARM: each subject's declared time-invariant value",
+    "ARM = A: 301 censored, 2499 observed drawn",
+    "ARM = B: 319 censored, 2431 observed drawn"
+   ],
+   "panel_notes": [],
+   "renders": {
+    "light": {
+     "file": "validation/grouping/assets/simulation_color_arm-light.png",
+     "sha256": "e9be291a2ea432dda626b0aba3225b4520a8bf074fbfd2ea378aa505db6f18a9",
+     "second_render_identical": true
+    }
+   }
+  },
+  {
+   "stem": "trajectories_color_dose_group",
+   "command": "trajectories",
+   "source": "simulation",
+   "arguments": [
+    "--color-by",
+    "dose_group",
+    "--limit",
+    "16"
+   ],
+   "spec_sha256": "b5f724303422284aa293312a919cd6ae109830197b1dcc858affd2e3996581c7",
+   "colour": "dose_group",
+   "panels": [],
+   "notes": [
+    "16 of 800 subject-replicate trajectories drawn (the first in replicate order)",
+    "dose_group: each subject's distinct dose amounts, in record order",
+    "dose_group = 100 mg: 56 simulated drawn",
+    "dose_group = 200 mg: 56 simulated drawn"
+   ],
+   "panel_notes": [],
+   "renders": {
+    "light": {
+     "file": "validation/grouping/assets/trajectories_color_dose_group-light.png",
+     "sha256": "ae44ab69699a544879accbd46a91c159458bafd996b1a64b796519d15a25e372",
+     "second_render_identical": true
+    }
+   }
+  },
+  {
+   "stem": "envelope_color_arm",
+   "command": "envelope",
+   "source": "simulation",
+   "arguments": [
+    "--color-by",
+    "ARM"
+   ],
+   "spec_sha256": "04be7ca6859584c9226aa098709737223b7fecdab4d6c50c72f32d946543702c",
+   "colour": "ARM",
+   "panels": [],
+   "notes": [
+    "ARM = A: 2800 records in the group",
+    "ARM = B: 2800 records in the group",
+    "ARM = B: 50 records have no simulated value and are in no quantile",
+    "ARM: each subject's declared time-invariant value"
+   ],
+   "panel_notes": [],
+   "renders": {
+    "light": {
+     "file": "validation/grouping/assets/envelope_color_arm-light.png",
+     "sha256": "6e5ed2a79fafc0d96d31759098c9a6be7814404221484a8a14005d254e55696f",
+     "second_render_identical": true
+    },
+    "dark": {
+     "file": "validation/grouping/assets/envelope_color_arm-dark.png",
+     "sha256": "505cefba10e89308aa19ef9f14145b90239b8a57bf8d45541db55e9e4461a435",
+     "second_render_identical": true
+    },
+    "print": {
+     "file": "validation/grouping/assets/envelope_color_arm-print.png",
+     "sha256": "ad2ef84d517d5c86fe01b6b7dcf15ff7a54651480691b3da0cae95c8e1a4938e",
+     "second_render_identical": true
+    }
+   }
+  }
+ ],
+ "all_second_renders_identical": true,
+ "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
+ "working_tree_dirty": false
+}

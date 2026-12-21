@@ -1,7 +1,7 @@
 # Population searches: gage, cma-es and multistart (issue #306)
 
 <!-- provenance:start -->
-The study was computed at `958dbb4611` (`full` tier).
+The study was computed at `de174fbf9b` (`full` tier).
 <!-- provenance:end -->
 
 `gage` (a real-coded genetic algorithm with the owner's population-management operators) and
@@ -35,11 +35,11 @@ unweighted means, no step-size update, a hypermutation exponent of `d`, and a re
 that never fires.
 
 <!-- oracle:start -->
-The NumPy oracle re-derived every recorded update of 9 searches (13397 candidates): 49306 checks, 0 failed. Computed at `958dbb4611`.
+The NumPy oracle re-derived every recorded update of 13 searches (18197 candidates): 85734 checks, 0 failed. Computed at `de174fbf9b`.
 
 | Check | Count |
 |---|---:|
-| `archive` | 13054 |
+| `archive` | 17823 |
 | `cma_carry` | 419 |
 | `cma_clipped` | 1 |
 | `cma_constants` | 4264 |
@@ -48,6 +48,20 @@ The NumPy oracle re-derived every recorded update of 9 searches (13397 candidate
 | `cma_refusal` | 428 |
 | `cma_sampling` | 3644 |
 | `cma_update` | 2544 |
+| `ess_box` | 4800 |
+| `ess_child` | 7332 |
+| `ess_initial` | 30 |
+| `ess_iterations` | 279 |
+| `ess_pairs` | 3666 |
+| `ess_progress` | 12 |
+| `ess_prune_generations` | 32 |
+| `ess_refset` | 1396 |
+| `ess_replacement` | 265 |
+| `ess_sequence` | 279 |
+| `ess_stagnation_generations` | 89 |
+| `ess_value` | 9569 |
+| `ess_walk` | 3416 |
+| `ess_walk_improvements` | 494 |
 | `gage_archive` | 318 |
 | `gage_breeding` | 15086 |
 | `gage_diversity` | 1500 |
@@ -73,6 +87,9 @@ The NumPy oracle re-derived every recorded update of 9 searches (13397 candidate
 | `cma_p_sigma` | 7.37e-16 |
 | `cma_sampling_over_tolerance` | 0.0114 |
 | `cma_sigma` | 2.30e-16 |
+| `ess_child` | 0 |
+| `ess_go_beyond` | 0 |
+| `ess_value` | 3.98e-16 |
 | `gage_archive_reinsertion` | 0 |
 | `gage_centroid` | 2.95e-15 |
 | `gage_diversity_weights` | 5.94e-16 |
@@ -140,9 +157,9 @@ The same searches with no polish: the result is the search's best candidate, and
 <!-- threads:start -->
 | Search (S3: 120 candidates, unpolished; multistart: 5 starts, each fitted) | Threads | Result and archive bitwise equal | SHA-256 (prefix) |
 |---|---|---|---|
-| `cma-es` | 1 vs 4 | yes | `dd1273edde7ec3b7` |
-| `gage` | 1 vs 4 | yes | `c290c013e8e77135` |
-| `multistart` | 1 vs 4 | yes | `ef0d0aec3aad5a69` |
+| `cma-es` | 1 vs 4 | yes | `d46ac544631c0c18` |
+| `gage` | 1 vs 4 | yes | `49f665ea19e45a62` |
+| `multistart` | 1 vs 4 | yes | `e8e7abc008d1024c` |
 <!-- threads:end -->
 
 ## Visual pilot

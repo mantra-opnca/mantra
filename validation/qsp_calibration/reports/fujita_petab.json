@@ -119,7 +119,7 @@
       "scaling_pEGFR_tot": -0.757516321274361,
       "scaling_pS6_tot": 0.0314550125480425
     },
-    "seconds": 134.3
+    "seconds": 16.3
   },
   "multistart": {
     "starts": 50,
@@ -275,7 +275,7 @@
       "scaling_pEGFR_tot": -0.7086950371319978,
       "scaling_pS6_tot": 1.4182323653710471
     },
-    "seconds": 397.7
+    "seconds": 47.0
   },
   "local_multistart": {
     "starts": 50,
@@ -434,8 +434,8 @@
       "scaling_pEGFR_tot": -0.9727312750039822,
       "scaling_pS6_tot": 1.5984554807265838
     },
-    "seconds": 204.6
+    "seconds": 23.7
   },
-  "head": "d213909341494c9a3e2757fad19823fba7df319b",
+  "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
   "working_tree_dirty": false
 }

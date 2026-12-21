@@ -85,15 +85,15 @@ written once and committed as inputs:
 <!-- summary:start -->
 |  |  |
 |---|---|
-| Cases identical | 227 / 227 |
-| CLI subcommands covered (all but `schema`) | 188 / 188 |
+| Cases identical | 264 / 264 |
+| CLI subcommands covered (all but `schema`) | 216 / 216 |
 | Run bundles compared | 21 |
-| Cases with keys masked | `document-new`, `document-open`, `document-set`, `document-set-string`, `document-unset`, `document-choose`, `document-insert`, `document-remove`, `document-move`, `document-import`, `document-apply`, `document-status`, `document-export`, `document-migrate`, `model-new`, `model-apply`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-structural`, `model-set-correlation`, `model-set-residual-error`, `model-add-covariate-effect`, `model-add-covariate-term`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-add-hidden-chain`, `model-remove-hidden-chain`, `model-add-model-event`, `model-remove-model-event`, `model-add-model-event-register`, `model-remove-model-event-register`, `model-add-trajectory`, `model-relate`, `model-remove-relation`, `model-add-mixture`, `model-add-network`, `model-remove-mixture`, `model-remove-endpoint`, `model-set-dose-value`, `model-add-output`, `model-remove-output`, `model-add-input`, `model-remove-input`, `model-set-block-structure`, `model-set-imputation`, `model-set-level`, `model-add-occasion-effect`, `model-rename`, `postre-bank`, `frem-construct`, `design-sampling`, `benchmark-fit`, `propose-effect-folds`, `fit (first-order recovery)`, `fit-pipeline`, `fit (iterative two-stage)`, `fit-pipeline (iterative two-stage)`, `plot frames`, `plot render html`, `plot render` |
+| Cases with keys masked | `document-new`, `document-open`, `document-set`, `document-set-string`, `document-unset`, `document-choose`, `document-insert`, `document-remove`, `document-move`, `document-import`, `document-apply`, `document-status`, `document-export`, `document-migrate`, `model-new`, `model-apply`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-structural`, `model-set-correlation`, `model-set-residual-error`, `model-add-covariate-effect`, `model-add-covariate-term`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-add-hidden-chain`, `model-remove-hidden-chain`, `model-add-reaction`, `model-remove-reaction`, `model-derive-derivatives`, `model-add-model-event`, `model-remove-model-event`, `model-add-model-event-register`, `model-remove-model-event-register`, `model-add-trajectory`, `model-relate`, `model-remove-relation`, `model-add-mixture`, `model-add-network`, `model-remove-mixture`, `model-remove-endpoint`, `model-set-dose-value`, `model-add-output`, `model-remove-output`, `model-add-input`, `model-remove-input`, `model-set-block-structure`, `model-set-imputation`, `model-set-level`, `model-add-occasion-effect`, `model-rename`, `postre-bank`, `model-add-assignment`, `model-remove-assignment`, `frem-construct`, `design-sampling`, `benchmark-fit`, `propose-effect-folds`, `fit (first-order recovery)`, `fit-pipeline`, `fit (iterative two-stage)`, `fit-pipeline (iterative two-stage)`, `plot frames`, `plot render html`, `plot render` |
 | `mantra` CLI version | 0.1.0 |
 | R package version | 0.1.0 |
 | R | R version 4.6.1 (2026-06-24) |
-| MANTRA revision | `c818841b75ecdbe74d950c3f8db7223bd192b6fa` |
-| `bindings/r` revision | `9fc1ee6ffb48b72654f1224da745926d621e4896` |
+| MANTRA revision | `de174fbf9b14aa9bac4dbb221ec42912a2ceb276` |
+| `bindings/r` revision | `8d5a0d6ac9b342a58949844e09e9a6230a47c6a6` |
 <!-- summary:end -->
 
 ![R/CLI parity matrix](assets/r-cli-parity.svg)
@@ -153,6 +153,9 @@ written once and committed as inputs:
 | model-add-endpoint | `model add-endpoint` | identical | 1 / 1 identical | — | `model`, `next`, `output`, `repair` |
 | model-add-hidden-chain | `model add-hidden-chain` | identical | 1 / 1 identical | — | `model`, `next`, `output`, `repair` |
 | model-remove-hidden-chain | `model remove-hidden-chain` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-add-reaction | `model add-reaction` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-remove-reaction | `model remove-reaction` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-derive-derivatives | `model derive-derivatives` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-add-model-event | `model add-model-event` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-remove-model-event | `model remove-model-event` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
 | model-add-model-event-register | `model add-model-event-register` | identical | 1 / 1 identical | — | `model`, `next`, `output`, `repair` |
@@ -218,12 +221,33 @@ written once and committed as inputs:
 | aggregate-evaluate | `aggregate evaluate` | identical | — | — | — |
 | aggregate-fit | `aggregate fit` | identical | — | — | — |
 | aggregate-simulate | `aggregate simulate` | identical | — | — | — |
+| qsp-compile | `qsp compile` | identical | 1 / 1 identical | — | — |
+| exchange-sbml-import | `exchange sbml-import` | identical | 2 / 2 identical | — | — |
+| exchange-sbml-export | `exchange sbml-export` | identical | 2 / 2 identical | — | — |
+| qsp-simulate | `qsp simulate` | identical | — | — | — |
+| qsp-fit | `qsp fit` | identical | — | — | — |
+| qsp-simulate-fit | `qsp simulate` | identical | — | — | — |
+| plot qsp-fit | `plot qsp-fit` | identical | — | — | — |
+| qsp-profile | `qsp profile` | identical | — | — | — |
+| qsp-cohort | `qsp cohort` | identical | 1 / 1 identical | — | — |
+| qsp-vpop | `qsp vpop` | identical | — | — | — |
+| qsp-sensitivity | `qsp sensitivity` | identical | 1 / 1 identical | — | — |
+| qsp-surrogate-cohort | `qsp surrogate-cohort` | identical | 1 / 1 identical | — | — |
+| qsp-abc | `qsp abc` | identical | — | — | — |
+| structural-identifiability | `structural-identifiability` | identical | — | — | — |
+| model-add-assignment | `model add-assignment` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| model-remove-assignment | `model remove-assignment` | identical | 1 / 1 identical | — | `model`, `next`, `output` |
+| exchange-petab-import | `exchange petab-import` | identical | 4 / 4 identical | — | — |
+| exchange-omex-export | `exchange omex-export` | identical | 2 / 2 identical | — | — |
+| reduce-trace | `reduce trace` | identical | — | — | — |
+| reduce-limit | `reduce limit` | identical | 1 / 1 identical | — | — |
 | postre-refit | `postre refit` | identical | — | — | — |
 | frem-construct | `frem construct` | identical | 1 / 1 identical | — | `package` |
 | frem-report | `frem report` | identical | — | — | — |
 | prior-check | `prior check` | identical | — | — | — |
 | prior-predictive | `prior predictive` | identical | — | — | — |
 | prior-from-fit | `prior from-fit` | identical | — | — | — |
+| prior-policy | `prior policy` | identical | 1 / 1 identical | — | — |
 | fit (population prior) | `fit` | identical | — | 10 / 10 files; manifest identical; verifies: yes | — |
 | frem-simulate | `frem simulate` | identical | — | — | — |
 | frem-predict | `frem predict` | identical | — | — | — |
@@ -236,6 +260,7 @@ written once and committed as inputs:
 | explore | `explore` | identical | — | 6 / 6 files; manifest identical; verifies: yes | — |
 | explore-sensitivity | `explore-sensitivity` | identical | — | — | — |
 | evaluate-population (single-level) | `evaluate-population` | identical | — | — | — |
+| evaluate-point | `evaluate-point` | identical | — | — | — |
 | evaluate-population (occasion) | `evaluate-population` | identical | — | — | — |
 | evaluate-population (group) | `evaluate-population` | identical | — | — | — |
 | evaluate-population (generic_ode solver flags) | `evaluate-population` | identical | — | — | — |
@@ -247,6 +272,7 @@ written once and committed as inputs:
 | classify | `classify` | identical | — | 4 / 4 files; manifest identical; verifies: yes | — |
 | geometry | `geometry` | identical | — | — | — |
 | laplace-adequacy | `laplace-adequacy` | identical | — | — | — |
+| laplace-adequacy (information) | `laplace-adequacy` | identical | — | — | — |
 | identifiability (pre-fit design) | `identifiability` | identical | — | — | — |
 | identifiability (post-fit) | `identifiability` | identical | — | — | — |
 | benchmark-fit | `benchmark-fit` | identical | — | — | `finish_seconds`, `fit_seconds`, `max`, `median`, `median_attempt_seconds`, `min`, `parallel_efficiency`, `preparation_seconds`, `q1`, `q3`, `seconds`, `setup_seconds`, `speedup_vs_one_thread` |
@@ -280,6 +306,7 @@ written once and committed as inputs:
 | plot timeline | `plot timeline` | identical | — | — | — |
 | plot observations | `plot observations` | identical | — | — | — |
 | plot residuals | `plot residuals` | identical | — | — | — |
+| plot goodness-of-fit | `plot goodness-of-fit` | identical | — | — | — |
 | plot shrinkage | `plot shrinkage` | identical | — | — | — |
 | plot random-effects | `plot random-effects` | identical | — | — | — |
 | plot comparison | `plot comparison` | identical | — | — | — |
@@ -310,6 +337,12 @@ written once and committed as inputs:
 | plot vpc | `plot vpc` | identical | — | — | — |
 | vpc | `vpc` | identical | — | — | — |
 | vpc categorical | `vpc` | identical | — | — | — |
+| vpc state occupancy | `vpc` | identical | — | — | — |
+| vpc mixture reference | `vpc` | identical | — | — | — |
+| score | `score` | identical | — | — | — |
+| score simulation | `score` | identical | — | — | — |
+| metrics composite | `metrics` | identical | — | — | — |
+| vpc composite score | `vpc` | identical | — | — | — |
 | nca-check | `nca-check` | identical | — | — | — |
 | plot nca-check | `plot nca-check` | identical | — | — | — |
 | plot render | `plot render` | identical | 1 / 1 identical | — | `output` |
@@ -318,6 +351,7 @@ written once and committed as inputs:
 | plot theme | `plot theme` | identical | — | — | — |
 | project ls | `project ls` | identical | — | — | — |
 | project show | `project show` | identical | — | — | — |
+| project artifact | `project artifact` | identical | — | — | — |
 | project verify | `project verify` | identical | — | — | — |
 | project runs | `project runs` | identical | — | — | — |
 | project show comparison | `project show` | identical | — | — | — |
@@ -328,6 +362,9 @@ written once and committed as inputs:
 | job list | `job list` | identical | — | — | — |
 | job status | `job status` | identical | — | — | — |
 | optimizers | `optimizers` | identical | — | — | — |
+| commands | `commands` | identical | — | — | — |
+| references | `references` | identical | — | — | — |
+| references json | `references` | identical | — | — | — |
 <!-- cases:end -->
 
 ## Reproducing

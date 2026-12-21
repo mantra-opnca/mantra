@@ -23,7 +23,7 @@ model, as SBML has no observation model.
 ## Result
 
 <!-- generated:sbml-test-suite:begin -->
-Recorded at `3ec5e42cc1` on SBML Test Suite release 3.5.0 (`523bed258b38`, fetched and checked, never committed): 1823 semantic cases, 1789 of them time courses.
+Recorded at `de174fbf9b` on SBML Test Suite release 3.5.0 (`523bed258b38`, fetched and checked, never committed): 1823 semantic cases, 1789 of them time courses.
 
 | outcome | cases |
 |---|---:|
@@ -140,6 +140,10 @@ By the suite's test tags:
 | `comp:ExtentConversionFactor` | 13 | 0 | 13 | 0 |
 | `comp:SubmodelOutput` | 83 | 0 | 83 | 0 |
 | `comp:TimeConversionFactor` | 21 | 0 | 21 | 0 |
+
+One case per component tag, the lowest-numbered time course carrying it (chosen before the run, whatever its outcome): Reaction 00001 (passed), RateRule 00031 (passed), AssignmentRule 00029 (refused), InitialAssignment 00027 (passed), FunctionDefinition 00025 (passed), CSymbolTime 00851 (passed).
+
+![SBML Test Suite cases against their expected values](assets/test_suite_cases.svg)
 <!-- generated:sbml-test-suite:end -->
 
 ## What the refusals mean

@@ -40,4 +40,30 @@ fit's estimates (`--fit` writes them as the package's values and is checked by t
 ## Result
 
 <!-- generated:omex-exchange:begin -->
+Recorded at `de174fbf9b`, MANTRA's solves under `--generic-ode-rtol 1e-10 --generic-ode-atol 1e-14`; the reader on libroadrunner 2.12.0, libsedml 2.0.34, libsbml 5.22.0 and libcombine 0.2.20.
+
+| case | experiment | task | grid steps | largest relative deviation | within 1e-6 |
+|---|---|---|---:|---:|---|
+| ligand-receptor example | low | time course | 191 | 1.7e-09 | yes |
+| ligand-receptor example | high | time course | 191 | 1.6e-09 | yes |
+| ligand-receptor example | high_inhibited | time course | 191 | 1.5e-09 | yes |
+| ligand-receptor example | mid | time course | 191 | 1.6e-09 | yes |
+| binding fixture | approach | time course | 47 | 1.3e-09 | yes |
+| binding fixture | settled | steady state (newton) |  | 3.4e-16 | yes |
+| Fujita_SciSignal2010 through PEtab | condition_step_00_1 | time course | 60 | 8.5e-09 | yes |
+| Fujita_SciSignal2010 through PEtab | condition_step_00_3 | time course | 60 | 7.9e-09 | yes |
+| Fujita_SciSignal2010 through PEtab | condition_step_01_0 | time course | 60 | 6.4e-09 | yes |
+| Fujita_SciSignal2010 through PEtab | condition_step_03_0 | time course | 60 | 1.1e-08 | yes |
+| Fujita_SciSignal2010 through PEtab | condition_step_10_0 | time course | 60 | 1.6e-08 | yes |
+| Fujita_SciSignal2010 through PEtab | condition_step_30_0 | time course | 60 | 2.2e-08 | yes |
+
+Every archive opened with the SED-ML as its master file; libsedml logged no error, and the reader refused nothing.
+ 241 values were compared.
+
+Not written, each named in the archive's provenance:
+
+| case | experiment | reason |
+|---|---|---|
+| ligand-receptor example | rechallenge | a dose at 24: SED-ML Level 1 Version 5 states no dose, and a state change needs a repeated task this export does not write, so the experiment is not written |
+| binding fixture | settled | its time course from the equilibrium is not written: chaining a steady state into a time course needs a repeated task this export does not write |
 <!-- generated:omex-exchange:end -->

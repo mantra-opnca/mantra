@@ -1,0 +1,238 @@
+{
+ "schema": "mantra.validation.omex-exchange/v1",
+ "issue": 329,
+ "flags": [
+  "--generic-ode-rtol",
+  "1e-10",
+  "--generic-ode-atol",
+  "1e-14"
+ ],
+ "tolerance": {
+  "relative": 1e-06,
+  "absolute_floor": 1e-12
+ },
+ "requirements": [
+  "libroadrunner==2.12.0",
+  "python-libsedml==2.0.34",
+  "python-libsbml==5.22.0",
+  "python-libcombine==0.2.20",
+  "numpy==2.5.5"
+ ],
+ "cases": [
+  {
+   "case": "ligand-receptor example",
+   "archive_sha256": {
+    "mantra/model.json": "73323820d3ada0272b2902d4f42a210275571a3a373b27e89f5770a98dda7019",
+    "mantra/protocol.json": "05a95b1b4289431acb71002a4bd7c29abb993e429bcb8751c70ba7f23cb95058",
+    "model.xml": "03152a3a8d2ec32bf6e84920cc176845a65cce37e0de100b2a183889a5a8484c",
+    "simulation.sedml": "bf67545d8fb3b58ee04a45ca923fd811bad4f4325216ea59336aa82d2829a136"
+   },
+   "solver": {
+    "method": "bdf",
+    "backend": "integrator",
+    "kisao": "KISAO:0000288",
+    "kisao_name": "backward differentiation formula",
+    "relative_tolerance": 1e-10,
+    "absolute_tolerance": 1e-14
+   },
+   "reader": {
+    "libroadrunner": "2.12.0",
+    "libsedml": "2.0.34",
+    "libsbml": "5.22.0",
+    "libcombine": "0.2.20"
+   },
+   "sedml_level_version": [
+    1,
+    5
+   ],
+   "sedml_errors": [],
+   "master": "./simulation.sedml",
+   "reader_refusals": [],
+   "reports_missing": [],
+   "values_compared": 88,
+   "largest_deviation": 1.7157342596796118e-09,
+   "tasks": [
+    [
+     "low",
+     "time course",
+     191,
+     1.7157342596796118e-09
+    ],
+    [
+     "high",
+     "time course",
+     191,
+     1.6204205503287235e-09
+    ],
+    [
+     "high_inhibited",
+     "time course",
+     191,
+     1.53234312748846e-09
+    ],
+    [
+     "mid",
+     "time course",
+     191,
+     1.5712215058711538e-09
+    ]
+   ],
+   "not_written": {
+    "rechallenge": [
+     "a dose at 24: SED-ML Level 1 Version 5 states no dose, and a state change needs a repeated task this export does not write, so the experiment is not written"
+    ]
+   },
+   "holds": true
+  },
+  {
+   "case": "binding fixture",
+   "archive_sha256": {
+    "mantra/model.json": "cadd71c3040f39acdbe5acf2004106b54f254fe8bf70c84d465a2287d7636003",
+    "mantra/protocol.json": "3c37b22f221dca15f7855821db4fe5e1beeb28935993e34d3eb6164452e98980",
+    "model.xml": "3bdac272e3fcbeffd7f172c3970234b58588aff8fd28a12b5d090685aa87e82f",
+    "simulation.sedml": "b22e8df49735d809e6fa80d652c1524f15f829650b3ff77b8c252b00755d2f86"
+   },
+   "solver": {
+    "method": "bdf",
+    "backend": "integrator",
+    "kisao": "KISAO:0000288",
+    "kisao_name": "backward differentiation formula",
+    "relative_tolerance": 1e-10,
+    "absolute_tolerance": 1e-14
+   },
+   "reader": {
+    "libroadrunner": "2.12.0",
+    "libsedml": "2.0.34",
+    "libsbml": "5.22.0",
+    "libcombine": "0.2.20"
+   },
+   "sedml_level_version": [
+    1,
+    5
+   ],
+   "sedml_errors": [],
+   "master": "./simulation.sedml",
+   "reader_refusals": [],
+   "reports_missing": [],
+   "values_compared": 9,
+   "largest_deviation": 1.2662407283073427e-09,
+   "tasks": [
+    [
+     "approach",
+     "time course",
+     47,
+     1.2662407283073427e-09
+    ],
+    [
+     "settled",
+     "steady state (newton)",
+     null,
+     3.448073563580933e-16
+    ]
+   ],
+   "not_written": {
+    "settled": [
+     "its time course from the equilibrium is not written: chaining a steady state into a time course needs a repeated task this export does not write"
+    ]
+   },
+   "holds": true
+  },
+  {
+   "case": "Fujita_SciSignal2010 through PEtab",
+   "archive_sha256": {
+    "mantra/model.json": "58fe3eac1f8fbd77fd074c3a8967a51346690e3cc08749a8891892e85504c1e4",
+    "mantra/protocol.json": "d21641a12de5f496a8438e4f71e3185e22a1ef19ce9a5c4dfa61803b6f892be6",
+    "model.xml": "675d080429e9313b7a05688d6a50cdbbcf1a0dbd74d69e379448ebd1392a0512",
+    "simulation.sedml": "ae8df8b177ea5e8b388bb819212013f67d2d671fcc00ef16d3930277ce305eac"
+   },
+   "solver": {
+    "method": "bdf",
+    "backend": "integrator",
+    "kisao": "KISAO:0000288",
+    "kisao_name": "backward differentiation formula",
+    "relative_tolerance": 1e-10,
+    "absolute_tolerance": 1e-14
+   },
+   "reader": {
+    "libroadrunner": "2.12.0",
+    "libsedml": "2.0.34",
+    "libsbml": "5.22.0",
+    "libcombine": "0.2.20"
+   },
+   "sedml_level_version": [
+    1,
+    5
+   ],
+   "sedml_errors": [],
+   "master": "./simulation.sedml",
+   "reader_refusals": [],
+   "reports_missing": [],
+   "values_compared": 144,
+   "largest_deviation": 2.2303946459512385e-08,
+   "tasks": [
+    [
+     "condition_step_00_1",
+     "time course",
+     60,
+     8.458035800198462e-09
+    ],
+    [
+     "condition_step_00_3",
+     "time course",
+     60,
+     7.91719403677259e-09
+    ],
+    [
+     "condition_step_01_0",
+     "time course",
+     60,
+     6.366672922817955e-09
+    ],
+    [
+     "condition_step_03_0",
+     "time course",
+     60,
+     1.0856041515315575e-08
+    ],
+    [
+     "condition_step_10_0",
+     "time course",
+     60,
+     1.5945156368209648e-08
+    ],
+    [
+     "condition_step_30_0",
+     "time course",
+     60,
+     2.2303946459512385e-08
+    ]
+   ],
+   "not_written": {},
+   "holds": true,
+   "sources": [
+    {
+     "file": "problems/Fujita_SciSignal2010/v1/conditions.tsv",
+     "sha256": "8c03ee64c2b66fb62a93dfa0cf55e115bc73d260f5094d13780f1896058e8922"
+    },
+    {
+     "file": "problems/Fujita_SciSignal2010/v1/measurements.tsv",
+     "sha256": "1b954ea16f0c4dc8248337c46b5af5b9da09bda6494494805d07879a13625889"
+    },
+    {
+     "file": "problems/Fujita_SciSignal2010/v1/observables.tsv",
+     "sha256": "d0f72fc7391d5b56923f1b7d441962872b61fb812a27d0392f8f6b2520b7b06d"
+    },
+    {
+     "file": "problems/Fujita_SciSignal2010/v1/parameters.tsv",
+     "sha256": "ad8605c9dc3626b8e03fb562ff1284cab3c7fde79be42eba210c5a2db189f7f7"
+    },
+    {
+     "file": "problems/Fujita_SciSignal2010/v1/model.xml",
+     "sha256": "7c98367f2210b1d10b3e3edbb9d80153f8f010b7f222c6899b5d94bbf44cc6b8"
+    }
+   ]
+  }
+ ],
+ "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
+ "working_tree_dirty": false
+}

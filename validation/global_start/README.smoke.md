@@ -11,11 +11,11 @@ The study was computed at `22dfbfe986` (`smoke` tier).
 <!-- figure:end -->
 
 <!-- oracle:start -->
-The NumPy oracle re-derived every recorded update of 9 searches (3870 candidates): 15225 checks, 0 failed. Computed at `22dfbfe986`.
+The NumPy oracle re-derived every recorded update of 13 searches (5070 candidates): 24019 checks, 0 failed. Computed at a working tree based at `830cccc3db` with uncommitted changes to the code.
 
 | Check | Count |
 |---|---:|
-| `archive` | 3673 |
+| `archive` | 4864 |
 | `cma_carry` | 193 |
 | `cma_clipped` | 1 |
 | `cma_constants` | 1984 |
@@ -24,6 +24,20 @@ The NumPy oracle re-derived every recorded update of 9 searches (3870 candidates
 | `cma_refusal` | 200 |
 | `cma_sampling` | 1149 |
 | `cma_update` | 1176 |
+| `ess_box` | 1200 |
+| `ess_child` | 1744 |
+| `ess_initial` | 30 |
+| `ess_iterations` | 65 |
+| `ess_pairs` | 872 |
+| `ess_progress` | 12 |
+| `ess_prune_generations` | 2 |
+| `ess_refset` | 331 |
+| `ess_replacement` | 50 |
+| `ess_sequence` | 66 |
+| `ess_stagnation_generations` | 21 |
+| `ess_value` | 2391 |
+| `ess_walk` | 724 |
+| `ess_walk_improvements` | 95 |
 | `gage_archive` | 88 |
 | `gage_breeding` | 4124 |
 | `gage_diversity` | 350 |
@@ -49,6 +63,9 @@ The NumPy oracle re-derived every recorded update of 9 searches (3870 candidates
 | `cma_p_sigma` | 6.65e-16 |
 | `cma_sampling_over_tolerance` | 0.0077 |
 | `cma_sigma` | 1.90e-16 |
+| `ess_child` | 0 |
+| `ess_go_beyond` | 0 |
+| `ess_value` | 1.92e-16 |
 | `gage_archive_reinsertion` | 0 |
 | `gage_centroid` | 1.21e-15 |
 | `gage_diversity_weights` | 5.94e-16 |

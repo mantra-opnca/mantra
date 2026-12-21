@@ -310,7 +310,7 @@ The routing matrix after the children, from the census rerun on demand
 `inventory_9f979c4d.json`):
 
 <!-- routing-resolved:start -->
-Read at a working tree based at `83d8a6a10b` with uncommitted changes to the code from 844 production files (687,450 lines).
+Read at a working tree based at `830cccc3db` with uncommitted changes to the code from 919 production files (759,485 lines).
 
 | Catalog enum | Matches | Exhaustive | Accessors | Allowlisted wildcards | Unlisted wildcards | `matches!` predicates | Crates |
 |---|---:|---:|---:|---:|---:|---:|---|
@@ -323,11 +323,11 @@ Read at a working tree based at `83d8a6a10b` with uncommitted changes to the cod
 | `StagePayload` | 15 | 7 | 8 | 0 | 0 | 0 | cli, fit |
 | `StageKind` | 2 | 2 | 0 | 0 | 0 | 0 | fit |
 | `AnyFitResult` | 28 | 24 | 3 | 1 | 0 | 0 | benchmark, fit, project, screening |
-| `OptimizerKind` | 7 | 4 | 0 | 3 | 0 | 10 | fit |
+| `OptimizerKind` | 8 | 5 | 0 | 3 | 0 | 11 | fit |
 | `LatentStructure` | 17 | 17 | 0 | 0 | 0 | 1 | aggregation, benchmark, engine, fit |
-| `PredictionRecordState` | 23 | 18 | 1 | 4 | 0 | 23 | engine, information, plot, predictive-check, screening, tui |
+| `PredictionRecordState` | 23 | 18 | 1 | 4 | 0 | 22 | engine, information, plot, predictive-check, screening, tui |
 | `InformationKind` | 3 | 3 | 0 | 0 | 0 | 7 | geometry, information |
-| `MetricOperator` | 1 | 1 | 0 | 0 | 0 | 1 | fit |
+| `MetricOperator` | 2 | 2 | 0 | 0 | 0 | 1 | fit |
 | `NumericalMode` | 2 | 2 | 0 | 0 | 0 | 0 | benchmark, types |
 <!-- routing-resolved:end -->
 

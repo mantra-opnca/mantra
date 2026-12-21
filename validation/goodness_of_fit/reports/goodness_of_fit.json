@@ -1,6 +1,10 @@
 {
  "schema": "mantra.validation.goodness-of-fit/v1",
  "issue": 439,
+ "epred_simulation": {
+  "replicates": 1000,
+  "seed": 439
+ },
  "inputs": {
   "golden": {
    "kind": "run bundle (a LaplaceContinuous fit)",
@@ -28,6 +32,17 @@
     "DV_Parent"
    ]
   },
+  "binary_exposure_response": {
+   "kind": "diagnostics at the package's own (generating) parameters, not a fit",
+   "model": "examples/models/binary-logistic-exposure-response/model.json",
+   "model_sha256": "9c187d6110feea0e73ff355b6682d3409c8e70b6832ef62a267cefd2b95b135a",
+   "events": "examples/models/binary-logistic-exposure-response/events.json",
+   "events_sha256": "de15aade24da408582abc1c925100470fa54e565c83b2f04c41a07d5430b66cd",
+   "record_states": {
+    "observed": 256
+   },
+   "endpoints": []
+  },
   "viral_censored": {
    "kind": "diagnostics at the package's own (generating) parameters, not a fit",
    "model": "validation/global_start/fixtures/tcl_viral_censored.model.json",
@@ -46,7 +61,9 @@
    "input": "golden",
    "against": "pred",
    "log_axes": false,
-   "spec_sha256": "934cf18c9bce4097db6c352379be581fadcfa42195bd4b6084342091504a38d3",
+   "view": "scatter",
+   "bins": null,
+   "spec_sha256": "a3f50c236332f0b3dd940f88e714776090f708bc79b1ac8af562eb1dabcf86e0",
    "notes": [
     "line: observation = prediction (identity)",
     "PRED: E[Y] of the endpoint's law at eta = 0",
@@ -55,12 +72,12 @@
    "renders": {
     "light": {
      "file": "validation/goodness_of_fit/assets/golden_pred-light.png",
-     "sha256": "2647f7c442929ea8ae665494d050afc6d729e65c869bf56170614eb3663aaf11",
+     "sha256": "b5307697e6f1100e3685ec1391b060c688eb9364d60d60d85dd375a47e1a361d",
      "second_render_identical": true
     },
     "print": {
      "file": "validation/goodness_of_fit/assets/golden_pred-print.png",
-     "sha256": "fc695f3b2fe44c055ebd0a6b43ed167104f6bbb7a6433022345550fcbee4e11e",
+     "sha256": "e082b0f0c07816466b1325de826fcc21a7d94d027542ab9ab25fa4cdceae4df5",
      "second_render_identical": true
     }
    }
@@ -69,7 +86,9 @@
    "input": "golden",
    "against": "ipred",
    "log_axes": false,
-   "spec_sha256": "7ab2e243b56fbefa9676fa4605f55c791773cc0bbc00528436a77b02d9a4943f",
+   "view": "scatter",
+   "bins": null,
+   "spec_sha256": "cdd67d3fd8048324286e07c2a81fd101d7d4f70ccdda8454d1eb5ba6790230a8",
    "notes": [
     "line: observation = prediction (identity)",
     "IPRED: E[Y] of the endpoint's law at the conditional mode of eta",
@@ -78,12 +97,12 @@
    "renders": {
     "light": {
      "file": "validation/goodness_of_fit/assets/golden_ipred-light.png",
-     "sha256": "683a79f33ff1e7e3b6be3fad842cf1c91166e674cc2fa422852675cfbb84575c",
+     "sha256": "3ad03a59f1f09faac95f7982de2de158e0e8b15c9928c0ea8b1b24e37a5323cf",
      "second_render_identical": true
     },
     "print": {
      "file": "validation/goodness_of_fit/assets/golden_ipred-print.png",
-     "sha256": "e70095297f9bef8d2ab3bc988979cb527bf2d928e2a4674463b9f074bad81c0b",
+     "sha256": "763a8c6d2f18b78ee374883e7d0453a2569db53ccb05beff24e887e5f647b3de",
      "second_render_identical": true
     }
    }
@@ -92,7 +111,9 @@
    "input": "golden",
    "against": "cpred",
    "log_axes": false,
-   "spec_sha256": "d0693bc1dac3e2c85c8d63c8e86fff5d6647d1bcce1960f7dd5cad76e9d44809",
+   "view": "scatter",
+   "bins": null,
+   "spec_sha256": "03ee4d393ef1083155a20b0545f10c45adbfc3ce087647e44243b0a24ccf3ebb",
    "notes": [
     "line: observation = prediction (identity)",
     "CPRED: the first-order linearization of IPRED about the conditional mode, read at eta = 0 (IPRED - J eta_hat, J = dE[Y]/d eta at the mode), the quantity CWRES is centred on; not NONMEM's CPRED",
@@ -101,12 +122,38 @@
    "renders": {
     "light": {
      "file": "validation/goodness_of_fit/assets/golden_cpred-light.png",
-     "sha256": "1a121824dbf318f2ac0457c926d0bf37ca632634fbc922b5866505cc6faaa961",
+     "sha256": "1269619731168dc1c4c46c1025c2e6947d3eca9542fefbec770e86399fd1b9ca",
      "second_render_identical": true
     },
     "print": {
      "file": "validation/goodness_of_fit/assets/golden_cpred-print.png",
-     "sha256": "b27a7ef4134ca6282434bed97408995226d48e8924b8dba50c0e0ee0292eafe3",
+     "sha256": "929c95961d1b8e3694ce97f70dafac9f6ea44e94c177a6b99ec15237d44a3423",
+     "second_render_identical": true
+    }
+   }
+  },
+  {
+   "input": "golden",
+   "against": "epred",
+   "log_axes": false,
+   "view": "scatter",
+   "bins": null,
+   "spec_sha256": "79bbf4327db4e9f13cbcc48fd454ca33c798347a290d213489821ea68cbd91a0",
+   "notes": [
+    "line: observation = prediction (identity)",
+    "EPRED: the mean of the record's simulated observations over a simulation's replicates (random effects drawn from their prior, residual error drawn), a Monte Carlo estimate of the marginal E[Y]; a record any replicate did not simulate has none",
+    "EPRED over 1000 replicates",
+    "64 observed records drawn"
+   ],
+   "renders": {
+    "light": {
+     "file": "validation/goodness_of_fit/assets/golden_epred-light.png",
+     "sha256": "36f4f6a92a2693e7262d20d884ce306f5c1a1590c3c4a497439a4f57a88a51b1",
+     "second_render_identical": true
+    },
+    "print": {
+     "file": "validation/goodness_of_fit/assets/golden_epred-print.png",
+     "sha256": "e558f97a26a8a9d58d78e48ae92e9d0a9cf9c6c879b1cfdf9c60b13382c0f37f",
      "second_render_identical": true
     }
    }
@@ -115,7 +162,9 @@
    "input": "golden",
    "against": "ipred",
    "log_axes": true,
-   "spec_sha256": "2392bf16e851152a97614cff7f30d92a3c551f5fa2e9ac1459e67a73675dd946",
+   "view": "scatter",
+   "bins": null,
+   "spec_sha256": "eb43dd8ced567c10449db61d29a22e80deba3e197194e081af8c091189e0ed77",
    "notes": [
     "line: observation = prediction (identity)",
     "IPRED: E[Y] of the endpoint's law at the conditional mode of eta",
@@ -124,7 +173,7 @@
    "renders": {
     "light": {
      "file": "validation/goodness_of_fit/assets/golden_ipred_log-light.png",
-     "sha256": "c35df66ac7fa005cd7f8d94233f3b4689cddcd5ab69196ceffc95dcc42271585",
+     "sha256": "fba1dc9ca314341ec2a1cd52a8870fb92ff106dbf87968eeb4729bbda9095303",
      "second_render_identical": true
     }
    }
@@ -133,20 +182,22 @@
    "input": "parent_metabolite",
    "against": "ipred",
    "log_axes": false,
-   "spec_sha256": "4daa8ade4ec8ba84f834c6898953e1af3d9b318e7201f8bc361d519ac86a75c2",
+   "view": "scatter",
+   "bins": null,
+   "spec_sha256": "f8fbb1eb470fc659800e7c1c260c7770ae2af5abf2bc17f590e827f4018e009b",
    "notes": [
     "line: observation = prediction (identity)",
-    "one panel per endpoint, each on its own scales and in its own unit",
+    "each panel on its own scales",
     "IPRED: E[Y] of the endpoint's law at the conditional mode of eta",
     "213 observed records drawn",
-    "1 censored records counted, not drawn",
-    "1 missing records counted, not drawn",
-    "1 excluded records counted, not drawn"
+    "1 censored record drawn at its declared limit, never as an observed value",
+    "1 missing record counted, not drawn",
+    "1 excluded record counted, not drawn"
    ],
    "renders": {
     "light": {
      "file": "validation/goodness_of_fit/assets/parent_metabolite_ipred-light.png",
-     "sha256": "aff09e37368c1482641b245fcaa628b203fc3fe6ee438275abd3dc09ed3b1d93",
+     "sha256": "c169a2645fb4769da2e9f005166971cda59376b4a8568f5ce8bf0832af5986a1",
      "second_render_identical": true
     }
    }
@@ -155,20 +206,22 @@
    "input": "parent_metabolite",
    "against": "cpred",
    "log_axes": false,
-   "spec_sha256": "608699e9209f95f4652f9adf3fd283b5e53f96e730eaa3fbb8efb1f9bd0257be",
+   "view": "scatter",
+   "bins": null,
+   "spec_sha256": "f2685145e387bb7a7cb12774babb8ec6ba9f58663d28a3ef1088e7168838992a",
    "notes": [
     "line: observation = prediction (identity)",
-    "one panel per endpoint, each on its own scales and in its own unit",
+    "each panel on its own scales",
     "CPRED: the first-order linearization of IPRED about the conditional mode, read at eta = 0 (IPRED - J eta_hat, J = dE[Y]/d eta at the mode), the quantity CWRES is centred on; not NONMEM's CPRED",
     "213 observed records drawn",
-    "1 censored records counted, not drawn",
-    "1 missing records counted, not drawn",
-    "1 excluded records counted, not drawn"
+    "1 censored record with no cpred counted, not drawn",
+    "1 missing record counted, not drawn",
+    "1 excluded record counted, not drawn"
    ],
    "renders": {
     "light": {
      "file": "validation/goodness_of_fit/assets/parent_metabolite_cpred-light.png",
-     "sha256": "16504e78468330320e37707d73327164ce5a7619d15f71399fdab5778755ceb1",
+     "sha256": "aa1ccaf64d08ac29b3bb81ce6e4440d03ce4473a845e1f2429f6234cc72db2d8",
      "second_render_identical": true
     }
    }
@@ -177,23 +230,51 @@
    "input": "viral_censored",
    "against": "ipred",
    "log_axes": true,
-   "spec_sha256": "fe617c27c7b0da1647198b4d1afd46fe5a0a1c3bbb907df164093944975bd933",
+   "view": "scatter",
+   "bins": null,
+   "spec_sha256": "b4c95638a242bc6dc91cee01c2d41f958e6e8fc86f7efd2bcbda412aa9b6596f",
    "notes": [
     "line: observation = prediction (identity)",
     "IPRED: E[Y] of the endpoint's law at the conditional mode of eta",
     "267 observed records drawn",
-    "93 censored records counted, not drawn"
+    "25 censored records drawn at their declared limit, never as an observed value",
+    "68 records with a non-positive coordinate are not drawn on log axes"
    ],
    "renders": {
     "light": {
      "file": "validation/goodness_of_fit/assets/viral_censored_ipred_log-light.png",
-     "sha256": "46da9dfb9b0644436f77c028d695373e140420126e2e6985a53b04ff8cb6408b",
+     "sha256": "876a8f392556decddfc2c1ded8a5fc9e444ca3c650943322308fc58169e0095b",
+     "second_render_identical": true
+    }
+   }
+  },
+  {
+   "input": "binary_exposure_response",
+   "against": "pred",
+   "log_axes": false,
+   "view": "calibration",
+   "bins": 10,
+   "spec_sha256": "d96e824f058d9e0d5bbdbf0ab38d1651b640e3736a5266b43e7d75151baac039",
+   "notes": [
+    "line: mean observation = mean prediction (identity)",
+    "PRED: E[Y] of the endpoint's law at eta = 0",
+    "10 bins of equal count by the rank of pred (records per bin: 26, 26, 26, 26, 26, 26, 25, 25, 25, 25); no interval drawn"
+   ],
+   "renders": {
+    "light": {
+     "file": "validation/goodness_of_fit/assets/binary_exposure_response_pred_calibration-light.png",
+     "sha256": "5b08c161d32ef063a41a20836de203a35508dd2e127be6132fc887fc815d24d4",
+     "second_render_identical": true
+    },
+    "print": {
+     "file": "validation/goodness_of_fit/assets/binary_exposure_response_pred_calibration-print.png",
+     "sha256": "a5add1ceea37546078033a413a7786349e0a6b5bec893026afd90155d8784d54",
      "second_render_identical": true
     }
    }
   }
  ],
  "all_second_renders_identical": true,
- "head": "c731e40bda1fab156fad3fcf3510bdb30c2a1574",
+ "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
  "working_tree_dirty": false
 }

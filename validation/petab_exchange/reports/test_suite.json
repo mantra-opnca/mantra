@@ -1,0 +1,513 @@
+{
+ "schema": "mantra.validation.petab-test-suite/v1",
+ "issue": 329,
+ "commit": "ea4203023e380dc0464e365977e76222bdf2f0ee",
+ "source": {
+  "archive": "https://github.com/PEtab-dev/petab_test_suite/archive/ea4203023e380dc0464e365977e76222bdf2f0ee.tar.gz",
+  "sha256": "a3c9dc67665dec8d8dfecf0d8fc4a3e61eec28f6c88171ab556e78fcaf110465"
+ },
+ "cases_directory": "petabtests/cases/v2.0.0/sbml",
+ "criterion": "|llh - expected| < tol_llh and the mean absolute difference of the measurement rows' predictions from the suite's simulations < tol_simulations (each case's solution)",
+ "counts": {
+  "passed": 23,
+  "refused": 10,
+  "refused_at_evaluation": 1
+ },
+ "cases": [
+  {
+   "case": "0001",
+   "description": "Simulation. Nothing special.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -0.8475016971318854,
+   "expected_llh": -0.84750169713188,
+   "llh_error": 5.440092820663267e-15,
+   "tol_llh": 0.001,
+   "rows": 2,
+   "mean_simulation_error": 7.216449660063518e-16,
+   "max_simulation_error": 1.4432899320127035e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0002",
+   "description": "Simulation. Two conditions. Numeric parameter override.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -7.607062891615412,
+   "expected_llh": -7.60706289161541,
+   "llh_error": 1.7763568394002505e-15,
+   "tol_llh": 0.001,
+   "rows": 6,
+   "mean_simulation_error": 8.141635513917814e-16,
+   "max_simulation_error": 2.55351295663786e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0003",
+   "description": "Simulation. Numeric observable parameter overrides in measurement table.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -15.871992877799784,
+   "expected_llh": -15.87199287779978,
+   "llh_error": 3.552713678800501e-15,
+   "tol_llh": 0.001,
+   "rows": 2,
+   "mean_simulation_error": 4.440892098500626e-16,
+   "max_simulation_error": 8.881784197001252e-16,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0004",
+   "description": "Simulation. Observable parameters only defined in parameter table.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -5.692979609536928,
+   "expected_llh": -5.69297960953693,
+   "llh_error": 1.7763568394002505e-15,
+   "tol_llh": 0.001,
+   "rows": 2,
+   "mean_simulation_error": 4.440892098500626e-16,
+   "max_simulation_error": 8.881784197001252e-16,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0005",
+   "description": "Simulation. Condition-specific parameters only defined in parameter table.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -1.917979371957491,
+   "expected_llh": -1.91797937195749,
+   "llh_error": 8.881784197001252e-16,
+   "tol_llh": 0.001,
+   "rows": 2,
+   "mean_simulation_error": 1.3322676295501878e-15,
+   "max_simulation_error": 1.3322676295501878e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0006",
+   "description": "Simulation. Time-point specific numeric observable and noise parameter overrides, with and without scaling in the noise formula.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -49.023170266322815,
+   "expected_llh": -49.02317026632281,
+   "llh_error": 7.105427357601002e-15,
+   "tol_llh": 0.001,
+   "rows": 4,
+   "mean_simulation_error": 5.745404152435185e-15,
+   "max_simulation_error": 2.1316282072803006e-14,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0007",
+   "description": "Simulation. Log-normal noise.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -0.6724927822172113,
+   "expected_llh": -0.67249278221721,
+   "llh_error": 1.3322676295501878e-15,
+   "tol_llh": 0.001,
+   "rows": 2,
+   "mean_simulation_error": 1.5543122344752192e-15,
+   "max_simulation_error": 1.6653345369377348e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0008",
+   "description": "Simulation. Replicate measurements.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -1.1777832801267638,
+   "expected_llh": -1.17778328012676,
+   "llh_error": 3.774758283725532e-15,
+   "tol_llh": 0.001,
+   "rows": 3,
+   "mean_simulation_error": 9.62193288008469e-16,
+   "max_simulation_error": 1.4432899320127035e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0009",
+   "description": "Simulation. Preequilibration.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -0.757996682597655,
+   "expected_llh": -0.75799668259765,
+   "llh_error": 4.9960036108132044e-15,
+   "tol_llh": 0.001,
+   "rows": 2,
+   "mean_simulation_error": 5.551115123125783e-16,
+   "max_simulation_error": 9.43689570931383e-16,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0010",
+   "description": "Simulation. Preequilibration. One species reinitialized, one not. InitialAssignment to species overridden.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -1.206289419261432,
+   "expected_llh": -1.20628941926143,
+   "llh_error": 1.9984014443252818e-15,
+   "tol_llh": 0.001,
+   "rows": 2,
+   "mean_simulation_error": 9.43689570931383e-16,
+   "max_simulation_error": 1.6653345369377348e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0011",
+   "description": "Simulation. InitialAssignment to species overridden.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -3.443418313177199,
+   "expected_llh": -3.44341831317718,
+   "llh_error": 1.9095836023552692e-14,
+   "tol_llh": 0.001,
+   "rows": 2,
+   "mean_simulation_error": 1.9984014443252818e-15,
+   "max_simulation_error": 3.9968028886505635e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0012",
+   "description": "Simulation. Initial compartment size in condition table.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -46.16847821919822,
+   "expected_llh": -46.16847821919806,
+   "llh_error": 1.6342482922482304e-13,
+   "tol_llh": 0.001,
+   "rows": 4,
+   "mean_simulation_error": 3.3306690738754696e-15,
+   "max_simulation_error": 1.0658141036401503e-14,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0013",
+   "description": "Simulation. Species with InitialAssignment overridden by parameter.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -22.79033132827524,
+   "expected_llh": -22.79033132827511,
+   "llh_error": 1.3145040611561853e-13,
+   "tol_llh": 0.001,
+   "rows": 2,
+   "mean_simulation_error": 4.884981308350689e-15,
+   "max_simulation_error": 9.769962616701378e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0014",
+   "description": "Simulation. Multiple numeric noise parameter overrides.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -3.686295289831353,
+   "expected_llh": -3.68629528983135,
+   "llh_error": 3.1086244689504383e-15,
+   "tol_llh": 0.001,
+   "rows": 2,
+   "mean_simulation_error": 7.216449660063518e-16,
+   "max_simulation_error": 1.4432899320127035e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0015",
+   "description": "Simulation. Single parametric noise parameter override.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -5.0607120811959705,
+   "expected_llh": -5.06071208119597,
+   "llh_error": 8.881784197001252e-16,
+   "tol_llh": 0.001,
+   "rows": 2,
+   "mean_simulation_error": 7.216449660063518e-16,
+   "max_simulation_error": 1.4432899320127035e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0016",
+   "description": "Simultaneous state-dependent re-initialization of compartment size and contained species followed by event.",
+   "outcome": "refused",
+   "reason": "condition condition2's target C is a compartment that is not constant: a varying compartment is not read",
+   "construct": "a compartment that changes size"
+  },
+  {
+   "case": "0017",
+   "description": "Simulation. Pre-equilibration. One species reinitialized, one not.InitialAssignment to species overridden.",
+   "lossy_entries": [
+    "SBML: units",
+    "parameter table column `scale`"
+   ],
+   "outcome": "passed",
+   "llh": -5.4077778370885214,
+   "expected_llh": -5.40777783708852,
+   "llh_error": 1.7763568394002505e-15,
+   "tol_llh": 0.001,
+   "rows": 4,
+   "mean_simulation_error": 4.718447854656915e-16,
+   "max_simulation_error": 1.5543122344752192e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0018",
+   "description": "Simulation. Preequilibration and RateRules. Non-zero simulation start time. InitialAssignment to species overridden.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "refused_at_evaluation",
+   "reason": "numerical failure: the state start's equilibration found no root (newton: numerical failure: the Jacobian of the dynamics, each declared conserved total in place of a row, is singular: a conserved total the model does not declare, or a degenerate root; continuation: numerical failure: the Jacobian of the dynamics, each declared conserved total in place of a row, is singular: a conserved total the model does not declare, or a degenerate root)",
+   "construct": "an equilibrium whose conserved total no reaction declares"
+  },
+  {
+   "case": "0020",
+   "description": "Simulation. Estimated initial value via conditions table.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -38.413369831611234,
+   "expected_llh": -38.41336983161109,
+   "llh_error": 1.4210854715202004e-13,
+   "tol_llh": 0.001,
+   "rows": 4,
+   "mean_simulation_error": 3.6637359812630166e-15,
+   "max_simulation_error": 7.993605777301127e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0021",
+   "description": "Observable-dependent noise formula.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -4.223011703083638,
+   "expected_llh": -4.22301170308364,
+   "llh_error": 1.7763568394002505e-15,
+   "tol_llh": 0.001,
+   "rows": 2,
+   "mean_simulation_error": 7.216449660063518e-16,
+   "max_simulation_error": 1.4432899320127035e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0022",
+   "description": "Simultaneous re-initialization of compartment size and contained species.",
+   "outcome": "refused",
+   "reason": "experiment experiment1's period at 10 changes default_compartment: a QSP condition is one set of covariate values, so a later change of a parameter is not read",
+   "construct": "a later period changing a parameter"
+  },
+  {
+   "case": "0023",
+   "description": "Events during steady-state simulations.",
+   "outcome": "refused",
+   "reason": "the SBML model _model.xml: SBML events are not read (a model event rule is MANTRA's own grammar; translate them by hand)",
+   "construct": "SBML events"
+  },
+  {
+   "case": "0024",
+   "description": "Truncated prior distributions.",
+   "outcome": "refused",
+   "reason": "parameter p_cauchy is estimated and read by nothing: no model expression, observable, noise formula or condition reads it, so only a prior could inform it",
+   "construct": "an estimated parameter only a prior reads"
+  },
+  {
+   "case": "0025",
+   "description": "Non-truncated prior distributions.",
+   "outcome": "refused",
+   "reason": "parameter p_cauchy is estimated and read by nothing: no model expression, observable, noise formula or condition reads it, so only a prior could inform it",
+   "construct": "an estimated parameter only a prior reads"
+  },
+  {
+   "case": "0026",
+   "description": "Simulation. Estimated initial value via math expressions in conditions table.",
+   "outcome": "refused",
+   "reason": "parameter initial_A1: nominalValue 0.5 lies outside [1, 10]",
+   "construct": "a start outside its bounds"
+  },
+  {
+   "case": "0027",
+   "description": "Simulation. Condition-specific parameters defined via math expressions in the parameter table.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -1.917979371957491,
+   "expected_llh": -1.91797937195749,
+   "llh_error": 8.881784197001252e-16,
+   "tol_llh": 0.001,
+   "rows": 2,
+   "mean_simulation_error": 1.3322676295501878e-15,
+   "max_simulation_error": 1.3322676295501878e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0028",
+   "description": "Simulation. None t0 condition applied at time-point without measurements.",
+   "outcome": "refused",
+   "reason": "the target value of A reads the species A: a value that reads the state is not read",
+   "construct": "a target value reading the state"
+  },
+  {
+   "case": "0029",
+   "description": "Simulation. Non-zero simulation start time",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -2.6146583600865263,
+   "expected_llh": -2.61465836008652,
+   "llh_error": 6.217248937900877e-15,
+   "tol_llh": 0.001,
+   "rows": 2,
+   "mean_simulation_error": 6.661338147750939e-16,
+   "max_simulation_error": 1.3322676295501878e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0030",
+   "description": "Simultaneous trigger of PEtab condition and SBML event.",
+   "outcome": "refused",
+   "reason": "condition condition2's target C is a compartment that is not constant: a varying compartment is not read",
+   "construct": "a compartment that changes size"
+  },
+  {
+   "case": "0031",
+   "description": "Simulation. Two PEtab conditions applied at the same time point.",
+   "outcome": "refused",
+   "reason": "the target value of A reads the species A: a value that reads the state is not read",
+   "construct": "a target value reading the state"
+  },
+  {
+   "case": "0032",
+   "description": "Simulation. A parameter to estimate both sets initial value and appears in observable formulas",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -81.1562260241499,
+   "expected_llh": -81.1562260241497,
+   "llh_error": 1.9895196601282805e-13,
+   "tol_llh": 0.001,
+   "rows": 4,
+   "mean_simulation_error": 3.774758283725532e-15,
+   "max_simulation_error": 7.993605777301127e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0033",
+   "description": "Simulation. Single numeric noise parameter override in non-trivial noise formula.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -1.9368568143699532,
+   "expected_llh": -1.93685681436995,
+   "llh_error": 3.1086244689504383e-15,
+   "tol_llh": 0.001,
+   "rows": 2,
+   "mean_simulation_error": 7.216449660063518e-16,
+   "max_simulation_error": 1.4432899320127035e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0044",
+   "description": "Simulation. Parameter table entries replace InitialAssignments to parameters.",
+   "lossy_entries": [
+    "SBML: units"
+   ],
+   "outcome": "passed",
+   "llh": -2.34264680861956,
+   "expected_llh": -2.34264680861956,
+   "llh_error": 0.0,
+   "tol_llh": 0.001,
+   "rows": 7,
+   "mean_simulation_error": 6.661338147750939e-16,
+   "max_simulation_error": 1.9984014443252818e-15,
+   "tol_simulations": 0.001
+  },
+  {
+   "case": "0045",
+   "description": "Simulation. Initial assignments to a parameter and a species are evaluated once, after the first period's condition changes. Condition changes replace initial assignments.",
+   "outcome": "refused",
+   "reason": "condition c_override's target q has an initial assignment in the model, which is not read as a condition's covariate",
+   "construct": "a condition overriding an initial assignment"
+  }
+ ],
+ "fujita": {
+  "sources": [
+   {
+    "file": "problems/Fujita_SciSignal2010/v1/conditions.tsv",
+    "sha256": "8c03ee64c2b66fb62a93dfa0cf55e115bc73d260f5094d13780f1896058e8922"
+   },
+   {
+    "file": "problems/Fujita_SciSignal2010/v1/measurements.tsv",
+    "sha256": "1b954ea16f0c4dc8248337c46b5af5b9da09bda6494494805d07879a13625889"
+   },
+   {
+    "file": "problems/Fujita_SciSignal2010/v1/observables.tsv",
+    "sha256": "d0f72fc7391d5b56923f1b7d441962872b61fb812a27d0392f8f6b2520b7b06d"
+   },
+   {
+    "file": "problems/Fujita_SciSignal2010/v1/parameters.tsv",
+    "sha256": "ad8605c9dc3626b8e03fb562ff1284cab3c7fde79be42eba210c5a2db189f7f7"
+   },
+   {
+    "file": "problems/Fujita_SciSignal2010/v1/model.xml",
+    "sha256": "7c98367f2210b1d10b3e3edbb9d80153f8f010b7f222c6899b5d94bbf44cc6b8"
+   }
+  ],
+  "solver_flags": [
+   "--generic-ode-rtol",
+   "1e-10",
+   "--generic-ode-atol",
+   "1e-14"
+  ],
+  "tolerances": {
+   "llh_vs_amici": 0.001,
+   "llh_vs_hand_translation": 1e-05
+  },
+  "llh": 53.08376865357385,
+  "amici_llh": 53.08377736998929,
+  "hand_translation_llh": 53.08376705400491,
+  "hand_translation_head": "d213909341494c9a3e2757fad19823fba7df319b",
+  "lossy_entries": [
+   "SBML: annotations and notes",
+   "SBML: units"
+  ],
+  "holds_amici": true,
+  "holds_hand_translation": true
+ },
+ "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
+ "working_tree_dirty": false
+}

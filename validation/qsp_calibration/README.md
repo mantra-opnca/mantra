@@ -102,7 +102,7 @@ decided how the checks are stated, and neither tolerance was changed.
   values less 1e-2; that reading was settled after the local fit.
 
 <!-- generated:qsp-fujita:begin -->
-Recorded at `d213909341` on 6 experiments, 144 records and 19 estimated parameters; Benchmark-Models-PEtab at `49900951a5`, every file checked against its pinned sha256 and none committed. The declared solver tolerances are `--generic-ode-rtol 1e-10 --generic-ode-atol 1e-14`.
+Recorded at `de174fbf9b` on 6 experiments, 144 records and 19 estimated parameters; Benchmark-Models-PEtab at `49900951a5`, every file checked against its pinned sha256 and none committed. The declared solver tolerances are `--generic-ode-rtol 1e-10 --generic-ode-atol 1e-14`.
 
 | Check | MANTRA | Reference | Tolerance | Holds |
 |---|---:|---:|---:|---|
@@ -132,7 +132,7 @@ Both multistarts searched under `--generic-ode-rtol 1e-8 --generic-ode-atol 1e-1
 
 **What "converged" means here.** Every fit above declares a stop test (`predicted_decrease_tolerance` 0.01): it is converged where the decrease a full step predicts, g'G⁻¹g/2, falls below 0.01 of cost. Under these known-variance weights that is 0.01 log-likelihood units, about 0.5% of the 1.92 a 95% profile interval spans. A fit reported not converged ran out of its 1000 iterations (`max_iterations`) or had its trust region collapse (`radius_collapsed`) first; the table gives the decrease it still predicted. That is a statement about the stop test, not necessarily a failed fit: the trust region creeps along this model's curved valleys (#413), and the cost's own evaluation noise under the search tolerances, about 3e-6, sets a floor below which no step is resolved. The trust region's default test, a gradient norm below 1e-8 (a predicted decrease near 5e-17), sits far below that floor: in a run stopped before this one, the local fit ended on a collapsed radius after 975 iterations with 3e-3 still predicted, and every polish could only end on its budget or a collapsed radius.
 
-Global multistart: 50 starts scored, 50 finite and 0 failed; 398 s.
+Global multistart: 50 starts scored, 50 finite and 0 failed; 47 s.
 
 | Start | Start cost | Converged | Stopped on | Iterations | Predicted decrease left | log L | Failure |
 |---:|---:|---|---|---:|---:|---:|---|
@@ -147,7 +147,7 @@ Global multistart: 50 starts scored, 50 finite and 0 failed; 398 s.
 | 35 | 10445.11 | yes | `gradient_tolerance` | 0 | 1.7e-03 | -10011.4967 |  |
 | 2 | 10445.11 | yes | `gradient_tolerance` | 0 | 7.1e-07 | -10011.4967 |  |
 
-Local multistart: 50 starts scored, 50 finite and 0 failed; 205 s.
+Local multistart: 50 starts scored, 50 finite and 0 failed; 24 s.
 
 | Start | Start cost | Converged | Stopped on | Iterations | Predicted decrease left | log L | Failure |
 |---:|---:|---|---|---:|---:|---:|---|

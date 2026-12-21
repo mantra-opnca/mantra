@@ -29,7 +29,7 @@ its gross rate, forward plus reverse: near equilibrium the net value is a cancel
 and its error scales with them, not with their difference.
 
 <!-- generated:qsp-dynamics:begin -->
-Recorded at a working tree based at `e55c25cca0` with uncommitted changes to the code, MANTRA under `--generic-ode-rtol 1e-11 --generic-ode-atol 1e-14`; the reference: NumPy right-hand sides, scipy DOP853 at rtol 1e-13 and atol 1e-16, complex-step derivatives (h = 1e-30), scipy root with Newton polish, implicit-function sensitivities.
+Recorded at `de174fbf9b`, MANTRA under `--generic-ode-rtol 1e-11 --generic-ode-atol 1e-14`; the reference: NumPy right-hand sides, scipy DOP853 at rtol 1e-13 and atol 1e-16, complex-step derivatives (h = 1e-30), scipy root with Newton polish, implicit-function sensitivities.
 
 | case | quantity | largest relative deviation | tolerance | holds |
 |---|---|---:|---:|---|

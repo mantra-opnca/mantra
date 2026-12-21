@@ -992,12 +992,12 @@
    "seconds": 238.3
   },
   "global-start-full": {
-   "head": "958dbb4611687b5f07c6174fb0545f499200cfa7",
+   "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
    "reports": [
     "validation/global_start/reports/oracle.json",
     "validation/global_start/reports/study.json"
    ],
-   "seconds": 27.0
+   "seconds": 1020.7
   },
   "global-start-identifiability": {
    "head": "150d648d3ae7654db3442f25c8ba783762c6130b",
@@ -1043,11 +1043,11 @@
    "seconds": 34771.3
   },
   "goodness-of-fit-figures": {
-   "head": "c731e40bda1fab156fad3fcf3510bdb30c2a1574",
+   "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
    "reports": [
     "validation/goodness_of_fit/reports/goodness_of_fit.json"
    ],
-   "seconds": 22.9
+   "seconds": 24.4
   },
   "group-hub-mbma-recovery-full": {
    "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
@@ -1077,6 +1077,13 @@
     "validation/group_uncertainty/reports/group_uncertainty_round_trip.json"
    ],
    "seconds": 234.1
+  },
+  "grouping-figures": {
+   "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
+   "reports": [
+    "validation/grouping/reports/grouping_figures.json"
+   ],
+   "seconds": 24.1
   },
   "hidden-markov-evidence-full": {
    "head": "79b4b8ae5c3fe0bd23c09af1394e77424aa6f307",
@@ -1517,6 +1524,13 @@
    ],
    "seconds": 625.0
   },
+  "model-reduction": {
+   "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
+   "reports": [
+    "validation/model_reduction/reports/model_reduction.json"
+   ],
+   "seconds": 69.3
+  },
   "multimodal-conditional-slices": {
    "head": "860b45ee19d09af5f11a0879085ec19263d59b1d",
    "reports": [
@@ -1673,6 +1687,13 @@
    ],
    "seconds": 6291.2
   },
+  "omex-exchange": {
+   "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
+   "reports": [
+    "validation/omex_exchange/reports/omex_exchange.json"
+   ],
+   "seconds": 25.0
+  },
   "optimizer-scaling": {
    "head": "2d22aa468f4adbf5ff03ff4276875bc8d26908ae",
    "reports": [
@@ -1704,6 +1725,13 @@
     "validation/parameter_relations/reports/parameter_relations.json"
    ],
    "seconds": 163.7
+  },
+  "petab-test-suite": {
+   "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
+   "reports": [
+    "validation/petab_exchange/reports/test_suite.json"
+   ],
+   "seconds": 56.4
   },
   "plotting-plotters-spike": {
    "head": "91fd8fe3e6c216a0279ea88679bcfa71e30a612b",
@@ -1879,19 +1907,40 @@
    ],
    "seconds": 1502.2
   },
+  "qsp-dynamics": {
+   "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
+   "reports": [
+    "validation/qsp_dynamics/reports/qsp_dynamics.json"
+   ],
+   "seconds": 23.4
+  },
   "qsp-fujita": {
-   "head": "d213909341494c9a3e2757fad19823fba7df319b",
+   "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
    "reports": [
     "validation/qsp_calibration/reports/fujita_petab.json"
    ],
-   "seconds": 1762.9
+   "seconds": 126.4
+  },
+  "qsp-sbi": {
+   "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
+   "reports": [
+    "validation/qsp_sbi/reports/qsp_sbi.json"
+   ],
+   "seconds": 66.8
+  },
+  "qsp-vpop": {
+   "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
+   "reports": [
+    "validation/qsp_vpop/reports/qsp_vpop.json"
+   ],
+   "seconds": 25.0
   },
   "r-cli-parity": {
-   "head": "c818841b75ecdbe74d950c3f8db7223bd192b6fa",
+   "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
    "reports": [
     "validation/r_cli_parity/reports/r_cli_parity.json"
    ],
-   "seconds": 98.8
+   "seconds": 114.4
   },
   "remote-slurm": {
    "head": "ddb7d12067856ae45db495650e95484e29db04fc",
@@ -1932,11 +1981,11 @@
    "seconds": 2266.4
   },
   "sbml-test-suite": {
-   "head": "3ec5e42cc13b8beb00160aad08a1e20506b27897",
+   "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
    "reports": [
     "validation/sbml_exchange/reports/test_suite.json"
    ],
-   "seconds": 961.8
+   "seconds": 35.6
   },
   "segmented-iov-critical-care": {
    "head": "c4a632bcd8d6244384462e565b0c889b4549b508",
@@ -2029,6 +2078,13 @@
     "validation/sir/reports/sir_uncertainty_parity.json"
    ],
    "seconds": 459.9
+  },
+  "structural-identifiability": {
+   "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
+   "reports": [
+    "validation/structural_identifiability/reports/structural_identifiability.json"
+   ],
+   "seconds": 45.8
   },
   "structured-optimizers": {
    "head": "f1dfe50ac80db43bca92aedb51a93a8bb6949974",

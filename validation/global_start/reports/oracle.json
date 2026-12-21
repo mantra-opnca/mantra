@@ -64,10 +64,38 @@
       "candidates": 270,
       "stop": "insufficient_finite_candidates",
       "failures": 0
+    },
+    {
+      "name": "ess",
+      "steps": 270,
+      "candidates": 1200,
+      "stop": "budget_exhausted",
+      "failures": 0
+    },
+    {
+      "name": "ess_rastrigin_prune",
+      "steps": 250,
+      "candidates": 1600,
+      "stop": "budget_exhausted",
+      "failures": 0
+    },
+    {
+      "name": "ess_half_failing",
+      "steps": 488,
+      "candidates": 1200,
+      "stop": "budget_exhausted",
+      "failures": 0
+    },
+    {
+      "name": "ess_no_go_beyond",
+      "steps": 125,
+      "candidates": 800,
+      "stop": "budget_exhausted",
+      "failures": 0
     }
   ],
   "checks": {
-    "archive": 13054,
+    "archive": 17823,
     "cma_carry": 419,
     "cma_clipped": 1,
     "cma_constants": 4264,
@@ -76,6 +104,20 @@
     "cma_refusal": 428,
     "cma_sampling": 3644,
     "cma_update": 2544,
+    "ess_box": 4800,
+    "ess_child": 7332,
+    "ess_initial": 30,
+    "ess_iterations": 279,
+    "ess_pairs": 3666,
+    "ess_progress": 12,
+    "ess_prune_generations": 32,
+    "ess_refset": 1396,
+    "ess_replacement": 265,
+    "ess_sequence": 279,
+    "ess_stagnation_generations": 89,
+    "ess_value": 9569,
+    "ess_walk": 3416,
+    "ess_walk_improvements": 494,
     "gage_archive": 318,
     "gage_breeding": 15086,
     "gage_diversity": 1500,
@@ -100,6 +142,9 @@
     "cma_p_sigma": 7.374558750833046e-16,
     "cma_sampling_over_tolerance": 0.011356125925958522,
     "cma_sigma": 2.300494187820956e-16,
+    "ess_child": 0.0,
+    "ess_go_beyond": 0.0,
+    "ess_value": 3.9805266350886706e-16,
     "gage_archive_reinsertion": 0.0,
     "gage_centroid": 2.952282453941211e-15,
     "gage_diversity_weights": 5.937198090967892e-16,
@@ -112,6 +157,6 @@
     "the keyed ChaCha streams (the oracle reads the recorded draws)",
     "the scrambled Sobol' points (checked to lie in the box)"
   ],
-  "head": "958dbb4611687b5f07c6174fb0545f499200cfa7",
+  "head": "de174fbf9b14aa9bac4dbb221ec42912a2ceb276",
   "working_tree_dirty": false
 }
