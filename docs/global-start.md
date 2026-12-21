@@ -283,6 +283,12 @@ sorted reference set, every child, each member's best child, every walk and its 
 and the stagnation replacements, with each surface value computed again. Under
 `WeightedResidualCost` the local fits are the cost's own (`docs/qsp.md`).
 
+A local fit under the conventional trust-region step (`docs/conventional-trust-region.md`) may end
+on a face of the box: on Fujita several rates stop at their `1e-8` bound. The polish under that
+step starts only strictly inside the box and refuses such a start by name (`start_outside_box`),
+so a best basin found on a face is reported unpolished, never moved inside to be polished. The
+rule is the step's own (issue #413) and is unchanged here.
+
 ## Determinism
 
 Every draw comes from the engine's keyed generator, one stream per

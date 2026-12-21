@@ -320,7 +320,7 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
             (_, "output", _) => Position::Known,
             // A declaration's own name: iov_lumped, random_effect_transforms, population_mixture
             // and its classes, gauss_hermite_cohort, residual_effects, bounded_variability, the
-            // interface's ports, hidden states, aggregate terms.
+            // interface's ports, hidden states, aggregate terms, reactions and state assignments.
             (
                 _,
                 "iov_lumped"
@@ -336,7 +336,8 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
                 | "outputs"
                 | "states"
                 | "terms"
-                | "reactions",
+                | "reactions"
+                | "assignments",
                 _,
             ) => Position::Known,
             _ => Position::Unknown,
