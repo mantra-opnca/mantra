@@ -4853,6 +4853,10 @@ impl Ctx<'_> {
                 if let Some(reactions) = &ode.reactions {
                     component["reactions"] = reactions.summary(&ode.compartments);
                 }
+                // The delayed reads and declared histories (issue #22, DDE slice 1).
+                if let Some(delays) = &ode.delays {
+                    component["delays"] = delays.summary(&ode.compartments);
+                }
             }
             // What this invocation runs, after `--generic-ode-backend` (issue #139).
             component["executes_on"] = json!(plan

@@ -681,6 +681,7 @@ fn explain_node(op: &str) -> Option<Explanation> {
         FieldKind::Anchor => "anchor call",
         FieldKind::Select => "selection word or position",
         FieldKind::Smoothing => "window(width=, unit=)",
+        FieldKind::Lag => "number or population parameter",
     };
     let fields: Vec<Field> = node
         .fields

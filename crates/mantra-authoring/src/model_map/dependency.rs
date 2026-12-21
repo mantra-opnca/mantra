@@ -291,6 +291,19 @@ impl<'a> Walk<'a> {
                             insert(out, InputRole::PopulationParameter, id, via);
                         }
                     }
+                    // A delayed read's parameter lag (issue #22) is a population parameter the
+                    // derivative depends on.
+                    Some("delayed") => {
+                        let lag = map.get("lag");
+                        if lag.and_then(|l| l.get("source")).and_then(Value::as_str)
+                            == Some("fixed")
+                        {
+                            if let Some(id) = lag.and_then(|l| l.get("id")).and_then(Value::as_str)
+                            {
+                                insert(out, InputRole::PopulationParameter, id, via);
+                            }
+                        }
+                    }
                     Some("random_effect") => {
                         if let Some(id) = field("id") {
                             insert(out, InputRole::RandomEffect, id, via);

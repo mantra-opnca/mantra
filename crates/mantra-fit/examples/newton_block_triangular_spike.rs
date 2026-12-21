@@ -224,6 +224,7 @@ fn linear_twin_fixture() -> Fixture {
         }],
         components: vec![StructuralComponent::GenericOde {
             reactions: Default::default(),
+            history: Default::default(),
             state_units: Default::default(),
             initial_state: Default::default(),
             id: SemanticId("PK".into()),
@@ -343,6 +344,7 @@ fn mm_stiff_fixture() -> Fixture {
         ],
         components: vec![StructuralComponent::GenericOde {
             reactions: Default::default(),
+            history: Default::default(),
             state_units: Default::default(),
             initial_state: Default::default(),
             id: SemanticId("PK".into()),
@@ -478,6 +480,7 @@ fn wide_carrier_fixture() -> Fixture {
         }],
         components: vec![StructuralComponent::GenericOde {
             reactions: Default::default(),
+            history: Default::default(),
             state_units: Default::default(),
             initial_state: Default::default(),
             id: SemanticId("PK".into()),
@@ -684,6 +687,7 @@ fn mammillary_carrier_fixture() -> Fixture {
         ],
         components: vec![StructuralComponent::GenericOde {
             reactions: Default::default(),
+            history: Default::default(),
             state_units: Default::default(),
             initial_state: Default::default(),
             id: SemanticId("PK".into()),

@@ -40,6 +40,9 @@ pub(crate) const EXPRESSION_NODES: &[(&str, &[(&str, IdClass)])] = &[
     ("random_effect", &[("id", RandomEffect)]),
     ("individual", &[("id", Individual)]),
     ("state", &[("id", State)]),
+    // A delayed read (issue #22): composition refuses a child with delays before renaming, so
+    // its nested lag parameter is never met here.
+    ("delayed", &[("state", State)]),
     ("prediction", &[]),
     ("observation", &[]),
     ("lloq", &[]),

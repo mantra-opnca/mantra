@@ -1,0 +1,52 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "dde-delayed-inhibition",
+    "parameters": [
+      {"id": "K", "value": 0.3, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
+      {"id": "KOUT", "value": 0.5, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
+      {"id": "IC50", "value": 2.0, "unit": {"symbol": "mg"}, "domain": "positive", "role": "structural"},
+      {"id": "R0", "value": 10.0, "unit": {"symbol": "mg"}, "domain": "positive", "role": "structural"},
+      {"id": "TAU", "value": 2.0, "unit": {"symbol": "h"}, "domain": "positive", "role": "structural"},
+      {"id": "SIGMA_A", "value": 0.05, "unit": {"symbol": "mg"}, "domain": "positive", "role": "residual"},
+      {"id": "SIGMA_R", "value": 0.2, "unit": {"symbol": "mg"}, "domain": "positive", "role": "residual"}
+    ],
+    "random_effects": [],
+    "individual_parameters": [
+      {"id": "R0_i", "unit": {"symbol": "mg"}, "expression": {"op": "fixed", "id": "R0"}}
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "PKPD",
+        "compartments": ["A", "R"],
+        "derivatives": [
+          {"op": "negate", "arg": {"op": "multiply", "args": [{"op": "fixed", "id": "K"}, {"op": "state", "id": "A"}]}},
+          {"op": "multiply", "args": [
+            {"op": "fixed", "id": "KOUT"},
+            {"op": "subtract",
+              "left": {"op": "divide",
+                "numerator": {"op": "multiply", "args": [{"op": "fixed", "id": "R0"}, {"op": "fixed", "id": "IC50"}]},
+                "denominator": {"op": "add", "args": [
+                  {"op": "fixed", "id": "IC50"},
+                  {"op": "delayed", "state": "A", "lag": {"source": "fixed", "id": "TAU"}, "unit": {"symbol": "h"}}
+                ]}
+              },
+              "right": {"op": "state", "id": "R"}
+            }
+          ]}
+        ],
+        "initial_state": {"R": {"source": "individual", "id": "R0_i"}},
+        "history": {"A": {"kind": "value", "value": {"source": "literal", "value": 0.0}}},
+        "dosing": {"mode": "direct", "dose_compartment": "A"}
+      }
+    ],
+    "endpoints": [
+      {"id": "CP", "component": "PKPD", "prediction": {"compartment": {"id": "A"}}, "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_A"}},
+      {"id": "RESP", "component": "PKPD", "prediction": {"compartment": {"id": "R"}}, "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_R"}}
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": ["pk.generic_ode", "route.iv_bolus"],
+  "extensions": {}
+}

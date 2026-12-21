@@ -56,6 +56,7 @@ pub mod reactions;
 pub mod tangent;
 pub use prior_factors::{min_pivot_fraction_of_factor, principal_sub_block_factor};
 pub mod composition;
+pub mod delays;
 pub mod quadrature;
 pub mod routes;
 mod seeding;
@@ -1388,6 +1389,11 @@ pub enum Expression {
     State {
         id: SemanticId,
     },
+    /// A compartment's amount at an earlier time, `x_state(t - lag)` with a constant positive lag
+    /// (issue #22, [`delays`]): legal only inside a `generic_ode` component's `derivatives`, and
+    /// only for a state the component declares a `history` for. It resolves through the runtime
+    /// `fixed` map under [`delays::slot`], which only the method-of-steps driver fills.
+    Delayed(Box<delays::DelayedState>),
     /// The structural model prediction at the observation time (legal only inside likelihood expressions).
     Prediction,
     /// The observed dependent variable value from the data record (legal only inside likelihood expressions).
@@ -2339,6 +2345,12 @@ pub enum StructuralComponent {
         /// unchanged.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         assignments: Vec<StateAssignment>,
+        /// What each state a `delayed` leaf reads held before the subject's state start (issue
+        /// #22, [`delays::StateHistory`]), keyed by compartment. Required for exactly the states
+        /// a delayed leaf reads; never assumed. Omitted by every package without delays, whose
+        /// canonical form and semantic hash are unchanged.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        history: BTreeMap<SemanticId, delays::StateHistory>,
     },
     /// A central compartment plus `peripherals.len()` distributional peripheral compartments
     /// (connected only to central — no peripheral-peripheral coupling, reversible exchange) and
@@ -5243,6 +5255,9 @@ pub struct CompiledOdeComponent {
     /// The verified reaction declaration (issue #329, slice 3), or `None` where the component
     /// declares none.
     pub reactions: Option<reactions::CompiledReactions>,
+    /// The delayed state reads and histories (issue #22), or `None` where the dynamics read no
+    /// delayed state.
+    pub delays: Option<Box<delays::CompiledDelays>>,
 }
 
 impl CompiledOdeComponent {
@@ -16383,6 +16398,18 @@ fn lower_tape_expression(
                 slot
             }
         }
+        // Issue #22: a delayed state read is a slot the method-of-steps driver fills at every
+        // right-hand-side evaluation, the past value with its first-order derivative.
+        Expression::Delayed(read) => {
+            let synthetic = delays::slot(read);
+            if let Some(&slot) = fixed_slot.get(&synthetic) {
+                slot
+            } else {
+                let slot = push!(TapeOp::Fixed(synthetic.clone(), 0));
+                fixed_slot.insert(synthetic, slot);
+                slot
+            }
+        }
         // Issue #317: a processed value and its availability are slots the engine fills per
         // subject, the value with the derivatives its computation gives it.
         Expression::Processed { id } | Expression::HasProcessed { id } => {
@@ -16877,6 +16904,8 @@ fn execute_tape_op<T: DualNumber>(
             // A dose-input slot a path has not set is no input (issue #197): the level and slope
             // are zero unless a dose's input is in force, which only the paths that carry one set.
             None if is_dose_input_slot(id) => T::constant(0.0, dimension),
+            // Issue #22: only the method-of-steps driver fills a delayed read's slot.
+            None if delays::is_delayed_slot(id) => return Err(delays::not_carried(id)),
             None => {
                 return Err(MantraError::Validation(format!(
                     "unresolved fixed parameter or covariate {}",
@@ -17232,6 +17261,14 @@ fn evaluate_expression_forward<T: DualNumber>(
                 .cloned()
                 .ok_or_else(no_time_in_scope)?,
         },
+        // Issue #22: only the method-of-steps driver puts a delayed value in scope.
+        Expression::Delayed(read) => {
+            let synthetic = delays::slot(read);
+            fixed
+                .get(&synthetic)
+                .cloned()
+                .ok_or_else(|| delays::not_carried(&synthetic))?
+        }
         // Issue #317: a record's slots first, then the ones the engine put in scope.
         Expression::Processed { id } | Expression::HasProcessed { id } => {
             let synthetic = match expression {
@@ -17780,6 +17817,13 @@ fn evaluate_expression(
                 .get(&time_leaf_synthetic_id())
                 .ok_or_else(no_time_in_scope)?,
         },
+        // Issue #22: only the method-of-steps driver puts a delayed value in scope.
+        Expression::Delayed(read) => {
+            let synthetic = delays::slot(read);
+            *fixed
+                .get(&synthetic)
+                .ok_or_else(|| delays::not_carried(&synthetic))?
+        }
         // Issue #317: a record's slots first, then the ones the engine put in scope.
         Expression::Processed { id } | Expression::HasProcessed { id } => {
             let synthetic = match expression {
@@ -20220,6 +20264,9 @@ which has no iov_lumped execution path (issue #183)"
     }
 
     pub fn compile(&self) -> Result<ExecutableModelPlan> {
+        // Issue #22: a delayed leaf outside a generic_ode's derivatives is refused before any
+        // evaluator meets it.
+        delays::refuse_misplaced(self)?;
         // Model-triggered events execute on the generic ODE event loops (issue #326, Stage 8): a
         // closed-form component in a model that declares rules is compiled as the generic_ode it
         // solves, by composition's lowering (held to the closed forms as its oracle), and the plan
@@ -21232,6 +21279,7 @@ declare exactly one"
                 state_units: _,
                 reactions,
                 assignments: _,
+                history,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
                 if compartments.is_empty() {
@@ -21502,6 +21550,17 @@ declare exactly one"
                 let has_processed = !self.processed_values.is_empty();
                 let clock_switches =
                     clock_switches::derive_clock_switches(derivatives, &owned_definitions)?;
+                // Issue #22: the delayed state reads and their histories.
+                let delays = delays::compile(
+                    self,
+                    id,
+                    declared_compartments,
+                    &derivatives[..declared_compartments.len()],
+                    history,
+                    &owned_definitions,
+                    matches!(compiled_dosing, CompiledGenericOdeDosing::Transit { .. }),
+                    !clock_switches.is_empty(),
+                )?;
                 let tape = build_switched_ode_tape(
                     &clock_switches,
                     derivatives,
@@ -21525,7 +21584,9 @@ declare exactly one"
                     &smooth_covariate_ids,
                 )?;
                 // Issue #437: the feed-forward affine block a declared split solves in closed form.
-                let affine_split = if affine_state.form().is_some() {
+                let affine_split = if delays.is_some() {
+                    AffineSplitAnalysis::Unavailable(AffineSplitUnavailable::DelayedStates)
+                } else if affine_state.form().is_some() {
                     AffineSplitAnalysis::Unavailable(AffineSplitUnavailable::WhollyAffine)
                 } else if self.has_dose_inputs() || self.has_dose_input_levels() {
                     AffineSplitAnalysis::Unavailable(AffineSplitUnavailable::DoseInputs)
@@ -21580,6 +21641,7 @@ rate, whose dose is an input that changes with time between events"
                     lowered_from: None,
                     lowered_for_outputs: false,
                     clock_switches,
+                    delays: delays.map(Box::new),
                 })
             }
             StructuralComponent::MammillaryLinear {
@@ -24007,6 +24069,7 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
         | Expression::State { .. }
+        | Expression::Delayed(_)
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::Time { .. }
@@ -24243,6 +24306,7 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
         | Expression::State { .. }
+        | Expression::Delayed(_)
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::Time { .. }
@@ -24713,6 +24777,7 @@ fn resolve_categorical_selects(
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
         | Expression::State { .. }
+        | Expression::Delayed(_)
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::Time { .. }
@@ -25036,6 +25101,7 @@ fn mask_transformed_random_effects(
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
         | Expression::State { .. }
+        | Expression::Delayed(_)
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::Time { .. }
@@ -25333,6 +25399,7 @@ fn substitute_random_effect_transforms(
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
         | Expression::State { .. }
+        | Expression::Delayed(_)
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::Time { .. }
@@ -25513,6 +25580,7 @@ fn substitute_fixed_parameters(
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
         | Expression::State { .. }
+        | Expression::Delayed(_)
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::Time { .. }
@@ -26852,6 +26920,7 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
         | Expression::State { .. }
+        | Expression::Delayed(_)
         | Expression::Prediction => false,
         Expression::Add { args }
         | Expression::Multiply { args }
@@ -27053,6 +27122,20 @@ fn visit_expression_references(
         // Block/effect names are checked model-wide before desugaring
         // (`validate_omega_sigma_leaves`); `sigma` no longer exists by this point (issue #97).
         Expression::Omega(_) | Expression::Sigma { .. } => Ok(()),
+        // Issue #22: where a delayed read may stand is checked by `delays::compile`; here only
+        // that it names a state of the component whose derivatives read it.
+        Expression::Delayed(read) => match compartments {
+            Some(set) if set.contains(&read.state) => Ok(()),
+            Some(_) => Err(MantraError::Validation(format!(
+                "unresolved delayed state reference {}",
+                read.state.0
+            ))),
+            None => Err(MantraError::Validation(format!(
+                "a delayed read of {} is only valid inside a generic_ode component's derivatives \
+(issue #22)",
+                read.state.0
+            ))),
+        },
         Expression::State { id } => match compartments {
             Some(set) if set.contains(id) => Ok(()),
             Some(_) => Err(MantraError::Validation(format!(
@@ -27959,6 +28042,8 @@ fn time_leaf_units(model: &ScientificModel) -> Vec<Unit> {
                             | "nominal_time"
                             | "regimen_cycle_time"
                             | "calendar"
+                            // A delayed read's lag is a length of event time (issue #22).
+                            | "delayed"
                     )
                 ) {
                     if let Some(unit) = map
@@ -27979,6 +28064,12 @@ fn time_leaf_units(model: &ScientificModel) -> Vec<Unit> {
     let mut out = Vec::new();
     if let Ok(value) = serde_json::to_value(model) {
         walk(&value, &mut out);
+    }
+    // A history series' offsets are lengths of event time (issue #22).
+    for unit in delays::declared_units(model) {
+        if !out.contains(&unit) {
+            out.push(unit);
+        }
     }
     // A dose's lag spread is a length of event time (issue #303, Stage 5).
     for (_, values) in model.dose_value_blocks() {
@@ -34925,6 +35016,7 @@ got {a1}"
                     dose_compartment: SemanticId("Depot".into()),
                 },
                 assignments: Vec::new(),
+                history: Default::default(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -35051,6 +35143,7 @@ got {a1}"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                history: Default::default(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -35966,6 +36059,7 @@ got {a1}"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                history: Default::default(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -36203,6 +36297,7 @@ got {a1}"
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                history: Default::default(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -43860,6 +43955,7 @@ but the order-{} entry is {}",
                     dose_compartment: SemanticId("Central".into()),
                 },
                 assignments: Vec::new(),
+                history: Default::default(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,
@@ -44340,6 +44436,7 @@ but the order-{} entry is {}",
             "model_event_reached",
             "register",
             "assessed",
+            "delayed",
         ];
         covered.extend(leaves.iter().map(|s| s.to_string()));
         let schema = serde_json::to_value(schemars::schema_for!(Expression)).unwrap();

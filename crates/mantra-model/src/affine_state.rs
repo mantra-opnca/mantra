@@ -253,6 +253,22 @@ pub(crate) fn analyze(
     if !reasons.is_empty() {
         return Ok(AffineStateAnalysis::NotAffine(reasons));
     }
+    // Issue #22: a delayed state read is not a function of the current state, so the rewriter
+    // below would take it for a constant coefficient; the delayed system has no matrix
+    // exponential.
+    for (compartment, derivative) in compartments.iter().zip(derivatives) {
+        if !crate::delays::delayed_reads(derivative).is_empty() {
+            reasons.push(NotAffine {
+                compartment: Some(compartment.clone()),
+                reason: NotAffineReason::NonlinearOperation {
+                    op: "delayed".into(),
+                },
+            });
+        }
+    }
+    if !reasons.is_empty() {
+        return Ok(AffineStateAnalysis::NotAffine(reasons));
+    }
     let mut forms = Vec::with_capacity(derivatives.len());
     for (compartment, derivative) in compartments.iter().zip(derivatives) {
         match rewriter.rewrite(derivative) {
@@ -393,6 +409,9 @@ pub enum AffineSplitUnavailable {
     DoseInputs,
     /// No compartment's derivative is affine in the block's own states alone.
     NoAffineBlock,
+    /// The dynamics read a delayed state (issue #22), which only the method-of-steps driver
+    /// evaluates.
+    DelayedStates,
 }
 
 impl AffineSplitUnavailable {
@@ -413,6 +432,10 @@ duration or rate, or an input level), which changes the right-hand side between 
             Self::NoAffineBlock => {
                 "no set of its compartments has derivatives affine in that set's own states, with \
 coefficients constant between events"
+            }
+            Self::DelayedStates => {
+                "the dynamics read a delayed state (issue #22), which only the method-of-steps \
+driver evaluates"
             }
         }
     }

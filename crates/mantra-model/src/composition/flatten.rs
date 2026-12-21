@@ -418,6 +418,13 @@ fn prepare_child(
              (issue #329): declare the assignment on the composed model"
         )));
     }
+    if crate::delays::declares_delays(model) {
+        return Err(error(format!(
+            "child {namespace} reads a delayed state or declares a state history; a composition \
+             does not carry delays (issue #22, DDE slice 1): a link's input would enter the \
+             delayed dynamics with no history of its own"
+        )));
+    }
     let shared: BTreeMap<SemanticId, SemanticId> = composition
         .shared_parameters
         .iter()
@@ -1493,6 +1500,7 @@ pub fn flatten(
             state_units,
             reactions: Vec::new(),
             assignments: Vec::new(),
+            history: Default::default(),
         }],
         endpoints: children.iter().flat_map(|c| c.endpoints.clone()).collect(),
         covariates: covariates.into_values().collect(),

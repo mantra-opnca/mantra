@@ -115,6 +115,8 @@ const ENUM_KEYS: &[&str] = &[
     "estimand",
     // A segmented-IOV level's policy (issue #293).
     "inadmissible_count",
+    // A delayed state's history series' interpolation (issue #22).
+    "interpolation",
 ];
 
 /// Keys whose string value is a datum's name (a series, a tag, a statistic), a label, or a
@@ -315,6 +317,8 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
     if last == "id" {
         return match (grand, parent, sibling_source) {
             (_, _, Some("individual")) => Position::Id(IdClass::Individual),
+            // A delayed read's parameter lag (issue #22).
+            (_, "lag", Some("fixed")) => Position::Id(IdClass::Parameter),
             (_, "residual", _) => Position::Id(IdClass::Parameter),
             (_, "compartment", _) => Position::Id(IdClass::State),
             (_, "output", _) => Position::Known,
@@ -419,8 +423,9 @@ fn map_key_position(keys: &[&str]) -> Option<Position> {
         _ => {}
     }
     match keys.last().copied() {
-        // A reaction's stoichiometry (issue #329) is keyed by the states it changes.
-        Some("initial_state" | "state_units" | "stoichiometry") => {
+        // A reaction's stoichiometry (issue #329) is keyed by the states it changes, and a
+        // state's declared history (issue #22) by the state.
+        Some("initial_state" | "state_units" | "stoichiometry" | "history") => {
             Some(Position::Id(IdClass::State))
         }
         Some(
@@ -439,7 +444,7 @@ fn expression_position(op: &str, field: &str) -> Position {
         ("random_effect", "id") | ("omega", "row" | "col") => Position::Id(IdClass::RandomEffect),
         ("transformed_random_effect", "effect") => Position::Id(IdClass::RandomEffect),
         ("individual", "id") => Position::Id(IdClass::Individual),
-        ("state", "id") => Position::Id(IdClass::State),
+        ("state", "id") | ("delayed", "state") => Position::Id(IdClass::State),
         ("omega", "block") => Position::Id(IdClass::Block),
         ("covariate" | "has_covariate_occurred" | "categorical_covariate_equals", "id") => {
             Position::Id(IdClass::Covariate)

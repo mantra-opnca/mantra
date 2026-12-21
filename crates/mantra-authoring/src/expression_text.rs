@@ -57,6 +57,10 @@ pub enum FieldKind {
     /// A `select`'s smoothing window (issue #303, Stage 5): written `window(width=2, unit=h)`,
     /// held as `{"width": 2, "unit": {"symbol": "h"}}`.
     Smoothing,
+    /// A delayed read's constant lag (issue #22): a number (`lag=1.5`, held as
+    /// `{"source": "literal", "value": 1.5}`) or a population parameter's id (`lag=TAU`, held as
+    /// `{"source": "fixed", "id": "TAU"}`).
+    Lag,
 }
 
 /// One expression node: its `op`, the fields a call may give positionally (in order), and every
@@ -69,8 +73,8 @@ pub struct Node {
 }
 
 use FieldKind::{
-    Anchor as A, Expression as E, Expressions as Es, Scalar as S, Select as Sel, Smoothing as Sm,
-    Unit as U,
+    Anchor as A, Expression as E, Expressions as Es, Lag as L, Scalar as S, Select as Sel,
+    Smoothing as Sm, Unit as U,
 };
 
 macro_rules! unary {
@@ -104,6 +108,12 @@ pub const NODES: &[Node] = &[
     leaf!("random_effect"),
     leaf!("individual"),
     leaf!("state"),
+    // A state's value one constant lag ago (issue #22): `delayed(Central, lag=TAU, unit=h)`.
+    Node {
+        op: "delayed",
+        positional: &["state"],
+        fields: &[("state", S), ("lag", L), ("unit", U)],
+    },
     Node {
         op: "prediction",
         positional: &[],
@@ -1047,6 +1057,14 @@ impl<'a> Parser<'a> {
                 Ok(Value::Array(items))
             }
             FieldKind::Scalar => self.scalar(),
+            FieldKind::Lag => match self.scalar()? {
+                Value::Number(n) => Ok(json!({ "source": "literal", "value": n })),
+                Value::String(id) => Ok(json!({ "source": "fixed", "id": id })),
+                _ => Err(self.error(
+                    "expected a lag: a number such as 1.5 or a population parameter such as TAU"
+                        .into(),
+                )),
+            },
             FieldKind::Unit => match self.scalar()? {
                 Value::String(symbol) => Ok(json!({ "symbol": symbol })),
                 Value::Number(n) => Ok(json!({ "symbol": n.to_string() })),
@@ -1409,6 +1427,7 @@ fn write_field_value(field: &str, node: &Node, v: &Value, d: &Declarations, out:
             out.push(']');
         }
         FieldKind::Scalar => write_scalar(v, out),
+        FieldKind::Lag => write_scalar(v.get("value").or_else(|| v.get("id")).unwrap_or(v), out),
         FieldKind::Unit => write_scalar(v.get("symbol").unwrap_or(v), out),
         FieldKind::Select => write_scalar(v.get("index").unwrap_or(v), out),
         FieldKind::Smoothing => {
@@ -1628,6 +1647,12 @@ side=after, unit=h)",
                 .is_some_and(|r| r.ends_with("/AnchorSelect"))
             {
                 FieldKind::Select
+            } else if property
+                .get("$ref")
+                .and_then(Value::as_str)
+                .is_some_and(|r| r.ends_with("/DelayLag"))
+            {
+                FieldKind::Lag
             } else if serde_json::to_string(property)
                 .is_ok_and(|text| text.contains("/SwitchSmoothing\""))
             {

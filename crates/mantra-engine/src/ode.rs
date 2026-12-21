@@ -106,6 +106,9 @@ pub(crate) fn objective_noise_floor(
 use crate::shared_block_solver::{SharedBlockLU, SharedBlockLayoutGuard};
 use crate::{telemetry, Prediction, PredictionRecordState};
 
+/// Constant-lag delay differential equations by the method of steps (issue #22, DDE slice 1).
+mod delay_driver;
+
 type M = NalgebraMat<f64>;
 type LS = NalgebraLU<f64>;
 type V = NalgebraVec<f64>;
@@ -6219,6 +6222,18 @@ fn simulate_subject_ode_forward_integrating_with(
             "an output integral is only evaluated on the value-only generic_ode path".into(),
         ));
     }
+    // Issue #22, DDE slice 1: a model that reads a delayed state runs the method-of-steps driver.
+    if model.has_delays() {
+        if integral.is_some() {
+            model.refuse_delays("an output integral over a window")?;
+        }
+        if watch.is_some() {
+            model.refuse_delays("the located crossings of a model-event trigger")?;
+        }
+        return delay_driver::simulate_subject_delayed(
+            model, subject, fixed, random, value_only, solver, probes,
+        );
+    }
     let ode = generic_ode_kernel(model)?;
     require_bound_covariates(model, fixed)?;
     // Issue #93: `Transit` dosing's forcing term is a genuine function of *continuous* time
@@ -6788,6 +6803,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward_and_group(
     // Issue #326: a decision round's watcher, shown every accepted step's dense output.
     mut watch: Option<&mut dyn crate::model_events_detect::DenseStep>,
 ) -> Result<Vec<Prediction>> {
+    model.refuse_delays("the occasion-aware generic_ode solve")?;
     let group_dim = model.group_dimension();
     if group.len() != group_dim {
         return Err(MantraError::Validation(format!(
@@ -7237,6 +7253,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_watched(
     solver: GenericOdeSolverPolicy,
     watch: &mut dyn crate::model_events_detect::DenseStep,
 ) -> Result<()> {
+    model.refuse_delays("the occasion-aware model-event solve")?;
     let block = model.occasion_block.as_ref().ok_or_else(|| {
         MantraError::Validation("an occasion-aware decision round needs an occasion block".into())
     })?;
@@ -8411,6 +8428,7 @@ pub(crate) fn simulate_subject_ode_forward_directional(
     random: &BTreeMap<SemanticId, ForwardValue>,
     solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<(Prediction, ForwardValue)>> {
+    model.refuse_delays("the directional generic_ode solve")?;
     // A model whose doses resolve at execution (model `dose_values`, issue #197) runs on the
     // scheduler: a dose that reads the state, a model lag's moving instant, a rate or a stop that
     // moves with the parameters.
@@ -8601,6 +8619,7 @@ pub(crate) fn simulate_subject_ode_decision_probes(
     solver: GenericOdeSolverPolicy,
     probes: &mut Vec<crate::derived_metrics::probe::TrajectoryPoint>,
 ) -> Result<()> {
+    model.refuse_delays("decision sensitivities on a generic_ode component")?;
     crate::reject_time_varying_inputs(model, "decision sensitivities on a generic_ode component")?;
     simulate_subject_ode_scheduled_directional(
         model,
@@ -9076,6 +9095,7 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
     dgdu: impl Fn(&Prediction) -> Result<RecordCotangent>,
     solver: GenericOdeSolverPolicy,
 ) -> Result<(Vec<Prediction>, Vec<f64>)> {
+    model.refuse_delays("the checkpointed adjoint (`--ode-gradient adjoint`)")?;
     // The chunks begin at time zero: a state start elsewhere (a negative timeline, issues #303 and
     // #329) is moved there and every prediction moved back. Whatever reads the event time reads
     // it on the subject's own timeline (issue #451).
@@ -13047,6 +13067,8 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
     order: telemetry::SolveOrder,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, SecondOrderDual)>> {
+    // Issue #22, DDE slice 1: delays are carried at value and first order only.
+    model.refuse_delays("the second-order generic_ode solve")?;
     let ode = generic_ode_kernel(model)?;
     require_bound_covariates(model, fixed)?;
     // Issue #93: see `simulate_subject_ode_forward`'s identical reasoning — transit forcing is a
@@ -13510,6 +13532,10 @@ pub(crate) fn simulate_subject_ode_forward_second_order_lanes(
     solver: GenericOdeSolverPolicy,
     order: telemetry::SolveOrder,
 ) -> Option<Vec<Result<SecondOrderRows>>> {
+    // A plan with delays has no lane loop; the scalar loop refuses it by name (issue #22).
+    if model.has_delays() {
+        return None;
+    }
     let ode = generic_ode_kernel(model).ok()?;
     let tolerances = Integration::of(&solver).ok()?;
     let method = solver.second_order;
@@ -14325,6 +14351,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_a
     fixed_dim: usize,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<OccasionSecondOrderPass> {
+    model.refuse_delays("the occasion-aware second-order generic_ode solve")?;
     debug_assert!(fixed_dim == 0 || matches!(scope, DerivativeScope::Full));
     debug_assert!(group.is_empty() || matches!(scope, DerivativeScope::Full));
     debug_assert!(probes.is_none() || matches!(scope, DerivativeScope::Full));
@@ -16587,6 +16614,8 @@ pub(crate) fn simulate_subject_ode_forward_higher_order_driven(
     solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<(Prediction, HigherOrderDual)>> {
     const DRIVEN: &str = "the exact occasion closure's fourth-order generic_ode pass (issue #293)";
+    // Issue #22, DDE slice 1: delays are carried at value and first order only.
+    model.refuse_delays("the higher-order generic_ode solve")?;
     let ode = generic_ode_kernel(model)?;
     // The occasion group of each record, by source row, and the group the solve starts in.
     let group_of_row: std::collections::HashMap<usize, usize> = match drive {
@@ -17495,6 +17524,7 @@ mod tests {
             ],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                history: Default::default(),
                 reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
@@ -18964,6 +18994,7 @@ mod tests {
             ],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                history: Default::default(),
                 reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
@@ -19734,6 +19765,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             ],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                history: Default::default(),
                 reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
@@ -20051,6 +20083,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             ],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                history: Default::default(),
                 reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
@@ -20272,6 +20305,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             ],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                history: Default::default(),
                 reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
@@ -21156,6 +21190,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             ],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                history: Default::default(),
                 reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
@@ -21301,6 +21336,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             ],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                history: Default::default(),
                 reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
@@ -21955,6 +21991,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             ],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                history: Default::default(),
                 reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
@@ -22206,6 +22243,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             }],
             components: vec![StructuralComponent::GenericOde {
                 state_units: Default::default(),
+                history: Default::default(),
                 reactions: Vec::new(),
                 initial_state: Default::default(),
                 id: SemanticId("PK".into()),
