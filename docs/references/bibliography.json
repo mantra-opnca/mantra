@@ -6525,6 +6525,65 @@
         "checked_on": "2026-12-20",
         "pending_reason": "Elsevier journal, paywalled; text not read"
       }
+    },
+    {
+      "key": "beaumont2009",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Beaumont",
+          "given": "M. A."
+        },
+        {
+          "family": "Cornuet",
+          "given": "J.-M."
+        },
+        {
+          "family": "Marin",
+          "given": "J.-M."
+        },
+        {
+          "family": "Robert",
+          "given": "C. P."
+        }
+      ],
+      "title": "Adaptive approximate Bayesian computation",
+      "container": "Biometrika",
+      "year": 2009,
+      "volume": "96",
+      "issue": "4",
+      "pages": "983-990",
+      "doi": "10.1093/biomet/asp052",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-20",
+        "pending_reason": "text not read; an arXiv preprint is said to exist and was not located and read"
+      }
+    },
+    {
+      "key": "rasmussen2005",
+      "type": "book",
+      "authors": [
+        {
+          "family": "Rasmussen",
+          "given": "Carl Edward"
+        },
+        {
+          "family": "Williams",
+          "given": "Christopher K. I."
+        }
+      ],
+      "title": "Gaussian Processes for Machine Learning",
+      "year": 2005,
+      "publisher": "The MIT Press",
+      "doi": "10.7551/mitpress/3206.001.0001",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-20",
+        "pending_reason": "text not read; the authors' free copy was not read"
+      }
     }
   ]
 }

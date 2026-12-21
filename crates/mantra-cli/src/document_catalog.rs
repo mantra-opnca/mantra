@@ -237,6 +237,30 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             mantra_api::qsp::cohort::COHORT_LEDGER_ROW_SCHEMA,
             "MANTRA QSP cohort ledger row, one per candidate (NDJSON)",
         ),
+        reg::<mantra_api::qsp::surrogate::SurrogateCohortRequest>(
+            Role::Input,
+            "qsp-surrogate-cohort-request",
+            mantra_api::qsp::surrogate::SURROGATE_COHORT_REQUEST_SCHEMA,
+            "MANTRA QSP surrogate-screened cohort request",
+        ),
+        reg::<mantra_api::qsp::surrogate::SurrogateCohortReport>(
+            Role::Output,
+            "qsp-surrogate-cohort-report",
+            mantra_api::qsp::surrogate::SURROGATE_COHORT_REPORT_SCHEMA,
+            "MANTRA QSP surrogate-screened cohort report",
+        ),
+        reg::<mantra_api::qsp::abc::AbcRequest>(
+            Role::Input,
+            "qsp-abc-request",
+            mantra_api::qsp::abc::ABC_REQUEST_SCHEMA,
+            "MANTRA QSP ABC-SMC request",
+        ),
+        reg::<mantra_api::qsp::abc::AbcReport>(
+            Role::Output,
+            "qsp-abc-report",
+            mantra_api::qsp::abc::ABC_REPORT_SCHEMA,
+            "MANTRA QSP ABC-SMC posterior sample of one patient",
+        ),
         reg::<mantra_api::qsp::vpop::VpopRequest>(
             Role::Input,
             "qsp-vpop-request",

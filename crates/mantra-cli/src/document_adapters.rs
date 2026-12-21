@@ -267,6 +267,8 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
             ("qsp fit", "protocol"),
             ("qsp profile", "protocol"),
             ("qsp cohort", "protocol"),
+            ("qsp surrogate-cohort", "protocol"),
+            ("qsp abc", "protocol"),
             ("qsp sensitivity", "protocol"),
             ("exchange omex-export", "protocol"),
         ],
@@ -274,12 +276,18 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
     ("qsp-cohort-request", &[("qsp cohort", "request")]),
     ("qsp-vpop-request", &[("qsp vpop", "request")]),
     (
+        "qsp-surrogate-cohort-request",
+        &[("qsp surrogate-cohort", "request")],
+    ),
+    ("qsp-abc-request", &[("qsp abc", "request")]),
+    (
         "qsp-measurements",
         &[
             ("qsp compile", "measurements"),
             ("qsp simulate", "measurements"),
             ("qsp fit", "measurements"),
             ("qsp profile", "measurements"),
+            ("qsp abc", "measurements"),
             ("exchange omex-export", "measurements"),
         ],
     ),
@@ -361,6 +369,7 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("exchange sbml-export", "certificate", "output"),
     ("exchange omex-export", "certificate", "output"),
     ("qsp cohort", "ledger", "output"),
+    ("qsp surrogate-cohort", "ledger", "output"),
     // Stores, directories, archives and executables.
     ("*", "project", "store"),
     ("*", "jobs_root", "store"),

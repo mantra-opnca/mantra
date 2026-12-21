@@ -143,6 +143,18 @@ pub enum CandidateStatus {
     EquilibriumFailed { experiment: String, reason: String },
     /// Simulated and outside the named rules.
     Implausible { rules: Vec<String> },
+    /// Never simulated: a surrogate predicted a rule refused (`mantra qsp surrogate-cohort`,
+    /// `surrogate.rs`). Never accepted, whatever the truth.
+    SurrogateScreened { rules: Vec<PredictedMargin> },
+}
+
+/// A surrogate's prediction of a rule's margin.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PredictedMargin {
+    pub id: String,
+    pub mean: f64,
+    pub sd: f64,
 }
 
 impl CandidateStatus {
@@ -154,6 +166,7 @@ impl CandidateStatus {
             Self::OutputFailed { .. } => "output_failed",
             Self::EquilibriumFailed { .. } => "equilibrium_failed",
             Self::Implausible { .. } => "implausible",
+            Self::SurrogateScreened { .. } => "surrogate_screened",
         }
     }
 }
@@ -386,6 +399,11 @@ fn margin(value: f64, lower: Option<f64>, upper: Option<f64>) -> f64 {
 /// drawn in declared order.
 pub(crate) fn draw_point(axes: &[CohortAxis], seed: u64, index: usize) -> Vec<f64> {
     let mut rng = mantra_engine::rng::KeyedRng::new(seed, None, index, "", CANDIDATE_PURPOSE);
+    draw_from(axes, &mut rng)
+}
+
+/// A point of the axes' measures, the axes drawn in declared order from `rng`.
+pub(crate) fn draw_from(axes: &[CohortAxis], rng: &mut mantra_engine::rng::KeyedRng) -> Vec<f64> {
     axes.iter()
         .map(|axis| match &axis.measure {
             AxisMeasure::Uniform { chart } => {
@@ -409,21 +427,21 @@ pub(crate) fn draw_point(axes: &[CohortAxis], seed: u64, index: usize) -> Vec<f6
 }
 
 /// The axes and constraints a point violates.
-fn violations(
-    request: &CohortRequest,
+pub(crate) fn violations(
+    axes: &[CohortAxis],
+    constraints: &[ParameterConstraint],
     plan: &mantra_model::ExecutableModelPlan,
     point: &[f64],
 ) -> Vec<String> {
-    let mut violated: Vec<String> = request
-        .axes
+    let mut violated: Vec<String> = axes
         .iter()
         .zip(point)
         .filter(|(axis, value)| !(axis.lower..=axis.upper).contains(*value))
         .map(|(axis, _)| axis.parameter.clone())
         .collect();
-    if !request.constraints.is_empty() {
-        let values = parameter_values(request, plan, point);
-        for constraint in &request.constraints {
+    if !constraints.is_empty() {
+        let values = parameter_values(axes, plan, point);
+        for constraint in constraints {
             let ok = constraint_value(plan, constraint, &values).is_ok_and(|v| {
                 constraint.lower.is_none_or(|l| v >= l) && constraint.upper.is_none_or(|u| v <= u)
             });
@@ -436,7 +454,7 @@ fn violations(
 }
 
 fn parameter_values(
-    request: &CohortRequest,
+    axes: &[CohortAxis],
     plan: &mantra_model::ExecutableModelPlan,
     point: &[f64],
 ) -> BTreeMap<SemanticId, f64> {
@@ -446,7 +464,7 @@ fn parameter_values(
         .iter()
         .map(|p| (p.id.clone(), p.value))
         .collect();
-    for (axis, value) in request.axes.iter().zip(point) {
+    for (axis, value) in axes.iter().zip(point) {
         values.insert(SemanticId(axis.parameter.clone()), *value);
     }
     values
@@ -493,20 +511,9 @@ pub fn run(
     request.validate(protocol)?;
     let axes: Vec<String> = request.axes.iter().map(|a| a.parameter.clone()).collect();
     let evaluator = VpEvaluator::new(package, protocol, &axes, policy.generic_ode_solver)?;
-    check_units(request, &evaluator)?;
+    check_units(&request.axes, &evaluator)?;
     let plan = package.compile()?;
-    // A constraint must read the parameters alone: evaluated once at the package's values, it is
-    // refused by name where it reads anything else.
-    let package_point = evaluator.package_values();
-    let at_package = parameter_values(request, &plan, &package_point);
-    for constraint in &request.constraints {
-        constraint_value(&plan, constraint, &at_package).map_err(|error| {
-            MantraError::Validation(format!(
-                "constraint `{}` cannot be evaluated from the parameters alone: {error}",
-                constraint.id
-            ))
-        })?;
-    }
+    check_constraints(&request.axes, &request.constraints, &plan, &evaluator)?;
     let request_digest = sha256_hex(&json(request)?);
     let rows = mantra_exec::map_outer(
         mantra_exec::Axis::Candidate,
@@ -570,12 +577,33 @@ pub fn run(
     Ok(CohortRun { report, ledger })
 }
 
-fn json<T: Serialize>(value: &T) -> Result<Vec<u8>> {
+pub(crate) fn json<T: Serialize>(value: &T) -> Result<Vec<u8>> {
     serde_json::to_vec(value).map_err(|e| MantraError::Serialization(e.to_string()))
 }
 
-fn check_units(request: &CohortRequest, evaluator: &VpEvaluator) -> Result<()> {
-    for (axis, unit) in request.axes.iter().zip(evaluator.units()) {
+/// Refuses a constraint that reads anything but the parameters: each is evaluated once at the
+/// package's values.
+pub(crate) fn check_constraints(
+    axes: &[CohortAxis],
+    constraints: &[ParameterConstraint],
+    plan: &mantra_model::ExecutableModelPlan,
+    evaluator: &VpEvaluator,
+) -> Result<()> {
+    let at_package = parameter_values(axes, plan, &evaluator.package_values());
+    for constraint in constraints {
+        constraint_value(plan, constraint, &at_package).map_err(|error| {
+            MantraError::Validation(format!(
+                "constraint `{}` cannot be evaluated from the parameters alone: {error}",
+                constraint.id
+            ))
+        })?;
+    }
+    Ok(())
+}
+
+/// Refuses an axis whose declared unit is not its parameter's.
+pub(crate) fn check_units(axes: &[CohortAxis], evaluator: &VpEvaluator) -> Result<()> {
+    for (axis, unit) in axes.iter().zip(evaluator.units()) {
         if unit.as_deref() != Some(axis.unit.as_str()) {
             return Err(MantraError::Validation(format!(
                 "axis `{}` declares unit `{}`, and the package's parameter is in `{}`",
@@ -588,14 +616,14 @@ fn check_units(request: &CohortRequest, evaluator: &VpEvaluator) -> Result<()> {
     Ok(())
 }
 
-fn candidate(
+pub(crate) fn candidate(
     request: &CohortRequest,
     plan: &mantra_model::ExecutableModelPlan,
     evaluator: &VpEvaluator,
     index: usize,
 ) -> LedgerRow {
     let point = draw_point(&request.axes, request.seed, index);
-    let violated = violations(request, plan, &point);
+    let violated = violations(&request.axes, &request.constraints, plan, &point);
     if !violated.is_empty() {
         return LedgerRow {
             candidate: index,

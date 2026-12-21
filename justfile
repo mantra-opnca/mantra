@@ -2882,6 +2882,13 @@ structural-identifiability:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/structural_identifiability.py .
 
+# `mantra qsp abc` by simulation-based calibration and against a grid quadrature, and `mantra qsp
+# surrogate-cohort` against the plain cohort, on the closed binding's closed form (issue #329,
+# slice 5, research, validation/qsp_sbi/README.md); about two minutes, on demand.
+qsp-sbi:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/qsp_sbi.py .
+
 # `mantra qsp cohort`, `qsp vpop`, `qsp simulate --vpop` and `qsp sensitivity` against the closed
 # binding's closed form and an independent primal solve of the weights (issue #329, slice 4,
 # validation/qsp_vpop/README.md): statuses, outputs, weights, weighted summaries, Morris and Sobol'

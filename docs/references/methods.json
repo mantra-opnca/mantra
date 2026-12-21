@@ -5182,6 +5182,48 @@
       ]
     },
     {
+      "method": "abc-smc",
+      "name": "qsp abc",
+      "title": "Approximate Bayesian computation by sequential Monte Carlo for one QSP patient",
+      "surfaces": [
+        {
+          "command": "qsp abc"
+        }
+      ],
+      "doc": "docs/qsp-sbi.md",
+      "variant": "Issue #329, slice 5, research: Beaumont et al.'s population Monte Carlo sampler over the cohort axes' prior (`crates/mantra-qsp/src/abc.rs`): ancestors by weight, a Gaussian perturbation in the axes' sampling charts with a declared multiple of the weighted covariance, importance weights against the mixture of kernels. It adds a declared quantile tolerance schedule beside the fixed one, a per-particle attempt budget that ends the run at its generation, keyed streams per particle and attempt, and a scaled Euclidean distance on observed records only.",
+      "credits": [
+        {
+          "key": "beaumont2009",
+          "role": "variant_implemented",
+          "claim": "Gives the population Monte Carlo ABC sampler whose importance weights correct for the perturbation kernel, with a Gaussian kernel at twice the previous generation's weighted variance.",
+          "status": "pending",
+          "pending_reason": "text not read"
+        }
+      ]
+    },
+    {
+      "method": "gp-surrogate-screen",
+      "name": "qsp surrogate-cohort",
+      "title": "Gaussian-process surrogates of plausibility margins screening a QSP cohort",
+      "surfaces": [
+        {
+          "command": "qsp surrogate-cohort"
+        }
+      ],
+      "doc": "docs/qsp-sbi.md",
+      "variant": "Issue #329, slice 5, research: one zero-mean Gaussian process per rule on the standardized margin with a squared-exponential ARD kernel and a declared nugget, the signal variance profiled out and the length scales chosen from a declared grid by coordinate ascent on the profiled marginal likelihood (`crates/mantra-qsp/src/surrogate.rs`). The screen only decides which candidates are simulated; every accepted VP is simulated directly.",
+      "credits": [
+        {
+          "key": "rasmussen2005",
+          "role": "variant_implemented",
+          "claim": "Gives Gaussian-process regression with its predictive mean and variance and the marginal likelihood used to choose kernel hyperparameters.",
+          "status": "pending",
+          "pending_reason": "text not read"
+        }
+      ]
+    },
+    {
       "method": "transform-both-sides",
       "title": "Transform-both-sides likelihood",
       "surfaces": [

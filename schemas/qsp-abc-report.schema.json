@@ -1,0 +1,325 @@
+{
+  "$defs": {
+    "AbcAxisSummary": {
+      "additionalProperties": false,
+      "description": "An axis's weighted posterior summary, in natural units.",
+      "properties": {
+        "mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "quantiles": {
+          "description": "The weighted quantiles at the request's levels (the inverse weighted distribution\nfunction).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "parameter",
+        "mean",
+        "quantiles"
+      ],
+      "type": "object"
+    },
+    "AbcGeneration": {
+      "additionalProperties": false,
+      "description": "One generation's counts.",
+      "properties": {
+        "accepted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "effective_sample_size": {
+          "description": "`(sum w)^2 / sum w^2` of a completed generation.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "failed": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Failed simulations by kind (`solver_failed`, `output_failed`, `equilibrium_failed`).",
+          "type": "object"
+        },
+        "generation": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "outside_support": {
+          "description": "Proposals outside the prior's support, never simulated.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "proposals": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "simulated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tolerance": {
+          "description": "`None` for a quantile schedule's generation 0, which accepts every simulated proposal.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "generation",
+        "proposals",
+        "outside_support",
+        "simulated",
+        "failed",
+        "accepted",
+        "completed"
+      ],
+      "type": "object"
+    },
+    "AbcParticle": {
+      "additionalProperties": false,
+      "description": "A particle of the final generation.",
+      "properties": {
+        "distance": {
+          "format": "double",
+          "type": "number"
+        },
+        "point": {
+          "description": "The axes' values, in natural units, in the request's order.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "weight": {
+          "description": "The normalized weight.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "point",
+        "weight",
+        "distance"
+      ],
+      "type": "object"
+    },
+    "AbcPredictiveCheck": {
+      "additionalProperties": false,
+      "description": "A scored record's posterior predictive check: the observed value against the weighted\nquantiles of the final particles' accepted simulations.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "observed": {
+          "format": "double",
+          "type": "number"
+        },
+        "quantiles": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "experiment",
+        "endpoint",
+        "time",
+        "observed",
+        "quantiles"
+      ],
+      "type": "object"
+    },
+    "AbcStatus": {
+      "description": "How a run ended.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every scheduled generation completed.",
+          "properties": {
+            "kind": {
+              "const": "completed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A particle of `generation` ran out of attempts; the result is the last generation that\ncompleted (none if it was generation 0).",
+          "properties": {
+            "generation": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "attempts_exhausted",
+              "type": "string"
+            },
+            "particles_short": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "generation",
+            "particles_short"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.qsp-abc-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The report.",
+  "properties": {
+    "axes": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "final_tolerance": {
+      "description": "The final completed generation's tolerance (`None` if none completed, or only a\nquantile schedule's generation 0).",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "generations": {
+      "items": {
+        "$ref": "#/$defs/AbcGeneration"
+      },
+      "type": "array"
+    },
+    "law": {
+      "type": "string"
+    },
+    "levels": {
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": "array"
+    },
+    "model_semantic_hash": {
+      "type": "string"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "particles": {
+      "items": {
+        "$ref": "#/$defs/AbcParticle"
+      },
+      "type": "array"
+    },
+    "predictive_checks": {
+      "items": {
+        "$ref": "#/$defs/AbcPredictiveCheck"
+      },
+      "type": "array"
+    },
+    "protocol_digest": {
+      "type": "string"
+    },
+    "request_digest": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.qsp-abc-report/v1alpha1"
+    },
+    "scored_records": {
+      "description": "Records scored by the distance, and those carried and not scored, by state.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "simulations": {
+      "description": "Every simulation the run made.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "status": {
+      "$ref": "#/$defs/AbcStatus"
+    },
+    "summaries": {
+      "items": {
+        "$ref": "#/$defs/AbcAxisSummary"
+      },
+      "type": "array"
+    },
+    "unscored_records": {
+      "additionalProperties": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "law",
+    "request_digest",
+    "model_semantic_hash",
+    "protocol_digest",
+    "axes",
+    "scored_records",
+    "unscored_records",
+    "status",
+    "generations",
+    "simulations",
+    "particles",
+    "levels",
+    "summaries",
+    "predictive_checks",
+    "notes"
+  ],
+  "title": "MANTRA QSP ABC-SMC posterior sample of one patient",
+  "type": "object"
+}

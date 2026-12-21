@@ -133,6 +133,51 @@ pub enum QspCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// A cohort whose candidates are screened by Gaussian-process surrogates of the rules'
+    /// margins before any is simulated (`mantra.qsp-surrogate-cohort-request/v1alpha1`;
+    /// research, `docs/qsp-sbi.md`). The candidates are the embedded cohort request's own, on the
+    /// same keyed streams as `qsp cohort`; the pilot trains the surrogates, the hold-out is
+    /// simulated and screened to measure their errors, and a later candidate the screen refuses
+    /// is `surrogate_screened`, never simulated and never accepted. The ledger is `qsp cohort`'s
+    /// format; the report (`mantra.qsp-surrogate-cohort-report/v1alpha1`) adds the surrogates and
+    /// the hold-out's false reject and false accept rates.
+    SurrogateCohort {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        /// The model package: `mantra.model-package/v1alpha5` with no random effect.
+        model: PathBuf,
+        /// The `mantra.qsp-protocol/v1alpha1`.
+        protocol: PathBuf,
+        /// The `mantra.qsp-surrogate-cohort-request/v1alpha1`.
+        request: PathBuf,
+        /// Where to write the ledger.
+        #[arg(long)]
+        ledger: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// One patient's measurements calibrated by approximate Bayesian computation with sequential
+    /// Monte Carlo, Beaumont et al.'s population Monte Carlo sampler
+    /// (`mantra.qsp-abc-request/v1alpha1`; research, `docs/qsp-sbi.md`). The particles are a
+    /// sample of `ApproximateBayesianComputationPosterior`, the posterior given that the simulated
+    /// records lie within the final tolerance of the observed ones under the declared distance,
+    /// never the posterior given the data and never prevalence weights
+    /// (`mantra.qsp-abc-report/v1alpha1`). Every particle is drawn on its own keyed streams, so
+    /// the report does not depend on the threads.
+    Abc {
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        /// The model package: `mantra.model-package/v1alpha5` with no random effect.
+        model: PathBuf,
+        /// The `mantra.qsp-protocol/v1alpha1`.
+        protocol: PathBuf,
+        /// The `mantra.qsp-measurements/v1alpha1`: one patient, one replicate per experiment.
+        measurements: PathBuf,
+        /// The `mantra.qsp-abc-request/v1alpha1`.
+        request: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Global sensitivity of one protocol output over the model's chart coordinates
     /// (`mantra.qsp-sensitivity-result/v1alpha1`): a `mantra.surface-exploration-request/v1alpha1`
     /// with a `morris` or `saltelli_sobol` design over a box of chart coordinates and one
@@ -248,6 +293,8 @@ impl QspCommand {
             Self::Fit { .. } => "qsp-fit",
             Self::Profile { .. } => "qsp-profile",
             Self::Cohort { .. } => "qsp-cohort",
+            Self::SurrogateCohort { .. } => "qsp-surrogate-cohort",
+            Self::Abc { .. } => "qsp-abc",
             Self::Vpop { .. } => "qsp-vpop",
             Self::Sensitivity { .. } => "qsp-sensitivity",
         }
@@ -663,6 +710,106 @@ pub(crate) fn run(
                     .warning("no candidate was accepted: the cohort has nothing to weight");
             }
             ctx.write_json(&cohort.report, output.as_deref())?;
+        }
+        QspCommand::SurrogateCohort {
+            runtime,
+            model: model_path,
+            protocol: protocol_path,
+            request: request_path,
+            ledger: ledger_path,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let package = {
+                let _phase = ctx.progress.phase("load");
+                load_package(ctx, &model_path)?
+            };
+            let protocol: QspProtocol = read_json(&protocol_path)?;
+            let request: qsp::surrogate::SurrogateCohortRequest = read_json(&request_path)?;
+            check_input_digests(
+                request.cohort.digests.as_ref(),
+                &model_path,
+                &protocol_path,
+                None,
+            )?;
+            let cohort = {
+                let _phase = ctx.progress.phase("surrogate cohort");
+                qsp::surrogate::run(&package, &protocol, &request, &policy)
+                    .map_err(anyhow::Error::msg)?
+            };
+            fs::write(&ledger_path, &cohort.ledger)
+                .with_context(|| format!("write {}", ledger_path.display()))?;
+            let counts = &cohort.report.counts;
+            let failed =
+                counts["solver_failed"] + counts["output_failed"] + counts["equilibrium_failed"];
+            if failed > 0 {
+                ctx.progress.failures("failed_candidates", failed);
+                ctx.frontend.warning(&format!(
+                    "{failed} candidate(s) could not be simulated; each is in the ledger with its \
+                     reason"
+                ));
+            }
+            if cohort
+                .report
+                .holdout
+                .false_reject_rate
+                .is_some_and(|r| r > 0.0)
+            {
+                ctx.frontend.warning(
+                    "the screen rejected plausible hold-out candidates: the accepted VPs \
+                     under-cover the plausible region where it ran (see `holdout`)",
+                );
+            }
+            ctx.write_json(&cohort.report, output.as_deref())?;
+        }
+        QspCommand::Abc {
+            runtime,
+            model: model_path,
+            protocol: protocol_path,
+            measurements: measurements_path,
+            request: request_path,
+            output,
+        } => {
+            let policy = runtime.policy(
+                generic_ode_solver,
+                model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+            )?;
+            let package = {
+                let _phase = ctx.progress.phase("load");
+                load_package(ctx, &model_path)?
+            };
+            let protocol: QspProtocol = read_json(&protocol_path)?;
+            let measurements: QspMeasurements = read_json(&measurements_path)?;
+            let request: qsp::abc::AbcRequest = read_json(&request_path)?;
+            check_input_digests(
+                request.digests.as_ref(),
+                &model_path,
+                &protocol_path,
+                Some(&measurements_path),
+            )?;
+            let report = {
+                let _phase = ctx.progress.phase("abc");
+                qsp::abc::run(&package, &protocol, &measurements, &request, &policy)
+                    .map_err(anyhow::Error::msg)?
+            };
+            if let qsp::abc::AbcStatus::AttemptsExhausted { generation, .. } = report.status {
+                ctx.frontend.warning(&format!(
+                    "a particle of generation {generation} ran out of attempts; the result is \
+                     the last completed generation's"
+                ));
+            }
+            let failed: usize = report
+                .generations
+                .iter()
+                .flat_map(|g| g.failed.values())
+                .sum();
+            if failed > 0 {
+                ctx.progress.failures("failed_simulations", failed);
+            }
+            ctx.write_json(&report, output.as_deref())?;
         }
         QspCommand::Sensitivity {
             runtime,

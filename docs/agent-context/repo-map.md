@@ -454,7 +454,11 @@ crates/
                        KL-regularized target discrepancy; `vpop_simulation.rs` (`qsp simulate --vpop`)
                        gives weighted summaries, paired contrasts and derived metrics by VP;
                        `sensitivity.rs` (`qsp sensitivity`) explores a protocol output or metric as a
-                       `supplied_quantity`
+                       `supplied_quantity`. Slice 5 (research, docs/qsp-sbi.md): `surrogate.rs`
+                       (`qsp surrogate-cohort`) screens candidates by Gaussian-process surrogates
+                       of the rules' margins (`surrogate_screened`, never simulated or accepted);
+                       `abc.rs` (`qsp abc`) is one patient's ABC-SMC, a sample of
+                       `ApproximateBayesianComputationPosterior`
   mantra-exchange      model exchange with the systems biology formats (#329 slice 3, docs/exchange.md,
                        `mantra exchange sbml-import`, `sbml-export`): `sbml.rs` reads SBML Level 3 Core (and L2V4) into a
                        model package with one `generic_ode` component, its reactions declared and the

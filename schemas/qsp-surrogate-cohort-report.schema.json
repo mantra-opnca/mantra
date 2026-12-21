@@ -1,0 +1,185 @@
+{
+  "$defs": {
+    "HoldoutErrors": {
+      "additionalProperties": false,
+      "description": "The screen against the direct simulation on the hold-out.",
+      "properties": {
+        "candidates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "false_accept_rate": {
+          "description": "Implausible candidates the screen would simulate, of the implausible ones.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "false_reject_rate": {
+          "description": "Plausible candidates the screen would reject, of the plausible ones.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "not_scored": {
+          "description": "Outside the support or failed when simulated: not counted in the rates.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "proposed_accepted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "proposed_implausible": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "screened_accepted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "screened_implausible": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "candidates",
+        "not_scored",
+        "proposed_accepted",
+        "proposed_implausible",
+        "screened_accepted",
+        "screened_implausible"
+      ],
+      "type": "object"
+    },
+    "RuleSurrogate": {
+      "additionalProperties": false,
+      "description": "One rule's fitted surrogate.",
+      "properties": {
+        "length_scales": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "log_marginal_likelihood": {
+          "format": "double",
+          "type": "number"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "signal_variance": {
+          "description": "The profiled signal variance of the standardized margin.",
+          "format": "double",
+          "type": "number"
+        },
+        "training_points": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rule",
+        "training_points",
+        "length_scales",
+        "signal_variance",
+        "log_marginal_likelihood"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.qsp-surrogate-cohort-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "candidates": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "counts": {
+      "additionalProperties": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "holdout": {
+      "$ref": "#/$defs/HoldoutErrors"
+    },
+    "ledger_rows": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "ledger_sha256": {
+      "type": "string"
+    },
+    "model_semantic_hash": {
+      "type": "string"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "protocol_digest": {
+      "type": "string"
+    },
+    "request_digest": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.qsp-surrogate-cohort-report/v1alpha1"
+    },
+    "screened": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "simulations": {
+      "description": "Simulations made, and the candidates the screen spared.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "surrogates": {
+      "items": {
+        "$ref": "#/$defs/RuleSurrogate"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "request_digest",
+    "model_semantic_hash",
+    "protocol_digest",
+    "candidates",
+    "counts",
+    "surrogates",
+    "holdout",
+    "simulations",
+    "screened",
+    "ledger_rows",
+    "ledger_sha256",
+    "notes"
+  ],
+  "title": "MANTRA QSP surrogate-screened cohort report",
+  "type": "object"
+}

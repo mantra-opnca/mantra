@@ -612,6 +612,17 @@ dependence, optimizer and search.
     by name, and a known one is folded by the model's evaluator and embedded exactly. The report is
     never merged with #61's numeric rank. Evidence: `validation/structural_identifiability/` (on
     demand, a SymPy Lie-derivative oracle and the literature's answers).
+  - **Surrogate screening and ABC-SMC** (research, `docs/qsp-sbi.md`): `mantra qsp
+    surrogate-cohort` screens a cohort's candidates by Gaussian-process surrogates of the rules'
+    margins, trained on a directly simulated pilot; a screened candidate is never simulated and
+    never accepted, and the hold-out measures the screen's false reject and false accept rates.
+    `mantra qsp abc` calibrates one patient by Beaumont et al.'s population Monte Carlo ABC; its
+    particles sample `ApproximateBayesianComputationPosterior` at the final tolerance, never the
+    posterior given the data and never prevalence weights. Both keyed per candidate or
+    particle and thread-invariant. Evidence: `validation/qsp_sbi/` (on demand: simulation-based
+    calibration under uniform-ball noise, a grid quadrature, the screen against the plain
+    cohort). A grid quadrature replaced the planned NUTS reference: the ABC target is an
+    indicator, which NUTS cannot sample.
 
 **The conventional trust region, a declared step for `rtr`** (issue #413,
 `docs/conventional-trust-region.md`): `FitConfig::trust_region_step` (`mantra fit

@@ -129,8 +129,52 @@
             "rules"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Never simulated: a surrogate predicted a rule refused (`mantra qsp surrogate-cohort`,\n`surrogate.rs`). Never accepted, whatever the truth.",
+          "properties": {
+            "kind": {
+              "const": "surrogate_screened",
+              "type": "string"
+            },
+            "rules": {
+              "items": {
+                "$ref": "#/$defs/PredictedMargin"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "rules"
+          ],
+          "type": "object"
         }
       ]
+    },
+    "PredictedMargin": {
+      "additionalProperties": false,
+      "description": "A surrogate's prediction of a rule's margin.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "sd": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "mean",
+        "sd"
+      ],
+      "type": "object"
     },
     "RuleReading": {
       "additionalProperties": false,

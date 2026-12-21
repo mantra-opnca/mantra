@@ -130,7 +130,8 @@ Analysis requests and research capabilities:
   root equilibration with a certificate, SBML, PEtab v2 and OMEX (`docs/exchange.md`). Slice 4
   (`docs/qsp-vpop.md`): VP cohorts, prevalence-weighted VPops, Morris and Sobol' of an output.
   Slice 5: the checkpointed adjoint (`--ode-gradient`) and sparse LU (`--generic-ode-linear-solver`),
-  both declared; `mantra structural-identifiability` (`docs/structural-identifiability.md`).
+  both declared; `mantra structural-identifiability` (`docs/structural-identifiability.md`);
+  research `qsp surrogate-cohort` and `qsp abc` (`docs/qsp-sbi.md`).
 
 ## Scientific constraints
 

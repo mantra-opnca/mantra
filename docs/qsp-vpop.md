@@ -180,3 +180,9 @@ model's chart coordinates with the explorer's designs (`docs/surface-exploration
 `crates/mantra-explore/tests/morris.rs` holds the Morris design and summary to functions with
 known effects. `validation/qsp_vpop/` checks the weighting, the weighted summaries and the Morris
 statistics against an independent NumPy/SciPy reference, on demand.
+
+Slice 5 adds two research capabilities beside these, in [`qsp-sbi.md`](qsp-sbi.md):
+
+- a cohort screened by Gaussian-process surrogates before simulation (`qsp surrogate-cohort`),
+  whose ledger `qsp vpop` reads as it reads a cohort's;
+- one patient's ABC-SMC posterior (`qsp abc`), which is never prevalence weights.
