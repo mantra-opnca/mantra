@@ -1,0 +1,7567 @@
+{
+  "affinity_codes": {
+    "a": "affine in the variables with constant coefficients",
+    "c": "free of non-constant symbols and time",
+    "n": "anything else",
+    "t": "free of the variables, reads time"
+  },
+  "case_ids_by_class": {
+    "conservation_law": [
+      "00039",
+      "00040",
+      "00182",
+      "00184",
+      "00531",
+      "00532",
+      "00533",
+      "00534",
+      "00535",
+      "00536",
+      "00537",
+      "00538",
+      "00543",
+      "00546",
+      "00549",
+      "00550",
+      "00551",
+      "00552",
+      "00553",
+      "00554",
+      "00555",
+      "00556",
+      "00557",
+      "00558",
+      "00559",
+      "00560",
+      "00561",
+      "00562",
+      "00563",
+      "00564",
+      "00565",
+      "00566",
+      "00567",
+      "00568",
+      "00569",
+      "00570",
+      "00571",
+      "00572",
+      "00573",
+      "00574",
+      "00575",
+      "00576",
+      "00613",
+      "00614",
+      "00615",
+      "00628",
+      "00629",
+      "00630",
+      "00658",
+      "00659",
+      "00660",
+      "00661",
+      "00662",
+      "00663",
+      "00664",
+      "00665",
+      "00666",
+      "00673",
+      "00674",
+      "00675",
+      "00687",
+      "00695",
+      "00696",
+      "00705",
+      "00760",
+      "00761",
+      "00762",
+      "00777",
+      "00778",
+      "00779",
+      "00780",
+      "00844",
+      "00876",
+      "00983",
+      "00993",
+      "01044",
+      "01054",
+      "01083",
+      "01084",
+      "01085",
+      "01086",
+      "01108",
+      "01292",
+      "01479",
+      "01484",
+      "01499",
+      "01500",
+      "01501",
+      "01502",
+      "01503",
+      "01567",
+      "01575",
+      "01576",
+      "01577",
+      "01578",
+      "01579",
+      "01589",
+      "01787",
+      "01788",
+      "01789",
+      "01790",
+      "01792",
+      "01793",
+      "01794"
+    ],
+    "higher_index": [],
+    "index1_semi_explicit": [],
+    "other": [
+      "00539",
+      "00540",
+      "00541",
+      "00542",
+      "00544",
+      "00545",
+      "00547",
+      "00548",
+      "01142",
+      "01174",
+      "01244",
+      "01350",
+      "01359",
+      "01368",
+      "01377",
+      "01386",
+      "01482",
+      "01483",
+      "01785",
+      "01786",
+      "01791"
+    ]
+  },
+  "case_ranges_by_class": {
+    "conservation_law": [
+      "00039-00040",
+      "00182",
+      "00184",
+      "00531-00538",
+      "00543",
+      "00546",
+      "00549-00576",
+      "00613-00615",
+      "00628-00630",
+      "00658-00666",
+      "00673-00675",
+      "00687",
+      "00695-00696",
+      "00705",
+      "00760-00762",
+      "00777-00780",
+      "00844",
+      "00876",
+      "00983",
+      "00993",
+      "01044",
+      "01054",
+      "01083-01086",
+      "01108",
+      "01292",
+      "01479",
+      "01484",
+      "01499-01503",
+      "01567",
+      "01575-01579",
+      "01589",
+      "01787-01790",
+      "01792-01794"
+    ],
+    "higher_index": [],
+    "index1_semi_explicit": [],
+    "other": [
+      "00539-00542",
+      "00544-00545",
+      "00547-00548",
+      "01142",
+      "01174",
+      "01244",
+      "01350",
+      "01359",
+      "01368",
+      "01377",
+      "01386",
+      "01482-01483",
+      "01785-01786",
+      "01791"
+    ]
+  },
+  "cases": [
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S2"
+      ],
+      "case": "00039",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (-1 * k1) + S1 + S2"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S2": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S2"
+      ],
+      "case": "00040",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule2": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule2": "S2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule2: 0 = (-1 * k2) + S1 + S2"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S2": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S2"
+      ],
+      "case": "00182",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (-1 * k1) + S1 + S2"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S2"
+      ],
+      "case": "00184",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = add(S1, add(S2, (-1 * k1)))  [expanded: 0 = S1 + (S2 + (-1 * k1))]"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00531",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = ((k3 + 1) * S1) - T"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00532",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T",
+          "X0",
+          "X1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (-1 * S1) + T + X0 + X1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T, X0, X1",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k2"
+      ],
+      "case": "00533",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "k2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = k2 + -0.9"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "k2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k2"
+      ],
+      "case": "00534",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "k2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = k2 + (-1 * k3) + -0.2"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "k2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S4"
+      ],
+      "case": "00535",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S4"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S4"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = S4 + (-1 * S1)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S4": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k1"
+      ],
+      "case": "00536",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "k1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = k1 + -0.1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "k1": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k2"
+      ],
+      "case": "00537",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "k2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = k2 + -0.2"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "k2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k2"
+      ],
+      "case": "00538",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "k2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = k2 + -0.25"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "k2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "C"
+      ],
+      "case": "00539",
+      "class": "other",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "C"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "C"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = C + -1"
+      ],
+      "structural": "index1",
+      "sub_reason": "the algebraic variable is a compartment (C); structurally index1; affine",
+      "variable_kinds": {
+        "C": "compartment"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "C"
+      ],
+      "case": "00540",
+      "class": "other",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "C"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "C"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = C + -1"
+      ],
+      "structural": "index1",
+      "sub_reason": "the algebraic variable is a compartment (C); structurally index1; affine",
+      "variable_kinds": {
+        "C": "compartment"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "C"
+      ],
+      "case": "00541",
+      "class": "other",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "C"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "C"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = C + -1"
+      ],
+      "structural": "index1",
+      "sub_reason": "the algebraic variable is a compartment (C); structurally index1; affine",
+      "variable_kinds": {
+        "C": "compartment"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "C"
+      ],
+      "case": "00542",
+      "class": "other",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "C"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "C"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = C + -1"
+      ],
+      "structural": "index1",
+      "sub_reason": "the algebraic variable is a compartment (C); structurally index1; affine",
+      "variable_kinds": {
+        "C": "compartment"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00543",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "C"
+      ],
+      "case": "00544",
+      "class": "other",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "C"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "C"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = C + -1"
+      ],
+      "structural": "index1",
+      "sub_reason": "the algebraic variable is a compartment (C); structurally index1; affine",
+      "variable_kinds": {
+        "C": "compartment"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "C"
+      ],
+      "case": "00545",
+      "class": "other",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "C"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "C"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = C + -1"
+      ],
+      "structural": "index1",
+      "sub_reason": "the algebraic variable is a compartment (C); structurally index1; affine",
+      "variable_kinds": {
+        "C": "compartment"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S4"
+      ],
+      "case": "00546",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S4"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S4"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = S4 + (-1 * S1)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S4": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "C"
+      ],
+      "case": "00547",
+      "class": "other",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "C"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "C"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = C + -2.5"
+      ],
+      "structural": "index1",
+      "sub_reason": "the algebraic variable is a compartment (C); structurally index1; affine",
+      "variable_kinds": {
+        "C": "compartment"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "C"
+      ],
+      "case": "00548",
+      "class": "other",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "C"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "C"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = C + -0.75"
+      ],
+      "structural": "index1",
+      "sub_reason": "the algebraic variable is a compartment (C); structurally index1; affine",
+      "variable_kinds": {
+        "C": "compartment"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00549",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00550",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00551",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S4"
+      ],
+      "case": "00552",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S4"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S4"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = S4 + (-1 * S1)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S4": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S4"
+      ],
+      "case": "00553",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S4"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S4"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = S4 + (-1 * S1)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S4": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S4"
+      ],
+      "case": "00554",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S4"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S4"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = S4 + (-1 * S1)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S4": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00555",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = ((k3 + 1) * S1) + S2 + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S4"
+      ],
+      "case": "00556",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S4"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S4"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (-1 * S1) + S4 + (-1 * S5)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S4": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00557",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00558",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S4"
+      ],
+      "case": "00559",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S4"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S4"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = S4 + (-1 * S1)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S4": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S4"
+      ],
+      "case": "00560",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S4"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S4"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = S4 + (-1 * S1)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S4": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00561",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l2v4",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [
+        "StoichiometryMath"
+      ],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00562",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l2v4",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [
+        "StoichiometryMath"
+      ],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S4"
+      ],
+      "case": "00563",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S4"
+        ]
+      },
+      "level": "l2v4",
+      "matching": {
+        "rule1": "S4"
+      },
+      "other_blockers": [
+        "StoichiometryMath"
+      ],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = S4 + (-1 * S1)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S4": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S4"
+      ],
+      "case": "00564",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S4"
+        ]
+      },
+      "level": "l2v4",
+      "matching": {
+        "rule1": "S4"
+      },
+      "other_blockers": [
+        "StoichiometryMath"
+      ],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = S4 + (-1 * S1)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S4": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00565",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = ((k + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S4"
+      ],
+      "case": "00566",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S4"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S4"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = S4 + (-1 * S1)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S4": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00567",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = multiply((k3 + 1), S1) + (-1 * T)  [expanded: 0 = ((k3 + 1) * S1) + (-1 * T)]"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00568",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T",
+          "X0",
+          "X1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (-1 * S1) + T + add(X0, X1)  [expanded: 0 = (-1 * S1) + T + (X0 + X1)]"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T, X0, X1",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k2"
+      ],
+      "case": "00569",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "k2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = subtract(k2, 0.9)  [expanded: 0 = k2 + (-1 * 0.9)]"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "k2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k2"
+      ],
+      "case": "00570",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "k2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = subtract(k2, k3) + -0.2  [expanded: 0 = (k2 + (-1 * k3)) + -0.2]"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "k2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00571",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = subtract(multiply((k3 + 1), S1), T)  [expanded: 0 = ((k3 + 1) * S1) + (-1 * T)]"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00572",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T",
+          "X0",
+          "X1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = add(add(X0, X1), T) + (-1 * S1)  [expanded: 0 = ((X0 + X1) + T) + (-1 * S1)]"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T, X0, X1",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "p4"
+      ],
+      "case": "00573",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "p3"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "p4"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "p4"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = ((k3 + 1) * p4) + (-1 * p3)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols p3",
+      "variable_kinds": {
+        "p4": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "p4"
+      ],
+      "case": "00574",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "p1",
+          "p2",
+          "p3"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "p4"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "p4"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = p1 + p2 + p3 + (-1 * p4)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols p1, p2, p3",
+      "variable_kinds": {
+        "p4": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k2"
+      ],
+      "case": "00575",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "k2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = k2 + -0.9"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "k2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "p4"
+      ],
+      "case": "00576",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "p1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "p4"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "p4"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = p4 + (-1 * p1)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols p1",
+      "variable_kinds": {
+        "p4": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00613",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule2": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule2": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00614",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule2": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule2": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00615",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule2": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule2": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00628",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule2": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule2": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00629",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule2": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule2": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00630",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule2": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule2": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S2"
+      ],
+      "case": "00658",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (-1 * k1) + S1 + S2"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S2": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S2"
+      ],
+      "case": "00659",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (-1 * k1) + S1 + S2"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S2": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S2"
+      ],
+      "case": "00660",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (-1 * k1) + S1 + S2"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S2": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00661",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T",
+          "X0",
+          "X1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [
+        "EventNoDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (-1 * S1) + T + X0 + X1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T, X0, X1",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00662",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [
+        "EventNoDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k2"
+      ],
+      "case": "00663",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "k2"
+      },
+      "other_blockers": [
+        "EventNoDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = k2 + -0.9"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "k2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k2"
+      ],
+      "case": "00664",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "k2"
+      },
+      "other_blockers": [
+        "EventWithDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = k2 + -0.9"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "k2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00665",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T",
+          "X0",
+          "X1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [
+        "EventWithDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (-1 * S1) + T + X0 + X1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T, X0, X1",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00666",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [
+        "EventWithDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00673",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule2": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule2": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00674",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule2": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule2": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00675",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule2": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule2": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00687",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule2": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule2": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00695",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule2": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule2": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00696",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule2": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule2": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00705",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule2": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule2": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule2: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00760",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T",
+          "X0",
+          "X1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [
+        "EventNoDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (-1 * S1) + T + add(X0, X1)  [expanded: 0 = (-1 * S1) + T + (X0 + X1)]"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T, X0, X1",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00761",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [
+        "EventNoDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (S1 * add(1, k3)) + (-1 * T)  [expanded: 0 = (S1 * (1 + k3)) + (-1 * T)]"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k2"
+      ],
+      "case": "00762",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "k2"
+      },
+      "other_blockers": [
+        "EventNoDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = subtract(k2, 0.9)  [expanded: 0 = k2 + (-1 * 0.9)]"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "k2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k2"
+      ],
+      "case": "00777",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule2": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule2": "k2"
+      },
+      "other_blockers": [
+        "EventWithDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule2: 0 = k2 + -2.5"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "k2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00778",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T",
+          "X0",
+          "X1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [
+        "EventWithDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (-1 * S1) + T + X0 + X1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T, X0, X1",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00779",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T",
+          "X0",
+          "X1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [
+        "EventWithDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (-1 * S1) + T + X0 + X1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T, X0, X1",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "00780",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T",
+          "X0",
+          "X1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [
+        "EventWithDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (-1 * S1) + T + X0 + X1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T, X0, X1",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "kf"
+      ],
+      "case": "00844",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "kf"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "kf"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = kf + -0.75"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "kf": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S4"
+      ],
+      "case": "00876",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S4"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S4"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = S4 + (-1 * S1)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S4": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "temp"
+      ],
+      "case": "00983",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "temp"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "temp"
+      },
+      "other_blockers": [
+        "CSymbolDelay"
+      ],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (-1 * temp) + (time / 2)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants and time (reads no determined symbol)",
+      "variable_kinds": {
+        "temp": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "p1"
+      ],
+      "case": "00993",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "X"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "p1"
+        ]
+      },
+      "level": "l2v4",
+      "matching": {
+        "rule1": "p1"
+      },
+      "other_blockers": [
+        "StoichiometryMath"
+      ],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = X - p1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols X",
+      "variable_kinds": {
+        "p1": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "kf"
+      ],
+      "case": "01044",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "kf"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "kf"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = kf + -0.75"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "kf": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S4"
+      ],
+      "case": "01054",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S4"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S4"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = S4 + (-1 * S1)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S4": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "01083",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "01084",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "T"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            3.5
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = ((k3 + 1) * S1) + (-1 * T)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols T",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S4"
+      ],
+      "case": "01085",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S4"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S4"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = S4 + (-1 * S1)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S4": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S4"
+      ],
+      "case": "01086",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S4"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S4"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = S4 + (-1 * S1)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "S4": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "p1"
+      ],
+      "case": "01108",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "X"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "p1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "p1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = X - p1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols X",
+      "variable_kinds": {
+        "p1": "parameter"
+      }
+    },
+    {
+      "algebraic_variables": [],
+      "case": "01142",
+      "class": "other",
+      "definition_alone": {
+        "moddef1": {
+          "algebraic_variables": [
+            "t4"
+          ],
+          "class": "other",
+          "matching": {
+            "rule1": "t4"
+          },
+          "sub_reason": "a rule reads the delay csymbol; structurally index1"
+        }
+      },
+      "level": "l3v2",
+      "matching": {},
+      "other_blockers": [
+        "CSymbolDelay",
+        "EventWithDelay",
+        "comp:ModelDefinition",
+        "comp:ReplacedBy",
+        "comp:ReplacedElement",
+        "comp:Submodel",
+        "comp:TimeConversionFactor"
+      ],
+      "report_construct": "a required package",
+      "report_outcome": "refused",
+      "rules": [
+        "moddef1/rule1: 0 = t4 - delay(t3, (time / 2))  [expanded: 0 = t4 - delay(delay(t1, 3), (time / 2))]"
+      ],
+      "sub_reason": "comp package: the algebraic rule sits in a model definition and its variable is bound only after flattening (definition_alone classifies the definition by itself)",
+      "variable_kinds": {}
+    },
+    {
+      "algebraic_variables": [],
+      "case": "01174",
+      "class": "other",
+      "definition_alone": {
+        "moddef1": {
+          "algebraic_variables": [
+            "t4"
+          ],
+          "class": "other",
+          "matching": {
+            "rule1": "t4"
+          },
+          "sub_reason": "a rule reads the delay csymbol; structurally index1"
+        }
+      },
+      "level": "l3v2",
+      "matching": {},
+      "other_blockers": [
+        "CSymbolDelay",
+        "comp:ModelDefinition",
+        "comp:ReplacedElement",
+        "comp:Submodel",
+        "comp:TimeConversionFactor"
+      ],
+      "report_construct": "a required package",
+      "report_outcome": "refused",
+      "rules": [
+        "moddef1/rule1: 0 = t4 - delay(t3, (time / 2))"
+      ],
+      "sub_reason": "comp package: the algebraic rule sits in a model definition and its variable is bound only after flattening (definition_alone classifies the definition by itself)",
+      "variable_kinds": {}
+    },
+    {
+      "algebraic_variables": [],
+      "case": "01244",
+      "class": "other",
+      "level": "l3v2",
+      "matching": {},
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: no math"
+      ],
+      "sub_reason": "an algebraic rule has no math",
+      "variable_kinds": {}
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "p1",
+        "p2"
+      ],
+      "case": "01292",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [],
+        "rule2": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "p1",
+          "p2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "p1",
+        "rule2": "p2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = p1 - true",
+        "rule2: 0 = p2 - false"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "p1": "parameter",
+        "p2": "parameter"
+      }
+    },
+    {
+      "algebraic_variables": [],
+      "case": "01350",
+      "class": "other",
+      "definition_alone": {
+        "sub1": {
+          "algebraic_variables": [
+            "x"
+          ],
+          "class": "conservation_law",
+          "matching": {
+            "rule1": "x"
+          },
+          "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)"
+        }
+      },
+      "level": "l3v2",
+      "matching": {},
+      "other_blockers": [
+        "comp:ModelDefinition",
+        "comp:ReplacedElement",
+        "comp:Submodel",
+        "comp:SubmodelOutput"
+      ],
+      "report_construct": "a required package",
+      "report_outcome": "refused",
+      "rules": [
+        "sub1/rule1: 0 = x - J0  [expanded: 0 = x - 2]"
+      ],
+      "sub_reason": "comp package: the algebraic rule sits in a model definition and its variable is bound only after flattening (definition_alone classifies the definition by itself)",
+      "variable_kinds": {}
+    },
+    {
+      "algebraic_variables": [],
+      "case": "01359",
+      "class": "other",
+      "definition_alone": {
+        "sub1": {
+          "algebraic_variables": [
+            "x"
+          ],
+          "class": "conservation_law",
+          "matching": {
+            "rule1": "x"
+          },
+          "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)"
+        }
+      },
+      "level": "l3v2",
+      "matching": {},
+      "other_blockers": [
+        "comp:ModelDefinition",
+        "comp:ReplacedElement",
+        "comp:Submodel",
+        "comp:SubmodelOutput"
+      ],
+      "report_construct": "a required package",
+      "report_outcome": "refused",
+      "rules": [
+        "sub1/rule1: 0 = x - J0"
+      ],
+      "sub_reason": "comp package: the algebraic rule sits in a model definition and its variable is bound only after flattening (definition_alone classifies the definition by itself)",
+      "variable_kinds": {}
+    },
+    {
+      "algebraic_variables": [],
+      "case": "01368",
+      "class": "other",
+      "definition_alone": {
+        "sub1": {
+          "algebraic_variables": [
+            "x"
+          ],
+          "class": "conservation_law",
+          "matching": {
+            "rule1": "x"
+          },
+          "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)"
+        }
+      },
+      "level": "l3v2",
+      "matching": {},
+      "other_blockers": [
+        "comp:ModelDefinition",
+        "comp:ReplacedElement",
+        "comp:Submodel",
+        "comp:SubmodelOutput"
+      ],
+      "report_construct": "a required package",
+      "report_outcome": "refused",
+      "rules": [
+        "sub1/rule1: 0 = x - J0"
+      ],
+      "sub_reason": "comp package: the algebraic rule sits in a model definition and its variable is bound only after flattening (definition_alone classifies the definition by itself)",
+      "variable_kinds": {}
+    },
+    {
+      "algebraic_variables": [],
+      "case": "01377",
+      "class": "other",
+      "definition_alone": {
+        "sub1": {
+          "algebraic_variables": [
+            "J0",
+            "x"
+          ],
+          "class": "other",
+          "matching": {
+            "rule1": "J0"
+          },
+          "sub_reason": "2 algebraic variables for 1 rules: SBML leaves which variable a rule determines open"
+        }
+      },
+      "level": "l3v2",
+      "matching": {},
+      "other_blockers": [
+        "comp:ModelDefinition",
+        "comp:ReplacedBy",
+        "comp:ReplacedElement",
+        "comp:Submodel",
+        "comp:SubmodelOutput"
+      ],
+      "report_construct": "a required package",
+      "report_outcome": "refused",
+      "rules": [
+        "sub1/rule1: 0 = x - J0"
+      ],
+      "sub_reason": "comp package: the algebraic rule sits in a model definition and its variable is bound only after flattening (definition_alone classifies the definition by itself)",
+      "variable_kinds": {}
+    },
+    {
+      "algebraic_variables": [],
+      "case": "01386",
+      "class": "other",
+      "definition_alone": {
+        "sub1": {
+          "algebraic_variables": [
+            "x"
+          ],
+          "class": "conservation_law",
+          "matching": {
+            "rule1": "x"
+          },
+          "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)"
+        }
+      },
+      "level": "l3v2",
+      "matching": {},
+      "other_blockers": [
+        "comp:ModelDefinition",
+        "comp:ReplacedElement",
+        "comp:Submodel",
+        "comp:SubmodelOutput"
+      ],
+      "report_construct": "a required package",
+      "report_outcome": "refused",
+      "rules": [
+        "sub1/rule1: 0 = x - J0_sr"
+      ],
+      "sub_reason": "comp package: the algebraic rule sits in a model definition and its variable is bound only after flattening (definition_alone classifies the definition by itself)",
+      "variable_kinds": {}
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "P1"
+      ],
+      "case": "01479",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "P1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "P1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (avogadro / 1e+23) - P1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "P1": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "n"
+        }
+      },
+      "algebraic_variables": [
+        "P1"
+      ],
+      "case": "01482",
+      "class": "other",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "P1"
+      },
+      "other_blockers": [
+        "CSymbolRateOf"
+      ],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = rateOf(S1) - P1"
+      ],
+      "structural": "index1",
+      "sub_reason": "a rule reads the rateOf csymbol; structurally index1",
+      "variable_kinds": {
+        "P1": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "n"
+        }
+      },
+      "algebraic_variables": [
+        "P1"
+      ],
+      "case": "01483",
+      "class": "other",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "P1"
+      },
+      "other_blockers": [
+        "CSymbolRateOf"
+      ],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = rateOf(S1) - P1"
+      ],
+      "structural": "index1",
+      "sub_reason": "a rule reads the rateOf csymbol; structurally index1",
+      "variable_kinds": {
+        "P1": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "P1"
+      ],
+      "case": "01484",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "P1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "P1"
+      },
+      "other_blockers": [
+        "ConversionFactors"
+      ],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = P1 - S1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "P1": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "P0"
+      ],
+      "case": "01499",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "P0"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "P0"
+      },
+      "other_blockers": [
+        "ConversionFactors"
+      ],
+      "report_construct": "conversion factor",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = P0 - S1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "P0": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "P0"
+      ],
+      "case": "01500",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "P0"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "P0"
+      },
+      "other_blockers": [
+        "ConversionFactors"
+      ],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = P0 - S1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1",
+      "variable_kinds": {
+        "P0": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "P0",
+        "P1"
+      ],
+      "case": "01501",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "S1"
+        ],
+        "rule2": [
+          "S2"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "P0",
+          "P1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "P0",
+        "rule2": "P1"
+      },
+      "other_blockers": [
+        "ConversionFactors"
+      ],
+      "report_construct": "conversion factor",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = P0 - S1",
+        "rule2: 0 = P1 - S2"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols S1, S2",
+      "variable_kinds": {
+        "P0": "parameter",
+        "P1": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule10": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule11": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule12": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule13": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule14": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule15": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule16": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule17": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule18": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule19": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule20": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule21": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule22": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule23": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule24": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule25": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule26": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule27": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule28": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule29": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule3": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule30": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule31": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule32": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule33": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule34": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule35": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule36": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule4": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule5": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule6": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule7": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule8": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule9": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "P10",
+        "P11",
+        "P12",
+        "P13",
+        "P14",
+        "P15",
+        "P16",
+        "P17",
+        "P18",
+        "P19",
+        "P2",
+        "P20",
+        "P21",
+        "P22",
+        "P23",
+        "P24",
+        "P25",
+        "P26",
+        "P27",
+        "P28",
+        "P29",
+        "P3",
+        "P30",
+        "P31",
+        "P32",
+        "P33",
+        "P34",
+        "P35",
+        "P36",
+        "P37",
+        "P4",
+        "P5",
+        "P6",
+        "P7",
+        "P8",
+        "P9"
+      ],
+      "case": "01502",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [],
+        "rule10": [],
+        "rule11": [],
+        "rule12": [],
+        "rule13": [],
+        "rule14": [],
+        "rule15": [],
+        "rule16": [],
+        "rule17": [],
+        "rule18": [],
+        "rule19": [],
+        "rule2": [],
+        "rule20": [],
+        "rule21": [],
+        "rule22": [],
+        "rule23": [],
+        "rule24": [],
+        "rule25": [],
+        "rule26": [],
+        "rule27": [],
+        "rule28": [],
+        "rule29": [],
+        "rule3": [],
+        "rule30": [],
+        "rule31": [],
+        "rule32": [],
+        "rule33": [],
+        "rule34": [],
+        "rule35": [],
+        "rule36": [],
+        "rule4": [],
+        "rule5": [],
+        "rule6": [],
+        "rule7": [],
+        "rule8": [],
+        "rule9": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.9999999999999999,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0000000000000002
+          ],
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0000000000000002,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "P10",
+          "P11",
+          "P12",
+          "P13",
+          "P14",
+          "P15",
+          "P16",
+          "P17",
+          "P18",
+          "P19",
+          "P2",
+          "P20",
+          "P21",
+          "P22",
+          "P23",
+          "P24",
+          "P25",
+          "P26",
+          "P27",
+          "P28",
+          "P29",
+          "P3",
+          "P30",
+          "P31",
+          "P32",
+          "P33",
+          "P34",
+          "P35",
+          "P36",
+          "P37",
+          "P4",
+          "P5",
+          "P6",
+          "P7",
+          "P8",
+          "P9"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "P2",
+        "rule10": "P11",
+        "rule11": "P12",
+        "rule12": "P13",
+        "rule13": "P14",
+        "rule14": "P15",
+        "rule15": "P16",
+        "rule16": "P17",
+        "rule17": "P18",
+        "rule18": "P19",
+        "rule19": "P20",
+        "rule2": "P3",
+        "rule20": "P21",
+        "rule21": "P22",
+        "rule22": "P23",
+        "rule23": "P24",
+        "rule24": "P25",
+        "rule25": "P26",
+        "rule26": "P27",
+        "rule27": "P28",
+        "rule28": "P29",
+        "rule29": "P30",
+        "rule3": "P4",
+        "rule30": "P31",
+        "rule31": "P32",
+        "rule32": "P33",
+        "rule33": "P34",
+        "rule34": "P35",
+        "rule35": "P36",
+        "rule36": "P37",
+        "rule4": "P5",
+        "rule5": "P6",
+        "rule6": "P7",
+        "rule7": "P8",
+        "rule8": "P9",
+        "rule9": "P10"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = P2 - abs(-1)",
+        "rule2: 0 = P3 - abs(1)",
+        "rule3: 0 = P4 - arccos(-1)",
+        "rule4: 0 = P5 - arccos(0.5)",
+        "rule5: 0 = P6 - arcsin(1)",
+        "rule6: 0 = P7 - arcsin(-0.5)",
+        "rule7: 0 = P8 - arctan(2.8)",
+        "rule8: 0 = P9 - arctan(-7.09)",
+        "rule9: 0 = P10 - ceiling(0.5)",
+        "rule10: 0 = P11 - ceiling(3.55)",
+        "rule11: 0 = P12 - ceiling(-4.6)",
+        "rule12: 0 = P13 - cos(9.1)",
+        "rule13: 0 = P14 - cos(-0.22)",
+        "rule14: 0 = P15 - exp(0)",
+        "rule15: 0 = P16 - exp(1)",
+        "rule16: 0 = P17 - exp(0.77)",
+        "rule17: 0 = P18 - floor(-4.6)",
+        "rule18: 0 = P19 - floor(9.1)",
+        "rule19: 0 = P20 - ln(0.2)",
+        "rule20: 0 = P21 - ln(1)",
+        "rule21: 0 = P22 - log(logbase=10, 0.2)",
+        "rule22: 0 = P23 - log(logbase=10, 1)",
+        "rule23: 0 = P24 - (1 ^ 2)",
+        "rule24: 0 = P25 - (2 ^ 2)",
+        "rule25: 0 = P26 - (1.4 ^ 5.1)",
+        "rule26: 0 = P27 - (4 ^ 2)",
+        "rule27: 0 = P28 - (3.1 ^ 2)",
+        "rule28: 0 = P29 - root(degree=2, 4)",
+        "rule29: 0 = P30 - root(degree=2, 7.4)",
+        "rule30: 0 = P31 - sin(2.1)",
+        "rule31: 0 = P32 - sin(0)",
+        "rule32: 0 = P33 - sin(-5.9)",
+        "rule33: 0 = P34 - tan(0)",
+        "rule34: 0 = P35 - tan(1.11)",
+        "rule35: 0 = P36 - tan(-6)",
+        "rule36: 0 = P37 - tanh(-0.4)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "P10": "parameter",
+        "P11": "parameter",
+        "P12": "parameter",
+        "P13": "parameter",
+        "P14": "parameter",
+        "P15": "parameter",
+        "P16": "parameter",
+        "P17": "parameter",
+        "P18": "parameter",
+        "P19": "parameter",
+        "P2": "parameter",
+        "P20": "parameter",
+        "P21": "parameter",
+        "P22": "parameter",
+        "P23": "parameter",
+        "P24": "parameter",
+        "P25": "parameter",
+        "P26": "parameter",
+        "P27": "parameter",
+        "P28": "parameter",
+        "P29": "parameter",
+        "P3": "parameter",
+        "P30": "parameter",
+        "P31": "parameter",
+        "P32": "parameter",
+        "P33": "parameter",
+        "P34": "parameter",
+        "P35": "parameter",
+        "P36": "parameter",
+        "P37": "parameter",
+        "P4": "parameter",
+        "P5": "parameter",
+        "P6": "parameter",
+        "P7": "parameter",
+        "P8": "parameter",
+        "P9": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule10": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule2": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule3": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule4": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule5": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule6": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule7": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule8": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        },
+        "rule9": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "P1",
+        "P10",
+        "P2",
+        "P3",
+        "P4",
+        "P5",
+        "P6",
+        "P7",
+        "P8",
+        "P9"
+      ],
+      "case": "01503",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [],
+        "rule10": [],
+        "rule2": [],
+        "rule3": [],
+        "rule4": [],
+        "rule5": [],
+        "rule6": [],
+        "rule7": [],
+        "rule8": [],
+        "rule9": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "P1",
+          "P10",
+          "P2",
+          "P3",
+          "P4",
+          "P5",
+          "P6",
+          "P7",
+          "P8",
+          "P9"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "P1",
+        "rule10": "P10",
+        "rule2": "P2",
+        "rule3": "P3",
+        "rule4": "P4",
+        "rule5": "P5",
+        "rule6": "P6",
+        "rule7": "P7",
+        "rule8": "P8",
+        "rule9": "P9"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = P1 - plus()",
+        "rule2: 0 = P2 - times()",
+        "rule3: 0 = P3 - piecewise(1 if and(); 0 otherwise)",
+        "rule4: 0 = P4 - piecewise(1 if or(); 0 otherwise)",
+        "rule5: 0 = P5 - piecewise(1 if xor(); 0 otherwise)",
+        "rule6: 0 = P6 - plus(3)",
+        "rule7: 0 = P7 - times(4)",
+        "rule8: 0 = P8 - piecewise(1 if and(true); 0 otherwise)",
+        "rule9: 0 = P9 - piecewise(1 if or(false); 0 otherwise)",
+        "rule10: 0 = P10 - piecewise(1 if xor(true); 0 otherwise)"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "P1": "parameter",
+        "P10": "parameter",
+        "P2": "parameter",
+        "P3": "parameter",
+        "P4": "parameter",
+        "P5": "parameter",
+        "P6": "parameter",
+        "P7": "parameter",
+        "P8": "parameter",
+        "P9": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k"
+      ],
+      "case": "01567",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k"
+        ]
+      },
+      "level": "l3v1",
+      "matching": {
+        "rule1": "k"
+      },
+      "other_blockers": [
+        "FastReaction"
+      ],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = k + 3"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "k": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k2"
+      ],
+      "case": "01575",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "k1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "k2"
+      },
+      "other_blockers": [
+        "EventWithDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = k1 - k2"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols k1",
+      "variable_kinds": {
+        "k2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k2"
+      ],
+      "case": "01576",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "k1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "k2"
+      },
+      "other_blockers": [
+        "EventWithDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = k1 - k2"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols k1",
+      "variable_kinds": {
+        "k2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k2"
+      ],
+      "case": "01577",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "k1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "k2"
+      },
+      "other_blockers": [
+        "EventNoDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (10 - k1) - k2"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols k1",
+      "variable_kinds": {
+        "k2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k1"
+      ],
+      "case": "01578",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k1"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "k1"
+      },
+      "other_blockers": [
+        "EventNoDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = 10 - k1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "k1": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "k2"
+      ],
+      "case": "01579",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "k1"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "k2"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "k2"
+      },
+      "other_blockers": [
+        "EventWithDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = k1 - k2"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols k1",
+      "variable_kinds": {
+        "k2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S"
+      ],
+      "case": "01589",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": [
+          "Q",
+          "R"
+        ]
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S"
+        ]
+      },
+      "level": "l3v2",
+      "matching": {
+        "rule1": "S"
+      },
+      "other_blockers": [
+        "EventNoDelay"
+      ],
+      "report_construct": "events",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (Q + R) - S"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; links the algebraic variables to determined symbols Q, R",
+      "variable_kinds": {
+        "S": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "C1"
+      ],
+      "case": "01785",
+      "class": "other",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "C1"
+        ]
+      },
+      "level": "l2v4",
+      "matching": {
+        "rule1": "C1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = C2 - C1"
+      ],
+      "structural": "index1",
+      "sub_reason": "the algebraic variable is a compartment (C1); structurally index1; affine",
+      "variable_kinds": {
+        "C1": "compartment"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "C2"
+      ],
+      "case": "01786",
+      "class": "other",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "C2"
+        ]
+      },
+      "level": "l2v4",
+      "matching": {
+        "rule1": "C2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = C2 - C1"
+      ],
+      "structural": "index1",
+      "sub_reason": "the algebraic variable is a compartment (C2); structurally index1; affine",
+      "variable_kinds": {
+        "C2": "compartment"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S1"
+      ],
+      "case": "01787",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S1"
+        ]
+      },
+      "level": "l2v4",
+      "matching": {
+        "rule1": "S1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = S2 - S1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "S1": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S2"
+      ],
+      "case": "01788",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S2"
+        ]
+      },
+      "level": "l2v4",
+      "matching": {
+        "rule1": "S2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = S2 - S1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "S2": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "P1"
+      ],
+      "case": "01789",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "P1"
+        ]
+      },
+      "level": "l2v4",
+      "matching": {
+        "rule1": "P1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = P2 - P1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "P1": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "P2"
+      ],
+      "case": "01790",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "P2"
+        ]
+      },
+      "level": "l2v4",
+      "matching": {
+        "rule1": "P2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = P2 - P1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "P2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "C1"
+      ],
+      "case": "01791",
+      "class": "other",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "C1"
+        ]
+      },
+      "level": "l2v4",
+      "matching": {
+        "rule1": "C1"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = P2 - C1"
+      ],
+      "structural": "index1",
+      "sub_reason": "the algebraic variable is a compartment (C1); structurally index1; affine",
+      "variable_kinds": {
+        "C1": "compartment"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "P2"
+      ],
+      "case": "01792",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "P2"
+        ]
+      },
+      "level": "l2v4",
+      "matching": {
+        "rule1": "P2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = P2 - C1"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "P2": "parameter"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S2"
+      ],
+      "case": "01793",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S2"
+        ]
+      },
+      "level": "l2v4",
+      "matching": {
+        "rule1": "S2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = (1 * C1) - S2"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "S2": "species"
+      }
+    },
+    {
+      "affinity": {
+        "rule1": {
+          "algebraic_only": "a",
+          "all_nonconstant": "a"
+        }
+      },
+      "algebraic_variables": [
+        "S2"
+      ],
+      "case": "01794",
+      "class": "conservation_law",
+      "determined_elsewhere_read": {
+        "rule1": []
+      },
+      "g_z_at_declared_values": {
+        "matrix": [
+          [
+            -1.0
+          ]
+        ],
+        "nonsingular": true,
+        "variables": [
+          "S2"
+        ]
+      },
+      "level": "l2v4",
+      "matching": {
+        "rule1": "S2"
+      },
+      "other_blockers": [],
+      "report_construct": "algebraic rule",
+      "report_outcome": "refused",
+      "rules": [
+        "rule1: 0 = P1 - S2"
+      ],
+      "structural": "index1",
+      "sub_reason": "affine with constant coefficients; fixes each algebraic variable to an expression of constants (reads no determined symbol)",
+      "variable_kinds": {
+        "S2": "species"
+      }
+    }
+  ],
+  "counts": {
+    "algebraic_rule_alone": {
+      "conservation_law": 74,
+      "higher_index": 0,
+      "index1_semi_explicit": 0,
+      "other": 12,
+      "total": 86
+    },
+    "all_125": {
+      "conservation_law": 104,
+      "higher_index": 0,
+      "index1_semi_explicit": 0,
+      "other": 21,
+      "total": 125
+    },
+    "construct_algebraic_rule_97": {
+      "conservation_law": 83,
+      "higher_index": 0,
+      "index1_semi_explicit": 0,
+      "other": 14,
+      "total": 97
+    }
+  },
+  "definitions": {
+    "algebraic_variable": "A non-constant species, parameter, compartment or species reference that an algebraic rule reads (after inlining assignment rules, reaction-rate symbols and function definitions) and that is not a reacting non-boundary species or a rate-rule, assignment-rule or event-assignment target.",
+    "conservation_law": "Every algebraic rule is matched to a distinct algebraic variable (equal counts) and is affine in every non-constant symbol with constant coefficients, so the variables follow in closed form and g_z is constant.",
+    "g_z_at_declared_values": "For a perfect matching with rules affine in their algebraic variables, the exact Jacobian of the rules in those variables at the declared constant values, and whether it has full rank.",
+    "higher_index": "Some algebraic rule reads no algebraic variable (a constraint on differentially determined symbols only), or the maximum matching leaves a rule without an algebraic variable.",
+    "index1_semi_explicit": "Every algebraic rule is matched to a distinct algebraic variable (equal counts) but some rule is not affine, so g_z can depend on the state (the sub_reason says whether the rule is at least affine in its algebraic variables).",
+    "other": "An algebraic variable is a compartment or a species-reference stoichiometry, the model is assembled through the comp package, a rule cannot be read, or there are more algebraic variables than rules (SBML leaves the determined variable open)."
+  },
+  "issue": 22,
+  "release": "3.5.0",
+  "schema": "mantra.sbml-algebraic-classification/v1alpha1",
+  "sha256": "523bed258b384f761da211c233c5b4a7f28cd6cc2197ff709c6e253a6eacea77",
+  "source": "https://github.com/sbmlteam/sbml-test-suite/releases/download/3.5.0/semantic_tests_v3.5.0.zip",
+  "suite_report": "validation/sbml_exchange/reports/test_suite.json"
+}
