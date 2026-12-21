@@ -112,6 +112,13 @@ def penalized_exclusions(reason="a penalized fit (issue #368) needs declared gro
     return {spec["name"]: reason for spec in catalog() if spec["family"] == "penalized-proximal-newton"}
 
 
+def experimental_exclusions(reason="an experimental optimizer (issue #418: `ess`) is opt-in research, "
+                            "never a default; it is not benchmarked, and its own oracle and measurement "
+                            "are validation/global_start and the issue"):
+    """`require_accounted_for`'s exclusions for every experimental optimizer, with one reason."""
+    return {spec["name"]: reason for spec in catalog() if spec["status"] == "experimental"}
+
+
 def display_names():
     return {spec["name"]: spec["display_name"] for spec in catalog()}
 
