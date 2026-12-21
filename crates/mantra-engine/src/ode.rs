@@ -13321,8 +13321,12 @@ pub(crate) fn simulate_subject_ode_forward_second_order_probing(
     order: telemetry::SolveOrder,
     mut probes: Option<&mut Vec<crate::derived_metrics::probe::TrajectoryPoint>>,
 ) -> Result<Vec<(Prediction, SecondOrderDual)>> {
-    // Issue #22, DDE slice 1: delays are carried at value and first order only.
-    model.refuse_delays("the second-order generic_ode solve")?;
+    // Issue #22, DDE slice 2: a plan with delays is solved by the method-of-steps driver.
+    if model.has_delays() {
+        return delay_driver::carried::simulate_subject_delayed(
+            model, subject, fixed, random, solver, probes,
+        );
+    }
     let ode = generic_ode_kernel(model)?;
     require_bound_covariates(model, fixed)?;
     // Issue #93: see `simulate_subject_ode_forward`'s identical reasoning — transit forcing is a
@@ -13786,7 +13790,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order_lanes(
     solver: GenericOdeSolverPolicy,
     order: telemetry::SolveOrder,
 ) -> Option<Vec<Result<SecondOrderRows>>> {
-    // A plan with delays has no lane loop; the scalar loop refuses it by name (issue #22).
+    // A plan with delays has no lane loop; the scalar loop's delayed driver carries it (#22).
     if model.has_delays() {
         return None;
     }
@@ -16876,8 +16880,16 @@ pub(crate) fn simulate_subject_ode_forward_higher_order_driven(
     solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<(Prediction, HigherOrderDual)>> {
     const DRIVEN: &str = "the exact occasion closure's fourth-order generic_ode pass (issue #293)";
-    // Issue #22, DDE slice 1: delays are carried at value and first order only.
-    model.refuse_delays("the higher-order generic_ode solve")?;
+    // Issue #22, DDE slice 2: a plan with delays is solved by the method-of-steps driver, on a
+    // single level (an occasion drive's per-group effects are not carried).
+    if model.has_delays() {
+        if drive.is_some() {
+            model.refuse_delays(DRIVEN)?;
+        }
+        return delay_driver::carried::simulate_subject_delayed(
+            model, subject, fixed, random, solver, None,
+        );
+    }
     let ode = generic_ode_kernel(model)?;
     // The occasion group of each record, by source row, and the group the solve starts in.
     let group_of_row: std::collections::HashMap<usize, usize> = match drive {

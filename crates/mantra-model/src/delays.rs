@@ -171,7 +171,7 @@ impl CompiledDelays {
             "reads": reads,
             "histories": histories,
             "solved_by": "the method of steps on bdf or tsit45 (issue #22, DDE slice 1)",
-            "derivative_orders": ["value", "first"],
+            "derivative_orders": ["value", "first", "second", "higher"],
         })
     }
 }
@@ -195,8 +195,8 @@ pub fn is_delayed_slot(id: &SemanticId) -> bool {
 pub fn not_carried(id: &SemanticId) -> MantraError {
     MantraError::Unsupported(format!(
         "the dynamics read a delayed state ({}), which only the method-of-steps driver evaluates \
-(issue #22): value and first-order simulation, likelihood and gradient on bdf or tsit45; this \
-evaluator does not carry delays",
+(issue #22): the per-subject value, first-, second- and higher-order solves on bdf or tsit45; \
+this evaluator does not carry delays",
         id.0.trim_start_matches(DELAYED_SLOT_PREFIX)
     ))
 }
@@ -639,8 +639,9 @@ impl ExecutableModelPlan {
     pub fn refuse_delays(&self, what: &str) -> Result<()> {
         if self.has_delays() {
             return Err(MantraError::Unsupported(format!(
-                "{what} does not carry delayed state reads (issue #22, DDE slice 1): a model with \
-delays is evaluated at value and first order only, by the method-of-steps driver on bdf or tsit45"
+                "{what} does not carry delayed state reads (issue #22, DDE): a model with delays \
+is evaluated only by the method-of-steps driver on bdf or tsit45, in the per-subject value, first-, \
+second- and higher-order solves of a single-level plan"
             )));
         }
         Ok(())
@@ -761,6 +762,76 @@ offset of the history series ({}); declare the history back to the longest lag",
                     value: T::constant(value, dimension),
                     slope,
                 })
+            }
+        }
+    }
+
+    /// Compartment `state`'s declared history read at the moving instant `at + shift`, where
+    /// `shift` is a carrier of value zero (how the read's instant moves with the parameters: a
+    /// lag's `-(tau - tau_0)`, and inside a breakpoint's flow the elapsed time as well). Exact at
+    /// every derivative order the carrier holds: a time-reading individual parameter is evaluated
+    /// with its `time` leaf set to the carrier instant, a linear series piece is linear in it, and
+    /// a step series or a value that does not read time does not move. The piece of a series is
+    /// chosen by `at` (right-continuous at a knot), as [`Self::delay_history`] chooses it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn delay_history_shifted<T: DualNumber>(
+        &self,
+        state: usize,
+        at: f64,
+        shift: &T,
+        start: f64,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        dimension: usize,
+    ) -> Result<T> {
+        let delays = self
+            .delays()
+            .ok_or_else(|| refuse("the plan reads no delayed state"))?;
+        let Some(history) = delays.histories.get(state).and_then(Option::as_ref) else {
+            return Err(refuse(format!(
+                "compartment {state} has no declared history"
+            )));
+        };
+        match history {
+            StateHistory::Value {
+                value: InitialValueSource::Literal { value },
+            } => Ok(T::constant(*value, dimension)),
+            StateHistory::Value {
+                value: InitialValueSource::Individual { id },
+            } => {
+                let mut timed;
+                let fixed = if self.time_scoped_parameters.contains(id) {
+                    timed = fixed.clone();
+                    timed.insert(
+                        crate::time_leaf_synthetic_id(),
+                        T::constant(at, dimension).add(shift),
+                    );
+                    &timed
+                } else {
+                    fixed
+                };
+                let value = crate::evaluate_individual_forward(
+                    id,
+                    &self.individual_parameter_definitions,
+                    fixed,
+                    random,
+                    &BTreeMap::new(),
+                    &mut BTreeMap::new(),
+                    &mut BTreeSet::new(),
+                )?;
+                if !value.value().is_finite() {
+                    return Err(MantraError::Numerical(format!(
+                        "the history of compartment {state} is not finite at t = {at}"
+                    )));
+                }
+                Ok(value)
+            }
+            StateHistory::Series { .. } => {
+                let point = self.delay_history(state, at, start, fixed, random, dimension)?;
+                if point.slope == 0.0 {
+                    return Ok(point.value);
+                }
+                Ok(point.value.add(&shift.scale(point.slope)))
             }
         }
     }
@@ -986,6 +1057,27 @@ mod tests {
                 |_| {},
             ),
             "end at exactly 0",
+        );
+        // A state-dependent lag is not expressible: a lag is a literal or a fixed parameter.
+        refused(
+            compile(
+                json!({"source": "state", "id": "Y"}),
+                zero_history(),
+                "positive",
+                |_| {},
+            ),
+            "unknown variant",
+        );
+        // A delay differential-algebraic system (slice 2 still carries none).
+        refused(
+            compile(fixed_lag(), zero_history(), "positive", |d| {
+                d["scientific_model"]["components"][0]["algebraic"] = json!([{
+                    "id": "Z",
+                    "constraint": {"op": "subtract", "left": {"op": "state", "id": "Z"},
+                                   "right": {"op": "state", "id": "Y"}}
+                }]);
+            }),
+            "delay differential-algebraic system is not supported",
         );
     }
 }

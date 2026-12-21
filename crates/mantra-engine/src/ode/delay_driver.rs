@@ -33,6 +33,11 @@
 //! on such a breakpoint (within [`KINK_BAND`]) has no derivative in the lag and is refused by
 //! name on the first-order pass; its value is still computed.
 //!
+//! Second order and above (DDE slice 2) are [`carried`]: the same stops, store and steppers over
+//! a `SecondOrderDual` or `HigherOrderDual` per state, the delayed read a Taylor series in the
+//! lag's movement and the jump correction a composition of flows. This first-order driver is
+//! unchanged by it, bit for bit.
+//!
 //! Every other evaluator refuses a plan with delays by name (`ExecutableModelPlan::refuse_delays`);
 //! a tape walk that reaches a delayed slot without the driver fails with
 //! `mantra_model::delays::not_carried`.
@@ -112,6 +117,10 @@ struct Store {
     has_mid: Vec<bool>,
     mid_ys: Vec<f64>,
     mid_dys: Vec<f64>,
+    /// Time-jet entries per node and midpoint (zero in the first-order driver's store).
+    jet_width: usize,
+    jets: Vec<f64>,
+    mid_jets: Vec<f64>,
     peak: usize,
     pushed: usize,
 }
@@ -147,6 +156,12 @@ fn quintic(data: [f64; 6], scaled: [f64; 3], s: f64) -> (f64, f64) {
 
 impl Store {
     fn new(width: usize) -> Self {
+        Self::with_jets(width, 0)
+    }
+
+    /// A store that also holds `jet_width` time-jet entries per node and midpoint
+    /// ([`Self::push_jets`]).
+    fn with_jets(width: usize, jet_width: usize) -> Self {
         Self {
             width,
             ts: Vec::new(),
@@ -155,6 +170,9 @@ impl Store {
             has_mid: Vec::new(),
             mid_ys: Vec::new(),
             mid_dys: Vec::new(),
+            jet_width,
+            jets: Vec::new(),
+            mid_jets: Vec::new(),
             peak: 0,
             pushed: 0,
         }
@@ -210,6 +228,11 @@ impl Store {
         self.dys.drain(..keep_from * w);
         self.mid_ys.drain(..keep_from * w);
         self.mid_dys.drain(..keep_from * w);
+        if self.jet_width > 0 {
+            let jw = self.jet_width;
+            self.jets.drain(..keep_from * jw);
+            self.mid_jets.drain(..keep_from * jw);
+        }
     }
 
     fn node(&self, i: usize, derivative: bool, out: &mut [f64]) {
@@ -305,6 +328,102 @@ impl Store {
             self.piece(j.max(1) - 1, q, derivative, out);
         }
     }
+
+    /// Appends the time jets of the node just pushed (and of the midpoint of the piece it ends,
+    /// where that piece has one): the rows [`Self::eval_jets`] reads. Only the carriers of second
+    /// order and above store jets; the first-order driver's store has none.
+    fn push_jets(&mut self, node: &[f64], mid: Option<&[f64]>) {
+        let w = self.jet_width;
+        self.jets.extend_from_slice(&node[..w]);
+        self.mid_jets.extend(std::iter::repeat_n(0.0, w));
+        if let Some(mid) = mid {
+            let i = self.ts.len() - 2;
+            self.mid_jets[i * w..(i + 1) * w].copy_from_slice(&mid[..w]);
+        }
+    }
+
+    /// The stored time jets at `q` (blocks of `width / blocks` entries, the `b`-th the
+    /// `(b + 2)`-th time derivative): on a piece, an entry whose derivative the next block holds
+    /// (`sloped`) is the Hermite interpolant through the piece's ends and midpoint with that
+    /// derivative (a quintic), and any other (the next block carries one derivative order fewer)
+    /// the quadratic through the same three values. Each is computed at its node from the
+    /// dynamics, so no stored value is differentiated in time. A node two pieces share is taken on
+    /// the `right` or left, as [`Self::eval`] takes it.
+    fn eval_jets(
+        &self,
+        q: f64,
+        right: bool,
+        blocks: usize,
+        sloped: &[bool],
+        out: &mut [f64],
+    ) -> Result<()> {
+        let w = self.jet_width;
+        let len = self.ts.len();
+        let rows = self.jets.len() / w.max(1);
+        let node = |i: usize, out: &mut [f64]| -> Result<()> {
+            if i >= rows {
+                return Err(MantraError::Numerical(format!(
+                    "the delayed read at t = {q} reached a node whose time jets are not stored yet"
+                )));
+            }
+            out.copy_from_slice(&self.jets[i * w..(i + 1) * w]);
+            Ok(())
+        };
+        let piece = if right {
+            let i = self.ts.partition_point(|&t| t <= q).saturating_sub(1);
+            if self.ts[i] == q {
+                return node(i, out);
+            }
+            i
+        } else {
+            let j = self.ts.partition_point(|&t| t < q);
+            if j < len && self.ts[j] == q {
+                return node(j, out);
+            }
+            j.max(1) - 1
+        };
+        // Past the last node (a stepper's probe for its first step) the last node's jets hold.
+        if piece + 1 >= len {
+            return node(len - 1, out);
+        }
+        if piece + 1 >= rows {
+            return node(piece + 1, out);
+        }
+        let (t0, t1) = (self.ts[piece], self.ts[piece + 1]);
+        let h = t1 - t0;
+        let s = (q - t0) / h;
+        let block = w / blocks;
+        let (a, b) = (&self.jets[piece * w..], &self.jets[(piece + 1) * w..]);
+        let m = &self.mid_jets[piece * w..];
+        let has_mid = self.has_mid[piece];
+        for (e, value) in out.iter_mut().enumerate().take(w) {
+            let top = e / block + 1 == blocks || !sloped[e];
+            *value = match (has_mid, top) {
+                (true, false) => {
+                    let d = e + block;
+                    quintic(
+                        [a[e], a[e], m[e], m[e], b[e], b[e]],
+                        [h * a[d], h * m[d], h * b[d]],
+                        s,
+                    )
+                    .0
+                }
+                (true, true) => {
+                    a[e] * 2.0 * (s - 0.5) * (s - 1.0) - m[e] * 4.0 * s * (s - 1.0)
+                        + b[e] * 2.0 * s * (s - 0.5)
+                }
+                (false, false) => {
+                    let d = e + block;
+                    (1.0 + 2.0 * s) * (1.0 - s) * (1.0 - s) * a[e]
+                        + h * s * (1.0 - s) * (1.0 - s) * a[d]
+                        + s * s * (3.0 - 2.0 * s) * b[e]
+                        + h * s * s * (s - 1.0) * b[d]
+                }
+                (false, true) => (1.0 - s) * a[e] + s * b[e],
+            };
+        }
+        Ok(())
+    }
 }
 
 /// A state's declared history, evaluated once where it does not vary.
@@ -356,8 +475,11 @@ struct Shared {
     jacobian_base: RefCell<Option<JacobianBase>>,
 }
 
-/// A Jacobian's base point `(t, y, F(t, y))`.
+/// A Jacobian's base point `(t, y, F(t, y))` (in the carried driver, `(t, y, J)`).
 type JacobianBase = (f64, Vec<f64>, Vec<f64>);
+
+/// The drive's stops and every discontinuity source, `(time, order)`.
+type Schedule = (Vec<Stop>, Vec<(f64, usize)>);
 
 impl Shared {
     /// The past of the state, at `q`: a row of the store (value or rate), or the declared history.
@@ -516,6 +638,66 @@ fn propagate(sources: &[(f64, usize)], lags: &[f64], end: f64) -> Vec<(f64, Opti
         }
     }
     found
+}
+
+/// The drive's stops: every record's time and every breakpoint the `sources` (the history's
+/// knots and the state start, as the caller found them) and the records' jumps propagate to.
+/// Returns the stops in time order and every source, the records' included.
+fn schedule(
+    events: &[mantra_data::EventRecord],
+    start: f64,
+    mut sources: Vec<(f64, usize)>,
+    lags: &[f64],
+    end: f64,
+) -> Result<Schedule> {
+    for record in events.iter() {
+        let order = match &record.event {
+            EventKind::BolusDose { .. }
+            | EventKind::ExtravascularDose { .. }
+            | EventKind::Dose { .. }
+            | EventKind::Reset { .. } => 0,
+            EventKind::InfusionStart { .. } | EventKind::InfusionStop { .. } => 1,
+            _ => continue,
+        };
+        sources.push((record.time, order));
+    }
+    let mut stops: Vec<Stop> = Vec::new();
+    fn index_of(stops: &mut Vec<Stop>, time: f64) -> usize {
+        if let Some(i) = stops.iter().position(|s| merged(s.time, time)) {
+            return i;
+        }
+        stops.push(Stop {
+            time,
+            records: Vec::new(),
+            breakpoint: false,
+            jump_lags: Vec::new(),
+        });
+        stops.len() - 1
+    }
+    for (r, record) in events.iter().enumerate() {
+        if record.time < start && !merged(record.time, start) {
+            return Err(MantraError::Validation(format!(
+                "a record at t = {} lies before the state start {start}",
+                record.time
+            )));
+        }
+        let i = index_of(&mut stops, record.time);
+        stops[i].records.push(r);
+    }
+    for (time, jump_lag) in propagate(&sources, lags, end) {
+        if time <= start || merged(time, start) {
+            continue;
+        }
+        let i = index_of(&mut stops, time);
+        stops[i].breakpoint = true;
+        if let Some(k) = jump_lag {
+            if !stops[i].jump_lags.contains(&k) {
+                stops[i].jump_lags.push(k);
+            }
+        }
+    }
+    stops.sort_by(|a, b| a.time.total_cmp(&b.time));
+    Ok((stops, sources))
 }
 
 /// Entry point: [`super::simulate_subject_ode_forward`] for a plan with delays.
@@ -786,53 +968,7 @@ through this subject; the delayed driver does not yet stop at those"
         }
         sources.push((start, start_order));
     }
-    for record in events.iter() {
-        let order = match &record.event {
-            EventKind::BolusDose { .. }
-            | EventKind::ExtravascularDose { .. }
-            | EventKind::Dose { .. }
-            | EventKind::Reset { .. } => 0,
-            EventKind::InfusionStart { .. } | EventKind::InfusionStop { .. } => 1,
-            _ => continue,
-        };
-        sources.push((record.time, order));
-    }
-    let mut stops: Vec<Stop> = Vec::new();
-    fn index_of(stops: &mut Vec<Stop>, time: f64) -> usize {
-        if let Some(i) = stops.iter().position(|s| merged(s.time, time)) {
-            return i;
-        }
-        stops.push(Stop {
-            time,
-            records: Vec::new(),
-            breakpoint: false,
-            jump_lags: Vec::new(),
-        });
-        stops.len() - 1
-    }
-    for (r, record) in events.iter().enumerate() {
-        if record.time < start && !merged(record.time, start) {
-            return Err(MantraError::Validation(format!(
-                "a record at t = {} lies before the state start {start}",
-                record.time
-            )));
-        }
-        let i = index_of(&mut stops, record.time);
-        stops[i].records.push(r);
-    }
-    for (time, jump_lag) in propagate(&sources, &lags, end) {
-        if time <= start || merged(time, start) {
-            continue;
-        }
-        let i = index_of(&mut stops, time);
-        stops[i].breakpoint = true;
-        if let Some(k) = jump_lag {
-            if !stops[i].jump_lags.contains(&k) {
-                stops[i].jump_lags.push(k);
-            }
-        }
-    }
-    stops.sort_by(|a, b| a.time.total_cmp(&b.time));
+    let (stops, _) = schedule(events, start, sources, &lags, end)?;
     let observed_times: Vec<f64> = events
         .iter()
         .filter(|r| is_observation_like(&r.event))
@@ -859,12 +995,6 @@ through this subject; the delayed driver does not yet stop at those"
         scheduler: &mut scheduler,
         jumps: &mut jumps,
         breakpoints: &mut breakpoints,
-        shortest,
-        lookback,
-        pieces,
-        step_budget: integration.step_budget,
-        method,
-        end,
     };
 
     // Records at the state start act before the first node is stored.
@@ -895,7 +1025,22 @@ through this subject; the delayed driver does not yet stop at those"
         index: progress_index,
     };
     if progress.index < stops.len() {
-        drive(&mut context, &mut progress, &integration)?;
+        let course = Course {
+            stops: &stops,
+            pieces,
+            shortest,
+            lookback,
+            step_budget: integration.step_budget,
+            method,
+            end,
+        };
+        drive(
+            &shared,
+            &course,
+            &mut |index, y| context.act_at_stop(index, y),
+            &mut progress,
+            &integration,
+        )?;
     }
     let store = shared.store.borrow();
     STORE_PEAK.with(|cell| cell.set((store.peak, store.pushed)));
@@ -946,12 +1091,6 @@ struct Context<'c, 's> {
     scheduler: &'c mut crate::dose_events::EventScheduler<'s, ForwardValue>,
     jumps: &'c mut crate::switch_jumps::Jumps<ForwardValue>,
     breakpoints: &'c mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
-    shortest: f64,
-    lookback: f64,
-    pieces: HistoryPieces,
-    step_budget: usize,
-    method: GenericOdeSolverMethod,
-    end: f64,
 }
 
 impl Context<'_, '_> {
@@ -1089,48 +1228,69 @@ states"
     }
 }
 
-/// Restarts the stepper at every breakpoint and state change until the last stop.
-fn drive(
-    context: &mut Context<'_, '_>,
-    progress: &mut Progress,
-    integration: &Integration,
-) -> Result<()> {
-    let shared = Rc::clone(context.shared);
-    let (n, width) = (shared.n, shared.width);
-    let restart_state = Rc::new(RefCell::new(progress.y.clone()));
+/// What the stepper's closures and the stop loop read of one carried system: the first-order
+/// driver's [`Shared`] or a carrier of second order and above ([`carried`]).
+trait System: 'static {
+    fn width(&self) -> usize;
+    fn store(&self) -> &RefCell<Store>;
+    fn segment_start(&self) -> &Cell<f64>;
+    /// Forgets the Jacobian's base point (a restart or a stop moved the state).
+    fn clear_jacobian(&self);
+    /// `F(t, y)` of the augmented system; `false` (and `NaN`s) where it could not be evaluated.
+    fn augmented(&self, t: f64, y: &[f64], side: Side, out: &mut [f64]) -> bool;
+    /// The Newton iteration's Jacobian times `v` at `(t, x)`: it only steers the implicit
+    /// stepper's iteration, never the solution its error test accepts.
+    fn jacobian_product(&self, t: f64, x: &[f64], v: &[f64], out: &mut [f64]);
+    /// The absolute tolerance of each slot of the augmented state.
+    fn atol(&self, integration: &Integration) -> Result<Vec<f64>>;
+    /// Called after every node is stored (its delayed reads on the `right` of a shared time or
+    /// the left): the carriers of second order and above store its time jets here.
+    fn stored(&self, right: bool) -> Result<()> {
+        let _ = right;
+        Ok(())
+    }
+}
 
-    let rhs_shared = Rc::clone(&shared);
-    let rhs = move |x: &V, _p: &V, t: f64, out: &mut V| {
-        let xs: Vec<f64> = (0..width).map(|i| x.get_index(i)).collect();
-        let right = t <= rhs_shared.segment_start.get();
-        let mut f = vec![0.0; width];
-        rhs_shared.augmented(t, &xs, Side::All(right), &mut f);
-        for (i, value) in f.iter().enumerate() {
-            out[i] = *value;
-        }
-    };
-    let jac_shared = Rc::clone(&shared);
-    let jac = move |x: &V, _p: &V, t: f64, v: &V, out: &mut V| {
-        // A directional difference of the augmented right-hand side: the Jacobian only steers the
-        // implicit stepper's Newton iteration, never the solution its error test accepts.
-        let xs: Vec<f64> = (0..width).map(|i| x.get_index(i)).collect();
-        let vs: Vec<f64> = (0..width).map(|i| v.get_index(i)).collect();
+impl System for Shared {
+    fn width(&self) -> usize {
+        self.width
+    }
+
+    fn store(&self) -> &RefCell<Store> {
+        &self.store
+    }
+
+    fn segment_start(&self) -> &Cell<f64> {
+        &self.segment_start
+    }
+
+    fn clear_jacobian(&self) {
+        *self.jacobian_base.borrow_mut() = None;
+    }
+
+    fn augmented(&self, t: f64, y: &[f64], side: Side, out: &mut [f64]) -> bool {
+        Shared::augmented(self, t, y, side, out)
+    }
+
+    fn jacobian_product(&self, t: f64, xs: &[f64], vs: &[f64], out: &mut [f64]) {
+        // A directional difference of the augmented right-hand side.
+        let width = self.width;
         if vs.iter().any(|e| e.is_nan()) {
-            for i in 0..width {
-                out[i] = f64::NAN;
+            for value in out.iter_mut().take(width) {
+                *value = f64::NAN;
             }
             return;
         }
         let scale = vs.iter().fold(0.0_f64, |m, e| m.max(e.abs()));
         if scale == 0.0 {
-            for i in 0..width {
-                out[i] = 0.0;
+            for value in out.iter_mut().take(width) {
+                *value = 0.0;
             }
             return;
         }
-        let right = t <= jac_shared.segment_start.get();
+        let right = t <= self.segment_start.get();
         let base = {
-            let cached = jac_shared.jacobian_base.borrow();
+            let cached = self.jacobian_base.borrow();
             cached
                 .as_ref()
                 .filter(|(at, point, _)| *at == t && *point == xs)
@@ -1138,17 +1298,75 @@ fn drive(
         };
         let f0 = base.unwrap_or_else(|| {
             let mut f0 = vec![0.0; width];
-            jac_shared.augmented(t, &xs, Side::All(right), &mut f0);
-            *jac_shared.jacobian_base.borrow_mut() = Some((t, xs.clone(), f0.clone()));
+            Shared::augmented(self, t, xs, Side::All(right), &mut f0);
+            *self.jacobian_base.borrow_mut() = Some((t, xs.to_vec(), f0.clone()));
             f0
         });
         let size = xs.iter().fold(0.0_f64, |m, e| m.max(e.abs()));
         let eps = 1e-7 * (1.0 + size) / scale;
-        let moved: Vec<f64> = xs.iter().zip(&vs).map(|(x, v)| x + eps * v).collect();
+        let moved: Vec<f64> = xs.iter().zip(vs).map(|(x, v)| x + eps * v).collect();
         let mut f1 = vec![0.0; width];
-        jac_shared.augmented(t, &moved, Side::All(right), &mut f1);
+        Shared::augmented(self, t, &moved, Side::All(right), &mut f1);
         for i in 0..width {
             out[i] = (f1[i] - f0[i]) / eps;
+        }
+    }
+
+    fn atol(&self, integration: &Integration) -> Result<Vec<f64>> {
+        let per_state = integration.atol_for_states(&self.compartments)?;
+        let mut atol = per_state.clone();
+        for _ in 0..self.p {
+            atol.extend(per_state.iter().map(|a| a * integration.deriv_atol_factor));
+        }
+        debug_assert_eq!(atol.len(), self.n * (1 + self.p));
+        Ok(atol)
+    }
+}
+
+/// The stops one drive runs through and the settings it runs them with.
+struct Course<'c> {
+    stops: &'c [Stop],
+    pieces: HistoryPieces,
+    shortest: f64,
+    lookback: f64,
+    step_budget: usize,
+    method: GenericOdeSolverMethod,
+    end: f64,
+}
+
+/// What the driver does at a stop: `act(index, y)` acts at stop `index` on the state `y` (left
+/// limits) and returns whether the state or its inflows changed.
+type Act<'a> = dyn FnMut(usize, &mut [f64]) -> Result<bool> + 'a;
+
+/// Restarts the stepper at every breakpoint and state change until the last stop.
+fn drive<S: System>(
+    shared: &Rc<S>,
+    course: &Course<'_>,
+    act: &mut Act<'_>,
+    progress: &mut Progress,
+    integration: &Integration,
+) -> Result<()> {
+    let width = shared.width();
+    let restart_state = Rc::new(RefCell::new(progress.y.clone()));
+
+    let rhs_shared = Rc::clone(shared);
+    let rhs = move |x: &V, _p: &V, t: f64, out: &mut V| {
+        let xs: Vec<f64> = (0..width).map(|i| x.get_index(i)).collect();
+        let right = t <= rhs_shared.segment_start().get();
+        let mut f = vec![0.0; width];
+        rhs_shared.augmented(t, &xs, Side::All(right), &mut f);
+        for (i, value) in f.iter().enumerate() {
+            out[i] = *value;
+        }
+    };
+    let jac_shared = Rc::clone(shared);
+    let jac = move |x: &V, _p: &V, t: f64, v: &V, out: &mut V| {
+        let xs: Vec<f64> = (0..width).map(|i| x.get_index(i)).collect();
+        let vs: Vec<f64> = (0..width).map(|i| v.get_index(i)).collect();
+        let mut product = vec![0.0; width];
+        jac_shared.jacobian_product(t, &xs, &vs, &mut product);
+        for (i, value) in product.iter().enumerate() {
+            out[i] = *value;
         }
     };
     let init_state = Rc::clone(&restart_state);
@@ -1158,12 +1376,7 @@ fn drive(
             out[i] = *value;
         }
     };
-    let per_state = integration.atol_for_states(&shared.compartments)?;
-    let mut atol = per_state.clone();
-    for _ in 0..shared.p {
-        atol.extend(per_state.iter().map(|a| a * integration.deriv_atol_factor));
-    }
-    debug_assert_eq!(atol.len(), n * (1 + shared.p));
+    let atol = shared.atol(integration)?;
     let mut problem = OdeBuilder::<M>::new()
         .rtol(integration.rtol)
         .atol(atol)
@@ -1171,25 +1384,25 @@ fn drive(
         .init(init, width)
         .build()
         .map_err(|e| ode_solver_failure("generic_ode delayed solve setup failed", e))?;
-    generic_ode_solver_options(&mut problem, context.method, context.step_budget);
+    generic_ode_solver_options(&mut problem, course.method, course.step_budget);
 
     loop {
         problem.t0 = progress.t;
         restart_state.borrow_mut().clone_from(&progress.y);
-        shared.segment_start.set(progress.t);
-        *shared.jacobian_base.borrow_mut() = None;
-        let done = match context.method {
+        shared.segment_start().set(progress.t);
+        shared.clear_jacobian();
+        let done = match course.method {
             GenericOdeSolverMethod::Bdf => {
                 let mut solver = problem
                     .bdf::<LS>()
                     .map_err(|e| ode_solver_failure("generic_ode delayed bdf setup failed", e))?;
-                advance(&mut solver, context, progress)?
+                advance(&mut solver, shared, course, act, progress)?
             }
             GenericOdeSolverMethod::Tsit45 => {
                 let mut solver = problem.tsit45().map_err(|e| {
                     ode_solver_failure("generic_ode delayed tsit45 setup failed", e)
                 })?;
-                advance(&mut solver, context, progress)?
+                advance(&mut solver, shared, course, act, progress)?
             }
             other => unreachable!("refused before the drive: {other:?}"),
         };
@@ -1212,17 +1425,19 @@ where
 
 /// Steps `solver` through the stops until one asks for a restart (`false`) or the last is
 /// reached (`true`).
-fn advance<'a, Eqn, S>(
-    solver: &mut S,
-    context: &mut Context<'_, '_>,
+fn advance<'a, Eqn, Sol, S>(
+    solver: &mut Sol,
+    shared: &Rc<S>,
+    context: &Course<'_>,
+    act: &mut Act<'_>,
     progress: &mut Progress,
 ) -> Result<bool>
 where
     Eqn: OdeEquations<T = f64, V = V> + 'a,
-    S: StepSolution<'a, Eqn>,
+    Sol: StepSolution<'a, Eqn>,
+    S: System,
 {
-    let shared = Rc::clone(context.shared);
-    let width = shared.width;
+    let width = shared.width();
     if let Some(carried) = progress.carried_step {
         let floor = RESTART_STEP_FLOOR * carried;
         if solver.state().h < floor {
@@ -1239,7 +1454,7 @@ where
         let Some(event) = context.stops.get(progress.index) else {
             return Ok(true);
         };
-        let rolling = shared.segment_start.get() + cap;
+        let rolling = shared.segment_start().get() + cap;
         let at_event = event.time <= rolling || merged(event.time, rolling);
         let target = if at_event { event.time } else { rolling };
         let mut stop_time = StopTime::new(target);
@@ -1264,7 +1479,7 @@ where
             let mid = match context.pieces {
                 HistoryPieces::Cubic { .. } => None,
                 HistoryPieces::Quintic => {
-                    let previous = shared.store.borrow().last_time();
+                    let previous = shared.store().borrow().last_time();
                     let t_mid = 0.5 * (previous + t);
                     let at = solver.interpolate(t_mid).map_err(|e| {
                         ode_solver_failure("generic_ode delayed dense output failed", e)
@@ -1276,22 +1491,23 @@ where
                 }
             };
             {
-                let mut store = shared.store.borrow_mut();
+                let mut store = shared.store().borrow_mut();
                 store.push(t, &y, &dy, mid.as_ref().map(|(a, b)| (&a[..], &b[..])));
                 store.trim(t - context.lookback);
             }
+            shared.stored(false)?;
             if reached {
                 break;
             }
         }
         progress.t = target;
-        shared.segment_start.set(target);
-        *shared.jacobian_base.borrow_mut() = None;
+        shared.segment_start().set(target);
+        shared.clear_jacobian();
         if !at_event {
             continue;
         }
         let mut y = solution_vec(solver, width)?;
-        let changed = context.act_at_stop(progress.index, &mut y)?;
+        let changed = act(progress.index, &mut y)?;
         let breakpoint = event.breakpoint;
         if breakpoint || changed {
             let mut f = vec![0.0; width];
@@ -1300,7 +1516,8 @@ where
                     "the delayed right-hand side is not finite after the stop at t = {target}"
                 )));
             }
-            shared.store.borrow_mut().push(target, &y, &f, None);
+            shared.store().borrow_mut().push(target, &y, &f, None);
+            shared.stored(true)?;
         }
         progress.index += 1;
         if progress.index >= context.stops.len() {
@@ -1312,6 +1529,8 @@ where
         }
     }
 }
+
+pub(super) mod carried;
 
 #[cfg(test)]
 mod tests;

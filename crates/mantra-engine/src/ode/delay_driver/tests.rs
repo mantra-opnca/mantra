@@ -622,40 +622,13 @@ fn a_record_on_a_moving_breakpoint_is_refused_at_first_order() {
     .is_ok());
 }
 
-/// What slice 1 does not carry is refused by name: second and higher order, the steppers
-/// other than bdf and tsit45, sensitivities left out of the error test.
+/// What the first-order driver does not carry is refused by name: the steppers other than bdf
+/// and tsit45, sensitivities left out of the error test. (Second order and above are the carried
+/// driver's, `carried/tests.rs`.)
 #[test]
-fn unsupported_orders_and_methods_are_refused_by_name() {
+fn unsupported_methods_are_refused_by_name() {
     let case = linear_case();
     let fixed = carriers(&case.plan, &linear_values(), &[]);
-    let second = crate::ode::simulate_subject_ode_forward_second_order_probing(
-        &case.plan,
-        &case.subject,
-        &BTreeMap::new(),
-        &BTreeMap::new(),
-        GenericOdeSolverPolicy::default(),
-        crate::telemetry::SolveOrder::Second,
-        None,
-    )
-    .unwrap_err()
-    .to_string();
-    assert!(
-        second.contains("does not carry delayed state reads"),
-        "{second}"
-    );
-    let higher = crate::ode::simulate_subject_ode_forward_higher_order(
-        &case.plan,
-        &case.subject,
-        &BTreeMap::new(),
-        &BTreeMap::new(),
-        GenericOdeSolverPolicy::default(),
-    )
-    .unwrap_err()
-    .to_string();
-    assert!(
-        higher.contains("does not carry delayed state reads"),
-        "{higher}"
-    );
     for method in [
         GenericOdeSolverMethod::Rodas4,
         GenericOdeSolverMethod::Esdirk34,
