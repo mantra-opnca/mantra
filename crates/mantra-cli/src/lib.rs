@@ -713,7 +713,7 @@ pub struct RuntimePolicyArgs {
     /// Issue #22: how the exact expected information of the Kalman innovation law of a plan
     /// with process noise is computed, the sensitivity filter or the declared joint covariance of
     /// the records. The same matrix either way; read only for such a plan (its fit's confounding
-    /// report).
+    /// report and the fixed block of the fitters' metric).
     #[arg(long, default_value = "sensitivity-filter", value_parser = clap::builder::PossibleValuesParser::new(model::process_noise::KalmanInformationRoute::NAMES))]
     sde_information_route: String,
 }

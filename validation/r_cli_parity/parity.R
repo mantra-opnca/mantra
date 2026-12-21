@@ -1029,6 +1029,13 @@ parity_cases <- function() {
         file.path(qspfx, "sumexp.trace.json"), file.path(qspfx, "sumexp.limit.json"),
         "--child", file.path(out, "child.json"), "--threads", "1"),
       files = "child.json"),
+    # Issue #22, PDE slice 1: the mesh refinement check of the slice's committed tissue field.
+    case("spatial-refinement", "spatial-refinement",
+      function(out) mantra::mantra_spatial_refinement("validation/differential_classes/slices/pde/tissue.model.json",
+        "validation/differential_classes/slices/pde/tissue.events.json", sd_fraction = 0.1),
+      function(out) c("spatial-refinement", "validation/differential_classes/slices/pde/tissue.model.json",
+        "validation/differential_classes/slices/pde/tissue.events.json", "--sd-fraction", "0.1"),
+      report = "stdout"),
     case("postre-refit", "postre refit",
       function(out) mantra::mantra_postre_refit("validation/basic/fixtures/simple_initial.model.json", "fixtures/postre/simple_covariates.events.json",
         fit_result = "fixtures/postre/simple.fit.json", bank = "fixtures/postre/simple.bank.json", request = "fixtures/postre/simple.request.json", selection = "fixtures/postre/simple.selection.json"),
