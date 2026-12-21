@@ -36,6 +36,7 @@ pub mod postre;
 pub mod prior_moment;
 pub mod saem;
 pub mod score_test;
+pub mod sde;
 pub mod transit_absorption;
 pub mod variability;
 pub mod zero_order_elimination;
