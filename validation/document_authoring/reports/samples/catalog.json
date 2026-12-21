@@ -125,6 +125,31 @@
       "described_fields": 50
     },
     {
+      "key": "structural-identifiability-request",
+      "schema_id": "mantra.structural-identifiability-request/v1alpha1",
+      "title": "MANTRA structural identifiability request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_identifiability::structural::StructuralIdentifiabilityRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "structural-identifiability",
+          "argument": "request"
+        }
+      ],
+      "fields": 9,
+      "described_fields": 8
+    },
+    {
       "key": "effect-sample-request",
       "schema_id": "mantra.effect-sample-request/v1alpha1",
       "title": "MANTRA effect sample request",
@@ -297,10 +322,38 @@
         {
           "command": "qsp profile",
           "argument": "protocol"
+        },
+        {
+          "command": "qsp cohort",
+          "argument": "protocol"
+        },
+        {
+          "command": "qsp surrogate-cohort",
+          "argument": "protocol"
+        },
+        {
+          "command": "qsp abc",
+          "argument": "protocol"
+        },
+        {
+          "command": "qsp sensitivity",
+          "argument": "protocol"
+        },
+        {
+          "command": "reduce trace",
+          "argument": "protocol"
+        },
+        {
+          "command": "reduce limit",
+          "argument": "protocol"
+        },
+        {
+          "command": "exchange omex-export",
+          "argument": "protocol"
         }
       ],
-      "fields": 57,
-      "described_fields": 39
+      "fields": 61,
+      "described_fields": 42
     },
     {
       "key": "qsp-measurements",
@@ -333,6 +386,14 @@
         },
         {
           "command": "qsp profile",
+          "argument": "measurements"
+        },
+        {
+          "command": "qsp abc",
+          "argument": "measurements"
+        },
+        {
+          "command": "exchange omex-export",
           "argument": "measurements"
         }
       ],
@@ -371,10 +432,168 @@
         {
           "command": "qsp profile",
           "argument": "request"
+        },
+        {
+          "command": "exchange omex-export",
+          "argument": "request"
         }
       ],
-      "fields": 160,
-      "described_fields": 99
+      "fields": 174,
+      "described_fields": 112
+    },
+    {
+      "key": "qsp-cohort-request",
+      "schema_id": "mantra.qsp-cohort-request/v1alpha1",
+      "title": "MANTRA QSP virtual-patient cohort request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_qsp::cohort::CohortRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "qsp cohort",
+          "argument": "request"
+        }
+      ],
+      "fields": 316,
+      "described_fields": 131
+    },
+    {
+      "key": "qsp-surrogate-cohort-request",
+      "schema_id": "mantra.qsp-surrogate-cohort-request/v1alpha1",
+      "title": "MANTRA QSP surrogate-screened cohort request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_qsp::surrogate::SurrogateCohortRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "qsp surrogate-cohort",
+          "argument": "request"
+        }
+      ],
+      "fields": 325,
+      "described_fields": 139
+    },
+    {
+      "key": "qsp-abc-request",
+      "schema_id": "mantra.qsp-abc-request/v1alpha1",
+      "title": "MANTRA QSP ABC-SMC request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_qsp::abc::AbcRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "qsp abc",
+          "argument": "request"
+        }
+      ],
+      "fields": 318,
+      "described_fields": 135
+    },
+    {
+      "key": "reduction-request",
+      "schema_id": "mantra.reduction-request/v1alpha1",
+      "title": "MANTRA model-reduction request: QoIs, tracing rules, calibration and gates",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_qsp::reduction::request::ReductionRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "reduce trace",
+          "argument": "request"
+        },
+        {
+          "command": "reduce limit",
+          "argument": "request"
+        }
+      ],
+      "fields": 56,
+      "described_fields": 25
+    },
+    {
+      "key": "reduction-limit",
+      "schema_id": "mantra.reduction-limit/v1alpha1",
+      "title": "MANTRA model-reduction limit declaration of a traced boundary",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_qsp::reduction::limit::LimitDeclaration",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "reduce limit",
+          "argument": "limit"
+        }
+      ],
+      "fields": 25,
+      "described_fields": 10
+    },
+    {
+      "key": "qsp-vpop-request",
+      "schema_id": "mantra.qsp-vpop-request/v1alpha1",
+      "title": "MANTRA QSP virtual-population request",
+      "role": "input",
+      "authoring": {
+        "kind": "generic"
+      },
+      "owner_type": "mantra_qsp::vpop::VpopRequest",
+      "layers": {
+        "typed": true,
+        "owner_reader": false,
+        "standalone": false,
+        "context": false,
+        "migrate": false
+      },
+      "consumers": [
+        {
+          "command": "qsp vpop",
+          "argument": "request"
+        }
+      ],
+      "fields": 23,
+      "described_fields": 7
     },
     {
       "key": "model-discrimination-request",
@@ -743,6 +962,14 @@
         {
           "command": "metrics",
           "argument": "request"
+        },
+        {
+          "command": "qsp simulate",
+          "argument": "metrics"
+        },
+        {
+          "command": "qsp sensitivity",
+          "argument": "metrics"
         }
       ],
       "fields": 333,
@@ -851,10 +1078,14 @@
         {
           "command": "qsp profile",
           "argument": "exploration"
+        },
+        {
+          "command": "qsp sensitivity",
+          "argument": "exploration"
         }
       ],
-      "fields": 433,
-      "described_fields": 350
+      "fields": 451,
+      "described_fields": 357
     },
     {
       "key": "unit-definitions",
@@ -928,8 +1159,8 @@
           "argument": "search_request"
         }
       ],
-      "fields": 116,
-      "described_fields": 72
+      "fields": 130,
+      "described_fields": 85
     },
     {
       "key": "local-sensitivity-request",
@@ -1319,8 +1550,8 @@
           "argument": "request"
         }
       ],
-      "fields": 2025,
-      "described_fields": 1119
+      "fields": 2034,
+      "described_fields": 1125
     },
     {
       "key": "covariate-screening-request",
@@ -1811,8 +2042,8 @@
           "argument": "request"
         }
       ],
-      "fields": 1152,
-      "described_fields": 556
+      "fields": 1161,
+      "described_fields": 562
     },
     {
       "key": "step-analysis",
@@ -1857,74 +2088,74 @@
     {
       "keyword": "$defs",
       "supported": true,
-      "nodes": 63,
-      "entries": 63
+      "nodes": 70,
+      "entries": 70
     },
     {
       "keyword": "$id",
       "supported": true,
-      "nodes": 65,
-      "entries": 65
+      "nodes": 72,
+      "entries": 72
     },
     {
       "keyword": "$ref",
       "supported": true,
-      "nodes": 3063,
-      "entries": 63
+      "nodes": 3461,
+      "entries": 70
     },
     {
       "keyword": "$schema",
       "supported": true,
-      "nodes": 65,
-      "entries": 65
+      "nodes": 72,
+      "entries": 72
     },
     {
       "keyword": "additionalProperties",
       "supported": true,
-      "nodes": 2637,
-      "entries": 65
+      "nodes": 3022,
+      "entries": 72
     },
     {
       "keyword": "anyOf",
       "supported": true,
-      "nodes": 731,
-      "entries": 46
+      "nodes": 757,
+      "entries": 50
     },
     {
       "keyword": "const",
       "supported": true,
-      "nodes": 2888,
-      "entries": 63
+      "nodes": 3297,
+      "entries": 70
     },
     {
       "keyword": "default",
       "supported": true,
-      "nodes": 632,
-      "entries": 42
+      "nodes": 638,
+      "entries": 44
     },
     {
       "keyword": "description",
       "supported": true,
-      "nodes": 6921,
-      "entries": 65
+      "nodes": 7401,
+      "entries": 72
     },
     {
       "keyword": "enum",
       "supported": true,
-      "nodes": 293,
-      "entries": 49
+      "nodes": 318,
+      "entries": 54
     },
     {
       "keyword": "format",
       "supported": true,
-      "nodes": 2246,
-      "entries": 59
+      "nodes": 2411,
+      "entries": 66
     },
     {
       "keyword": "format:double",
       "supported": true,
-      "nodes": 1616,
-      "entries": 57
+      "nodes": 1726,
+      "entries": 64
     },
     {
       "keyword": "format:int32",
@@ -1935,20 +2166,20 @@
     {
       "keyword": "format:uint",
       "supported": true,
-      "nodes": 469,
-      "entries": 46
+      "nodes": 513,
+      "entries": 52
     },
     {
       "keyword": "format:uint32",
       "supported": true,
-      "nodes": 30,
-      "entries": 9
+      "nodes": 36,
+      "entries": 12
     },
     {
       "keyword": "format:uint64",
       "supported": true,
-      "nodes": 110,
-      "entries": 31
+      "nodes": 115,
+      "entries": 35
     },
     {
       "keyword": "format:uint8",
@@ -1959,14 +2190,14 @@
     {
       "keyword": "items",
       "supported": true,
-      "nodes": 850,
-      "entries": 60
+      "nodes": 906,
+      "entries": 67
     },
     {
       "keyword": "maxItems",
       "supported": true,
-      "nodes": 23,
-      "entries": 9
+      "nodes": 25,
+      "entries": 10
     },
     {
       "keyword": "maximum",
@@ -1977,44 +2208,44 @@
     {
       "keyword": "minItems",
       "supported": true,
-      "nodes": 23,
-      "entries": 9
+      "nodes": 25,
+      "entries": 10
     },
     {
       "keyword": "minimum",
       "supported": true,
-      "nodes": 611,
-      "entries": 48
+      "nodes": 666,
+      "entries": 54
     },
     {
       "keyword": "oneOf",
       "supported": true,
-      "nodes": 780,
-      "entries": 58
+      "nodes": 818,
+      "entries": 65
     },
     {
       "keyword": "properties",
       "supported": true,
-      "nodes": 2947,
-      "entries": 65
+      "nodes": 3330,
+      "entries": 72
     },
     {
       "keyword": "required",
       "supported": true,
-      "nodes": 2834,
-      "entries": 65
+      "nodes": 3213,
+      "entries": 72
     },
     {
       "keyword": "title",
       "supported": true,
-      "nodes": 72,
-      "entries": 65
+      "nodes": 79,
+      "entries": 72
     },
     {
       "keyword": "type",
       "supported": true,
-      "nodes": 11560,
-      "entries": 65
+      "nodes": 12829,
+      "entries": 72
     },
     {
       "keyword": "uniqueItems",

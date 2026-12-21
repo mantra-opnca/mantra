@@ -131,7 +131,7 @@ Evidence (`cargo run --release -p mantra-engine --example generalized_residuals_
 <!-- generalized-residuals:start -->
 | scenario | records | max dev_res err | max geodesic err | max PIT-bound err | rPIT in interval | NPDE mean | NPDE var | rPIT-score mean | rPIT-score var | KS rPIT | KS mid-p control |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| poisson | 1500 | 6.5e-13 | 9.0e-08 | 6.7e-16 | 1.000 | +0.007 | 1.023 | -0.021 | 0.889 | 0.027 | 0.087 |
+| poisson | 1500 | 6.5e-13 | 9.0e-08 | 2.7e-15 | 1.000 | +0.007 | 1.023 | -0.021 | 0.889 | 0.027 | 0.087 |
 | bernoulli_logit | 1500 | 4.4e-16 | 4.4e-16 | 2.2e-16 | 1.000 | +0.009 | 1.011 | -0.015 | 0.988 | 0.022 | 0.276 |
 <!-- generalized-residuals:end -->
 
@@ -183,11 +183,11 @@ All calculations are continuously verified against independent Rust and Python/N
 <!-- oracle-agreement:start -->
 | Diagnostic Quantity | Production Implementation | Independent Oracle Method | Max Absolute Difference | Verification Tolerance | Status |
 |:---|:---|:---|:---|:---|:---|
-| **CWRES Mahalanobis Norm** | Cholesky forward substitution $\lVert L^{-1} r \rVert_2^2$ | NumPy solve ($r^T V^{-1} r$) & Jacobi $Q \Lambda Q^T$ | **$1.53 \times 10^{-16}$** | $< 1.00 \times 10^{-8}$ | **PASS** |
+| **CWRES Mahalanobis Norm** | Cholesky forward substitution $\lVert L^{-1} r \rVert_2^2$ | NumPy solve ($r^T V^{-1} r$) & Jacobi $Q \Lambda Q^T$ | **$5.55 \times 10^{-17}$** | $< 1.00 \times 10^{-8}$ | **PASS** |
 | **Riemannian Tangent Leverage** | $H = J (J^T \Sigma^{-1} J + \Omega^{-1})^{-1} J^T \Sigma^{-1}$ | Pure NumPy matrix inversion `np.linalg.inv` | **$3.89 \times 10^{-16}$** | $< 1.00 \times 10^{-8}$ | **PASS** |
 | **Fisher-Rao Information Distance** | $d_{\text{info}}^2 = \hat{\eta}^T (J^T \Sigma^{-1} J) \hat{\eta}$ | Pure NumPy quadratic form | **$4.44 \times 10^{-16}$** | $< 1.00 \times 10^{-8}$ | **PASS** |
 | **$\eta$-Shrinkage Percentages** | Sample variance & prior ratio | NumPy unbiased sample variance (`ddof=1`) | **$0.00\%$** | $< 1.00 \times 10^{-8}$ | **EXACT** |
-| **$\epsilon$-Shrinkage Percentage** | Residual sample variance | NumPy sample standard deviation | **$0.00\%$** | $< 1.00 \times 10^{-8}$ | **EXACT** |
+| **$\epsilon$-Shrinkage Percentage** | Residual sample variance | NumPy sample standard deviation | **$1.42 \times 10^{-14}\%$** | $< 1.00 \times 10^{-8}$ | **PASS** |
 | **Inverse Normal Quantile** | Acklam rational approximation | `scipy.stats.norm.ppf` ($1000$ points in $(10^{-6}, 1-10^{-6})$) | **$5.01 \times 10^{-9}$** | $< 2.00 \times 10^{-6}$ | **PASS** |
 <!-- oracle-agreement:end -->
 

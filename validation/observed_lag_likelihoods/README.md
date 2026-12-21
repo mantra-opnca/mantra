@@ -111,8 +111,8 @@ Every scenario is an `observed_lag_likelihood` on the one-compartment oral fixtu
 
 | scenario | nll vs scipy | nll vs oracle | \|total - 1\| | d/d pred order 1 | d/d pred order 2 | d/d residual |
 |---|--:|--:|--:|--:|--:|--:|
-| `binary` | 0 | 0 | 0 | 1.3e-10 | 7.2e-08 | 1.3e-10 |
-| `ordinal` | 1.1e-16 | 1.5e-16 | 1.1e-16 | 1.7e-10 | 1.4e-07 | 2.8e-09 |
+| `binary` | 2.7e-16 | 2.7e-16 | 1.1e-16 | 1.3e-10 | 7.2e-08 | 1.3e-10 |
+| `ordinal` | 1.3e-16 | 1.8e-16 | 1.1e-16 | 1.7e-10 | 1.4e-07 | 2.8e-09 |
 | `count` | 1.8e-15 | 1.8e-15 | 4.4e-16 | 1.2e-08 | 3.9e-07 | 1.4e-07 |
 | `gauss` | 1.9e-16 | 1.6e-16 | 6.1e-15 | 4.0e-12 | 1.5e-07 | 4.7e-08 |
 

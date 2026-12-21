@@ -3453,7 +3453,7 @@
     "sources": [
       {
         "kind": "vpc_summary",
-        "digest": "sha256:153de8ab92065d86ae7a6f1124f53ef9a2bb6f788cb6e23bd7ff00c7fda97706"
+        "digest": "sha256:f1b5cf49440b3c7567184989288c4164f1f883de556f3626a3af883fbb6461b7"
       }
     ]
   }

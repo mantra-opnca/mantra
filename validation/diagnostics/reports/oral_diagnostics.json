@@ -228,6 +228,7 @@
       "wres": null,
       "iwres": null,
       "cwres": null,
+      "lloq": 0.1,
       "pde": null,
       "npde": null,
       "geometric_leverage": null,

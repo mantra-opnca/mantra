@@ -56,20 +56,20 @@ For each transform family and shape-parameter setting, `observed_nll` and the cl
 
 | transform | shape parameters | max NLL rel. error | max Fisher weight rel. error |
 |---|---|--:|--:|
-| `box_cox` | lambda=-1.5 | 5.0e-16 | 2.2e-16 |
-| `box_cox` | lambda=-0.5 | 1.2e-15 | 4.4e-16 |
+| `box_cox` | lambda=-1.5 | 0 | 2.2e-16 |
+| `box_cox` | lambda=-0.5 | 5.9e-16 | 3.0e-16 |
 | `box_cox` | lambda=0.001 | 2.8e-13 | 1.8e-16 |
-| `box_cox` | lambda=0.4 | 1.1e-15 | 1.9e-16 |
+| `box_cox` | lambda=0.4 | 1.1e-15 | 1.3e-16 |
 | `box_cox` | lambda=1 | 7.1e-16 | 0 |
-| `box_cox` | lambda=2.5 | 2.5e-15 | 6.8e-16 |
+| `box_cox` | lambda=2.5 | 2.7e-15 | 6.8e-16 |
 | `tukey_gh` | g=0.3, h=0.15 | 6.5e-16 | 9.8e-10 |
 | `tukey_gh` | g=-0.5, h=0 | 5.7e-16 | 1.4e-09 |
-| `tukey_gh` | g=0, h=0.4 | 2.1e-16 | 2.7e-09 |
-| `tukey_gh` | g=0.8, h=0.05 | 3.5e-16 | 1.8e-09 |
+| `tukey_gh` | g=0, h=0.4 | 5.7e-16 | 2.7e-09 |
+| `tukey_gh` | g=0.8, h=0.05 | 3.4e-16 | 1.8e-09 |
 | `heavy_tail_t_dist` | df=0.5 | 0 | 5.9e-16 |
 | `heavy_tail_t_dist` | df=1 | 0 | 1.7e-16 |
 | `heavy_tail_t_dist` | df=3 | 0 | 1.9e-16 |
-| `heavy_tail_t_dist` | df=8 | 0 | 0 |
+| `heavy_tail_t_dist` | df=8 | 0 | 1.8e-16 |
 | `heavy_tail_t_dist` | df=30 | 0 | 0 |
 
 ### Figure

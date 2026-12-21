@@ -118,9 +118,9 @@ The digests below leave out only the run record's `threads` field:
 <!-- invariance:start -->
 | result | 1 thread | 2 threads | 8 threads |
 |---|---|---|---|
-| observed_outcome_metrics | e4a910f777899b4a | e4a910f777899b4a | e4a910f777899b4a |
+| observed_outcome_metrics | a0f92841e30dad7f | a0f92841e30dad7f | a0f92841e30dad7f |
 | simulation | 16379dc666e5162c | 16379dc666e5162c | 16379dc666e5162c |
-| scores | d2aa6086d3c48514 | d2aa6086d3c48514 | d2aa6086d3c48514 |
+| scores | e81041f787ef5b5c | e81041f787ef5b5c | e81041f787ef5b5c |
 
 Identical: yes.
 <!-- invariance:end -->

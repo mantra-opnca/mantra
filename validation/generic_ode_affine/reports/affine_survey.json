@@ -1802,6 +1802,51 @@
       "constant_terms": 0
     },
     {
+      "path": "validation/model_reduction/fixtures/fast_equilibrium.model.json",
+      "model": "fast_equilibrium",
+      "compartments": 3,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 5,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/model_reduction/fixtures/fast_equilibrium_lumped.model.json",
+      "model": "fast_equilibrium_lumped",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 2,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/model_reduction/fixtures/pkpd_emax.model.json",
+      "model": "pkpd_emax",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/model_reduction/fixtures/pkpd_linear.model.json",
+      "model": "pkpd_linear",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 1,
+      "constant_terms": 0
+    },
+    {
+      "path": "validation/model_reduction/fixtures/sum_of_exponentials.model.json",
+      "model": "sum_of_exponentials",
+      "compartments": 2,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 2,
+      "constant_terms": 0
+    },
+    {
       "path": "validation/observed_lag_likelihoods/fixtures/seizure_clustering.model.json",
       "model": "weekly-seizure-clustering-fixture",
       "compartments": 1,
@@ -1868,6 +1913,33 @@
           "reason": {
             "kind": "time_coefficient",
             "through": "EGF_i"
+          }
+        }
+      ]
+    },
+    {
+      "path": "validation/r_cli_parity/fixtures/qsp/binding_wash.model.json",
+      "model": "reaction-binding",
+      "compartments": 3,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "L",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "R",
+          "reason": {
+            "kind": "product_of_states"
+          }
+        },
+        {
+          "compartment": "C",
+          "reason": {
+            "kind": "product_of_states"
           }
         }
       ]

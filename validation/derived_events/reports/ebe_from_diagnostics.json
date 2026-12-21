@@ -134,7 +134,7 @@
     ],
     "individual_effects": {
       "artifact_kind": "mantra.diagnostics-report/v1alpha2",
-      "artifact_sha256": "cd1d7fcf29221ce16f143fa9e242b31c5b5061fabe2eb4be8fe5747d3e886d86",
+      "artifact_sha256": "6599536b42d903bf7ea60c525473afa2c701c2856832b8e76e997678c35091ef",
       "subject": "subject-2",
       "artifact_model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
       "eta_labels": [

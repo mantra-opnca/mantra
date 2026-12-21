@@ -186,7 +186,7 @@
     "rows": [
       {
         "time": 0.0,
-        "mantra": 3.498968387503381,
+        "mantra": 3.4989683875033797,
         "oracle": 3.4989683875033815,
         "change": 0.0,
         "oracle_change": 0.0,
@@ -194,17 +194,17 @@
       },
       {
         "time": 1.0,
-        "mantra": 4.394962292180528,
+        "mantra": 4.394962292180529,
         "oracle": 4.394962292180529,
-        "change": 0.8959939046771472,
+        "change": 0.8959939046771495,
         "oracle_change": 0.8959939046771477,
         "plug_in": 4.394962292180529
       },
       {
         "time": 2.0,
-        "mantra": 5.308465694788174,
+        "mantra": 5.3084656947881745,
         "oracle": 5.308465694788174,
-        "change": 1.8094973072847926,
+        "change": 1.8094973072847949,
         "oracle_change": 1.8094973072847922,
         "plug_in": 5.308465694788174
       },
@@ -212,12 +212,12 @@
         "time": 3.0,
         "mantra": 6.174231270502055,
         "oracle": 6.174231270502055,
-        "change": 2.675262882998674,
+        "change": 2.6752628829986755,
         "oracle_change": 2.6752628829986738,
         "plug_in": 6.174231270502056
       }
     ],
-    "worse_by_3": 0.5394488873776482,
+    "worse_by_3": 0.5394488873776481,
     "worse_by_3_oracle": 0.5394488873776482,
     "worse_by_3_basis": "exact_conditional_tail",
     "plug_in_worse_by_3": 0.0,
@@ -230,7 +230,7 @@
     "rows": [
       {
         "time": 0.0,
-        "mantra": 6.869062914804517,
+        "mantra": 6.8690629148045135,
         "oracle": 6.869062914804515,
         "plug_in": 6.007944054559737,
         "monte_carlo": 6.926649999999939,
@@ -265,7 +265,7 @@
         "z": 0.7298896672029392
       }
     ],
-    "at_least_8": 0.9266203505876545,
+    "at_least_8": 0.9266203505876544,
     "at_least_8_oracle": 0.9266203505876545,
     "monte_carlo_draws": 20000,
     "monte_carlo_termination": "pointwise:monte_carlo_score_law",
@@ -293,19 +293,19 @@
     ],
     "digests": {
       "1": {
-        "observed_outcome_metrics": "e4a910f777899b4a576429cff9a8c2ceff546d92ffc9aefb10929d24d3b1fbd3",
+        "observed_outcome_metrics": "a0f92841e30dad7fef89089f6c4c3a393c4c664e042dc85db2cbe02932953dcb",
         "simulation": "16379dc666e5162c381b9991427ee542fcf5a36fd242311313a7dd3d24cd18c7",
-        "scores": "d2aa6086d3c48514b4ee657fefe028869b608341a0c9973f5771785bd781e3bd"
+        "scores": "e81041f787ef5b5c4b31e233bd17daf33bec06de7b6176d09e21763e9d0a90d2"
       },
       "2": {
-        "observed_outcome_metrics": "e4a910f777899b4a576429cff9a8c2ceff546d92ffc9aefb10929d24d3b1fbd3",
+        "observed_outcome_metrics": "a0f92841e30dad7fef89089f6c4c3a393c4c664e042dc85db2cbe02932953dcb",
         "simulation": "16379dc666e5162c381b9991427ee542fcf5a36fd242311313a7dd3d24cd18c7",
-        "scores": "d2aa6086d3c48514b4ee657fefe028869b608341a0c9973f5771785bd781e3bd"
+        "scores": "e81041f787ef5b5c4b31e233bd17daf33bec06de7b6176d09e21763e9d0a90d2"
       },
       "8": {
-        "observed_outcome_metrics": "e4a910f777899b4a576429cff9a8c2ceff546d92ffc9aefb10929d24d3b1fbd3",
+        "observed_outcome_metrics": "a0f92841e30dad7fef89089f6c4c3a393c4c664e042dc85db2cbe02932953dcb",
         "simulation": "16379dc666e5162c381b9991427ee542fcf5a36fd242311313a7dd3d24cd18c7",
-        "scores": "d2aa6086d3c48514b4ee657fefe028869b608341a0c9973f5771785bd781e3bd"
+        "scores": "e81041f787ef5b5c4b31e233bd17daf33bec06de7b6176d09e21763e9d0a90d2"
       }
     },
     "identical": true
@@ -369,15 +369,15 @@
     "items": 300,
     "support_upper": 500,
     "joint_outcomes_log10": 120.41199826559247,
-    "seconds": 0.5234684159513563,
-    "mean": 308.71156352510235,
+    "seconds": 0.6592000001110137,
+    "mean": 308.711563525102,
     "mean_oracle": 308.71156352510326,
     "tail_threshold": 309,
-    "tail": 0.5080090495199229,
+    "tail": 0.5080090495199219,
     "tail_oracle": 0.5080090495199235,
     "nonlinear_refused": "Error: numerical failure: subject s01 failed derived-metric evaluation: unsupported feature: score `SCALE` is not affine and has about 10^120.4 joint item outcomes, past the enumeration limit of 1048576; declare a Monte Carlo estimate of its law (a composite target's `monte_carlo`, its draws and seed) or raise `enumeration_limit` (hint: pass --capture-failures to record the failure in the report instead)",
     "mismatches": []
   },
-  "head": "e849e4d9d1259805c71ee268c7a80413aa5e2c14",
-  "working_tree_dirty": true
+  "head": "441236ed8d13aed4126bdc68d77ec24884bd28da",
+  "working_tree_dirty": false
 }

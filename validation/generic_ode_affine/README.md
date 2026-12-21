@@ -55,17 +55,17 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 <!-- generated:affine-survey-summary:begin -->
 | verdict | packages |
 |:--|--:|
-| affine | 27 |
+| affine | 32 |
 | affine, with constant input | 42 |
-| not affine | 86 |
+| not affine | 87 |
 | does not compile | 3 |
-| **total** | 158 |
+| **total** | 164 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
 | reason (a package may have several) | packages |
 |:--|--:|
-| product of state-reading factors | 11 |
+| product of state-reading factors | 12 |
 | state in a denominator | 34 |
 | nonlinear operation on the state | 5 |
 | coefficient reads a smooth covariate | 10 |
@@ -212,11 +212,17 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/model_events/fixtures/threshold.model.json` | 1 | affine | 1 rates, 0 constant terms |
 | `validation/model_events/fixtures/threshold_recovery_start.model.json` | 1 | affine | 1 rates, 0 constant terms |
 | `validation/model_events/fixtures/threshold_rising.model.json` | 2 | affine | 3 rates, 0 constant terms |
+| `validation/model_reduction/fixtures/fast_equilibrium.model.json` | 3 | affine | 5 rates, 0 constant terms |
+| `validation/model_reduction/fixtures/fast_equilibrium_lumped.model.json` | 2 | affine | 2 rates, 0 constant terms |
+| `validation/model_reduction/fixtures/pkpd_emax.model.json` | 1 | affine | 1 rates, 0 constant terms |
+| `validation/model_reduction/fixtures/pkpd_linear.model.json` | 1 | affine | 1 rates, 0 constant terms |
+| `validation/model_reduction/fixtures/sum_of_exponentials.model.json` | 2 | affine | 2 rates, 0 constant terms |
 | `validation/observed_lag_likelihoods/fixtures/seizure_clustering.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/observed_lag_likelihoods/fixtures/seizure_clustering_no_clustering.model.json` | 1 | affine, with constant input | 1 rates, 1 constant terms |
 | `validation/pmx_coveval/transforms/strm_3_statm_2_covm_3_clint_pooled_covs_unchanged.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
 | `validation/pmx_coveval/transforms/strm_4_statm_2_covm_3_clint_pooled_covs_unchanged.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
 | `validation/qsp_calibration/fujita/model.json` | 9 | not affine | term reads the event time (`EGF_i`) in dEGFR/dt; term reads the event time (`EGF_i`) in dEGF_EGFR/dt |
+| `validation/r_cli_parity/fixtures/qsp/binding_wash.model.json` | 3 | not affine | product of state-reading factors in dL/dt; product of state-reading factors in dR/dt; product of state-reading factors in dC/dt |
 | `validation/saddle_reset/fixtures/ode_symmetric.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
 | `validation/saddle_reset/fixtures/ode_tied.model.json` | 3 | not affine | state in a denominator in dCentral/dt |
 | `validation/saddle_reset/fixtures/ode_truth.model.json` | 3 | not affine | state in a denominator in dCentral/dt |

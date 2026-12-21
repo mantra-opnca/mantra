@@ -367,10 +367,10 @@
           "status": "ok",
           "output": {
             "kind": "scalar",
-            "value": 0.9924560294520027,
+            "value": 0.9924560294520028,
             "basis": "exact_conditional_tail"
           },
-          "value": 0.9924560294520027,
+          "value": 0.9924560294520028,
           "certificate": {
             "evaluations": 3,
             "refinements": 0,
@@ -386,10 +386,10 @@
           "status": "ok",
           "output": {
             "kind": "scalar",
-            "value": 4.769863921202789e-10,
+            "value": 4.76986392120274e-10,
             "basis": "exact_conditional_tail"
           },
-          "value": 4.769863921202789e-10,
+          "value": 4.76986392120274e-10,
           "certificate": {
             "evaluations": 3,
             "refinements": 0,
@@ -405,10 +405,10 @@
           "status": "ok",
           "output": {
             "kind": "scalar",
-            "value": 2.8578612300735487e-8,
+            "value": 2.8578612300735186e-8,
             "basis": "exact_conditional_tail"
           },
-          "value": 2.8578612300735487e-8,
+          "value": 2.8578612300735186e-8,
           "certificate": {
             "evaluations": 3,
             "refinements": 0,
@@ -443,10 +443,10 @@
           "status": "ok",
           "output": {
             "kind": "scalar",
-            "value": 0.8417102720324564,
+            "value": 0.8417102720324561,
             "basis": "exact_conditional_tail"
           },
-          "value": 0.8417102720324564,
+          "value": 0.8417102720324561,
           "certificate": {
             "evaluations": 3,
             "refinements": 0,
@@ -462,10 +462,10 @@
           "status": "ok",
           "output": {
             "kind": "scalar",
-            "value": 5.5360329646641515e-6,
+            "value": 5.536032964664152e-6,
             "basis": "exact_conditional_tail"
           },
-          "value": 5.5360329646641515e-6,
+          "value": 5.536032964664152e-6,
           "certificate": {
             "evaluations": 3,
             "refinements": 0,
@@ -538,10 +538,10 @@
           "status": "ok",
           "output": {
             "kind": "scalar",
-            "value": 2.4876528690204153e-10,
+            "value": 2.487652869020442e-10,
             "basis": "exact_conditional_tail"
           },
-          "value": 2.4876528690204153e-10,
+          "value": 2.487652869020442e-10,
           "certificate": {
             "evaluations": 3,
             "refinements": 0,
@@ -557,10 +557,10 @@
           "status": "ok",
           "output": {
             "kind": "scalar",
-            "value": 1.622890479274926e-8,
+            "value": 1.6228904792749493e-8,
             "basis": "exact_conditional_tail"
           },
-          "value": 1.622890479274926e-8,
+          "value": 1.6228904792749493e-8,
           "certificate": {
             "evaluations": 3,
             "refinements": 0,
