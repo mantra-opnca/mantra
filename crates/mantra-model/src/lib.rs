@@ -5256,11 +5256,13 @@ pub struct CompiledOdeComponent {
     pub affine_split: AffineSplitAnalysis,
     /// How the dynamics are propagated between events (issue #139).
     pub backend: CompiledGenericOdeBackend,
-    /// The structural nonzeros of the dynamics' Jacobian in the state (issue #329, slice 5): each
-    /// derivative's state reads, directly or through a dynamics-scoped definition, with the
-    /// diagonal, over every compartment (hidden quadratures included). The `auto` linear solver
-    /// decides from it ([`Self::jacobian_density`]); it decides no value.
-    pub jacobian_nonzeros: usize,
+    /// The structural pattern of the dynamics' Jacobian in the state (issue #329, slice 5): for
+    /// each compartment's derivative (hidden quadratures included), the compartments it reads,
+    /// directly or through a dynamics-scoped definition, with its own, in increasing order. The
+    /// `auto` linear solver decides from its size ([`Self::jacobian_nonzeros`],
+    /// [`Self::jacobian_density`]), and the sparse solve answers diffsol's pattern probe from it
+    /// (`mantra-engine`'s `ode.rs`, `structural_probe`); it decides no value.
+    pub jacobian_pattern: std::sync::Arc<[Box<[usize]>]>,
     /// Why a component proved affine is still integrated, when it is: the plan has occasion-,
     /// period-level or lumped random effects, whose truncated occasion derivative scopes exist
     /// only on the integrator (issue #139).
@@ -5289,13 +5291,19 @@ pub struct CompiledOdeComponent {
 }
 
 impl CompiledOdeComponent {
+    /// The number of structural nonzeros of the state Jacobian, [`Self::jacobian_pattern`]'s
+    /// entries (issue #329, slice 5).
+    pub fn jacobian_nonzeros(&self) -> usize {
+        self.jacobian_pattern.iter().map(|row| row.len()).sum()
+    }
+
     /// The share of the state Jacobian's square that is structurally nonzero (issue #329, slice 5).
     pub fn jacobian_density(&self) -> f64 {
         let n = self.compartments.len();
         if n == 0 {
             return 1.0;
         }
-        self.jacobian_nonzeros as f64 / (n * n) as f64
+        self.jacobian_nonzeros() as f64 / (n * n) as f64
     }
 
     /// Whether `choice` solves this component's implicit value-only and first-order systems by
@@ -21785,11 +21793,14 @@ declare exactly one"
                     )?
                 };
                 // The reduced ODE reads every state through the algebraic variables: dense.
-                let jacobian_nonzeros = if compiled_algebraic.is_some() {
-                    compartments.len() * compartments.len()
-                } else {
-                    jacobian_structural_nonzeros(compartments, derivatives, &tape_definitions)
-                };
+                let jacobian_pattern: std::sync::Arc<[Box<[usize]>]> =
+                    if compiled_algebraic.is_some() {
+                        (0..compartments.len())
+                            .map(|_| (0..compartments.len()).collect::<Box<[usize]>>())
+                            .collect()
+                    } else {
+                        jacobian_structural_pattern(compartments, derivatives, &tape_definitions)
+                    };
                 // Issue #22: declared process noise, resolved against the declared compartments.
                 let process_noise = match declared_process_noise {
                     Some(_) if compiled_algebraic.is_some() || delays.is_some() => {
@@ -21846,7 +21857,7 @@ supported",
                 CompiledComponent::GenericOde(CompiledOdeComponent {
                     id: id.clone(),
                     process_noise,
-                    jacobian_nonzeros,
+                    jacobian_pattern,
                     reactions: compiled_reactions,
                     algebraic: compiled_algebraic.map(Box::new),
                     compartments: compartments.clone(),
@@ -28071,15 +28082,15 @@ fn likelihood_state_reads(
     Ok((reads, residual))
 }
 
-/// The structural nonzeros of a `generic_ode`'s Jacobian in its state (issue #329, slice 5): the
-/// pairs `(i, j)` where derivative `i` reads state `j`, directly or through a dynamics-scoped
-/// definition (a network's lowered operations), and every diagonal pair. A definition that reads
+/// The structural pattern of a `generic_ode`'s Jacobian in its state (issue #329, slice 5): for
+/// each derivative `i`, the states `j` it reads, directly or through a dynamics-scoped definition
+/// (a network's lowered operations), with `i` itself, in increasing order. A definition that reads
 /// the state outside the dynamics is evaluated at events and is constant inside a solve.
-fn jacobian_structural_nonzeros(
+fn jacobian_structural_pattern(
     compartments: &[SemanticId],
     derivatives: &[Expression],
     definitions: &BTreeMap<SemanticId, &Expression>,
-) -> usize {
+) -> std::sync::Arc<[Box<[usize]>]> {
     let dynamics = dynamics_scoped_parameter_ids(definitions);
     // Each dynamics-scoped definition's state reads, through the definitions it reads.
     let mut memo: BTreeMap<SemanticId, BTreeSet<SemanticId>> = BTreeMap::new();
@@ -28125,9 +28136,9 @@ fn jacobian_structural_nonzeros(
                     .filter_map(|id| index.get(id).copied())
                     .collect();
             columns.insert(row);
-            columns.len()
+            columns.into_iter().collect()
         })
-        .sum()
+        .collect()
 }
 
 pub fn expression_leaf_ids(expression: &Expression, op: &str) -> BTreeSet<SemanticId> {
