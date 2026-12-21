@@ -39,6 +39,8 @@ pub mod prior_cli;
 pub mod progress;
 pub mod project_cli;
 pub mod qsp_cli;
+
+pub mod reduce_cli;
 mod score_cli;
 mod status_cli;
 mod tuning_cli;
@@ -265,6 +267,7 @@ impl Command {
             Command::ProposeEffect { action } => (action.name(), true),
             Command::Aggregate { action } => (action.name(), true),
             Command::Qsp { action } => (action.name(), true),
+            Command::Reduce { action } => (action.name(), true),
             Command::Exchange { action } => (action.name(), true),
             Command::Discriminate { action } => (action.name(), true),
             Command::Prior { action } => (action.name(), true),
@@ -2618,6 +2621,15 @@ enum Command {
     Qsp {
         #[command(subcommand)]
         action: qsp_cli::QspCommand,
+    },
+    /// Model reduction by manifold boundaries (issue #445, `docs/model-reduction.md`): the
+    /// weakest direction of a deterministic model's design QoIs traced along the geodesic of the
+    /// prediction-space metric to a candidate boundary, and a declared limit compiled into a
+    /// smaller package, calibrated to the parent's anchor predictions and gated on held-out
+    /// experiments. Random effects and population mixtures are refused by name.
+    Reduce {
+        #[command(subcommand)]
+        action: reduce_cli::ReduceCommand,
     },
     /// Model exchange with the systems biology formats (issue #329, slice 3,
     /// `docs/exchange.md`): `sbml-import` reads the SBML Core subset into a model package with a
@@ -7850,6 +7862,9 @@ fn run(
         }
         Command::Qsp { action } => {
             return qsp_cli::run(ctx, action, generic_ode_solver);
+        }
+        Command::Reduce { action } => {
+            return reduce_cli::run(ctx, action, generic_ode_solver);
         }
         Command::Exchange { action } => {
             exchange_cli::run(ctx, action, generic_ode_solver)?;

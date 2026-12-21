@@ -2482,6 +2482,7 @@ dependencies = [
 name = "mantra-qsp"
 version = "0.1.0"
 dependencies = [
+ "mantra-authoring",
  "mantra-data",
  "mantra-engine",
  "mantra-exec",
@@ -2492,6 +2493,7 @@ dependencies = [
  "mantra-manifolds",
  "mantra-model",
  "mantra-types",
+ "nalgebra 0.33.3",
  "schemars",
  "serde",
  "serde_json",

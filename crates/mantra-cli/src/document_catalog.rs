@@ -261,6 +261,30 @@ pub(crate) fn registrations() -> Result<Vec<Entry>> {
             mantra_api::qsp::abc::ABC_REPORT_SCHEMA,
             "MANTRA QSP ABC-SMC posterior sample of one patient",
         ),
+        reg::<mantra_api::qsp::reduction::ReductionRequest>(
+            Role::Input,
+            "reduction-request",
+            mantra_api::qsp::reduction::REDUCTION_REQUEST_SCHEMA,
+            "MANTRA model-reduction request: QoIs, tracing rules, calibration and gates",
+        ),
+        reg::<mantra_api::qsp::reduction::ReductionTrace>(
+            Role::Output,
+            "reduction-trace",
+            mantra_api::qsp::reduction::REDUCTION_TRACE_SCHEMA,
+            "MANTRA model-reduction trace: the weakest direction's geodesic branches",
+        ),
+        reg::<mantra_api::qsp::reduction::LimitDeclaration>(
+            Role::Input,
+            "reduction-limit",
+            mantra_api::qsp::reduction::REDUCTION_LIMIT_SCHEMA,
+            "MANTRA model-reduction limit declaration of a traced boundary",
+        ),
+        reg::<mantra_api::qsp::reduction::ReductionReport>(
+            Role::Output,
+            "reduction-report",
+            mantra_api::qsp::reduction::REDUCTION_REPORT_SCHEMA,
+            "MANTRA model-reduction report: candidate, approach, calibration and validation",
+        ),
         reg::<mantra_api::qsp::vpop::VpopRequest>(
             Role::Input,
             "qsp-vpop-request",

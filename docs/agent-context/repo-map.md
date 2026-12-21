@@ -79,7 +79,8 @@ crates/
   mantra-reference     independent scientific oracles; shares contracts, not algorithms;
                        `marginal_information.rs` (#53) is the exact marginal's value, score and observed
                        information over any stacked latent vector, by quadrature and by importance sampling
-  mantra-manifolds     parameter charts, retractions, transports, manifold primitives
+  mantra-manifolds     parameter charts, retractions, transports, manifold primitives; `second_order_path.rs`
+                       (#445): the adaptive Dormand-Prince path of `x'' = a(x, x')`
   mantra-information   declared dense/Monte Carlo/matrix-free information operators;
                        `checkpointed_adjoint.rs` (#329 slice 5): a fixed-effects plan's records'
                        gradient by one backward solve per subject, summed in the policy's order
@@ -458,7 +459,11 @@ crates/
                        (`qsp surrogate-cohort`) screens candidates by Gaussian-process surrogates
                        of the rules' margins (`surrogate_screened`, never simulated or accepted);
                        `abc.rs` (`qsp abc`) is one patient's ABC-SMC, a sample of
-                       `ApproximateBayesianComputationPosterior`
+                       `ApproximateBayesianComputationPosterior`;
+                       `reduction/` (#445, docs/model-reduction.md, `mantra reduce trace|limit`):
+                       the MBAM trace of the design QoIs' weakest direction (`trace.rs`, the QoIs
+                       as missing records in `qoi.rs`) and a declared limit's child, its checks,
+                       approach, `WeightedResidualCost` calibration and gates (`limit.rs`)
   mantra-exchange      model exchange with the systems biology formats (#329 slice 3, docs/exchange.md,
                        `mantra exchange sbml-import`, `sbml-export`): `sbml.rs` reads SBML Level 3 Core (and L2V4) into a
                        model package with one `generic_ode` component, its reactions declared and the

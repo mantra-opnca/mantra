@@ -2889,6 +2889,13 @@ qsp-sbi:
     cargo build -q --release -p mantra-cli
     python3 validation/scripts/qsp_sbi.py .
 
+# `mantra reduce trace|limit` against closed forms, a Levi-Civita geodesic, scipy's solvers and least
+# squares, with tighter tolerances, nearby anchors and 1/2/8 threads (issue #445,
+# validation/model_reduction/README.md); about a minute, on demand.
+model-reduction:
+    cargo build -q --release -p mantra-cli
+    python3 validation/scripts/model_reduction.py .
+
 # `mantra qsp cohort`, `qsp vpop`, `qsp simulate --vpop` and `qsp sensitivity` against the closed
 # binding's closed form and an independent primal solve of the weights (issue #329, slice 4,
 # validation/qsp_vpop/README.md): statuses, outputs, weights, weighted summaries, Morris and Sobol'

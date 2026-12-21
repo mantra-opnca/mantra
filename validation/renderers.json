@@ -1545,5 +1545,29 @@
   "needs": [
    "validation/grouping/reports/grouping_figures.json"
   ]
+ },
+ {
+  "script": "qsp_sbi.py",
+  "args": [],
+  "write": false,
+  "needs": [
+   "validation/qsp_sbi/reports/qsp_sbi.json"
+  ]
+ },
+ {
+  "script": "structural_identifiability.py",
+  "args": [],
+  "write": false,
+  "needs": [
+   "validation/structural_identifiability/reports/structural_identifiability.json"
+  ]
+ },
+ {
+  "script": "model_reduction.py",
+  "args": [],
+  "write": false,
+  "needs": [
+   "validation/model_reduction/reports/model_reduction.json"
+  ]
  }
 ]

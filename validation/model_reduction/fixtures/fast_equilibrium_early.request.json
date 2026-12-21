@@ -1,0 +1,132 @@
+{
+  "schema_version": "mantra.reduction-request/v1alpha1",
+  "qois": [
+    {
+      "experiment": "design",
+      "endpoint": "B_CONC",
+      "time": 1,
+      "scale": 0.01
+    },
+    {
+      "experiment": "design",
+      "endpoint": "B_CONC",
+      "time": 2,
+      "scale": 0.01
+    },
+    {
+      "experiment": "design",
+      "endpoint": "B_CONC",
+      "time": 4,
+      "scale": 0.01
+    },
+    {
+      "experiment": "design",
+      "endpoint": "B_CONC",
+      "time": 8,
+      "scale": 0.01
+    },
+    {
+      "experiment": "design",
+      "endpoint": "B_CONC",
+      "time": 12,
+      "scale": 0.01
+    },
+    {
+      "experiment": "design",
+      "endpoint": "B_CONC",
+      "time": 24,
+      "scale": 0.01
+    },
+    {
+      "experiment": "design",
+      "endpoint": "C_CONC",
+      "time": 1,
+      "scale": 0.01
+    },
+    {
+      "experiment": "design",
+      "endpoint": "C_CONC",
+      "time": 2,
+      "scale": 0.01
+    },
+    {
+      "experiment": "design",
+      "endpoint": "C_CONC",
+      "time": 4,
+      "scale": 0.01
+    },
+    {
+      "experiment": "design",
+      "endpoint": "C_CONC",
+      "time": 8,
+      "scale": 0.01
+    },
+    {
+      "experiment": "design",
+      "endpoint": "C_CONC",
+      "time": 12,
+      "scale": 0.01
+    },
+    {
+      "experiment": "design",
+      "endpoint": "C_CONC",
+      "time": 24,
+      "scale": 0.01
+    }
+  ],
+  "validation": [
+    {
+      "experiment": "early",
+      "endpoint": "B_CONC",
+      "time": 0.005,
+      "scale": 0.01,
+      "tolerance": 0.02,
+      "protected": true
+    },
+    {
+      "experiment": "early",
+      "endpoint": "B_CONC",
+      "time": 6.0,
+      "scale": 0.01,
+      "tolerance": 0.02,
+      "protected": true
+    }
+  ],
+  "trace": {
+    "rank_tolerance": 1e-10,
+    "eigengap": 0.5,
+    "max_time": 200.0,
+    "initial_step": 0.001,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10,
+    "max_steps": 5000,
+    "min_step": 1e-14,
+    "box_radius": 40.0,
+    "boundary": {
+      "singular_value_decline": 0.001,
+      "separation": 0.05,
+      "window": 5,
+      "plateau_tolerance": 0.001,
+      "loading_stability": 0.99
+    },
+    "refinement_factor": 10.0,
+    "loading_agreement": 0.99
+  },
+  "calibration": {
+    "optimizer": "rtr",
+    "max_iterations": 200
+  },
+  "gates": {
+    "max_scaled_error": 10.0,
+    "approach_tolerance": 0.01
+  },
+  "held": {
+    "schema_version": "mantra.held-parameter-request/v1alpha1",
+    "held": [
+      {
+        "kind": "parameter",
+        "id": "V"
+      }
+    ]
+  }
+}

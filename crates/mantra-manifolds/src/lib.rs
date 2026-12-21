@@ -16,6 +16,7 @@ pub mod operator;
 pub mod ordered_simplex;
 pub mod probability_simplex;
 pub mod product;
+pub mod second_order_path;
 pub mod transport;
 
 pub use boundary::{BoundaryDiagnostics, BoundaryThreatLevel, FactorBoundaryStatus};
@@ -36,6 +37,9 @@ pub use ordered_simplex::OrderedSimplexPoint;
 pub mod windowed_sequence;
 pub use probability_simplex::ProbabilitySimplexPoint;
 pub use product::{ManifoldFactor, ProductManifold, ProductPoint, ProductPointFactor};
+pub use second_order_path::{
+    integrate_second_order_path, SecondOrderPath, SecondOrderPathConfig, SecondOrderTermination,
+};
 pub use transport::{
     isometric_vector_transport, riemannian_inner_product, transport_coordinate_tangent,
 };

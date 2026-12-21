@@ -1286,6 +1286,9 @@
   },
   "qsp-vpop": {
    "class": "record"
+  },
+  "model-reduction": {
+   "class": "core"
   }
  }
 }

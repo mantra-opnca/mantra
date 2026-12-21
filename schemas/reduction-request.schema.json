@@ -1,0 +1,439 @@
+{
+  "$defs": {
+    "BoundaryRule": {
+      "additionalProperties": false,
+      "description": "The numerical evidence of an approached boundary; every clause must hold at one point.",
+      "properties": {
+        "loading_stability": {
+          "description": "The weakest right singular vectors at the window's two ends have at least this cosine.",
+          "format": "double",
+          "type": "number"
+        },
+        "plateau_tolerance": {
+          "description": "The scaled predictions move at most this far (Euclidean, scaled units) over the window.",
+          "format": "double",
+          "type": "number"
+        },
+        "separation": {
+          "description": "With two coordinates or more, the smallest at most this fraction of the second smallest.",
+          "format": "double",
+          "type": "number"
+        },
+        "singular_value_decline": {
+          "description": "The smallest singular value at most this fraction of its anchor value.",
+          "format": "double",
+          "type": "number"
+        },
+        "window": {
+          "description": "The window, in accepted points, over which the plateau and the loading trend are read.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "singular_value_decline",
+        "separation",
+        "window",
+        "plateau_tolerance",
+        "loading_stability"
+      ],
+      "type": "object"
+    },
+    "CalibrationSettings": {
+      "additionalProperties": false,
+      "description": "The child's calibration to the parent's anchor predictions on the design QoIs, by the\nexisting `WeightedResidualCost` fit.",
+      "properties": {
+        "max_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "optimizer": {
+          "type": "string"
+        },
+        "predicted_decrease_tolerance": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "optimizer"
+      ],
+      "type": "object"
+    },
+    "Gates": {
+      "additionalProperties": false,
+      "properties": {
+        "approach_tolerance": {
+          "description": "The approach sequence's last root-mean-square scaled distance at most this.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_scaled_error": {
+          "description": "Every validation row's `|child - full| / scale` at most this.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "max_scaled_error",
+        "approach_tolerance"
+      ],
+      "type": "object"
+    },
+    "HeldParameterRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "held": {
+          "items": {
+            "$ref": "#/$defs/HeldTarget"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "held"
+      ],
+      "type": "object"
+    },
+    "HeldTarget": {
+      "description": "One declared hold target. `RandomEffectGroup` is restricted to a whole block or a diagonal\nsub-block (the named `effects`' own covariance among themselves); a single interior covariance\ncell independent of its row/column is the separate `CovarianceCell` target (issue #209), on its\nown chart (`mantra_manifolds::CholeskyPattern::with_held_cells`).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A structural or residual population parameter, held at `PopulationParameter.value`.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A whole random-effect block, or a diagonal sub-block of one (a subset of its own\n`effects`), held at the block's declared `covariance` entries. Covers both subject-level\n(Omega) and occasion-level (Pi) blocks.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "random_effect_group",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One interior covariance cell of a subject-, occasion- or period-level block (issues #209,\n#325): `Cov(effects[0],\neffects[1])` held at the block's declared `covariance` entry while the variances of the two\neffects, and every other cell of their rows and columns, are fit. Always a *covariance*,\nthe model's own number: a held correlation is refused (`docs/model-ir.md`, \"Held\nparameters\"). Not a group: the effects are one pair, never a sub-block.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "covariance_cell",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The correlation of one interior cell of a subject-level block (issue #325): `Corr(effects[0],\neffects[1])` held at the value the block's declared covariance has, `Omega_ij / sqrt(Omega_ii\nOmega_jj)`, while both variances and the covariance they make are fit. A global chart\nexists only between an effect and the *first* effect of its group (declare that one first,\nor hold the covariance), and not beside a held covariance cell; anything else is refused by\nname at resolution (`docs/model-ir.md`, \"Held parameters\").",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effects": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "kind": {
+              "const": "correlation_cell",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "block",
+            "effects"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InputDigests": {
+      "additionalProperties": false,
+      "description": "SHA-256 digests (lowercase hex) of the input files.",
+      "properties": {
+        "measurements": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "protocol": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "QoiRow": {
+      "additionalProperties": false,
+      "description": "One prediction to preserve: an endpoint of an experiment at a time, with its fixed positive\nscale `s` in the endpoint's unit (`r = h / s`).",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "scale": {
+          "format": "double",
+          "type": "number"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "experiment",
+        "endpoint",
+        "time",
+        "scale"
+      ],
+      "type": "object"
+    },
+    "TraceSettings": {
+      "additionalProperties": false,
+      "description": "The weakest direction's resolution, the geodesic's integration and the boundary rule.",
+      "properties": {
+        "absolute_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "boundary": {
+          "$ref": "#/$defs/BoundaryRule"
+        },
+        "box_radius": {
+          "description": "Each coordinate may move this many chart units from the anchor.",
+          "format": "double",
+          "type": "number"
+        },
+        "eigengap": {
+          "description": "The weakest direction is resolved only where the smallest singular value is at most this\nfraction of the second smallest.",
+          "format": "double",
+          "type": "number"
+        },
+        "initial_step": {
+          "format": "double",
+          "type": "number"
+        },
+        "loading_agreement": {
+          "description": "The two traces agree where their boundary loadings' cosine is at least this.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_steps": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_time": {
+          "description": "The geodesic's affine-time budget (unit metric speed: prediction-space arc length).",
+          "format": "double",
+          "type": "number"
+        },
+        "min_step": {
+          "format": "double",
+          "type": "number"
+        },
+        "rank_tolerance": {
+          "description": "A point whose smallest singular value is below this fraction of its largest is not\nnumerically resolved: a rank-deficient anchor, or the end of an interior solve.",
+          "format": "double",
+          "type": "number"
+        },
+        "refinement_factor": {
+          "description": "The branch is traced again with its tolerances and smallest step divided by this (> 1).",
+          "format": "double",
+          "type": "number"
+        },
+        "relative_tolerance": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "rank_tolerance",
+        "eigengap",
+        "max_time",
+        "initial_step",
+        "relative_tolerance",
+        "absolute_tolerance",
+        "max_steps",
+        "min_step",
+        "box_radius",
+        "boundary",
+        "refinement_factor",
+        "loading_agreement"
+      ],
+      "type": "object"
+    },
+    "ValidationRow": {
+      "additionalProperties": false,
+      "description": "A held-out prediction and its tolerance in the endpoint's unit. A protected row's endpoint\nmust exist in every child; an unprotected one a child cannot predict is counted as\nunavailable.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "protected": {
+          "default": false,
+          "type": "boolean"
+        },
+        "scale": {
+          "format": "double",
+          "type": "number"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "tolerance": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "experiment",
+        "endpoint",
+        "time",
+        "scale",
+        "tolerance"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.reduction-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "calibration": {
+      "$ref": "#/$defs/CalibrationSettings"
+    },
+    "digests": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/InputDigests"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The SHA-256 of the exact model and protocol files the request was written for, checked\nwhen given."
+    },
+    "gates": {
+      "$ref": "#/$defs/Gates"
+    },
+    "held": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HeldParameterRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Population parameters held at the package's values: neither traced nor calibrated."
+    },
+    "qois": {
+      "description": "The reduction-design QoIs, each on a calibration-split experiment: the predictions the\nmetric is built from and the child is calibrated to.",
+      "items": {
+        "$ref": "#/$defs/QoiRow"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.reduction-request/v1alpha1"
+    },
+    "trace": {
+      "$ref": "#/$defs/TraceSettings"
+    },
+    "validation": {
+      "default": [],
+      "description": "The validation QoIs, each on a validation-split experiment, frozen before tracing; none\nmakes every result exploratory.",
+      "items": {
+        "$ref": "#/$defs/ValidationRow"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "qois",
+    "trace",
+    "calibration",
+    "gates"
+  ],
+  "title": "MANTRA model-reduction request: QoIs, tracing rules, calibration and gates",
+  "type": "object"
+}

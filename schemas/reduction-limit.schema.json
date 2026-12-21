@@ -1,0 +1,245 @@
+{
+  "$defs": {
+    "Approach": {
+      "additionalProperties": false,
+      "description": "The parent moved toward the limit: each named parameter scaled by each factor (vanishing:\ndivided, diverging: multiplied), the others at the anchor.",
+      "properties": {
+        "factors": {
+          "description": "Increasing, each above one.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "parameters": {
+          "items": {
+            "$ref": "#/$defs/ApproachParameter"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "parameters",
+        "factors"
+      ],
+      "type": "object"
+    },
+    "ApproachDirection": {
+      "enum": [
+        "vanishing",
+        "diverging"
+      ],
+      "type": "string"
+    },
+    "ApproachParameter": {
+      "additionalProperties": false,
+      "properties": {
+        "direction": {
+          "$ref": "#/$defs/ApproachDirection"
+        },
+        "parameter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "parameter",
+        "direction"
+      ],
+      "type": "object"
+    },
+    "BranchSign": {
+      "oneOf": [
+        {
+          "enum": [
+            "minus"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "plus",
+          "description": "Along the weakest direction as reported.",
+          "type": "string"
+        }
+      ]
+    },
+    "Limit": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Each parameter replaced by a constant wherever an expression reads it, then removed.",
+          "properties": {
+            "kind": {
+              "const": "rewrite",
+              "type": "string"
+            },
+            "substitutions": {
+              "items": {
+                "$ref": "#/$defs/Substitution"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "substitutions"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The child is the caller's package (`--reduced-package`); each of its free parameters\nstarts from a monomial of the parent's values, or from the parent parameter of the same\nid.",
+          "properties": {
+            "kind": {
+              "const": "supplied",
+              "type": "string"
+            },
+            "map": {
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/ParameterMap"
+              },
+              "type": "array"
+            },
+            "objects": {
+              "default": [],
+              "description": "The parent's states, inputs, endpoints and reactions and what became of each.",
+              "items": {
+                "$ref": "#/$defs/ObjectMap"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ObjectKind": {
+      "enum": [
+        "state",
+        "input",
+        "endpoint",
+        "reaction"
+      ],
+      "type": "string"
+    },
+    "ObjectMap": {
+      "additionalProperties": false,
+      "properties": {
+        "child": {
+          "description": "Absent: removed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/ObjectKind"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parent": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "parent"
+      ],
+      "type": "object"
+    },
+    "ParameterMap": {
+      "additionalProperties": false,
+      "description": "`child = coefficient * prod parent^power`, in the parents' natural values.",
+      "properties": {
+        "coefficient": {
+          "format": "double",
+          "type": "number"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "powers": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "default": {},
+          "type": "object"
+        }
+      },
+      "required": [
+        "parameter",
+        "coefficient"
+      ],
+      "type": "object"
+    },
+    "Substitution": {
+      "additionalProperties": false,
+      "properties": {
+        "parameter": {
+          "type": "string"
+        },
+        "value": {
+          "description": "In the parameter's own unit.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "value"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.reduction-limit/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The limit a caller reads from a branch, anchored to the trace by digest.",
+  "properties": {
+    "approach": {
+      "$ref": "#/$defs/Approach"
+    },
+    "assumptions": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "branch": {
+      "$ref": "#/$defs/BranchSign"
+    },
+    "description": {
+      "description": "The analytic limit in words: what diverges or vanishes, what stays finite.",
+      "type": "string"
+    },
+    "limit": {
+      "$ref": "#/$defs/Limit"
+    },
+    "schema_version": {
+      "const": "mantra.reduction-limit/v1alpha1"
+    },
+    "trace_sha256": {
+      "description": "SHA-256 of the trace file the limit interprets.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "trace_sha256",
+    "branch",
+    "description",
+    "limit",
+    "approach"
+  ],
+  "title": "MANTRA model-reduction limit declaration of a traced boundary",
+  "type": "object"
+}

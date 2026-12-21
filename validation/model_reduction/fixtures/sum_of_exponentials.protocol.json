@@ -1,0 +1,43 @@
+{
+  "schema_version": "mantra.qsp-protocol/v1alpha1",
+  "id": "sumexp",
+  "context_of_use": {
+    "question": "Which mechanism can the QoIs do without?",
+    "intended_outputs": [
+      "QoIs"
+    ]
+  },
+  "units": {
+    "time": "h",
+    "amount": "nmol",
+    "concentration": "nmol/L"
+  },
+  "conditions": [
+    {
+      "id": "baseline",
+      "values": {}
+    }
+  ],
+  "experiments": [
+    {
+      "id": "design",
+      "condition": "baseline",
+      "split": "calibration",
+      "initial_state": {
+        "policy": "declared"
+      },
+      "interventions": [],
+      "outputs": []
+    },
+    {
+      "id": "held_out",
+      "condition": "baseline",
+      "split": "validation",
+      "initial_state": {
+        "policy": "declared"
+      },
+      "interventions": [],
+      "outputs": []
+    }
+  ]
+}

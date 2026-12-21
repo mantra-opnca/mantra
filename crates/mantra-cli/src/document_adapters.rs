@@ -41,6 +41,7 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
             ("*", "model_b"),
             ("frem construct", "package"),
             ("benchmark-fit", "start_package"),
+            ("reduce limit", "reduced_package"),
             ("postre decide", "exported_model"),
             // The model a figure's grouping reads occasions from (#441).
             ("*", "grouping_model"),
@@ -270,9 +271,16 @@ pub(crate) const CONSUMERS: &[(&str, &[(&str, &str)])] = &[
             ("qsp surrogate-cohort", "protocol"),
             ("qsp abc", "protocol"),
             ("qsp sensitivity", "protocol"),
+            ("reduce trace", "protocol"),
+            ("reduce limit", "protocol"),
             ("exchange omex-export", "protocol"),
         ],
     ),
+    (
+        "reduction-request",
+        &[("reduce trace", "request"), ("reduce limit", "request")],
+    ),
+    ("reduction-limit", &[("reduce limit", "limit")]),
     ("qsp-cohort-request", &[("qsp cohort", "request")]),
     ("qsp-vpop-request", &[("qsp vpop", "request")]),
     (
@@ -370,6 +378,7 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("exchange omex-export", "certificate", "output"),
     ("qsp cohort", "ledger", "output"),
     ("qsp surrogate-cohort", "ledger", "output"),
+    ("reduce limit", "child", "output"),
     // Stores, directories, archives and executables.
     ("*", "project", "store"),
     ("*", "jobs_root", "store"),
@@ -405,6 +414,7 @@ pub(crate) const NOT_A_DOCUMENT: &[(&str, &str, &str)] = &[
     ("*", "bundle", "result"),
     ("*", "fit", "result"),
     ("*", "fit_result", "result"),
+    ("reduce limit", "trace", "result"),
     ("*", "upstream_fit", "result"),
     ("*", "resume", "result"),
     ("*", "simulation", "result"),

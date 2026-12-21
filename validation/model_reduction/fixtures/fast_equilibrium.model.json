@@ -1,0 +1,282 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "fast_equilibrium",
+    "parameters": [
+      {
+        "id": "KF",
+        "value": 50.0,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KR",
+        "value": 25.0,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "KC",
+        "value": 0.2,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 2.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SD_B",
+        "value": 0.01,
+        "unit": {
+          "symbol": "nmol/L"
+        },
+        "domain": "positive",
+        "role": "residual"
+      },
+      {
+        "id": "SD_C",
+        "value": 0.01,
+        "unit": {
+          "symbol": "nmol/L"
+        },
+        "domain": "positive",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [],
+    "individual_parameters": [],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "NET",
+        "compartments": [
+          "A",
+          "B",
+          "C"
+        ],
+        "state_units": {
+          "A": {
+            "symbol": "nmol"
+          },
+          "B": {
+            "symbol": "nmol"
+          },
+          "C": {
+            "symbol": "nmol"
+          }
+        },
+        "derivatives": [
+          {
+            "op": "subtract",
+            "left": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "KR"
+                },
+                {
+                  "op": "state",
+                  "id": "B"
+                }
+              ]
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "KF"
+                },
+                {
+                  "op": "state",
+                  "id": "A"
+                }
+              ]
+            }
+          },
+          {
+            "op": "subtract",
+            "left": {
+              "op": "subtract",
+              "left": {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "fixed",
+                    "id": "KF"
+                  },
+                  {
+                    "op": "state",
+                    "id": "A"
+                  }
+                ]
+              },
+              "right": {
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "fixed",
+                    "id": "KR"
+                  },
+                  {
+                    "op": "state",
+                    "id": "B"
+                  }
+                ]
+              }
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "KC"
+                },
+                {
+                  "op": "state",
+                  "id": "B"
+                }
+              ]
+            }
+          },
+          {
+            "op": "multiply",
+            "args": [
+              {
+                "op": "fixed",
+                "id": "KC"
+              },
+              {
+                "op": "state",
+                "id": "B"
+              }
+            ]
+          }
+        ],
+        "reactions": [
+          {
+            "id": "binding",
+            "rate": {
+              "kind": "mass_action",
+              "forward": {
+                "op": "fixed",
+                "id": "KF"
+              },
+              "reverse": {
+                "op": "fixed",
+                "id": "KR"
+              }
+            },
+            "stoichiometry": {
+              "A": -1,
+              "B": 1
+            }
+          },
+          {
+            "id": "conversion",
+            "rate": {
+              "kind": "mass_action",
+              "forward": {
+                "op": "fixed",
+                "id": "KC"
+              }
+            },
+            "stoichiometry": {
+              "B": -1,
+              "C": 1
+            }
+          }
+        ],
+        "dosing": {
+          "mode": "direct",
+          "dose_compartment": "A"
+        }
+      }
+    ],
+    "interface": {
+      "outputs": [
+        {
+          "id": "B_CONC",
+          "expression": {
+            "op": "divide",
+            "numerator": {
+              "op": "state",
+              "id": "B"
+            },
+            "denominator": {
+              "op": "fixed",
+              "id": "V"
+            }
+          }
+        },
+        {
+          "id": "C_CONC",
+          "expression": {
+            "op": "divide",
+            "numerator": {
+              "op": "state",
+              "id": "C"
+            },
+            "denominator": {
+              "op": "fixed",
+              "id": "V"
+            }
+          }
+        }
+      ]
+    },
+    "endpoints": [
+      {
+        "id": "B_CONC",
+        "component": "NET",
+        "unit": {
+          "symbol": "nmol/L"
+        },
+        "prediction": {
+          "output": {
+            "id": "B_CONC"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SD_B"
+        }
+      },
+      {
+        "id": "C_CONC",
+        "component": "NET",
+        "unit": {
+          "symbol": "nmol/L"
+        },
+        "prediction": {
+          "output": {
+            "id": "C_CONC"
+          }
+        },
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SD_C"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "extensions": {},
+  "capability_requirements": []
+}

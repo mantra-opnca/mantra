@@ -132,6 +132,8 @@ Analysis requests and research capabilities:
   Slice 5: the checkpointed adjoint (`--ode-gradient`) and sparse LU (`--generic-ode-linear-solver`),
   both declared; `mantra structural-identifiability` (`docs/structural-identifiability.md`);
   research `qsp surrogate-cohort` and `qsp abc` (`docs/qsp-sbi.md`).
+- **Model reduction** (#445, `docs/model-reduction.md`, `mantra reduce trace|limit`): MBAM over a
+  QSP protocol's QoIs; a declared limit's child is accepted only on held-out gates.
 
 ## Scientific constraints
 

@@ -5203,6 +5203,39 @@
       ]
     },
     {
+      "method": "mbam",
+      "name": "reduce",
+      "title": "Model reduction by manifold boundaries for a deterministic model's predictions",
+      "surfaces": [
+        {
+          "command": "reduce trace"
+        },
+        {
+          "command": "reduce limit"
+        }
+      ],
+      "doc": "docs/model-reduction.md",
+      "variant": "Issue #445 (`crates/mantra-qsp/src/reduction/`): the metric is the pullback `J'J` of declared QoIs scaled by fixed positive scales, in the plan's fixed chart, with exact forward-mode second derivatives and no finite-difference stencil; both signs of the weakest right singular vector of the scaled Jacobian (never the normal equations) are followed by an adaptive Dormand-Prince geodesic in its embedded form `J'J v' = -J' D^2 r[v, v]`, solved through the decomposition; a declared rule (singular-value decline, separation, prediction plateau, loading stability) nominates a boundary, which must survive a trace at tighter tolerances; the limit is declared by the caller (a zero-propagating parameter rewrite through the authoring operations or a supplied package with monomial parameter maps), checked against an approach sequence of the parent, calibrated by the existing `WeightedResidualCost` fit to the parent's anchor predictions and gated on held-out validation experiments. One parameter combination per step; random effects and population mixtures are refused.",
+      "credits": [
+        {
+          "key": "transtrum2014",
+          "role": "origin",
+          "claim": "Introduces the manifold boundary approximation method: the least sensitive eigendirection of the information followed along a geodesic to a boundary of the model manifold, the boundary read as a limiting approximation whose evaluation removes one parameter combination, and the simplified model calibrated by fitting its behaviour to the original's, repeated.",
+          "locator": "main text, the paragraph beginning 'In this Letter we use the boundaries of the model manifold itself as approximations'",
+          "quote": "Evaluating this limit removes one parameter combination from the model.",
+          "status": "verified"
+        },
+        {
+          "key": "transtrum2016",
+          "role": "variant_implemented",
+          "claim": "Details the method's steps: a quantity of interest's tolerance as the analogue of an experimental uncertainty, the geodesic as the solution of a differential equation with the directional second derivative, and the reduced model's parameters calibrated by a sum of squared distances; and shows the Michaelis-Menten approximation as one of its limits.",
+          "locator": "Materials and Methods, 'The Manifold Boundary Approximation Method' (Eqs. 55-58); Results, 'Michaelis-Menten Approximation Is a Special Case of the Manifold Boundary Approximation'",
+          "quote": "where A(v) is the directional second derivative",
+          "status": "verified"
+        }
+      ]
+    },
+    {
       "method": "gp-surrogate-screen",
       "name": "qsp surrogate-cohort",
       "title": "Gaussian-process surrogates of plausibility margins screening a QSP cohort",

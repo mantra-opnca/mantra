@@ -1,0 +1,490 @@
+{
+  "$defs": {
+    "AnchorSpectrum": {
+      "additionalProperties": false,
+      "description": "The scaled Jacobian's spectrum at the anchor.",
+      "properties": {
+        "rank_ratio": {
+          "description": "Smallest over largest singular value.",
+          "format": "double",
+          "type": "number"
+        },
+        "separation": {
+          "description": "Smallest over second smallest; absent with one coordinate.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "singular_values": {
+          "description": "Descending.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "weakest_direction": {
+          "description": "The weakest right singular vector, its largest entry positive.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "singular_values",
+        "weakest_direction",
+        "rank_ratio"
+      ],
+      "type": "object"
+    },
+    "BoundaryEvidence": {
+      "additionalProperties": false,
+      "description": "The point where every clause of the boundary rule held.",
+      "properties": {
+        "loading_cosine": {
+          "format": "double",
+          "type": "number"
+        },
+        "loads": {
+          "description": "Each coordinate's share of the unit chart velocity, and where it went.",
+          "items": {
+            "$ref": "#/$defs/CoordinateLoad"
+          },
+          "type": "array"
+        },
+        "plateau_motion": {
+          "format": "double",
+          "type": "number"
+        },
+        "separation": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "singular_value_decline": {
+          "format": "double",
+          "type": "number"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time",
+        "singular_value_decline",
+        "plateau_motion",
+        "loading_cosine",
+        "loads"
+      ],
+      "type": "object"
+    },
+    "Branch": {
+      "additionalProperties": false,
+      "properties": {
+        "acceleration_evaluations": {
+          "description": "Evaluations of `D^2 r[v, v]` and of the Jacobian at accepted points.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "accepted_steps": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "boundary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoundaryEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "detail": {
+          "type": "string"
+        },
+        "length": {
+          "description": "Affine time reached: the prediction-space arc length at unit metric speed.",
+          "format": "double",
+          "type": "number"
+        },
+        "max_speed_drift": {
+          "description": "`max |v'Gv - 1|` over the accepted points.",
+          "format": "double",
+          "type": "number"
+        },
+        "outcome": {
+          "$ref": "#/$defs/BranchOutcome"
+        },
+        "point_evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/TracePoint"
+          },
+          "type": "array"
+        },
+        "refinement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Refinement"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rejected_steps": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sign": {
+          "$ref": "#/$defs/BranchSign"
+        }
+      },
+      "required": [
+        "sign",
+        "outcome",
+        "detail",
+        "length",
+        "accepted_steps",
+        "rejected_steps",
+        "acceleration_evaluations",
+        "point_evaluations",
+        "max_speed_drift",
+        "points"
+      ],
+      "type": "object"
+    },
+    "BranchOutcome": {
+      "enum": [
+        "boundary_candidate",
+        "no_boundary_within_budget",
+        "parameter_box_hit",
+        "rank_deficient_anchor",
+        "unresolved_direction",
+        "solver_or_derivative_failure",
+        "refinement_disagreement"
+      ],
+      "type": "string"
+    },
+    "BranchSign": {
+      "oneOf": [
+        {
+          "enum": [
+            "minus"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "plus",
+          "description": "Along the weakest direction as reported.",
+          "type": "string"
+        }
+      ]
+    },
+    "ChartCoordinate": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_coordinate": {
+          "format": "double",
+          "type": "number"
+        },
+        "anchor_value": {
+          "format": "double",
+          "type": "number"
+        },
+        "label": {
+          "type": "string"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "parameter",
+        "unit",
+        "anchor_value",
+        "anchor_coordinate"
+      ],
+      "type": "object"
+    },
+    "CoordinateLoad": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinate_change": {
+          "format": "double",
+          "type": "number"
+        },
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        },
+        "velocity_load": {
+          "format": "double",
+          "type": "number"
+        },
+        "weakest_load": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "velocity_load",
+        "weakest_load",
+        "coordinate_change",
+        "value"
+      ],
+      "type": "object"
+    },
+    "QoiAnchor": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_prediction": {
+          "format": "double",
+          "type": "number"
+        },
+        "endpoint": {
+          "type": "string"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "scale": {
+          "format": "double",
+          "type": "number"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "experiment",
+        "endpoint",
+        "time",
+        "scale",
+        "anchor_prediction"
+      ],
+      "type": "object"
+    },
+    "ReductionInputs": {
+      "additionalProperties": false,
+      "description": "The input files' digests, as the caller read them.",
+      "properties": {
+        "model_sha256": {
+          "type": "string"
+        },
+        "protocol_sha256": {
+          "type": "string"
+        },
+        "request_sha256": {
+          "type": "string"
+        },
+        "runtime_policy_sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_sha256",
+        "protocol_sha256",
+        "request_sha256",
+        "runtime_policy_sha256"
+      ],
+      "type": "object"
+    },
+    "Refinement": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted_steps": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "length": {
+          "format": "double",
+          "type": "number"
+        },
+        "loading_cosine": {
+          "description": "`|cos|` of the two traces' weakest directions at their boundary points.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/BranchOutcome"
+        },
+        "refinement_factor": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "refinement_factor",
+        "outcome",
+        "length",
+        "accepted_steps"
+      ],
+      "type": "object"
+    },
+    "SolverProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "absolute_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "relative_tolerance": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "relative_tolerance",
+        "absolute_tolerance"
+      ],
+      "type": "object"
+    },
+    "TracePoint": {
+      "additionalProperties": false,
+      "description": "One accepted point of a branch.",
+      "properties": {
+        "coordinates": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "displacement": {
+          "description": "`|r(c) - r(c_0)|`, Euclidean in scaled units.",
+          "format": "double",
+          "type": "number"
+        },
+        "singular_values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "velocity": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "weakest_direction": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "time",
+        "coordinates",
+        "velocity",
+        "singular_values",
+        "weakest_direction",
+        "displacement"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.reduction-trace/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "anchor": {
+      "$ref": "#/$defs/AnchorSpectrum"
+    },
+    "branches": {
+      "items": {
+        "$ref": "#/$defs/Branch"
+      },
+      "type": "array"
+    },
+    "chart": {
+      "description": "The free coordinates in the order of every vector of this report.",
+      "items": {
+        "$ref": "#/$defs/ChartCoordinate"
+      },
+      "type": "array"
+    },
+    "exploratory": {
+      "description": "No validation QoI was declared: nothing built from this trace can be accepted.",
+      "type": "boolean"
+    },
+    "inputs": {
+      "$ref": "#/$defs/ReductionInputs"
+    },
+    "metric": {
+      "type": "string"
+    },
+    "metric_description": {
+      "type": "string"
+    },
+    "model_semantic_hash": {
+      "description": "The parent package's semantic hash.",
+      "type": "string"
+    },
+    "qois": {
+      "items": {
+        "$ref": "#/$defs/QoiAnchor"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.reduction-trace/v1alpha1"
+    },
+    "solver": {
+      "$ref": "#/$defs/SolverProvenance",
+      "description": "The ODE policy the predictions were solved under."
+    }
+  },
+  "required": [
+    "schema_version",
+    "inputs",
+    "model_semantic_hash",
+    "solver",
+    "metric",
+    "metric_description",
+    "chart",
+    "qois",
+    "anchor",
+    "branches",
+    "exploratory"
+  ],
+  "title": "MANTRA model-reduction trace: the weakest direction's geodesic branches",
+  "type": "object"
+}

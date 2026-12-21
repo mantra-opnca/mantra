@@ -1,0 +1,740 @@
+{
+  "$defs": {
+    "Approach": {
+      "additionalProperties": false,
+      "description": "The parent moved toward the limit: each named parameter scaled by each factor (vanishing:\ndivided, diverging: multiplied), the others at the anchor.",
+      "properties": {
+        "factors": {
+          "description": "Increasing, each above one.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "parameters": {
+          "items": {
+            "$ref": "#/$defs/ApproachParameter"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "parameters",
+        "factors"
+      ],
+      "type": "object"
+    },
+    "ApproachDirection": {
+      "enum": [
+        "vanishing",
+        "diverging"
+      ],
+      "type": "string"
+    },
+    "ApproachLedger": {
+      "additionalProperties": false,
+      "properties": {
+        "converges": {
+          "description": "The distances fall strictly and the last is within the approach tolerance.",
+          "type": "boolean"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/ApproachPoint"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "points",
+        "converges"
+      ],
+      "type": "object"
+    },
+    "ApproachParameter": {
+      "additionalProperties": false,
+      "properties": {
+        "direction": {
+          "$ref": "#/$defs/ApproachDirection"
+        },
+        "parameter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "parameter",
+        "direction"
+      ],
+      "type": "object"
+    },
+    "ApproachPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "factor": {
+          "format": "double",
+          "type": "number"
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rms_scaled_distance": {
+          "description": "Root-mean-square of `(h_child - h_parent) / s` over the design QoIs.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "factor"
+      ],
+      "type": "object"
+    },
+    "BranchSign": {
+      "oneOf": [
+        {
+          "enum": [
+            "minus"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "plus",
+          "description": "Along the weakest direction as reported.",
+          "type": "string"
+        }
+      ]
+    },
+    "CalibrationLedger": {
+      "additionalProperties": false,
+      "description": "The child's calibration: `0.5 sum ((h_child - h_full(c_0)) / s)^2` over the design QoIs, the\nexisting `WeightedResidualCost` fit with the parent's anchor predictions as its targets and\nweights `1 / s^2`. The targets are predictions, never observations.",
+      "properties": {
+        "converged": {
+          "type": "boolean"
+        },
+        "design_max_scaled_error": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "design_rms_scaled_error": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "estimates": {
+          "items": {
+            "$ref": "#/$defs/NamedValue"
+          },
+          "type": "array"
+        },
+        "objective": {
+          "type": "string"
+        },
+        "optimizer": {
+          "type": "string"
+        },
+        "prediction_matching_cost": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "objective",
+        "optimizer",
+        "converged",
+        "estimates"
+      ],
+      "type": "object"
+    },
+    "Candidate": {
+      "additionalProperties": false,
+      "description": "Whether the compiled child is a valid reduction of the parent, with the counts that show it.",
+      "properties": {
+        "child": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Counts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "parent": {
+          "$ref": "#/$defs/Counts"
+        },
+        "refusals": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "starts": {
+          "description": "Each free child parameter's start, from the map at the parent's anchor.",
+          "items": {
+            "$ref": "#/$defs/NamedValue"
+          },
+          "type": "array"
+        },
+        "valid": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "valid",
+        "refusals",
+        "parent",
+        "starts"
+      ],
+      "type": "object"
+    },
+    "Counts": {
+      "additionalProperties": false,
+      "properties": {
+        "free_parameters": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reactions": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "states": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "free_parameters",
+        "states",
+        "reactions"
+      ],
+      "type": "object"
+    },
+    "GroupError": {
+      "additionalProperties": false,
+      "properties": {
+        "group": {
+          "type": "string"
+        },
+        "rms_scaled_error": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rows": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "group",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "Limit": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Each parameter replaced by a constant wherever an expression reads it, then removed.",
+          "properties": {
+            "kind": {
+              "const": "rewrite",
+              "type": "string"
+            },
+            "substitutions": {
+              "items": {
+                "$ref": "#/$defs/Substitution"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "substitutions"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The child is the caller's package (`--reduced-package`); each of its free parameters\nstarts from a monomial of the parent's values, or from the parent parameter of the same\nid.",
+          "properties": {
+            "kind": {
+              "const": "supplied",
+              "type": "string"
+            },
+            "map": {
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/ParameterMap"
+              },
+              "type": "array"
+            },
+            "objects": {
+              "default": [],
+              "description": "The parent's states, inputs, endpoints and reactions and what became of each.",
+              "items": {
+                "$ref": "#/$defs/ObjectMap"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "LimitDeclaration": {
+      "additionalProperties": false,
+      "description": "The limit a caller reads from a branch, anchored to the trace by digest.",
+      "properties": {
+        "approach": {
+          "$ref": "#/$defs/Approach"
+        },
+        "assumptions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "branch": {
+          "$ref": "#/$defs/BranchSign"
+        },
+        "description": {
+          "description": "The analytic limit in words: what diverges or vanishes, what stays finite.",
+          "type": "string"
+        },
+        "limit": {
+          "$ref": "#/$defs/Limit"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "trace_sha256": {
+          "description": "SHA-256 of the trace file the limit interprets.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "trace_sha256",
+        "branch",
+        "description",
+        "limit",
+        "approach"
+      ],
+      "type": "object"
+    },
+    "NamedValue": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "type": "object"
+    },
+    "ObjectKind": {
+      "enum": [
+        "state",
+        "input",
+        "endpoint",
+        "reaction"
+      ],
+      "type": "string"
+    },
+    "ObjectMap": {
+      "additionalProperties": false,
+      "properties": {
+        "child": {
+          "description": "Absent: removed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/ObjectKind"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parent": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "parent"
+      ],
+      "type": "object"
+    },
+    "ParameterMap": {
+      "additionalProperties": false,
+      "description": "`child = coefficient * prod parent^power`, in the parents' natural values.",
+      "properties": {
+        "coefficient": {
+          "format": "double",
+          "type": "number"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "powers": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "default": {},
+          "type": "object"
+        }
+      },
+      "required": [
+        "parameter",
+        "coefficient"
+      ],
+      "type": "object"
+    },
+    "Qualification": {
+      "additionalProperties": false,
+      "properties": {
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/QualificationStatus"
+        }
+      },
+      "required": [
+        "status",
+        "reasons"
+      ],
+      "type": "object"
+    },
+    "QualificationStatus": {
+      "oneOf": [
+        {
+          "enum": [
+            "accepted",
+            "rejected"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "exploratory",
+          "description": "Everything else held but no validation QoI was declared.",
+          "type": "string"
+        }
+      ]
+    },
+    "ReductionInputs": {
+      "additionalProperties": false,
+      "description": "The input files' digests, as the caller read them.",
+      "properties": {
+        "model_sha256": {
+          "type": "string"
+        },
+        "protocol_sha256": {
+          "type": "string"
+        },
+        "request_sha256": {
+          "type": "string"
+        },
+        "runtime_policy_sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_sha256",
+        "protocol_sha256",
+        "request_sha256",
+        "runtime_policy_sha256"
+      ],
+      "type": "object"
+    },
+    "RowStatus": {
+      "oneOf": [
+        {
+          "enum": [
+            "passed",
+            "failed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "unavailable",
+          "description": "An unprotected row whose endpoint the child does not have.",
+          "type": "string"
+        },
+        {
+          "const": "not_evaluated",
+          "description": "The candidate was not valid or not calibrated: the row was not evaluated.",
+          "type": "string"
+        }
+      ]
+    },
+    "Substitution": {
+      "additionalProperties": false,
+      "properties": {
+        "parameter": {
+          "type": "string"
+        },
+        "value": {
+          "description": "In the parameter's own unit.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "value"
+      ],
+      "type": "object"
+    },
+    "ValidationLedger": {
+      "additionalProperties": false,
+      "properties": {
+        "by_endpoint": {
+          "items": {
+            "$ref": "#/$defs/GroupError"
+          },
+          "type": "array"
+        },
+        "by_experiment": {
+          "items": {
+            "$ref": "#/$defs/GroupError"
+          },
+          "type": "array"
+        },
+        "failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "first_failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max_scaled_error": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "passed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "requested": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/ValidationResult"
+          },
+          "type": "array"
+        },
+        "unavailable": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rows",
+        "by_experiment",
+        "by_endpoint",
+        "requested",
+        "passed",
+        "failed",
+        "unavailable"
+      ],
+      "type": "object"
+    },
+    "ValidationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "child": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "endpoint": {
+          "type": "string"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "full": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "protected": {
+          "type": "boolean"
+        },
+        "scale": {
+          "format": "double",
+          "type": "number"
+        },
+        "scaled_error": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/RowStatus"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "tolerance": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "experiment",
+        "endpoint",
+        "time",
+        "scale",
+        "tolerance",
+        "protected",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.reduction-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "approach": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ApproachLedger"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "branch": {
+      "$ref": "#/$defs/BranchSign"
+    },
+    "calibration": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CalibrationLedger"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "candidate": {
+      "$ref": "#/$defs/Candidate"
+    },
+    "child_semantic_hash": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "declaration": {
+      "$ref": "#/$defs/LimitDeclaration"
+    },
+    "inputs": {
+      "$ref": "#/$defs/ReductionInputs"
+    },
+    "parent_semantic_hash": {
+      "type": "string"
+    },
+    "qualification": {
+      "$ref": "#/$defs/Qualification"
+    },
+    "schema_version": {
+      "const": "mantra.reduction-report/v1alpha1"
+    },
+    "trace_sha256": {
+      "type": "string"
+    },
+    "validation": {
+      "$ref": "#/$defs/ValidationLedger"
+    }
+  },
+  "required": [
+    "schema_version",
+    "inputs",
+    "trace_sha256",
+    "branch",
+    "declaration",
+    "parent_semantic_hash",
+    "candidate",
+    "validation",
+    "qualification"
+  ],
+  "title": "MANTRA model-reduction report: candidate, approach, calibration and validation",
+  "type": "object"
+}

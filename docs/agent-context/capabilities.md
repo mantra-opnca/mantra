@@ -624,6 +624,29 @@ dependence, optimizer and search.
     cohort). A grid quadrature replaced the planned NUTS reference: the ABC target is an
     indicator, which NUTS cannot sample.
 
+**Model reduction by manifold boundaries** (issue #445, `docs/model-reduction.md`,
+`mantra-qsp`'s `reduction/`, `mantra reduce trace|limit`): Transtrum and Qiu's MBAM over a
+deterministic model's declared QoIs, through a QSP protocol (a PK/PD model's regimens are its
+experiments).
+- The metric is `prediction_gauss_newton_pullback`, `J'J` of the QoIs scaled by fixed positive
+  scales in the plan's fixed chart; a likelihood claim only where that Gaussian law is declared.
+- The weakest right singular vector of the scaled Jacobian (an SVD, never the normal equations) is
+  followed both ways along the embedded geodesic `J'J v' = -J' D^2 r[v, v]`, with `D^2 r[v, v]`
+  from the exact joint second-order pass, by `mantra-manifolds`'s adaptive Dormand-Prince path
+  (`second_order_path.rs`, held to `integrate_geodesic`'s Levi-Civita path).
+- Every branch ends with a named outcome (`boundary_candidate`, `no_boundary_within_budget`,
+  `parameter_box_hit`, `rank_deficient_anchor`, `unresolved_direction`,
+  `solver_or_derivative_failure`, `refinement_disagreement`). A candidate needs the declared rule
+  (decline, separation, plateau, loading stability) and must survive a trace at tighter tolerances.
+- A limit is declared by the caller against the trace's digest: a zero-propagating rewrite through
+  the authoring operations, or a supplied package with monomial parameter maps and an object map.
+- The child is checked (compiles, one combination fewer, protected endpoints, the protocol), the
+  parent's approach sequence must converge to it, it is calibrated by the existing
+  `WeightedResidualCost` fit to the parent's anchor predictions (never observations), and it is
+  gated on validation-split QoIs. Validity, approach, calibration and gates are reported apart; only
+  an accepted child is written. Random effects and mixtures are refused by name. Evidence:
+  `validation/model_reduction/`.
+
 **The conventional trust region, a declared step for `rtr`** (issue #413,
 `docs/conventional-trust-region.md`): `FitConfig::trust_region_step` (`mantra fit
 --trust-region-step conventional --trust-region-bounds FILE`; a QSP request's `trust_region_step`)

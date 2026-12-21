@@ -17,6 +17,7 @@ pub mod fit;
 pub mod measurements;
 pub mod profile;
 pub mod protocol;
+pub mod reduction;
 pub mod request;
 pub mod sensitivity;
 pub mod surrogate;
