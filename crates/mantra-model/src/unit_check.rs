@@ -217,6 +217,12 @@ impl Checker<'_> {
                 .states
                 .get(id)
                 .map_or(Ty::Free, |s| Ty::Known(s.clone())),
+            // A past value of a state is in the state's unit (issue #22); its lag's unit is
+            // checked against the events' time unit at binding.
+            E::Delayed(read) => self
+                .states
+                .get(&read.state)
+                .map_or(Ty::Free, |s| Ty::Known(s.clone())),
             // The previous observed value of the same endpoint is in the endpoint's unit.
             E::Prediction | E::Observation | E::Lloq | E::Uloq | E::Lag => {
                 self.endpoint_unit.clone()

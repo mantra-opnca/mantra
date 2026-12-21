@@ -383,6 +383,7 @@ pub fn synthetic_chain_model_with_residual(
                 dose_compartment: compartment_ids[0].clone(),
             },
             assignments: Vec::new(),
+            history: Default::default(),
         }],
         endpoints: vec![Endpoint {
             unit: None,

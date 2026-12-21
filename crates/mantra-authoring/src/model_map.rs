@@ -493,6 +493,12 @@ impl Builder<'_> {
                         (Some("state"), Some(id)) => {
                             out.insert(id.to_string());
                         }
+                        // A delayed read (issue #22) reads its state's past.
+                        (Some("delayed"), _) => {
+                            if let Some(state) = map.get("state").and_then(Value::as_str) {
+                                out.insert(state.to_string());
+                            }
+                        }
                         (Some("individual"), Some(id)) => {
                             if let Some(definition) = synthetic.get(id) {
                                 if seen.insert(id.to_string()) {
@@ -668,6 +674,20 @@ impl Builder<'_> {
                     let target = state(&compartment.0);
                     let text = self.text(derivative);
                     self.detail(&target, format!("d({})/dt = {text}", compartment.0));
+                    // Issue #22: a delayed read is the state's value one lag ago.
+                    for read in mantra_model::delays::delayed_reads(derivative) {
+                        let lag = match &read.lag {
+                            mantra_model::delays::DelayLag::Literal { value } => value.to_string(),
+                            mantra_model::delays::DelayLag::Fixed { id } => id.0.clone(),
+                        };
+                        self.detail(
+                            &target,
+                            format!(
+                                "its derivative reads {}(t - {lag} {}), a delayed state",
+                                read.state.0, read.unit.symbol
+                            ),
+                        );
+                    }
                     self.root(&target, dependency::Root::expression(derivative));
                     for read in self.reads_of(derivative) {
                         if read == compartment.0 {
