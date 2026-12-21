@@ -756,7 +756,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ];
     OptimizerKind::require_accounted_for(
         &optimizers.map(|(kind, _, _)| kind),
-        &[(OptimizerKind::GroupLasso, "a penalized fit (issue #368) needs declared groups of real-domain coefficients, which this model has none of; it is held in tests/group_lasso_catalog.rs and timed in validation/covariates_bayesian")],
+        &[
+            (OptimizerKind::GroupLasso, "a penalized fit (issue #368) needs declared groups of real-domain coefficients, which this model has none of; it is held in tests/group_lasso_catalog.rs and timed in validation/covariates_bayesian"),
+            (OptimizerKind::Ess, "an experimental population search (issue #418): its candidates are scored as the gage, cma-es and multistart rows' are (one generation over Axis::Candidate), and its local fits are the local optimizer's rows; it is held in tests/global_search_ess.rs"),
+        ],
     )
         .expect("every catalog optimizer is run or explicitly excluded");
 

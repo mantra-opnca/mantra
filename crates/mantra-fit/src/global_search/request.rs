@@ -67,6 +67,51 @@ pub enum SearchAlgorithm {
     /// Local fits from scrambled Sobol' points in the box (and the package start, if declared),
     /// run as the request's polish.
     Multistart(MultistartSpec),
+    /// Enhanced scatter search (Egea, Martí and Banga 2010; issue #418), experimental: a
+    /// reference set recombined in biased hyper-rectangles, with local fits inside the search.
+    Ess(EssSpec),
+}
+
+/// Enhanced scatter search (issue #418), as pyscat 0.1.0 runs it (`ess.rs` states the departures).
+/// Every value is declared; pyscat's defaults are named beside each field for orientation only.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EssSpec {
+    /// The reference set's size `b` (at least 3); an iteration scores `b (b - 1)` children.
+    pub refset_size: usize,
+    /// Scrambled Sobol' points scored to build the reference set (pyscat: `10 n`).
+    pub diverse_points: usize,
+    pub include_package_start: bool,
+    /// Whether an improving child is followed beyond its parent (Egea et al. 2009).
+    pub go_beyond: bool,
+    /// A member not improved for more than this many iterations is replaced by a random point
+    /// (pyscat: 20).
+    pub stagnation: usize,
+    /// A member within this fraction of the box's width of a better one, in every coordinate, is
+    /// replaced by a random point (`0 < proximity < 1`).
+    pub proximity: f64,
+    /// Local fits inside the search; without it the search runs none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local: Option<EssLocalSpec>,
+}
+
+/// When and how eSS fits locally.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EssLocalSpec {
+    /// The local optimizer (never a population search).
+    pub optimizer: OptimizerKind,
+    /// The iteration of the first local fit, from the best point so far (pyscat: 1).
+    pub first_after: usize,
+    /// Iterations at least between later local fits, from the best children (pyscat: 10).
+    pub every: usize,
+    /// Quality against diversity in choosing a local start: 0 by value only, 1 by distance to
+    /// earlier local solutions only (pyscat: 0.5).
+    pub balance: f64,
+    /// Local fits at most over the search.
+    pub max_fits: usize,
+    /// Each local fit's iteration limit.
+    pub max_iterations: usize,
 }
 
 /// Multistart's starts: `starts` scrambled Sobol' points in the box, keyed by the request's
@@ -98,6 +143,7 @@ impl SearchAlgorithm {
             Self::Gage(_) => OptimizerKind::Gage,
             Self::CmaEs(_) => OptimizerKind::CmaEs,
             Self::Multistart(_) => OptimizerKind::Multistart,
+            Self::Ess(_) => OptimizerKind::Ess,
         }
     }
 
@@ -106,6 +152,7 @@ impl SearchAlgorithm {
             Self::Gage(_) => "gage",
             Self::CmaEs(_) => "cma_es",
             Self::Multistart(_) => "multistart",
+            Self::Ess(_) => "ess",
         }
     }
 }
@@ -628,6 +675,14 @@ impl GlobalSearchRequest {
                 ))
             }
             (SearchAlgorithm::Multistart(_), None) => {}
+            (SearchAlgorithm::Ess(_), Some(_)) => {
+                return Err(MantraError::Validation(
+                    "global search: ess has no stop tests (it ends on its evaluation budget); \
+                     remove `stops`"
+                        .into(),
+                ))
+            }
+            (SearchAlgorithm::Ess(_), None) => {}
             (algorithm, None) => {
                 return Err(MantraError::Validation(format!(
                     "global search: {} needs its stop tests; declare `stops`",
@@ -690,7 +745,68 @@ impl GlobalSearchRequest {
             SearchAlgorithm::Gage(spec) => spec.validate(self.budget.evaluations),
             SearchAlgorithm::CmaEs(spec) => spec.validate(),
             SearchAlgorithm::Multistart(_) => Ok(()),
+            SearchAlgorithm::Ess(spec) => spec.validate(self),
         }
+    }
+}
+
+impl EssSpec {
+    fn validate(&self, request: &GlobalSearchRequest) -> Result<()> {
+        if self.refset_size < 3 {
+            return Err(MantraError::Validation(format!(
+                "global search: ess.refset_size must be at least 3 (the combination's rank \
+                 distance divides by b - 2), got {}",
+                self.refset_size
+            )));
+        }
+        if self.diverse_points + usize::from(self.include_package_start) < self.refset_size {
+            return Err(MantraError::Validation(format!(
+                "global search: ess scores {} diverse points, fewer than its reference set of {}",
+                self.diverse_points + usize::from(self.include_package_start),
+                self.refset_size
+            )));
+        }
+        if self.stagnation == 0 {
+            return Err(MantraError::Validation(
+                "global search: ess.stagnation must be at least 1".into(),
+            ));
+        }
+        if !(self.proximity > 0.0 && self.proximity < 1.0) {
+            return Err(MantraError::Validation(format!(
+                "global search: ess.proximity must be in (0, 1), got {}",
+                self.proximity
+            )));
+        }
+        if let Some(local) = &self.local {
+            if local.optimizer.is_population_search() {
+                return Err(MantraError::Validation(format!(
+                    "global search: ess.local.optimizer {} is a population search; a local fit \
+                     is a local fit",
+                    local.optimizer.spec().name
+                )));
+            }
+            if local.every == 0 || local.max_fits == 0 || local.max_iterations == 0 {
+                return Err(MantraError::Validation(
+                    "global search: ess.local.every, max_fits and max_iterations must be at \
+                     least 1; leave `local` out for a search without local fits"
+                        .into(),
+                ));
+            }
+            if !(0.0..=1.0).contains(&local.balance) {
+                return Err(MantraError::Validation(format!(
+                    "global search: ess.local.balance must be in [0, 1], got {}",
+                    local.balance
+                )));
+            }
+        }
+        if request.polish.is_none() {
+            return Err(MantraError::Validation(
+                "global search: ess ends on its budget; its result is a polish fit from the \
+                 inventory's best basin, so declare `inventory` and `polish`"
+                    .into(),
+            ));
+        }
+        Ok(())
     }
 }
 

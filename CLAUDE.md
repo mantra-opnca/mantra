@@ -173,8 +173,8 @@ Numerical rules that have each cost a defect (issue; evidence under `validation/
 - **Saddle audit** (#286, `docs/saddle-audit.md`): opt-in, byte-identical when off.
 - **Objective decomposition** (#225, `docs/objective-decomposition.md`): terms named at their
   level, never apportioned; an endpoint term is its conditional NLL at the joint mode.
-- **Population searches** (#306, `docs/global-start.md`: `gage`, `cma-es`, `multistart`) test no
-  gradient and are converged only on a declared stop test.
+- **Population searches** (#306, `docs/global-start.md`: `gage`, `cma-es`, `multistart`; `ess`
+  experimental, #418) test no gradient and are converged only on a declared stop test.
 
 ## The grammar boundary
 

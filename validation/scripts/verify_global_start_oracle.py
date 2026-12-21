@@ -17,6 +17,14 @@ re-derives every update without sharing any production algorithm:
   reinsert, the seeds, the fitness-weighted centroids over the finite history, the best-ever
   archive, the uniform and pilot-run initial populations, and the reflect box policy.
 
+* eSS (issue #418, experimental), its whole state machine replayed from the archive's values: the
+  reference set sorted before it recombines, the too-close members pruned (a box-normalized
+  distance), the biased hyper-rectangle of Egea et al. (2009) for every ordered pair and the child
+  drawn in it, each member's best child, every go-beyond walk (its parent, child and the factor
+  doubling after every second draw, Egea et al. 2009, algorithm 1), the update that replaces a
+  member by a lower child, the stagnation count and its random replacement, and a failed
+  candidate never becoming a member. Each surface value is computed again here.
+
 What is not re-derived: the keyed ChaCha streams themselves (the oracle reads the draws the
 production code recorded) and the scrambled Sobol' points (checked only to lie in the box).
 
@@ -486,6 +494,198 @@ def verify_gage(case):
         archives[run] = archive
 
 
+# --- eSS ----------------------------------------------------------------------------------------
+
+
+def surface_value(name, x):
+    """The analytic surfaces of `global_start_surfaces.rs`, computed independently."""
+    if name == "himmelblau_half_failing" and x[0] > 1.0:
+        return None
+    if name.startswith("rotated_rastrigin_"):
+        n = int(name.rsplit("_", 1)[1])
+        y = np.asarray(x, dtype=float) - (0.7 - 0.25 * np.arange(n))
+        c, s_ = math.cos(0.5), math.sin(0.5)
+        for j in range(n - 1):
+            a, b = y[j], y[j + 1]
+            y[j], y[j + 1] = c * a - s_ * b, s_ * a + c * b
+        return float(10.0 * n + np.sum(y * y - 10.0 * np.cos(2.0 * math.pi * y)))
+    return (x[0] ** 2 + x[1] - 11.0) ** 2 + (x[0] + x[1] ** 2 - 7.0) ** 2
+
+
+def verify_ess(case):
+    name = case["name"]
+    spec = case["request"]["algorithm"]
+    b, proximity, stagnation = spec["refset_size"], spec["proximity"], spec["stagnation"]
+    low = np.array([c["range"]["absolute"][0] for c in case["request"]["coordinates"]], dtype=float)
+    high = np.array([c["range"]["absolute"][1] for c in case["request"]["coordinates"]], dtype=float)
+    rows = sorted(case["archive"], key=lambda r: r["id"])
+    for row in rows:
+        row["value"] = row["outcome"]["value"] if row["outcome"]["kind"] == "finite" else None
+        expected = surface_value(case["surface"], row["point"])
+        if check((expected is None) == (row["value"] is None), f"{name}: candidate {row['id']} fails where the surface does not, or the reverse", "ess_value"):
+            if expected is not None:
+                deviation("ess_value", rel(row["value"], expected))
+                check(rel(row["value"], expected) <= 1e-12, f"{name}: candidate {row['id']}'s value", "ess_value")
+        check(np.all(np.asarray(row["point"]) >= low) and np.all(np.asarray(row["point"]) <= high), f"{name}: candidate {row['id']} outside the box", "ess_box")
+    generations = {}
+    for row in rows:
+        generations.setdefault(row["generation"], []).append(row)
+    order = sorted(generations)
+    steps = list(case["steps"])
+    combines = [s_ for s_ in steps if s_["phase"] == "combine"]
+    if not check(combines, f"{name}: no combination recorded", "ess_progress"):
+        return
+    # Generation 0: the package start and the diverse points; the reference set is their best half
+    # and members drawn from the rest (the draws are not recorded; the members are checked to be
+    # finite points of generation 0, none of them a failed one).
+    first = generations[order[0]]
+    check(len(first) == spec["diverse_points"] + int(spec["include_package_start"]), f"{name}: generation 0's size", "ess_initial")
+    finite0 = sorted((r for r in first if r["value"] is not None), key=lambda r: (r["value"], r["id"]))
+    refset_initial = combines[0]["refset"]
+    if order[1:] and all(r["origin"]["kind"] == "combination" for r in generations[order[1]]):
+        initial_points = [m["point"] for m in refset_initial]
+        for r in finite0[: b // 2]:
+            check(r["point"] in initial_points, f"{name}: a best-half diverse point is not a member", "ess_initial")
+        for m in refset_initial:
+            check(any(m["point"] == r["point"] and m["value"] == r["value"] for r in finite0), f"{name}: a member is not a finite point of generation 0", "ess_initial")
+    # Replay from the first combination's reference set.
+    refset = [dict(point=list(m["point"]), value=m["value"], stuck=m["stuck"]) for m in refset_initial]
+    position = order.index(generations[order[0]][0]["generation"])
+    # The generation of the first combination.
+    combine_generations = [g for g in order if generations[g][0]["origin"]["kind"] == "combination"]
+    g_index = order.index(combine_generations[0])
+    step_index = steps.index(combines[0])
+    phase = "combine"
+    walks, best, iteration = [None] * b, [None] * b, combines[0]["iteration"]
+    replayed_iterations = 0
+
+    def stable_sort(members):
+        return sorted(members, key=lambda m: m["value"])  # Python's sort is stable
+
+    def replacement(generation_rows, slots, label):
+        check(len(generation_rows) == len(slots), f"{name}: {label} generation's size", "ess_replacement")
+        for row, member in zip(generation_rows, slots):
+            check(row["origin"]["kind"] == "replacement", f"{name}: a {label} candidate's origin", "ess_replacement")
+            if row["value"] is not None:
+                refset[member] = dict(point=list(row["point"]), value=row["value"], stuck=0)
+            else:
+                refset[member]["stuck"] = 0
+
+    while g_index < len(order):
+        rows_g = generations[order[g_index]]
+        if phase == "prune":
+            refset[:] = stable_sort(refset)
+            flagged = [j for j in range(1, b) if any(
+                np.all(np.abs((np.asarray(refset[i]["point"]) - np.asarray(refset[j]["point"])) / (high - low)) <= proximity)
+                for i in range(j))]
+            phase = "combine"
+            if flagged:
+                if len(rows_g) < len(flagged):
+                    break  # the budget cut this generation: it was never observed
+                replacement(rows_g, flagged, "prune")
+                COUNTS["ess_prune_generations"] = COUNTS.get("ess_prune_generations", 0) + 1
+                g_index += 1
+            continue
+        if phase == "combine":
+            refset[:] = stable_sort(refset)
+            if len(rows_g) < b * (b - 1) or step_index >= len(steps):
+                break
+            record = steps[step_index]
+            step_index += 1
+            check(record["phase"] == "combine" and record["iteration"] == iteration, f"{name}: iteration {iteration}'s combination record", "ess_sequence")
+            for mine, theirs in zip(refset, record["refset"]):
+                check(mine["point"] == theirs["point"] and mine["value"] == theirs["value"] and mine["stuck"] == theirs["stuck"],
+                      f"{name}: iteration {iteration}: the replayed reference set differs from the recorded one", "ess_refset")
+            values = [m["value"] for m in refset]
+            check(all(values[k] <= values[k + 1] for k in range(b - 1)), f"{name}: iteration {iteration}'s reference set is not sorted", "ess_refset")
+            best = [None] * b
+            k = 0
+            for i in range(b):
+                for j in range(b):
+                    if j == i:
+                        continue
+                    child = record["children"][k]
+                    row = rows_g[k]
+                    k += 1
+                    check(child["i"] == i and child["j"] == j, f"{name}: the pair order", "ess_pairs")
+                    xi, xj = np.asarray(refset[i]["point"]), np.asarray(refset[j]["point"])
+                    alpha = 1.0 if i < j else -1.0
+                    beta = (abs(j - i) - 1) / (b - 2)
+                    d = (xj - xi) / 2.0
+                    c1 = np.clip(xi - d * (1.0 + alpha * beta), low, high)
+                    c2 = np.clip(xi + d * (1.0 - alpha * beta), low, high)
+                    point = c1 + (c2 - c1) * np.asarray(child["u"])
+                    deviation("ess_child", rel(point, child["point"]))
+                    check(rel(point, child["point"]) <= 1e-14 and child["point"] == row["point"], f"{name}: iteration {iteration}: child ({i}, {j}) is not in its hyper-rectangle", "ess_child")
+                    check(row["origin"]["kind"] == "combination", f"{name}: a child's origin", "ess_child")
+                    if row["value"] is not None and (best[i] is None or row["value"] < best[i]["value"]):
+                        best[i] = dict(point=list(row["point"]), value=row["value"])
+            walks = [None] * b
+            if spec["go_beyond"]:
+                for i in range(b):
+                    if best[i] is not None and best[i]["value"] < refset[i]["value"]:
+                        walks[i] = dict(parent=list(refset[i]["point"]), child=list(best[i]["point"]), child_value=best[i]["value"], factor=1.0, improvement=1)
+            phase = "go_beyond"
+            g_index += 1
+            continue
+        if phase == "go_beyond":
+            active = [i for i in range(b) if walks[i] is not None]
+            if not active:
+                phase = "update"
+                continue
+            if len(rows_g) < len(active):
+                break
+            for i, row in zip(active, rows_g):
+                record = steps[step_index]
+                step_index += 1
+                walk = walks[i]
+                check(record["phase"] == "go_beyond" and record["member"] == i, f"{name}: iteration {iteration}: walk order", "ess_walk")
+                check(record["parent"] == walk["parent"] and record["child"] == walk["child"] and record["factor"] == walk["factor"],
+                      f"{name}: iteration {iteration}: member {i}'s walk state", "ess_walk")
+                child, parent = np.asarray(walk["child"]), np.asarray(walk["parent"])
+                lo = np.clip(child - (parent - child) * walk["factor"], low, high)
+                hi = np.clip(child, low, high)
+                point = lo + (hi - lo) * np.asarray(record["u"])
+                deviation("ess_go_beyond", rel(point, record["point"]))
+                check(rel(point, record["point"]) <= 1e-14 and record["point"] == row["point"], f"{name}: iteration {iteration}: member {i}'s go-beyond point", "ess_walk")
+                check(row["origin"]["kind"] == "go_beyond", f"{name}: a go-beyond candidate's origin", "ess_walk")
+                walk["improvement"] += 1
+                if walk["improvement"] == 2:
+                    walk["factor"] *= 2.0
+                    walk["improvement"] = 0
+                if row["value"] is not None and row["value"] < walk["child_value"]:
+                    walk["parent"], walk["child"], walk["child_value"] = walk["child"], list(row["point"]), row["value"]
+                    best[i] = dict(point=list(row["point"]), value=row["value"])
+                    COUNTS["ess_walk_improvements"] = COUNTS.get("ess_walk_improvements", 0) + 1
+                else:
+                    walks[i] = None
+            g_index += 1
+            continue
+        if phase == "update":
+            stalled = []
+            for i in range(b):
+                if best[i] is not None and best[i]["value"] < refset[i]["value"]:
+                    refset[i] = dict(point=list(best[i]["point"]), value=best[i]["value"], stuck=0)
+                else:
+                    refset[i]["stuck"] += 1
+                    if refset[i]["stuck"] > stagnation:
+                        stalled.append(i)
+            iteration += 1
+            replayed_iterations += 1
+            phase = "prune"
+            if stalled:
+                if len(rows_g) < len(stalled):
+                    break
+                replacement(rows_g, stalled, "stagnation")
+                COUNTS["ess_stagnation_generations"] = COUNTS.get("ess_stagnation_generations", 0) + 1
+                g_index += 1
+            continue
+    check(replayed_iterations >= 3, f"{name}: only {replayed_iterations} iterations replayed", "ess_progress")
+    # Every observed generation was replayed: what is left is at most the one the budget cut.
+    check(len(order) - g_index <= 1, f"{name}: {len(order) - g_index} generations not replayed", "ess_progress")
+    COUNTS["ess_iterations"] = COUNTS.get("ess_iterations", 0) + replayed_iterations
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("root", nargs="?", default=".")
@@ -502,6 +702,8 @@ def main():
             FAILURES.append(f"{case['name']}: {case['error']}")
         elif case["request"]["algorithm"]["kind"] == "cma_es":
             verify_cma(case)
+        elif case["request"]["algorithm"]["kind"] == "ess":
+            verify_ess(case)
         else:
             verify_gage(case)
         # The archive: every candidate's value or failure, never a sentinel.

@@ -19,9 +19,9 @@ use mantra_exec::Axis;
 use mantra_fit::chart_units::ChartUnit;
 use mantra_fit::deterministic_calibration::WEIGHTED_RESIDUAL_COST_NAME;
 use mantra_fit::global_search::{
-    polish_representatives, select_polished, Evaluation, FailureReason, GlobalSearchReport,
-    GlobalSearchRequest, Outcome as CandidateOutcome, PolishSummary, SearchChart, SearchObjective,
-    SearchOptions, SearchSpace, Work,
+    polish_representatives, search_with_local, select_polished, Evaluation, FailureReason,
+    GlobalSearchReport, GlobalSearchRequest, LocalSolve, LocalSolver, Outcome as CandidateOutcome,
+    PolishSummary, SearchAlgorithm, SearchChart, SearchObjective, SearchOptions, SearchSpace, Work,
 };
 use mantra_fit::metric_spectrum::{spectrum_without_ridge, MetricSpectrum};
 use mantra_fit::objective_line_search::{
@@ -701,6 +701,59 @@ impl SearchChart for CostChart<'_> {
 
 /// A candidate's score: the cost at the point, cold, or a failed candidate with its reason. A
 /// failed replicate fails the candidate, which is never given a value.
+/// A local fit of the cost from a point of an eSS search: [`minimize`] from that point, its end
+/// read back in the search's coordinates and its cost evaluated there.
+struct CostLocalSolver<'a, 'b> {
+    cost: &'b WeightedResidualCost<'a>,
+    space: &'b SearchSpace,
+    stopping: WrcStopping,
+    optimizer: OptimizerKind,
+    conventional: Option<&'b mantra_fit::StepGeometry>,
+}
+
+impl LocalSolver for CostLocalSolver<'_, '_> {
+    fn solve(&self, start: &[f64]) -> LocalSolve {
+        let fitted = minimize(
+            self.cost,
+            &self.space.full(start),
+            &self.stopping,
+            self.optimizer,
+            self.conventional,
+        )
+        .and_then(|optimum| {
+            self.cost
+                .evaluate(&optimum.coordinates)
+                .map(|at| (optimum, at))
+        });
+        match fitted {
+            Ok((optimum, at)) => LocalSolve {
+                point: Some(
+                    self.space
+                        .plan_index
+                        .iter()
+                        .map(|&i| optimum.coordinates[i])
+                        .collect(),
+                ),
+                objective: Some(at.cost),
+                converged: optimum.converged,
+                iterations: optimum.iteration_count(),
+                failure: None,
+            },
+            Err(error) => LocalSolve {
+                point: None,
+                objective: None,
+                converged: false,
+                iterations: 0,
+                failure: Some(error.to_string()),
+            },
+        }
+    }
+
+    fn name(&self) -> String {
+        self.optimizer.spec().name.to_string()
+    }
+}
+
 struct CostSearch<'a, 'b> {
     cost: &'b WeightedResidualCost<'a>,
     space: &'b SearchSpace,
@@ -828,7 +881,30 @@ pub fn search(
     }
     let chart = CostChart { plan: cost.plan };
     let space = SearchSpace::resolve(&chart, cost.plan, request, 0.0)?;
-    let outcome = mantra_fit::global_search::search(
+    // eSS's local fits (issue #418, experimental) are the cost's own fits from a point of the
+    // search, under the local spec's optimizer and iteration budget and the request's stop test.
+    let local = match &request.algorithm {
+        SearchAlgorithm::Ess(spec) => match &spec.local {
+            Some(local) => {
+                if !fits_residual_cost(local.optimizer) {
+                    return Err(refuse_optimizer(local.optimizer));
+                }
+                Some(CostLocalSolver {
+                    cost,
+                    space: &space,
+                    stopping: WrcStopping {
+                        max_iterations: Some(local.max_iterations),
+                        predicted_decrease_tolerance: stopping.predicted_decrease_tolerance,
+                    },
+                    optimizer: local.optimizer,
+                    conventional,
+                })
+            }
+            None => None,
+        },
+        _ => None,
+    };
+    let outcome = search_with_local(
         &CostSearch {
             cost,
             space: &space,
@@ -839,6 +915,7 @@ pub fn search(
             threads: cost.policy.num_threads,
             record_steps: false,
         },
+        local.as_ref().map(|solver| solver as &dyn LocalSolver),
     )?;
     let report = outcome.report;
     let Some(polish) = &request.polish else {

@@ -1,4 +1,4 @@
-# Population searches: `gage`, `cma-es` and `multistart`
+# Population searches: `gage`, `cma-es`, `multistart` and `ess`
 
 Issue #306. Three optimizers in `mantra-fit`'s catalog, `gage`, `cma-es` and `multistart`, all opt-in.
 Each searches a declared box of a population model's chart coordinates. `gage` and `cma-es` search it
@@ -225,6 +225,64 @@ the local fits are bounded by their own iteration limit.
  "polish": {"optimizer": "rtr", "representatives": 9, "alternative_optimum_tolerance": 0.01}}
 ```
 
+## `ess` (experimental)
+
+Enhanced scatter search (Egea, Martí and Banga 2010), issue #418, as pyscat 0.1.0 implements it
+(the implementation pyPESTO runs). It is **experimental**: the catalog lists it as `experimental`,
+never a default, and no study has shown it reaching what `multistart` reaches at lower cost on
+MANTRA's models. `diverse_points` scrambled Sobol' points (and the package start, where declared)
+are scored, and the reference set of `refset_size` members is the best half of them and a keyed
+draw from the rest. Each iteration then runs as generations of the loop:
+
+1. a member within `proximity` of a better one (each coordinate's difference over the box's width)
+   is replaced by a random point;
+2. every ordered pair `(i, j)` of the sorted reference set gives one child, a uniform point of the
+   hyper-rectangle with corners `x_i - d (1 + alpha beta)` and `x_i + d (1 - alpha beta)`, where
+   `d = (x_j - x_i) / 2`, `alpha = 1` where `i` is the better and `-1` otherwise, and
+   `beta = (|j - i| - 1) / (b - 2)` (Egea et al. 2009), clipped to the box; each member keeps
+   its best child;
+3. where `go_beyond`, a child lower than its member is followed: a point is drawn between the child
+   and `factor` steps past it, away from its parent, and the walk continues while it improves,
+   the factor doubling after every second draw;
+4. a local fit by `local.optimizer` (at most `local.max_iterations` iterations) starts from the
+   best point so far at iteration `local.first_after`, and later, at least `local.every` iterations
+   apart, from the best children ranked by `(1 - balance)` times their value's rank plus
+   `balance` times their distance's rank (farther from earlier local solutions first); the end
+   point is scored cold like any candidate (`local_solution`), and at most `local.max_fits` run;
+5. a member whose best child is lower is replaced by it; a member not improved for more than
+   `stagnation` iterations is replaced by a random point.
+
+Every candidate is scored cold by the fit's objective. A failed candidate never becomes a member,
+a child or a local start. A random replacement that fails is not redrawn: the member it would
+replace stays, and its count is reset. eSS declares no `stops`: it ends on `budget.evaluations`
+(the cold scores; local fits are bounded by `max_fits`). Its result is always a polish fit of its
+best basin, so it needs `inventory` and `polish`. It runs on single-level plans, which include
+plans with no random effect such as a QSP calibration; a structured plan is refused by name. The
+report lists every local fit (`local_searches`) with its start, end, the fit's own objective and
+the archive id of the cold score. Results are bitwise thread-invariant.
+
+```json
+{"schema_version": "mantra.global-search-request/v1alpha1",
+ "algorithm": {"kind": "ess", "refset_size": 10, "diverse_points": 100,
+               "include_package_start": true, "go_beyond": true, "stagnation": 20,
+               "proximity": 0.001,
+               "local": {"optimizer": "rtr", "first_after": 1, "every": 10, "balance": 0.5,
+                         "max_fits": 20, "max_iterations": 200}},
+ "coordinates": [{"label": "log_CL", "range": {"offset": [-2.3, 2.3]}}],
+ "held": "package_values", "box_policy": {"kind": "reflect"},
+ "budget": {"evaluations": 5000}, "seed": 418,
+ "inventory": {"cluster_radius": 0.05, "value_quantile": 0.05},
+ "polish": {"optimizer": "rtr", "representatives": 1, "alternative_optimum_tolerance": 0.01}}
+```
+
+`crates/mantra-fit/tests/global_search_ess.rs` recomputes every child and every go-beyond point
+from the recorded reference set and uniforms (`SearchOptions::record_steps`), and the independent
+NumPy oracle (`validation/scripts/verify_global_start_oracle.py`, four analytic searches of
+`just global-start`) replays the whole state machine from the archive's values: the prunes, the
+sorted reference set, every child, each member's best child, every walk and its factor, the update
+and the stagnation replacements, with each surface value computed again. Under
+`WeightedResidualCost` the local fits are the cost's own (`docs/qsp.md`).
+
 ## Determinism
 
 Every draw comes from the engine's keyed generator, one stream per
@@ -319,6 +377,8 @@ Start with `multistart`. In the held-out wide-box confirmation (`validation/glob
 `PROTOCOL.md` amendment 4), it reached the reference minimum on 25 of 41 truth-blind boxes. Held to
 about the same work, `gage` reached 13 and `cma-es` 14, each worse by an interval wholly below zero.
 `gage` and `cma-es` stay opt-in research optimizers. Neither was shown better on these models.
+`ess` is experimental (issue #418). Its measurement against pyPESTO's eSS and saCeSS on the Fujita
+benchmark is recorded on that issue.
 
 ## Evidence
 

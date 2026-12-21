@@ -37,6 +37,16 @@ pub enum Origin {
     Mean,
     /// A multistart start: a scrambled Sobol' point in the box.
     SobolStart,
+    /// An eSS diverse point: a scrambled Sobol' point in the box (issue #418).
+    Diverse,
+    /// An eSS child: a point of the hyper-rectangle of two reference-set members.
+    Combination,
+    /// An eSS go-beyond point: past an improving child, away from its parent.
+    GoBeyond,
+    /// The end point of an eSS local fit, scored cold.
+    LocalSolution,
+    /// An eSS random point replacing a reference-set member (filling, too close, stuck).
+    Replacement,
 }
 
 impl Origin {
@@ -56,6 +66,11 @@ impl Origin {
             Self::Restart => "restart",
             Self::Mean => "mean",
             Self::SobolStart => "sobol_start",
+            Self::Diverse => "diverse",
+            Self::Combination => "combination",
+            Self::GoBeyond => "go_beyond",
+            Self::LocalSolution => "local_solution",
+            Self::Replacement => "replacement",
         }
     }
 

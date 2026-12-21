@@ -1667,7 +1667,7 @@ fn main() {
                                     SearchAlgorithm::CmaEs(spec) => {
                                         spec.injection.seeded = vec![injection.clone()]
                                     }
-                                    SearchAlgorithm::Multistart(_) => {
+                                    SearchAlgorithm::Multistart(_) | SearchAlgorithm::Ess(_) => {
                                         unreachable!("the seed-quality arms are gage and cma-es")
                                     }
                                 },

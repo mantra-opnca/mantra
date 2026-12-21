@@ -327,6 +327,13 @@ pub(crate) fn validate_structured_request(
     let Some(request) = config.global_search.as_deref() else {
         return Ok(());
     };
+    if matches!(request.algorithm, SearchAlgorithm::Ess(_)) {
+        return Err(MantraError::Unsupported(format!(
+            "global search: ess (experimental, issue #418) runs on a single-level plan only; its \
+             local fits have no {} route",
+            structure.name()
+        )));
+    }
     if let SearchAlgorithm::Gage(spec) = &request.algorithm {
         if spec.engineering.scale_profile.is_some() {
             return Err(MantraError::Unsupported(format!(

@@ -1325,6 +1325,45 @@
       ]
     },
     {
+      "method": "ess",
+      "title": "Enhanced scatter search (experimental)",
+      "surfaces": [
+        {
+          "command": "fit",
+          "flag": "--optimizer",
+          "value": "ess"
+        }
+      ],
+      "doc": "docs/global-start.md",
+      "variant": "Experimental (issue #418). eSS as pyscat 0.1.0 implements Egea, Martí and Banga (2010): a reference set of b members (the best half of scored diverse points, the rest drawn from the others), every ordered pair recombined in the biased hyper-rectangle of Egea et al. (2009), each member's best child followed past its parent while it improves (go beyond), local fits from the best point at iteration local.first_after and then every local.every iterations from children ranked by quality and distance to earlier local solutions, members stuck more than `stagnation` iterations or within `proximity` of a better one replaced by random points. Departures: diverse points are scrambled Sobol' points; every candidate, local fit end points included, is scored cold by the fit's objective and a failed one never joins the reference set; a failed random replacement is not redrawn; a too-close member is replaced once per iteration; the search ends on its evaluation budget and its result is a polish fit of its best basin (ess.rs, global-start.md).",
+      "credits": [
+        {
+          "key": "egea2010",
+          "role": "origin",
+          "claim": "The enhanced scatter search (eSS): reference set, combination, intensification by local search and stagnation replacement.",
+          "locator": "pending",
+          "status": "pending",
+          "pending_reason": "paywalled; attribution taken from pyscat's source, which cites it as EgeaMar2010 for the initial reference set and the stagnation count"
+        },
+        {
+          "key": "egea2009",
+          "role": "variant_implemented",
+          "claim": "The biased hyper-rectangle combination and the go-beyond intensification.",
+          "locator": "pending",
+          "status": "pending",
+          "pending_reason": "paywalled; pyscat's source cites it (Egea2009, algorithm 1, sections 3.2 and 3.4) for both operators"
+        },
+        {
+          "key": "pyscat",
+          "role": "software_precedent",
+          "claim": "The implementation MANTRA's eSS follows operator by operator: the hyper-rectangle corners, the go-beyond walk with its factor doubling every second draw, the local-start priority and the reference-set construction.",
+          "locator": "pyscat/ess.py, DefaultRecombination.get_hyper_rect and GoBeyondStrategy.execute",
+          "quote": "c1 = x[i] - d * (1 + alpha * beta)",
+          "status": "verified"
+        }
+      ]
+    },
+    {
       "method": "full-fisher-rao-trust-region",
       "name": "FirstOrderGaussianContinuous",
       "title": "Fisher-Rao trust region on a Gaussian law",

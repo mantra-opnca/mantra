@@ -276,7 +276,11 @@ its budget, and says it applied no stationarity test; a declared polish fits the
 representatives afresh (any local optimizer, `joint-simultaneous` included) and the result is that
 fit, an `alternative_optimum` only where another basin's fit agrees and lies elsewhere (multistart
 fits its best-scored starts, never a failed one, and its declared `same_optimum_radius` decides
-one optimum or two). Every draw is
+one optimum or two). The experimental `ess` (issue #418, Egea et al.'s enhanced scatter search as
+pyscat implements it) recombines a reference set in biased hyper-rectangles and runs local fits
+inside the search, each end point scored cold like any candidate; it ends on its budget, is always
+polished, is never a default (catalog status `experimental`) and refuses a structured plan by
+name. Every draw is
 keyed per `(seed, run, restart, generation, operator, index)`, results are bitwise thread-invariant,
 and an independent NumPy oracle replays every update. `validation/global_start` is the evidence.
 A trust-region step other than `rtr`'s own is declared, never chosen from a numerical failure

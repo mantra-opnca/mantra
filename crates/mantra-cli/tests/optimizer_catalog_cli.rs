@@ -34,6 +34,10 @@ fn search_request_args(spelling: &str) -> Vec<&'static str> {
             "--search-request",
             "crates/mantra-cli/tests/fixtures/probe_search_multistart.json",
         ],
+        Ok(OptimizerKind::Ess) => vec![
+            "--search-request",
+            "crates/mantra-cli/tests/fixtures/probe_search_ess.json",
+        ],
         // The first-order recovery step optimizes its own objective (issue #305) and writes a
         // stage result.
         Ok(OptimizerKind::FullFisherRaoTrustRegion) => {

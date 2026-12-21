@@ -599,8 +599,14 @@ marginal fit refuse it by its objective name.
     one that did not. If every polish fails, the search's best candidate is reported, unconverged. The polishes are
     independent fits and run side by side on the policy's threads (`Axis::Candidate`), each
     fit's experiments on its worker's share; the result is the same bytes at any thread count.
-  - The request's `optimizer` names the search (`multistart`, `gage`, `cma-es`); a request whose
-    optimizer and search disagree is refused.
+  - The request's `optimizer` names the search (`multistart`, `gage`, `cma-es`, or the
+    experimental `ess`); a request whose optimizer and search disagree is refused.
+  - `ess` (issue #418, experimental, `docs/global-start.md`) runs its local fits inside the search
+    as the cost's own fits: `minimize` from the search's point under the local spec's optimizer (one
+    the cost is fitted by, else refused by name) and iteration budget, the request's
+    `predicted_decrease_tolerance` and trust-region step, each end scored cold as a candidate and
+    recorded in the search report's `local_searches`. `crates/mantra-qsp/tests/search.rs` holds its
+    result to the local fit's optimum and its bytes across threads.
 - **Profiles** (#65, `mantra qsp profile`) run the explorer's own grid engine on the declared
   objective. The request is an ordinary `mantra.surface-exploration-request/v1alpha1` whose one
   evaluand is `supplied_objective`, an evaluand kind the explorer scores only through a caller's

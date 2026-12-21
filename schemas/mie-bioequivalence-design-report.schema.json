@@ -2618,6 +2618,11 @@
           "const": "group-lasso",
           "description": "The group LASSO of the production objective at one declared penalty (issue #368):\n`LaplaceContinuous` plus `lambda sum_g w_g ||u_g theta_g||` over declared groups of\nreal-domain fixed effects, by proximal Newton steps. Opt-in only; needs a group-LASSO\nrequest (`FitConfig::group_lasso`). Its estimate is `lasso(<objective>)`, a penalized\none, which every reader of a marginal fit refuses by name. `docs/group-lasso.md`.",
           "type": "string"
+        },
+        {
+          "const": "ess",
+          "description": "Enhanced scatter search (issue #418, experimental): a reference set recombined in biased\nhyper-rectangles, with local fits inside the search, over a declared box of chart\ncoordinates. Opt-in only; needs a search request; single-level plans only.",
+          "type": "string"
         }
       ]
     },

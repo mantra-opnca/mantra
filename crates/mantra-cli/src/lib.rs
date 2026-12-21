@@ -3061,6 +3061,8 @@ fn resolve_attempt_seeds(
         SearchAlgorithm::CmaEs(spec) => &mut spec.injection.seeded,
         // A multistart declares no seeds: its starts are the package start and Sobol' points.
         SearchAlgorithm::Multistart(_) => return Ok(()),
+        // Nor does eSS (issue #418): its points are Sobol' points, children and local solutions.
+        SearchAlgorithm::Ess(_) => return Ok(()),
     };
     for injection in injections.iter_mut() {
         let SeedProvenance::Attempt { attempt, sha256 } = &injection.seed.provenance else {

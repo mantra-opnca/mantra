@@ -238,6 +238,76 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An eSS diverse point: a scrambled Sobol' point in the box (issue #418).",
+          "properties": {
+            "kind": {
+              "const": "diverse",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An eSS child: a point of the hyper-rectangle of two reference-set members.",
+          "properties": {
+            "kind": {
+              "const": "combination",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An eSS go-beyond point: past an improving child, away from its parent.",
+          "properties": {
+            "kind": {
+              "const": "go_beyond",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The end point of an eSS local fit, scored cold.",
+          "properties": {
+            "kind": {
+              "const": "local_solution",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An eSS random point replacing a reference-set member (filling, too close, stuck).",
+          "properties": {
+            "kind": {
+              "const": "replacement",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },

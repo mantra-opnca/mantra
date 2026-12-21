@@ -511,6 +511,54 @@
       },
       "type": "object"
     },
+    "EssLocalSpec": {
+      "additionalProperties": false,
+      "description": "When and how eSS fits locally.",
+      "properties": {
+        "balance": {
+          "description": "Quality against diversity in choosing a local start: 0 by value only, 1 by distance to\nearlier local solutions only (pyscat: 0.5).",
+          "format": "double",
+          "type": "number"
+        },
+        "every": {
+          "description": "Iterations at least between later local fits, from the best children (pyscat: 10).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "first_after": {
+          "description": "The iteration of the first local fit, from the best point so far (pyscat: 1).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_fits": {
+          "description": "Local fits at most over the search.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_iterations": {
+          "description": "Each local fit's iteration limit.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "optimizer": {
+          "$ref": "#/$defs/OptimizerKind",
+          "description": "The local optimizer (never a population search)."
+        }
+      },
+      "required": [
+        "optimizer",
+        "first_after",
+        "every",
+        "balance",
+        "max_fits",
+        "max_iterations"
+      ],
+      "type": "object"
+    },
     "FailurePolicy": {
       "description": "What a trial point at which an experiment cannot be evaluated is.",
       "oneOf": [
@@ -971,6 +1019,11 @@
           "const": "group-lasso",
           "description": "The group LASSO of the production objective at one declared penalty (issue #368):\n`LaplaceContinuous` plus `lambda sum_g w_g ||u_g theta_g||` over declared groups of\nreal-domain fixed effects, by proximal Newton steps. Opt-in only; needs a group-LASSO\nrequest (`FitConfig::group_lasso`). Its estimate is `lasso(<objective>)`, a penalized\none, which every reader of a marginal fit refuses by name. `docs/group-lasso.md`.",
           "type": "string"
+        },
+        {
+          "const": "ess",
+          "description": "Enhanced scatter search (issue #418, experimental): a reference set recombined in biased\nhyper-rectangles, with local fits inside the search, over a declared box of chart\ncoordinates. Opt-in only; needs a search request; single-level plans only.",
+          "type": "string"
         }
       ]
     },
@@ -1276,6 +1329,67 @@
             "starts",
             "include_package_start",
             "same_optimum_radius"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Enhanced scatter search (Egea, Martí and Banga 2010; issue #418), experimental: a\nreference set recombined in biased hyper-rectangles, with local fits inside the search.",
+          "properties": {
+            "diverse_points": {
+              "description": "Scrambled Sobol' points scored to build the reference set (pyscat: `10 n`).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "go_beyond": {
+              "description": "Whether an improving child is followed beyond its parent (Egea et al. 2009).",
+              "type": "boolean"
+            },
+            "include_package_start": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "ess",
+              "type": "string"
+            },
+            "local": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EssLocalSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Local fits inside the search; without it the search runs none."
+            },
+            "proximity": {
+              "description": "A member within this fraction of the box's width of a better one, in every coordinate, is\nreplaced by a random point (`0 < proximity < 1`).",
+              "format": "double",
+              "type": "number"
+            },
+            "refset_size": {
+              "description": "The reference set's size `b` (at least 3); an iteration scores `b (b - 1)` children.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "stagnation": {
+              "description": "A member not improved for more than this many iterations is replaced by a random point\n(pyscat: 20).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "refset_size",
+            "diverse_points",
+            "include_package_start",
+            "go_beyond",
+            "stagnation",
+            "proximity"
           ],
           "type": "object"
         }

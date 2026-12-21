@@ -90,6 +90,7 @@ pub fn check_model_events_fit(
         | OptimizerKind::Gage
         | OptimizerKind::CmaEs
         | OptimizerKind::Multistart
+        | OptimizerKind::Ess
         | OptimizerKind::FullFisherRaoTrustRegion
         | OptimizerKind::IterativeTwoStage => {}
         // Not verified with events (issue #54): every proposal of every chain would decide the

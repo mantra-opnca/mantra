@@ -163,6 +163,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 OptimizerKind::Multistart,
                 "outside this study: its local fits are `rtr` fits, measured as rtr; its start scoring consumes no gradient",
             ),
+            (
+                OptimizerKind::Ess,
+                "outside this study: an experimental population search (issue #418) whose local fits are the local optimizer's, measured under its row; its candidates consume no gradient",
+            ),
             (OptimizerKind::FullFisherRaoTrustRegion, "optimizes another objective (FirstOrderGaussianContinuous, issue #305) and returns a stage result; its own step costs are measured in validation/first_order_recovery"),
             (OptimizerKind::IterativeTwoStage, "a recovery stage (IterativeTwoStageGaussian, issue #307) whose result is a stage result; its own costs are measured in validation/first_order_recovery and validation/large_scale"),
             (OptimizerKind::Saem, "a reference stage (StochasticApproximationEm, issue #54) whose result is a stage result; its own costs are measured in validation/saem and validation/large_scale"),

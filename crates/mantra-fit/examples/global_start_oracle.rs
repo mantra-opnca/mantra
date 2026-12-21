@@ -1,5 +1,5 @@
-//! The production side of the population search oracle (issue #306): runs `gage` and `cma_es`
-//! on analytic surfaces with every update recorded (its state in, the draws it consumed, the
+//! The production side of the population search oracle (issue #306): runs `gage`, `cma_es` and
+//! the experimental `ess` (issue #418) on analytic surfaces with every update recorded (its state in, the draws it consumed, the
 //! candidates and their values, its state out) and writes them, with each search's archive, for
 //! `validation/scripts/verify_global_start_oracle.py` to replay independently.
 //!
@@ -62,6 +62,37 @@ fn request(
         }),
         polish: None,
     }
+}
+
+/// An eSS request (issue #418): no stop tests, which eSS refuses, and a polish, which it requires
+/// (`search` itself polishes nothing).
+fn ess(
+    refset_size: usize,
+    go_beyond: bool,
+    stagnation: usize,
+    proximity: f64,
+    evaluations: usize,
+) -> GlobalSearchRequest {
+    let mut request = request(
+        SearchAlgorithm::Ess(EssSpec {
+            refset_size,
+            diverse_points: 5 * refset_size,
+            include_package_start: true,
+            go_beyond,
+            stagnation,
+            proximity,
+            local: None,
+        }),
+        evaluations,
+        BoxPolicy::Reflect,
+    );
+    request.stops = None;
+    request.polish = Some(PolishSpec {
+        optimizer: mantra_fit::OptimizerKind::Rtr,
+        representatives: 1,
+        alternative_optimum_tolerance: 1e-6,
+    });
+    request
 }
 
 fn gage(engineering: Engineering, initial_population: InitialPopulation) -> SearchAlgorithm {
@@ -277,6 +308,22 @@ fn main() {
                 300,
                 BoxPolicy::Reflect,
             ),
+        ),
+        ("ess", Surface::Himmelblau, ess(6, true, 3, 1e-3, 300 * scale)),
+        (
+            "ess_rastrigin_prune",
+            Surface::RotatedRastrigin(2),
+            ess(5, true, 2, 0.05, 400 * scale),
+        ),
+        (
+            "ess_half_failing",
+            Surface::HimmelblauHalfFailing,
+            ess(4, true, 2, 1e-3, 300 * scale),
+        ),
+        (
+            "ess_no_go_beyond",
+            Surface::RotatedRastrigin(2),
+            ess(3, false, 4, 1e-3, 200 * scale),
         ),
     ];
     let mut records = Vec::new();

@@ -17,6 +17,7 @@ mod candidate;
 mod cluster;
 mod cma_es;
 mod driver;
+mod ess;
 mod gage;
 mod multistart;
 mod objective;
@@ -46,6 +47,8 @@ pub use space::{SearchChart, SearchSpace};
 use crate::{FitConfig, FitResult, OptimizerKind};
 use cma_es::{CmaEs, ResolvedSeed};
 use driver::{drive, RunEnd, SearchContext};
+use ess::Ess;
+pub use ess::{LocalSearchRecord, LocalSolve, LocalSolver};
 use gage::Gage;
 use multistart::Multistart;
 use streams::Streams;
@@ -100,6 +103,18 @@ pub fn search(
     request: &GlobalSearchRequest,
     options: SearchOptions,
 ) -> Result<SearchOutcome> {
+    search_with_local(objective, space, request, options, None)
+}
+
+/// [`search`] with the local optimizer an `ess` request's `local` fits run (issue #418).
+#[doc(hidden)]
+pub fn search_with_local(
+    objective: &dyn SearchObjective,
+    space: &SearchSpace,
+    request: &GlobalSearchRequest,
+    options: SearchOptions,
+    local: Option<&dyn LocalSolver>,
+) -> Result<SearchOutcome> {
     request.validate()?;
     let algorithm_label = request.algorithm.label();
     let base_streams = Streams::new(request.seed, algorithm_label);
@@ -117,6 +132,7 @@ pub fn search(
         steps: Vec::new(),
         threads: options.threads,
     };
+    let mut local_searches = Vec::new();
     let (end, constants, spread) = match &request.algorithm {
         SearchAlgorithm::Gage(spec) => {
             let seeds = resolve_seeds(space, &spec.engineering.seeded_injection)?;
@@ -255,9 +271,39 @@ pub fn search(
             });
             (end, constants, None)
         }
+        SearchAlgorithm::Ess(spec) => {
+            let mut algorithm = Ess::new(spec, space, request.seed, local)?;
+            // eSS declares no stop test: it ends on its evaluation budget.
+            let none = SearchStops {
+                sigma_tolerance: f64::MIN_POSITIVE,
+                flat_window: usize::MAX,
+                flat_resolution: 0.0,
+                max_consecutive_refusals: usize::MAX,
+            };
+            let end = drive(
+                &mut algorithm,
+                objective,
+                &mut context,
+                &none,
+                request.budget.evaluations,
+            )?;
+            let constants = serde_json::json!({
+                "refset_size": spec.refset_size,
+                "diverse_points": spec.diverse_points,
+                "include_package_start": spec.include_package_start,
+                "go_beyond": spec.go_beyond,
+                "stagnation": spec.stagnation,
+                "proximity": spec.proximity,
+                "local": spec.local,
+                "iterations_completed": algorithm.iterations_completed,
+            });
+            local_searches = std::mem::take(&mut algorithm.local_records);
+            (end, constants, None)
+        }
     };
     let converged = end.converged();
-    let report = assemble(objective, space, request, context, end, constants, spread)?;
+    let mut report = assemble(objective, space, request, context, end, constants, spread)?;
+    report.local_searches = local_searches;
     Ok(SearchOutcome { report, converged })
 }
 
@@ -324,6 +370,11 @@ fn assemble(
              polish selects from them, converged by that fit's own rule",
             spec.total_starts()
         )
+    } else if matches!(request.algorithm, SearchAlgorithm::Ess(_)) {
+        "ess (experimental) ends on its evaluation budget and applies no stationarity test; its \
+         result is the polish fit from the inventory's best basin, converged by that fit's own \
+         rule"
+            .to_string()
     } else if end.converged() {
         format!(
             "converged: the search ended on its declared stop test ({}); no gradient or \
@@ -381,6 +432,7 @@ fn assemble(
         archive_rows: context.archive,
         archive_header: Some(header),
         steps: context.steps,
+        local_searches: Vec::new(),
     })
 }
 
@@ -502,7 +554,9 @@ pub(crate) fn run(
             .as_ref()
             .map(|profile| scale_profiler(initial, &space, profile))
             .transpose()?,
-        SearchAlgorithm::CmaEs(_) | SearchAlgorithm::Multistart(_) => None,
+        SearchAlgorithm::CmaEs(_) | SearchAlgorithm::Multistart(_) | SearchAlgorithm::Ess(_) => {
+            None
+        }
     };
     let population_prior = config
         .population_prior
@@ -522,7 +576,32 @@ pub(crate) fn run(
         scale,
         population_prior: population_prior.clone(),
     };
-    let outcome = search(
+    // eSS's local fits (issue #418): fresh fits from points of the search, as a polish fit is.
+    let local_config = FitConfig {
+        global_search: None,
+        trust_region_step: crate::conventional_trust_region::anchored_at(
+            &config.trust_region_step,
+            &field,
+        )?,
+        ..config.clone()
+    };
+    let local_solver = match &request.algorithm {
+        SearchAlgorithm::Ess(EssSpec {
+            local: Some(local), ..
+        }) => Some(FitLocalSolver {
+            optimizer: local.optimizer,
+            config: FitConfig {
+                max_iterations: local.max_iterations,
+                ..local_config.clone()
+            },
+            field: &field,
+            space: &space,
+            population,
+            policy: caller_policy,
+        }),
+        _ => None,
+    };
+    let outcome = search_with_local(
         &objective,
         &space,
         request,
@@ -530,6 +609,9 @@ pub(crate) fn run(
             threads: policy.num_threads,
             record_steps: false,
         },
+        local_solver
+            .as_ref()
+            .map(|solver| solver as &dyn LocalSolver),
     )?;
     let mut report = outcome.report;
     let mut collector = crate::block_evaluations::BlockEvaluations::default();
@@ -763,6 +845,61 @@ pub(crate) fn run(
     Ok(result)
 }
 
+/// A local fit from a point of the search (issue #418): `fit_with_optimizer` from the plan at the
+/// point, its end point read back in the search's coordinates.
+struct FitLocalSolver<'a> {
+    optimizer: OptimizerKind,
+    config: FitConfig,
+    field: &'a crate::geometric_uncertainty::PopulationMetricField<'a>,
+    space: &'a SearchSpace,
+    population: &'a SegmentedPopulation,
+    policy: &'a RuntimePolicy,
+}
+
+impl LocalSolver for FitLocalSolver<'_> {
+    fn name(&self) -> String {
+        self.optimizer.spec().name.into()
+    }
+
+    fn solve(&self, start: &[f64]) -> LocalSolve {
+        let failed = |failure: String| LocalSolve {
+            point: None,
+            objective: None,
+            converged: false,
+            iterations: 0,
+            failure: Some(objective::truncate(failure)),
+        };
+        let plan = match self.field.apply_coordinates(&self.space.full(start)) {
+            Ok(plan) => plan,
+            Err(error) => return failed(error.to_string()),
+        };
+        let fit = match crate::fit_with_optimizer(
+            self.optimizer,
+            &plan,
+            self.population,
+            self.policy,
+            &self.config,
+        ) {
+            Ok(fit) => fit,
+            Err(error) => return failed(error.to_string()),
+        };
+        let point = fit
+            .model
+            .compile()
+            .and_then(|plan| seed_values_at(&plan, self.population, &self.space.labels));
+        match point {
+            Ok(values) => LocalSolve {
+                point: Some(values.into_iter().map(|value| value.value).collect()),
+                objective: Some(fit.objective),
+                converged: fit.converged,
+                iterations: fit.iterations.len(),
+                failure: None,
+            },
+            Err(error) => failed(error.to_string()),
+        }
+    }
+}
+
 /// The polish's starts: multistart fits from its best starts by their score, a failed start
 /// never; the others from their inventory's basin representatives.
 /// The candidates a declared polish fits from: multistart's best-scored starts (a failed start is
@@ -952,6 +1089,15 @@ pub fn probe_config(
             restarts: Restarts::None,
             injection: CmaInjection::default(),
         }),
+        OptimizerKind::Ess => SearchAlgorithm::Ess(EssSpec {
+            refset_size: 3,
+            diverse_points: 3,
+            include_package_start: true,
+            go_beyond: true,
+            stagnation: 20,
+            proximity: 1e-3,
+            local: None,
+        }),
         other => unreachable!(
             "{} is not a population search (returned above)",
             other.name()
@@ -959,6 +1105,8 @@ pub fn probe_config(
     };
     // Multistart's local fits are its polish: four starts, each fitted by `rtr`.
     let multistart = optimizer == OptimizerKind::Multistart;
+    // eSS ends on its budget, so its result is always a polish fit of its best basin.
+    let ess = optimizer == OptimizerKind::Ess;
     FitConfig {
         global_search: Some(Box::new(GlobalSearchRequest {
             schema_version: GLOBAL_SEARCH_REQUEST_SCHEMA.into(),
@@ -970,16 +1118,19 @@ pub fn probe_config(
                 evaluations: if multistart { 4 } else { 8 },
             },
             seed: 306,
-            stops: (!multistart).then_some(SearchStops {
+            stops: (!multistart && !ess).then_some(SearchStops {
                 sigma_tolerance: 1e-12,
                 flat_window: 2,
                 flat_resolution: 0.0,
                 max_consecutive_refusals: 1,
             }),
-            inventory: None,
-            polish: multistart.then_some(PolishSpec {
+            inventory: ess.then_some(InventorySpec {
+                cluster_radius: 0.01,
+                value_quantile: 1.0,
+            }),
+            polish: (multistart || ess).then_some(PolishSpec {
                 optimizer: OptimizerKind::Rtr,
-                representatives: 4,
+                representatives: if multistart { 4 } else { 1 },
                 alternative_optimum_tolerance: 0.0,
             }),
         })),

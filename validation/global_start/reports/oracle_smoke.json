@@ -64,10 +64,38 @@
       "candidates": 270,
       "stop": "insufficient_finite_candidates",
       "failures": 0
+    },
+    {
+      "name": "ess",
+      "steps": 46,
+      "candidates": 300,
+      "stop": "budget_exhausted",
+      "failures": 0
+    },
+    {
+      "name": "ess_rastrigin_prune",
+      "steps": 57,
+      "candidates": 400,
+      "stop": "budget_exhausted",
+      "failures": 0
+    },
+    {
+      "name": "ess_half_failing",
+      "steps": 115,
+      "candidates": 300,
+      "stop": "budget_exhausted",
+      "failures": 0
+    },
+    {
+      "name": "ess_no_go_beyond",
+      "steps": 29,
+      "candidates": 200,
+      "stop": "budget_exhausted",
+      "failures": 0
     }
   ],
   "checks": {
-    "archive": 3673,
+    "archive": 4864,
     "cma_carry": 193,
     "cma_clipped": 1,
     "cma_constants": 1984,
@@ -76,6 +104,20 @@
     "cma_refusal": 200,
     "cma_sampling": 1149,
     "cma_update": 1176,
+    "ess_box": 1200,
+    "ess_child": 1744,
+    "ess_initial": 30,
+    "ess_iterations": 65,
+    "ess_pairs": 872,
+    "ess_progress": 12,
+    "ess_prune_generations": 2,
+    "ess_refset": 331,
+    "ess_replacement": 50,
+    "ess_sequence": 66,
+    "ess_stagnation_generations": 21,
+    "ess_value": 2391,
+    "ess_walk": 724,
+    "ess_walk_improvements": 95,
     "gage_archive": 88,
     "gage_breeding": 4124,
     "gage_diversity": 350,
@@ -100,6 +142,9 @@
     "cma_p_sigma": 6.654459245575474e-16,
     "cma_sampling_over_tolerance": 0.007699741156078742,
     "cma_sigma": 1.9040431780402163e-16,
+    "ess_child": 0.0,
+    "ess_go_beyond": 0.0,
+    "ess_value": 1.9167070939435844e-16,
     "gage_archive_reinsertion": 0.0,
     "gage_centroid": 1.2054724813956732e-15,
     "gage_diversity_weights": 5.937198090967892e-16,
@@ -112,6 +157,6 @@
     "the keyed ChaCha streams (the oracle reads the recorded draws)",
     "the scrambled Sobol' points (checked to lie in the box)"
   ],
-  "head": "22dfbfe98683bedbef526e74878b5f8069421306",
-  "working_tree_dirty": false
+  "head": "830cccc3dbec68a156d5e1639bc9e2dc869ced20",
+  "working_tree_dirty": true
 }

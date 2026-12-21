@@ -58,6 +58,11 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
         &model,
         &default_config,
     );
+    let ess_config = mantra_fit::global_search::polished_probe_config(
+        OptimizerKind::Ess,
+        &model,
+        &default_config,
+    );
 
     let cases = [
         (OptimizerKind::Rtr, &default_config, true),
@@ -75,6 +80,7 @@ fn every_supported_optimizer_converges_to_a_stationary_point_on_a_subject_level_
         (OptimizerKind::Gage, &gage_config, true),
         (OptimizerKind::CmaEs, &cma_config, true),
         (OptimizerKind::Multistart, &multistart_config, true),
+        (OptimizerKind::Ess, &ess_config, true),
     ];
     OptimizerKind::require_accounted_for(
         &cases.map(|(optimizer, _, _)| optimizer),

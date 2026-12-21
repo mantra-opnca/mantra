@@ -1407,6 +1407,72 @@
       }
     },
     {
+      "key": "egea2009",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Egea",
+          "given": "Jose A."
+        },
+        {
+          "family": "Balsa-Canto",
+          "given": "Eva"
+        },
+        {
+          "family": "García",
+          "given": "María-Sonia G."
+        },
+        {
+          "family": "Banga",
+          "given": "Julio R."
+        }
+      ],
+      "title": "Dynamic Optimization of Nonlinear Processes with an Enhanced Scatter Search Method",
+      "container": "Industrial & Engineering Chemistry Research",
+      "year": 2009,
+      "volume": "48",
+      "issue": "9",
+      "pages": "4388-4401",
+      "doi": "10.1021/ie801717t",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-20",
+        "pending_reason": "paywalled (ACS); the hyper-rectangle combination and go-beyond strategy are cited to it by pyscat's source, which was read; the article itself was not"
+      }
+    },
+    {
+      "key": "egea2010",
+      "type": "article",
+      "authors": [
+        {
+          "family": "Egea",
+          "given": "Jose A."
+        },
+        {
+          "family": "Martí",
+          "given": "Rafael"
+        },
+        {
+          "family": "Banga",
+          "given": "Julio R."
+        }
+      ],
+      "title": "An evolutionary method for complex-process optimization",
+      "container": "Computers & Operations Research",
+      "year": 2010,
+      "volume": "37",
+      "issue": "2",
+      "pages": "315-324",
+      "doi": "10.1016/j.cor.2009.05.003",
+      "verification": {
+        "status": "pending",
+        "metadata_source": "crossref",
+        "checked_on": "2026-12-20",
+        "pending_reason": "paywalled (Elsevier); the reference-set construction and the stagnation rule (n_change = 20) are cited to it by pyscat's source, which was read; the article itself was not"
+      }
+    },
+    {
       "key": "eilers1996",
       "type": "article",
       "authors": [
@@ -4126,6 +4192,28 @@
         "metadata_source": "crossref",
         "checked_on": "2026-12-18",
         "pending_reason": "paywalled: OUP/JSTOR (Biometrika); an author-deposited copy is listed at opus.bibliothek.uni-augsburg.de (OPUS 18219) but the host timed out; need PDF"
+      }
+    },
+    {
+      "key": "pyscat",
+      "type": "software",
+      "authors": [
+        {
+          "family": "Weindl",
+          "given": "Daniel"
+        }
+      ],
+      "title": "pyscat 0.1.0: a Python library for scatter-search metaheuristics (pyscat/ess.py, pyscat/refset.py)",
+      "container": "ICB-DCM (GitHub; BSD-3-Clause)",
+      "url": "https://github.com/ICB-DCM/pyscat",
+      "verification": {
+        "status": "verified",
+        "metadata_source": "publisher",
+        "checked_on": "2026-12-20",
+        "text_read": {
+          "kind": "software_source",
+          "url": "https://pypi.org/project/pyscat/0.1.0/"
+        }
       }
     },
     {

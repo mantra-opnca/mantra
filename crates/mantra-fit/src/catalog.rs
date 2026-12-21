@@ -84,6 +84,10 @@ pub enum OptimizerKind {
     /// request (`FitConfig::group_lasso`). Its estimate is `lasso(<objective>)`, a penalized
     /// one, which every reader of a marginal fit refuses by name. `docs/group-lasso.md`.
     GroupLasso,
+    /// Enhanced scatter search (issue #418, experimental): a reference set recombined in biased
+    /// hyper-rectangles, with local fits inside the search, over a declared box of chart
+    /// coordinates. Opt-in only; needs a search request; single-level plans only.
+    Ess,
 }
 
 /// Whether an optimizer is what a fit runs when none is named.
@@ -97,6 +101,9 @@ pub enum OptimizerStatus {
     /// Production-reachable but only by naming it; its documentation states where it falls short
     /// of the default.
     OptIn,
+    /// Reachable only by naming it, and not production: no study has shown it reaches what an
+    /// opt-in optimizer does at lower cost (issue #418's eSS).
+    Experimental,
 }
 
 /// How an optimizer globalizes its step.
@@ -239,7 +246,7 @@ const SINGLE_LEVEL_AND_GROUPS: &[mantra_engine::LatentStructure] = &[
 ];
 
 /// One entry per [`OptimizerKind`], in declaration order.
-static CATALOG: [OptimizerSpec; 20] = [
+static CATALOG: [OptimizerSpec; 21] = [
     OptimizerSpec {
         kind: OptimizerKind::NaturalGradient,
         name: "natural-gradient",
@@ -567,11 +574,27 @@ static CATALOG: [OptimizerSpec; 20] = [
         objective: ObjectiveSupport::MarginalIntegral,
         latent_structures: SINGLE_LEVEL,
     },
+    OptimizerSpec {
+        kind: OptimizerKind::Ess,
+        name: "ess",
+        aliases: &[],
+        status: OptimizerStatus::Experimental,
+        family: OptimizerFamily::PopulationSearch,
+        entry_point: "fit_ess",
+        display_name: "Enhanced scatter search (experimental)",
+        fisher_fixed_effect_metric: false,
+        eta_predictor: false,
+        auto_gradient_backend: AutoGradientBackend::Closure,
+        adaptive_curvature: false,
+        marginal_approximation: true,
+        objective: ObjectiveSupport::MarginalIntegral,
+        latent_structures: SINGLE_LEVEL,
+    },
 ];
 
 impl OptimizerKind {
     /// Every production optimizer, in the order reports and help text list them.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::NaturalGradient,
         Self::Fisher,
         Self::Euclidean,
@@ -592,6 +615,7 @@ impl OptimizerKind {
         Self::MetropolisGibbs,
         Self::Npag,
         Self::GroupLasso,
+        Self::Ess,
     ];
 
     /// Whether this optimizer is a population search (issue #306): it ranks candidates by the
@@ -839,7 +863,7 @@ mod tests {
     /// The accepted spellings and the message for an unknown one are part of the public surface;
     /// they are pinned here against the literals the hand-written parser carried, with the
     /// population searches of issue #306, the first-order recovery step of issue #305 and the
-    /// iterative two-stage stage of issue #307 appended.
+    /// iterative two-stage stage of issue #307 appended, and the experimental eSS of issue #418.
     #[test]
     fn the_accepted_spellings_and_the_unknown_optimizer_message_are_unchanged() {
         assert_eq!(
@@ -879,6 +903,7 @@ mod tests {
                 "npag",
                 "group-lasso",
                 "group_lasso",
+                "ess",
             ]
         );
         assert_eq!(
@@ -888,7 +913,8 @@ mod tests {
                  'euclidean', 'bfgs', 'lbfgs', 'rbfgs', 'rtr', 'riemannian-trust-region', \
                  'joint-simultaneous', 'gage', 'cma-es', 'multistart', \
                  'full-fisher-rao-trust-region', 'iterative-two-stage', 'saem', \
-                 'importance-sampling', 'importance-em', 'nuts', 'metropolis-gibbs', 'npag', 'group-lasso'"
+                 'importance-sampling', 'importance-em', 'nuts', 'metropolis-gibbs', 'npag', 'group-lasso', \
+                 'ess'"
                     .into()
             )
             .to_string()

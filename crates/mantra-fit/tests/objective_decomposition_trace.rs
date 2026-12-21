@@ -132,6 +132,10 @@ fn every_local_optimizer_decomposes_its_initial_accepted_and_final_points() {
                 "a population search: no accepted steps from a point",
             ),
             (
+                OptimizerKind::Ess,
+                "a population search: no accepted steps from a point",
+            ),
+            (
                 OptimizerKind::FullFisherRaoTrustRegion,
                 "fits a first-order Gaussian law, which has no endpoint terms",
             ),

@@ -443,7 +443,7 @@ carry no information on is not refused when a prior informs it: the MAP is defin
 | `rtr`, `rbfgs`, `bfgs`, `lbfgs`, `natural-gradient`, `fisher`, `euclidean`, under `LaplaceContinuous`, AGQ or expected curvature | value, gradient, model Hessian (dense and matrix-free) and metric; acceptance and plateau tests compare `J` |
 | saddle audit | `K` includes the prior's exact Hessian; the escape step's decrease is in `J` |
 | `joint-simultaneous` (centered and non-centered) | merit, the theta gradient and the theta hub block of the arrow system |
-| `gage`, `cma-es`, `multistart` | candidates are ranked by `J`; a polish fit reads the same prior |
+| `gage`, `cma-es`, `multistart`, `ess` | candidates are ranked by `J`; a polish fit reads the same prior |
 | `rtr` on an occasion-level plan (the occasion fitter) | value, gradient, Hessian and metric over `[fixed; Omega; Pi; Rho; residual]` |
 | `rtr` on a group-, group-chain or group- and occasion-level plan | value, gradient and Hessian of the trust region |
 | `FirstOrderGaussianContinuous`, the conditional and prior-moment laws | the law's score and Fisher information gain the prior's gradient and metric |

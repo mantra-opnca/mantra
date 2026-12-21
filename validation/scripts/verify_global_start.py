@@ -34,7 +34,8 @@ def main():
     claim(oracle["passed"] and not oracle["failures"], f"the oracle failed: {oracle['failures'][:3]}")
     for kind in ("cma_update", "cma_sampling", "cma_refusal", "cma_ipop", "gage_breeding", "gage_diversity",
                  "gage_pool", "gage_injection", "gage_reinsertion", "gage_hypermutation", "gage_archive",
-                 "gage_initial", "gage_pilot", "gage_reinitial"):
+                 "gage_initial", "gage_pilot", "gage_reinitial", "ess_child", "ess_walk", "ess_refset",
+                 "ess_prune_generations", "ess_stagnation_generations", "ess_walk_improvements"):
         claim(oracle["checks"].get(kind, 0) > 0, f"the oracle ran no {kind} check")
     # Results are bitwise the same on one and four threads.
     for row in study["thread_invariance"]:

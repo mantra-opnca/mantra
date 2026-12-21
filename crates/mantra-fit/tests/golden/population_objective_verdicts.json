@@ -23,6 +23,18 @@
     "prior-moment-gaussian-continuous": "validation error: cma-es optimizes the subject-marginal integral; the PriorMomentGaussianContinuous objective is optimized only by full-fisher-rao-trust-region (issue #305)",
     "stochastic-approximation-em": "validation error: cma-es does not run the StochasticApproximationEm stage, which only saem does (issue #54)"
   },
+  "ess": {
+    "bayesian-joint-continuous": "validation error: ess does not sample the BayesianJointContinuous posterior, which only nuts and metropolis-gibbs do (issue #304)",
+    "discrete-mixing-continuous": "validation error: ess does not estimate the DiscreteMixingContinuous support distribution, which only npag does (issue #304)",
+    "first-order-conditional-gaussian-continuous": "validation error: ess optimizes the subject-marginal integral; the FirstOrderConditionalGaussianContinuous objective is optimized only by full-fisher-rao-trust-region (issue #305)",
+    "first-order-gaussian-continuous": "validation error: ess optimizes the subject-marginal integral; the FirstOrderGaussianContinuous objective is optimized only by full-fisher-rao-trust-region (issue #305)",
+    "importance-sampling-continuous": "validation error: ess does not run the ImportanceSamplingContinuous evaluation, which only importance-sampling does (issue #54)",
+    "importance-sampling-em": "validation error: ess does not run the ImportanceSamplingEm stage, which only importance-em does (issue #304)",
+    "iterative-two-stage-gaussian": "validation error: ess does not run the IterativeTwoStageGaussian stage, which only iterative-two-stage does (issue #307)",
+    "marginal-integral": "accepted",
+    "prior-moment-gaussian-continuous": "validation error: ess optimizes the subject-marginal integral; the PriorMomentGaussianContinuous objective is optimized only by full-fisher-rao-trust-region (issue #305)",
+    "stochastic-approximation-em": "validation error: ess does not run the StochasticApproximationEm stage, which only saem does (issue #54)"
+  },
   "euclidean": {
     "bayesian-joint-continuous": "validation error: euclidean does not sample the BayesianJointContinuous posterior, which only nuts and metropolis-gibbs do (issue #304)",
     "discrete-mixing-continuous": "validation error: euclidean does not estimate the DiscreteMixingContinuous support distribution, which only npag does (issue #304)",

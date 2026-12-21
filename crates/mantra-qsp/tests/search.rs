@@ -314,3 +314,92 @@ fn a_search_polishes_under_a_box_that_holds_its_starts_but_not_the_package_point
         assert!(polish.failure.is_none(), "{:?}", polish.failure);
     }
 }
+
+/// eSS (issue #418, experimental) over the same box: its local fit is the cost's own trust region
+/// from the search's best point, its end scored cold as a candidate, and the polish from the best
+/// candidate reaches the local fit's optimum, the same bytes at one and two threads. A local
+/// optimizer the cost is not fitted by is refused by name.
+#[test]
+fn an_ess_search_runs_the_costs_own_local_fit_inside_it() {
+    let ess = |optimizer: OptimizerKind| {
+        let mut request = request("request-wrc.json", 1);
+        request.optimizer = "ess".into();
+        let search = request.global_search.as_mut().unwrap();
+        search.algorithm = SearchAlgorithm::Ess(mantra_fit::global_search::EssSpec {
+            refset_size: 3,
+            diverse_points: 6,
+            include_package_start: true,
+            go_beyond: true,
+            stagnation: 20,
+            proximity: 1e-3,
+            local: Some(mantra_fit::global_search::EssLocalSpec {
+                optimizer,
+                first_after: 0,
+                every: 1,
+                balance: 0.5,
+                max_fits: 1,
+                max_iterations: 60,
+            }),
+        });
+        search.budget.evaluations = 24;
+        search.inventory = Some(mantra_fit::global_search::InventorySpec {
+            cluster_radius: 0.5,
+            value_quantile: 0.1,
+        });
+        request
+    };
+    let run = |n: usize| {
+        fit(
+            &package(),
+            &protocol(),
+            &measurements(),
+            &ess(OptimizerKind::Rtr),
+            &threads(n),
+        )
+        .unwrap()
+    };
+    let result = run(2);
+    assert_eq!(result.outcome, Outcome::Fitted);
+    assert_eq!(result.header.optimizer, "ess");
+    let search = result.wrc.as_deref().unwrap().search.as_deref().unwrap();
+    let locals = &search.report.local_searches;
+    assert_eq!(locals.len(), 1, "{locals:?}");
+    assert_eq!(locals[0].start_kind, "best_ever");
+    assert_eq!(locals[0].optimizer, "rtr");
+    let id = locals[0].candidate.expect("the local fit's end is a candidate");
+    let scored = search
+        .report
+        .archive_rows
+        .iter()
+        .find(|row| row.id == id)
+        .unwrap();
+    assert_eq!(
+        Some(scored.point.as_slice()),
+        locals[0].end.as_deref(),
+        "the candidate is the fit's end point"
+    );
+    let local = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &serde_json::from_slice(&read("request-wrc.json")).unwrap(),
+        &threads(1),
+    )
+    .unwrap();
+    let (a, b) = (result.total.unwrap(), local.total.unwrap());
+    assert!((a - b).abs() <= 1e-6 * b.abs(), "{a} vs {b}");
+    assert_eq!(
+        serde_json::to_vec(&result).unwrap(),
+        serde_json::to_vec(&run(1)).unwrap()
+    );
+    let error = fit(
+        &package(),
+        &protocol(),
+        &measurements(),
+        &ess(OptimizerKind::JointSimultaneous),
+        &threads(1),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("`joint-simultaneous`"), "{error}");
+}

@@ -153,7 +153,10 @@ pub fn refuse_ode_gradient_unless_read(
     }
     let entry_point = optimizer.spec().entry_point;
     let reader = match optimizer {
-        OptimizerKind::Gage | OptimizerKind::CmaEs | OptimizerKind::Multistart => config
+        OptimizerKind::Gage
+        | OptimizerKind::CmaEs
+        | OptimizerKind::Multistart
+        | OptimizerKind::Ess => config
             .global_search
             .as_deref()
             .and_then(|search| search.polish.as_ref())
@@ -353,16 +356,17 @@ pub fn fit_with_optimizer(
             );
             Ok(fit)
         }
-        OptimizerKind::Gage | OptimizerKind::CmaEs | OptimizerKind::Multistart => {
-            crate::global_search::run(
-                optimizer,
-                initial,
-                population,
-                caller_policy,
-                policy,
-                config,
-            )
-        }
+        OptimizerKind::Gage
+        | OptimizerKind::CmaEs
+        | OptimizerKind::Multistart
+        | OptimizerKind::Ess => crate::global_search::run(
+            optimizer,
+            initial,
+            population,
+            caller_policy,
+            policy,
+            config,
+        ),
         OptimizerKind::GroupLasso => {
             crate::group_lasso::catalog::fit(initial, population, policy, config)
         }
@@ -386,6 +390,7 @@ pub fn fit_with_optimizer(
             OptimizerKind::Gage
                 | OptimizerKind::CmaEs
                 | OptimizerKind::Multistart
+                | OptimizerKind::Ess
                 | OptimizerKind::GroupLasso
         );
     let run_optimizer = || {

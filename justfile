@@ -381,8 +381,8 @@ saddle-reset-full:
     python3 validation/scripts/render_saddle_reset.py . --mode full
     python3 validation/scripts/verify_saddle_reset.py . --mode full
 
-# Issue #306: the population searches (`gage`, `cma-es`). Every recorded update of eight analytic searches
-# replayed by an independent NumPy oracle (verify_global_start_oracle.py), the analytic surfaces (Himmelblau,
+# Issue #306: the population searches (`gage`, `cma-es`; and the experimental `ess`, #418). Every recorded
+# update of thirteen analytic searches replayed by an independent NumPy oracle (verify_global_start_oracle.py), the analytic surfaces (Himmelblau,
 # a rotated Rastrigin) under both algorithms over seeded runs, S3 of validation/uncertainty_failure searched
 # through the catalog with an rtr polish of the two best basins, thread invariance, the figure and
 # validation/global_start/README.smoke.md. Needs the release examples (`just validation` builds them).
