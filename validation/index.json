@@ -480,6 +480,12 @@
     "runs": "Unit tests (round trip) every commit; the Monte Carlo cross-check on demand (`just group-uncertainty-full`)"
   },
   {
+    "dir": "grouping",
+    "evidence": "Issue #441: `mantra plot ... --color-by / --facet-by` on a two-arm fixture with study and arm covariates: one grouped figure per record-level builder, three in the light, dark and print themes, each second render byte-identical, every panel and colour stating its drawn, censored, missing and excluded counts; a figure with no grouping requested byte-identical to before.",
+    "tier": "on demand",
+    "runs": "`just on-demand grouping-figures` (about a minute); `cargo test -p mantra-plot --lib grouping` and `-p mantra-cli --test plot_grouping_cli` every commit"
+  },
+  {
     "dir": "hidden_markov_eta_search_spike",
     "evidence": "Research spike (issue #203): `DampedNewton` vs `TrustRegion` concavity and eigenvalue diagnostics across hidden-Markov scenarios (RQ1: every certificate miss was at a positive-definite Hessian of normal curvature) and the occasion-chain logit data-scaling study (RQ2); no default changed.",
     "tier": "on demand",
@@ -756,6 +762,12 @@
     "runs": "`just validation` (`python3 validation/scripts/model_map_evidence.py .`); alone, `just model-map-evidence`; tests in `crates/mantra-authoring/src/model_map/tests.rs` and `crates/mantra-plot/tests/model_map.rs`"
   },
   {
+    "dir": "model_reduction",
+    "evidence": "Issue #445: `mantra reduce trace` and `mantra reduce limit` against closed forms: a sum of exponentials' singular values along the path and its geodesic against the Levi-Civita one (scipy's DOP853), its vanishing-rate rewrite calibrated again by scipy's least squares beside a straight weak direction and a profile; a PK/PD Emax limit accepted at a lower dose and rejected at a saturating one; a fast-equilibrium lumping accepted after equilibrium and rejected before it, the parent solved by Radau; each boundary stable under tighter tolerances and nearby anchors; traces and reports byte-identical at 1, 2 and 8 threads.",
+    "tier": "on demand",
+    "runs": "`just on-demand model-reduction` (about a minute and a half); `cargo test -p mantra-qsp --test reduction`, `-p mantra-manifolds --test second_order_path` and `-p mantra-cli --test reduce_cli` every commit"
+  },
+  {
     "dir": "multi_endpoint",
     "evidence": "Several continuous endpoints on one structural component (issue #46): each record scored on its own endpoint's error model, exact factorization vs single-endpoint objectives and information, joint derivatives vs finite differences, `generic_ode` vs `matrix_exponential` through third order, CSV binding, per-endpoint diagnostics and attribution, every optimizer and the uncertainty report, occasion paths, the adjoint, the PharmPy adapter and fit recovery.",
     "tier": "every commit",
@@ -918,6 +930,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-engine --test sigma_leaf_derivatives`, `-p mantra-information --lib`, `-p mantra-reference --test omega_sigma_leaves`, `-p mantra-cli --test omega_sigma_leaf_cli`, `-p mantra-fit --test omega_sigma_recovery`, `adapters/pharmpy` pytest); multi-seed recovery under `just check-heavy`; `just omega-sigma-leaves` (8 seeds, `README.smoke.md`, run by `just validation`); `README.md` from `just omega-sigma-leaves-full` (24) on demand"
   },
   {
+    "dir": "omex_exchange",
+    "evidence": "Issue #329 (slice 3): `mantra exchange omex-export` read back by an independent reader (libcombine, libsedml, libsbml and libroadrunner in their own pinned environment, no MANTRA code): the ligand-receptor example, the binding fixture's time course and Newton equilibrium, and Fujita_SciSignal2010 imported through PEtab, every declared output time and every root state held to MANTRA's own values within 1e-6 relative, and every experiment not written named with its reason. Stated before the run.",
+    "tier": "on demand",
+    "runs": "Tests every commit (`cargo test -p mantra-exchange --test omex_export`); `just on-demand omex-exchange` (needs network access)"
+  },
+  {
     "dir": "optimizer_consolidation",
     "evidence": "Optimizer-plumbing consolidation (issue #231): every fit path at a baseline revision against the working tree, byte for byte (the invariance gate), and the plateau-rule decision study (relative rule shipped).",
     "tier": "on demand",
@@ -982,24 +1000,6 @@
     "evidence": "Issue #329 (slice 3): `mantra exchange petab-import` against the PEtab test suite's v2 SBML cases (a pinned commit, fetched at its sha256 and never committed): every case imported, evaluated at its nominal values by the QSP calibration and compared with the suite's log-likelihood and per-row simulations under the case's own tolerances, each refusal grouped by the construct its sentence names; and Fujita_SciSignal2010 converted from PEtab v1 by the study, imported and held at its nominal values to AMICI's recorded log-likelihood and the hand translation's. Stated before the run: no case that imports fails.",
     "tier": "on demand",
     "runs": "Tests every commit (`cargo test -p mantra-exchange --test petab_import`); `just on-demand petab-test-suite` (needs network access to github.com)"
-  },
-  {
-    "dir": "omex_exchange",
-    "evidence": "Issue #329 (slice 3): `mantra exchange omex-export` read back by an independent reader (libcombine, libsedml, libsbml and libroadrunner in their own pinned environment, no MANTRA code): the ligand-receptor example, the binding fixture's time course and Newton equilibrium, and Fujita_SciSignal2010 imported through PEtab, every declared output time and every root state held to MANTRA's own values within 1e-6 relative, and every experiment not written named with its reason. Stated before the run.",
-    "tier": "on demand",
-    "runs": "Tests every commit (`cargo test -p mantra-exchange --test omex_export`); `just on-demand omex-exchange` (needs network access)"
-  },
-  {
-    "dir": "qsp_dynamics",
-    "evidence": "Issue #329 (slice 3): `mantra qsp simulate --states --fluxes` and `mantra explore-sensitivity` against a reference written in the study (NumPy right-hand sides solved by scipy's DOP853 at rtol 1e-13, complex-step derivatives through the whole solve, scipy's root finder with Newton polish and implicit-function sensitivities): mass-action conservation, every flux of an open receptor network, a nonsingular positive equilibrium, a conserved equilibrium against its closed form, a declared state assignment (a wash) and repeated doses; every prediction, state, flux and first-order sensitivity, each root and its derivatives, within tolerances stated before the run; with the figures of the conserved totals, the fluxes, and the approach to a root by integrate runs against Newton's certificate.",
-    "tier": "on demand",
-    "runs": "`just on-demand qsp-dynamics` (a minute, no network)"
-  },
-  {
-    "dir": "qsp_vpop",
-    "evidence": "Issue #329 (slice 4): `mantra qsp cohort`, `qsp vpop`, `qsp simulate --vpop` and `qsp sensitivity` on the closed binding against its closed form in NumPy: every candidate's status recomputed from its point and every accepted output; each weighting's weights and objective against an independent primal solve (L-BFGS-B over the softmax), its weighted targets and ESS against the weights; a concentrated weighting named degenerate and a target outside the reachable range refused; a held-out intervention's weighted paired-response mean and quantiles; baseline-equivalent VPs that answer a dose differently; Morris (trajectory and radial) and Sobol' statistics recomputed from the point tables; the ledger, the VPop simulation and the Morris points at 1, 2 and 8 threads. Tolerances and the perturbation-validation expectation stated before the run.",
-    "tier": "on demand",
-    "runs": "`just on-demand qsp-vpop` (a few minutes, no network); `cargo test -p mantra-qsp --test cohort --test vpop --test vpop_simulation --test sensitivity` and `cargo test -p mantra-explore --test morris` every commit"
   },
   {
     "dir": "plotsets",
@@ -1116,6 +1116,24 @@
     "runs": "Tests every commit (`-p mantra-qsp`); `uv run python3 validation/qsp_calibration/generate_demonstrator.py` rewrites the demonstrator's measurements"
   },
   {
+    "dir": "qsp_dynamics",
+    "evidence": "Issue #329 (slice 3): `mantra qsp simulate --states --fluxes` and `mantra explore-sensitivity` against a reference written in the study (NumPy right-hand sides solved by scipy's DOP853 at rtol 1e-13, complex-step derivatives through the whole solve, scipy's root finder with Newton polish and implicit-function sensitivities): mass-action conservation, every flux of an open receptor network, a nonsingular positive equilibrium, a conserved equilibrium against its closed form, a declared state assignment (a wash) and repeated doses; every prediction, state, flux and first-order sensitivity, each root and its derivatives, within tolerances stated before the run; with the figures of the conserved totals, the fluxes, and the approach to a root by integrate runs against Newton's certificate.",
+    "tier": "on demand",
+    "runs": "`just on-demand qsp-dynamics` (a minute, no network)"
+  },
+  {
+    "dir": "qsp_sbi",
+    "evidence": "Issue #329 (slice 5, research): `mantra qsp abc` by simulation-based calibration under uniform-ball noise and against a grid quadrature of the same ABC target, and `mantra qsp surrogate-cohort` against the plain cohort of the same candidates (the hold-out's false-reject estimate against the realized rate, every unscreened row identical), on the closed binding's closed form.",
+    "tier": "on demand",
+    "runs": "`just on-demand qsp-sbi` (about two minutes); `cargo test -p mantra-qsp --test abc --test surrogate` every commit"
+  },
+  {
+    "dir": "qsp_vpop",
+    "evidence": "Issue #329 (slice 4): `mantra qsp cohort`, `qsp vpop`, `qsp simulate --vpop` and `qsp sensitivity` on the closed binding against its closed form in NumPy: every candidate's status recomputed from its point and every accepted output; each weighting's weights and objective against an independent primal solve (L-BFGS-B over the softmax), its weighted targets and ESS against the weights; a concentrated weighting named degenerate and a target outside the reachable range refused; a held-out intervention's weighted paired-response mean and quantiles; baseline-equivalent VPs that answer a dose differently; Morris (trajectory and radial) and Sobol' statistics recomputed from the point tables; the ledger, the VPop simulation and the Morris points at 1, 2 and 8 threads. Tolerances and the perturbation-validation expectation stated before the run.",
+    "tier": "on demand",
+    "runs": "`just on-demand qsp-vpop` (a few minutes, no network); `cargo test -p mantra-qsp --test cohort --test vpop --test vpop_simulation --test sensitivity` and `cargo test -p mantra-explore --test morris` every commit"
+  },
+  {
     "dir": "r_cli_parity",
     "evidence": "R and CLI produce the same reports and run bundles (issue #43, G1 criterion 12): every subcommand but `schema` run through the R package and the binary with the same arguments, compared byte for byte.",
     "tier": "on demand",
@@ -1210,6 +1228,12 @@
     "evidence": "Declared stopping and step-acceptance policy (issue #263): each declared stopping or step-acceptance rule varied alone on the `basic/` fixture; an unspecified policy is the historical behavior, proved by the consolidation invariance gate.",
     "tier": "every commit",
     "runs": "`just validation` (`stopping_policy_evidence`, plots; also `just stopping-policy-evidence`)"
+  },
+  {
+    "dir": "structural_identifiability",
+    "evidence": "Issue #329 (slice 5): `mantra structural-identifiability` (Sedoglavic's rank over a prime field) against SymPy's symbolic Lie derivatives with the rank over the rationals, and against the literature's answers for textbook models stated before the first run, with a target-mediated disposition model left to the oracle.",
+    "tier": "on demand",
+    "runs": "`just on-demand structural-identifiability` (about half a minute); `cargo test -p mantra-identifiability --test structural` every commit"
   },
   {
     "dir": "structured_optimizers",
