@@ -760,12 +760,10 @@ fn sweep_entries(
                 }
             }),
         ),
-        (
-            "conditional_nll_adjoint_gradient",
-            Box::new(move |p, s| {
-                mantra_engine::conditional_nll_adjoint_gradient(p, s, &ETA, solve_policy)
-            }),
-        ),
+        // The checkpointed adjoint carries model events since #451. Its gradient includes the
+        // generated dose's timing term, which the explicit twin's fixed dose lacks, so it is
+        // checked against the dense gradient and central differences in `adjoint_events_clocks.rs`
+        // instead of against the twin here.
         (
             "conditional_nll_directional_derivative",
             Box::new({
