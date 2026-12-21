@@ -14,7 +14,12 @@
 //! they are read (an algebraic loop is refused); function definitions are inlined; initial
 //! amounts and concentrations and initial assignments give the initial state.
 //!
-//! **What is refused by name.** Events, algebraic rules, delays, `rateOf`, a compartment whose size
+//! **Algebraic rules** (issue #22) are constraints `0 = g` of the component: each non-constant
+//! species or parameter that no reaction or other rule sets and an algebraic rule reads is an
+//! algebraic variable, one per rule; a model whose rules do not determine exactly as many
+//! symbols, or whose system is not of index one, is refused by name.
+//!
+//! **What is refused by name.** Events, delays, `rateOf`, a compartment whose size
 //! changes, a fast reaction, a variable stoichiometry, a species conversion factor, a piecewise
 //! whose condition reads a state, a required package, and every element the subset does not name.
 //!
@@ -624,6 +629,7 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
     // Rules and initial assignments.
     let mut assignment_rules = BTreeMap::new();
     let mut rate_rules = BTreeMap::new();
+    let mut algebraic_rules: Vec<Node> = Vec::new();
     for rule in child(model, "listOfRules")
         .map(|l| elements(l).collect::<Vec<_>>())
         .unwrap_or_default()
@@ -638,11 +644,9 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
             ("rateRule", Some(v), Some(m)) => {
                 rate_rules.insert(v, m);
             }
-            ("algebraicRule", _, _) => {
-                return Err(
-                    "an algebraic rule (a differential-algebraic system) is not read".into(),
-                )
-            }
+            // Issue #22: each algebraic rule is a constraint `0 = g` of the component.
+            ("algebraicRule", _, Some(m)) => algebraic_rules.push(m),
+            ("algebraicRule", _, None) => return Err("an algebraic rule has no math".into()),
             (other, _, _) => return Err(format!("the rule <{other}> is not read")),
         }
     }
@@ -655,6 +659,44 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
             .ok_or_else(|| format!("the initial assignment of `{symbol}` has no math"))?;
         initial_assignments.insert(symbol.to_string(), math);
     }
+    // Issue #22: the symbols the algebraic rules read, through the assignment rules they read,
+    // and the species a reaction changes; an undetermined symbol among the first is an
+    // algebraic variable. Nothing here runs for a model with no algebraic rule.
+    let mut algebraic_reads: BTreeSet<String> = BTreeSet::new();
+    let mut reacting: BTreeSet<String> = BTreeSet::new();
+    if !algebraic_rules.is_empty() {
+        let mut pending: Vec<Node> = algebraic_rules.clone();
+        while let Some(math) = pending.pop() {
+            for name in math
+                .descendants()
+                .filter(|n| n.tag_name().name() == "ci")
+                .map(|n| n.text().unwrap_or("").trim().to_string())
+            {
+                if algebraic_reads.insert(name.clone()) {
+                    if let Some(rule) = assignment_rules.get(&name) {
+                        pending.push(*rule);
+                    }
+                }
+            }
+        }
+        for reaction in list(model, "listOfReactions", "reaction") {
+            for side in ["listOfReactants", "listOfProducts"] {
+                for reference in list(reaction, side, "speciesReference") {
+                    if let Some(species) = reference.attribute("species") {
+                        reacting.insert(species.to_string());
+                    }
+                }
+            }
+        }
+    }
+    let undetermined = |id: &str| {
+        algebraic_reads.contains(id)
+            && !assignment_rules.contains_key(id)
+            && !rate_rules.contains_key(id)
+            && !initial_assignments.contains_key(id)
+    };
+    // `(id, unit, guess)` of each algebraic variable; a species' guess is filled in below.
+    let mut algebraic_variables: Vec<(String, String, Option<f64>)> = Vec::new();
 
     // Compartments, parameters, species.
     // Every id the document declares, so a generated id never takes one.
@@ -723,6 +765,16 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
         } else if initial_assignments.contains_key(&id) {
             symbols.insert(id.clone(), Symbol::Individual(id.clone()));
             individual_parameters.push((id.clone(), unit, initial_assignments[&id]));
+        } else if undetermined(&id) && !boolean(parameter, "constant", (!level3).then_some(true))? {
+            // A non-constant parameter only an algebraic rule determines (issue #22).
+            symbols.insert(
+                id.clone(),
+                Symbol::State {
+                    state: id.clone(),
+                    per_size: None,
+                },
+            );
+            algebraic_variables.push((id.clone(), unit, Some(value.unwrap_or(0.0))));
         } else if request.covariates.contains(&id) {
             covariate_units.insert(id.clone(), unit);
             symbols.insert(id.clone(), Symbol::Covariate(id));
@@ -799,6 +851,25 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
         let per_size = (!entry.only_substance).then(|| compartment.clone());
         let symbol = if assignment_rules.contains_key(&id) {
             Symbol::Assigned
+        } else if undetermined(&id)
+            && !entry.constant
+            && (entry.boundary || !reacting.contains(&id))
+        {
+            // A species no reaction or rule changes, which an algebraic rule determines (issue
+            // #22): an algebraic variable held in amount, as a state is. Its guess is its
+            // declared initial amount, or concentration times its compartment's size.
+            let size = parameters
+                .iter()
+                .find(|p| p["id"] == json!(compartment))
+                .and_then(|p| p["value"].as_f64());
+            let guess = entry
+                .initial_amount
+                .or(entry.initial_concentration.zip(size).map(|(c, s)| c * s));
+            algebraic_variables.push((id.clone(), entry.substance_unit.clone(), guess));
+            Symbol::State {
+                state: id.clone(),
+                per_size,
+            }
         } else if rate_rules.contains_key(&id) || !(entry.constant || entry.boundary) {
             states.push(id.clone());
             Symbol::State {
@@ -877,6 +948,56 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
                 stack: std::cell::RefCell::new(Vec::new()),
             }
         };
+    }
+
+    // Algebraic rules (issue #22): each a constraint `0 = g` of the component, the symbols they
+    // leave undetermined its algebraic variables. The compiler matches each constraint to a
+    // variable it reads and refuses a system that is not of index one by name.
+    let mut algebraic: Vec<Value> = Vec::new();
+    if algebraic_rules.len() != algebraic_variables.len() {
+        return Err(format!(
+            "the model's {} algebraic rule(s) leave {} symbol(s) undetermined ({}): an index-one \
+             system determines one algebraic variable per rule, a non-constant species or \
+             parameter no reaction or other rule sets, so these rules are not read (issue #22)",
+            algebraic_rules.len(),
+            algebraic_variables.len(),
+            if algebraic_variables.is_empty() {
+                "none".to_string()
+            } else {
+                algebraic_variables
+                    .iter()
+                    .map(|(id, _, _)| id.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            }
+        ));
+    }
+    for (math, (id, unit, guess)) in algebraic_rules.iter().zip(&algebraic_variables) {
+        let constraint = translator
+            .math(*math, &dynamics!(None, false))
+            .map_err(|e| format!("the algebraic rule determining `{id}`: {e}"))?;
+        let mut variable = json!({"id": id, "unit": {"symbol": unit}, "constraint": constraint});
+        if let Some(guess) = guess {
+            variable["guess"] = json!(guess);
+        }
+        algebraic.push(variable);
+    }
+    if !algebraic.is_empty() {
+        certificate.add(
+            "algebraic rules",
+            TranslationClass::EquivalentRewrite,
+            format!(
+                "each algebraic rule is a constraint 0 = g of the generic_ode component and the \
+                 symbols they leave undetermined ({}) its algebraic variables, solved from the \
+                 constraints wherever the dynamics are evaluated (issue #22); their declared \
+                 initial values are only where the consistent start's Newton begins",
+                algebraic_variables
+                    .iter()
+                    .map(|(id, _, _)| id.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        );
     }
 
     // Reactions.
@@ -1128,7 +1249,11 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
     if unmapped_units > 0 {
         // Units checked on some declarations and not others would refuse a consistent model at
         // the first expression mixing the two: every declaration is declared `1` instead.
-        for declaration in parameters.iter_mut().chain(individuals.iter_mut()) {
+        for declaration in parameters
+            .iter_mut()
+            .chain(individuals.iter_mut())
+            .chain(algebraic.iter_mut())
+        {
             declaration["unit"] = json!({"symbol": "1"});
         }
         certificate.add(
@@ -1151,6 +1276,9 @@ pub fn import_sbml(text: &str, request: &SbmlImportRequest) -> Result<SbmlImport
     }
     if !reactions.is_empty() {
         component["reactions"] = Value::Array(reactions);
+    }
+    if !algebraic.is_empty() {
+        component["algebraic"] = Value::Array(algebraic);
     }
     let package = json!({
         "schema_version": "mantra.model-package/v1alpha5",

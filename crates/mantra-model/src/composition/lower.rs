@@ -502,6 +502,7 @@ fn lower_component(
             reactions: Vec::new(),
             assignments: Vec::new(),
             history: Default::default(),
+            algebraic: Vec::new(),
         },
         volume,
     ))

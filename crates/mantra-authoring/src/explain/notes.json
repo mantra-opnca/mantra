@@ -156,7 +156,7 @@
           },
           {
            "op": "state",
-           "id": "A"
+           "id": "C"
           }
          ]
         }
@@ -169,7 +169,35 @@
         "A": {
          "symbol": "mg"
         }
-       }
+       },
+       "algebraic": [
+        {
+         "id": "C",
+         "unit": {
+          "symbol": "mg"
+         },
+         "constraint": {
+          "op": "subtract",
+          "left": {
+           "op": "multiply",
+           "args": [
+            {
+             "op": "constant",
+             "value": 4.0
+            },
+            {
+             "op": "state",
+             "id": "C"
+            }
+           ]
+          },
+          "right": {
+           "op": "state",
+           "id": "A"
+          }
+         }
+        }
+       ]
       }
      },
      {
@@ -199,7 +227,7 @@
     ],
     "commands": [
      "mantra model add-structural MODEL K 0.2 --unit 1/h --individual K_i --mapping exponential --effect ETA_K --block IIV --sd 0.3",
-     "mantra model add-component MODEL generic_ode PK --state A --derivative 'A=-K_i * A' --dosing direct:A --set 'state_units={\"A\":{\"symbol\":\"mg\"}}'",
+     "mantra model add-component MODEL generic_ode PK --state A --derivative 'A=-K_i * C' --dosing direct:A --set 'state_units={\"A\":{\"symbol\":\"mg\"}}' --set 'algebraic=[{\"id\":\"C\",\"unit\":{\"symbol\":\"mg\"},\"constraint\":{\"op\":\"subtract\",\"left\":{\"op\":\"multiply\",\"args\":[{\"op\":\"constant\",\"value\":4.0},{\"op\":\"state\",\"id\":\"C\"}]},\"right\":{\"op\":\"state\",\"id\":\"A\"}}}]'",
      "mantra model add-endpoint MODEL DV --component PK --prediction compartment=A --likelihood additive_normal --new-residual sigma_add=SIGMA=0.1:mg"
     ]
    }

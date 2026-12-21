@@ -275,6 +275,7 @@ fn linear_twin_fixture() -> Fixture {
                 dose_compartment: SemanticId("Central".into()),
             },
             assignments: Vec::new(),
+            algebraic: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -408,6 +409,7 @@ fn mm_stiff_fixture() -> Fixture {
                 dose_compartment: SemanticId("Central".into()),
             },
             assignments: Vec::new(),
+            algebraic: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -535,6 +537,7 @@ fn wide_carrier_fixture() -> Fixture {
                 dose_compartment: SemanticId("Central".into()),
             },
             assignments: Vec::new(),
+            algebraic: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -662,6 +665,7 @@ fn wide_carrier_15_fixture() -> Fixture {
                 dose_compartment: SemanticId("Central".into()),
             },
             assignments: Vec::new(),
+            algebraic: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -899,6 +903,7 @@ fn stiff_linear_fixture() -> Fixture {
                 dose_compartment: SemanticId("A".into()),
             },
             assignments: Vec::new(),
+            algebraic: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,

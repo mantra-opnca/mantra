@@ -468,7 +468,8 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
                     kind: OdeSolverFailureKind::StepBudgetExceeded,
                     message: format!(
                         "tsit45_jet solve exceeded the {budget}-step budget without reaching \
-                         the target time"
+                         the target time{}",
+                        crate::ode::algebraic_note()
                     ),
                 });
             }
@@ -482,7 +483,8 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
                         kind: OdeSolverFailureKind::MinimumStepSizeReached,
                         message: format!(
                             "tsit45_jet step size underflowed below {min_h:e} at t={t} without \
-                             an acceptable local error"
+                             an acceptable local error{}",
+                            crate::ode::algebraic_note()
                         ),
                     });
                 }
@@ -528,7 +530,8 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
                         kind: OdeSolverFailureKind::NonlinearSolverDiverged,
                         message: format!(
                             "tsit45_jet exceeded its per-solve rejected-step budget at t={t} \
-                             (last weighted error norm {norm:e})"
+                             (last weighted error norm {norm:e}){}",
+                            crate::ode::algebraic_note()
                         ),
                     });
                 }

@@ -385,6 +385,7 @@ pub fn synthetic_chain_model_with_residual(
             },
             assignments: Vec::new(),
             history: Default::default(),
+            algebraic: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,

@@ -401,6 +401,7 @@ fn prepare_child(
         state_units,
         reactions,
         assignments,
+        algebraic,
         ..
     } = &model.components[0]
     else {
@@ -408,6 +409,12 @@ fn prepare_child(
             "child {namespace} did not lower to a generic_ode"
         )));
     };
+    if !algebraic.is_empty() {
+        return Err(error(format!(
+            "child {namespace} declares algebraic variables; a composition does not carry them \
+             in the index-1 DAE slice (issue #22): compose the child's model without them"
+        )));
+    }
     if !reactions.is_empty() {
         return Err(error(format!(
             "child {namespace} declares reactions; a composition does not carry a reaction \
@@ -1504,6 +1511,7 @@ pub fn flatten(
             reactions: Vec::new(),
             assignments: Vec::new(),
             history: Default::default(),
+            algebraic: Vec::new(),
         }],
         endpoints: children.iter().flat_map(|c| c.endpoints.clone()).collect(),
         covariates: covariates.into_values().collect(),

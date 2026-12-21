@@ -1346,6 +1346,7 @@ mod tests {
                     dose_compartment: sid("S1"),
                 },
                 assignments: Vec::new(),
+                algebraic: Vec::new(),
             }],
             endpoints: vec![Endpoint {
                 unit: None,

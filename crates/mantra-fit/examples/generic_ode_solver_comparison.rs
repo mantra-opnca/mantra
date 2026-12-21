@@ -258,6 +258,7 @@ fn linear_twin_fixture() -> Fixture {
             },
             assignments: Vec::new(),
             history: Default::default(),
+            algebraic: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -394,6 +395,7 @@ fn mm_stiff_fixture() -> Fixture {
             },
             assignments: Vec::new(),
             history: Default::default(),
+            algebraic: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,
@@ -523,6 +525,7 @@ fn wide_carrier_fixture() -> Fixture {
             },
             assignments: Vec::new(),
             history: Default::default(),
+            algebraic: Vec::new(),
         }],
         endpoints: vec![Endpoint {
             unit: None,

@@ -1083,7 +1083,8 @@ fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T], f64) -> Vec
                 kind: OdeSolverFailureKind::MinimumStepSizeReached,
                 message: format!(
                     "rodas4_jet step size underflowed below {min_dt:e} at t={t} without an \
-                     acceptable local error"
+                     acceptable local error{}",
+                    crate::ode::algebraic_note()
                 ),
             });
         }
@@ -1119,7 +1120,8 @@ fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T], f64) -> Vec
                 kind: OdeSolverFailureKind::NonlinearSolverDiverged,
                 message: format!(
                     "rodas4_jet exceeded its per-solve rejected-step budget at t={t} (last \
-                     weighted error norm {err_norm:e})"
+                     weighted error norm {err_norm:e}){}",
+                    crate::ode::algebraic_note()
                 ),
             });
         }
@@ -1236,7 +1238,8 @@ right-hand side carries no transit input; select Bdf, Esdirk34, or Tsit45 instea
                     kind: OdeSolverFailureKind::StepBudgetExceeded,
                     message: format!(
                         "rodas4_jet solve exceeded the {budget}-step budget without \
-                         reaching the target time"
+                         reaching the target time{}",
+                        crate::ode::algebraic_note()
                     ),
                 });
             }

@@ -191,6 +191,9 @@ pub struct ComponentReview {
     /// Each declared initial state (an undeclared state starts at zero).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub initial_state: Vec<EquationReview>,
+    /// Each algebraic variable's constraint, `0 = g` (issue #22).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub constraints: Vec<EquationReview>,
     /// Every slot that names an individual parameter.
     pub slots: Vec<SlotReview>,
     /// The words the component sets (`administration`, a dosing `mode`).
@@ -710,6 +713,7 @@ pub(crate) fn project(package: &ModelPackage) -> (ModelReview, Claims) {
                 "derivatives",
                 "initial_state",
                 "administration",
+                "algebraic",
             ],
             "structure",
         );
@@ -753,6 +757,15 @@ pub(crate) fn project(package: &ModelPackage) -> (ModelReview, Claims) {
                 },
             })
             .collect();
+        let constraints = component["algebraic"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|variable| EquationReview {
+                left: format!("0 (solved for {})", number_text(&variable["id"])),
+                right: print_value(&variable["constraint"], &declarations),
+            })
+            .collect();
         let mut settings = BTreeMap::new();
         if let Some(word) = component["administration"].as_str() {
             settings.insert("administration".to_string(), word.to_string());
@@ -766,6 +779,7 @@ pub(crate) fn project(package: &ModelPackage) -> (ModelReview, Claims) {
             states,
             derivatives,
             initial_state,
+            constraints,
             slots,
             settings,
             // The map draws the model's one component.
@@ -1328,7 +1342,12 @@ pub fn render(review: &ModelReview) -> String {
         if !component.states.is_empty() {
             let _ = writeln!(out, "    states: {}", component.states.join(" "));
         }
-        for equation in component.derivatives.iter().chain(&component.initial_state) {
+        for equation in component
+            .derivatives
+            .iter()
+            .chain(&component.initial_state)
+            .chain(&component.constraints)
+        {
             let _ = writeln!(out, "    {} = {}", equation.left, equation.right);
         }
         for (key, word) in &component.settings {

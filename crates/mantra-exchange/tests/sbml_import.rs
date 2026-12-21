@@ -366,3 +366,134 @@ fn every_construct_outside_the_subset_is_refused_by_name() {
     let accepted = import_sbml(&annotated, &lossy).unwrap();
     assert!(accepted.certificate.accepted() && accepted.certificate.lossy_approved);
 }
+
+/// `S1 -> 0` at rate `k S1` beside the conservation law `0 = S1 + S2 - T` (issue #22), the SBML
+/// test suite's commonest algebraic rule: `S2` is a species no reaction changes, determined by
+/// the rule, read in concentration in a compartment of size 2.
+fn conservation(only_substance: bool, s2_initial: &str) -> String {
+    let only = if only_substance { "true" } else { "false" };
+    // T is in what the rule reads: an amount, or a concentration in the compartment.
+    let t_unit = if only_substance {
+        "mole"
+    } else {
+        "mole_per_litre"
+    };
+    document(&format!(
+        r#"<listOfCompartments>
+      <compartment id="V" size="2" units="litre" constant="true"/>
+    </listOfCompartments>
+    <listOfSpecies>
+      <species id="S1" compartment="V" initialAmount="3" hasOnlySubstanceUnits="{only}" boundaryCondition="false" constant="false"/>
+      <species id="S2" compartment="V" {s2_initial} hasOnlySubstanceUnits="{only}" boundaryCondition="false" constant="false"/>
+    </listOfSpecies>
+    <listOfParameters>
+      <parameter id="k" value="0.4" units="per_hour" constant="true"/>
+      <parameter id="T" value="5" units="{t_unit}" constant="true"/>
+    </listOfParameters>
+    <listOfRules>
+      <algebraicRule>{}</algebraicRule>
+    </listOfRules>
+    <listOfReactions>
+      <reaction id="decay" reversible="false">
+        <listOfReactants><speciesReference species="S1" stoichiometry="1" constant="true"/></listOfReactants>
+        <kineticLaw>{}</kineticLaw>
+      </reaction>
+    </listOfReactions>"#,
+        math("<apply><minus/><apply><plus/><ci>S1</ci><ci>S2</ci></apply><ci>T</ci></apply>"),
+        math(if only_substance {
+            "<apply><times/><ci>k</ci><ci>S1</ci></apply>"
+        } else {
+            "<apply><times/><ci>V</ci><ci>k</ci><ci>S1</ci></apply>"
+        }),
+    ))
+    .replace(
+        "</listOfUnitDefinitions>",
+        r#"<unitDefinition id="mole_per_litre"><listOfUnits>
+        <unit kind="mole" exponent="1" scale="0" multiplier="1"/>
+        <unit kind="litre" exponent="-1" scale="0" multiplier="1"/>
+      </listOfUnits></unitDefinition>
+    </listOfUnitDefinitions>"#,
+    )
+}
+
+#[test]
+fn an_algebraic_conservation_law_is_an_algebraic_variable_and_its_closed_form() {
+    let times = [0.0, 0.5, 1.0, 3.0, 8.0];
+    // In amount: S1 = 3 e^{-k t}, S2 = T - S1.
+    let imported = import_sbml(
+        &conservation(true, r#"initialAmount="0""#),
+        &request(&["S2", "S1"]),
+    )
+    .unwrap();
+    assert!(
+        imported.certificate.accepted(),
+        "{:?}",
+        imported.certificate
+    );
+    assert!(imported
+        .certificate
+        .entries
+        .iter()
+        .any(|entry| entry.construct == "algebraic rules"));
+    let component = &imported.package["scientific_model"]["components"][0];
+    assert_eq!(component["compartments"], json!(["S1"]));
+    assert_eq!(component["algebraic"][0]["id"], "S2");
+    // The declared initial amount, inconsistent with the rule, is only Newton's guess.
+    assert_eq!(component["algebraic"][0]["guess"], json!(0.0));
+    let plan = plan(&imported.package);
+    let s2 = predicted(&plan, "S2", &times);
+    let s1 = predicted(&plan, "S1", &times);
+    for (i, t) in times.iter().enumerate() {
+        let s1_closed = 3.0 * exp(-0.4 * t);
+        assert!((s1[i] - s1_closed).abs() < 1e-6, "S1 at {t}: {}", s1[i]);
+        assert!(
+            (s2[i] - (5.0 - s1_closed)).abs() < 1e-6,
+            "S2 at {t}: {} against {}",
+            s2[i],
+            5.0 - s1_closed
+        );
+    }
+    // In concentration, size 2: [S1] = 1.5 e^{-k t}, [S2] = T - [S1], the amount twice it.
+    let imported = import_sbml(
+        &conservation(false, r#"initialConcentration="1""#),
+        &request(&["S2", "amount(S2)"]),
+    )
+    .unwrap();
+    assert_eq!(
+        imported.package["scientific_model"]["components"][0]["algebraic"][0]["guess"],
+        json!(2.0)
+    );
+    let plan = self::plan(&imported.package);
+    let s2 = predicted(&plan, "S2", &times);
+    let amount = predicted(&plan, "S2_amount", &times);
+    for (i, t) in times.iter().enumerate() {
+        let concentration = 5.0 - 1.5 * exp(-0.4 * t);
+        assert!((s2[i] - concentration).abs() < 1e-6, "[S2] at {t}");
+        assert!((amount[i] - 2.0 * concentration).abs() < 1e-6, "S2 at {t}");
+    }
+}
+
+#[test]
+fn algebraic_rules_that_do_not_determine_one_variable_each_are_refused_by_name() {
+    // A second rule with no symbol left to determine.
+    let extra = conservation(true, r#"initialAmount="0""#).replace(
+        "</listOfRules>",
+        &format!(
+            "<algebraicRule>{}</algebraicRule></listOfRules>",
+            math("<apply><minus/><ci>T</ci><cn>5</cn></apply>")
+        ),
+    );
+    let refused = import_sbml(&extra, &request(&["S2"])).unwrap_err();
+    assert!(
+        refused.contains("2 algebraic rule(s) leave 1 symbol(s)"),
+        "{refused}"
+    );
+    // A rule that reads its variable nowhere a constraint can solve for it: `0 = S1 - T` leaves
+    // S2 undetermined by any rule; S2 is read by no rule, so no variable is left.
+    let unread = conservation(true, r#"initialAmount="0""#).replace(
+        "<apply><plus/><ci>S1</ci><ci>S2</ci></apply>",
+        "<ci>S1</ci>",
+    );
+    let refused = import_sbml(&unread, &request(&["S1"])).unwrap_err();
+    assert!(refused.contains("leave 0 symbol(s)"), "{refused}");
+}

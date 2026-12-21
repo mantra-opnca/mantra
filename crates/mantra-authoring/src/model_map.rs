@@ -787,6 +787,24 @@ impl Builder<'_> {
 decomposition: the map shows which states each derivative reads, never a transfer or a removal",
                     ),
                 }
+                if let Some(algebraic) = &kernel.algebraic {
+                    // Issue #22: an algebraic variable is no state the map draws; its constraint
+                    // is listed, and a derivative that reads it reads what the constraint reads.
+                    let constraints: Vec<String> = algebraic
+                        .ids
+                        .iter()
+                        .zip(&algebraic.constraints)
+                        .map(|(id, constraint)| format!("{}: 0 = {}", id.0, self.text(constraint)))
+                        .collect();
+                    self.omit(
+                        "algebraic_variables",
+                        format!(
+                            "algebraic variables, each solved from the constraints wherever the \
+dynamics are evaluated, are not drawn as states ({})",
+                            constraints.join("; ")
+                        ),
+                    );
+                }
                 if kernel.quadratures > 0 {
                     self.omit(
                         "hidden_quadrature_states",

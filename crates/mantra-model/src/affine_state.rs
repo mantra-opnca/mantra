@@ -60,6 +60,9 @@ pub enum NotAffineReason {
         #[serde(skip_serializing_if = "Option::is_none")]
         through: Option<SemanticId>,
     },
+    /// The component declares algebraic variables (issue #22): its dynamics are the reduced ODE
+    /// of a DAE, which the integrator alone executes.
+    AlgebraicVariables,
 }
 
 /// One reason a component is not affine, with the compartment whose derivative it is in where it
@@ -111,6 +114,11 @@ impl NotAffine {
                 ),
                 None => "a term reading the event time, which changes between events".to_string(),
             },
+            NotAffineReason::AlgebraicVariables => {
+                "algebraic variables, solved from their constraints wherever the dynamics are \
+evaluated (issue #22)"
+                    .to_string()
+            }
         };
         match &self.compartment {
             Some(compartment) => format!("{what} in the derivative of `{}`", compartment.0),
@@ -412,6 +420,8 @@ pub enum AffineSplitUnavailable {
     /// The dynamics read a delayed state (issue #22), which only the method-of-steps driver
     /// evaluates.
     DelayedStates,
+    /// The component declares algebraic variables (issue #22).
+    AlgebraicVariables,
 }
 
 impl AffineSplitUnavailable {
@@ -436,6 +446,10 @@ coefficients constant between events"
             Self::DelayedStates => {
                 "the dynamics read a delayed state (issue #22), which only the method-of-steps \
 driver evaluates"
+            }
+            Self::AlgebraicVariables => {
+                "the component declares algebraic variables, solved from their constraints \
+wherever the dynamics are evaluated (issue #22)"
             }
         }
     }

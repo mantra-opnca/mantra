@@ -434,3 +434,51 @@ fn the_text_view_states_every_field_choice_and_alternative_of_every_kind() {
     }
     assert!(explained > 100, "{explained}");
 }
+
+/// The `generic_ode` example declares an algebraic variable (issue #22): the review prints its
+/// constraint, the map names it as not drawn, every string of it is classified, and a rename
+/// reaches its declaration and every read, there and back.
+#[test]
+fn an_algebraic_variable_is_reviewed_mapped_classified_and_renamed() {
+    let notes = notes();
+    let example = &notes.component["generic_ode"].example;
+    let base = serde_json::to_vec(&empty_document("example")).unwrap();
+    let out = apply_operations(&base, &example.operations, Gate::Load).unwrap();
+    assert!(out.compiles, "{:?}", out.compile_error);
+    let package: mantra_model::ModelPackage = serde_json::from_slice(&out.bytes).unwrap();
+    let text = crate::review::render(&crate::review::review(&package));
+    assert!(text.contains("0 (solved for C) = 4.0 * C - A"), "{text}");
+    let map = crate::model_map::project(&package).unwrap();
+    assert!(
+        map.omissions.iter().any(|o| o.code == "algebraic_variables"
+            && o.reason.contains("C: 0 = ")
+            && o.reason.contains("C - A")),
+        "{:?}",
+        map.omissions
+    );
+    let document: Value = serde_json::from_slice(&out.bytes).unwrap();
+    assert!(crate::rename::unclassified_positions(&document).is_empty());
+    assert!(crate::rename::declared_in(&document, crate::IdClass::State).contains(&"C".into()));
+    let rename = |bytes: &[u8], from: &str, to: &str| {
+        apply_operations(
+            bytes,
+            &[crate::TransformOperation::Rename {
+                class: crate::IdClass::State,
+                from: from.into(),
+                to: to.into(),
+            }],
+            Gate::Load,
+        )
+        .unwrap()
+    };
+    let there = rename(&out.bytes, "C", "FREE");
+    assert!(there.compiles, "{:?}", there.compile_error);
+    let renamed = String::from_utf8(there.bytes.clone()).unwrap();
+    assert!(!renamed.contains(r#""C""#), "{renamed}");
+    assert_eq!(renamed.matches(r#""FREE""#).count(), 3, "{renamed}");
+    let back = rename(&there.bytes, "FREE", "C");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&back.bytes).unwrap(),
+        document
+    );
+}
