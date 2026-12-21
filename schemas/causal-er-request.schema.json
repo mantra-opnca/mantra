@@ -151,6 +151,46 @@
       ],
       "type": "object"
     },
+    "DelayLag": {
+      "description": "A constant lag: a literal, or a fixed parameter (estimated or held).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "literal",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "source",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "source": {
+              "const": "fixed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "DoseAnchorBasis": {
       "description": "Which instant of a dose is its anchor.",
       "oneOf": [
@@ -365,6 +405,35 @@
           "required": [
             "op",
             "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A compartment's amount at an earlier time, `x_state(t - lag)` with a constant positive lag\n(issue #22, [`delays`]): legal only inside a `generic_ode` component's `derivatives`, and\nonly for a state the component declares a `history` for. It resolves through the runtime\n`fixed` map under [`delays::slot`], which only the method-of-steps driver fills.",
+          "properties": {
+            "lag": {
+              "$ref": "#/$defs/DelayLag",
+              "description": "The constant lag."
+            },
+            "op": {
+              "const": "delayed",
+              "type": "string"
+            },
+            "state": {
+              "description": "The compartment of the same `generic_ode` component whose past value is read.",
+              "type": "string"
+            },
+            "unit": {
+              "$ref": "#/$defs/Unit",
+              "description": "UCUM, a time; must equal the events' declared time unit in scale (checked at binding, as\na `time` leaf's is), so a lag is never read in the wrong unit."
+            }
+          },
+          "required": [
+            "op",
+            "state",
+            "lag",
+            "unit"
           ],
           "type": "object"
         },

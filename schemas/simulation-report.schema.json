@@ -327,6 +327,86 @@
         }
       ]
     },
+    "SdeGrid": {
+      "additionalProperties": false,
+      "description": "The runtime policy's grid for simulating a plan with process noise (issue #22): the base step\n`h` (the cells of each driver's Brownian tree) and the refinement `L`, so Euler-Maruyama steps\n`h / 2^L`. Runtime policy, never part of a package: declared by the caller, never chosen from a\nfailure, and recorded with every run. Refining `L` under the same `h` reuses the same Brownian\npaths, so a convergence study compares one path at several steps.",
+      "properties": {
+        "refinement": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "step": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "step"
+      ],
+      "type": "object"
+    },
+    "SdeSimulationProvenance": {
+      "additionalProperties": false,
+      "description": "What a simulation with process noise recorded about its scheme.",
+      "properties": {
+        "brownian": {
+          "description": "The Wiener streams' family ([`BROWNIAN_TREE`]).",
+          "type": "string"
+        },
+        "drivers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "grid": {
+          "$ref": "#/$defs/SdeGrid"
+        },
+        "interpretation": {
+          "description": "The package's declared interpretation (`ito`, or `stratonovich` at a diffusion constant in\nthe state, where the two are the same process).",
+          "type": "string"
+        },
+        "scheme": {
+          "description": "`euler_maruyama`.",
+          "type": "string"
+        },
+        "solver_step": {
+          "description": "`h / 2^L`.",
+          "format": "double",
+          "type": "number"
+        },
+        "zero_diffusion": {
+          "description": "The `(replicate, subject)` pairs whose diffusion was zero at their parameters: their\nrecords are the deterministic prediction, never an Euler-Maruyama path.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "scheme",
+        "brownian",
+        "grid",
+        "solver_step",
+        "interpretation",
+        "drivers"
+      ],
+      "type": "object"
+    },
     "SimulatedModelEvents": {
       "description": "One subject's generated events and guard decisions as a simulation records them (issue #326).",
       "properties": {
@@ -548,6 +628,17 @@
             }
           ],
           "description": "The fit whose estimates the simulated package carries (`simulate --fit`, issue #87)."
+        },
+        "process_noise": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SdeSimulationProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Euler-Maruyama scheme and grid a plan with process noise was simulated on (issue #22)."
         },
         "replicates": {
           "format": "uint",

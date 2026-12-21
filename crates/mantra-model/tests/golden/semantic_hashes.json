@@ -156,6 +156,7 @@
   "validation/design_simest/fixtures/oral.model.json": "ac36485605586b58e4d1c71d54e40905f929b90f15cd73fd8fcaa6ddfe66ac97",
   "validation/design_simest/fixtures/pkpd.model.json": "4174de7a541ebeda30b59c63843d3bf47c12ca2e26d3cb9c5a53041b8c09a8b3",
   "validation/design_worlds/fixtures/oral_combined.model.json": "032ed7c33d1c4c965342b6104ec927cc55da24a6b05dcf7fccd05ef2c9a942db",
+  "validation/differential_classes/fixtures/dde/delayed_inhibition.model.json": "76065f66cb5da0671887ef52fce9008fdc98a2bf9026d4516f4c175a733587b1",
   "validation/differential_classes/fixtures/pde/dirichlet_linear_16.model.json": "9306e25bb5b7872076f2c7463850b3f013ecd44b026e6643b4f4fd5aeb20e495",
   "validation/differential_classes/fixtures/pde/robin_zero_flux_michaelis_menten_16.model.json": "a1728eb1513defff279ac840a7c97614bab418aa36e3ae6897e68a329b31ae97",
   "validation/differential_classes/fixtures/pde/zero_flux_linear_16.model.json": "93a601b8bf4304973d769b81b1f048fd468202665c83c4e2c4f58c05fc4b2154",

@@ -119,6 +119,13 @@
     "ComponentReview": {
       "additionalProperties": false,
       "properties": {
+        "constraints": {
+          "description": "Each algebraic variable's constraint, `0 = g` (issue #22).",
+          "items": {
+            "$ref": "#/$defs/EquationReview"
+          },
+          "type": "array"
+        },
         "derivatives": {
           "description": "Each state's derivative.",
           "items": {
@@ -1227,7 +1234,8 @@
         "model_events",
         "hidden_markov_chains",
         "model_event_registers",
-        "networks"
+        "networks",
+        "spatial_fields"
       ],
       "type": "string"
     },

@@ -299,6 +299,44 @@
       ],
       "type": "object"
     },
+    "AlgebraicVariable": {
+      "additionalProperties": false,
+      "description": "One algebraic variable of a `generic_ode` component and its constraint `0 = constraint`.",
+      "properties": {
+        "constraint": {
+          "$ref": "#/$defs/Expression",
+          "description": "`g` in `0 = g(x, z, p)`: an expression over the states, the algebraic variables and the\nparameters, never the event time."
+        },
+        "guess": {
+          "description": "Where the consistent start's Newton begins for this variable (default `0`). A constraint\nwith several roots starts on the branch whose basin holds the guess.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "The variable's id: derivatives, constraints and outputs read it as a `state` leaf.",
+          "type": "string"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Unit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The variable's unit (issue #71); left out, it is unverified."
+        }
+      },
+      "required": [
+        "id",
+        "constraint"
+      ],
+      "type": "object"
+    },
     "AnchorAdministration": {
       "description": "A dose's route, as an anchor filter.",
       "enum": [
@@ -840,6 +878,46 @@
       ],
       "type": "object"
     },
+    "DelayLag": {
+      "description": "A constant lag: a literal, or a fixed parameter (estimated or held).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "literal",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "source",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "source": {
+              "const": "fixed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "DelaySource": {
       "description": "A delay: a literal in the spec's unit, or an individual parameter in that unit.",
       "oneOf": [
@@ -1033,6 +1111,68 @@
         {
           "const": "ordered_logistic",
           "description": "Ordinal logistic regression with cutpoints parametrised by their first value `c1` and\npositive increments `d2, d3, ...`: `K` categories take `c1` plus `K - 2` increments.",
+          "type": "string"
+        }
+      ]
+    },
+    "DomainExtent": {
+      "description": "The extent of the domain.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A fixed length, a positive literal in the domain's unit.",
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "length": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "length"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A length that changes with time or the parameters (a moving boundary). Refused by name.",
+          "properties": {
+            "kind": {
+              "const": "moving",
+              "type": "string"
+            },
+            "length": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "length"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DomainGeometry": {
+      "description": "The coordinate system of a one-dimensional domain.",
+      "oneOf": [
+        {
+          "const": "planar",
+          "description": "A slab: faces of equal area.",
+          "type": "string"
+        },
+        {
+          "const": "cylindrical",
+          "description": "A radial coordinate in a cylinder. Refused by name in slice 1.",
+          "type": "string"
+        },
+        {
+          "const": "spherical",
+          "description": "A radial coordinate in a sphere. Refused by name in slice 1.",
           "type": "string"
         }
       ]
@@ -1422,6 +1562,35 @@
           "required": [
             "op",
             "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A compartment's amount at an earlier time, `x_state(t - lag)` with a constant positive lag\n(issue #22, [`delays`]): legal only inside a `generic_ode` component's `derivatives`, and\nonly for a state the component declares a `history` for. It resolves through the runtime\n`fixed` map under [`delays::slot`], which only the method-of-steps driver fills.",
+          "properties": {
+            "lag": {
+              "$ref": "#/$defs/DelayLag",
+              "description": "The constant lag."
+            },
+            "op": {
+              "const": "delayed",
+              "type": "string"
+            },
+            "state": {
+              "description": "The compartment of the same `generic_ode` component whose past value is read.",
+              "type": "string"
+            },
+            "unit": {
+              "$ref": "#/$defs/Unit",
+              "description": "UCUM, a time; must equal the events' declared time unit in scale (checked at binding, as\na `time` leaf's is), so a lag is never read in the wrong unit."
+            }
+          },
+          "required": [
+            "op",
+            "state",
+            "lag",
+            "unit"
           ],
           "type": "object"
         },
@@ -3257,6 +3426,82 @@
         }
       ]
     },
+    "FieldBoundaries": {
+      "additionalProperties": false,
+      "description": "The condition at each end: `left` at `x = 0`, `right` at `x = L`.",
+      "properties": {
+        "left": {
+          "$ref": "#/$defs/FieldBoundary"
+        },
+        "right": {
+          "$ref": "#/$defs/FieldBoundary"
+        }
+      },
+      "required": [
+        "left",
+        "right"
+      ],
+      "type": "object"
+    },
+    "FieldBoundary": {
+      "description": "One boundary condition. Every expression is of the parameters (never the state or time).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "No flux through the end.",
+          "properties": {
+            "kind": {
+              "const": "zero_flux",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The field holds `value` (in the field's unit) at the end.",
+          "properties": {
+            "kind": {
+              "const": "dirichlet",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The inward flux through the end is `transfer (exterior - u(end))`: `transfer` in the\ndomain's length unit per time, `exterior` in the field's unit.",
+          "properties": {
+            "exterior": {
+              "$ref": "#/$defs/Expression"
+            },
+            "kind": {
+              "const": "robin",
+              "type": "string"
+            },
+            "transfer": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "transfer",
+            "exterior"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "FremCategorical": {
       "additionalProperties": false,
       "description": "One categorical covariate of a FREM section.",
@@ -4304,6 +4549,21 @@
       ],
       "type": "object"
     },
+    "HistoryInterpolation": {
+      "description": "How a history series is read between its offsets.",
+      "oneOf": [
+        {
+          "const": "step",
+          "description": "The value at an offset holds until the next one (right-continuous).",
+          "type": "string"
+        },
+        {
+          "const": "linear",
+          "description": "Linear between consecutive offsets.",
+          "type": "string"
+        }
+      ]
+    },
     "InadmissibleCount": {
       "description": "What a count of positive declared mass with no admissible cut set does for a subject.",
       "oneOf": [
@@ -4367,6 +4627,52 @@
         "inadmissible_count"
       ],
       "type": "object"
+    },
+    "InitialField": {
+      "description": "The initial field, as a function of the relative position `s = x / L` in `[0, 1]`. Each cell\nstarts at the exact average of the profile over the cell.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The same value everywhere.",
+          "properties": {
+            "kind": {
+              "const": "uniform",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`sum_k coefficients[k] s^k`.",
+          "properties": {
+            "coefficients": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "polynomial",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "coefficients"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "InitialValueSource": {
       "description": "The declared starting amount of one compartment (issue #105). `Literal` is a constant with no\nparameter sensitivity; `Individual` names an individual-parameter expression, so a typical\nvalue, covariate effects, and IIV/IOV (and their exact derivatives) enter through the same\nexpression graph as every other individual quantity. Values are compartment **amounts** (never\nconcentrations) and must be finite and non-negative. A declared initial state is not a\nsteady-state condition: the compartment simply starts at this amount at time zero, and a\n`reset` event returns it here.",
@@ -8298,6 +8604,38 @@
         }
       ]
     },
+    "ProcessNoise": {
+      "additionalProperties": false,
+      "description": "A `generic_ode` component's declared process noise.",
+      "properties": {
+        "diffusion": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Expression"
+            },
+            "type": "object"
+          },
+          "description": "The diffusion matrix `G`, keyed by state (a compartment of this component) and then by\ndriver: `dX_i = f_i dt + sum_k G[i][k] dW_k`. An entry not declared is an exact zero.",
+          "type": "object"
+        },
+        "drivers": {
+          "description": "The independent standard Wiener processes that drive the state, by name. Each must drive\nat least one state.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "interpretation": {
+          "$ref": "#/$defs/StochasticInterpretation",
+          "description": "How the stochastic integral is read. `ito` unless declared."
+        }
+      },
+      "required": [
+        "drivers",
+        "diffusion"
+      ],
+      "type": "object"
+    },
     "ProcessedSource": {
       "additionalProperties": false,
       "description": "The signal a processed value reduces.",
@@ -9482,6 +9820,13 @@
           },
           "type": "array"
         },
+        "spatial_fields": {
+          "description": "Declared spatial fields (issue #22, PDE slice 1, [`spatial_fields`],\n`docs/differential-pde.md`): a 1D reaction-diffusion field on a declared mesh, lowered to\nthe model's one `generic_ode` before any other pass. Omitted by every package without one,\nwhose canonical form and semantic hash are unchanged.",
+          "items": {
+            "$ref": "#/$defs/SpatialField"
+          },
+          "type": "array"
+        },
         "unit_definitions": {
           "anyOf": [
             {
@@ -9592,6 +9937,123 @@
         }
       ]
     },
+    "Sensor": {
+      "additionalProperties": false,
+      "description": "One sensor.",
+      "properties": {
+        "code": {
+          "description": "The integer a record's selector carries to read this sensor.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "location": {
+          "$ref": "#/$defs/SensorLocation"
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "location"
+      ],
+      "type": "object"
+    },
+    "SensorLocation": {
+      "description": "Where a sensor reads the field, in the domain's unit.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The value at `x`, linearly interpolated between cell centres.",
+          "properties": {
+            "kind": {
+              "const": "point",
+              "type": "string"
+            },
+            "x": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "x"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The average over `[from, to]`.",
+          "properties": {
+            "from": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "region",
+              "type": "string"
+            },
+            "to": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "from",
+            "to"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A position each record carries as a continuous record value. Refused by name in slice 1:\nthe observation operator would change with the data.",
+          "properties": {
+            "kind": {
+              "const": "record_coordinate",
+              "type": "string"
+            },
+            "record_value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "record_value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SensorTable": {
+      "additionalProperties": false,
+      "description": "The field's sensors and how a record chooses one.",
+      "properties": {
+        "output": {
+          "description": "The output id an endpoint observes (`{\"output\": {\"id\": <output>}}`) to read the field\nthrough the sensor each record selects.",
+          "type": "string"
+        },
+        "selector": {
+          "description": "The declared record value whose number is the code of the sensor a record reads. Required\nwhen the table has more than one sensor.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sensors": {
+          "items": {
+            "$ref": "#/$defs/Sensor"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "output",
+        "sensors"
+      ],
+      "type": "object"
+    },
     "SeriesImputation": {
       "description": "How a series-backed covariate resolves at a query time between (or outside) its own declared\noccurrences (issue #60, Stage 2/3). Declared once per covariate id at the model level\n(`ScientificModel::covariates`), never on the event document's own `SeriesDeclaration`: how to\ninterpolate a time-varying value between its declared occurrences is a modeling assumption, not\na fact about what was measured, so — unlike *whether* a covariate is time-varying at all, which\ngenuinely is a fact about the data (a `CovariateDeclaration` vs. a `SeriesDeclaration` in the\nevent document) — it belongs with the model, exactly like a structural or error-model choice\nwould.\n\n`StepForward` (default) is \"in force from its own record onward\" (LOCF), kept as the default so\nevery model that doesn't declare an id in `covariates` keeps exactly today's behavior. Querying\nbefore the first declared occurrence is a runtime error — there is nothing to carry forward from\nyet.\n\n`StepBackward` (NOCB) is its structural mirror: a declared value is in force *from the previous\nrecord onward* (`StepForward`'s own convention is \"from its own record onward\"), so a leading\ngap before any occurrence is filled by the first known value (well-defined, not an error)\nrather than the trailing gap `StepForward` fills; both extend flat past their own last declared\nrecord, since there is nothing further to carry either direction once the data runs out. Which\nof the two neighboring values applies at an exact shared declared instant is this same kind of\nexplicit, named convention as `StepForward`'s own tie behavior — not a claim that either is\nmore \"correct\" — matching `abs`/`min`/`max`'s documented kink-convention precedent.\n\n`Smooth` interpolates between consecutive declared points along a declared [`SmoothCurve`]\nshape, flat before the first and after the last — an explicit nonsmooth-at-the-declared-points\nconvention, not an approximation of some hidden underlying smoother curve, matching\n`abs`/`min`/`max`'s existing documented kink convention. Only `generic_ode` evaluates it as a\ngenuine continuous function of integration time inside the ODE right-hand side, across every\ndriver including `crates/mantra-engine/src/ode.rs`'s `SecondOrderDual`/`HigherOrderDual`\n(issues #215/#217); `one_compartment_linear`/`mammillary_linear` instead resample it at every event time\nas an explicit approximation (their closed-form solution has no continuously-varying-coefficient\nform), which the CLI surfaces as a warning, never silently.\n\n`Smooth`'s own wire shape is `{\"smooth\": {\"curve\": \"linear\" | \"log\"}}` (`curve` optional,\ndefaulting to `linear`) — not the bare string `\"smooth\"` the unit variants get, because the\ncurve toggle needs somewhere to live; there is no implicit \"smooth means linear\" left\nunstated.",
       "oneOf": [
@@ -9654,6 +10116,156 @@
       ],
       "type": "string"
     },
+    "SpatialDomain": {
+      "additionalProperties": false,
+      "description": "The domain `[0, length]`.",
+      "properties": {
+        "coordinate": {
+          "description": "An id the reaction may read as `individual(<coordinate>)`: the cell centre `x_i`, a typed\nconstant in the domain's unit (a reaction evaluated at the centre of each cell).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dimension": {
+          "description": "The number of spatial dimensions. Slice 1 lowers one; any other is refused by name.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "extent": {
+          "$ref": "#/$defs/DomainExtent"
+        },
+        "geometry": {
+          "$ref": "#/$defs/DomainGeometry"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit",
+          "description": "The unit of the length, of every position and of the cell width."
+        }
+      },
+      "required": [
+        "dimension",
+        "geometry",
+        "extent",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "SpatialField": {
+      "additionalProperties": false,
+      "description": "One declared spatial field (see the module documentation).",
+      "properties": {
+        "advection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expression"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An advection velocity. Refused by name in slice 1; declared so the refusal is explicit."
+        },
+        "boundaries": {
+          "$ref": "#/$defs/FieldBoundaries"
+        },
+        "diffusivity": {
+          "$ref": "#/$defs/Expression",
+          "description": "The diffusivity `D`, in the domain's length unit squared per time: an expression of fixed\nand individual parameters, random effects and covariates, never of the field, time or\nposition."
+        },
+        "domain": {
+          "$ref": "#/$defs/SpatialDomain"
+        },
+        "id": {
+          "description": "The field's id: the id of the `generic_ode` component it is lowered to (an endpoint's\n`component`), and the state a `reaction` reads as the local value (`{\"op\": \"state\", \"id\":\n<id>}`).",
+          "type": "string"
+        },
+        "initial": {
+          "$ref": "#/$defs/InitialField"
+        },
+        "mesh": {
+          "$ref": "#/$defs/SpatialMesh"
+        },
+        "reaction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expression"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The local reaction term `R`, in the field's unit per time: an expression that may read the\nlocal value (`state(<id>)`), time, the cell centre (`individual(<coordinate>)`) and the\nparameters. Omitted for pure diffusion."
+        },
+        "sensors": {
+          "$ref": "#/$defs/SensorTable"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit",
+          "description": "The field's unit, each cell's state unit and every sensor's unit."
+        }
+      },
+      "required": [
+        "id",
+        "unit",
+        "domain",
+        "mesh",
+        "diffusivity",
+        "initial",
+        "boundaries",
+        "sensors"
+      ],
+      "type": "object"
+    },
+    "SpatialMesh": {
+      "description": "The spatial mesh, part of the law the package states.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`cells` cells of width `length / cells`, values at their centres.",
+          "properties": {
+            "cells": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "uniform_cell_centred",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "cells"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Cells bounded by the declared faces. Refused by name in slice 1.",
+          "properties": {
+            "faces": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "faces",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "faces"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "StateAssignment": {
       "additionalProperties": false,
       "description": "A named set of state values a `generic_ode` component declares (issue #329, slice 3): a\n`reset` event that names it (`{\"kind\": \"reset\", \"assignment\": id}`) sets each named state to its\nvalue at the event's time and leaves every other state as it is. A value is a literal or an\nindividual parameter, evaluated at the reset with the same seeding as an initial value, so its\nderivatives reach every order. This is how a protocol's period-start state assignment (PEtab\nv2's condition table, a medium change, a washout to a set level) is written; the assignment is\npart of the model, and the event document says only when it applies.",
@@ -9674,6 +10286,67 @@
         "values"
       ],
       "type": "object"
+    },
+    "StateHistory": {
+      "description": "The values a state held before the subject's state start, read by a delayed leaf whose time\nlies before it. Declared per state; never assumed.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A literal, or an individual parameter evaluated at the past instant: its `time` leaf reads\nthat instant, so the history may be a function of time and of the parameters. It may not\nread a state, a delayed state or any clock but `time`.",
+          "properties": {
+            "kind": {
+              "const": "value",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/InitialValueSource"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declared values at offsets from the state start (each at most zero, strictly increasing,\nthe last exactly zero), in `unit`, interpolated as declared. The offsets are relative to\neach subject's state start, so the declaration is part of the model and holds no dataset\ntime.",
+          "properties": {
+            "interpolation": {
+              "$ref": "#/$defs/HistoryInterpolation"
+            },
+            "kind": {
+              "const": "series",
+              "type": "string"
+            },
+            "offsets": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "unit": {
+              "$ref": "#/$defs/Unit"
+            },
+            "values": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "unit",
+            "offsets",
+            "values",
+            "interpolation"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "StateRead": {
       "description": "Which state a generated event's value reads where it reads the compartment amounts (issue\n#326): the state as the event's trigger leaves it, or the state just before the event is\napplied (at its own, possibly moving, instant).",
@@ -9707,6 +10380,22 @@
         "consecutive_cycles"
       ],
       "type": "object"
+    },
+    "StochasticInterpretation": {
+      "description": "How a stochastic differential equation's integral is read.",
+      "oneOf": [
+        {
+          "enum": [
+            "ito"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "stratonovich",
+          "description": "Accepted only where the diffusion is proved free of the state, where it is the Ito process.",
+          "type": "string"
+        }
+      ]
     },
     "StructuralComponent": {
       "oneOf": [
@@ -9774,6 +10463,13 @@
           "additionalProperties": false,
           "description": "A general (possibly nonlinear) ODE component: `derivatives[i]` is the right-hand side\nexpression for `d(compartments[i])/dt`, evaluated with `Expression::State` references\nbound to the current state vector. `dosing` selects exactly one of two mutually exclusive\ndose-routing modes — see `GenericOdeDosing`: `Direct` (today's only historical behavior: a\nbolus adds instantaneously to `dose_compartment`'s state, an infusion adds a constant\ninflow term to its derivative for the infusion window — both handled by the engine's event\nmachinery, never as a builtin route; a modeler wanting first-order absorption declares a\ndepot compartment with its own transfer-rate expression instead, which is strictly more\ngeneral) or `Transit` (issue #93: builtin fitted-N Savic/fixed-N Erlang transit absorption\nfeeding one compartment's derivative as a closed-form forcing term — see `GenericOdeDosing`\nand `docs/model-ir.md`). See also issue #29.",
           "properties": {
+            "algebraic": {
+              "description": "Algebraic variables, each with its constraint `0 = g(x, z, p)` (issue #22, the\nindex-1 DAE slice; `algebraic.rs`). Omitted by every package without one, whose\ncanonical form and semantic hash are unchanged.",
+              "items": {
+                "$ref": "#/$defs/AlgebraicVariable"
+              },
+              "type": "array"
+            },
             "assignments": {
               "description": "Declared state assignments (issue #329, slice 3): named sets of state values that a\n`reset` event naming one applies at its time, each value a literal or an individual\nparameter evaluated there. A state the assignment does not name keeps its value.\nOmitted by every package without one, whose canonical form and semantic hash are\nunchanged.",
               "items": {
@@ -9796,6 +10492,13 @@
             "dosing": {
               "$ref": "#/$defs/GenericOdeDosing"
             },
+            "history": {
+              "additionalProperties": {
+                "$ref": "#/$defs/StateHistory"
+              },
+              "description": "What each state a `delayed` leaf reads held before the subject's state start (issue\n#22, [`delays::StateHistory`]), keyed by compartment. Required for exactly the states\na delayed leaf reads; never assumed. Omitted by every package without delays, whose\ncanonical form and semantic hash are unchanged.",
+              "type": "object"
+            },
             "id": {
               "type": "string"
             },
@@ -9809,6 +10512,17 @@
             "kind": {
               "const": "generic_ode",
               "type": "string"
+            },
+            "process_noise": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ProcessNoise"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Declared process noise (issue #22, the SDE slice; `process_noise.rs`): named Wiener\ndrivers and a diffusion matrix, `dX = f dt + G dW`. Omitted by every deterministic\npackage, whose canonical form and semantic hash are unchanged."
             },
             "reactions": {
               "description": "Declared reactions over the compartments (issue #329, slice 3; `reactions.rs`): each\none's signed stoichiometry and rate. The compiler proves the `derivatives` equal\n`N v` structurally and refuses a mismatch by name; the derivatives stay what every\nevaluator reads. Omitted by every package without one, whose canonical form and\nsemantic hash are unchanged.",

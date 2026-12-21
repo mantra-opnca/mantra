@@ -620,6 +620,11 @@
       "additionalProperties": false,
       "description": "Relative and absolute error tolerances of the `generic_ode` integrator. `rtol` and `atol` are\nshared by every solve order (value, first, second and higher); the second- and higher-order\nsolves additionally carry derivative slots (gradient and Hessian pieces of each compartment),\nwhose absolute tolerance is `deriv_atol_factor * atol` (issue #256, gate C) while their value\nslots keep `atol` and `rtol` is untouched. The default, `rtol = 1e-8` and `atol = 1e-10`, is the\nmid-range of the sweep in `validation/solver-spike/README.md`.\n\n`deriv_atol_factor` is relative to `atol`, so tightening or loosening `atol` moves the derivative\nslots with it and there is no absolute floor. `rtol` governs a derivative slot only where its\nmagnitude exceeds `deriv_atol_factor * atol / rtol` (about 1 at the defaults); below that the\nabsolute term decides. A factor of 1 reproduces every result computed before the factor existed,\nbit for bit.\n\nLoosening it is an explicit accuracy trade (`validation/generic_ode_speed/README.md` section 0\nmeasures the wall time and the shift in the optimum); it also moves the conditional-mode\nsearch's objective noise floor, which is derived from `rtol`. The adjoint-gradient primitive\n(`conditional_nll_adjoint_gradient`, issue #128) runs at its own tighter tolerances and ignores\nthis setting, as do the first-order directional solves (`solve_ode_*_directional`), which no default fit\nor uncertainty run reaches (zero solves in the benchmark fits, README section 5.12).",
       "properties": {
+        "algebraic_pivot_floor": {
+          "description": "The floor on a constraint Jacobian's relative pivot (issue #22, `algebraic.rs`): where an\nalgebraic variables' root has a pivot of `g_z`, relative to its row of `[g_x g_z]`, below\nit, the solve is refused by name, since the implicit derivatives there lose their digits\nwithout any error. Default [`algebraic::DEFAULT_ALGEBRAIC_PIVOT_FLOOR`] (`1e-6`); omitted\nfrom a serialized policy at its default. Read by plans with algebraic variables alone.",
+          "format": "double",
+          "type": "number"
+        },
         "atol": {
           "default": 1e-10,
           "format": "double",
@@ -719,6 +724,21 @@
         {
           "const": "factored",
           "description": "The kernel carries its individual values as coordinates of their own, the records are\nscored over them and the residual parameters, and the sum is taken into the joint\ncoordinate once per subject by Faà di Bruno's formula (`mantra_engine::factored_joint`).\nExact, but not the direct pass's bits: it agrees with it to rounding, held by a declared\ntolerance in `docs/execution-contract.md`. Opt-in, named in the result of a fit run under\nit, and refused by name for a plan whose records read the parameters other than through\nthe kernel's individual values.",
+          "type": "string"
+        }
+      ]
+    },
+    "KalmanInformationRoute": {
+      "description": "How the expected information of the Kalman innovation law is computed (issue #22). Both are\nexact and compute the same matrix, the Fisher information of one Gaussian law of the records,\nso the choice is runtime policy, like a gradient backend; tests hold the two to each other.",
+      "oneOf": [
+        {
+          "const": "sensitivity_filter",
+          "description": "The sensitivity filter: the innovations' derivatives carried as random states beside the\nfilter, their mean and covariance propagated exactly; `O(records)` per subject. Default.",
+          "type": "string"
+        },
+        {
+          "const": "joint_covariance",
+          "description": "The joint covariance of the records and its derivatives, `J' S^-1 J + 1/2 tr(S^-1 dS S^-1\ndS)`; `O(records^3)` per subject. Declared.",
           "type": "string"
         }
       ]
@@ -1119,6 +1139,21 @@
           "$ref": "#/$defs/RtrCurvature",
           "description": "The curvature `rtr` builds its trust-region model from (issue #256). See [`RtrCurvature`]."
         },
+        "sde_grid": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SdeGrid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Euler-Maruyama grid for simulating a plan with process noise (issue #22,\n[`process_noise::SdeGrid`]). Read only by that simulator, which refuses a policy without\none rather than choose a step; absent otherwise, and a policy that declares none\nserializes as before."
+        },
+        "sde_information_route": {
+          "$ref": "#/$defs/KalmanInformationRoute",
+          "description": "How the exact expected information of the Kalman innovation law (issue #22) is computed:\nthe sensitivity filter (default) or the declared joint covariance. The same matrix either\nway; read only for a plan with process noise."
+        },
         "unidentifiable_eta_policy": {
           "$ref": "#/$defs/UnidentifiableEtaPolicy",
           "default": "ignore"
@@ -1184,6 +1219,26 @@
       "required": [
         "repeat",
         "threads"
+      ],
+      "type": "object"
+    },
+    "SdeGrid": {
+      "additionalProperties": false,
+      "description": "The runtime policy's grid for simulating a plan with process noise (issue #22): the base step\n`h` (the cells of each driver's Brownian tree) and the refinement `L`, so Euler-Maruyama steps\n`h / 2^L`. Runtime policy, never part of a package: declared by the caller, never chosen from a\nfailure, and recorded with every run. Refining `L` under the same `h` reuses the same Brownian\npaths, so a convergence study compares one path at several steps.",
+      "properties": {
+        "refinement": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "step": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "step"
       ],
       "type": "object"
     },
