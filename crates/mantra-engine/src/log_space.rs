@@ -16,20 +16,37 @@
 //! before, bit for bit; the rerun runs only where the pass returned an error and one of its records
 //! read by a logarithm has a zero or subnormal prediction.
 //!
-//! **What takes it.** The value pass of the observation term ([`crate::observation_nll_at_eta`],
-//! which the conditional sampler, the importance-sampling evaluation and importance-sampling EM's
-//! E-step read) and the joint second-order pass ([`crate::observation_nll_joint_gradient_hessian`]
-//! and [`crate::conditional_nll_joint_gradient_hessian`], which the M-step over draws, the Louis
-//! information and the lane passes' per-subject fallback read), for a `one_compartment_linear` or
-//! an analytical `mammillary_linear` kernel, on a plan with no residual-effect binding,
-//! hidden-Markov endpoint or likelihood that reads the state; and, since #357's second slice, the
-//! eta-only second-order pass ([`crate::observation_nll_gradient_hessian_internal`], the
-//! conditional-mode search); and, since its third, the joint pass through third and fourth order
-//! ([`crate::conditional_nll_joint_higher_order_derivatives`] and its third-order sibling: the
-//! Laplace log-determinant's `theta`-sensitivity and the two-stage stage's spread term). Every
-//! other kernel (transit absorption, Michaelis-Menten, zero-order elimination, the
-//! matrix-exponential backends, `generic_ode`), every structured loop and the factored joint pass
-//! refuse the record exactly as before.
+//! **What takes it.** Every pass that scores a record read by a logarithm, on the
+//! `one_compartment_linear`, analytical `mammillary_linear`, `one_compartment_michaelis_menten`,
+//! `one_compartment_zero_order_elimination` and `transit_absorption_linear` kernels, on a plan with
+//! no residual-effect binding, lumped occasion effect, random effect held at zero, hidden-Markov
+//! endpoint or likelihood that reads the state:
+//!
+//! - the value pass ([`crate::observation_nll_at_eta`]) and the joint second-order pass
+//!   ([`crate::observation_nll_joint_gradient_hessian`]) (slice 1); the eta-only second-order pass
+//!   of the conditional-mode search (slice 2); the joint pass through third and fourth order
+//!   (slice 3);
+//! - the first-order pass ([`crate::observation_nll_joint_gradient`], [`first_order_rerun`]): the
+//!   joint second-order rerun's value and gradient, the same derivative in the same coordinate;
+//! - the factored joint pass (issue #434, [`factored_rerun`]);
+//! - the lane passes: a lane whose scoring fails so is the per-subject function's, which reruns
+//!   it, and every other lane is its own bits;
+//! - the structured loops ([`structured_rerun`]): the occasion pass (mode search and joint term),
+//!   the group and group-chain passes (value and joint term) and the group-occasion pass, each
+//!   run again over the log-space carrier at the full derivative scope.
+//!
+//! On the log-space carrier the Michaelis-Menten step reads an amount's own sign
+//! (`DualNumber::value_for_sign`), not its value rounded to `f64`, and transit absorption keeps
+//! every dose (`DualNumber::holds_an_unbounded_exponent`): what a dose has left against `f64`'s
+//! range is not small against an amount below it.
+//!
+//! **What stays refused, naming this issue.** The matrix exponential (a `matrix_exponential`
+//! component, a `mammillary_linear` past three peripherals) underflows inside its scaling and
+//! squaring, which has no exact form in binary units; an integrated `generic_ode`'s amount below
+//! the solver's absolute tolerance is the solver's noise, not a number with a logarithm. The
+//! occasion pass through third and fourth order seeds its latent jets on the plain carrier only.
+//! Each refuses such a record in the variant it failed with, its message naming the issue, the
+//! record and what the rerun does not cover ([`applies`], [`refused_on_a_pass_not_built`]).
 
 use mantra_data::SubjectEvents;
 use mantra_model::scaled::Scaled;
@@ -86,28 +103,129 @@ pub(crate) fn has_underflowed<'a>(
     underflowed(model, predictions).next().is_some()
 }
 
+/// Why the log-space rerun does not take `model`, or `None` where it does: a kernel whose pass
+/// has no form in binary units, or something on the plan the rerun's scoring does not compose.
+///
+/// - The matrix exponential (a `matrix_exponential` component, a `mammillary_linear` past three
+///   peripherals, an affine `generic_ode`) underflows inside its scaling and squaring, where a
+///   scaled matrix would need a shift whose exponential a general generator has no exact form
+///   for.
+/// - An integrated `generic_ode`'s amount below the solver's absolute tolerance is the solver's
+///   noise, not a number with a logarithm.
+fn not_covered(model: &ExecutableModelPlan) -> Option<&'static str> {
+    let kernel = match &model.kernel {
+        CompiledComponent::OneCompartmentLinear(_)
+        | CompiledComponent::OneCompartmentMichaelisMenten(_)
+        | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+        | CompiledComponent::TransitAbsorptionLinear(_) => None,
+        CompiledComponent::MammillaryLinear(kernel) => {
+            (kernel.backend != CompiledMammillaryBackend::AnalyticalSpectral).then_some(
+                "the matrix-exponential backend a mammillary_linear component compiles to past \
+                 three peripherals (it underflows inside its scaling and squaring, which has no \
+                 exact form in binary units)",
+            )
+        }
+        CompiledComponent::MatrixExponential(_) => Some(
+            "a matrix_exponential component (it underflows inside its scaling and squaring, which \
+             has no exact form in binary units)",
+        ),
+        CompiledComponent::GenericOde(_) => Some(
+            "a generic_ode component (an amount below the integrator's absolute tolerance is the \
+             solver's noise, not a number with a logarithm, and the matrix exponential that \
+             solves an affine one has no exact form in binary units)",
+        ),
+    };
+    if kernel.is_some() {
+        return kernel;
+    }
+    if !model.residual_effect_bindings.is_empty() {
+        Some("a plan with a residual-effect binding")
+    } else if !model.iov_lumped.is_empty() {
+        Some("a plan with lumped occasion effects")
+    } else if !model.held_zero_omega_indices().is_empty() {
+        Some("a plan with a random effect held at zero")
+    } else if (0..model.endpoint_count())
+        .any(|endpoint| hidden_markov::is_hidden_markov(model.endpoint_residual(endpoint)))
+    {
+        Some("a plan with a hidden-Markov endpoint")
+    } else if model
+        .endpoints
+        .iter()
+        .any(|endpoint| !endpoint.state_reads.is_empty())
+    {
+        Some("a plan whose likelihood reads the state")
+    } else {
+        None
+    }
+}
+
 /// Whether the log-space rerun covers `model`: the kernel, and nothing the observation term's
 /// rerun does not score.
 fn covers(model: &ExecutableModelPlan) -> bool {
-    let kernel = match &model.kernel {
-        CompiledComponent::OneCompartmentLinear(_) => true,
-        CompiledComponent::MammillaryLinear(kernel) => {
-            kernel.backend == CompiledMammillaryBackend::AnalyticalSpectral
-        }
-        CompiledComponent::GenericOde(_)
-        | CompiledComponent::OneCompartmentMichaelisMenten(_)
-        | CompiledComponent::OneCompartmentZeroOrderElimination(_)
-        | CompiledComponent::TransitAbsorptionLinear(_)
-        | CompiledComponent::MatrixExponential(_) => false,
+    not_covered(model).is_none()
+}
+
+/// Whether a pass that failed with `error` is taken again over the log-space carrier: `Ok` where
+/// one of `predictions` (the pass's, or the value pass's) is a scored record read by a logarithm
+/// whose prediction is zero or subnormal and the rerun covers `model`. Otherwise `error`, and,
+/// where such a record is there and the rerun does not cover the plan, `error` naming this issue,
+/// the record and what the rerun does not cover, in its own variant (so that a caller counting a
+/// numerical failure still counts it).
+pub(crate) fn applies<'a>(
+    model: &'a ExecutableModelPlan,
+    predictions: impl IntoIterator<Item = &'a Prediction>,
+    error: MantraError,
+) -> std::result::Result<(), MantraError> {
+    let Some(record) = underflowed(model, predictions).next() else {
+        return Err(error);
     };
-    kernel
-        && model.residual_effect_bindings.is_empty()
-        && model.iov_lumped.is_empty()
-        && model.held_zero_omega_indices().is_empty()
-        && (0..model.endpoint_count()).all(|endpoint| {
-            !hidden_markov::is_hidden_markov(model.endpoint_residual(endpoint))
-                && model.endpoints[endpoint].state_reads.is_empty()
-        })
+    match not_covered(model) {
+        None => Ok(()),
+        Some(reason) => Err(refused_by_name(record, reason, error)),
+    }
+}
+
+/// `error`, naming issue #357, `record` and `reason`, in its own variant.
+pub(crate) fn refused_by_name(
+    record: &Prediction,
+    reason: &str,
+    error: MantraError,
+) -> MantraError {
+    let note = |message: String| {
+        format!(
+            "{message} (subject {}'s prediction at source row {} is {:e}, zero or below f64's \
+             normal range, where its likelihood reads the prediction's logarithm; issue #357's \
+             log-space rerun, which takes such a record again with its binary exponent \
+             unbounded, does not cover {reason})",
+            record.subject.0, record.source_row, record.prediction
+        )
+    };
+    match error {
+        MantraError::Numerical(message) => MantraError::Numerical(note(message)),
+        MantraError::Validation(message) => MantraError::Validation(note(message)),
+        MantraError::Unsupported(message) => MantraError::Unsupported(note(message)),
+        other => other,
+    }
+}
+
+/// The value pass's predictions of `subject` at `eta`, for a pass that failed with a numerical
+/// `error` to be asked whether the rerun takes it ([`applies`]); `error` itself for any other
+/// failure, or where the value pass fails too. The value pass is run only where the rerun covers
+/// the plan or the refusal would name it: a numerical failure.
+fn value_predictions(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+    error: MantraError,
+) -> std::result::Result<(Vec<Prediction>, MantraError), MantraError> {
+    if !covers(model) && !matches!(error, MantraError::Numerical(_)) {
+        return Err(error);
+    }
+    match crate::simulate_subject_predictions(model, subject, eta, generic_ode_solver) {
+        Ok(predictions) => Ok((predictions, error)),
+        Err(_) => Err(error),
+    }
 }
 
 /// The subject's joint second-order pass over the log-space carrier: each prediction with its
@@ -232,9 +350,7 @@ pub(crate) fn observation_nll_rerun(
     generic_ode_solver: GenericOdeSolverPolicy,
     error: MantraError,
 ) -> Result<f64> {
-    if underflowed(model, predictions).next().is_none() || !covers(model) {
-        return Err(error);
-    }
+    applies(model, predictions, error)?;
     // The subject's declared covariates bound as the value pass binds them.
     let bound = crate::covariates::bind_subject_covariates(model, subject)?;
     let model = bound.as_ref().unwrap_or(model);
@@ -277,17 +393,8 @@ pub(crate) fn mode_rerun(
     generic_ode_solver: GenericOdeSolverPolicy,
     error: MantraError,
 ) -> Result<crate::SubjectModeCarrier> {
-    if !covers(model) {
-        return Err(error);
-    }
-    let Ok(predictions) =
-        crate::simulate_subject_predictions(model, subject, eta, generic_ode_solver)
-    else {
-        return Err(error);
-    };
-    if underflowed(model, &predictions).next().is_none() {
-        return Err(error);
-    }
+    let (predictions, error) = value_predictions(model, subject, eta, generic_ode_solver, error)?;
+    applies(model, &predictions, error)?;
     let bound = crate::covariates::bind_subject_covariates(model, subject)?;
     let model = bound.as_ref().unwrap_or(model);
     let rows = joint_rows(
@@ -351,13 +458,7 @@ pub(crate) fn joint_rerun<R>(
     error: MantraError,
     compose: impl FnOnce(&[PredictionJointSecondOrderSensitivity]) -> Result<R>,
 ) -> Result<R> {
-    if underflowed(model, sensitivities.iter().map(|s| &s.prediction))
-        .next()
-        .is_none()
-        || !covers(model)
-    {
-        return Err(error);
-    }
+    applies(model, sensitivities.iter().map(|s| &s.prediction), error)?;
     let rows = joint_rows(
         structural,
         subject,
@@ -390,44 +491,52 @@ pub(crate) fn higher_order_rerun(
     generic_ode_solver: GenericOdeSolverPolicy,
     error: MantraError,
 ) -> Result<HigherOrderDual> {
-    if !covers(model) {
-        return Err(error);
-    }
-    let Ok(predictions) =
-        crate::simulate_subject_predictions(model, subject, eta, generic_ode_solver)
-    else {
-        return Err(error);
-    };
-    if underflowed(model, &predictions).next().is_none() {
-        return Err(error);
-    }
+    let (predictions, error) = value_predictions(model, subject, eta, generic_ode_solver, error)?;
+    applies(model, &predictions, error)?;
     let structural = joint.structural_model();
     let lift = |value: HigherOrderDual| Scaled::from_plain(value);
+    // A third-order pass's rows truncated, as each kernel's plain pass truncates them, but for
+    // the one-compartment pass, which truncates its seeds.
+    let truncated = |rows: Vec<(Prediction, Scaled<HigherOrderDual>)>| {
+        rows.into_iter()
+            .map(|(prediction, dual)| {
+                let dual = if max_order == 3 {
+                    Scaled::new(
+                        dual.exponent(),
+                        dual.unit().clone().truncate_to_third_order(),
+                    )
+                } else {
+                    dual
+                };
+                (prediction, dual)
+            })
+            .collect::<Vec<_>>()
+    };
     let rows: Vec<(Prediction, Scaled<HigherOrderDual>)> = match &structural.kernel {
         CompiledComponent::OneCompartmentLinear(_) => crate::one_compartment_joint_through_order(
             structural, subject, eta, max_order, policy, None, lift,
         )?,
-        CompiledComponent::MammillaryLinear(_) => crate::mammillary_joint_through_order(
+        CompiledComponent::MammillaryLinear(_) => truncated(crate::mammillary_joint_through_order(
             structural, subject, eta, max_order, policy, None, lift,
-        )?
-        .into_iter()
-        .map(|(prediction, dual)| {
-            let dual = if max_order == 3 {
-                Scaled::new(
-                    dual.exponent(),
-                    dual.unit().clone().truncate_to_third_order(),
-                )
-            } else {
-                dual
-            };
-            (prediction, dual)
-        })
-        .collect(),
-        CompiledComponent::GenericOde(_)
-        | CompiledComponent::OneCompartmentMichaelisMenten(_)
-        | CompiledComponent::OneCompartmentZeroOrderElimination(_)
-        | CompiledComponent::TransitAbsorptionLinear(_)
-        | CompiledComponent::MatrixExponential(_) => return Err(error),
+        )?),
+        CompiledComponent::OneCompartmentMichaelisMenten(_) => {
+            truncated(crate::michaelis_menten_joint_through_order(
+                structural, subject, eta, max_order, policy, None, lift,
+            )?)
+        }
+        CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+            truncated(crate::zero_order_elimination_joint_through_order(
+                structural, subject, eta, max_order, policy, None, lift,
+            )?)
+        }
+        CompiledComponent::TransitAbsorptionLinear(_) => {
+            truncated(crate::transit_absorption_joint_through_order(
+                structural, subject, eta, max_order, policy, None, lift,
+            )?)
+        }
+        CompiledComponent::GenericOde(_) | CompiledComponent::MatrixExponential(_) => {
+            unreachable!("`applies` refuses a kernel the rerun does not cover")
+        }
     };
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_count();
@@ -473,4 +582,278 @@ pub(crate) fn higher_order_rerun(
         total = total.add_owned(&local.to_plain());
     }
     Ok(total)
+}
+
+/// The first-order pass's rerun ([`crate::observation_nll_joint_gradient`], the posterior
+/// sampler's and the quadrature objective's gradient): the observation term of `subject` at
+/// `eta` and its gradient over `[fixed_log; residual_log; eta]`, where the plain pass, whose rows
+/// hold `predictions`, failed with `error`. It is the joint second-order rerun's value and
+/// gradient ([`joint_rerun`], scored by [`crate::SecondOrderJoint`] in each prediction's binary
+/// units): the first-order pass is that pass's first-order sibling, the same derivative in the
+/// same coordinate, and its Hessian is left unread. `error` itself where the rerun does not
+/// apply.
+pub(crate) fn first_order_rerun<'a>(
+    model: &'a ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    predictions: impl IntoIterator<Item = &'a Prediction>,
+    generic_ode_solver: GenericOdeSolverPolicy,
+    error: MantraError,
+) -> Result<(f64, Vec<f64>)> {
+    applies(model, predictions, error)?;
+    let joint = crate::SecondOrderJoint::new(model)?;
+    let rows = joint_rows(
+        joint.structural_model(),
+        subject,
+        eta,
+        SecondOrderSeeding::Joint,
+        generic_ode_solver,
+    )?;
+    let (nll, gradient, _) = joint.compose_observation_term(eta, &rows)?;
+    Ok((nll, gradient))
+}
+
+/// The factored joint pass's rerun (issue #434's declared realization,
+/// [`crate::factored_joint`]): the subject's records summed over `u = [v; s]` at `point` (the
+/// kernel's `m` individual values, then the residual parameters), as a dense carrier of `u`
+/// through `max_order`, its kernel pass run over `Scaled<HigherOrderDual>` and each record scored
+/// over that carrier by [`crate::record_nll_dual`], where the plain pass failed with `error`.
+/// Each record's term is a normal number and is added to the plain total, which the factored
+/// pass composes into the joint coordinate as it composes its own. The carriers are the dynamic
+/// ones the plain pass takes past its fixed widths, so the derivatives are the plain pass's to
+/// rounding. `error` itself where the rerun does not apply; where the plan is not covered,
+/// `plain_predictions` (the plain kernel pass again) names the record in the refusal.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn factored_rerun(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    point: &[f64],
+    m: usize,
+    max_order: u8,
+    local: mantra_model::GradingPolicy,
+    plain_predictions: impl FnOnce() -> Result<Vec<Prediction>>,
+    error: MantraError,
+) -> Result<HigherOrderDual> {
+    if !matches!(error, MantraError::Numerical(_)) {
+        return Err(error);
+    }
+    if !covers(model) {
+        // The refusal names the record from the plain pass, which the rerun does not run.
+        let Ok(predictions) = plain_predictions() else {
+            return Err(error);
+        };
+        applies(model, &predictions, error)?;
+        unreachable!("`applies` refuses a plan the rerun does not cover");
+    }
+    let u = point.len();
+    let coordinate = |value: f64, dimension: usize, index: usize| {
+        HigherOrderDual::seeded_coordinate_through_order(
+            value,
+            dimension,
+            max_order,
+            0,
+            local,
+            index,
+            [1.0, 0.0, 0.0, 0.0],
+            None,
+        )
+    };
+    let seeds: Vec<Scaled<HigherOrderDual>> = (0..m)
+        .map(|a| Scaled::from_plain(coordinate(point[a], m, a)))
+        .collect();
+    let Ok(rows) = crate::factored_joint::kernel_pass(model, subject, seeds) else {
+        return Err(error);
+    };
+    applies(model, rows.iter().map(|(prediction, _)| prediction), error)?;
+    let sigma: Vec<Scaled<HigherOrderDual>> = (m..u)
+        .map(|a| Scaled::from_plain(coordinate(point[a], u, a)))
+        .collect();
+    let slots: Vec<usize> = (0..m).collect();
+    let mut total = HigherOrderDual::dimension_zeros_graded(
+        u,
+        max_order,
+        local.tensor3_grading(0),
+        local.tensor4_grading(0),
+    );
+    for (prediction, dual) in &rows {
+        let endpoint = &model.endpoints[prediction.endpoint];
+        let pred = Scaled::new(dual.exponent(), dual.unit().embed(&slots, u, 0));
+        if let Some(term) = crate::record_nll_dual(
+            prediction,
+            &endpoint.residual,
+            &pred,
+            &sigma[endpoint.residual_range.clone()],
+        )? {
+            total = total.add_owned(&term.to_plain());
+        }
+    }
+    Ok(total)
+}
+
+/// The rerun of a structured loop (the occasion, group, group-chain and group-occasion passes):
+/// where a pass failed with `error`, `rerun` (the same pass over the log-space carrier, scored in
+/// each prediction's binary units) if one of the value pass's `predictions` is a record read by a
+/// logarithm below `f64`'s range and the rerun covers the plan; otherwise `error`, naming this
+/// issue where such a record is there. The value pass is run only to decide this, after the
+/// plain pass failed.
+pub(crate) fn structured_rerun<T>(
+    model: &ExecutableModelPlan,
+    predictions: impl FnOnce() -> Result<Vec<Prediction>>,
+    error: MantraError,
+    rerun: impl FnOnce() -> Result<T>,
+) -> Result<T> {
+    if !covers(model) && !matches!(error, MantraError::Numerical(_)) {
+        return Err(error);
+    }
+    let Ok(predictions) = predictions() else {
+        return Err(error);
+    };
+    applies(model, &predictions, error)?;
+    rerun()
+}
+
+/// `error` from a pass the rerun is not built for, naming this issue, the record and `pass`
+/// where one of the value pass's `predictions` is a record read by a logarithm below `f64`'s
+/// range; `error` itself otherwise. The value pass is run only after the pass failed.
+pub(crate) fn refused_on_a_pass_not_built(
+    model: &ExecutableModelPlan,
+    predictions: impl FnOnce() -> Result<Vec<Prediction>>,
+    pass: &str,
+    error: MantraError,
+) -> MantraError {
+    let Ok(predictions) = predictions() else {
+        return error;
+    };
+    let reason = not_covered(model).unwrap_or(pass);
+    let record = underflowed(model, &predictions).next().cloned();
+    match record {
+        Some(record) => refused_by_name(&record, reason, error),
+        None => error,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_data::{compile_event_document, load_event_document};
+    use mantra_types::math::{exp, ln};
+    use serde_json::json;
+
+    /// The occasion mode search's pass (latent coordinates only, no prior) at a record near
+    /// `1e-400`: `CL_i = CL exp(eta + kappa)`, doses at 0 and 12 h opening occasions 0 and 1, one
+    /// Poisson count at 20 h. Below the range the term is `-y L + ln y!` with
+    /// `L = ln(D / V) + ln(1 + exp(-12 k_0)) - 8 k_1`, `k_o = CL exp(eta + kappa_o) / V`.
+    #[test]
+    fn the_occasion_mode_pass_scores_a_prediction_below_the_range() {
+        let package = json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "issue-357-occasion-mode",
+                "parameters": [
+                    {"id": "CL", "value": 2.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                    {"id": "V", "value": 10.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"}
+                ],
+                "random_effects": [
+                    {"id": "IIV", "effects": ["ETA"], "covariance": [[0.04]]},
+                    {"id": "IOV", "effects": ["KAPPA"], "covariance": [[0.04]], "level": {"occasion": {
+                        "trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
+                        "before_first_boundary": "own_occasion"}}}
+                ],
+                "individual_parameters": [
+                    {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                        {"op": "fixed", "id": "CL"}, {"op": "exp", "arg": {"op": "add", "args": [
+                            {"op": "random_effect", "id": "ETA"}, {"op": "random_effect", "id": "KAPPA"}]}}]}},
+                    {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+                ],
+                "components": [{"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus",
+                    "clearance": "CL_i", "volume": "V_i"}],
+                "endpoints": [{"id": "DV", "component": "PK", "prediction": "central_concentration",
+                    "likelihood": {"kind": "poisson"}}]
+            },
+            "data_bindings": [], "capability_requirements": [], "extensions": {}
+        });
+        let plan = mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let document = json!({
+            "schema_version": "mantra.events/v1alpha5",
+            "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+            "records": [
+                {"subject": "s", "time": 0.0, "order": 0, "source_row": 0, "kind": "dose", "administration": "iv", "amount": 50.0},
+                {"subject": "s", "time": 12.0, "order": 0, "source_row": 1, "kind": "dose", "administration": "iv", "amount": 50.0},
+                {"subject": "s", "time": 20.0, "order": 0, "source_row": 2, "kind": "observation", "value": 2.0}
+            ]
+        });
+        let events = load_event_document(&serde_json::to_vec(&document).unwrap()).unwrap();
+        let subject = compile_event_document(&events.document)
+            .unwrap()
+            .subjects
+            .remove(0);
+        let rule = plan
+            .occasion_block
+            .as_ref()
+            .unwrap()
+            .observed_rule("test")
+            .unwrap();
+        let schedule = crate::occasions::build_subject_schedule(rule, &subject).unwrap();
+        let k1 = 921.0 / 8.0;
+        let latent = [0.1, -0.3, ln(k1 * 10.0 / 2.0) - 0.1];
+        let solver = GenericOdeSolverPolicy::default();
+        let carrier =
+            crate::occasion_execution::occasion_aware_observation_gradient_hessian_and_period(
+                &plan, &subject, &schedule, None, &latent, solver,
+            )
+            .unwrap();
+        assert_eq!(carrier.predictions[0].prediction, 0.0);
+        let term = |l: &[f64]| {
+            let k0 = 2.0 * exp(l[0] + l[1]) / 10.0;
+            let k1 = 2.0 * exp(l[0] + l[2]) / 10.0;
+            let log_rate = ln(5.0) + ln(1.0 + exp(-12.0 * k0)) - 8.0 * k1;
+            exp(log_rate) - 2.0 * log_rate + ln(2.0)
+        };
+        let close = |got: f64, want: f64, tolerance: f64, what: &str| {
+            assert!(
+                (got - want).abs() <= tolerance * want.abs().max(1.0),
+                "{what}: got {got}, closed form {want}"
+            );
+        };
+        close(carrier.conditional_nll, term(&latent), 1e-9, "value");
+        let (h1, h2) = (1e-5, 1e-3);
+        for a in 0..3 {
+            let shifted = |by: f64| {
+                let mut l = latent;
+                l[a] += by;
+                term(&l)
+            };
+            let d1 = (shifted(h1) - shifted(-h1)) / (2.0 * h1);
+            close(carrier.gradient[a], d1, 1e-7, "gradient");
+            let d2 = (shifted(h2) - 2.0 * term(&latent) + shifted(-h2)) / (h2 * h2);
+            close(carrier.hessian[a][a], d2, 1e-5, "hessian");
+        }
+        // The joint term's latent block is the same derivative.
+        let (_, gradient, hessian) =
+            crate::occasion_execution::occasion_aware_joint_observation_term_and_period(
+                &plan, &subject, &schedule, None, &latent, solver,
+            )
+            .unwrap();
+        let start = gradient.len() - 3;
+        for a in 0..3 {
+            close(
+                gradient[start + a],
+                carrier.gradient[a],
+                1e-12,
+                "joint gradient",
+            );
+            for b in 0..3 {
+                close(
+                    hessian[start + a][start + b],
+                    carrier.hessian[a][b],
+                    1e-11,
+                    "joint hessian",
+                );
+            }
+        }
+    }
 }

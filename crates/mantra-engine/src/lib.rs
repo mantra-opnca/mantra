@@ -2741,6 +2741,170 @@ pub(crate) fn mammillary_joint_through_order<C: DualNumber>(
         None,
     )
 }
+/// The joint pass's declared initial amounts through `max_order`, each taken into the carrier
+/// `lift` takes seeded values into (issue #357), a third-order pass's truncated first, as each
+/// kernel's pass truncates them.
+#[allow(clippy::too_many_arguments)]
+fn joint_initial_through_order<C: DualNumber>(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    max_order: u8,
+    policy: GradingPolicy,
+    fixed_direction: Option<&[f64]>,
+    lift: impl Fn(HigherOrderDual) -> C + Copy,
+) -> Result<initial_state::InitialState<C>> {
+    Ok(
+        initial_state::joint_higher_order(model, subject, eta, max_order, policy, fixed_direction)?
+            .map(|amounts| {
+                amounts
+                    .into_iter()
+                    .map(|amount| {
+                        amount.map(|value| {
+                            lift(if max_order == 3 {
+                                value.truncate_to_third_order()
+                            } else {
+                                value
+                            })
+                        })
+                    })
+                    .collect()
+            }),
+    )
+}
+
+/// The `one_compartment_michaelis_menten` kernel's joint pass through `max_order` over the
+/// carrier `lift` takes its seeded values into, as [`one_compartment_joint_through_order`]: the
+/// plain carrier in production, the log-space one in issue #357's rerun. A third-order pass's
+/// rows are truncated by the caller.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn michaelis_menten_joint_through_order<C: DualNumber>(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    max_order: u8,
+    policy: GradingPolicy,
+    fixed_direction: Option<&[f64]>,
+    lift: impl Fn(HigherOrderDual) -> C + Copy,
+) -> Result<Vec<(Prediction, C)>> {
+    let seeding = mantra_model::JointJetSeeding {
+        policy,
+        fixed_direction,
+        max_order,
+    };
+    let values = model.joint_higher_order_michaelis_menten_values_seeded(eta, &seeding)?;
+    let (vmax, km, volume) = michaelis_menten::unpack(values.into_iter().map(lift).collect());
+    let initial = joint_initial_through_order(
+        model,
+        subject,
+        eta,
+        max_order,
+        policy,
+        fixed_direction,
+        lift,
+    )?;
+    michaelis_menten::simulate_subject_forward(
+        model,
+        subject,
+        vmax,
+        km,
+        volume,
+        &initial,
+        dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
+            .map(|context| context.lowered(lift))
+            .as_ref(),
+        None,
+    )
+}
+
+/// The `one_compartment_zero_order_elimination` kernel's joint pass through `max_order` over the
+/// carrier `lift` takes its seeded values into, as [`michaelis_menten_joint_through_order`].
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn zero_order_elimination_joint_through_order<C: DualNumber>(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    max_order: u8,
+    policy: GradingPolicy,
+    fixed_direction: Option<&[f64]>,
+    lift: impl Fn(HigherOrderDual) -> C + Copy,
+) -> Result<Vec<(Prediction, C)>> {
+    let seeding = mantra_model::JointJetSeeding {
+        policy,
+        fixed_direction,
+        max_order,
+    };
+    let values = model.joint_higher_order_zero_order_elimination_values_seeded(eta, &seeding)?;
+    let (k0, volume) = zero_order_elimination::unpack(values.into_iter().map(lift).collect());
+    let initial = joint_initial_through_order(
+        model,
+        subject,
+        eta,
+        max_order,
+        policy,
+        fixed_direction,
+        lift,
+    )?;
+    zero_order_elimination::simulate_subject_forward(
+        model,
+        subject,
+        k0,
+        volume,
+        &initial,
+        dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
+            .map(|context| context.lowered(lift))
+            .as_ref(),
+        None,
+    )
+}
+
+/// The `transit_absorption_linear` kernel's joint pass through `max_order` over the carrier
+/// `lift` takes its seeded values into, as [`michaelis_menten_joint_through_order`].
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn transit_absorption_joint_through_order<C: DualNumber>(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    max_order: u8,
+    policy: GradingPolicy,
+    fixed_direction: Option<&[f64]>,
+    lift: impl Fn(HigherOrderDual) -> C + Copy,
+) -> Result<Vec<(Prediction, C)>> {
+    let seeding = mantra_model::JointJetSeeding {
+        policy,
+        fixed_direction,
+        max_order,
+    };
+    let values = model.higher_order_dual_transit_absorption_values_seeded(eta, &seeding)?;
+    let initial = joint_initial_through_order(
+        model,
+        subject,
+        eta,
+        max_order,
+        policy,
+        fixed_direction,
+        lift,
+    )?;
+    transit_absorption::simulate_subject_forward(
+        model,
+        subject,
+        lift(values.central_clearance),
+        lift(values.central_volume),
+        values
+            .peripherals
+            .into_iter()
+            .map(|(clearance, volume)| (lift(clearance), lift(volume)))
+            .collect(),
+        lift(values.transit_rate),
+        lift(values.transit_shape),
+        values.bioavailability.map(lift),
+        &initial,
+        dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
+            .map(|context| context.lowered(lift))
+            .as_ref(),
+        None,
+    )
+}
 impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
     fn simulate_subject(
         &self,
@@ -2830,43 +2994,14 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         fixed_direction: Option<&[f64]>,
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
-        let seeding = mantra_model::JointJetSeeding {
-            policy,
-            fixed_direction,
-            max_order,
-        };
-        let values = model.joint_higher_order_michaelis_menten_values_seeded(eta, &seeding)?;
-        let (vmax, km, volume) = michaelis_menten::unpack(values);
-        let initial = {
-            let amounts = initial_state::joint_higher_order(
-                model,
-                subject,
-                eta,
-                max_order,
-                policy,
-                fixed_direction,
-            )?;
-            if max_order == 3 {
-                amounts.map(|amounts| {
-                    amounts
-                        .into_iter()
-                        .map(|amount| amount.map(|value| value.truncate_to_third_order()))
-                        .collect()
-                })
-            } else {
-                amounts
-            }
-        };
-        Ok(michaelis_menten::simulate_subject_forward(
+        Ok(michaelis_menten_joint_through_order(
             model,
             subject,
-            vmax,
-            km,
-            volume,
-            &initial,
-            dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
-                .as_ref(),
-            None,
+            eta,
+            max_order,
+            policy,
+            fixed_direction,
+            |value| value,
         )?
         .into_iter()
         .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
@@ -2979,43 +3114,14 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
         fixed_direction: Option<&[f64]>,
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
-        let seeding = mantra_model::JointJetSeeding {
-            policy,
-            fixed_direction,
-            max_order,
-        };
-        let values =
-            model.joint_higher_order_zero_order_elimination_values_seeded(eta, &seeding)?;
-        let (k0, volume) = zero_order_elimination::unpack(values);
-        let initial = {
-            let amounts = initial_state::joint_higher_order(
-                model,
-                subject,
-                eta,
-                max_order,
-                policy,
-                fixed_direction,
-            )?;
-            if max_order == 3 {
-                amounts.map(|amounts| {
-                    amounts
-                        .into_iter()
-                        .map(|amount| amount.map(|value| value.truncate_to_third_order()))
-                        .collect()
-                })
-            } else {
-                amounts
-            }
-        };
-        Ok(zero_order_elimination::simulate_subject_forward(
+        Ok(zero_order_elimination_joint_through_order(
             model,
             subject,
-            k0,
-            volume,
-            &initial,
-            dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
-                .as_ref(),
-            None,
+            eta,
+            max_order,
+            policy,
+            fixed_direction,
+            |value| value,
         )?
         .into_iter()
         .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
@@ -3137,45 +3243,14 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         fixed_direction: Option<&[f64]>,
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
-        let seeding = mantra_model::JointJetSeeding {
-            policy,
-            fixed_direction,
-            max_order,
-        };
-        let values = model.higher_order_dual_transit_absorption_values_seeded(eta, &seeding)?;
-        let initial = {
-            let amounts = initial_state::joint_higher_order(
-                model,
-                subject,
-                eta,
-                max_order,
-                policy,
-                fixed_direction,
-            )?;
-            if max_order == 3 {
-                amounts.map(|amounts| {
-                    amounts
-                        .into_iter()
-                        .map(|amount| amount.map(|value| value.truncate_to_third_order()))
-                        .collect()
-                })
-            } else {
-                amounts
-            }
-        };
-        Ok(transit_absorption::simulate_subject_forward(
+        Ok(transit_absorption_joint_through_order(
             model,
             subject,
-            values.central_clearance,
-            values.central_volume,
-            values.peripherals,
-            values.transit_rate,
-            values.transit_shape,
-            values.bioavailability,
-            &initial,
-            dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
-                .as_ref(),
-            None,
+            eta,
+            max_order,
+            policy,
+            fixed_direction,
+            |value| value,
         )?
         .into_iter()
         .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
@@ -5612,10 +5687,61 @@ pub fn conditional_nll_with_group(
     reject_occasion_level_random_effects(model, "conditional_nll_with_group")?;
     group_membership::require_single_group_tier(model, "conditional_nll_with_group")?;
     let predictions = simulate_subject_with_group(model, subject, eta, group, generic_ode_solver)?;
-    Ok(
-        observation_nll_for_plan_with_eta_and_group(&predictions, model, eta, group)?
-            + plan_eta_prior_nll(model, eta)?,
-    )
+    let observation = observation_nll_for_plan_with_eta_and_group(&predictions, model, eta, group)
+        .or_else(|error| {
+            // Issue #357: a prediction below `f64`'s range, read by a logarithm, is taken again
+            // over the log-space carrier: the joint pass's rerun, whose value is the term's.
+            log_space::structured_rerun(
+                model,
+                || Ok(predictions.clone()),
+                error,
+                || {
+                    observation_nll_with_group_joint_terms_over(
+                        model,
+                        subject,
+                        eta,
+                        group,
+                        generic_ode_solver,
+                        CarrierChoice::Scaled,
+                    )
+                    .map(|(nll, ..)| nll)
+                },
+            )
+        })?;
+    Ok(observation + plan_eta_prior_nll(model, eta)?)
+}
+
+/// [`record_nll_derivatives`] of a record whose pass may have run over the log-space carrier
+/// (issue #357): with `binary_units`, the record's derivatives in its prediction's unit, in which
+/// its sensitivities already are (scale one); without, [`record_nll_derivatives`] itself.
+pub(crate) fn record_nll_derivatives_in(
+    prediction: &Prediction,
+    residual: &ResidualError,
+    binary_units: Option<(i64, f64)>,
+) -> Result<Option<(f64, f64, f64, f64)>> {
+    match binary_units {
+        None => record_nll_derivatives(prediction, residual),
+        Some(units) => Ok(log_space::record_nll_joint_derivatives_in_binary_units(
+            prediction, residual, units,
+        )?
+        .map(|(nll, gradient, hessian, scale)| (nll, gradient[0], hessian[0][0], scale))),
+    }
+}
+
+/// [`record_nll_joint_derivatives`] of a record whose pass may have run over the log-space
+/// carrier (issue #357), as [`record_nll_derivatives_in`].
+#[allow(clippy::type_complexity)]
+pub(crate) fn record_nll_joint_derivatives_in(
+    prediction: &Prediction,
+    residual: &ResidualError,
+    binary_units: Option<(i64, f64)>,
+) -> Result<Option<(f64, Vec<f64>, Vec<Vec<f64>>, f64)>> {
+    match binary_units {
+        None => record_nll_joint_derivatives(prediction, residual),
+        Some(units) => {
+            log_space::record_nll_joint_derivatives_in_binary_units(prediction, residual, units)
+        }
+    }
 }
 
 /// The power of two a record's derivatives in its prediction are held in (issue #356): a custom
@@ -6961,9 +7087,7 @@ pub fn observation_nll_joint_gradient(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>)> {
     let frame = FirstOrderFrame::new(model, eta.len())?;
-    let sensitivities =
-        joint_first_order_sensitivities(frame.kernel_model(), subject, eta, generic_ode_solver)?;
-    frame.score(eta, &sensitivities)
+    frame.pass_and_score(subject, eta, generic_ode_solver)
 }
 
 /// What [`observation_nll_joint_gradient`] holds around a subject's kernel pass: the plan's
@@ -7026,6 +7150,29 @@ impl<'a> FirstOrderFrame<'a> {
     /// coordinates (issue #97).
     pub(crate) fn kernel_model(&self) -> &ExecutableModelPlan {
         self.shadow.as_ref().map_or(self.model, |s| &s.plan)
+    }
+
+    /// The kernel pass of `subject` at `eta` and its [`Self::score`]; a pass that fails at a
+    /// prediction below `f64`'s range read by a logarithm is taken again in log space (issue
+    /// #357, [`log_space::first_order_rerun`]).
+    pub(crate) fn pass_and_score(
+        &self,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<(f64, Vec<f64>)> {
+        let sensitivities =
+            joint_first_order_sensitivities(self.kernel_model(), subject, eta, generic_ode_solver)?;
+        self.score(eta, &sensitivities).or_else(|error| {
+            log_space::first_order_rerun(
+                self.model,
+                subject,
+                eta,
+                sensitivities.iter().map(|row| &row.prediction),
+                generic_ode_solver,
+                error,
+            )
+        })
     }
 
     /// The observation term and its joint gradient from the kernel pass's rows.
@@ -7358,6 +7505,43 @@ pub(crate) fn observation_nll_with_group_joint_terms(
     Vec<Vec<f64>>,
     objective_decomposition::EndpointTerms,
 )> {
+    let over = |carrier| {
+        observation_nll_with_group_joint_terms_over(
+            model,
+            subject,
+            eta,
+            group,
+            generic_ode_solver,
+            carrier,
+        )
+    };
+    // Issue #357: a prediction below `f64`'s range, read by a logarithm, is taken again over the
+    // log-space carrier.
+    over(CarrierChoice::ByWidth).or_else(|error| {
+        log_space::structured_rerun(
+            model,
+            || simulate_subject_with_group(model, subject, eta, group, generic_ode_solver),
+            error,
+            || over(CarrierChoice::Scaled),
+        )
+    })
+}
+
+/// [`observation_nll_with_group_joint_terms`] over `carrier`.
+#[allow(clippy::needless_range_loop, clippy::type_complexity)]
+fn observation_nll_with_group_joint_terms_over(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    group: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+    carrier: CarrierChoice,
+) -> Result<(
+    f64,
+    Vec<f64>,
+    Vec<Vec<f64>>,
+    objective_decomposition::EndpointTerms,
+)> {
     reject_leaf_reads_without_derivative_support(
         model,
         "conditional_nll_with_group_joint_gradient_hessian",
@@ -7389,13 +7573,36 @@ group-aware yet"
     let g = group.len();
     let n = p + r + q + g;
     let chart = model.residual_chart_derivatives();
-    let sensitivities = simulate_subject_with_joint_second_order_sensitivities_with_group(
-        model,
-        subject,
-        eta,
-        group,
-        generic_ode_solver,
-    )?;
+    let sensitivities = match carrier {
+        CarrierChoice::Scaled => {
+            // The pass the plain one runs, over the log-space carrier (issue #357); its guards
+            // were passed by the plain pass.
+            let bound = covariates::bind_subject_covariates(model, subject)?;
+            let model = bound.as_ref().unwrap_or(model);
+            kernel_dispatch(&model.kernel)
+                .second_order_pass(
+                    model,
+                    subject,
+                    eta,
+                    SecondOrderSeeding::JointWithGroup(group),
+                    generic_ode_solver,
+                    None,
+                    carrier,
+                )?
+                .into_iter()
+                .map(PredictionJointSecondOrderSensitivity::from)
+                .collect()
+        }
+        CarrierChoice::ByWidth | CarrierChoice::Dynamic => {
+            simulate_subject_with_joint_second_order_sensitivities_with_group(
+                model,
+                subject,
+                eta,
+                group,
+                generic_ode_solver,
+            )?
+        }
+    };
     let mut observation_nll_val = 0.0;
     let mut endpoints = objective_decomposition::EndpointTerms::new(model.endpoints.len());
     let mut gradient = vec![0.0; n];
@@ -7479,7 +7686,11 @@ group-aware yet"
             continue;
         }
         let Some((record_nll, local_gradient, local_hessian, scale)) =
-            record_nll_joint_derivatives(&sensitivity.prediction, &residual)?
+            record_nll_joint_derivatives_in(
+                &sensitivity.prediction,
+                &residual,
+                sensitivity.binary_units,
+            )?
         else {
             continue;
         };

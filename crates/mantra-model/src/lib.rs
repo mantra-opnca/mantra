@@ -13687,6 +13687,23 @@ pub trait DualNumber: Clone {
         None
     }
 
+    /// A number with this value's sign, zero exactly where the number is zero: the value itself,
+    /// or, on a carrier that holds numbers below `f64`'s range in binary units
+    /// ([`scaled::Scaled`], issue #357), its unit's value, where the value rounded to `f64` may
+    /// read `0` of a positive number. A kernel that decides whether an amount is empty or
+    /// negative reads it, so that the decision is the number's own on either carrier.
+    fn value_for_sign(&self) -> f64 {
+        self.value()
+    }
+
+    /// Whether this carrier holds numbers past `f64`'s exponent range ([`scaled::Scaled`], issue
+    /// #357). A kernel that leaves out a term because it is small against `f64`'s range of the
+    /// amounts beside it (transit absorption's dose pruning) keeps the term on such a carrier,
+    /// where the amounts it is added to may themselves be below that range.
+    fn holds_an_unbounded_exponent(&self) -> bool {
+        false
+    }
+
     /// `self + z` for a `z` whose value and every derivative entry is `+0.0`: every entry `x`
     /// becomes `x + 0.0`, which is `x` unless `x` is `-0.0` and then `+0.0`. The default adds a
     /// zero constant; an override produces the same bits without building one.

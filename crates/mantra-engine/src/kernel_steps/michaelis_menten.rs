@@ -57,10 +57,13 @@ pub(crate) fn advance<T: JetAlgebra>(
 ) -> (T, MaskOf<T>) {
     let zero = T::Scalar::splat(0.0);
     let none = MaskOf::<T>::splat(false);
-    let empty = a0.value().equals(zero);
+    // The amount's own sign: on the log-space carrier (issue #357) an amount below `f64`'s range
+    // reads `0` as a value and is still an amount that decays.
+    let sign = a0.value_for_sign();
+    let empty = sign.equals(zero);
     let kept = elapsed
         .is_exactly_zero()
-        .or(a0.value().less_than(zero))
+        .or(sign.less_than(zero))
         .or(if carries_sensitivity { none } else { empty });
     if kept.all() {
         return (a0.clone(), none);

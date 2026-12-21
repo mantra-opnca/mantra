@@ -13945,6 +13945,9 @@ pub(crate) struct OccasionSecondOrderRecord {
     /// pre-phase-7 single entry). `None` for the full pass (already indexed globally) or wherever
     /// the model has no period block.
     pub live_period_groups: Vec<Option<usize>>,
+    /// `(exponent, unit value)` where the pass ran over the log-space carrier (issue #357): the
+    /// prediction is `2^exponent * unit` and `dual` is the unit's. `None` for every other pass.
+    pub binary_units: Option<(i64, f64)>,
 }
 
 impl OccasionSecondOrderRecord {
@@ -14996,6 +14999,7 @@ the full derivative scope (issue #197)"
                     dual,
                     live_groups,
                     live_period_groups,
+                    binary_units: None,
                 }
             })
             .collect(),

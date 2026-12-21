@@ -194,11 +194,27 @@ pub(crate) fn factors(
             .chain(&residuals)
             .map(|value| value.value)
             .collect();
-        if integrates(model, solver) {
-            outer_term_dynamic(model, subject, &point, m, max_order, local, Some(solver))
-        } else {
-            outer_term(model, subject, &point, m, max_order, local)
-        }
+        let integrator = integrates(model, solver).then_some(solver);
+        let outer = match integrator {
+            Some(solver) => {
+                outer_term_dynamic(model, subject, &point, m, max_order, local, Some(solver))
+            }
+            None => outer_term(model, subject, &point, m, max_order, local),
+        };
+        // Issue #357: a prediction below `f64`'s range, read by a logarithm, is taken again over
+        // the log-space carrier, or refused naming the issue where the rerun does not cover it.
+        outer.or_else(|error| {
+            crate::log_space::factored_rerun(
+                model,
+                subject,
+                &point,
+                m,
+                max_order,
+                local,
+                || kernel_predictions(model, subject, &point, m, max_order, local, integrator),
+                error,
+            )
+        })
     })?;
     let inner: Vec<HigherOrderDual> = values.into_iter().chain(residuals).collect();
     Ok((JointFactors { outer, inner }, shape))
@@ -420,6 +436,39 @@ fn outer_term_dynamic(
     Ok(total)
 }
 
+/// The predictions of the kernel pass at `point`'s individual values, on the dynamic carrier:
+/// what the log-space rerun's refusal names a record by where it does not cover the plan (issue
+/// #357).
+fn kernel_predictions(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    point: &[f64],
+    m: usize,
+    max_order: u8,
+    local: GradingPolicy,
+    integrator: Option<GenericOdeSolverPolicy>,
+) -> Result<Vec<Prediction>> {
+    let seeds: Vec<HigherOrderDual> = (0..m)
+        .map(|a| {
+            HigherOrderDual::seeded_coordinate_through_order(
+                point[a],
+                m,
+                max_order,
+                0,
+                local,
+                a,
+                [1.0, 0.0, 0.0, 0.0],
+                None,
+            )
+        })
+        .collect();
+    let rows = match integrator {
+        Some(solver) => integrated_rows(model, subject, seeds, solver)?,
+        None => kernel_pass(model, subject, seeds)?,
+    };
+    Ok(rows.into_iter().map(|(prediction, _)| prediction).collect())
+}
+
 /// The widest kernel the pass carries on a fixed-width jet ([`HigherOrderFixed`]); a kernel with
 /// more individual values runs on the dynamic carrier.
 const FIXED_WIDTH_LIMIT: usize = 8;
@@ -523,7 +572,7 @@ fn joint_values(
 /// from the parameters and no breakpoint (what [`refusal`] admits). A `generic_ode` runs its
 /// factored dynamics on the matrix exponential, under the subject's binding, from the leaves its
 /// individual values are.
-fn kernel_pass<T: DualNumber + 'static>(
+pub(crate) fn kernel_pass<T: DualNumber + 'static>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     mut values: Vec<T>,

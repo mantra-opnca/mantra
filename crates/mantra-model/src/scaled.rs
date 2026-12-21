@@ -368,6 +368,14 @@ impl<T: DualNumber> DualNumber for Scaled<T> {
     fn is_exact_zero(&self) -> bool {
         self.unit.is_exact_zero()
     }
+
+    fn value_for_sign(&self) -> f64 {
+        self.unit.value()
+    }
+
+    fn holds_an_unbounded_exponent(&self) -> bool {
+        true
+    }
 }
 
 #[cfg(test)]
@@ -406,6 +414,24 @@ mod tests {
         let plain = amount.to_plain();
         assert_eq!(plain.value, 0.0);
         assert!(plain.log().is_err());
+    }
+
+    /// An amount below the range reads `0` as a value but keeps its sign for a kernel's decisions,
+    /// and the carrier says it holds an unbounded exponent; the plain carrier's sign is its value.
+    #[test]
+    fn a_number_below_the_range_keeps_its_sign() {
+        let tiny = seeded(-921.0).exp();
+        assert_eq!(tiny.value(), 0.0);
+        assert!(tiny.value_for_sign() > 0.0);
+        assert!(tiny.scale(-1.0).value_for_sign() < 0.0);
+        assert_eq!(
+            Scaled::<SecondOrderDual>::constant(0.0, 1).value_for_sign(),
+            0.0
+        );
+        assert!(tiny.holds_an_unbounded_exponent());
+        let plain = SecondOrderDual::constant(-3.0, 1);
+        assert_eq!(plain.value_for_sign().to_bits(), plain.value().to_bits());
+        assert!(!plain.holds_an_unbounded_exponent());
     }
 
     /// A sum of two exponentials far apart keeps the larger and rounds the smaller away, as any
