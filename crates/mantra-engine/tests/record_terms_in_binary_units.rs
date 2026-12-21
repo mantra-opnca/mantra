@@ -686,7 +686,12 @@ fn the_analytical_mammillary_kernel_scores_a_prediction_below_the_range() {
         solver,
     )
     .unwrap();
-    close(dual.value, term, term.abs(), "mammillary fourth-order value");
+    close(
+        dual.value,
+        term,
+        term.abs(),
+        "mammillary fourth-order value",
+    );
     close(
         dual.d1[e],
         gradient[e],
@@ -714,4 +719,36 @@ fn the_analytical_mammillary_kernel_scores_a_prediction_below_the_range() {
         "mammillary third-order eta entry",
     );
     assert!(dual.d4[[e, e, e, e]].is_finite());
+    // The third-order pass takes the same rerun on the mammillary kernel, its rows truncated to
+    // third order, and agrees with the fourth-order pass through third order.
+    let third = mantra_engine::conditional_nll_joint_third_order_derivatives(
+        &plan,
+        subject,
+        &[eta],
+        GradingPolicy::Dense,
+        solver,
+    )
+    .unwrap();
+    close(
+        third.value,
+        dual.value,
+        dual.value.abs(),
+        "mammillary third-order value",
+    );
+    let n = dual.d1.len();
+    for i in 0..n {
+        close(third.d1[i], dual.d1[i], dual.d1[i].abs(), "mammillary d1");
+        for j in 0..n {
+            close(
+                third.d2[i][j],
+                dual.d2[i][j],
+                dual.d2[i][j].abs(),
+                "mammillary d2",
+            );
+            for k in 0..n {
+                let want = dual.d3[[i, j, k]];
+                close(third.d3[[i, j, k]], want, want.abs(), "mammillary d3");
+            }
+        }
+    }
 }

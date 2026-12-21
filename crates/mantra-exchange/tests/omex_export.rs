@@ -267,3 +267,246 @@ fn an_equilibrated_start_is_a_steady_state_and_its_time_course_is_named_unwritte
     assert!(exported.provenance.experiments[1].not_written[0]
         .contains("integration of declared length"));
 }
+
+/// A linear one-state `generic_ode`, `A' = -K A` from `A(0) = 10`, observed as its compartment.
+fn decay() -> ModelPackage {
+    let document = json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "capability_requirements": ["pk.generic_ode"],
+        "data_bindings": [],
+        "extensions": {},
+        "scientific_model": {
+            "id": "decay",
+            "parameters": [
+                {"id": "K", "role": "structural", "domain": "positive", "value": 0.5,
+                 "unit": {"symbol": "1/h"}},
+                {"id": "SD", "role": "residual", "domain": "positive", "value": 0.1,
+                 "unit": {"symbol": "nmol"}}
+            ],
+            "random_effects": [],
+            "individual_parameters": [],
+            "components": [{
+                "id": "DECAY", "kind": "generic_ode",
+                "compartments": ["A"],
+                "derivatives": [{"op": "negate", "arg": {"op": "multiply",
+                    "args": [{"op": "fixed", "id": "K"}, {"op": "state", "id": "A"}]}}],
+                "dosing": {"mode": "direct", "dose_compartment": "A"},
+                "state_units": {"A": {"symbol": "nmol"}},
+                "initial_state": {"A": {"source": "literal", "value": 10.0}}
+            }],
+            "endpoints": [{"id": "AMOUNT", "component": "DECAY",
+                           "prediction": {"compartment": {"id": "A"}},
+                           "likelihood": {"kind": "additive_normal", "sigma_add": "SD"},
+                           "unit": {"symbol": "nmol"}}]
+        }
+    });
+    load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap_or_else(|e| panic!("{e}"))
+        .package
+}
+
+/// A protocol of `decay`'s experiments, each `(id, times, interventions)`.
+fn decay_protocol(experiments: &[(&str, Vec<f64>, Value)]) -> QspProtocol {
+    let experiments: Vec<Value> = experiments
+        .iter()
+        .map(|(id, times, interventions)| {
+            let mut experiment = json!({
+                "id": id, "condition": "baseline", "split": "calibration",
+                "initial_state": {"policy": "declared"},
+                "outputs": [{"endpoint": "AMOUNT", "times": times}]
+            });
+            if !interventions.is_null() {
+                experiment["interventions"] = interventions.clone();
+            }
+            experiment
+        })
+        .collect();
+    serde_json::from_value(json!({
+        "schema_version": "mantra.qsp-protocol/v1alpha1",
+        "id": "decay",
+        "context_of_use": {"question": "How fast does A decay?", "intended_outputs": ["A"]},
+        "units": {"time": "h", "amount": "nmol", "concentration": "nmol/L"},
+        "conditions": [{"id": "baseline", "values": {}}],
+        "experiments": experiments
+    }))
+    .unwrap_or_else(|e| panic!("{e}"))
+}
+
+#[test]
+fn a_linear_model_is_named_by_the_generic_term_and_its_compartment_is_read_as_a_species() {
+    let package = decay();
+    let protocol = decay_protocol(&[("1st run", vec![1.0, 2.0, 4.0], Value::Null)]);
+    let exported = export_omex(&package, &protocol, &lossy()).unwrap();
+    // The proved matrix exponential is not an integrator: the generic ODE-solver term.
+    assert_eq!(exported.provenance.solver.backend, "matrix_exponential");
+    assert_eq!(exported.provenance.solver.kisao, "KISAO:0000694");
+    let members = members(&exported.archive);
+    let sedml = text(&members, "simulation.sedml");
+    // The experiment's SId: other characters `_`, and a leading `_` before a digit.
+    assert!(sedml.contains("<task id=\"e0__1st_run_task\""), "{sedml}");
+    // The endpoint reads the compartment's species.
+    assert!(
+        sedml.contains("sbml:listOfSpecies/sbml:species[@id='A']"),
+        "{sedml}"
+    );
+    let course = exported.provenance.experiments[0]
+        .time_course
+        .as_ref()
+        .unwrap();
+    assert_eq!(course.number_of_steps, 3);
+    assert_eq!(course.outputs[0].rows, [(1.0, 0), (2.0, 1), (4.0, 3)]);
+
+    // Every other value-only method by its KiSAO term, through the integrator.
+    for (method, term) in [
+        (GenericOdeSolverMethod::Tsit45, "KISAO:0000302"),
+        (GenericOdeSolverMethod::Vern7Jet, "KISAO:0000302"),
+        (GenericOdeSolverMethod::Esdirk34, "KISAO:0000064"),
+        (GenericOdeSolverMethod::Auto, "KISAO:0000694"),
+    ] {
+        let request = OmexExportRequest {
+            allow_lossy: true,
+            solver: GenericOdeSolverPolicy {
+                value_only: method,
+                backend: mantra_model::GenericOdeBackendChoice::Integrator,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let exported = export_omex(&package, &protocol, &request).unwrap();
+        assert_eq!(exported.provenance.solver.kisao, term, "{method:?}");
+        assert_eq!(exported.provenance.solver.backend, "integrator");
+    }
+}
+
+#[test]
+fn output_times_in_exponent_form_share_a_grid_and_a_grid_with_no_step_is_named_unwritten() {
+    let package = decay();
+    let protocol = decay_protocol(&[
+        ("far", vec![1e16, 2e16, 4e16], Value::Null),
+        ("tiny", vec![1e-7, 3e-7], Value::Null),
+        ("at-start", vec![0.0], Value::Null),
+        ("too-fine", vec![0.001, 0.002, 1000.0], Value::Null),
+        (
+            "reset",
+            vec![1.0, 2.0],
+            json!([{"time": 1.5, "action": {"kind": "reset"}}]),
+        ),
+    ]);
+    let refused = export_omex(&package, &protocol, &OmexExportRequest::default()).unwrap_err();
+    assert!(refused.contains("experiment at-start"), "{refused}");
+    let exported = export_omex(&package, &protocol, &lossy()).unwrap();
+    let experiment = |id: &str| {
+        exported
+            .provenance
+            .experiments
+            .iter()
+            .find(|e| e.experiment == id)
+            .unwrap()
+            .clone()
+    };
+    let far = experiment("far").time_course.unwrap();
+    assert_eq!(far.number_of_steps, 3);
+    assert_eq!(far.outputs[0].rows, [(1e16, 0), (2e16, 1), (4e16, 3)]);
+    // 1e-7 and 3e-7: one step of 2e-7 from the first output.
+    let tiny = experiment("tiny").time_course.unwrap();
+    assert_eq!(tiny.number_of_steps, 1);
+    assert_eq!(tiny.output_start_time, 1e-7);
+    assert!(experiment("at-start").not_written[0]
+        .contains("its time course is not written: every output time is the output start"));
+    assert!(experiment("too-fine").not_written[0]
+        .contains("share no uniform grid of at most 100000 steps"));
+    assert!(experiment("reset").not_written[0].contains("a reset at 1.5"));
+}
+
+#[test]
+fn a_covariate_sbml_cannot_hold_and_a_model_sbml_cannot_write_are_refused() {
+    // INHIB as a categorical covariate: the model reads it, and SBML holds numbers.
+    let (package, protocol) = ligand();
+    let mut categorical = serde_json::to_value(&protocol).unwrap();
+    for covariate in categorical["covariates"].as_array_mut().unwrap() {
+        if covariate["id"] == "INHIB" {
+            covariate["value"] = json!({"type": "categorical", "levels": ["off", "on"]});
+        }
+    }
+    for condition in categorical["conditions"].as_array_mut().unwrap() {
+        let on = condition["values"]["INHIB"] == json!(1.0);
+        condition["values"]["INHIB"] = json!(if on { "on" } else { "off" });
+    }
+    let categorical: QspProtocol = serde_json::from_value(categorical).unwrap();
+    let refused = export_omex(&package, &categorical, &lossy()).unwrap_err();
+    assert!(
+        refused.contains("reads the categorical covariate `INHIB`, and SBML holds numbers"),
+        "{refused}"
+    );
+
+    // A covariate the model does not read is left out of every model change.
+    let mut extra = serde_json::to_value(&protocol).unwrap();
+    extra["covariates"].as_array_mut().unwrap().push(
+        json!({"id": "SITE", "value": {"type": "numeric", "unit": "1"},
+                     "missingness": {"policy": "forbidden"}}),
+    );
+    for condition in extra["conditions"].as_array_mut().unwrap() {
+        condition["values"]["SITE"] = json!(7.0);
+    }
+    let extra: QspProtocol = serde_json::from_value(extra).unwrap();
+    let exported = export_omex(&package, &extra, &lossy()).unwrap();
+    let sedml = text(&members(&exported.archive), "simulation.sedml");
+    assert!(!sedml.contains("SITE"), "{sedml}");
+    assert!(sedml.contains("parameter[@id='L0']/@value"));
+
+    // A closed-form kernel has no SBML form.
+    let oral = package_of_fixture("fixtures/one_compartment_oral.model.json");
+    let endpoint = oral.scientific_model.endpoints[0].id.0.clone();
+    let protocol: QspProtocol = serde_json::from_value(json!({
+        "schema_version": "mantra.qsp-protocol/v1alpha1",
+        "id": "oral",
+        "context_of_use": {"question": "q", "intended_outputs": ["c"]},
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "conditions": [{"id": "baseline", "values": {}}],
+        "experiments": [{"id": "e", "condition": "baseline", "split": "calibration",
+                         "initial_state": {"policy": "declared"},
+                         "outputs": [{"endpoint": endpoint, "times": [1.0, 2.0]}]}]
+    }))
+    .unwrap();
+    let refused = export_omex(&oral, &protocol, &lossy()).unwrap_err();
+    assert!(refused.contains("generic_ode"), "{refused}");
+}
+
+fn package_of_fixture(path: &str) -> ModelPackage {
+    package(path)
+}
+
+#[test]
+fn an_auto_equilibrium_is_written_and_one_from_a_state_assignment_is_named_unwritten() {
+    let package = package("fixtures/reactions/binding.model.json");
+    let protocol = binding_protocol(json!({
+        "policy": "equilibrated",
+        "method": "auto",
+        "residual_tolerance": 1e-10,
+        "absolute_floor": 1e-12,
+        "max_iterations": 20
+    }));
+    let exported = export_omex(&package, &protocol, &lossy()).unwrap();
+    let steady = exported.provenance.experiments[1]
+        .steady_state
+        .as_ref()
+        .unwrap();
+    assert_eq!(steady.method, "auto");
+    assert_eq!(steady.kisao, "KISAO:0000630");
+    let sedml = text(&members(&exported.archive), "simulation.sedml");
+    assert!(sedml
+        .contains("<steadyState id=\"e1_settled_steady\"><algorithm kisaoID=\"KISAO:0000630\">"));
+
+    let assigned = binding_protocol(json!({
+        "policy": "equilibrated",
+        "method": "newton",
+        "assignment": "primed",
+        "residual_tolerance": 1e-10,
+        "absolute_floor": 1e-12,
+        "max_iterations": 20
+    }));
+    let exported = export_omex(&package, &assigned, &lossy()).unwrap();
+    let settled = &exported.provenance.experiments[1];
+    assert!(settled.steady_state.is_none());
+    assert!(settled.not_written[0].contains("from the state assignment primed"));
+}

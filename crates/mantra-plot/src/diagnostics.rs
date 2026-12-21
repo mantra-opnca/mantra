@@ -1432,4 +1432,196 @@ mod tests {
         ));
         assert!(time.title.contains("(subject simple-01)"));
     }
+
+    /// A simulation of `report`'s model: every observed record in each of `replicates`
+    /// replicates at `value(replicate, index)`, a grid record that is never read, and the draws
+    /// `random_effects`/`residual_noise` declared.
+    fn simulation_of(
+        report: &PopulationDiagnostics,
+        replicates: usize,
+        random_effects: bool,
+        residual_noise: bool,
+        value: impl Fn(usize, usize) -> Option<f64>,
+    ) -> SimulationReport {
+        let mut records = Vec::new();
+        for k in 0..replicates {
+            for (i, r) in report
+                .residuals
+                .iter()
+                .filter(|r| r.record_state == PredictionRecordState::Observed)
+                .enumerate()
+            {
+                records.push(serde_json::json!({
+                    "replicate": k, "subject": r.subject.0, "time": r.time,
+                    "source_row": r.source_row, "prediction": 1.0,
+                    "simulated_observation": value(k, i), "record_state": "observed", "eta": []
+                }));
+            }
+            let first = &report.residuals[0];
+            records.push(serde_json::json!({
+                "replicate": k, "subject": first.subject.0, "time": 1000.0,
+                "source_row": first.source_row, "prediction": 1.0,
+                "simulated_observation": 1.0e6, "record_state": "observed", "eta": [],
+                "grid": true
+            }));
+        }
+        serde_json::from_value(serde_json::json!({
+            "schema_version": "mantra.simulation-report/v1alpha1",
+            "model_id": report.model_id, "model_hash": report.model_hash,
+            "provenance": {"rng_algorithm": "x", "seed": 1, "replicates": replicates,
+                           "with_random_effects": random_effects,
+                           "with_residual_noise": residual_noise,
+                           "execution": serde_json::to_value(
+                               mantra_types::ExecutionProvenance::default()).unwrap(),
+                           "threads": 1},
+            "records": records
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn epred_reaches_the_calibration_view_and_every_record_it_cannot_bin_is_counted() {
+        let mut report = report();
+        let hash = report.model_hash.clone();
+        // A simulation that omits a draw is no EPRED source.
+        for (effects, noise) in [(false, true), (true, false)] {
+            let partial = simulation_of(&report, 2, effects, noise, |_, _| Some(1.0));
+            assert!(SimulationMeans::from_simulation(&partial, &hash)
+                .unwrap_err()
+                .contains("this simulation omits one"));
+        }
+        // Every record lacks a value in some replicate: no EPRED at all, named as such.
+        let thin = simulation_of(&report, 2, true, true, |k, _| (k == 0).then_some(1.0));
+        let none = SimulationMeans::from_simulation(&thin, &hash).unwrap();
+        let observed = report
+            .residuals
+            .iter()
+            .filter(|r| r.record_state == PredictionRecordState::Observed)
+            .count();
+        assert_eq!(none.incomplete, observed);
+        assert_eq!(
+            goodness_of_fit(&report, PredictionKind::Epred, None, false, Some(&none)).unwrap_err(),
+            "the report holds no epred for any observed record (the simulation holds a value in \
+             every replicate for none of them)"
+        );
+        // A complete simulation: the grid record is not a design record, the means are exact.
+        let full = simulation_of(&report, 2, true, true, |k, i| Some((i + k) as f64));
+        let means = SimulationMeans::from_simulation(&full, &hash).unwrap();
+        assert_eq!((means.replicates, means.incomplete), (2, 0));
+        let figure =
+            goodness_of_fit(&report, PredictionKind::Epred, None, false, Some(&means)).unwrap();
+        assert!(figure.notes.iter().any(|n| n == "EPRED over 2 replicates"));
+        assert_eq!(figure.title, "Observations vs EPRED");
+
+        // The calibration view: EPRED only from a simulation, its means binned, and each record
+        // it cannot bin counted by its own reason.
+        let observed_rows: Vec<usize> = report
+            .residuals
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| r.record_state == PredictionRecordState::Observed)
+            .map(|(i, _)| i)
+            .collect();
+        for (offset, state) in [
+            PredictionRecordState::Censored,
+            PredictionRecordState::Excluded,
+            PredictionRecordState::Aggregate,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            report.residuals[observed_rows[offset]].record_state = state;
+        }
+        report.residuals[observed_rows[3]].observation = None;
+        assert!(calibration(&report, PredictionKind::Epred, None, 2, None)
+            .unwrap_err()
+            .contains("--simulation"));
+        let figure = calibration(&report, PredictionKind::Epred, None, 2, Some(&means)).unwrap();
+        assert_eq!(figure.title, "Calibration: mean observation vs mean EPRED");
+        let sizes = figure
+            .notes
+            .iter()
+            .find_map(|n| {
+                n.strip_prefix("2 bins of equal count by the rank of epred (records per bin: ")
+            })
+            .unwrap();
+        let binned: usize = sizes
+            .trim_end_matches("); no interval drawn")
+            .split(", ")
+            .map(|n| n.parse::<usize>().unwrap())
+            .sum();
+        assert_eq!(binned, observed - 4);
+        for note in [
+            "EPRED over 2 replicates",
+            "1 observed record without a epred or an observation not binned",
+            "1 censored record counted, not binned",
+            "1 excluded record counted, not binned",
+            "1 aggregate record counted, not binned",
+        ] {
+            assert!(
+                figure.notes.iter().any(|n| n == note),
+                "{note}: {:?}",
+                figure.notes
+            );
+        }
+        // An endpoint the report lacks, and a report with no record, are refused by name.
+        assert_eq!(
+            calibration(&report, PredictionKind::Pred, Some("PD"), 2, None).unwrap_err(),
+            "the report has no record of endpoint `PD`"
+        );
+        let mut empty = report.clone();
+        empty.residuals.clear();
+        assert_eq!(
+            calibration(&empty, PredictionKind::Pred, None, 2, None).unwrap_err(),
+            "the report has no record"
+        );
+    }
+
+    #[test]
+    fn a_censored_record_is_drawn_at_its_upper_limit_and_a_non_positive_limit_is_off_log_axes() {
+        let mut report = report();
+        let rows: Vec<usize> = report
+            .residuals
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| r.record_state == PredictionRecordState::Observed)
+            .map(|(i, _)| i)
+            .take(3)
+            .collect();
+        for &i in &rows {
+            report.residuals[i].record_state = PredictionRecordState::Censored;
+        }
+        report.residuals[rows[0]].uloq = Some(40.0);
+        report.residuals[rows[1]].lloq = Some(0.0);
+        // Both limits: an interval, no one value.
+        report.residuals[rows[2]].lloq = Some(0.1);
+        report.residuals[rows[2]].uloq = Some(10.0);
+        let linear = goodness_of_fit(&report, PredictionKind::Pred, None, false, None).unwrap();
+        let flat = crate::flat(&linear);
+        let censored = flat
+            .series
+            .iter()
+            .find(|s| s.name == "censored (drawn at its limit)")
+            .unwrap();
+        let ys: Vec<f64> = censored.points.iter().map(|p| p.y).collect();
+        assert_eq!(ys, [40.0, 0.0]);
+        assert!(linear
+            .notes
+            .iter()
+            .any(|n| n
+                == "2 censored records drawn at their declared limit, never as an observed value"));
+        let log = goodness_of_fit(&report, PredictionKind::Pred, None, true, None).unwrap();
+        assert!(log
+            .notes
+            .iter()
+            .any(|n| n
+                == "1 censored record drawn at its declared limit, never as an observed value"));
+        assert!(log
+            .notes
+            .iter()
+            .any(|n| n.starts_with("1 record with a non-positive coordinate")));
+        assert!(log.notes.iter().any(
+            |n| n.starts_with("1 censored record with no single declared limit in the report")
+        ));
+    }
 }

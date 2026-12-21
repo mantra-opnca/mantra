@@ -1223,6 +1223,9 @@ mod tests {
         let tiny = embed(1e-300).unwrap();
         assert_eq!(mul(tiny, inverse(tiny)), 1);
         assert!(embed(f64::NAN).is_err());
+        // The smallest subnormal is 2^-1074, and 2^1074 = 2^(1074 mod 61) = 2^37 in F_p.
+        assert_eq!(mul(embed(f64::from_bits(1)).unwrap(), power(2, 37)), 1);
+        assert_eq!(embed(0.0).unwrap(), 0);
     }
 
     #[test]

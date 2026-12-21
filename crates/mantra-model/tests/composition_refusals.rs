@@ -128,6 +128,27 @@ fn a_child_declaring_what_a_composition_does_not_carry_is_refused_by_name() {
             effect: SemanticId("ETA_CL".into()),
         });
     assert!(alone_refusal(&with_effects).contains("child m declares residual_effects"));
+
+    // Issue #329: a child's declared reactions and state assignments are refused by name, never
+    // dropped.
+    let mut binding = read("fixtures/reactions/binding.model.json");
+    // One subject-level block, as a composed child needs: a random effect on the ligand.
+    let model = &mut binding["scientific_model"];
+    model["random_effects"] = json!([{"id": "IIV", "effects": ["ETA_L"], "covariance": [[0.1]]}]);
+    let ligand = model["individual_parameters"][0]["expression"].clone();
+    model["individual_parameters"][0]["expression"] = json!({"op": "multiply", "args": [
+        ligand, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_L"}}]});
+    let message = alone_refusal(&load(&binding));
+    assert!(message.contains("child m declares reactions"), "{message}");
+    let component = &mut binding["scientific_model"]["components"][0];
+    component.as_object_mut().unwrap().remove("reactions");
+    component["assignments"] = json!([
+        {"id": "wash", "values": {"L": {"source": "literal", "value": 0.0}}}]);
+    let message = alone_refusal(&load(&binding));
+    assert!(
+        message.contains("child m declares state assignments; a composition does not carry them"),
+        "{message}"
+    );
 }
 
 #[test]

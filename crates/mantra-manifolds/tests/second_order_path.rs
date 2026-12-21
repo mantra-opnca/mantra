@@ -209,3 +209,161 @@ fn a_step_budget_and_an_invalid_configuration_are_named() {
     .expect_err("refused");
     assert!(refused.to_string().contains("smallest step"));
 }
+
+fn oscillator(x: &[f64], _: &[f64]) -> Result<Vec<f64>> {
+    Ok(vec![-x[0]])
+}
+
+#[test]
+fn a_start_that_is_empty_mismatched_or_not_finite_is_refused() {
+    let settings = config(1.0, 1e-9);
+    for (coordinates, velocity) in [
+        (vec![], vec![]),
+        (vec![0.0, 1.0], vec![1.0]),
+        (vec![f64::NAN], vec![1.0]),
+        (vec![0.0], vec![f64::INFINITY]),
+    ] {
+        let refused = integrate_second_order_path(
+            &coordinates,
+            &velocity,
+            &settings,
+            &oscillator,
+            &mut |_| None,
+        )
+        .expect_err("refused");
+        assert!(
+            refused
+                .to_string()
+                .contains("finite coordinates and a velocity of their length"),
+            "{refused}"
+        );
+    }
+}
+
+#[test]
+fn a_stop_test_may_end_the_path_at_its_start() {
+    let path = integrate_second_order_path(
+        &[0.5],
+        &[1.0],
+        &config(1.0, 1e-9),
+        &oscillator,
+        &mut |sample| (sample.time == 0.0).then(|| "at the start".to_string()),
+    )
+    .unwrap();
+    assert_eq!(
+        path.termination,
+        SecondOrderTermination::Stopped {
+            time: 0.0,
+            reason: "at the start".into()
+        }
+    );
+    assert_eq!(path.samples.len(), 1);
+    assert_eq!(path.samples[0].coordinates, vec![0.5]);
+    assert_eq!(path.acceleration_evaluations, 0);
+    assert_eq!(path.accepted_steps, 0);
+}
+
+#[test]
+fn an_acceleration_of_the_wrong_length_fails_the_path_at_its_start() {
+    let path = integrate_second_order_path(
+        &[0.25],
+        &[1.0],
+        &config(1.0, 1e-9),
+        &|_: &[f64], _: &[f64]| Ok(vec![0.0, 0.0]),
+        &mut |_| None,
+    )
+    .unwrap();
+    assert_eq!(
+        path.termination,
+        SecondOrderTermination::AccelerationFailure {
+            time: 0.0,
+            coordinates: vec![0.25],
+            message: "numerical failure: the acceleration returned 2 components for 1 coordinates"
+                .into(),
+        }
+    );
+    assert_eq!(path.acceleration_evaluations, 1);
+    assert_eq!(path.samples.len(), 1);
+    assert_eq!(path.accepted_steps, 0);
+}
+
+#[test]
+fn a_trial_state_that_is_never_finite_ends_the_path_at_the_smallest_step() {
+    let settings = config(1.0, 1e-9);
+    let path = integrate_second_order_path(
+        &[0.0],
+        &[1.0],
+        &settings,
+        &|_: &[f64], _: &[f64]| Ok(vec![f64::INFINITY]),
+        &mut |_| None,
+    )
+    .unwrap();
+    // Each failed trial quarters the step; the last trial is the first whose quarter falls below
+    // the smallest step.
+    let mut step = settings.initial_step;
+    let mut rejected = 1;
+    while 0.25 * step >= settings.min_step {
+        step *= 0.25;
+        rejected += 1;
+    }
+    assert_eq!(
+        path.termination,
+        SecondOrderTermination::NonFiniteState { time: step }
+    );
+    assert_eq!(path.rejected_steps, rejected);
+    assert_eq!(path.accepted_steps, 0);
+    assert_eq!(path.samples.len(), 1);
+    // Only the start's acceleration was evaluated: every trial failed before its first stage.
+    assert_eq!(path.acceleration_evaluations, 1);
+}
+
+#[test]
+fn an_error_test_that_needs_a_step_below_the_smallest_ends_the_path() {
+    let mut settings = config(1.0, 1e-12);
+    settings.min_step = settings.initial_step;
+    // A stiff oscillator: the first trial's error estimate is far above one, so the step would
+    // shrink by the smallest factor, 0.2, below the smallest step.
+    let path = integrate_second_order_path(
+        &[1.0],
+        &[0.0],
+        &settings,
+        &|x: &[f64], _: &[f64]| Ok(vec![-1e6 * x[0]]),
+        &mut |_| None,
+    )
+    .unwrap();
+    assert_eq!(
+        path.termination,
+        SecondOrderTermination::StepUnderflow {
+            time: 0.0,
+            step: settings.initial_step * 0.2
+        }
+    );
+    assert_eq!(path.rejected_steps, 1);
+    assert_eq!(path.accepted_steps, 0);
+    assert_eq!(path.acceleration_evaluations, 7);
+}
+
+#[test]
+fn a_zero_error_estimate_grows_the_step_by_the_largest_factor() {
+    let path = integrate_second_order_path(
+        &[1.0],
+        &[0.0],
+        &config(10.0, 1e-9),
+        &|_: &[f64], _: &[f64]| Ok(vec![0.0]),
+        &mut |_| None,
+    )
+    .unwrap();
+    assert_eq!(path.termination, SecondOrderTermination::Completed);
+    // Steps 0.01, 0.05, 0.25, 1.25, 6.25, then the remainder to t = 10.
+    let times: Vec<f64> = path.samples.iter().map(|sample| sample.time).collect();
+    let expected = [0.0, 0.01, 0.06, 0.31, 1.56, 7.81, 10.0];
+    assert_eq!(times.len(), expected.len());
+    for (time, expected) in times.iter().zip(expected) {
+        assert!((time - expected).abs() < 1e-12, "{time} against {expected}");
+    }
+    assert!(path
+        .samples
+        .iter()
+        .all(|sample| sample.coordinates == vec![1.0] && sample.velocity == vec![0.0]));
+    assert_eq!(path.rejected_steps, 0);
+}

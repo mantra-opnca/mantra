@@ -320,3 +320,167 @@ fn a_morris_request_that_is_not_well_posed_is_refused_by_name() {
         "exceed max_candidates",
     );
 }
+
+fn grouped(d: usize, groups: Vec<(&str, Vec<&str>)>) -> ExplorationRequest {
+    request(
+        d,
+        DesignSpec::Morris {
+            scheme: MorrisScheme::Trajectory { levels: 4, jump: 2 },
+            trajectories: 10,
+            seed: 5,
+            groups: groups
+                .into_iter()
+                .map(|(id, axes)| MorrisGroup {
+                    id: id.into(),
+                    axes: axes.into_iter().map(String::from).collect(),
+                })
+                .collect(),
+            max_candidates: 1000,
+        },
+        None,
+    )
+}
+
+#[test]
+fn morris_groups_that_are_not_a_partition_and_an_ill_posed_bootstrap_are_refused_by_name() {
+    let refused = |r: ExplorationRequest| r.validate().err().unwrap();
+    assert_eq!(
+        refused(grouped(2, vec![("g", vec![]), ("h", vec!["x0", "x1"])])),
+        "morris group \"g\" is empty or its id is used twice"
+    );
+    assert_eq!(
+        refused(grouped(2, vec![("g", vec!["x0"]), ("g", vec!["x1"])])),
+        "morris group \"g\" is empty or its id is used twice"
+    );
+    assert_eq!(
+        refused(grouped(2, vec![("g", vec!["x0", "y"])])),
+        "morris group \"g\" names \"y\", which is not an axis"
+    );
+    assert_eq!(
+        refused(grouped(2, vec![("g", vec!["x0", "x1"]), ("h", vec!["x1"])])),
+        "axis \"x1\" is in two morris groups"
+    );
+    grouped(2, vec![("g", vec!["x0"]), ("h", vec!["x1"])])
+        .validate()
+        .unwrap();
+    for (resamples, level) in [(99, 0.9), (100_001, 0.9), (200, 0.0), (200, 1.0)] {
+        let r = request(
+            2,
+            trajectory(4, 2, 10),
+            Some(BootstrapSpec {
+                resamples,
+                seed: 1,
+                level,
+            }),
+        );
+        assert_eq!(
+            refused(r),
+            "bootstrap needs 100 <= resamples <= 100000 and a level in (0, 1)"
+        );
+    }
+    // The radial scheme's base and auxiliary points are halves of one Sobol' point: half the
+    // sequence's dimensions are its axes' limit.
+    let limit = 20 / 2;
+    request(limit, radial(10), None).validate().unwrap();
+    assert_eq!(
+        refused(request(limit + 1, radial(10), None)),
+        format!("this design supports 1..={limit} axes, got {}", limit + 1)
+    );
+    request(limit + 1, trajectory(4, 2, 10), None)
+        .validate()
+        .unwrap();
+}
+
+#[test]
+fn a_supplied_quantity_is_named_and_takes_no_metric() {
+    let mut unnamed = request(2, trajectory(4, 2, 10), None);
+    unnamed.evaluands[0].supplied = None;
+    assert_eq!(
+        unnamed.validate().unwrap_err(),
+        "a supplied_quantity evaluand needs `supplied`, naming it"
+    );
+    let mut with_metric = request(2, trajectory(4, 2, 10), None);
+    with_metric.evaluands[0].metric = Some(Default::default());
+    assert_eq!(
+        with_metric.validate().unwrap_err(),
+        "a supplied_quantity evaluand takes no `metric` or `derived_metric`"
+    );
+}
+
+#[test]
+fn every_effect_failed_leaves_no_statistic_and_no_interval() {
+    let f = |_: &[f64]| -> Result<f64, String> { Err("never evaluates".into()) };
+    let boot = Some(BootstrapSpec {
+        resamples: 100,
+        seed: 2,
+        level: 0.9,
+    });
+    let out = run(2, &request(2, trajectory(4, 2, 5), boot), &f, 1).unwrap();
+    let m = morris(&out);
+    assert_eq!(
+        m.scheme, "trajectory: levels 4, jump 2 (Delta 2/3)",
+        "the scheme is stated with its grid"
+    );
+    let record = m.bootstrap.as_ref().unwrap();
+    assert_eq!((record.resamples, record.seed, record.level), (100, 2, 0.9));
+    for factor in &m.factors {
+        assert_eq!((factor.effects_evaluated, factor.effects_failed), (0, 5));
+        assert_eq!(
+            (factor.mu, factor.mu_star, factor.sigma),
+            (None, None, None)
+        );
+        assert_eq!(
+            (
+                factor.mu_interval,
+                factor.mu_star_interval,
+                factor.sigma_interval
+            ),
+            (None, None, None)
+        );
+    }
+}
+
+#[test]
+fn a_group_has_an_interval_on_its_size_only_and_a_failed_end_fails_its_effect() {
+    // x0 and x1 move together; the function fails wherever x2 is at its upper levels, so the
+    // group's effect fails in some trajectories and its count says so.
+    let f = |x: &[f64]| {
+        if x[2] > 0.5 {
+            Err("outside".to_string())
+        } else {
+            Ok(x[0] - x[1] + x[2])
+        }
+    };
+    let design = DesignSpec::Morris {
+        scheme: MorrisScheme::Trajectory { levels: 4, jump: 1 },
+        trajectories: 40,
+        seed: 9,
+        groups: vec![
+            MorrisGroup {
+                id: "pair".into(),
+                axes: vec!["x0".into(), "x1".into()],
+            },
+            MorrisGroup {
+                id: "single".into(),
+                axes: vec!["x2".into()],
+            },
+        ],
+        max_candidates: 1000,
+    };
+    let boot = Some(BootstrapSpec {
+        resamples: 200,
+        seed: 4,
+        level: 0.8,
+    });
+    let out = run(3, &request(3, design, boot), &f, 1).unwrap();
+    let m = morris(&out);
+    let pair = &m.factors[0];
+    assert!(pair.effects_failed > 0 && pair.effects_evaluated > 0);
+    assert_eq!(pair.effects_failed + pair.effects_evaluated, 40);
+    assert_eq!((pair.mu_interval, pair.sigma_interval), (None, None));
+    let [low, high] = pair.mu_star_interval.unwrap();
+    assert!(low <= pair.mu_star.unwrap() && pair.mu_star.unwrap() <= high);
+    // The single axis is linear where it evaluates: its effect is its coefficient.
+    let single = &m.factors[1];
+    assert!((single.mu.unwrap() - RANGE).abs() < 1e-12);
+}

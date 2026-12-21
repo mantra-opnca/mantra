@@ -8,6 +8,7 @@ use mantra_exchange::{import_petab, PetabImportRequest};
 use mantra_interop::TranslationClass;
 use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
 use mantra_types::math::{exp, ln};
+use serde_json::{json, Value};
 
 const L3V2: &str = "http://www.sbml.org/sbml/level3/version2/core";
 const MATHML: &str = "http://www.w3.org/1998/Math/MathML";
@@ -570,4 +571,1062 @@ fn losses_are_refused_until_accepted() {
         .iter()
         .any(|e| e.construct == "parameter table priors"
             && matches!(e.class, TranslationClass::Lossy)));
+}
+
+// ---------------------------------------------------------------------------------------------
+// The rest of the problem's grammar: each refusal by name, each accepted construct by what the
+// import wrote for it.
+
+/// A refusal case: its name, the files it replaces and what its message names.
+type Case = (&'static str, Vec<(&'static str, String)>, &'static str);
+
+fn refusal(name: &str, files: &[(&str, String)], request: &PetabImportRequest) -> String {
+    let problem = write_problem(name, files);
+    import_petab(&problem, request)
+        .err()
+        .unwrap_or_else(|| panic!("{name} was imported"))
+}
+
+fn lossy_request() -> PetabImportRequest {
+    PetabImportRequest {
+        allow_lossy: true,
+        ..PetabImportRequest::default()
+    }
+}
+
+/// The base SBML model with `extra` inserted before its reactions.
+fn sbml_with(extra: &str) -> String {
+    sbml().replace("<listOfReactions>", &format!("{extra}<listOfReactions>"))
+}
+
+fn has_entry(imported: &mantra_exchange::PetabImport, construct: &str) -> bool {
+    imported
+        .certificate
+        .entries
+        .iter()
+        .any(|e| e.construct == construct)
+}
+
+#[test]
+fn every_malformed_table_is_refused_where_it_goes_wrong() {
+    let cases: Vec<Case> = vec![
+        (
+            "format-list",
+            vec![(
+                "problem.yaml",
+                YAML.replace("format_version: 2.0.0", "format_version: [2]"),
+            )],
+            "neither a string nor a number",
+        ),
+        (
+            "format-missing",
+            vec![("problem.yaml", YAML.replace("format_version: 2.0.0\n", ""))],
+            "has no format_version",
+        ),
+        (
+            "format-v3",
+            vec![("problem.yaml", YAML.replace("2.0.0", "3.0.0"))],
+            "format_version 3.0.0 is not read: only version 2",
+        ),
+        (
+            "two-models",
+            vec![(
+                "problem.yaml",
+                YAML.replace(
+                    "    language: sbml\n",
+                    "    language: sbml\n  other:\n    location: model.xml\n    language: sbml\n",
+                ),
+            )],
+            "declares 2 models",
+        ),
+        (
+            "required-column",
+            vec![(
+                "parameters.tsv",
+                "parameterId\tnominalValue\nkf\t0.7\n".to_string(),
+            )],
+            "has no `estimate` column, which PEtab v2 requires",
+        ),
+        (
+            "ragged-row",
+            vec![("parameters.tsv", format!("{PARAMETERS}kx\t1\n"))],
+            "the parameter table parameters.tsv",
+        ),
+        (
+            "missing-file",
+            vec![(
+                "problem.yaml",
+                YAML.replace("[conditions.tsv]", "[absent.tsv]"),
+            )],
+            "absent.tsv",
+        ),
+        (
+            "bad-id",
+            vec![(
+                "parameters.tsv",
+                format!("{PARAMETERS}1bad\t0\t1\t0.5\ttrue\n"),
+            )],
+            "`1bad` is not a PEtab identifier",
+        ),
+        (
+            "no-lower-bound",
+            vec![("parameters.tsv", format!("{PARAMETERS}kx\t\t10\t1\ttrue\n"))],
+            "parameter kx is estimated and has no lowerBound",
+        ),
+        (
+            "crossed-bounds",
+            vec![(
+                "parameters.tsv",
+                format!("{PARAMETERS}kx\t10\t1\t5\ttrue\n"),
+            )],
+            "lowerBound 10 is not below upperBound 1",
+        ),
+        (
+            "held-without-value",
+            vec![("parameters.tsv", format!("{PARAMETERS}kx\t\t\t\tfalse\n"))],
+            "parameter kx is not estimated and has no nominalValue",
+        ),
+        (
+            "nominal-outside",
+            vec![(
+                "parameters.tsv",
+                format!("{PARAMETERS}kx\t1\t10\t20\ttrue\n"),
+            )],
+            "nominalValue 20 lies outside [1, 10]",
+        ),
+        (
+            "nominal-infinite",
+            vec![(
+                "parameters.tsv",
+                format!("{PARAMETERS}kx\t1\t10\tinf\ttrue\n"),
+            )],
+            "`inf` must be finite",
+        ),
+        (
+            "not-a-number",
+            vec![(
+                "parameters.tsv",
+                format!("{PARAMETERS}kx\t1\tten\t5\ttrue\n"),
+            )],
+            "`ten` is not a finite number",
+        ),
+        (
+            "listed-twice",
+            vec![(
+                "parameters.tsv",
+                format!("{PARAMETERS}kf\t0.001\t1000\t0.7\ttrue\n"),
+            )],
+            "parameter kf is listed twice in the parameter table",
+        ),
+        (
+            "distribution",
+            vec![(
+                "observables.tsv",
+                OBSERVABLES.replace("\tnormal\t", "\tcauchy\t"),
+            )],
+            "noiseDistribution `cauchy` is not one of",
+        ),
+        (
+            "observable-twice",
+            vec![(
+                "observables.tsv",
+                format!("{OBSERVABLES}obs_A\tA\t1\tnormal\t\t\n"),
+            )],
+            "observable obs_A is listed twice",
+        ),
+        (
+            "observable-formula",
+            vec![(
+                "observables.tsv",
+                OBSERVABLES.replace("\tscaling_B * B", "\tscaling_B * (B"),
+            )],
+            "observable obs_B's observableFormula",
+        ),
+        (
+            "noise-formula",
+            vec![(
+                "observables.tsv",
+                OBSERVABLES.replace("\tsigma_B\t", "\tsigma_B +\t"),
+            )],
+            "observable obs_B's noiseFormula",
+        ),
+        (
+            "observable-placeholder-id",
+            vec![(
+                "observables.tsv",
+                OBSERVABLES.replace("normal\tscaling_B\t", "normal\t2x\t"),
+            )],
+            "observable obs_B's observablePlaceholders: `2x` is not a PEtab identifier",
+        ),
+        (
+            "noise-placeholder-id",
+            vec![(
+                "observables.tsv",
+                OBSERVABLES.replace("\t\tnoise_A\n", "\t\t9n\n"),
+            )],
+            "observable obs_A's noisePlaceholders: `9n` is not a PEtab identifier",
+        ),
+        (
+            "formula-reads-observable",
+            vec![(
+                "observables.tsv",
+                OBSERVABLES.replace("\tA\tnoise_A", "\tA + obs_B\tnoise_A"),
+            )],
+            "reads the observable obs_B, which PEtab v2 forbids",
+        ),
+        (
+            "noise-reads-observable",
+            vec![(
+                "observables.tsv",
+                OBSERVABLES.replace("\tsigma_B\tnormal", "\tsigma_B + obs_A\tnormal"),
+            )],
+            "noise formula reads another observable, obs_A",
+        ),
+        (
+            "override-unknown",
+            vec![(
+                "measurements.tsv",
+                measurements_tsv().replacen("\t2\t\n", "\ttwo\t\n", 1),
+            )],
+            "`two` is neither a number nor a parameter of the parameter table",
+        ),
+        (
+            "undeclared-observable",
+            vec![(
+                "measurements.tsv",
+                format!("{}obs_Z\te1\t1\t5\t\t\n", measurements_tsv()),
+            )],
+            "the observable `obs_Z` is not declared",
+        ),
+        (
+            "measurement-experiment-id",
+            vec![(
+                "measurements.tsv",
+                format!("{}obs_A\t9e\t1\t5\t\t0.1\n", measurements_tsv()),
+            )],
+            "`9e` is not a PEtab identifier",
+        ),
+        (
+            "measurement-time",
+            vec![(
+                "measurements.tsv",
+                format!("{}obs_A\te1\tsoon\t5\t\t0.1\n", measurements_tsv()),
+            )],
+            "measurement row 10's time: `soon` is not a finite number",
+        ),
+        (
+            "nonpositive-log-normal",
+            vec![(
+                "measurements.tsv",
+                format!("{}obs_A\te1\t2\t0\t\t0.1\n", measurements_tsv()),
+            )],
+            "the measurement 0 of obs_A is not positive, which its log-normal noise requires",
+        ),
+        (
+            "nonpositive-log-laplace",
+            vec![
+                (
+                    "observables.tsv",
+                    OBSERVABLES.replace("log-normal", "log-laplace"),
+                ),
+                (
+                    "measurements.tsv",
+                    format!("{}obs_A\te1\t2\t-1\t\t0.1\n", measurements_tsv()),
+                ),
+            ],
+            "which its log-laplace noise requires",
+        ),
+        (
+            "noise-override-count",
+            vec![(
+                "measurements.tsv",
+                measurements_tsv().replacen("\t\t0.1\n", "\t\t0.1;0.2\n", 1),
+            )],
+            "noiseParameters: 2 value(s) for 1 placeholder(s)",
+        ),
+        (
+            "condition-target-id",
+            vec![("conditions.tsv", format!("{CONDITIONS}high\t2x\t1\n"))],
+            "condition high's targetId: `2x` is not a PEtab identifier",
+        ),
+        (
+            "condition-value",
+            vec![("conditions.tsv", format!("{CONDITIONS}high\tB\t(1\n"))],
+            "condition high's value for B: a `(` is not closed",
+        ),
+        (
+            "condition-twice",
+            vec![("conditions.tsv", format!("{CONDITIONS}high\tA\t9\n"))],
+            "condition high sets A twice",
+        ),
+        (
+            "experiment-id",
+            vec![("experiments.tsv", format!("{EXPERIMENTS}7e\t0\thigh\n"))],
+            "experiment table: `7e` is not a PEtab identifier",
+        ),
+        (
+            "period-at-inf",
+            vec![("experiments.tsv", format!("{EXPERIMENTS}e1\tinf\thigh\n"))],
+            "experiment e1: a period cannot start at inf",
+        ),
+        (
+            "undeclared-condition",
+            vec![("experiments.tsv", format!("{EXPERIMENTS}e1\t3\tnone\n"))],
+            "experiment e1: the condition `none` is not declared",
+        ),
+        (
+            "two-conditions-one-target",
+            vec![
+                ("conditions.tsv", format!("{CONDITIONS}also\tA\t3\n")),
+                ("experiments.tsv", format!("{EXPERIMENTS}e1\t0\talso\n")),
+            ],
+            "experiment e1: two conditions applied at 0 both set A",
+        ),
+        (
+            "namespace-prefix",
+            vec![(
+                "model.xml",
+                sbml()
+                    .replace("<model ", &format!("<sbml:model xmlns:sbml=\"{L3V2}\" "))
+                    .replace("</model>", "</sbml:model>"),
+            )],
+            "a namespace-prefixed SBML document is not edited",
+        ),
+        (
+            "unparsed-model",
+            vec![("model.xml", "<sbml".to_string())],
+            "the SBML model does not parse",
+        ),
+        (
+            "no-model-element",
+            vec![(
+                "model.xml",
+                format!("<sbml xmlns=\"{L3V2}\" level=\"3\" version=\"2\"/>"),
+            )],
+            "the SBML document has no <model>",
+        ),
+        (
+            "undeclared-experiment",
+            vec![(
+                "measurements.tsv",
+                format!("{}obs_A\te9\t1\t5\t\t0.1\n", measurements_tsv()),
+            )],
+            "names the experiment `e9`, which is not declared",
+        ),
+        (
+            "model-as-is-clash",
+            vec![
+                (
+                    "experiments.tsv",
+                    format!("{EXPERIMENTS}petab_model\t0\t\n"),
+                ),
+                (
+                    "measurements.tsv",
+                    format!("{}obs_A\t\t1\t5\t\t0.1\n", measurements_tsv()),
+                ),
+            ],
+            "the experiment id `petab_model` is the import's name",
+        ),
+    ];
+    for (name, files, needle) in cases {
+        let error = refusal(name, &files, &PetabImportRequest::default());
+        assert!(error.contains(needle), "{name}: {error}");
+    }
+}
+
+#[test]
+fn every_target_and_symbol_the_import_cannot_read_is_refused_by_name() {
+    let kr_element = format!("<parameter id=\"kr\" value=\"{KR}\" constant=\"true\"/>");
+    let cases: Vec<Case> = vec![
+        (
+            "rate-rule-compartment",
+            vec![
+                (
+                    "model.xml",
+                    sbml_with("<listOfRules><rateRule variable=\"V\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\"><cn>0</cn></math></rateRule></listOfRules>")
+                        .replace("size=\"2\" constant=\"true\"", "size=\"2\" constant=\"false\""),
+                ),
+                ("conditions.tsv", format!("{CONDITIONS}high\tV\t3\n")),
+            ],
+            "is a compartment a rate rule changes",
+        ),
+        (
+            "rule-target",
+            vec![
+                (
+                    "model.xml",
+                    sbml_with("<listOfRules><assignmentRule variable=\"q\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\"><apply><times/><cn>2</cn><ci>kf</ci></apply></math></assignmentRule></listOfRules>")
+                        .replace("</listOfParameters>", "<parameter id=\"q\" constant=\"false\"/></listOfParameters>"),
+                ),
+                ("conditions.tsv", format!("{CONDITIONS}high\tq\t3\n")),
+            ],
+            "is set by a rule of the model: an algebraic entity cannot be changed",
+        ),
+        (
+            "target-reads-time",
+            vec![("conditions.tsv", CONDITIONS.replace("high\tA\t8", "high\tA\t8 * time"))],
+            "high's target A's value reads `time`",
+        ),
+        (
+            "assigned-covariate",
+            vec![(
+                "model.xml",
+                sbml_with("<listOfInitialAssignments><initialAssignment symbol=\"kr\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\"><cn>0.3</cn></math></initialAssignment></listOfInitialAssignments>"),
+            )],
+            "has an initial assignment in the model",
+        ),
+        (
+            "varying-compartment",
+            vec![
+                (
+                    "model.xml",
+                    sbml().replace("size=\"2\" constant=\"true\"", "size=\"2\" constant=\"false\""),
+                ),
+                ("conditions.tsv", format!("{CONDITIONS}high\tV\t3\n")),
+            ],
+            "is a compartment that is not constant",
+        ),
+        (
+            "unknown-target",
+            vec![("conditions.tsv", format!("{CONDITIONS}high\tnothing\t3\n"))],
+            "is neither a species nor a constant parameter or compartment",
+        ),
+        (
+            "selected-compartment",
+            vec![("conditions.tsv", format!("{CONDITIONS}drug\tV\tkf\n"))],
+            "sets the compartment V to a value that reads an estimated parameter",
+        ),
+        (
+            "selected-without-model-value",
+            vec![
+                ("model.xml", sbml().replace(&kr_element, "<parameter id=\"kr\" constant=\"true\"/>")),
+                ("conditions.tsv", CONDITIONS.replace("drug\tkr\t0.6", "drug\tkr\tkf")),
+            ],
+            "the model gives kr no value",
+        ),
+        (
+            "covariate-without-model-value",
+            vec![("model.xml", sbml().replace(&kr_element, "<parameter id=\"kr\" constant=\"true\"/>"))],
+            "the model gives kr no value",
+        ),
+        (
+            "selected-reads-covariate",
+            vec![
+                (
+                    "model.xml",
+                    sbml().replace("</listOfParameters>", "<parameter id=\"s\" value=\"1\" constant=\"true\"/></listOfParameters>"),
+                ),
+                (
+                    "conditions.tsv",
+                    CONDITIONS.replace("drug\tkr\t0.6", "drug\tkr\tkf * s") + "high\ts\t2\n",
+                ),
+            ],
+            "the value of kr reads s, which a condition also sets",
+        ),
+        (
+            "selected-reads-undeclared",
+            vec![("conditions.tsv", CONDITIONS.replace("drug\tkr\t0.6", "drug\tkr\tkf * zz"))],
+            "the value of kr reads `zz`, which neither the model nor the parameter table declares",
+        ),
+        (
+            "covariate-reads-state",
+            vec![("conditions.tsv", CONDITIONS.replace("drug\tkr\t0.6", "drug\tkr\tA * 2"))],
+            "reads A, which has no constant value",
+        ),
+        (
+            "state-target-reads-undeclared",
+            vec![("conditions.tsv", CONDITIONS.replace("high\tA\t8", "high\tA\tzz"))],
+            "the target value of A reads `zz`",
+        ),
+        (
+            "formula-reads-undeclared",
+            vec![("observables.tsv", OBSERVABLES.replace("\tA\tnoise_A", "\tA * qq\tnoise_A"))],
+            "observable obs_A's formula reads `qq`, which neither the model nor the parameter table declares",
+        ),
+        (
+            "noise-undeclared",
+            vec![("observables.tsv", OBSERVABLES.replace("\tsigma_B\tnormal", "\tsigma_B * qq\tnormal"))],
+            "`qq` is declared by no table",
+        ),
+        (
+            "unread-table-entry",
+            vec![("parameters.tsv", format!("{PARAMETERS}extra\t0.1\t10\t1\ttrue\n"))],
+            "parameter extra is neither a model parameter nor read by the problem's tables",
+        ),
+        (
+            "species-in-table",
+            vec![("parameters.tsv", format!("{PARAMETERS}B\t0.1\t10\t1\ttrue\n"))],
+            "parameter B is a species or set by a rule",
+        ),
+        (
+            "before-start",
+            vec![
+                ("experiments.tsv", format!("{EXPERIMENTS}e6\t1\thigh\n")),
+                ("measurements.tsv", format!("{}obs_A\te6\t0.5\t5\t\t0.1\n", measurements_tsv())),
+            ],
+            "experiment e6: a measurement at 0.5 precedes the experiment's start at 1",
+        ),
+        (
+            "two-endpoints-one-id",
+            vec![("observables.tsv", format!("{OBSERVABLES}obs_B__1\tB\t1\tnormal\t\t\n"))],
+            "two endpoints share an id",
+        ),
+        (
+            "claimed-id",
+            vec![(
+                "model.xml",
+                sbml().replace("</listOfParameters>", "<parameter id=\"petab_obs_obs_A\" value=\"1\" constant=\"true\"/></listOfParameters>"),
+            )],
+            "the import's id `petab_obs_obs_A` is already used in the model",
+        ),
+        (
+            "infinite-formula",
+            vec![("observables.tsv", OBSERVABLES.replace("\tA\tnoise_A", "\tA * inf\tnoise_A"))],
+            "observable obs_A's formula: an infinite number",
+        ),
+        (
+            "no-time-unit",
+            vec![("model.xml", sbml().replace(" timeUnits=\"hour\"", ""))],
+            "the model's time has no unit",
+        ),
+        (
+            "unbounded-without-start",
+            vec![("parameters.tsv", PARAMETERS.replace("offset\t-10\t10\t0.1", "offset\t-inf\tinf\t"))],
+            "parameter offset is estimated and has neither a nominalValue nor a model value",
+        ),
+        (
+            "start-on-a-log-bound",
+            vec![("parameters.tsv", PARAMETERS.replace("sigma_B\t0.001\t1000\t0.2", "sigma_B\t0\tinf\t0"))],
+            "parameter sigma_B's start 0 is not strictly inside its bounds [0, inf]",
+        ),
+    ];
+    for (name, files, needle) in cases {
+        let error = refusal(name, &files, &lossy_request());
+        assert!(error.contains(needle), "{name}: {error}");
+    }
+}
+
+#[test]
+fn optional_columns_extensions_and_annotations_are_lossy_and_named() {
+    let problem = write_problem(
+        "annotations",
+        &[
+            (
+                "problem.yaml",
+                format!(
+                    "{}extensions:\n  sciml:\n    version: 1.0.0\n    required: false\nmapping_files: [mapping.tsv]\n",
+                    YAML.replace("format_version: 2.0.0", "format_version: 2")
+                ),
+            ),
+            (
+                "mapping.tsv",
+                "petabEntityId\tmodelEntityId\nkf\tkf\nkr\t\n".to_string(),
+            ),
+            (
+                "parameters.tsv",
+                format!(
+                    "parameterId\tparameterName\tunitNote\tlowerBound\tupperBound\tnominalValue\testimate\n{}\n\t\t\t\t\t\t\n",
+                    PARAMETERS
+                        .lines()
+                        .skip(1)
+                        .map(|l| {
+                            let (id, rest) = l.split_once('\t').unwrap();
+                            format!("{id}\tthe {id}\tnone\t{rest}")
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                ),
+            ),
+        ],
+    );
+    let refused = import_petab(&problem, &PetabImportRequest::default()).unwrap_err();
+    assert!(refused.contains("accept it with allow_lossy"), "{refused}");
+    let imported = import_petab(&problem, &lossy_request()).unwrap();
+    assert_eq!(imported.format_version, "2");
+    for construct in [
+        "extension sciml",
+        "mapping table",
+        "parameter table column `parameterName`",
+        "parameter table column `unitNote`",
+    ] {
+        assert!(has_entry(&imported, construct), "no entry {construct}");
+    }
+    // The blank row is skipped: the same three parameters are estimated as without it.
+    holds_the_closed_form(&imported, 0.0);
+}
+
+#[test]
+fn laplace_noise_shared_noise_and_a_noise_reading_its_observable_are_written_as_densities() {
+    let imported = import(&write_problem(
+        "laplace",
+        &[
+            (
+                "observables.tsv",
+                OBSERVABLES
+                    .replace("\tsigma_B\tnormal", "\tsigma_B + 0.01 * obs_B\tlaplace")
+                    .replace("log-normal", "log-laplace")
+                    + "obs_C\tB\tsd_C\tnormal\t\t\nobs_D\tA\tnoise_A\tnormal\t\tnoise_A\n",
+            ),
+            (
+                "parameters.tsv",
+                format!("{PARAMETERS}sd_C\t\t\t0.5\tfalse\n"),
+            ),
+            (
+                "measurements.tsv",
+                format!(
+                    "{}obs_C\te1\t1\t2.5\t\t\nobs_D\te1\t1\t5\t\t0.3\n",
+                    measurements_tsv()
+                ),
+            ),
+        ],
+    ));
+    let endpoints = imported.package["scientific_model"]["endpoints"]
+        .as_array()
+        .unwrap();
+    let likelihood_of = |id: &str| {
+        endpoints
+            .iter()
+            .find(|e| e["id"] == id)
+            .unwrap_or_else(|| panic!("no endpoint {id}"))["likelihood"]
+            .clone()
+    };
+    // Laplace: ln 2 + ln sigma + |r|, the noise reading the prediction so no Fisher weight.
+    let b = likelihood_of("obs_B__1");
+    let text = b.to_string();
+    assert!(text.contains("\"abs\""), "{text}");
+    assert!(
+        text.contains(&format!("{}", std::f64::consts::LN_2)),
+        "{text}"
+    );
+    assert!(b.get("fisher_weight").is_none(), "{text}");
+    // Log-Laplace on the log scale with the record's own SD.
+    let a = likelihood_of("obs_A").to_string();
+    assert!(a.contains("\"abs\"") && a.contains("record_value"), "{a}");
+    // sigma_B is read by both of obs_B's endpoints: a structural parameter read through `fixed`;
+    // sd_C by obs_C alone: a residual parameter, held positive.
+    assert!(has_entry(&imported, "shared noise parameters"));
+    let parameter = |id: &str| {
+        imported.package["scientific_model"]["parameters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == id)
+            .unwrap_or_else(|| panic!("no parameter {id}"))
+            .clone()
+    };
+    assert_eq!(parameter("sigma_B")["role"], "structural");
+    assert_eq!(parameter("sd_C")["role"], "residual");
+    assert_eq!(parameter("sd_C")["domain"], "positive");
+    let held = serde_json::to_value(&imported.request.held)
+        .unwrap()
+        .to_string();
+    assert!(held.contains("\"sd_C\""), "{held}");
+    // One record value serves both endpoints that read the placeholder noise_A.
+    let declarations =
+        serde_json::to_value(&imported.measurements).unwrap()["record_values"].clone();
+    let noise_a = declarations
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["id"] == "petab_noise_noise_A")
+        .unwrap()
+        .clone();
+    assert_eq!(noise_a["endpoints"], json!(["obs_A", "obs_D"]));
+}
+
+#[test]
+fn each_bound_shape_gets_its_domain_box_or_scale_and_a_declared_start() {
+    let parameters = "parameterId\tlowerBound\tupperBound\tnominalValue\testimate
+kf\t0.001\tinf\t\ttrue
+offset\t-10\tinf\t0.1\ttrue
+sigma_B\t0.001\t1000\t\ttrue
+";
+    let imported = import(&write_problem(
+        "bound-shapes",
+        &[("parameters.tsv", parameters.to_string())],
+    ));
+    let domain = |id: &str| {
+        imported.package["scientific_model"]["parameters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == id)
+            .unwrap_or_else(|| panic!("no parameter {id}"))["domain"]
+            .clone()
+    };
+    // kf starts at its model value on a shifted log chart, offset on one above -10; sigma_B,
+    // with no start of its own, at the geometric middle of its box.
+    assert_eq!(domain("kf"), json!({"greater_than": {"lower": 0.001}}));
+    assert_eq!(domain("offset"), json!({"greater_than": {"lower": -10.0}}));
+    assert!(imported
+        .declared
+        .iter()
+        .any(|d| d.starts_with("start of sigma_B: 1 ")));
+
+    // An upper bound alone, an unbounded real coordinate with its declared unit, a held
+    // residual parameter, and a start on its box's side.
+    let parameters = "parameterId\tlowerBound\tupperBound\tnominalValue\testimate
+kf\t0.001\t1000\t0.001\ttrue
+offset\t-inf\tinf\t0.1\ttrue
+sigma_B\t\t\t0.2\tfalse
+kr_cap\t-inf\t10\t0.6\ttrue
+";
+    let imported = import(&write_problem(
+        "bound-shapes-2",
+        &[
+            ("parameters.tsv", parameters.to_string()),
+            (
+                "conditions.tsv",
+                CONDITIONS.replace("drug\tkr\t0.6", "drug\tkr\tkr_cap"),
+            ),
+        ],
+    ));
+    let parameter = |id: &str| {
+        imported.package["scientific_model"]["parameters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == id)
+            .unwrap_or_else(|| panic!("no parameter {id}"))
+            .clone()
+    };
+    assert_eq!(
+        parameter("kr_cap")["domain"],
+        json!({"less_than": {"upper": 10.0}})
+    );
+    assert_eq!(parameter("offset")["domain"], "real");
+    assert!(imported
+        .declared
+        .iter()
+        .any(|d| d.contains("the start of kf, 0.001, lies on its bound")));
+    assert!(imported
+        .declared
+        .iter()
+        .any(|d| d.contains("the unit of the real coordinate offset")));
+    let request = serde_json::to_value(&imported.request).unwrap();
+    assert_eq!(
+        request["trust_region_step"]["scales"],
+        json!([{"label": "offset", "scale": 1.0}])
+    );
+
+    // Bounds [0, inf) on a log chart and a finite box on a real coordinate, a midpoint start.
+    let parameters = "parameterId\tlowerBound\tupperBound\tnominalValue\testimate
+kf\t0\tinf\t0.7\ttrue
+offset\t-10\t10\t\ttrue
+sigma_B\t0.001\t1000\t0.2\ttrue
+";
+    let imported = import(&write_problem(
+        "bound-shapes-3",
+        &[("parameters.tsv", parameters.to_string())],
+    ));
+    let kf = imported.package["scientific_model"]["parameters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == "kf")
+        .unwrap()
+        .clone();
+    assert_eq!(kf["domain"], "positive");
+    assert!(imported
+        .declared
+        .iter()
+        .any(|d| d.starts_with("start of offset: 0 ")));
+}
+
+#[test]
+fn periods_without_measurements_or_with_only_an_equilibrium_are_read_as_written() {
+    let imported = import(&write_problem(
+        "periods",
+        &[
+            (
+                "experiments.tsv",
+                format!("{EXPERIMENTS}e4\t0\thigh\ne5\t-inf\tpre\ne6\t1\thigh\n"),
+            ),
+            (
+                "measurements.tsv",
+                format!(
+                    "{}obs_A\te5\tinf\t2\t\t0.1\nobs_A\te6\t2\t5\t\t0.1\n",
+                    measurements_tsv()
+                ),
+            ),
+        ],
+    ));
+    // e4 is named by no measurement: kept out, by name.
+    assert!(imported
+        .certificate
+        .entries
+        .iter()
+        .any(|e| e.construct == "experiment e4" && matches!(e.class, TranslationClass::Exact)));
+    assert!(imported.protocol.experiments.iter().all(|e| e.id != "e4"));
+    let protocol = serde_json::to_value(&imported.protocol).unwrap();
+    let experiment = |id: &str| {
+        protocol["experiments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["id"] == id)
+            .unwrap()
+            .clone()
+    };
+    // e5: an equilibrium alone, its steady-state row read at the start.
+    assert_eq!(experiment("e5")["initial_state"]["policy"], "equilibrated");
+    let rows = serde_json::to_value(&imported.measurements).unwrap()["rows"].clone();
+    let e5_row = rows
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["experiment"] == "e5")
+        .unwrap()
+        .clone();
+    assert_eq!(e5_row["time"], 0.0);
+    // e6 starts at 1: a state start there.
+    assert_eq!(
+        experiment("e6")["interventions"][0],
+        json!({"time": 1.0, "action": {"kind": "state_start"}})
+    );
+}
+
+#[test]
+fn a_problem_with_no_condition_or_experiment_table_and_no_state_is_read() {
+    let model = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="{L3V2}" level="3" version="2">
+  <model id="constant" timeUnits="second">
+    <listOfParameters>
+      <parameter id="level" value="2" constant="true"/>
+      <parameter id="shown" constant="false"/>
+    </listOfParameters>
+    <listOfRules>
+      <assignmentRule variable="shown"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci>level</ci></math></assignmentRule>
+    </listOfRules>
+  </model>
+</sbml>"#
+    );
+    let yaml = "format_version: 2.0.0
+parameter_files: [parameters.tsv]
+model_files:
+  constant:
+    location: model.xml
+    language: sbml
+observable_files: [observables.tsv]
+measurement_files: [measurements.tsv]
+";
+    let problem = write_problem(
+        "stateless",
+        &[
+            ("problem.yaml", yaml.to_string()),
+            ("model.xml", model),
+            (
+                "parameters.tsv",
+                "parameterId\tlowerBound\tupperBound\tnominalValue\testimate\nlevel\t0.1\t10\t2\ttrue\nsd\t0.01\t1\t0.5\ttrue\n"
+                    .to_string(),
+            ),
+            (
+                "observables.tsv",
+                "observableId\tobservableFormula\tnoiseFormula\nobs\tshown\tsd\n".to_string(),
+            ),
+            (
+                "measurements.tsv",
+                "observableId\texperimentId\ttime\tmeasurement\nobs\t\t1\t2.1\nobs\t\t2\t1.9\n"
+                    .to_string(),
+            ),
+        ],
+    );
+    let imported = import(&problem);
+    assert!(imported
+        .declared
+        .iter()
+        .any(|d| d.contains("petab_constant_state")));
+    assert_eq!(imported.protocol.experiments.len(), 1);
+    assert_eq!(imported.protocol.experiments[0].id, "petab_model");
+    // The objective at the nominal values is the normal density of the two rows about 2.
+    let package = package_of(&imported.package);
+    let mut request = imported.request.clone();
+    request.max_iterations = Some(0);
+    let result = mantra_qsp::fit::fit(
+        &package,
+        &imported.protocol,
+        &imported.measurements,
+        &request,
+        &RuntimePolicy::default(),
+    )
+    .unwrap();
+    let half_ln_2pi = 0.5 * ln(2.0 * std::f64::consts::PI);
+    let expected: f64 = [2.1_f64, 1.9]
+        .iter()
+        .map(|y| half_ln_2pi + ln(0.5) + 0.5 * ((y - 2.0) / 0.5).powi(2))
+        .sum();
+    let total = result.total.unwrap();
+    assert!(
+        (total - expected).abs() <= 1e-9,
+        "{total} against {expected}"
+    );
+}
+
+#[test]
+fn condition_values_read_held_parameters_constants_and_placeholders_name_parameters() {
+    // drug sets kr to the held kh (0.6), pre to V * 0.05 (0.1): the base problem's values, so the
+    // closed form holds. e3's scale is the estimated scale_e3 (nominal 3).
+    let imported = import(&write_problem(
+        "held-values",
+        &[
+            (
+                "model.xml",
+                sbml().replace(
+                    "</listOfParameters>",
+                    "<parameter id=\"kh\" value=\"0.6\" constant=\"true\"/></listOfParameters>",
+                ),
+            ),
+            (
+                "parameters.tsv",
+                format!("{PARAMETERS}kh\t\t\t0.6\tfalse\nscale_e3\t0.1\t10\t3\ttrue\n"),
+            ),
+            (
+                "conditions.tsv",
+                CONDITIONS
+                    .replace("drug\tkr\t0.6", "drug\tkr\tkh")
+                    .replace("pre\tkr\t0.1", "pre\tkr\tV * 0.05"),
+            ),
+            (
+                "measurements.tsv",
+                measurements_tsv().replace("\t3\t\n", "\tscale_e3\t\n"),
+            ),
+        ],
+    ));
+    let held = serde_json::to_value(&imported.request.held)
+        .unwrap()
+        .to_string();
+    assert!(held.contains("\"kh\""), "{held}");
+    assert!(!held.contains("scale_e3"), "{held}");
+    holds_the_closed_form(&imported, 0.0);
+}
+
+#[test]
+fn a_selected_value_with_a_zero_model_value_needs_one_selector_and_a_state_target_reads_a_parameter(
+) {
+    let kr_element = format!("<parameter id=\"kr\" value=\"{KR}\" constant=\"true\"/>");
+    let imported = import(&write_problem(
+        "one-selector",
+        &[
+            ("model.xml", sbml().replace(&kr_element, "<parameter id=\"kr\" value=\"0\" constant=\"true\"/>")),
+            ("parameters.tsv", format!("{PARAMETERS}kr_drug\t0.01\t10\t0.6\ttrue\na_high\t1\t20\t8\ttrue\n")),
+            (
+                "conditions.tsv",
+                "conditionId\ttargetId\ttargetValue\nhigh\tA\ta_high\ndrug\tkr\tkr_drug\npre\tB\t1\n"
+                    .to_string(),
+            ),
+        ],
+    ));
+    let entry = imported
+        .certificate
+        .entries
+        .iter()
+        .find(|e| e.construct == "condition-specific values of kr")
+        .unwrap();
+    assert!(
+        entry.explanation.ends_with("(petab_select_kr__1)"),
+        "{}",
+        entry.explanation
+    );
+    // The state target's value reads the estimated a_high: a model parameter of the package.
+    let ids: Vec<&str> = imported.package["scientific_model"]["parameters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["id"].as_str().unwrap())
+        .collect();
+    assert!(ids.contains(&"a_high"), "{ids:?}");
+}
+
+#[test]
+fn an_initial_assignment_the_problem_replaces_is_removed_with_its_value_written() {
+    let kf_element = format!("<parameter id=\"kf\" value=\"{KF}\" constant=\"true\"/>");
+    let imported = import(&write_problem(
+        "replaced-assignment",
+        &[(
+            "model.xml",
+            sbml()
+                .replace(&kf_element, "<parameter id=\"kf\" constant=\"true\"/>")
+                .replace(
+                    "<listOfReactions>",
+                    "<listOfInitialAssignments/><listOfRules/><listOfReactions>",
+                )
+                .replace(
+                    "<listOfInitialAssignments/>",
+                    "<listOfInitialAssignments><initialAssignment symbol=\"kf\"><math xmlns=\"http://www.w3.org/1998/Math/MathML\"><cn>5</cn></math></initialAssignment></listOfInitialAssignments>",
+                ),
+        )],
+    ));
+    assert!(has_entry(&imported, "initial assignment of kf"));
+    // kf starts at the table's nominal 0.7, not the assignment's 5: the closed form holds.
+    holds_the_closed_form(&imported, 0.0);
+}
+
+#[test]
+fn a_parameter_condition_on_a_compartment_is_read_as_its_covariate() {
+    // A condition sets V; the model reads V wherever it read the compartment's size.
+    let imported = import(&write_problem(
+        "compartment-covariate",
+        &[("conditions.tsv", format!("{CONDITIONS}high\tV\t2\n"))],
+    ));
+    let covariates: Vec<&str> = imported
+        .protocol
+        .covariates
+        .iter()
+        .map(|c| c.id.as_str())
+        .collect();
+    assert!(covariates.contains(&"V"), "{covariates:?}");
+    fn reads(value: &Value, op: &str, id: &str) -> bool {
+        match value {
+            Value::Object(map) => {
+                (map.get("op") == Some(&json!(op)) && map.get("id") == Some(&json!(id)))
+                    || map.values().any(|v| reads(v, op, id))
+            }
+            Value::Array(items) => items.iter().any(|v| reads(v, op, id)),
+            _ => false,
+        }
+    }
+    let model = &imported.package["scientific_model"];
+    assert!(reads(model, "covariate", "V"));
+    assert!(!reads(model, "fixed", "V"));
+}
+
+/// An estimated SBML parameter that only an observable formula reads is read: `gain` scales
+/// `obs_A`, the model's own value 3 is replaced by the table's start 1, and with gain = 1 every
+/// prediction and the objective are the closed form's.
+#[test]
+fn a_parameter_only_an_observable_formula_reads_is_estimated_and_reaches_the_likelihood() {
+    let imported = import(&write_problem(
+        "observable-only-parameter",
+        &[
+            (
+                "model.xml",
+                sbml().replace(
+                    "</listOfParameters>",
+                    "<parameter id=\"gain\" value=\"3\" constant=\"true\"/></listOfParameters>",
+                ),
+            ),
+            (
+                "parameters.tsv",
+                format!("{PARAMETERS}gain\t0.1\t10\t1\ttrue\n"),
+            ),
+            (
+                "observables.tsv",
+                OBSERVABLES.replace("\tA\tnoise_A", "\tgain * A\tnoise_A"),
+            ),
+        ],
+    ));
+    let held = serde_json::to_value(&imported.request.held)
+        .unwrap()
+        .to_string();
+    assert!(!held.contains("\"gain\""), "gain is estimated: {held}");
+    let gain = imported.package["scientific_model"]["parameters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == "gain")
+        .expect("gain is a model parameter")
+        .clone();
+    assert_eq!(gain["value"], 1.0);
+    holds_the_closed_form(&imported, 0.0);
 }

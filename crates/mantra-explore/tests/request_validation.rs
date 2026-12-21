@@ -507,3 +507,34 @@ fn a_plan_with_no_random_effect_is_explored_under_fixed_effects_likelihood() {
         .unwrap();
     assert_eq!(anchor.to_bits(), direct.to_bits());
 }
+
+#[test]
+fn mantra_explore_builds_no_surface_for_a_supplied_quantity() {
+    let mut request = exploration(vec![axis("x")], NuisanceTreatment::HeldAtAnchor);
+    request.evaluands = vec![EvaluandSpec {
+        id: "q".into(),
+        kind: EvaluandKind::SuppliedQuantity,
+        metric: None,
+        derived_metric: None,
+        supplied: Some(SuppliedObjective {
+            name: "ProtocolOutput".into(),
+            likelihood_scale: false,
+        }),
+    }];
+    request.validate().unwrap();
+    let (plan, population) = plan_and_population();
+    let error = run_exploration(
+        &plan,
+        &population,
+        &request,
+        &RuntimePolicy::default(),
+        lineage(),
+    )
+    .err()
+    .unwrap();
+    assert_eq!(
+        error,
+        "the supplied quantity ProtocolOutput is scored by its caller's own surface \
+         (`explore_surface`); `mantra explore` builds no surface for it"
+    );
+}

@@ -1685,9 +1685,15 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
 
     // Which parameter-table entries the model side reads and which the noise reads.
     let mut model_side: BTreeSet<String> = BTreeSet::new();
+    // Model parameters an observable formula reads: read, even where no model expression is.
+    let mut observable_reads: BTreeSet<String> = BTreeSet::new();
     for endpoint in &endpoints {
         for symbol in endpoint.formula.symbol_set() {
-            if symbol == "time" || is_model_symbol(&symbol) {
+            if symbol == "time" {
+                continue;
+            }
+            if is_model_symbol(&symbol) {
+                observable_reads.insert(symbol);
                 continue;
             }
             if parameters.contains_key(&symbol) {
@@ -1802,6 +1808,7 @@ pub fn import_petab(problem: &Path, request: &PetabImportRequest) -> Result<Peta
             ));
         }
         let read = facts.math_symbols.contains(id)
+            || observable_reads.contains(id)
             || model_side.contains(id)
             || residuals.contains(id)
             || conditions

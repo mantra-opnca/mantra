@@ -366,3 +366,38 @@ fn what_the_distance_cannot_score_is_refused_by_name() {
     assert_eq!(report.scored_records, 3);
     assert_eq!(report.unscored_records["missing"], 1);
 }
+
+#[test]
+fn a_proposal_whose_plan_cannot_be_built_is_counted_failed_and_never_accepted() {
+    // A natural-chart axis straddling zero on a positive parameter: a proposal at or below zero
+    // is inside the prior's support and has no plan, so it is a failed simulation by kind.
+    let mut request = request(json!({"kind": "fixed", "tolerances": [1e9]}), 6, 400);
+    request.axes[0] = serde_json::from_value(json!({"parameter": "KON", "unit": "L/(nmol.h)",
+        "lower": -1.0, "upper": 1.0, "measure": {"kind": "uniform", "chart": "natural"}}))
+    .unwrap();
+    request.constraints.clear();
+    let report = abc(&request, 1);
+    let generation = &report.generations[0];
+    let failed = generation.failed.get("solver_failed").copied().unwrap_or(0);
+    assert!(failed > 0, "{generation:?}");
+    assert_eq!(generation.accepted, 6);
+    assert_eq!(
+        generation.simulated,
+        generation.proposals - generation.outside_support
+    );
+    // Every particle is a proposal that simulated: its KON is positive.
+    assert!(report.particles.iter().all(|p| p.point[0] > 0.0));
+}
+
+#[test]
+fn measurements_with_no_observed_record_are_refused() {
+    let base = request(json!({"kind": "fixed", "tolerances": [1.0]}), 4, 10);
+    let mut missing = measurements();
+    for row in &mut missing.rows {
+        row.record = serde_json::from_value(json!({"kind": "missing_observation"})).unwrap();
+    }
+    let error = run(&package_with(&[]), &protocol(), &missing, &base, &policy(1))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("no observed record to score"), "{error}");
+}

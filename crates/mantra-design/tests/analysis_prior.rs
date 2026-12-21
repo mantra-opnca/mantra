@@ -867,8 +867,10 @@ fn a_replicate_whose_fit_fails_is_a_fit_error_in_every_denominator() {
     r["simulation_estimation"]["decision"] = coordinate_decision(0.05);
     let (package, template) = load();
     let req: ExperimentalDesignRequest = serde_json::from_value(r).unwrap();
-    let mut policy = RuntimePolicy::default();
-    policy.lanes = Some(3);
+    let policy = RuntimePolicy {
+        lanes: Some(3),
+        ..RuntimePolicy::default()
+    };
     let report = run_experimental_design(&package, &template, &req, &policy).unwrap();
     let design = &report.simulation_estimation.as_ref().unwrap().designs[0];
     assert_eq!(
