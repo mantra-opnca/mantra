@@ -30,6 +30,7 @@ pub mod nonparametric;
 pub mod ode;
 pub mod optimizers;
 pub mod parameter_domains;
+pub mod pde;
 pub mod population_prior;
 pub mod postre;
 pub mod prior_moment;
